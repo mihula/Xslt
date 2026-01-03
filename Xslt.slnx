@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Xslt.XPath/Xslt.XPath.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Xslt.XPath.Tests/Xslt.XPath.Tests.csproj" />
+  </Folder>
+</Solution>
