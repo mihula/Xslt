@@ -249,7 +249,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
             _buf![_count++] = item;
         }
 
-        public void Add(XdmSequence s)
+        public void AddRange(XdmSequence s)
         {
             int n = s.Count;
             if (n == 0) return;
@@ -265,7 +265,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
             switch (s)
             {
                 case IItem item: Add(item); return;
-                case XdmSequence x: Add(x); return;
+                case XdmSequence x: AddRange(x); return;
                 case ArraySequence a:
                     {
                         var arr = a.Items;
