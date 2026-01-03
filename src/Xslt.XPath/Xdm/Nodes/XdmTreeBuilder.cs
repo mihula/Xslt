@@ -1,0 +1,244 @@
+using System.Xml;
+
+namespace Xslt.XPath.Xdm.Nodes;
+
+public sealed class XdmTreeBuilderOptions
+{
+    /// <summary>Drop whitespace-only text nodes while parsing. Default false (strip nothing).</summary>
+    public bool StripWhitespace { get; set; }
+    /// <summary>Allow DTDs (entities are expanded). Default false (DtdProcessing.Prohibit).</summary>
+    public bool AllowDtd { get; set; }
+}
+
+/// <summary>
+/// Builds an <see cref="XdmDocument"/>. Use the static Parse/Load helpers for XML text, or the
+/// StartElement/Attribute/Text/... methods to construct a tree programmatically.
+/// </summary>
+public sealed class XdmTreeBuilder
+{
+    private byte[] _kind = new byte[64];
+    private int[] _name = new int[64], _parent = new int[64], _end = new int[64], _vStart = new int[64], _vLen = new int[64], _attrCount = new int[64];
+    private char[] _text = new char[256];
+    private char[] _misc = new char[64];
+    private int _textLen, _miscLen, _count;
+    private readonly List<QName> _names = [];
+    private readonly Dictionary<(string, string, string), int> _nameMap = [];
+    private readonly Dictionary<int, (int, int)> _nsDecls = [];
+    private readonly List<(string, string)> _nsList = [];
+    private readonly Stack<int> _open = new();
+    private readonly string? _baseUri;
+    private bool _attrsAllowed;
+    private int _currentElement = -1;
+
+    public XdmTreeBuilder(string? baseUri = null)
+    {
+        _baseUri = baseUri;
+        int d = NewNode(NodeKind.Document, -1, -1);
+        _vStart[d] = 0;
+        _open.Push(d);
+    }
+
+    // ------------------------------------------------------------------ static helpers
+
+    public static XdmDocument Parse(string xml, XdmTreeBuilderOptions? options = null)
+    {
+        using var sr = new StringReader(xml);
+        using var r = XmlReader.Create(sr, Settings(options));
+        return Load(r, null, options);
+    }
+
+    public static XdmDocument Load(Stream stream, string? baseUri = null, XdmTreeBuilderOptions? options = null)
+    {
+        using var r = XmlReader.Create(stream, Settings(options), baseUri ?? "");
+        return Load(r, baseUri, options);
+    }
+
+    public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
+    {
+        var b = new XdmTreeBuilder(baseUri ?? (string.IsNullOrEmpty(reader.BaseURI) ? null : reader.BaseURI));
+        b.ReadFrom(reader, options?.StripWhitespace ?? false);
+        return b.Complete();
+    }
+
+    private static XmlReaderSettings Settings(XdmTreeBuilderOptions? o) => new()
+    {
+        DtdProcessing = o?.AllowDtd == true ? DtdProcessing.Parse : DtdProcessing.Prohibit,
+        IgnoreWhitespace = o?.StripWhitespace ?? false,
+        XmlResolver = null,
+    };
+
+    private void ReadFrom(XmlReader reader, bool strip)
+    {
+        while (reader.Read())
+        {
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.Element:
+                    bool empty = reader.IsEmptyElement;
+                    StartElement(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix));
+                    if (reader.HasAttributes)
+                    {
+                        while (reader.MoveToNextAttribute())
+                        {
+                            if (reader.Prefix == "xmlns") Namespace(reader.LocalName, reader.Value);
+                            else if (reader.Prefix.Length == 0 && reader.LocalName == "xmlns") Namespace("", reader.Value);
+                            else Attribute(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix), reader.Value);
+                        }
+                        reader.MoveToElement();
+                    }
+                    if (empty) EndElement();
+                    break;
+                case XmlNodeType.EndElement:
+                    EndElement();
+                    break;
+                case XmlNodeType.Text:
+                case XmlNodeType.CDATA:
+                case XmlNodeType.Whitespace:
+                case XmlNodeType.SignificantWhitespace:
+                    if (_open.Count == 1 && string.IsNullOrWhiteSpace(reader.Value)) break; // prolog/epilog
+                    if (strip && reader.NodeType != XmlNodeType.CDATA && string.IsNullOrWhiteSpace(reader.Value)) break;
+                    Text(reader.Value);
+                    break;
+                case XmlNodeType.Comment:
+                    Comment(reader.Value);
+                    break;
+                case XmlNodeType.ProcessingInstruction:
+                    ProcessingInstruction(reader.Name, reader.Value);
+                    break;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ programmatic API
+
+    public void StartElement(QName name)
+    {
+        int parent = _open.Peek();
+        int i = NewNode(NodeKind.Element, Intern(name), parent);
+        _vStart[i] = _textLen;
+        _open.Push(i);
+        _currentElement = i;
+        _attrsAllowed = true;
+    }
+
+    /// <summary>Adds an attribute to the element just started (must precede any content).</summary>
+    public void Attribute(QName name, string value)
+    {
+        if (!_attrsAllowed) throw new InvalidOperationException("Attributes must directly follow StartElement");
+        int el = _open.Peek();
+        int i = NewNode(NodeKind.Attribute, Intern(name), el);
+        SetMisc(i, value);
+        _end[i] = i + 1;
+        _attrCount[el]++;
+    }
+
+    /// <summary>Records a namespace declaration on the element just started.</summary>
+    public void Namespace(string prefix, string uri)
+    {
+        if (!_attrsAllowed) throw new InvalidOperationException("Namespaces must directly follow StartElement");
+        int el = _open.Peek();
+        if (_nsDecls.TryGetValue(el, out var r)) _nsDecls[el] = (r.Item1, r.Item2 + 1);
+        else _nsDecls[el] = (_nsList.Count, 1);
+        _nsList.Add((prefix, uri));
+    }
+
+    public void EndElement()
+    {
+        if (_open.Count <= 1) throw new InvalidOperationException("No open element");
+        int el = _open.Pop();
+        _end[el] = _count;
+        _vLen[el] = _textLen - _vStart[el];
+        _attrsAllowed = false;
+    }
+
+    public void Text(string value)
+    {
+        if (value.Length == 0) return;
+        _attrsAllowed = false;
+        int last = _count - 1;
+        EnsureText(value.Length);
+        if (last > 0 && _kind[last] == (byte)NodeKind.Text && _parent[last] == _open.Peek())
+        {
+            // Adjacent text nodes are merged; the text buffer tail belongs to the last text node.
+            value.CopyTo(0, _text, _textLen, value.Length);
+            _textLen += value.Length;
+            _vLen[last] += value.Length;
+            return;
+        }
+        int i = NewNode(NodeKind.Text, -1, _open.Peek());
+        _vStart[i] = _textLen;
+        _vLen[i] = value.Length;
+        value.CopyTo(0, _text, _textLen, value.Length);
+        _textLen += value.Length;
+        _end[i] = i + 1;
+    }
+
+    public void Comment(string value)
+    {
+        _attrsAllowed = false;
+        int i = NewNode(NodeKind.Comment, -1, _open.Peek());
+        SetMisc(i, value);
+        _end[i] = i + 1;
+    }
+
+    public void ProcessingInstruction(string target, string data)
+    {
+        _attrsAllowed = false;
+        int i = NewNode(NodeKind.ProcessingInstruction, Intern(new QName("", target)), _open.Peek());
+        SetMisc(i, data);
+        _end[i] = i + 1;
+    }
+
+    public XdmDocument Complete()
+    {
+        if (_open.Count != 1) throw new InvalidOperationException("Unclosed element");
+        _end[0] = _count;
+        _vLen[0] = _textLen;
+        int n = _count;
+        return new XdmDocument(
+            _kind.AsSpan(0, n).ToArray(), _name.AsSpan(0, n).ToArray(), _parent.AsSpan(0, n).ToArray(), _end.AsSpan(0, n).ToArray(),
+            _vStart.AsSpan(0, n).ToArray(), _vLen.AsSpan(0, n).ToArray(), _attrCount.AsSpan(0, n).ToArray(),
+            _text.AsSpan(0, _textLen).ToArray(), _misc.AsSpan(0, _miscLen).ToArray(), _names.ToArray(),
+            _nsDecls, _nsList, _baseUri);
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private int NewNode(NodeKind kind, int name, int parent)
+    {
+        if (_count == _kind.Length)
+        {
+            int n = _count * 2;
+            Array.Resize(ref _kind, n); Array.Resize(ref _name, n); Array.Resize(ref _parent, n); Array.Resize(ref _end, n);
+            Array.Resize(ref _vStart, n); Array.Resize(ref _vLen, n); Array.Resize(ref _attrCount, n);
+        }
+        int i = _count++;
+        _kind[i] = (byte)kind; _name[i] = name; _parent[i] = parent;
+        _end[i] = 0; _vStart[i] = 0; _vLen[i] = 0; _attrCount[i] = 0;
+        return i;
+    }
+
+    private void SetMisc(int i, string value)
+    {
+        if (_miscLen + value.Length > _misc.Length) Array.Resize(ref _misc, Math.Max(_misc.Length * 2, _miscLen + value.Length));
+        value.CopyTo(0, _misc, _miscLen, value.Length);
+        _vStart[i] = _miscLen;
+        _vLen[i] = value.Length;
+        _miscLen += value.Length;
+    }
+
+    private void EnsureText(int extra)
+    {
+        if (_textLen + extra > _text.Length) Array.Resize(ref _text, Math.Max(_text.Length * 2, _textLen + extra));
+    }
+
+    private int Intern(QName q)
+    {
+        var key = (q.Namespace, q.Local, q.Prefix);
+        if (_nameMap.TryGetValue(key, out int idx)) return idx;
+        idx = _names.Count;
+        _names.Add(q);
+        _nameMap[key] = idx;
+        return idx;
+    }
+}

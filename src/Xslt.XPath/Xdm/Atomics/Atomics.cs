@@ -1,0 +1,628 @@
+using System.Globalization;
+using Xslt.XPath.Ast;
+
+namespace Xslt.XPath.Xdm;
+
+/// <summary>Atomization, EBV, casting, arithmetic and comparison over atomic values (XPath 2.0 / F&amp;O).</summary>
+public static partial class Atomics
+{
+    // ---------------------------------------------------------------- atomization
+
+    /// <summary>Atomizes one item (node -> TypedValue).</summary>
+    public static IAtomicValue AtomizeItem(IItem item) => item switch
+    {
+        IAtomicValue a => a,
+        INode n => n.TypedValue,
+        _ => throw new XPathException("XPTY0004", "Item cannot be atomized"),
+    };
+
+    public static IAtomicValue[] Atomize(ISequence seq)
+    {
+        int n = seq.Count;
+        if (n == 0) return [];
+        var r = new IAtomicValue[n];
+        for (int i = 0; i < n; i++) r[i] = AtomizeItem(seq[i]);
+        return r;
+    }
+
+    /// <summary>Atomizes to a sequence; returns the input unchanged (no allocation) when it already holds only atomics.</summary>
+    public static ISequence AtomizeToSequence(ISequence seq)
+    {
+        int n = seq.Count;
+        bool allAtomic = true;
+        for (int i = 0; i < n; i++)
+            if (seq[i] is not IAtomicValue) { allAtomic = false; break; }
+        if (allAtomic) return seq;
+        return new ArraySequence(Atomize(seq));
+    }
+
+    // ---------------------------------------------------------------- EBV
+
+    public static bool EffectiveBooleanValue(ISequence seq)
+    {
+        int n = seq.Count;
+        if (n == 0) return false;
+        var first = seq[0];
+        if (first is INode) return true;
+        if (n > 1) throw new XPathException("FORG0006", "Effective boolean value of a sequence of more than one atomic item");
+        switch (first)
+        {
+            case XsBoolean b: return b.Value;
+            case XsString s: return s.Value.Length > 0;
+            case XsUntypedAtomic u: return u.Value.Length > 0;
+            case XsAnyUri u: return u.Value.Length > 0;
+            case XsInteger i: return i.Value != 0;
+            case XsDecimal d: return d.Value != 0m;
+            case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
+            case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
+            default: throw new XPathException("FORG0006", "Effective boolean value not defined for this item type");
+        }
+    }
+
+    // ---------------------------------------------------------------- casting
+
+    public static bool TryCast(IAtomicValue v, XsType target, out IAtomicValue? result)
+    {
+        try { result = Cast(v, target); return true; }
+        catch (XPathException) { result = null; return false; }
+    }
+
+    public static bool IsCastable(IAtomicValue v, XsType target) => TryCast(v, target, out _);
+
+    public static IAtomicValue Cast(IAtomicValue v, XsType target)
+    {
+        if (v.Type == target) return v;
+        switch (target)
+        {
+            case XsType.String: return XsString.Of(v.StringValue);
+            case XsType.UntypedAtomic: return new XsUntypedAtomic(v.StringValue);
+            case XsType.AnyUri:
+                if (v is XsString or XsUntypedAtomic) return new XsAnyUri(Collapse(v.StringValue));
+                throw BadCast(v, target);
+            case XsType.QName:
+                if (v is XsString or XsUntypedAtomic) return CastToQName(v.StringValue);
+                throw BadCast(v, target);
+            case XsType.Boolean: return CastToBoolean(v);
+            case XsType.Integer: return CastToInteger(v);
+            case XsType.Decimal: return CastToDecimal(v);
+            case XsType.Double: return CastToDouble(v);
+            case XsType.Float: return CastToFloat(v);
+            default: throw BadCast(v, target);
+        }
+    }
+
+    private static XPathException BadCast(IAtomicValue v, XsType target) =>
+        new("XPTY0004", $"Cannot cast {v.Type} to {target}");
+
+    private static XPathException BadLexical(string s, XsType target) =>
+        new("FORG0001", $"Invalid value \"{s}\" for cast to {target}");
+
+    private static string Collapse(string s)
+    {
+        int a = 0, b = s.Length;
+        while (a < b && IsWs(s[a])) a++;
+        while (b > a && IsWs(s[b - 1])) b--;
+        if (a == 0 && b == s.Length && s.IndexOfAny(['\t', '\n', '\r']) < 0 && !s.Contains("  ")) return s;
+        var parts = s.Substring(a, b - a).Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(' ', parts);
+    }
+
+    private static bool IsWs(char c) => c == ' ' || c == '\t' || c == '\n' || c == '\r';
+
+    private static string Trim(string s)
+    {
+        int a = 0, b = s.Length;
+        while (a < b && IsWs(s[a])) a++;
+        while (b > a && IsWs(s[b - 1])) b--;
+        return a == 0 && b == s.Length ? s : s.Substring(a, b - a);
+    }
+
+    private static XsQName CastToQName(string s)
+    {
+        s = Trim(s);
+        int c = s.IndexOf(':');
+        if (c < 0) { if (!IsNCName(s)) throw BadLexical(s, XsType.QName); return new XsQName(new QName("", s)); }
+        // No static namespace context available here.
+        if (!IsNCName(s.Substring(0, c)) || !IsNCName(s.Substring(c + 1))) throw BadLexical(s, XsType.QName);
+        throw new XPathException("FONS0004", $"No namespace binding for prefix \"{s.Substring(0, c)}\"");
+    }
+
+    private static bool IsNCName(string s)
+    {
+        if (s.Length == 0) return false;
+        try { System.Xml.XmlConvert.VerifyNCName(s); return true; }
+        catch (System.Xml.XmlException) { return false; }
+    }
+
+    private static IAtomicValue CastToBoolean(IAtomicValue v)
+    {
+        switch (v)
+        {
+            case XsString or XsUntypedAtomic:
+                var s = Trim(v.StringValue);
+                if (s == "true" || s == "1") return XsBoolean.True;
+                if (s == "false" || s == "0") return XsBoolean.False;
+                throw BadLexical(s, XsType.Boolean);
+            case XsInteger i: return XsBoolean.Of(i.Value != 0);
+            case XsDecimal d: return XsBoolean.Of(d.Value != 0m);
+            case XsDouble d: return XsBoolean.Of(!(d.Value == 0 || double.IsNaN(d.Value)));
+            case XsFloat f: return XsBoolean.Of(!(f.Value == 0 || float.IsNaN(f.Value)));
+            default: throw BadCast(v, XsType.Boolean);
+        }
+    }
+
+    private static IAtomicValue CastToInteger(IAtomicValue v)
+    {
+        switch (v)
+        {
+            case XsString or XsUntypedAtomic:
+                var s = Trim(v.StringValue);
+                if (IsIntegerLexical(s) && long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long l))
+                    return XsInteger.Of(l);
+                throw BadLexical(s, XsType.Integer);
+            case XsBoolean b: return XsInteger.Of(b.Value ? 1 : 0);
+            case XsDecimal d:
+                {
+                    var t = decimal.Truncate(d.Value);
+                    if (t < long.MinValue || t > long.MaxValue) throw new XPathException("FOCA0003", "Value out of range for xs:integer");
+                    return XsInteger.Of((long)t);
+                }
+            case XsDouble d: return DoubleToInteger(d.Value);
+            case XsFloat f: return DoubleToInteger(f.Value);
+            default: throw BadCast(v, XsType.Integer);
+        }
+    }
+
+    private static IAtomicValue DoubleToInteger(double d)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathException("FOCA0002", "Cannot cast NaN or INF to xs:integer");
+        double t = Math.Truncate(d);
+        if (t < -9.2233720368547758E18 || t >= 9.2233720368547758E18) throw new XPathException("FOCA0003", "Value out of range for xs:integer");
+        return XsInteger.Of((long)t);
+    }
+
+    private static bool IsIntegerLexical(string s)
+    {
+        int i = 0;
+        if (s.Length > 0 && (s[0] == '+' || s[0] == '-')) i = 1;
+        if (i >= s.Length) return false;
+        for (; i < s.Length; i++) if (s[i] < '0' || s[i] > '9') return false;
+        return true;
+    }
+
+    private static IAtomicValue CastToDecimal(IAtomicValue v)
+    {
+        switch (v)
+        {
+            case XsString or XsUntypedAtomic:
+                var s = Trim(v.StringValue);
+                if (IsDecimalLexical(s) && decimal.TryParse(s, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d))
+                    return new XsDecimal(d);
+                throw BadLexical(s, XsType.Decimal);
+            case XsBoolean b: return new XsDecimal(b.Value ? 1m : 0m);
+            case XsInteger i: return new XsDecimal(i.Value);
+            case XsDouble x: return DoubleToDecimal(x.Value, x.StringValue);
+            case XsFloat f: return DoubleToDecimal(f.Value, f.StringValue);
+            default: throw BadCast(v, XsType.Decimal);
+        }
+    }
+
+    private static IAtomicValue DoubleToDecimal(double d, string text)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathException("FOCA0002", "Cannot cast NaN or INF to xs:decimal");
+        if (d == 0) return new XsDecimal(0m);
+        if (Math.Abs(d) >= 7.9228162514264338E28) throw new XPathException("FOCA0001", "Value out of range for xs:decimal");
+        // The shortest round-trip representation gives the "expected" decimal (0.1 -> 0.1).
+        string r = (text.Contains('E') ? d.ToString("R", CultureInfo.InvariantCulture) : text);
+        if (decimal.TryParse(r, NumberStyles.Float, CultureInfo.InvariantCulture, out var res)) return new XsDecimal(res);
+        throw new XPathException("FOCA0001", "Value out of range for xs:decimal");
+    }
+
+    private static bool IsDecimalLexical(string s)
+    {
+        int i = 0, digits = 0;
+        if (s.Length > 0 && (s[0] == '+' || s[0] == '-')) i = 1;
+        bool dot = false;
+        for (; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c >= '0' && c <= '9') digits++;
+            else if (c == '.' && !dot) dot = true;
+            else return false;
+        }
+        return digits > 0;
+    }
+
+    private static bool TryParseDouble(string s, out double d)
+    {
+        s = Trim(s);
+        d = 0;
+        if (s == "INF") { d = double.PositiveInfinity; return true; }
+        if (s == "-INF") { d = double.NegativeInfinity; return true; }
+        if (s == "NaN") { d = double.NaN; return true; }
+        int i = 0, digits = 0;
+        if (s.Length > 0 && (s[0] == '+' || s[0] == '-')) i = 1;
+        bool dot = false;
+        for (; i < s.Length; i++)
+        {
+            char c = s[i];
+            if (c >= '0' && c <= '9') digits++;
+            else if (c == '.' && !dot) dot = true;
+            else break;
+        }
+        if (digits == 0) return false;
+        if (i < s.Length)
+        {
+            if (s[i] != 'e' && s[i] != 'E') return false;
+            i++;
+            if (i < s.Length && (s[i] == '+' || s[i] == '-')) i++;
+            int ed = 0;
+            for (; i < s.Length; i++)
+            {
+                if (s[i] < '0' || s[i] > '9') return false;
+                ed++;
+            }
+            if (ed == 0) return false;
+        }
+        return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d);
+    }
+
+    private static IAtomicValue CastToDouble(IAtomicValue v)
+    {
+        switch (v)
+        {
+            case XsString or XsUntypedAtomic:
+                if (TryParseDouble(v.StringValue, out double d)) return new XsDouble(d);
+                throw BadLexical(v.StringValue, XsType.Double);
+            case XsBoolean b: return new XsDouble(b.Value ? 1 : 0);
+            case XsInteger i: return new XsDouble(i.Value);
+            case XsDecimal m: return new XsDouble((double)m.Value);
+            case XsFloat f: return new XsDouble(f.Value);
+            default: throw BadCast(v, XsType.Double);
+        }
+    }
+
+    private static IAtomicValue CastToFloat(IAtomicValue v)
+    {
+        switch (v)
+        {
+            case XsString or XsUntypedAtomic:
+                if (TryParseDouble(v.StringValue, out double d))
+                {
+                    return new XsFloat(float.Parse(Trim(v.StringValue) switch { "INF" => "Infinity", "-INF" => "-Infinity", var t => t },
+                        NumberStyles.Float, CultureInfo.InvariantCulture));
+                }
+                throw BadLexical(v.StringValue, XsType.Float);
+            case XsBoolean b: return new XsFloat(b.Value ? 1 : 0);
+            case XsInteger i: return new XsFloat(i.Value);
+            case XsDecimal m: return new XsFloat((float)m.Value);
+            case XsDouble x: return new XsFloat((float)x.Value);
+            default: throw BadCast(v, XsType.Float);
+        }
+    }
+
+    // ---------------------------------------------------------------- numeric helpers
+
+    private static bool IsNumeric(IAtomicValue v) => v.Type is XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double;
+
+    private static int Rank(IAtomicValue v) => v.Type switch
+    {
+        XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
+    };
+
+    private static decimal ToDecimal(IAtomicValue v) => v switch
+    {
+        XsInteger i => i.Value,
+        XsDecimal d => d.Value,
+        _ => throw new InvalidOperationException(),
+    };
+
+    private static double ToDouble(IAtomicValue v) => v switch
+    {
+        XsInteger i => i.Value,
+        XsDecimal d => (double)d.Value,
+        XsFloat f => f.Value,
+        XsDouble d => d.Value,
+        _ => throw new InvalidOperationException(),
+    };
+
+    private static float ToFloat(IAtomicValue v) => v switch
+    {
+        XsInteger i => i.Value,
+        XsDecimal d => (float)d.Value,
+        XsFloat f => f.Value,
+        _ => throw new InvalidOperationException(),
+    };
+
+    // ---------------------------------------------------------------- arithmetic
+
+    private static IAtomicValue PrepArith(IAtomicValue v)
+    {
+        if (v is XsUntypedAtomic u)
+        {
+            if (TryParseDouble(u.Value, out double d)) return new XsDouble(d);
+            throw BadLexical(u.Value, XsType.Double);
+        }
+        if (!IsNumeric(v)) throw new XPathException("XPTY0004", $"Arithmetic is not defined for {v.Type}");
+        return v;
+    }
+
+    public static IAtomicValue Negate(IAtomicValue a)
+    {
+        a = PrepArith(a);
+        switch (a)
+        {
+            case XsInteger i:
+                if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow");
+                return XsInteger.Of(-i.Value);
+            case XsDecimal d: return new XsDecimal(-d.Value);
+            case XsFloat f: return new XsFloat(-f.Value);
+            default: return new XsDouble(-((XsDouble)a).Value);
+        }
+    }
+
+    public static IAtomicValue Arithmetic(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    {
+        if (op is not (BinaryOp.Add or BinaryOp.Sub or BinaryOp.Mul or BinaryOp.Div or BinaryOp.IDiv or BinaryOp.Mod))
+            throw new ArgumentException("Not an arithmetic operator", nameof(op));
+        a = PrepArith(a);
+        b = PrepArith(b);
+        switch (Math.Max(Rank(a), Rank(b)))
+        {
+            case 0: return IntegerOp(op, ((XsInteger)a).Value, ((XsInteger)b).Value);
+            case 1: return DecimalOp(op, ToDecimal(a), ToDecimal(b));
+            case 2: return FloatOp(op, ToFloat(a), ToFloat(b));
+            default: return DoubleOp(op, ToDouble(a), ToDouble(b));
+        }
+    }
+
+    private static XPathException Overflow() => new("FOAR0002", "Numeric overflow");
+    private static XPathException DivZero() => new("FOAR0001", "Division by zero");
+
+    private static IAtomicValue IntegerOp(BinaryOp op, long x, long y)
+    {
+        try
+        {
+            switch (op)
+            {
+                case BinaryOp.Add: return XsInteger.Of(checked(x + y));
+                case BinaryOp.Sub: return XsInteger.Of(checked(x - y));
+                case BinaryOp.Mul: return XsInteger.Of(checked(x * y));
+                case BinaryOp.Div:
+                    if (y == 0) throw DivZero();
+                    return new XsDecimal((decimal)x / y);
+                case BinaryOp.IDiv:
+                    if (y == 0) throw DivZero();
+                    if (x == long.MinValue && y == -1) throw Overflow();
+                    return XsInteger.Of(x / y);
+                default:
+                    if (y == 0) throw DivZero();
+                    if (y == -1) return XsInteger.Of(0);
+                    return XsInteger.Of(x % y);
+            }
+        }
+        catch (OverflowException) { throw Overflow(); }
+    }
+
+    private static IAtomicValue DecimalOp(BinaryOp op, decimal x, decimal y)
+    {
+        try
+        {
+            switch (op)
+            {
+                case BinaryOp.Add: return new XsDecimal(x + y);
+                case BinaryOp.Sub: return new XsDecimal(x - y);
+                case BinaryOp.Mul: return new XsDecimal(x * y);
+                case BinaryOp.Div:
+                    if (y == 0) throw DivZero();
+                    return new XsDecimal(x / y);
+                case BinaryOp.IDiv:
+                    {
+                        if (y == 0) throw DivZero();
+                        var q = decimal.Truncate(x / y);
+                        if (q < long.MinValue || q > long.MaxValue) throw Overflow();
+                        return XsInteger.Of((long)q);
+                    }
+                default:
+                    if (y == 0) throw DivZero();
+                    return new XsDecimal(x % y);
+            }
+        }
+        catch (OverflowException) { throw Overflow(); }
+    }
+
+    private static IAtomicValue DoubleOp(BinaryOp op, double x, double y) => op switch
+    {
+        BinaryOp.Add => new XsDouble(x + y),
+        BinaryOp.Sub => new XsDouble(x - y),
+        BinaryOp.Mul => new XsDouble(x * y),
+        BinaryOp.Div => new XsDouble(x / y),
+        BinaryOp.IDiv => FloatingIDiv(x, y),
+        _ => new XsDouble(x % y),
+    };
+
+    private static IAtomicValue FloatOp(BinaryOp op, float x, float y) => op switch
+    {
+        BinaryOp.Add => new XsFloat(x + y),
+        BinaryOp.Sub => new XsFloat(x - y),
+        BinaryOp.Mul => new XsFloat(x * y),
+        BinaryOp.Div => new XsFloat(x / y),
+        BinaryOp.IDiv => FloatingIDiv(x, y),
+        _ => new XsFloat(x % y),
+    };
+
+    private static IAtomicValue FloatingIDiv(double x, double y)
+    {
+        if (y == 0) throw DivZero();
+        if (double.IsNaN(x) || double.IsNaN(y) || double.IsInfinity(x)) throw Overflow();
+        if (double.IsInfinity(y)) return XsInteger.Of(0);
+        double q = Math.Truncate(x / y);
+        if (double.IsInfinity(q) || q < -9.2233720368547758E18 || q >= 9.2233720368547758E18) throw Overflow();
+        return XsInteger.Of((long)q);
+    }
+
+    // ---------------------------------------------------------------- comparison
+
+    private enum Cat { Numeric, Str, Bool, QName, Other }
+
+    private static Cat Category(IAtomicValue v) => v.Type switch
+    {
+        XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
+        XsType.String or XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
+        XsType.Boolean => Cat.Bool,
+        XsType.QName => Cat.QName,
+        _ => Cat.Other,
+    };
+
+    /// <summary>Ordinal comparison by Unicode code point (not UTF-16 code unit).</summary>
+    public static int CodepointCompare(string a, string b)
+    {
+        int n = Math.Min(a.Length, b.Length);
+        for (int i = 0; i < n; i++)
+        {
+            char x = a[i], y = b[i];
+            if (x != y) return Fix(x) < Fix(y) ? -1 : 1;
+        }
+        return a.Length.CompareTo(b.Length) switch { < 0 => -1, > 0 => 1, _ => 0 };
+        static int Fix(char c) => c >= 0xE000 ? c - 0x800 : c >= 0xD800 ? c + 0x2000 : c;
+    }
+
+    /// <summary>Compares two numerics; unordered = true when NaN is involved.</summary>
+    private static int NumCompare(IAtomicValue a, IAtomicValue b, out bool unordered)
+    {
+        unordered = false;
+        switch (Math.Max(Rank(a), Rank(b)))
+        {
+            case 0: return ((XsInteger)a).Value.CompareTo(((XsInteger)b).Value);
+            case 1: return ToDecimal(a).CompareTo(ToDecimal(b));
+            case 2:
+                {
+                    float x = ToFloat(a), y = ToFloat(b);
+                    if (float.IsNaN(x) || float.IsNaN(y)) { unordered = true; return 0; }
+                    return x < y ? -1 : x > y ? 1 : 0;
+                }
+            default:
+                {
+                    double x = ToDouble(a), y = ToDouble(b);
+                    if (double.IsNaN(x) || double.IsNaN(y)) { unordered = true; return 0; }
+                    return x < y ? -1 : x > y ? 1 : 0;
+                }
+        }
+    }
+
+    private static bool Apply(BinaryOp op, int c, bool unordered) => op switch
+    {
+        BinaryOp.ValEq => !unordered && c == 0,
+        BinaryOp.ValNe => unordered || c != 0,
+        BinaryOp.ValLt => !unordered && c < 0,
+        BinaryOp.ValLe => !unordered && c <= 0,
+        BinaryOp.ValGt => !unordered && c > 0,
+        BinaryOp.ValGe => !unordered && c >= 0,
+        _ => throw new ArgumentException("Not a value comparison operator", nameof(op)),
+    };
+
+    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    {
+        if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
+        var ca = Category(a);
+        var cb = Category(b);
+        if (ca != cb || ca == Cat.Other)
+            throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
+        switch (ca)
+        {
+            case Cat.Numeric:
+                int c = NumCompare(a, b, out bool un);
+                return Apply(op, c, un);
+            case Cat.Str:
+                return Apply(op, CodepointCompare(a.StringValue, b.StringValue), false);
+            case Cat.Bool:
+                return Apply(op, ((XsBoolean)a).Value.CompareTo(((XsBoolean)b).Value), false);
+            default:
+                if (op != BinaryOp.ValEq && op != BinaryOp.ValNe)
+                    throw new XPathException("XPTY0004", "xs:QName supports only eq and ne");
+                bool eq = ((XsQName)a).Value == ((XsQName)b).Value;
+                return op == BinaryOp.ValEq ? eq : !eq;
+        }
+    }
+
+    private static BinaryOp ToValueOp(BinaryOp op) => op switch
+    {
+        BinaryOp.GenEq => BinaryOp.ValEq,
+        BinaryOp.GenNe => BinaryOp.ValNe,
+        BinaryOp.GenLt => BinaryOp.ValLt,
+        BinaryOp.GenLe => BinaryOp.ValLe,
+        BinaryOp.GenGt => BinaryOp.ValGt,
+        BinaryOp.GenGe => BinaryOp.ValGe,
+        _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
+    };
+
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b)
+    {
+        var vop = ToValueOp(op);
+        int na = a.Count, nb = b.Count;
+        if (na == 0 || nb == 0) return false;
+        IAtomicValue[]? bAtoms = nb > 1 ? Atomize(b) : null;
+        IAtomicValue single = bAtoms == null ? AtomizeItem(b[0]) : null!;
+        for (int i = 0; i < na; i++)
+        {
+            var x = AtomizeItem(a[i]);
+            if (bAtoms == null)
+            {
+                if (GeneralPair(vop, x, single)) return true;
+            }
+            else
+            {
+                for (int j = 0; j < bAtoms.Length; j++)
+                    if (GeneralPair(vop, x, bAtoms[j])) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
+    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y)
+    {
+        bool ux = x is XsUntypedAtomic, uy = y is XsUntypedAtomic;
+        if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y);
+        else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x);
+        // untyped vs untyped: both compared as strings (ValueCompare treats untyped as string).
+        return ValueCompare(valueOp, x, y);
+    }
+
+    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => Category(other) switch
+    {
+        Cat.Numeric => Cast(u, XsType.Double),
+        Cat.Str => new XsString(u.Value),
+        Cat.Bool => Cast(u, XsType.Boolean),
+        Cat.QName => Cast(u, XsType.QName),
+        _ => throw new XPathException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
+    };
+
+    /// <summary>Total order for order by / min / max. NaN sorts before every other number (and equals NaN). Strings by code point.</summary>
+    public static int Compare(IAtomicValue a, IAtomicValue b)
+    {
+        var ca = Category(a);
+        var cb = Category(b);
+        if (ca != cb || ca == Cat.Other || ca == Cat.QName)
+            throw new XPathException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
+        switch (ca)
+        {
+            case Cat.Numeric:
+                int c = NumCompare(a, b, out bool un);
+                if (!un) return c;
+                bool na = IsNaN(a), nb = IsNaN(b);
+                return na && nb ? 0 : na ? -1 : 1;
+            case Cat.Str:
+                return CodepointCompare(a.StringValue, b.StringValue);
+            default:
+                return ((XsBoolean)a).Value.CompareTo(((XsBoolean)b).Value);
+        }
+    }
+
+    private static bool IsNaN(IAtomicValue v) => v switch
+    {
+        XsDouble d => double.IsNaN(d.Value),
+        XsFloat f => float.IsNaN(f.Value),
+        _ => false,
+    };
+}
