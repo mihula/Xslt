@@ -1,0 +1,198 @@
+using System.Globalization;
+
+namespace Xslt.XPath.Parsing;
+
+/// <summary>Allocation-free pull lexer (copying the struct snapshots the position, which the parser uses for lookahead).</summary>
+internal struct XPathLexer
+{
+    private readonly string _s;
+    private int _pos;
+
+    public XPathLexer(string source) { _s = source; _pos = 0; }
+
+    public readonly string Source => _s;
+
+    public Token Next()
+    {
+        SkipTrivia();
+        if (_pos >= _s.Length) return new Token(TokenKind.Eof, _pos, 0);
+        int start = _pos;
+        char c = _s[_pos];
+        switch (c)
+        {
+            case '(': return Single(TokenKind.LParen);
+            case ')': return Single(TokenKind.RParen);
+            case '[': return Single(TokenKind.LBracket);
+            case ']': return Single(TokenKind.RBracket);
+            case ',': return Single(TokenKind.Comma);
+            case '@': return Single(TokenKind.At);
+            case '$': return Single(TokenKind.Dollar);
+            case '|': return Single(TokenKind.Pipe);
+            case '+': return Single(TokenKind.Plus);
+            case '-': return Single(TokenKind.Minus);
+            case '=': return Single(TokenKind.Eq);
+            case '?': return Single(TokenKind.Question);
+            case '/':
+                if (Peek(1) == '/') return Make(TokenKind.SlashSlash, 2);
+                return Single(TokenKind.Slash);
+            case '!':
+                if (Peek(1) == '=') return Make(TokenKind.Ne, 2);
+                throw Error("unexpected character '!'", start);
+            case '<':
+                if (Peek(1) == '=') return Make(TokenKind.Le, 2);
+                if (Peek(1) == '<') return Make(TokenKind.ShiftLt, 2);
+                return Single(TokenKind.Lt);
+            case '>':
+                if (Peek(1) == '=') return Make(TokenKind.Ge, 2);
+                if (Peek(1) == '>') return Make(TokenKind.ShiftGt, 2);
+                return Single(TokenKind.Gt);
+            case ':':
+                if (Peek(1) == ':') return Make(TokenKind.ColonColon, 2);
+                throw Error("unexpected character ':'", start);
+            case '*':
+                if (Peek(1) == ':' && IsNameStart(Peek(2)))
+                {
+                    _pos += 2;
+                    ScanNCName();
+                    return new Token(TokenKind.StarColonName, start, _pos - start);
+                }
+                return Single(TokenKind.Star);
+            case '.':
+                if (Peek(1) == '.') return Make(TokenKind.DotDot, 2);
+                if (IsDigit(Peek(1))) return ScanNumber();
+                return Single(TokenKind.Dot);
+            case '"':
+            case '\'':
+                return ScanString(c);
+        }
+        if (IsDigit(c)) return ScanNumber();
+        if (IsNameStart(c)) return ScanName();
+        throw Error($"unexpected character '{c}'", start);
+    }
+
+    private readonly char Peek(int n) => _pos + n < _s.Length ? _s[_pos + n] : '\0';
+
+    private Token Single(TokenKind k) => Make(k, 1);
+
+    private Token Make(TokenKind k, int len)
+    {
+        var t = new Token(k, _pos, len);
+        _pos += len;
+        return t;
+    }
+
+    private static XPathStaticException Error(string msg, int pos) => new("XPST0003", msg, pos);
+
+    private void SkipTrivia()
+    {
+        while (_pos < _s.Length)
+        {
+            char c = _s[_pos];
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { _pos++; continue; }
+            if (c == '(' && Peek(1) == ':')
+            {
+                int start = _pos;
+                int depth = 1;
+                _pos += 2;
+                while (depth > 0)
+                {
+                    if (_pos >= _s.Length) throw Error("unterminated comment", start);
+                    if (_s[_pos] == '(' && Peek(1) == ':') { depth++; _pos += 2; }
+                    else if (_s[_pos] == ':' && Peek(1) == ')') { depth--; _pos += 2; }
+                    else _pos++;
+                }
+                continue;
+            }
+            break;
+        }
+    }
+
+    private Token ScanString(char quote)
+    {
+        int start = _pos++;
+        while (true)
+        {
+            if (_pos >= _s.Length) throw Error("unterminated string literal", start);
+            if (_s[_pos] == quote)
+            {
+                if (Peek(1) == quote) { _pos += 2; continue; }
+                _pos++;
+                return new Token(TokenKind.String, start, _pos - start);
+            }
+            _pos++;
+        }
+    }
+
+    private Token ScanNumber()
+    {
+        int start = _pos;
+        var kind = TokenKind.Integer;
+        while (IsDigit(Peek(0))) _pos++;
+        if (Peek(0) == '.' && Peek(1) != '.')
+        {
+            kind = TokenKind.Decimal;
+            _pos++;
+            while (IsDigit(Peek(0))) _pos++;
+        }
+        if (Peek(0) is 'e' or 'E')
+        {
+            int q = 1;
+            if (Peek(q) is '+' or '-') q++;
+            if (IsDigit(Peek(q)))
+            {
+                kind = TokenKind.Double;
+                _pos += q;
+                while (IsDigit(Peek(0))) _pos++;
+            }
+        }
+        if (IsNameStart(Peek(0))) throw Error("numeric literal must be followed by a delimiter", _pos);
+        return new Token(kind, start, _pos - start);
+    }
+
+    private void ScanNCName()
+    {
+        _pos++;
+        while (_pos < _s.Length && IsNameChar(_s[_pos])) _pos++;
+    }
+
+    private Token ScanName()
+    {
+        int start = _pos;
+        ScanNCName();
+        if (Peek(0) == ':')
+        {
+            char n = Peek(1);
+            if (n == '*')
+            {
+                _pos += 2;
+                return new Token(TokenKind.NameColonStar, start, _pos - start);
+            }
+            if (IsNameStart(n))
+            {
+                _pos++;
+                ScanNCName();
+            }
+        }
+        return new Token(TokenKind.Name, start, _pos - start);
+    }
+
+    private static bool IsDigit(char c) => c >= '0' && c <= '9';
+
+    internal static bool IsNameStart(char c) => c == '_' || char.IsLetter(c);
+
+    internal static bool IsNameChar(char c)
+    {
+        if (c == '_' || c == '-' || c == '.' || c == '·' || char.IsLetterOrDigit(c)) return true;
+        var cat = char.GetUnicodeCategory(c);
+        return cat is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
+    }
+
+    /// <summary>Resolves doubled quotes in a string-literal token (including its surrounding quotes).</summary>
+    internal static string UnescapeString(string source, Token t)
+    {
+        char q = source[t.Start];
+        var inner = source.AsSpan(t.Start + 1, t.Length - 2);
+        if (inner.IndexOf(q) < 0) return inner.ToString();
+        return inner.ToString().Replace(new string(q, 2), new string(q, 1));
+    }
+}

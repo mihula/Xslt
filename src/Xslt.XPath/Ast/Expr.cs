@@ -57,7 +57,7 @@ public sealed record Path(Expr? Start, bool Rooted, PathStep[] Steps) : Expr;
 public sealed record Filter(Expr Primary, Expr[] Predicates) : Expr;
 
 /// <summary>ItemType (atomic type name) or KindTest; Occurrence is ' ', '?', '*' or '+'.</summary>
-public sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, char Occurrence, bool IsEmptySequence = false, bool IsAnyItem = false);
+public sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, char Occurrence, bool IsEmptySequence = false, bool IsAnyItem = false, NodeTest? KindNodeTest = null);
 public sealed record InstanceOf(Expr Operand, SequenceType Type) : Expr;
 public sealed record Cast(Expr Operand, QName Target, bool AllowEmpty) : Expr;
 public sealed record Castable(Expr Operand, QName Target, bool AllowEmpty) : Expr;
