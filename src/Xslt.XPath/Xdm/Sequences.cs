@@ -57,6 +57,7 @@ internal sealed class EmptySequence : ISequence
 
 public sealed class ArraySequence(IItem[] items) : ISequence
 {
+    internal IItem[] Items => items;
     public int Count => items.Length;
     public IItem this[int index] => items[index];
     public IEnumerator<IItem> GetEnumerator() => ((IEnumerable<IItem>)items).GetEnumerator();

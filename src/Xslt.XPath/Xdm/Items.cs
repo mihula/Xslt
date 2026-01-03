@@ -20,7 +20,8 @@ public interface IItem : ISequence
 public enum XsType
 {
     UntypedAtomic, String, Boolean, Integer, Decimal, Float, Double, AnyUri, QName,
-    // Phase 2: Date, DateTime, Time, Duration, ...
+    // Phase 2: DateTime, Time, Duration, ...
+    Date,
 }
 
 public interface IAtomicValue : IItem

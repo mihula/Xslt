@@ -6,6 +6,12 @@ namespace Xslt.XPath.Xdm;
 /// <summary>Atomization, EBV, casting, arithmetic and comparison over atomic values (XPath 2.0 / F&amp;O).</summary>
 public static partial class Atomics
 {
+    /// <summary>
+    /// Implicit timezone (minutes from UTC) applied to timezone-less date/time values when comparing (F&amp;O 10.4).
+    /// Defaults to 0 (UTC); the dynamic context may override it.
+    /// </summary>
+    public static int ImplicitTimezoneMinutes { get; set; }
+
     // ---------------------------------------------------------------- atomization
 
     /// <summary>Atomizes one item (node -> TypedValue).</summary>
@@ -81,6 +87,9 @@ public static partial class Atomics
                 throw BadCast(v, target);
             case XsType.QName:
                 if (v is XsString or XsUntypedAtomic) return CastToQName(v.StringValue);
+                throw BadCast(v, target);
+            case XsType.Date:
+                if (v is XsString or XsUntypedAtomic) return XsDate.Parse(v.StringValue);
                 throw BadCast(v, target);
             case XsType.Boolean: return CastToBoolean(v);
             case XsType.Integer: return CastToInteger(v);
@@ -463,7 +472,7 @@ public static partial class Atomics
 
     // ---------------------------------------------------------------- comparison
 
-    private enum Cat { Numeric, Str, Bool, QName, Other }
+    private enum Cat { Numeric, Str, Bool, QName, Date, Other }
 
     private static Cat Category(IAtomicValue v) => v.Type switch
     {
@@ -471,6 +480,7 @@ public static partial class Atomics
         XsType.String or XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
         XsType.Boolean => Cat.Bool,
         XsType.QName => Cat.QName,
+        XsType.Date => Cat.Date,
         _ => Cat.Other,
     };
 
@@ -537,6 +547,8 @@ public static partial class Atomics
                 return Apply(op, CodepointCompare(a.StringValue, b.StringValue), false);
             case Cat.Bool:
                 return Apply(op, ((XsBoolean)a).Value.CompareTo(((XsBoolean)b).Value), false);
+            case Cat.Date:
+                return Apply(op, DateCompare((XsDate)a, (XsDate)b), false);
             default:
                 if (op != BinaryOp.ValEq && op != BinaryOp.ValNe)
                     throw new XPathException("XPTY0004", "xs:QName supports only eq and ne");
@@ -595,6 +607,7 @@ public static partial class Atomics
         Cat.Str => new XsString(u.Value),
         Cat.Bool => Cast(u, XsType.Boolean),
         Cat.QName => Cast(u, XsType.QName),
+        Cat.Date => Cast(u, XsType.Date),
         _ => throw new XPathException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
     };
 
@@ -614,9 +627,18 @@ public static partial class Atomics
                 return na && nb ? 0 : na ? -1 : 1;
             case Cat.Str:
                 return CodepointCompare(a.StringValue, b.StringValue);
+            case Cat.Date:
+                return DateCompare((XsDate)a, (XsDate)b);
             default:
                 return ((XsBoolean)a).Value.CompareTo(((XsBoolean)b).Value);
         }
+    }
+
+    /// <summary>xs:date ordering by start-of-day instant; timezone-less values use <see cref="ImplicitTimezoneMinutes"/>.</summary>
+    private static int DateCompare(XsDate a, XsDate b)
+    {
+        int tz = ImplicitTimezoneMinutes;
+        return a.ToUtcMinutes(tz).CompareTo(b.ToUtcMinutes(tz));
     }
 
     private static bool IsNaN(IAtomicValue v) => v switch
