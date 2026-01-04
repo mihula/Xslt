@@ -1,0 +1,572 @@
+using System.Buffers;
+using System.Xml;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.XPath.Xdm.Streaming;
+
+// ============================================================================================================
+// STREAMING CURSOR - design notes (read these before using; they are deliberately blunt about the limits)
+//
+// What it is
+//   A forward-only, pull-based cursor over an XML token source (default: System.Xml.XmlReader with
+//   DtdProcessing.Prohibit). It never builds a tree. The *current* node is exposed via a lightweight handle
+//   (StreamNode) that is only valid while the cursor has not moved past it.
+//
+// Window state (everything the cursor remembers)
+//   * An ancestor stack of pooled StackFrame objects (reused, never re-allocated after warm-up). Each frame holds
+//     the element QName (strings come from the reader's NameTable, so no per-node string allocation), a global
+//     sequence number, the 1-based child position / element position within its parent, child counters (so the
+//     number of preceding siblings seen so far is known), and a scratch 64-bit mask for drivers (StreamSelect).
+//   * Attributes are NOT snapshotted: they are re-read lazily from the reader while the cursor is positioned on
+//     the element (StreamNode.Attributes / GetAttribute). After the cursor leaves the element they cannot be read.
+//   * In-scope namespaces are likewise answered by the reader and only for the current element.
+//   * Text of the current text node lives in a shared char buffer rented from ArrayPool (adjacent text/CDATA/
+//     whitespace tokens are merged into one XDM text node using one token of look-ahead).
+//
+// Handle validity (the "generation counter")
+//   Every cursor movement bumps a generation. Text/comment/PI handles are valid while the generation equals the one
+//   they were created in. Element/document handles are valid while their pooled frame has not been popped (a frame
+//   serial number detects reuse), i.e. while the cursor is still inside that element: that is what makes
+//   `parent`, `ancestor` and `ancestor-or-self` work from the stack. Attribute handles carry their value and are
+//   valid while their owner element is open. Touching a dead handle throws XPathException XTDE3365
+//   ("streaming: node no longer available").
+//
+// Axes
+//   Supported (forward consumption only): child, descendant, descendant-or-self, self, attribute, parent, ancestor,
+//   ancestor-or-self, following-sibling. child/descendant/following-sibling DRIVE the cursor: they are only
+//   available while the node is the current node and invalidate the nodes they walk past.
+//   preceding, preceding-sibling, following and reverse-document-order sorting throw XTSE3430. The escape hatch is
+//   StreamNode.Materialize() (requires StreamingOptions.SubtreeBuffering): it builds an ordinary XdmDocument for
+//   ONLY the current subtree with XdmTreeBuilder (bounded materialization). Inside that fragment every axis works,
+//   but "preceding" of the streamed node itself is still unavailable - the fragment has no past.
+//
+// String value
+//   The string value of an element/document is NOT available through StringValue (it throws XTSE3430): producing it
+//   consumes the whole subtree, which would silently invalidate later nodes. Call StreamingCursor.ConsumeText()/
+//   ConsumeStringValue() explicitly (pooled buffer, cursor ends at the element's end tag) or Materialize().
+//
+// Allocation honesty
+//   MoveNext(), Skip(), MatchesName(), NameMatcher and text reading perform no managed allocation on the
+//   matching path *after warm-up*, relying on (a) XmlReader's NameTable atomization of element names and (b) pooled
+//   frames/buffers. Not allocation free: creating a StreamNode handle (Current), reading a comment/PI/attribute
+//   Value (XmlReader hands out strings), and whatever XmlReader itself allocates internally. XmlReader exposes
+//   strings, not spans; a span-based tokenizer is the documented extension point IStreamTokenSource.
+//
+// Other limits
+//   * Not thread-safe. Elements' `xmlns` declarations are not nodes (namespace axis is not supported).
+//   * Document order: attributes follow their element, before its children (sequence numbers reserve space).
+//   * XmlReader normalizes CDATA/whitespace tokens; whitespace-only text outside the root is dropped; with
+//     StripWhitespace whitespace-only text (CDATA included) is dropped.
+//   * Entities/DTDs are rejected by the reader (DtdProcessing.Prohibit).
+// ============================================================================================================
+
+public sealed class StreamingOptions
+{
+    /// <summary>Drop whitespace-only text nodes. Default false.</summary>
+    public bool StripWhitespace { get; set; }
+    /// <summary>Allow <see cref="StreamNode.Materialize"/> (bounded subtree buffering). Default false.</summary>
+    public bool SubtreeBuffering { get; set; }
+}
+
+/// <summary>Pooled ancestor-stack frame. Internal: exposed to drivers through StreamNode / StreamSelect.</summary>
+internal sealed class StackFrame
+{
+    public NodeKind Kind;
+    public QName Name;
+    public long Seq;
+    public int Serial;
+    public int Depth;
+    public bool Empty;
+    public int EnterGen;
+    public int Position;
+    public int ElementPosition;
+    public int ChildCount;
+    public int ElementCount;
+    public ulong StateMask;
+}
+
+public sealed class StreamingCursor : IDisposable
+{
+    private static int _ids;
+
+    private enum State { Start, Active, Done }
+
+    internal readonly int Id = Interlocked.Increment(ref _ids);
+    private readonly IStreamTokenSource _src;
+    private readonly bool _owns;
+    private readonly StreamingOptions _options;
+    private StackFrame[] _frames = new StackFrame[16];
+    private int _depth;                 // number of open frames (document frame included)
+    private int _gen;
+    private long _seq;
+    private State _state;
+    private bool _pending;              // reader is positioned on a token that has not been processed yet
+    private bool _closeCurrent;         // current node is an empty element whose frame is still on the stack
+    private bool _has;
+    private NodeKind _kind;
+    private QName _leafName;
+    private long _leafSeq;
+    private int _leafPos;
+    private char[] _buf;
+    private int _bufLen;
+    private char[] _scratch = ArrayPool<char>.Shared.Rent(256);
+    private StreamNode? _cached;
+    private int _cachedGen = -1;
+
+    public StreamingCursor(IStreamTokenSource source, StreamingOptions? options = null, bool ownsSource = true)
+    {
+        _src = source ?? throw new ArgumentNullException(nameof(source));
+        _owns = ownsSource;
+        _options = options ?? new StreamingOptions();
+        _buf = ArrayPool<char>.Shared.Rent(1024);
+    }
+
+    public static StreamingCursor Create(XmlReader reader, StreamingOptions? options = null, bool ownsReader = false) =>
+        new(new XmlReaderTokenSource(reader, ownsReader), options);
+
+    public static StreamingCursor Create(Stream stream, StreamingOptions? options = null) =>
+        new(XmlReaderTokenSource.Create(stream), options);
+
+    public static StreamingCursor FromString(string xml, StreamingOptions? options = null) =>
+        new(XmlReaderTokenSource.Create(new StringReader(xml)), options);
+
+    // ------------------------------------------------------------------ state
+
+    public StreamingOptions Options => _options;
+    public XmlNameTable? NameTable => _src.NameTable;
+    internal IStreamTokenSource Source => _src;
+    /// <summary>Bumped on every movement; handles of leaf nodes are valid while it is unchanged.</summary>
+    public int Generation => _gen;
+    public bool HasCurrent => _has;
+    public bool IsFinished => _state == State.Done;
+    public NodeKind CurrentKind => _has ? _kind : throw Errors.NoCurrent();
+
+    /// <summary>Number of ancestors of the current node (document = 0, root element = 1).</summary>
+    public int Depth => _has ? (_kind is NodeKind.Document or NodeKind.Element ? Top.Depth : Top.Depth + 1) : throw Errors.NoCurrent();
+
+    /// <summary>1-based position of the current node among all its siblings seen so far (preceding siblings = Position - 1).</summary>
+    public int Position => !_has ? throw Errors.NoCurrent()
+        : _kind is NodeKind.Document ? 1 : _kind == NodeKind.Element ? Top.Position : _leafPos;
+
+    /// <summary>1-based position of the current element among its element siblings (0 if the current node is not an element).</summary>
+    public int ElementPosition => _has && _kind == NodeKind.Element ? Top.ElementPosition : 0;
+
+    /// <summary>Number of children of the innermost open element seen so far (preceding-sibling count for the next child).</summary>
+    public int ChildrenSeenInParent => _has ? ParentFrameOfCurrent.ChildCount : 0;
+
+    internal StackFrame Top => _frames[_depth - 1];
+    internal StackFrame FrameAt(int depth) => _frames[depth];
+    internal StackFrame ParentFrameOfCurrent => _kind == NodeKind.Element ? _frames[_depth - 2] : _frames[_depth - 1];
+
+    public string CurrentNamespace => _has ? _kind switch
+    {
+        NodeKind.Element => Top.Name.Namespace,
+        NodeKind.ProcessingInstruction => "",
+        _ => "",
+    } : throw Errors.NoCurrent();
+
+    public string CurrentLocalName => _has ? _kind switch
+    {
+        NodeKind.Element => Top.Name.Local,
+        NodeKind.ProcessingInstruction => _leafName.Local,
+        _ => "",
+    } : throw Errors.NoCurrent();
+
+    public string CurrentPrefix => _has && _kind == NodeKind.Element ? Top.Name.Prefix : "";
+
+    /// <summary>Name of the current element/PI; default for other kinds.</summary>
+    public QName CurrentName => !_has ? throw Errors.NoCurrent()
+        : _kind == NodeKind.Element ? Top.Name : _kind == NodeKind.ProcessingInstruction ? _leafName : default;
+
+    /// <summary>Text of the current text node (pooled buffer; valid until the next cursor movement).</summary>
+    public ReadOnlySpan<char> CurrentText => _has && _kind == NodeKind.Text ? _buf.AsSpan(0, _bufLen) : throw Errors.Stale();
+
+    // ------------------------------------------------------------------ driver API
+
+    /// <summary>Advances to the next node in document order (document node first; then elements, text, comments, PIs;
+    /// attributes are reached through the attribute accessors). Returns false at the end of the input.</summary>
+    public bool MoveNext() => Advance(null);
+
+    /// <summary>Like MoveNext but stops (returns false) at the end tag of <paramref name="limit"/> without leaving it.</summary>
+    internal bool MoveNextWithin(StackFrame limit) => Advance(limit);
+
+    private bool Advance(StackFrame? limit)
+    {
+        if (_state == State.Done) return false;
+        if (_state == State.Start)
+        {
+            _state = State.Active;
+            var d = Push(NodeKind.Document);
+            d.Seq = _seq++;
+            d.Position = 1;
+            _gen++;
+            d.EnterGen = _gen;
+            _kind = NodeKind.Document;
+            _has = true;
+            return true;
+        }
+        if (_closeCurrent) { Pop(); _closeCurrent = false; }
+        _has = false;
+        for (; ; )
+        {
+            StreamTokenKind k;
+            if (_pending)
+            {
+                _pending = false;
+                k = _src.Kind;
+                if (k == StreamTokenKind.None) { Finish(); return false; }
+            }
+            else
+            {
+                if (!_src.Read()) { Finish(); return false; }
+                k = _src.Kind;
+            }
+            switch (k)
+            {
+                case StreamTokenKind.StartElement:
+                    EnterElement();
+                    return true;
+                case StreamTokenKind.EndElement:
+                    if (limit != null && _frames[_depth - 1] == limit) { _pending = true; _gen++; return false; }
+                    Pop();
+                    break;
+                case StreamTokenKind.Text:
+                    if (ReadText()) return true;
+                    break;
+                case StreamTokenKind.Comment:
+                    EnterLeaf(NodeKind.Comment, default);
+                    return true;
+                case StreamTokenKind.ProcessingInstruction:
+                    EnterLeaf(NodeKind.ProcessingInstruction, new QName("", _src.LocalName));
+                    return true;
+            }
+        }
+    }
+
+    /// <summary>Skips the content of the current element (XmlReader.Skip); the cursor then has no current node and
+    /// the element handle becomes stale. No-op for non-element nodes.</summary>
+    public void Skip()
+    {
+        if (!_has || _kind != NodeKind.Element) return;
+        var f = Top;
+        if (!f.Empty) { _src.SkipSubtree(); _pending = true; }
+        Pop();
+        _closeCurrent = false;
+        _has = false;
+        _gen++;
+    }
+
+    /// <summary>True when the current element/PI is named (<paramref name="ns"/>, <paramref name="local"/>); no allocation.</summary>
+    public bool MatchesName(ReadOnlySpan<char> ns, ReadOnlySpan<char> local)
+    {
+        if (!_has) return false;
+        if (_kind == NodeKind.Element)
+        {
+            var n = Top.Name;
+            return local.SequenceEqual(n.Local) && ns.SequenceEqual(n.Namespace);
+        }
+        return _kind == NodeKind.ProcessingInstruction && ns.IsEmpty && local.SequenceEqual(_leafName.Local);
+    }
+
+    /// <summary>True when the current node passes <paramref name="matcher"/> (element principal node kind).</summary>
+    public bool Matches(in NameMatcher matcher) => _has && matcher.Matches(this);
+
+    /// <summary>Value of attribute (<paramref name="ns"/>, <paramref name="local"/>) of the current element, or null. Allocates the value string.</summary>
+    public string? GetAttribute(string local, string ns = "")
+    {
+        RequireElement();
+        return _src.GetAttribute(ns, local);
+    }
+
+    /// <summary>Compares an attribute of the current element with a value, without allocating when possible.</summary>
+    public bool AttributeEquals(string local, string ns, string value)
+    {
+        RequireElement();
+        return _src.AttributeValueEquals(ns, local, value, _scratch);
+    }
+
+    /// <summary>In-scope namespaces of the current element (allocates; current element only).</summary>
+    public IDictionary<string, string> GetInScopeNamespaces()
+    {
+        RequireElement();
+        return _src.GetNamespacesInScope();
+    }
+
+    /// <summary>The current node as a handle (allocated lazily, cached per position).</summary>
+    public StreamNode Current
+    {
+        get
+        {
+            if (!_has) throw Errors.NoCurrent();
+            if (_cachedGen == _gen && _cached != null) return _cached;
+            StreamNode n = _kind is NodeKind.Document or NodeKind.Element
+                ? HandleFor(Top)
+                : new StreamNode(this, _kind, _leafName, _leafSeq, _gen, Top, Top.Serial, _leafPos, null);
+            _cached = n; _cachedGen = _gen;
+            return n;
+        }
+    }
+
+    internal StreamNode HandleFor(StackFrame f) =>
+        new(this, f.Kind, f.Name, f.Seq, f.EnterGen, f, f.Serial, f.Position, null);
+
+    internal StreamNode MakeAttribute(StackFrame owner, QName name, string value, long seq) =>
+        new(this, NodeKind.Attribute, name, seq, _gen, owner, owner.Serial, 0, value);
+
+    /// <summary>True if <paramref name="n"/> is the node the cursor is positioned on.</summary>
+    internal bool IsCurrent(StreamNode n)
+    {
+        if (!_has || n.Cursor != this) return false;
+        return n.Kind is NodeKind.Document or NodeKind.Element
+            ? n.Frame.Serial == n.FrameSerial && n.Frame.EnterGen == _gen && ReferenceEquals(Top, n.Frame)
+            : n.Gen == _gen;
+    }
+
+    // ------------------------------------------------------------------ subtree consumption
+
+    /// <summary>Consumes the content of the current element and returns its string value in the pooled buffer.
+    /// The cursor then has no current node (ancestors stay valid; the next MoveNext continues after the element).
+    /// Valid until the next cursor operation. For text nodes returns the text without consuming anything.</summary>
+    public ReadOnlySpan<char> ConsumeText()
+    {
+        if (!_has) throw Errors.NoCurrent();
+        if (_kind == NodeKind.Text) return _buf.AsSpan(0, _bufLen);
+        if (_kind != NodeKind.Element) throw Errors.Unsupported("string value of this node kind");
+        var f = Top;
+        _bufLen = 0;
+        if (f.Empty) return default;
+        int d = 0;
+        for (; ; )
+        {
+            if (!_src.Read()) throw new XmlException("Unexpected end of input");
+            switch (_src.Kind)
+            {
+                case StreamTokenKind.StartElement:
+                    if (!_src.IsEmptyElement) d++;
+                    break;
+                case StreamTokenKind.EndElement:
+                    if (d == 0) goto done;
+                    d--;
+                    break;
+                case StreamTokenKind.Text:
+                    AppendToken();
+                    break;
+            }
+        }
+    done:
+        _pending = true; _has = false; _gen++;
+        return _buf.AsSpan(0, _bufLen);
+    }
+
+    /// <summary>Allocating variant of <see cref="ConsumeText"/>.</summary>
+    public string ConsumeStringValue() => new(ConsumeText());
+
+    internal XdmDocument Materialize(StreamNode node)
+    {
+        if (!_options.SubtreeBuffering)
+            throw Errors.Streamability("subtree buffering is not enabled (StreamingOptions.SubtreeBuffering) - cannot materialize a node");
+        if (!IsCurrent(node)) throw Errors.Stale();
+        var b = new XdmTreeBuilder();
+        switch (_kind)
+        {
+            case NodeKind.Text: b.Text(new string(_buf, 0, _bufLen)); break;
+            case NodeKind.Comment: b.Comment(_src.Value); break;
+            case NodeKind.ProcessingInstruction: b.ProcessingInstruction(_leafName.Local, _src.Value); break;
+            case NodeKind.Element: MaterializeElement(b); break;
+            default: throw Errors.Streamability("only element, text, comment and processing-instruction nodes can be materialized");
+        }
+        return b.Complete();
+    }
+
+    private void MaterializeElement(XdmTreeBuilder b)
+    {
+        var f = Top;
+        b.StartElement(f.Name);
+        foreach (var kv in _src.GetNamespacesInScope())
+            if (kv.Key != "xml") b.Namespace(kv.Key, kv.Value);
+        if (_src.AttributeCount > 0 && _src.MoveToFirstAttribute())
+        {
+            do
+            {
+                if (_src.IsNamespaceDeclaration) continue;
+                b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), _src.Value);
+            } while (_src.MoveToNextAttribute());
+            _src.MoveToElement();
+        }
+        if (f.Empty) { b.EndElement(); return; }
+        int d = 0;
+        for (; ; )
+        {
+            if (!_src.Read()) throw new XmlException("Unexpected end of input");
+            switch (_src.Kind)
+            {
+                case StreamTokenKind.StartElement:
+                    b.StartElement(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix));
+                    bool empty = _src.IsEmptyElement;
+                    if (_src.AttributeCount > 0 && _src.MoveToFirstAttribute())
+                    {
+                        do
+                        {
+                            if (_src.Prefix == "xmlns") b.Namespace(_src.LocalName, _src.Value);
+                            else if (_src.Prefix.Length == 0 && _src.LocalName == "xmlns") b.Namespace("", _src.Value);
+                            else b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), _src.Value);
+                        } while (_src.MoveToNextAttribute());
+                        _src.MoveToElement();
+                    }
+                    if (empty) b.EndElement(); else d++;
+                    break;
+                case StreamTokenKind.EndElement:
+                    b.EndElement();
+                    if (d == 0) goto done;
+                    d--;
+                    break;
+                case StreamTokenKind.Text:
+                    _bufLen = 0; AppendToken();
+                    b.Text(new string(_buf, 0, _bufLen));
+                    break;
+                case StreamTokenKind.Comment: b.Comment(_src.Value); break;
+                case StreamTokenKind.ProcessingInstruction: b.ProcessingInstruction(_src.LocalName, _src.Value); break;
+            }
+        }
+    done:
+        _pending = true; _has = false; _gen++;
+    }
+
+    internal string CurrentValueString(StreamNode n)
+    {
+        if (!IsCurrent(n)) throw Errors.Stale();
+        return n.Kind == NodeKind.Text ? new string(_buf, 0, _bufLen) : _src.Value;
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    private void RequireElement()
+    {
+        if (!_has || _kind != NodeKind.Element) throw Errors.Streamability("attributes/namespaces are only available while positioned on an element");
+    }
+
+    private StackFrame Push(NodeKind kind)
+    {
+        if (_depth == _frames.Length) Array.Resize(ref _frames, _depth * 2);
+        var f = _frames[_depth] ??= new StackFrame();
+        f.Kind = kind; f.Depth = _depth; f.Empty = false; f.ChildCount = 0; f.ElementCount = 0; f.StateMask = 0;
+        f.Position = 0; f.ElementPosition = 0; f.Name = default;
+        _depth++;
+        return f;
+    }
+
+    private void Pop()
+    {
+        var f = _frames[--_depth];
+        f.Serial++;
+    }
+
+    private void Finish()
+    {
+        while (_depth > 0) Pop();
+        _state = State.Done;
+        _has = false;
+        _pending = false;
+        _gen++;
+    }
+
+    private void EnterElement()
+    {
+        var parent = _frames[_depth - 1];
+        var f = Push(NodeKind.Element);
+        f.Name = new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix);
+        f.Empty = _src.IsEmptyElement;
+        parent.ChildCount++; parent.ElementCount++;
+        f.Position = parent.ChildCount;
+        f.ElementPosition = parent.ElementCount;
+        f.Seq = _seq++;
+        _seq += _src.AttributeCount;
+        _gen++;
+        f.EnterGen = _gen;
+        _kind = NodeKind.Element;
+        _has = true;
+        _closeCurrent = f.Empty;
+    }
+
+    private void EnterLeaf(NodeKind kind, QName name)
+    {
+        var parent = _frames[_depth - 1];
+        parent.ChildCount++;
+        _leafPos = parent.ChildCount;
+        _leafSeq = _seq++;
+        _leafName = name;
+        _kind = kind;
+        _gen++;
+        _has = true;
+    }
+
+    /// <summary>Reads the text token(s) at the reader position into the pooled buffer, merging adjacent text tokens.
+    /// Leaves the reader on the first non-text token (pending). Returns false if the text is dropped.</summary>
+    private bool ReadText()
+    {
+        _bufLen = 0;
+        do
+        {
+            AppendToken();
+        } while (_src.Read() && _src.Kind == StreamTokenKind.Text);
+        _pending = true;
+        if (_depth == 1 || _options.StripWhitespace)
+        {
+            if (_buf.AsSpan(0, _bufLen).IndexOfAnyExcept(" \t\r\n") < 0) return false;
+        }
+        if (_bufLen == 0) return false;
+        EnterLeaf(NodeKind.Text, default);
+        return true;
+    }
+
+    private void AppendToken()
+    {
+        if (!_src.CanReadValueChunk)
+        {
+            var s = _src.Value;
+            Ensure(s.Length);
+            s.CopyTo(0, _buf, _bufLen, s.Length);
+            _bufLen += s.Length;
+            return;
+        }
+        for (; ; )
+        {
+            if (_buf.Length - _bufLen < 256) Ensure(256);
+            int n = _src.ReadValueChunk(_buf, _bufLen, _buf.Length - _bufLen);
+            if (n == 0) break;
+            _bufLen += n;
+        }
+    }
+
+    private void Ensure(int extra)
+    {
+        if (_bufLen + extra <= _buf.Length) return;
+        var nb = ArrayPool<char>.Shared.Rent(Math.Max(_buf.Length * 2, _bufLen + extra));
+        Array.Copy(_buf, nb, _bufLen);
+        ArrayPool<char>.Shared.Return(_buf);
+        _buf = nb;
+    }
+
+    public void Dispose()
+    {
+        if (_buf.Length > 0)
+        {
+            ArrayPool<char>.Shared.Return(_buf);
+            ArrayPool<char>.Shared.Return(_scratch);
+            _buf = [];
+            _scratch = [];
+        }
+        for (int i = 0; i < _frames.Length; i++) if (_frames[i] != null) _frames[i].Serial++;
+        _depth = 0; _has = false; _state = State.Done;
+        _gen++;
+        if (_owns) _src.Dispose();
+    }
+}
+
+internal static class Errors
+{
+    public static XPathException Stale() => new("XTDE3365", "streaming: node no longer available (the cursor has moved past it)");
+    public static XPathException NoCurrent() => new("XTDE3365", "streaming: the cursor has no current node");
+    public static XPathException Streamability(string msg) => new("XTSE3430", "streaming: " + msg);
+    public static XPathException Unsupported(string what) => new("XTSE3430", $"streaming: {what} is not streamable; consume it explicitly or materialize the subtree");
+}
