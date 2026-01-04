@@ -1,0 +1,603 @@
+using System.Collections;
+using Xslt.XPath.Ast;
+using Path = Xslt.XPath.Ast.Path;
+using Range = Xslt.XPath.Ast.Range;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.XPath.Evaluation;
+
+/// <summary>XPath 2.0 expression evaluator (tree walker over the <see cref="Expr"/> AST).</summary>
+public static class XPathEvaluator
+{
+    private static readonly ISequence[] NoArgs = [];
+
+    // ------------------------------------------------------------------ public entry points
+
+    /// <summary>Evaluates a parsed expression. The focus and variable scope of <paramref name="ctx"/> are restored afterwards.</summary>
+    public static ISequence Evaluate(Expr expr, DynamicContext ctx)
+    {
+        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var scope = ctx.Scope;
+        try { return Eval(expr, ctx); }
+        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.Scope = scope; }
+    }
+
+    public static ISequence Evaluate(string xpath, INode? contextNode, StaticNamespaces? ns = null,
+        IReadOnlyDictionary<QName, ISequence>? vars = null)
+    {
+        ns ??= new StaticNamespaces();
+        var expr = XPathParser.Parse(xpath, ns);
+        var ctx = new DynamicContext(contextNode) { Namespaces = ns };
+        if (vars != null)
+            foreach (var kv in vars) ctx.SetVariable(kv.Key, kv.Value);
+        return Evaluate(expr, ctx);
+    }
+
+    // ------------------------------------------------------------------ dispatcher
+
+    internal static ISequence Eval(Expr e, DynamicContext c)
+    {
+        switch (e)
+        {
+            case Literal l: return l.Value;
+            case VarRef v: return LookupVar(v.Name, c);
+            case ContextItem: return c.ContextItem ?? throw NoContext();
+            case Path p: return EvalPath(p, c);
+            case Binary b: return EvalBinary(b, c);
+            case FunctionCall f: return EvalCall(f, c);
+            case Sequence s: return EvalSequence(s, c);
+            case Filter f: return EvalFilter(f, c);
+            case If i: return Atomics.EffectiveBooleanValue(Eval(i.Cond, c)) ? Eval(i.Then, c) : Eval(i.Else, c);
+            case Unary u: return EvalUnary(u, c);
+            case Range r: return EvalRange(r, c);
+            case For f:
+                {
+                    var b = new Seq.Builder();
+                    EvalFor(f, 0, c, ref b);
+                    return b.ToSequence();
+                }
+            case Quantified q: return XsBoolean.Of(EvalQuantified(q, 0, c));
+            case InstanceOf io: return XsBoolean.Of(Matches(Eval(io.Operand, c), io.Type));
+            case Treat t:
+                {
+                    var v = Eval(t.Operand, c);
+                    if (!Matches(v, t.Type)) throw new XPathException("XPDY0050", "Value does not match the required type in 'treat as'");
+                    return v;
+                }
+            case Cast cs: return EvalCast(cs, c);
+            case Castable ca: return XsBoolean.Of(EvalCastable(ca, c));
+            default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
+        }
+    }
+
+    internal static XPathException NoContext() => new("XPDY0002", "The context item is absent");
+
+    private static ISequence LookupVar(QName name, DynamicContext c)
+    {
+        for (var s = c.Scope; s != null; s = s.Parent)
+            if (s.Name == name) return s.Value;
+        throw new XPathException("XPST0008", $"Variable ${name} is not declared");
+    }
+
+    private static void AddAll(ref Seq.Builder b, ISequence s)
+    {
+        int n = s.Count;
+        if (n == 1) { b.Add(s[0]); return; }
+        for (int i = 0; i < n; i++) b.Add(s[i]);
+    }
+
+    private static ISequence EvalSequence(Sequence s, DynamicContext c)
+    {
+        var items = s.Items;
+        if (items.Length == 0) return Seq.Empty;
+        if (items.Length == 1) return Eval(items[0], c);
+        var b = new Seq.Builder();
+        for (int i = 0; i < items.Length; i++) AddAll(ref b, Eval(items[i], c));
+        return b.ToSequence();
+    }
+
+    private static ISequence EvalCall(FunctionCall f, DynamicContext c)
+    {
+        if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn))
+            throw new XPathException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+        int n = f.Args.Length;
+        if (n == 0) return fn(c, NoArgs);
+        var args = new ISequence[n];
+        for (int i = 0; i < n; i++) args[i] = Eval(f.Args[i], c);
+        return fn(c, args);
+    }
+
+    // ------------------------------------------------------------------ ranges / unary
+
+    private static IAtomicValue? AtomizeOpt(ISequence s)
+    {
+        int n = s.Count;
+        if (n == 0) return null;
+        if (n > 1) throw new XPathException("XPTY0004", "A sequence of more than one item is not allowed here");
+        return Atomics.AtomizeItem(s[0]);
+    }
+
+    private static ISequence EvalRange(Range r, DynamicContext c)
+    {
+        var fs = Eval(r.From, c);
+        var ts = Eval(r.To, c);
+        var f = AtomizeOpt(fs);
+        var t = AtomizeOpt(ts);
+        if (f == null || t == null) return Seq.Empty;
+        long from = RangeBound(f), to = RangeBound(t);
+        if (from > to) return Seq.Empty;
+        if (from == to) return XsInteger.Of(from);
+        long count = to - from + 1;
+        if (count > int.MaxValue || count <= 0) throw new XPathException("FOAR0002", "Range too large");
+        return new RangeSequence(from, (int)count);
+    }
+
+    private static long RangeBound(IAtomicValue v)
+    {
+        if (v is XsInteger i) return i.Value;
+        if (v is XsUntypedAtomic u && Atomics.Cast(u, XsType.Integer) is XsInteger j) return j.Value;
+        throw new XPathException("XPTY0004", $"Range operand must be xs:integer, found {v.Type}");
+    }
+
+    private static ISequence EvalUnary(Unary u, DynamicContext c)
+    {
+        var a = AtomizeOpt(Eval(u.Operand, c));
+        if (a == null) return Seq.Empty;
+        if (u.Negate) return Atomics.Negate(a);
+        if (a is XsUntypedAtomic) return Atomics.Cast(a, XsType.Double);
+        if (!AtomicTypes.IsNumeric(a)) throw new XPathException("XPTY0004", $"Unary plus is not defined for {a.Type}");
+        return a;
+    }
+
+    // ------------------------------------------------------------------ binary operators
+
+    private static ISequence EvalBinary(Binary b, DynamicContext c)
+    {
+        var op = b.Op;
+        switch (op)
+        {
+            case BinaryOp.Or:
+                return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) || Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
+            case BinaryOp.And:
+                return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
+            case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
+                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
+            case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
+                {
+                    var ls = Eval(b.Left, c);
+                    var rs = Eval(b.Right, c);
+                    var l = AtomizeOpt(ls);
+                    var r = AtomizeOpt(rs);
+                    if (l == null || r == null) return Seq.Empty;
+                    return XsBoolean.Of(Atomics.ValueCompare(op, l, r));
+                }
+            case BinaryOp.Is or BinaryOp.NodeBefore or BinaryOp.NodeAfter:
+                {
+                    var ln = SingleNodeOpt(Eval(b.Left, c));
+                    var rn = SingleNodeOpt(Eval(b.Right, c));
+                    if (ln == null || rn == null) return Seq.Empty;
+                    return XsBoolean.Of(op switch
+                    {
+                        BinaryOp.Is => ln.IsSameNode(rn),
+                        BinaryOp.NodeBefore => ln.CompareDocumentOrder(rn) < 0,
+                        _ => ln.CompareDocumentOrder(rn) > 0,
+                    });
+                }
+            case BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except:
+                return EvalSetOp(op, Eval(b.Left, c), Eval(b.Right, c));
+            default:
+                {
+                    var ls = Eval(b.Left, c);
+                    var rs = Eval(b.Right, c);
+                    var l = AtomizeOpt(ls);
+                    var r = AtomizeOpt(rs);
+                    if (l == null || r == null) return Seq.Empty;
+                    return Atomics.Arithmetic(op, l, r);
+                }
+        }
+    }
+
+    private static INode? SingleNodeOpt(ISequence s)
+    {
+        int n = s.Count;
+        if (n == 0) return null;
+        if (n > 1) throw new XPathException("XPTY0004", "A sequence of more than one item is not allowed as a node comparison operand");
+        return s[0] as INode ?? throw new XPathException("XPTY0004", "Node comparison requires node operands");
+    }
+
+    // ------------------------------------------------------------------ node sequences / set operations
+
+    private static List<INode> ToNodeList(ISequence s, string code = "XPTY0004")
+    {
+        int n = s.Count;
+        var l = new List<INode>(n);
+        for (int i = 0; i < n; i++)
+            l.Add(s[i] as INode ?? throw new XPathException(code, "A node sequence was expected but an atomic value was found"));
+        return l;
+    }
+
+    private static readonly Comparison<INode> DocOrder = static (a, b) => a.CompareDocumentOrder(b);
+
+    /// <summary>Sorts into document order and removes duplicates (skips the sort when already strictly ordered).</summary>
+    internal static void SortDistinct(List<INode> l)
+    {
+        int n = l.Count;
+        if (n < 2) return;
+        bool ordered = true;
+        for (int i = 1; i < n; i++)
+            if (l[i - 1].CompareDocumentOrder(l[i]) >= 0) { ordered = false; break; }
+        if (ordered) return;
+        l.Sort(DocOrder);
+        int w = 1;
+        for (int r = 1; r < n; r++)
+            if (!l[r].IsSameNode(l[w - 1])) l[w++] = l[r];
+        if (w < n) l.RemoveRange(w, n - w);
+    }
+
+    internal static ISequence NodesToSequence(List<INode> l)
+    {
+        switch (l.Count)
+        {
+            case 0: return Seq.Empty;
+            case 1: return l[0];
+            default:
+                var arr = new IItem[l.Count];
+                for (int i = 0; i < arr.Length; i++) arr[i] = l[i];
+                return new ArraySequence(arr);
+        }
+    }
+
+    private static ISequence EvalSetOp(BinaryOp op, ISequence left, ISequence right)
+    {
+        var a = ToNodeList(left);
+        var b = ToNodeList(right);
+        if (op == BinaryOp.Union)
+        {
+            a.AddRange(b);
+            SortDistinct(a);
+            return NodesToSequence(a);
+        }
+        SortDistinct(a);
+        SortDistinct(b);
+        bool intersect = op == BinaryOp.Intersect;
+        var res = new List<INode>();
+        int j = 0;
+        for (int i = 0; i < a.Count; i++)
+        {
+            while (j < b.Count && b[j].CompareDocumentOrder(a[i]) < 0) j++;
+            bool match = j < b.Count && b[j].IsSameNode(a[i]);
+            if (match == intersect) res.Add(a[i]);
+        }
+        return NodesToSequence(res);
+    }
+
+    // ------------------------------------------------------------------ for / quantified
+
+    private static void EvalFor(For f, int idx, DynamicContext c, ref Seq.Builder b)
+    {
+        if (idx == f.Bindings.Length)
+        {
+            AddAll(ref b, Eval(f.Return, c));
+            return;
+        }
+        ref readonly var bind = ref f.Bindings[idx];
+        var seq = Eval(bind.In, c);
+        var saved = c.Scope;
+        int n = seq.Count;
+        for (int i = 0; i < n; i++)
+        {
+            c.Scope = new VarScope(bind.Var, seq[i], saved);
+            EvalFor(f, idx + 1, c, ref b);
+        }
+        c.Scope = saved;
+    }
+
+    private static bool EvalQuantified(Quantified q, int idx, DynamicContext c)
+    {
+        if (idx == q.Bindings.Length) return Atomics.EffectiveBooleanValue(Eval(q.Satisfies, c));
+        ref readonly var bind = ref q.Bindings[idx];
+        var seq = Eval(bind.In, c);
+        var saved = c.Scope;
+        int n = seq.Count;
+        for (int i = 0; i < n; i++)
+        {
+            c.Scope = new VarScope(bind.Var, seq[i], saved);
+            bool r = EvalQuantified(q, idx + 1, c);
+            if (q.Every ? !r : r) { c.Scope = saved; return !q.Every; }
+        }
+        c.Scope = saved;
+        return q.Every;
+    }
+
+    // ------------------------------------------------------------------ predicates / filter
+
+    private static bool IsNumericItem(IItem i, out IAtomicValue a)
+    {
+        if (i is IAtomicValue v && AtomicTypes.IsNumeric(v)) { a = v; return true; }
+        a = null!;
+        return false;
+    }
+
+    private static bool PositionMatches(IAtomicValue a, int pos) => a switch
+    {
+        XsInteger i => i.Value == pos,
+        XsDecimal d => d.Value == pos,
+        XsDouble d => d.Value == pos,
+        XsFloat f => f.Value == pos,
+        _ => false,
+    };
+
+    /// <summary>Filters <paramref name="items"/> in place by one predicate. Leaves the focus modified; callers restore it.</summary>
+    private static void ApplyPredicate<T>(List<T> items, Expr pred, DynamicContext c) where T : class, IItem
+    {
+        int size = items.Count;
+        if (size == 0) return;
+        if (pred is Literal { Value: XsInteger lit })
+        {
+            long k = lit.Value;
+            if (k >= 1 && k <= size) { var keep = items[(int)k - 1]; items.Clear(); items.Add(keep); }
+            else items.Clear();
+            return;
+        }
+        int w = 0;
+        for (int i = 0; i < size; i++)
+        {
+            var item = items[i];
+            c.ContextItem = item; c.Position = i + 1; c.Size = size;
+            var r = Eval(pred, c);
+            bool keep;
+            if (r.Count == 1 && IsNumericItem(r[0], out var num)) keep = PositionMatches(num, i + 1);
+            else keep = Atomics.EffectiveBooleanValue(r);
+            if (keep) items[w++] = item;
+        }
+        if (w < size) items.RemoveRange(w, size - w);
+    }
+
+    private static ISequence EvalFilter(Filter f, DynamicContext c)
+    {
+        var seq = Eval(f.Primary, c);
+        int n = seq.Count;
+        if (n == 0) return seq;
+        var list = new List<IItem>(n);
+        for (int i = 0; i < n; i++) list.Add(seq[i]);
+        var item = c.ContextItem; int pos = c.Position, size = c.Size;
+        foreach (var pred in f.Predicates)
+        {
+            ApplyPredicate(list, pred, c);
+            if (list.Count == 0) break;
+        }
+        c.ContextItem = item; c.Position = pos; c.Size = size;
+        return Seq.Of(list);
+    }
+
+    // ------------------------------------------------------------------ paths
+
+    private static ISequence EvalPath(Path p, DynamicContext c)
+    {
+        ISequence cur;
+        string firstError = "XPTY0019";
+        var steps = p.Steps;
+        if (p.Rooted)
+        {
+            var ci = c.ContextItem ?? throw NoContext();
+            if (ci is not INode cn) throw new XPathException("XPTY0020", "The context item of a rooted path is not a node");
+            INode root = cn;
+            for (var par = root.Parent; par != null; par = par.Parent) root = par;
+            if (root.Kind != NodeKind.Document) throw new XPathException("XPDY0050", "The root of the context node is not a document node");
+            cur = root;
+        }
+        else if (p.Start != null)
+        {
+            cur = Eval(p.Start, c);
+        }
+        else
+        {
+            cur = c.ContextItem ?? throw NoContext();
+            firstError = "XPTY0020";
+        }
+
+        var savedItem = c.ContextItem; int savedPos = c.Position, savedSize = c.Size;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var step = steps[i];
+            if (step.AxisStep is { } ax)
+            {
+                // '//name' (descendant-or-self::node()/child::name without predicates) == descendant::name
+                if (ax.Axis == Axis.DescendantOrSelf && ax.Test.Kind == NodeTestKind.AnyNode && ax.Predicates.Length == 0
+                    && i + 1 < steps.Length && steps[i + 1].AxisStep is { Axis: Axis.Child, Predicates.Length: 0 } next)
+                {
+                    cur = EvalAxisStep(new Step(Axis.Descendant, next.Test, next.Predicates), cur, c, i == 0 ? firstError : "XPTY0019");
+                    i++;
+                    continue;
+                }
+                cur = EvalAxisStep(ax, cur, c, i == 0 ? firstError : "XPTY0019");
+            }
+            else
+            {
+                cur = EvalExprStep(step.Expression!, cur, c, i == 0 ? firstError : "XPTY0019");
+            }
+            if (cur.Count == 0 && i + 1 < steps.Length)
+            {
+                // Remaining steps cannot add anything, but a later non-node step would not raise errors on empty input either.
+                c.ContextItem = savedItem; c.Position = savedPos; c.Size = savedSize;
+                return Seq.Empty;
+            }
+        }
+        c.ContextItem = savedItem; c.Position = savedPos; c.Size = savedSize;
+        return cur;
+    }
+
+    private static ISequence EvalAxisStep(in Step st, ISequence input, DynamicContext c, string badInputCode)
+    {
+        int n = input.Count;
+        var output = new List<INode>();
+        var axis = st.Axis;
+        var preds = st.Predicates;
+        for (int i = 0; i < n; i++)
+        {
+            var node = input[i] as INode ?? throw new XPathException(badInputCode, "An axis step was applied to a non-node item");
+            // Filter in place when this is the first result list; otherwise collect separately to keep positions per context node.
+            var target = preds.Length == 0 || output.Count == 0 ? output : new List<INode>();
+            foreach (var m in NodeAxes.Select(node, axis))
+                if (AtomicTypes.Matches(m, st.Test, axis)) target.Add(m);
+            if (preds.Length > 0)
+            {
+                var si = c.ContextItem; int sp = c.Position, ss = c.Size;
+                foreach (var pred in preds)
+                {
+                    ApplyPredicate(target, pred, c);
+                    if (target.Count == 0) break;
+                }
+                c.ContextItem = si; c.Position = sp; c.Size = ss;
+                if (!ReferenceEquals(target, output)) output.AddRange(target);
+            }
+        }
+        if (n == 1)
+        {
+            if (NodeAxes.IsReverse(axis)) output.Reverse();
+        }
+        else SortDistinct(output);
+        return NodesToSequence(output);
+    }
+
+    private static ISequence EvalExprStep(Expr expr, ISequence input, DynamicContext c, string badInputCode)
+    {
+        int n = input.Count;
+        var b = new Seq.Builder();
+        bool anyNode = false, anyAtomic = false;
+        for (int i = 0; i < n; i++)
+        {
+            var item = input[i];
+            if (item is not INode) throw new XPathException(badInputCode, "A path step was applied to a non-node item");
+            c.ContextItem = item; c.Position = i + 1; c.Size = n;
+            var r = Eval(expr, c);
+            int rn = r.Count;
+            for (int k = 0; k < rn; k++)
+            {
+                var x = r[k];
+                if (x is INode) anyNode = true; else anyAtomic = true;
+                b.Add(x);
+            }
+        }
+        if (anyNode && anyAtomic)
+            throw new XPathException("XPTY0018", "The result of a path step contains both nodes and atomic values");
+        var res = b.ToSequence();
+        if (!anyNode || res.Count < 2) return res;
+        var nodes = new List<INode>(res.Count);
+        for (int i = 0; i < res.Count; i++) nodes.Add((INode)res[i]);
+        SortDistinct(nodes);
+        return NodesToSequence(nodes);
+    }
+
+    // ------------------------------------------------------------------ sequence types
+
+    internal static bool Matches(ISequence v, SequenceType t)
+    {
+        int n = v.Count;
+        if (t.IsEmptySequence) return n == 0;
+        switch (t.Occurrence)
+        {
+            case ' ': if (n != 1) return false; break;
+            case '?': if (n > 1) return false; break;
+            case '+': if (n < 1) return false; break;
+        }
+        for (int i = 0; i < n; i++)
+            if (!ItemMatches(v[i], t)) return false;
+        return true;
+    }
+
+    private static bool ItemMatches(IItem item, SequenceType t)
+    {
+        if (t.IsAnyItem) return true;
+        if (t.KindTest != null)
+        {
+            if (item is not INode node) return false;
+            return AtomicTypes.MatchesKind(node, t.KindNodeTest ?? new NodeTest(t.KindTest.Value));
+        }
+        if (item is not IAtomicValue a) return false;
+        var name = t.AtomicType!.Value;
+        if (AtomicTypes.IsAnyAtomic(name)) return true;
+        if (AtomicTypes.TryResolve(name, out var xt)) return AtomicTypes.IsInstance(a, xt);
+        throw new XPathException("XPST0051", $"Unknown atomic type {name}");
+    }
+
+    // ------------------------------------------------------------------ cast / castable
+
+    private static XsType ResolveCastTarget(QName name)
+    {
+        if (AtomicTypes.TryResolve(name, out var t)) return t;
+        if (AtomicTypes.IsAnyAtomic(name)) throw new XPathException("XPST0080", "Cannot cast to xs:anyAtomicType");
+        throw new XPathException("XPST0051", $"Unknown or unsupported atomic type {name}");
+    }
+
+    private static ISequence EvalCast(Cast cs, DynamicContext c)
+    {
+        var target = ResolveCastTarget(cs.Target);
+        var v = Eval(cs.Operand, c);
+        var a = AtomizeOpt(v);
+        if (a == null)
+        {
+            if (cs.AllowEmpty) return Seq.Empty;
+            throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+        }
+        return CastAtomic(a, target, c);
+    }
+
+    private static bool EvalCastable(Castable ca, DynamicContext c)
+    {
+        var target = ResolveCastTarget(ca.Target);
+        var v = Eval(ca.Operand, c);
+        if (v.Count == 0) return ca.AllowEmpty;
+        if (v.Count > 1) return false;
+        try { CastAtomic(Atomics.AtomizeItem(v[0]), target, c); return true; }
+        catch (XPathException) { return false; }
+    }
+
+    /// <summary>Casts one atomic value; xs:QName from strings resolves prefixes via the context namespaces.</summary>
+    internal static IAtomicValue CastAtomic(IAtomicValue a, XsType target, DynamicContext c)
+    {
+        if (target == XsType.QName && a is XsString or XsUntypedAtomic)
+        {
+            var s = a.StringValue.Trim(' ', '\t', '\n', '\r');
+            int colon = s.IndexOf(':');
+            if (colon > 0)
+            {
+                string prefix = s[..colon], local = s[(colon + 1)..];
+                if (!IsNcName(prefix) || !IsNcName(local)) throw new XPathException("FORG0001", $"Invalid xs:QName \"{s}\"");
+                if (c.Namespaces == null || !c.Namespaces.TryResolve(prefix, out var uri))
+                    throw new XPathException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
+                return new XsQName(new QName(uri, local, prefix));
+            }
+            if (!IsNcName(s)) throw new XPathException("FORG0001", $"Invalid xs:QName \"{s}\"");
+            return new XsQName(new QName(c.Namespaces?.DefaultElementNamespace ?? "", s));
+        }
+        return Atomics.Cast(a, target);
+    }
+
+    private static bool IsNcName(string s)
+    {
+        if (s.Length == 0) return false;
+        try { System.Xml.XmlConvert.VerifyNCName(s); return true; }
+        catch (System.Xml.XmlException) { return false; }
+    }
+}
+
+/// <summary>Lazy integer range for the 'to' operator: no per-item storage.</summary>
+internal sealed class RangeSequence(long start, int count) : ISequence
+{
+    public int Count => count;
+    public IItem this[int index]
+    {
+        get
+        {
+            if ((uint)index >= (uint)count) throw new ArgumentOutOfRangeException(nameof(index));
+            return XsInteger.Of(start + index);
+        }
+    }
+    public IEnumerator<IItem> GetEnumerator()
+    {
+        for (int i = 0; i < count; i++) yield return XsInteger.Of(start + i);
+    }
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
