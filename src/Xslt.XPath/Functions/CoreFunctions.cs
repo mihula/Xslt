@@ -1,0 +1,571 @@
+using Xslt.XPath.Ast;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.XPath.Functions;
+
+/// <summary>Boolean, numeric, aggregate, sequence, node and diagnostic functions of XPath 2.0 / F&amp;O.</summary>
+internal static class CoreFunctions
+{
+    public static void Register(FunctionLibrary l)
+    {
+        // ---- boolean
+        l.RegisterFn("true", 0, 0, static (_, _) => XsBoolean.True);
+        l.RegisterFn("false", 0, 0, static (_, _) => XsBoolean.False);
+        l.RegisterFn("boolean", 1, 1, static (_, a) => XsBoolean.Of(Atomics.EffectiveBooleanValue(a[0])));
+        l.RegisterFn("not", 1, 1, static (_, a) => XsBoolean.Of(!Atomics.EffectiveBooleanValue(a[0])));
+
+        // ---- focus
+        l.RegisterFn("position", 0, 0, static (c, _) => { Conv.ContextItem(c); return XsInteger.Of(c.Position); });
+        l.RegisterFn("last", 0, 0, static (c, _) => { Conv.ContextItem(c); return XsInteger.Of(c.Size); });
+
+        // ---- string(), number(), data()
+        l.RegisterFn("string", 0, 1, static (c, a) =>
+        {
+            if (a.Length == 0) return XsString.Of(Conv.ContextItem(c).StringValue);
+            var s = a[0];
+            if (s.Count == 0) return XsString.Empty;
+            if (s.Count > 1) throw Conv.TypeError("fn:string", "a sequence of more than one item is not allowed as the argument");
+            return XsString.Of(s[0].StringValue);
+        });
+        l.RegisterFn("number", 0, 1, static (c, a) => Number(a.Length == 0 ? Conv.ContextItem(c) : a[0]));
+        l.RegisterFn("data", 1, 1, static (_, a) => Atomics.AtomizeToSequence(a[0]));
+
+        // ---- sequences: cardinality
+        l.RegisterFn("count", 1, 1, static (_, a) => XsInteger.Of(a[0].Count));
+        l.RegisterFn("empty", 1, 1, static (_, a) => XsBoolean.Of(a[0].Count == 0));
+        l.RegisterFn("exists", 1, 1, static (_, a) => XsBoolean.Of(a[0].Count != 0));
+        l.RegisterFn("zero-or-one", 1, 1, static (_, a) =>
+            a[0].Count <= 1 ? a[0] : throw new XPathException("FORG0003", "fn:zero-or-one called with a sequence containing more than one item"));
+        l.RegisterFn("one-or-more", 1, 1, static (_, a) =>
+            a[0].Count >= 1 ? a[0] : throw new XPathException("FORG0004", "fn:one-or-more called with a sequence containing no items"));
+        l.RegisterFn("exactly-one", 1, 1, static (_, a) =>
+            a[0].Count == 1 ? a[0] : throw new XPathException("FORG0005", "fn:exactly-one called with a sequence containing zero or more than one item"));
+        l.RegisterFn("unordered", 1, 1, static (_, a) => a[0]);
+
+        // ---- sequences: manipulation
+        l.RegisterFn("reverse", 1, 1, static (_, a) => Reverse(a[0]));
+        l.RegisterFn("subsequence", 2, 3, static (_, a) => Subsequence(a));
+        l.RegisterFn("insert-before", 3, 3, static (_, a) => InsertBefore(a));
+        l.RegisterFn("remove", 2, 2, static (_, a) => Remove(a));
+        l.RegisterFn("index-of", 2, 3, static (_, a) => IndexOf(a));
+        l.RegisterFn("distinct-values", 1, 2, static (_, a) => DistinctValues(a[0]));
+        l.RegisterFn("deep-equal", 2, 3, static (_, a) => XsBoolean.Of(DeepEqualSeq(a[0], a[1])));
+
+        // ---- aggregates
+        l.RegisterFn("sum", 1, 2, static (_, a) => Sum(a));
+        l.RegisterFn("avg", 1, 1, static (_, a) => Avg(a[0]));
+        l.RegisterFn("min", 1, 2, static (_, a) => MinMax(a[0], false));
+        l.RegisterFn("max", 1, 2, static (_, a) => MinMax(a[0], true));
+
+        // ---- numeric
+        l.RegisterFn("abs", 1, 1, static (_, a) => Abs(a[0]));
+        l.RegisterFn("ceiling", 1, 1, static (_, a) => Ceiling(a[0]));
+        l.RegisterFn("floor", 1, 1, static (_, a) => Floor(a[0]));
+        l.RegisterFn("round", 1, 1, static (_, a) => Round(a[0]));
+        l.RegisterFn("round-half-to-even", 1, 2, static (_, a) => RoundHalfToEven(a));
+
+        // ---- nodes
+        l.RegisterFn("name", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:name");
+            return n == null || !n.HasName ? XsString.Empty : XsString.Of(NodeName(n));
+        });
+        l.RegisterFn("local-name", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:local-name");
+            return n == null || !n.HasName ? XsString.Empty : XsString.Of(n.Name.Local);
+        });
+        l.RegisterFn("namespace-uri", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:namespace-uri");
+            return n == null || !n.HasName ? XsAnyUri.Of("") : XsAnyUri.Of(n.Name.Namespace);
+        });
+        l.RegisterFn("node-name", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:node-name");
+            return n == null || !n.HasName ? Seq.Empty : XsQName.Of(n.Name);
+        });
+        l.RegisterFn("root", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:root");
+            if (n == null) return Seq.Empty;
+            while (n.Parent != null) n = n.Parent;
+            return n;
+        });
+        l.RegisterFn("base-uri", 0, 1, static (c, a) =>
+        {
+            var n = Conv.NodeOrContext(c, a, "fn:base-uri");
+            string? uri = n is XdmNode x ? x.BaseUri : null;
+            return uri == null ? Seq.Empty : XsAnyUri.Of(uri);
+        });
+        l.RegisterFn("id", 1, 2, static (c, a) => Id(c, a));
+        l.RegisterFn("lang", 1, 2, static (c, a) => Lang(c, a));
+
+        // ---- diagnostics
+        l.RegisterFn("trace", 2, 2, static (c, a) =>
+        {
+            c.TraceHandler?.Invoke(Conv.StringOrEmpty(a[1], "fn:trace"), a[0]);
+            return a[0];
+        });
+        l.RegisterFn("error", 0, 3, static (_, a) => throw RaiseError(a));
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    internal static string NodeName(INode n) => n.Kind == NodeKind.ProcessingInstruction ? n.Name.Local : n.Name.ToString();
+
+    private static ISequence Number(ISequence arg)
+    {
+        int n = arg.Count;
+        if (n == 0) return new XsDouble(double.NaN);
+        if (n > 1) throw Conv.TypeError("fn:number", "a sequence of more than one item is not allowed as the argument");
+        var a = Atomics.AtomizeItem(arg[0]);
+        if (a is XsDouble) return a;
+        try { return Atomics.Cast(a, XsType.Double); }
+        catch (XPathException) { return new XsDouble(double.NaN); }
+    }
+
+    private static ISequence Reverse(ISequence s)
+    {
+        int n = s.Count;
+        if (n < 2) return s;
+        var arr = new IItem[n];
+        for (int i = 0; i < n; i++) arr[n - 1 - i] = s[i];
+        return new ArraySequence(arr);
+    }
+
+    /// <summary>fn:round semantic on double: round half towards +infinity, keeps -0.</summary>
+    internal static double RoundHalfUp(double x)
+    {
+        if (double.IsNaN(x) || double.IsInfinity(x) || x == 0 || Math.Abs(x) >= 4503599627370496.0) return x;
+        double r = Math.Floor(x);
+        double res = x - r >= 0.5 ? r + 1 : r;
+        if (res == 0 && x < 0) return -0.0;
+        return res;
+    }
+
+    private static ISequence Subsequence(ISequence[] a)
+    {
+        var src = a[0];
+        double start = Conv.DoubleReq(a[1], "fn:subsequence");
+        double len = a.Length > 2 ? Conv.DoubleReq(a[2], "fn:subsequence") : double.PositiveInfinity;
+        double s = RoundHalfUp(start);
+        double end = a.Length > 2 ? s + RoundHalfUp(len) : double.PositiveInfinity;
+        if (double.IsNaN(s) || double.IsNaN(end)) return Seq.Empty;
+        int n = src.Count;
+        var b = new Seq.Builder();
+        for (int i = 0; i < n; i++)
+        {
+            double p = i + 1;
+            if (p >= s && p < end) b.Add(src[i]);
+        }
+        return b.ToSequence();
+    }
+
+    private static ISequence InsertBefore(ISequence[] a)
+    {
+        var target = a[0];
+        long pos = Conv.IntegerReq(a[1], "fn:insert-before");
+        var ins = a[2];
+        int n = target.Count;
+        if (ins.Count == 0) return target;
+        if (pos < 1) pos = 1;
+        if (pos > n) pos = n + 1;
+        var b = new Seq.Builder();
+        for (int i = 0; i < n; i++)
+        {
+            if (i + 1 == pos) b.AddRange(ins);
+            b.Add(target[i]);
+        }
+        if (pos == n + 1) b.AddRange(ins);
+        return b.ToSequence();
+    }
+
+    private static ISequence Remove(ISequence[] a)
+    {
+        var target = a[0];
+        long pos = Conv.IntegerReq(a[1], "fn:remove");
+        int n = target.Count;
+        if (pos < 1 || pos > n) return target;
+        var b = new Seq.Builder();
+        for (int i = 0; i < n; i++)
+            if (i + 1 != pos) b.Add(target[i]);
+        return b.ToSequence();
+    }
+
+    // ---- equality helpers (eq semantics where incomparable types are simply unequal)
+
+    private static bool IsStrLike(IAtomicValue v) => v.Type is XsType.String or XsType.UntypedAtomic or XsType.AnyUri;
+
+    private static bool IsNaN(IAtomicValue v) => v is XsDouble { Value: double d } && double.IsNaN(d) || v is XsFloat { Value: float f } && float.IsNaN(f);
+
+    internal static bool AtomicEq(IAtomicValue a, IAtomicValue b, bool nanEqual)
+    {
+        if (AtomicTypes.IsNumeric(a))
+        {
+            if (!AtomicTypes.IsNumeric(b)) return false;
+            if (IsNaN(a) || IsNaN(b)) return nanEqual && IsNaN(a) && IsNaN(b);
+            return Atomics.ValueCompare(BinaryOp.ValEq, a, b);
+        }
+        if (IsStrLike(a)) return IsStrLike(b) && string.Equals(a.StringValue, b.StringValue, StringComparison.Ordinal);
+        if (a is XsBoolean x) return b is XsBoolean y && x.Value == y.Value;
+        if (a is XsQName q) return b is XsQName r && q.Value == r.Value;
+        return false;
+    }
+
+    private sealed class AtomEqualityComparer : IEqualityComparer<IAtomicValue>
+    {
+        public static readonly AtomEqualityComparer Instance = new();
+        public bool Equals(IAtomicValue? x, IAtomicValue? y) => AtomicEq(x!, y!, true);
+        public int GetHashCode(IAtomicValue v)
+        {
+            if (AtomicTypes.IsNumeric(v))
+            {
+                if (IsNaN(v)) return 1;
+                double d = Conv.ToDouble(v);
+                return d == 0 ? 0 : d.GetHashCode();
+            }
+            if (IsStrLike(v)) return v.StringValue.GetHashCode();
+            if (v is XsBoolean b) return b.Value ? 2 : 3;
+            return v.StringValue.GetHashCode();
+        }
+    }
+
+    private static ISequence IndexOf(ISequence[] a)
+    {
+        var seq = Atomics.AtomizeToSequence(a[0]);
+        var search = a[1];
+        if (search.Count != 1) throw Conv.TypeError("fn:index-of", "the search value must be a single atomic value");
+        var s = Atomics.AtomizeItem(search[0]);
+        var b = new Seq.Builder();
+        for (int i = 0; i < seq.Count; i++)
+            if (AtomicEq((IAtomicValue)seq[i], s, false)) b.Add(XsInteger.Of(i + 1));
+        return b.ToSequence();
+    }
+
+    private static ISequence DistinctValues(ISequence arg)
+    {
+        var seq = Atomics.AtomizeToSequence(arg);
+        int n = seq.Count;
+        if (n < 2) return seq;
+        var seen = new HashSet<IAtomicValue>(AtomEqualityComparer.Instance);
+        var b = new Seq.Builder();
+        for (int i = 0; i < n; i++)
+        {
+            var v = (IAtomicValue)seq[i];
+            if (seen.Add(v)) b.Add(v);
+        }
+        return b.ToSequence();
+    }
+
+    // ---- deep-equal
+
+    private static bool DeepEqualSeq(ISequence a, ISequence b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+            if (!DeepEqualItem(a[i], b[i])) return false;
+        return true;
+    }
+
+    private static bool DeepEqualItem(IItem x, IItem y)
+    {
+        if (x is INode nx)
+            return y is INode ny && DeepEqualNode(nx, ny);
+        if (y is INode) return false;
+        return AtomicEq((IAtomicValue)x, (IAtomicValue)y, true);
+    }
+
+    private static List<INode> SignificantChildren(INode n)
+    {
+        var l = new List<INode>();
+        foreach (var c in n.Children)
+            if (c.Kind is not (NodeKind.Comment or NodeKind.ProcessingInstruction)) l.Add(c);
+        return l;
+    }
+
+    private static bool DeepEqualNode(INode x, INode y)
+    {
+        if (x.Kind != y.Kind) return false;
+        switch (x.Kind)
+        {
+            case NodeKind.Text or NodeKind.Comment:
+                return x.StringValue == y.StringValue;
+            case NodeKind.ProcessingInstruction:
+                return x.Name == y.Name && x.StringValue == y.StringValue;
+            case NodeKind.Attribute:
+                return x.Name == y.Name && x.StringValue == y.StringValue;
+            case NodeKind.Document:
+                return DeepEqualChildren(x, y);
+            case NodeKind.Element:
+                {
+                    if (x.Name != y.Name) return false;
+                    var ax = x.Attributes.ToList();
+                    var ay = y.Attributes.ToList();
+                    if (ax.Count != ay.Count) return false;
+                    foreach (var at in ax)
+                    {
+                        bool found = false;
+                        foreach (var bt in ay)
+                            if (bt.Name == at.Name) { found = bt.StringValue == at.StringValue; break; }
+                        if (!found) return false;
+                    }
+                    return DeepEqualChildren(x, y);
+                }
+            default:
+                return x.IsSameNode(y);
+        }
+    }
+
+    private static bool DeepEqualChildren(INode x, INode y)
+    {
+        var cx = SignificantChildren(x);
+        var cy = SignificantChildren(y);
+        if (cx.Count != cy.Count) return false;
+        for (int i = 0; i < cx.Count; i++)
+            if (!DeepEqualNode(cx[i], cy[i])) return false;
+        return true;
+    }
+
+    // ---- aggregates
+
+    private static IAtomicValue[] NumericItems(ISequence arg, string fn)
+    {
+        var atoms = Atomics.Atomize(arg);
+        for (int i = 0; i < atoms.Length; i++)
+        {
+            var v = atoms[i];
+            if (v is XsUntypedAtomic) atoms[i] = Atomics.Cast(v, XsType.Double);
+            else if (!AtomicTypes.IsNumeric(v))
+                throw new XPathException("FORG0006", $"{fn}: invalid argument type {v.Type}");
+        }
+        return atoms;
+    }
+
+    private static ISequence Sum(ISequence[] a)
+    {
+        var items = NumericItems(a[0], "fn:sum");
+        if (items.Length == 0)
+            return a.Length > 1 ? a[1] : XsInteger.Of(0);
+        var acc = items[0];
+        for (int i = 1; i < items.Length; i++) acc = Atomics.Arithmetic(BinaryOp.Add, acc, items[i]);
+        return acc;
+    }
+
+    private static ISequence Avg(ISequence arg)
+    {
+        var items = NumericItems(arg, "fn:avg");
+        if (items.Length == 0) return Seq.Empty;
+        var acc = items[0];
+        for (int i = 1; i < items.Length; i++) acc = Atomics.Arithmetic(BinaryOp.Add, acc, items[i]);
+        return Atomics.Arithmetic(BinaryOp.Div, acc, XsInteger.Of(items.Length));
+    }
+
+    private static int Rank(IAtomicValue v) => v.Type switch
+    {
+        XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
+    };
+
+    private static ISequence MinMax(ISequence arg, bool max)
+    {
+        string fn = max ? "fn:max" : "fn:min";
+        var atoms = Atomics.Atomize(arg);
+        if (atoms.Length == 0) return Seq.Empty;
+        for (int i = 0; i < atoms.Length; i++)
+            if (atoms[i] is XsUntypedAtomic) atoms[i] = Atomics.Cast(atoms[i], XsType.Double);
+        bool numeric = AtomicTypes.IsNumeric(atoms[0]);
+        int topRank = 0;
+        bool nan = false;
+        var best = atoms[0];
+        for (int i = 0; i < atoms.Length; i++)
+        {
+            var v = atoms[i];
+            if (AtomicTypes.IsNumeric(v) != numeric) throw new XPathException("FORG0006", $"{fn}: values are not mutually comparable");
+            if (numeric)
+            {
+                topRank = Math.Max(topRank, Rank(v));
+                if (IsNaN(v)) { nan = true; continue; }
+            }
+            if (i == 0 || (numeric && IsNaN(best))) { best = v; continue; }
+            int cmp;
+            try { cmp = Atomics.Compare(v, best); }
+            catch (XPathException) { throw new XPathException("FORG0006", $"{fn}: values are not mutually comparable"); }
+            if (max ? cmp > 0 : cmp < 0) best = v;
+        }
+        if (!numeric) return best;
+        var target = topRank switch { 0 => XsType.Integer, 1 => XsType.Decimal, 2 => XsType.Float, _ => XsType.Double };
+        if (nan) return target == XsType.Float ? new XsFloat(float.NaN) : new XsDouble(double.NaN);
+        return Atomics.Cast(best, target);
+    }
+
+    // ---- numeric functions
+
+    private static ISequence Abs(ISequence arg)
+    {
+        var v = Conv.NumericOpt(arg, "fn:abs");
+        switch (v)
+        {
+            case null: return Seq.Empty;
+            case XsInteger i:
+                if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow in fn:abs");
+                return i.Value >= 0 ? i : XsInteger.Of(-i.Value);
+            case XsDecimal d: return d.Value >= 0 ? d : new XsDecimal(-d.Value);
+            case XsFloat f: return new XsFloat(Math.Abs(f.Value));
+            default: return new XsDouble(Math.Abs(((XsDouble)v).Value));
+        }
+    }
+
+    private static ISequence Ceiling(ISequence arg)
+    {
+        var v = Conv.NumericOpt(arg, "fn:ceiling");
+        return v switch
+        {
+            null => Seq.Empty,
+            XsInteger => v,
+            XsDecimal d => new XsDecimal(Math.Ceiling(d.Value)),
+            XsFloat f => new XsFloat(MathF.Ceiling(f.Value)),
+            _ => new XsDouble(Math.Ceiling(((XsDouble)v).Value)),
+        };
+    }
+
+    private static ISequence Floor(ISequence arg)
+    {
+        var v = Conv.NumericOpt(arg, "fn:floor");
+        return v switch
+        {
+            null => Seq.Empty,
+            XsInteger => v,
+            XsDecimal d => new XsDecimal(Math.Floor(d.Value)),
+            XsFloat f => new XsFloat(MathF.Floor(f.Value)),
+            _ => new XsDouble(Math.Floor(((XsDouble)v).Value)),
+        };
+    }
+
+    private static ISequence Round(ISequence arg)
+    {
+        var v = Conv.NumericOpt(arg, "fn:round");
+        switch (v)
+        {
+            case null: return Seq.Empty;
+            case XsInteger: return v;
+            case XsDecimal d:
+                {
+                    decimal r = Math.Floor(d.Value);
+                    return new XsDecimal(d.Value - r >= 0.5m ? r + 1 : r);
+                }
+            case XsFloat f: return new XsFloat((float)RoundHalfUp(f.Value));
+            default: return new XsDouble(RoundHalfUp(((XsDouble)v).Value));
+        }
+    }
+
+    private static ISequence RoundHalfToEven(ISequence[] a)
+    {
+        var v = Conv.NumericOpt(a[0], "fn:round-half-to-even");
+        if (v == null) return Seq.Empty;
+        long prec = a.Length > 1 ? Conv.IntegerReq(a[1], "fn:round-half-to-even") : 0;
+        switch (v)
+        {
+            case XsInteger i:
+                if (prec >= 0) return v;
+                return XsInteger.Of((long)EvenDecimal(i.Value, prec));
+            case XsDecimal d: return new XsDecimal(EvenDecimal(d.Value, prec));
+            case XsFloat f: return new XsFloat((float)EvenDouble(f.Value, prec));
+            default: return new XsDouble(EvenDouble(((XsDouble)v).Value, prec));
+        }
+    }
+
+    private static decimal EvenDecimal(decimal x, long prec)
+    {
+        if (prec >= 0)
+            return prec > 28 ? x : Math.Round(x, (int)prec, MidpointRounding.ToEven);
+        if (-prec > 28) return 0m;
+        decimal scale = 1m;
+        for (long i = 0; i < -prec; i++) scale *= 10m;
+        return Math.Round(x / scale, 0, MidpointRounding.ToEven) * scale;
+    }
+
+    private static double EvenDouble(double x, long prec)
+    {
+        if (double.IsNaN(x) || double.IsInfinity(x) || x == 0) return x;
+        if (prec > 300) return x;
+        if (prec < -300) return x < 0 ? -0.0 : 0.0;
+        double scale = Math.Pow(10, Math.Abs(prec));
+        double r = prec >= 0 ? Math.Round(x * scale, MidpointRounding.ToEven) / scale : Math.Round(x / scale, MidpointRounding.ToEven) * scale;
+        if (double.IsInfinity(r) || double.IsNaN(r)) return x;
+        return r;
+    }
+
+    // ---- id / lang
+
+    private static ISequence Id(DynamicContext c, ISequence[] a)
+    {
+        INode? node;
+        if (a.Length > 1)
+        {
+            if (a[1].Count != 1 || a[1][0] is not INode n1) throw Conv.TypeError("fn:id", "the second argument must be a single node");
+            node = n1;
+        }
+        else node = Conv.ContextItem(c) as INode ?? throw Conv.TypeError("fn:id", "the context item is not a node");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in Conv.Strings(a[0], "fn:id"))
+            foreach (var t in s.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)) ids.Add(t);
+        if (ids.Count == 0) return Seq.Empty;
+        var root = node;
+        while (root.Parent != null) root = root.Parent;
+        if (root.Kind != NodeKind.Document) throw new XPathException("FODC0001", "fn:id: the node is not in a tree rooted at a document node");
+        var res = new List<INode>();
+        foreach (var e in NodeAxes.Descendant(root))
+        {
+            if (e.Kind != NodeKind.Element) continue;
+            foreach (var at in e.Attributes)
+            {
+                bool isId = at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace");
+                if (isId && ids.Remove(at.StringValue.Trim())) { res.Add(e); break; }
+            }
+        }
+        return XPathEvaluator.NodesToSequence(res);
+    }
+
+    private static ISequence Lang(DynamicContext c, ISequence[] a)
+    {
+        string test = Conv.StringOrEmpty(a[0], "fn:lang");
+        INode? node;
+        if (a.Length > 1)
+        {
+            if (a[1].Count != 1 || a[1][0] is not INode n1) throw Conv.TypeError("fn:lang", "the second argument must be a single node");
+            node = n1;
+        }
+        else node = Conv.ContextItem(c) as INode ?? throw Conv.TypeError("fn:lang", "the context item is not a node");
+        for (INode? n = node; n != null; n = n.Parent)
+        {
+            if (n.Kind != NodeKind.Element) continue;
+            foreach (var at in n.Attributes)
+            {
+                if (at.Name.Local == "lang" && at.Name.Namespace == "http://www.w3.org/XML/1998/namespace")
+                {
+                    string v = at.StringValue.Trim();
+                    bool match = v.Equals(test, StringComparison.OrdinalIgnoreCase)
+                        || (v.Length > test.Length && v[test.Length] == '-' && v.StartsWith(test, StringComparison.OrdinalIgnoreCase));
+                    return XsBoolean.Of(match);
+                }
+            }
+        }
+        return XsBoolean.False;
+    }
+
+    // ---- fn:error
+
+    private static XPathException RaiseError(ISequence[] a)
+    {
+        string code = "FOER0000";
+        if (a.Length > 0 && a[0].Count > 0)
+        {
+            var v = Atomics.AtomizeItem(a[0][0]);
+            code = v is XsQName q ? q.Value.Local : throw Conv.TypeError("fn:error", "the error code must be an xs:QName");
+        }
+        string desc = a.Length > 1 ? Conv.StringOrEmpty(a[1], "fn:error") : "Error raised by fn:error()";
+        return new XPathException(code, desc);
+    }
+}
