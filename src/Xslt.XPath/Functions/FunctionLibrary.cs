@@ -49,6 +49,15 @@ public sealed class FunctionLibrary
     public FunctionLibrary RegisterFn(string local, int minArgs, int maxArgs, XPathFunction fn) =>
         Register(new QName(FnNamespace, local), minArgs, maxArgs, fn);
 
+    /// <summary>Independent copy of this registry (registrations on the copy do not affect the original).</summary>
+    public FunctionLibrary Clone()
+    {
+        var c = new FunctionLibrary();
+        foreach (var kv in _fixed) c._fixed[kv.Key] = kv.Value;
+        foreach (var kv in _variadic) c._variadic[kv.Key] = kv.Value;
+        return c;
+    }
+
     public bool TryGet(QName name, int arity, out XPathFunction fn)
     {
         if (_fixed.TryGetValue((name, arity), out fn!)) return true;

@@ -29,6 +29,14 @@ public sealed class StaticNamespaces
         return this;
     }
 
+    /// <summary>Independent copy of this namespace context.</summary>
+    public StaticNamespaces Clone()
+    {
+        var c = new StaticNamespaces { DefaultElementNamespace = DefaultElementNamespace, DefaultFunctionNamespace = DefaultFunctionNamespace };
+        foreach (var kv in _map) c._map[kv.Key] = kv.Value;
+        return c;
+    }
+
     public bool TryResolve(string prefix, out string uri)
     {
         if (_map.TryGetValue(prefix, out var u)) { uri = u; return true; }
