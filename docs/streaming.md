@@ -1,0 +1,208 @@
+# Streaming cursor
+
+Namespace `Xslt.XPath.Xdm.Streaming`. A forward-only, pull-based cursor over XML that never builds a tree, for documents too big to materialize. The authoritative design notes are the header comment of `Xdm/Streaming/StreamingCursor.cs`; this page summarizes them and adds usage and measurements.
+
+This is **not** XSLT 3.0 streaming (no streamability analysis, no posture/sweep rules). It is a building block: a cursor, a restricted path selector, and an explicit escape hatch.
+
+## Design
+
+- **Source.** `IStreamTokenSource` is a pull tokenizer. The shipped `XmlReaderTokenSource` wraps `System.Xml.XmlReader` (DTDs prohibited, no resolver). `StreamingCursor.Create(Stream)`, `Create(XmlReader, ..., ownsReader)` and `FromString(xml)` construct it for you.
+- **Window state.** The only thing the cursor remembers is an ancestor stack of pooled frames (element name, sequence number, position among siblings, child counters, and a 64-bit mask scratch used by `StreamSelect`). Frames are reused; after warm-up no frame is allocated.
+- **Attributes and namespaces** are not snapshotted. They are read lazily from the reader while the cursor is positioned on the element, and cannot be read after it moves on.
+- **Text** of the current text node lives in a pooled `char` buffer; adjacent text, CDATA and whitespace tokens are merged into one text node using one token of look-ahead. `CurrentText` is a `ReadOnlySpan<char>` over that buffer, valid until the next movement.
+- **Handles.** `cursor.Current` is a `StreamNode`, a lightweight `INode`. Every movement bumps a *generation*. Text/comment/PI handles are valid while the generation is unchanged. Element and document handles are valid while their pooled frame has not been popped (a serial number detects reuse), that is, while the cursor is still inside that element; this is what makes `parent`, `ancestor` and `ancestor-or-self` work from the stack. Attribute handles carry their value and live while the owning element is open. Using a dead handle throws `XPathException` **XTDE3365**.
+- **Document order.** Each node gets a global sequence number; an element's attributes are numbered right after it, before its children. `StreamNode.CompareDocumentOrder` compares those numbers.
+- **Options.** `StreamingOptions.StripWhitespace` drops whitespace-only text nodes; `SubtreeBuffering` enables `Materialize()`. Without `StripWhitespace`, pretty-printed input yields whitespace text nodes between elements (and whitespace outside the root element is always dropped).
+
+## Raw cursor API
+
+```csharp
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm.Streaming;
+
+const string xml = """
+    <orders>
+      <order id="o1" status="open"><total>10.50</total><note>first</note></order>
+      <order id="o2" status="shipped"><total>99</total></order>
+      <order id="o3" status="open"><total>5</total></order>
+    </orders>
+    """;
+
+using (var c = StreamingCursor.FromString(xml))
+{
+    while (c.MoveNext())
+    {
+        if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order"))
+            Console.WriteLine($"order {c.GetAttribute("id")} depth={c.Depth} pos={c.ElementPosition}");
+    }
+}
+```
+
+```
+order o1 depth=2 pos=1
+order o2 depth=2 pos=2
+order o3 depth=2 pos=3
+```
+
+`MoveNext()` visits nodes in document order: document node, then elements, text, comments and processing instructions (attributes are reached through `GetAttribute`, `AttributeEquals` or the attribute axis). `Skip()` skips the current element's content. Other members: `CurrentKind`, `CurrentName`, `CurrentLocalName`, `CurrentNamespace`, `Depth`, `Position`, `ElementPosition`, `MatchesName(ns, local)` and `Matches(NameMatcher)` (no allocation on the matching path), `GetAttribute(local, ns = "")`, `AttributeEquals`, `GetInScopeNamespaces()`, `Generation`, `HasCurrent`, `IsFinished`, `Dispose()`.
+
+Always dispose the cursor: it returns pooled buffers and, for `Create(Stream)` / `FromString`, disposes the reader.
+
+### Element string values
+
+`StreamNode.StringValue` on an element or document throws XTSE3430, because producing the string consumes the subtree and would silently invalidate later nodes. Ask for it explicitly:
+
+```csharp
+using (var c = StreamingCursor.FromString(xml))
+{
+    while (c.MoveNext())
+        if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "total"))
+            Console.WriteLine(c.ConsumeStringValue());
+}
+```
+
+```
+10.50
+99
+5
+```
+
+`ConsumeText()` returns a `ReadOnlySpan<char>` over the pooled buffer instead (no string allocation); the cursor then has no current node and the next `MoveNext()` continues after the element.
+
+## StreamSelect
+
+`StreamSelect` yields, in document order and lazily, the nodes selected by a simple location path. It is a small NFA: each open element carries a bit mask of the steps already satisfied, so overlapping `//` steps are handled in one pass without duplicates, and subtrees that cannot contribute are skipped with `XmlReader.Skip`.
+
+```csharp
+using Xslt.XPath.Ast;
+using Xslt.XPath.Parsing;
+using Path = Xslt.XPath.Ast.Path;
+
+using (var c = StreamingCursor.FromString(xml))
+{
+    var sel = StreamSelect.FromPath(c, (Path)XPathParser.Parse("//order[@status='open']/@id"));
+    while (sel.MoveNext())
+        Console.WriteLine(sel.Current.StringValue);
+}
+```
+
+```
+o1
+o3
+```
+
+The same selection built from steps, here `/orders/order[@status='shipped']`; `Current` is the element and the cursor sits on it, so cursor accessors work:
+
+```csharp
+using (var c = StreamingCursor.FromString(xml))
+{
+    var sel = new StreamSelect(c, [
+        new StreamStep(Axis.Child, new NodeTest(NodeTestKind.Name, new QName("", "orders"))),
+        new StreamStep(Axis.Child, new NodeTest(NodeTestKind.Name, new QName("", "order")),
+            [new AttributeFilter("", "status", "shipped")]),
+    ]);
+    while (sel.MoveNext())
+        Console.WriteLine("selected " + sel.Current.Name + " id=" + c.GetAttribute("id"));
+}
+```
+
+```
+selected order id=o2
+```
+
+Rules and limits:
+
+- Axes: `child`, `descendant`, `descendant-or-self`, `self`, `attribute`. `parent`, `ancestor`, `following-sibling` and friends are rejected (XTSE3430) when the selector is built.
+- Predicates: only `[@a]` (existence), `[@a = 'literal']` and `and` of those. Positional or general predicates are rejected with XTSE3430 (`//order[2]`).
+- The attribute step must be last and has no predicates. At most 63 steps. Rooted and relative paths behave the same (the path is evaluated from the document node). `descendant-or-self::node()/child::T` is folded into `descendant::T`.
+- Results: element/text/comment/PI handles are valid until the next `MoveNext()`; attribute results are valid while their element is open.
+- `StreamSelect.FromPath` accepts a parsed `Ast.Path` (note the `Path` alias, because `System.IO.Path` also exists). `AsEnumerable()` wraps `MoveNext`/`Current` as an `IEnumerable<StreamNode>`.
+
+## Axes on StreamNode
+
+| Axis | Support |
+| --- | --- |
+| `child`, `descendant`, `descendant-or-self`, `following-sibling` | Supported, but they **drive the cursor**: only valid while the node is the current node, and they invalidate what they walk past. After the cursor has left a node, asking for these axes throws XTSE3430. |
+| `self`, `attribute` | Supported. `attribute` only while the element is current. |
+| `parent`, `ancestor`, `ancestor-or-self` | Supported from the ancestor stack, for as long as the descendant handle is alive. |
+| `preceding`, `preceding-sibling`, `following` | XTSE3430. They need nodes already consumed or not yet read. |
+| `namespace` | Not supported (xmlns declarations are not nodes). |
+| Reverse-document-order sorting | XTSE3430. |
+
+Error codes: **XTSE3430** means "not streamable" (a static-style restriction: unsupported axis, predicate or string-value request, or buffering not enabled); **XTDE3365** means "node no longer available" (a handle used after the cursor moved past it, or no current node).
+
+```csharp
+using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
+{
+    c.MoveNext(); c.MoveNext(); // document, orders
+    c.MoveNext();               // order o1
+    var order = c.Current;
+    Console.WriteLine(order.IsAlive);   // True
+    c.Skip();
+    try { _ = order.Name; } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " " + e.Message); }
+}
+```
+
+```
+True
+XTDE3365 XTDE3365: streaming: node no longer available (the cursor has moved past it)
+```
+
+(Without `StripWhitespace` the third `MoveNext()` would land on a whitespace text node, not on `order`.)
+
+## Escape hatch: `Materialize()`
+
+When a subtree genuinely needs random access, enable `StreamingOptions.SubtreeBuffering` and call `StreamNode.Materialize()` on the current element (also text, comment or PI). It builds an ordinary `XdmDocument` of **only that subtree**, consumes it from the stream, and the cursor then has no current node. Inside the fragment every axis works, including `preceding-sibling`; the streamed node's own `preceding` is still unavailable (the fragment has no past). The returned document contains the element as its only child.
+
+```csharp
+using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
+{
+    while (c.MoveNext())
+    {
+        if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order") && c.GetAttribute("id") == "o1")
+        {
+            XdmDocument frag = c.Current.Materialize();
+            var r = Xslt.XPath.Evaluation.XPathExpression
+                .Compile("order/total * 2, order/note/preceding-sibling::total/string()").Evaluate(frag.Root);
+            Console.WriteLine(string.Join(", ", r.Select(i => i.StringValue)));
+            break;
+        }
+    }
+}
+```
+
+```
+21, 10.50
+```
+
+Without the option, `Materialize()` throws XTSE3430 ("subtree buffering is not enabled"). Memory is bounded by the largest subtree you materialize, not by the document.
+
+## Memory characteristics
+
+Measured with the existing `StreamingMemoryTests` on one run: Debug build, .NET SDK 10.0.402, Windows, a generated file with 200 000 `<item>` elements (1 000 402 nodes; the file is written to a temp path by the test). These are single measurements on a development machine, not a benchmark.
+
+| Measurement | Streaming | Tree (`XdmTreeBuilder.Load`) |
+| --- | --- | --- |
+| Bytes allocated to find one item by attribute | 63 088 | 139 112 584 (about 2 200x more) |
+| Live heap (max sampled while streaming) / after loading the tree | 57 584 | 35 411 576 (about 615x more) |
+| Name-matching loop over 78 002 nodes (`MoveNext` + `Matches` + `MatchesName`) | 0 B | |
+| Skip loop (`MatchesName` + `Skip`) over a 20 000-block document | 0 B | |
+| Select nothing (every group skipped) / full `MoveNext` scan of the 1M-node file | 62 424 B / 60 032 B (one-off `XmlReader` buffers; does not scale with node count) | |
+
+Reproduce:
+
+```
+dotnet test tests/Xslt.XPath.Tests --filter "FullyQualifiedName~StreamingMemoryTests" --logger "console;verbosity=detailed"
+```
+
+The tests assert generous bounds (allocation ratio above 20x, streaming live heap under 2 MB, under 4 KB allocated for the name-matching loop) rather than the exact figures above.
+
+## Honest limits
+
+- **Strings, not spans.** `XmlReader` exposes names and values as `string`. Zero allocation on the matching path therefore depends on `NameTable` atomization (each distinct name becomes one string, then is reused) and pooled buffers. Not allocation-free: creating a `StreamNode` handle (`Current`), reading a comment/PI/attribute value (`GetAttribute` allocates the value), and whatever `XmlReader` allocates internally.
+- **No UTF-8 tokenizer.** `IStreamTokenSource` documents the extension point for a `ReadOnlySpan<byte>`/`PipeReader` tokenizer that exposes names as spans so that nothing is created for non-matching nodes. It is **not implemented**; the span members on the interface only wrap the string ones.
+- **Namespace axis unsupported;** `xmlns` declarations are not nodes. `GetInScopeNamespaces()` allocates and works on the current element only.
+- **DTDs and entities are rejected** by the reader (`DtdProcessing.Prohibit`) when the cursor creates the reader itself. If you pass your own `XmlReader` to `Create(XmlReader, ...)`, its settings apply.
+- **Single consumer, not thread-safe.**
+- **No XPath expression evaluation over the stream.** `StreamSelect` handles simple paths only. `StreamNode` implements `INode`, but the general evaluator (`XPathExpression`) is developed and tested against `XdmNode` trees only; no test runs it over `StreamNode`. Evaluate arbitrary XPath on a streamed subtree via `Materialize()`.
