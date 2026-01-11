@@ -152,8 +152,8 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             var expr = XPathExpression.Compile(text, sc);
             actual = new ActualResult { Sequence = expr.Evaluate(dyn) };
         }
-        catch (XPathStaticException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode }; }
-        catch (XPathException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode }; }
+        catch (XPathStaticException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        catch (XPathException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
 
         // ---- assertions

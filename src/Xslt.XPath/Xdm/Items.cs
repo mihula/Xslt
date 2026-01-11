@@ -20,8 +20,17 @@ public interface IItem : ISequence
 public enum XsType
 {
     UntypedAtomic, String, Boolean, Integer, Decimal, Float, Double, AnyUri, QName,
-    // Phase 2: DateTime, Time, Duration, ...
     Date,
+    // Pre-allocated for the QT3 conformance drive (implementations land in separate worktrees; do not reorder).
+    // Date/time family:
+    DateTime, Time, Duration, YearMonthDuration, DayTimeDuration,
+    GYearMonth, GYear, GMonthDay, GDay, GMonth,
+    // Binary:
+    HexBinary, Base64Binary,
+    // Derived integer types:
+    Long, Int, Short, Byte,
+    NonNegativeInteger, PositiveInteger, NonPositiveInteger, NegativeInteger,
+    UnsignedLong, UnsignedInt, UnsignedShort, UnsignedByte,
 }
 
 public interface IAtomicValue : IItem

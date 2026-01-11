@@ -40,6 +40,7 @@ public sealed class ActualResult
 {
     public XdmSequence Sequence { get; init; }
     public string? ErrorCode { get; init; }
+    public string? ErrorMessage { get; init; }
     public bool IsError => ErrorCode != null;
 }
 
@@ -112,7 +113,7 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
                 return new(Verdict.Unsupported, a.Kind, "serialization assertions are not supported");
         }
 
-        if (actual.IsError) return new(Verdict.Fail, a.Kind, $"expected a result, got error {actual.ErrorCode}");
+        if (actual.IsError) return new(Verdict.Fail, a.Kind, $"expected a result, got error {actual.ErrorCode}: {actual.ErrorMessage}");
         var result = actual.Sequence;
 
         switch (a.Kind)
