@@ -1,0 +1,100 @@
+using Xslt.XPath.Ast;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.XPath.Evaluation;
+
+/// <summary>
+/// An XPath expression parsed and statically checked once. The instance is immutable and may be evaluated
+/// concurrently, provided each thread uses its own <see cref="DynamicContext"/>.
+/// </summary>
+public sealed class XPathExpression
+{
+    private XPathExpression(string source, Expr ast, StaticContext sc) { Source = source; Ast = ast; StaticContext = sc; }
+
+    public string Source { get; }
+    public Expr Ast { get; }
+    public StaticContext StaticContext { get; }
+
+    /// <summary>
+    /// Parses and checks <paramref name="xpath"/>. Throws <see cref="XPathStaticException"/> (XPST0003 syntax, XPST0017 unknown function,
+    /// XPST0081 unknown prefix, XPST0008
+    /// (undeclared variable, only when the static context declares its variables).
+    /// </summary>
+    public static XPathExpression Compile(string xpath, StaticContext? sc = null)
+    {
+        ArgumentNullException.ThrowIfNull(xpath);
+        sc ??= StaticContext.Default;
+        var ast = XPathParser.Parse(xpath, sc.Namespaces);
+        new Checker(sc).Check(ast, sc.VariableNames);
+        return new XPathExpression(xpath, ast, sc);
+    }
+
+    /// <summary>Evaluates against <paramref name="ctx"/>. A context without its own static settings runs under this expression's static context.</summary>
+    public XdmSequence Evaluate(DynamicContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (ctx.UsesImplicitStatic && !ReferenceEquals(StaticContext, StaticContext.Default))
+            ctx = ctx.CloneWithStatic(StaticContext);
+        return XPathEvaluator.EvaluateToXdm(Ast, ctx);
+    }
+
+    /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus.</summary>
+    public XdmSequence Evaluate(IItem? contextItem) => Evaluate(new DynamicContext(contextItem));
+
+    public override string ToString() => Source;
+
+    private sealed class Checker(StaticContext sc)
+    {
+        // vars == null: variable check disabled. Extending creates a new set.
+        public void Check(Expr e, IReadOnlySet<QName>? vars)
+        {
+            switch (e)
+            {
+                case VarRef v:
+                    if (vars != null && !vars.Contains(v.Name))
+                        throw new XPathStaticException("XPST0008", $"Variable ${v.Name} is not declared");
+                    break;
+                case FunctionCall f:
+                    if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _))
+                        throw new XPathStaticException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+                    foreach (var a in f.Args) Check(a, vars);
+                    break;
+                case Sequence s: foreach (var i in s.Items) Check(i, vars); break;
+                case Ast.Range r: Check(r.From, vars); Check(r.To, vars); break;
+                case Binary b: Check(b.Left, vars); Check(b.Right, vars); break;
+                case Unary u: Check(u.Operand, vars); break;
+                case If i: Check(i.Cond, vars); Check(i.Then, vars); Check(i.Else, vars); break;
+                case For f: CheckBindings(f.Bindings, f.Return, vars); break;
+                case Quantified q: CheckBindings(q.Bindings, q.Satisfies, vars); break;
+                case Filter f:
+                    Check(f.Primary, vars);
+                    foreach (var p in f.Predicates) Check(p, vars);
+                    break;
+                case Ast.Path p:
+                    if (p.Start != null) Check(p.Start, vars);
+                    foreach (var st in p.Steps)
+                    {
+                        if (st.Expression != null) Check(st.Expression, vars);
+                        if (st.AxisStep is { } ax) foreach (var pr in ax.Predicates) Check(pr, vars);
+                    }
+                    break;
+                case InstanceOf io: Check(io.Operand, vars); break;
+                case Treat t: Check(t.Operand, vars); break;
+                case Cast c: Check(c.Operand, vars); break;
+                case Castable ca: Check(ca.Operand, vars); break;
+            }
+        }
+
+        private void CheckBindings(ForBinding[] bindings, Expr body, IReadOnlySet<QName>? vars)
+        {
+            var cur = vars;
+            foreach (var b in bindings)
+            {
+                Check(b.In, cur);
+                if (cur != null) cur = new HashSet<QName>(cur) { b.Var };
+            }
+            Check(body, cur);
+        }
+    }
+}

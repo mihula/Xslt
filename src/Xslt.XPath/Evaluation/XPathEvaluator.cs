@@ -23,6 +23,9 @@ public static class XPathEvaluator
         finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.Scope = scope; }
     }
 
+    /// <summary>Evaluates a parsed expression and returns the result as an <see cref="XdmSequence"/>.</summary>
+    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
+
     public static ISequence Evaluate(string xpath, INode? contextNode, StaticNamespaces? ns = null,
         IReadOnlyDictionary<QName, ISequence>? vars = null)
     {

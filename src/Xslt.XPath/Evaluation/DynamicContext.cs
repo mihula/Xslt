@@ -28,10 +28,33 @@ public sealed class DynamicContext
     public int Size { get; set; } = 1;
     internal VarScope? Scope { get; set; }
 
-    public FunctionLibrary Functions { get; set; } = FunctionLibrary.Default;
-    /// <summary>Static namespaces, used e.g. to resolve prefixes in casts to xs:QName.</summary>
-    public StaticNamespaces? Namespaces { get; set; }
-    public string DefaultCollation => CodepointCollation;
+    private StaticContext? _static;
+    private FunctionLibrary? _functions;
+    private StaticNamespaces? _namespaces;
+
+    /// <summary>The static context this evaluation runs under (<see cref="StaticContext.Default"/> unless set).</summary>
+    public StaticContext Static
+    {
+        get => _static ?? StaticContext.Default;
+        set { _static = value ?? throw new ArgumentNullException(nameof(value)); _functions = null; _namespaces = null; }
+    }
+
+    /// <summary>True when neither a static context nor a Functions/Namespaces override was set.</summary>
+    internal bool UsesImplicitStatic => _static == null && _functions == null && _namespaces == null;
+
+    /// <summary>Function library; delegates to <see cref="Static"/> unless explicitly overridden.</summary>
+    public FunctionLibrary Functions
+    {
+        get => _functions ?? Static.Functions;
+        set => _functions = value;
+    }
+    /// <summary>Static namespaces, used e.g. to resolve prefixes in casts to xs:QName. Null unless set here or via a static context.</summary>
+    public StaticNamespaces? Namespaces
+    {
+        get => _namespaces ?? _static?.Namespaces;
+        set => _namespaces = value;
+    }
+    public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
     /// <summary>Receives fn:trace output (label, value). Null = discard.</summary>
     public Action<string, ISequence>? TraceHandler { get; set; }
 
@@ -81,6 +104,13 @@ public sealed class DynamicContext
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
-        Functions = Functions, Namespaces = Namespaces, TraceHandler = TraceHandler, _now = _now,
+        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, _now = _now,
     };
+
+    internal DynamicContext CloneWithStatic(StaticContext sc)
+    {
+        var c = Clone();
+        c.Static = sc;
+        return c;
+    }
 }
