@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xslt.XPath\Xslt.XPath.csproj" />
+    <ProjectReference Include="..\..\tools\Qt3Runner\Qt3Runner.csproj" />
   </ItemGroup>
 
 </Project>
