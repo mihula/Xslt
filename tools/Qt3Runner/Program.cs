@@ -1,0 +1,155 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace Qt3Runner;
+
+public sealed class CliOptions
+{
+    public string Suite { get; set; } = Environment.GetEnvironmentVariable("QT3_PATH") ?? @"C:\Projects\_github\qt3tests";
+    public string? Set { get; set; }
+    public string? Test { get; set; }
+    public string Out { get; set; } = "qt3-results";
+    public int TimeoutMs { get; set; } = 5000;
+    public bool Verbose { get; set; }
+    public bool UpdateBaseline { get; set; }
+    public bool CheckBaseline { get; set; }
+    public string? Baseline { get; set; }
+    public int Parallelism { get; set; } = Environment.ProcessorCount;
+    public string? SkipList { get; set; }
+
+    public static CliOptions Parse(string[] args)
+    {
+        var o = new CliOptions();
+        for (int i = 0; i < args.Length; i++)
+        {
+            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"missing value for {args[i]}");
+            switch (args[i])
+            {
+                case "--suite": o.Suite = Next(); break;
+                case "--set": o.Set = Next(); break;
+                case "--test": o.Test = Next(); break;
+                case "--out": o.Out = Next(); break;
+                case "--timeout-ms": o.TimeoutMs = int.Parse(Next()); break;
+                case "--verbose": o.Verbose = true; break;
+                case "--update-baseline": o.UpdateBaseline = true; break;
+                case "--check-baseline": o.CheckBaseline = true; break;
+                case "--baseline": o.Baseline = Next(); break;
+                case "--parallel": o.Parallelism = int.Parse(Next()); break;
+                case "--skip-list": o.SkipList = Next(); break;
+                default: throw new ArgumentException($"unknown argument {args[i]}");
+            }
+        }
+        return o;
+    }
+}
+
+public static class Program
+{
+    private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>]";
+
+    public static Regex Glob(string pattern) =>
+        new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
+
+    private static string DefaultBaselinePath()
+    {
+        foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
+            {
+                var p = Path.Combine(d.FullName, "tools", "Qt3Runner", "baseline.json");
+                if (Directory.Exists(Path.GetDirectoryName(p))) return p;
+            }
+        return Path.GetFullPath("baseline.json");
+    }
+
+    public static int Main(string[] args)
+    {
+        CliOptions o;
+        try { o = CliOptions.Parse(args); }
+        catch (Exception ex) when (ex is ArgumentException or FormatException) { Console.Error.WriteLine(ex.Message); Console.Error.WriteLine(Usage); return 2; }
+
+        if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
+        var sw = Stopwatch.StartNew();
+        var catalog = Catalog.Load(o.Suite);
+        var support = new SupportTable();
+
+        var setGlob = o.Set == null ? null : Glob(o.Set);
+        var testGlob = o.Test == null ? null : Glob(o.Test);
+        var sets = catalog.Sets.Where(s => setGlob == null || setGlob.IsMatch(s.Name) || setGlob.IsMatch(s.File)).ToList();
+        var skipList = LoadSkipList(o.SkipList);
+
+        var executor = new TestExecutor(catalog, support, o.TimeoutMs);
+        var results = new ConcurrentBag<TestResult>();
+        int done = 0;
+        Parallel.ForEach(sets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, o.Parallelism) }, s =>
+        {
+            TestSet set;
+            try { set = Catalog.LoadSet(o.Suite, s.File); }
+            catch (Exception ex)
+            {
+                results.Add(new TestResult(s.Name, "(test-set)", Status.Crash, "cannot load test-set: " + ex.Message, "", "crash: test-set load"));
+                return;
+            }
+            foreach (var tc in set.Cases)
+            {
+                if (testGlob != null && !testGlob.IsMatch(tc.Name)) continue;
+                var r = skipList.TryGetValue(tc.Name, out var why)
+                    ? new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why)
+                    : executor.Run(set, tc);
+                results.Add(r);
+                if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
+            }
+            int n = Interlocked.Increment(ref done);
+            if (!o.Verbose && n % 50 == 0) Console.Error.WriteLine($"  ... {n}/{sets.Count} test-sets");
+        });
+
+        var all = results.ToList();
+        Console.WriteLine();
+        Console.Write(Reporting.SetTable(all));
+        Console.WriteLine();
+        Console.WriteLine(Reporting.SummaryLine(all));
+        Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads}");
+        Reporting.WriteOutputs(o.Out, all);
+        Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
+
+        var baselinePath = o.Baseline ?? DefaultBaselinePath();
+        int exit = 0;
+        if (o.UpdateBaseline)
+        {
+            Reporting.UpdateBaseline(baselinePath, all);
+            Console.WriteLine($"baseline updated: {baselinePath}");
+        }
+        if (o.CheckBaseline)
+        {
+            var b = Reporting.LoadBaseline(baselinePath);
+            if (b == null) { Console.Error.WriteLine($"baseline not found: {baselinePath}"); return 2; }
+            var reg = Reporting.Regressions(b, all);
+            var ran = all.Where(r => r.Status != Status.Skip).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+            int notRun = b.Passing.Count(k => !ran.Contains(k));
+            Console.WriteLine($"baseline check: {b.Passing.Count} baseline passes, {notRun} not run/skipped this run, {reg.Count} regressions");
+            foreach (var k in reg.Take(100)) Console.WriteLine("  REGRESSION " + k);
+            if (reg.Count > 100) Console.WriteLine($"  ... and {reg.Count - 100} more");
+            if (reg.Count > 0) exit = 1;
+        }
+        // Timed-out workers may still be running; exit explicitly rather than waiting for them.
+        Environment.Exit(exit);
+        return exit;
+    }
+
+    /// <summary>Optional file: one "testName reason" per line; used to quarantine tests that kill the process (e.g. stack overflow).</summary>
+    private static Dictionary<string, string> LoadSkipList(string? explicitPath)
+    {
+        var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        var path = explicitPath ?? Path.Combine(Path.GetDirectoryName(DefaultBaselinePath())!, "skiplist.txt");
+        if (!File.Exists(path)) return d;
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var t = line.Trim();
+            if (t.Length == 0 || t[0] == '#') continue;
+            var i = t.IndexOf(' ');
+            d[i < 0 ? t : t[..i]] = i < 0 ? "quarantined" : t[(i + 1)..].Trim();
+        }
+        return d;
+    }
+}

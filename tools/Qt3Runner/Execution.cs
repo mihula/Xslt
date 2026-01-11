@@ -1,0 +1,180 @@
+using System.Collections.Concurrent;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Qt3Runner;
+
+public enum Status { Pass, Fail, Skip, Crash, Timeout }
+
+/// <param name="Expected">For failures: the failing assertion kind (or "error:CODE"). </param>
+/// <param name="Actual">For failures: "error:CODE", "value", "crash: Type: message" or "timeout".</param>
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "")
+{
+    public string Key => Set + "/" + Test;
+}
+
+public sealed class EnvError(string message) : Exception(message);
+
+public sealed class TestExecutor(Catalog catalog, SupportTable support, int timeoutMs)
+{
+    private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
+    private int _abandoned;
+
+    /// <summary>Number of timed-out worker threads that are still (probably) spinning in the background.</summary>
+    public int AbandonedThreads => _abandoned;
+
+    private const int StackBytes = 16 * 1024 * 1024;
+
+    public TestResult Run(TestSet set, TestCase tc)
+    {
+        var skip = Applicability.SkipReason(set, tc, support);
+        if (skip != null) return new(set.Name, tc.Name, Status.Skip, skip);
+
+        TestResult? result = null;
+        var th = new Thread(() => result = Guard(set, tc), StackBytes) { IsBackground = true, Name = "qt3:" + tc.Name };
+        th.Start();
+        if (!th.Join(timeoutMs))
+        {
+            Interlocked.Increment(ref _abandoned);
+            return new(set.Name, tc.Name, Status.Timeout, $"no result after {timeoutMs} ms", "", "timeout");
+        }
+        return result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result");
+    }
+
+    private TestResult Guard(TestSet set, TestCase tc)
+    {
+        try { return RunCore(set, tc); }
+        catch (EnvError ex) { return new(set.Name, tc.Name, Status.Skip, "env: " + ex.Message); }
+        catch (Exception ex) { return Crash(set, tc, ex, "harness"); }
+    }
+
+    private static TestResult Crash(TestSet set, TestCase tc, Exception ex, string where)
+    {
+        var msg = ex.Message.Split('\n')[0].Trim();
+        if (msg.Length > 120) msg = msg[..120];
+        return new(set.Name, tc.Name, Status.Crash, $"{where}: {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}",
+            tc.Result?.Kind ?? "", $"crash: {ex.GetType().Name}: {msg}");
+    }
+
+    private QtEnvironment? ResolveEnv(TestSet set, TestCase tc)
+    {
+        if (tc.InlineEnv != null) return tc.InlineEnv;
+        if (tc.EnvRef == null) return null;
+        if (set.Environments.TryGetValue(tc.EnvRef, out var e) || catalog.Environments.TryGetValue(tc.EnvRef, out e)) return e;
+        throw new EnvError($"environment '{tc.EnvRef}' not found");
+    }
+
+    private XdmDocument LoadDoc(QtEnvironment env, EnvSource src)
+    {
+        if (src.File == null) throw new EnvError("source without file");
+        var path = Path.GetFullPath(Path.Combine(env.BaseDir, src.File.Replace('/', Path.DirectorySeparatorChar)));
+        try
+        {
+            return _docs.GetOrAdd(path, p => new Lazy<XdmDocument>(() =>
+            {
+                using var fs = File.OpenRead(p);
+                return XdmTreeBuilder.Load(fs, new Uri(p).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true });
+            })).Value;
+        }
+        catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)
+        {
+            // Lazy caches the exception: a broken source fails consistently for all tests using it.
+            throw new EnvError($"cannot load source '{src.File}': {ex.Message}");
+        }
+    }
+
+    private TestResult RunCore(TestSet set, TestCase tc)
+    {
+        var env = ResolveEnv(set, tc);
+
+        // ---- static context + dynamic context from the environment
+        var sb = StaticContext.CreateBuilder();
+        var varNames = new HashSet<QName>();
+        IItem? contextItem = null;
+        var vars = new List<(QName, ISequence)>();
+        if (env != null)
+        {
+            if (env.HasSchema) throw new EnvError("environment imports a schema (unsupported)");
+            if (env.Collations.Any(c => c.IsDefault && c.Uri != DynamicContext.CodepointCollation))
+                throw new EnvError("environment sets a non-codepoint default collation (unsupported)");
+            foreach (var (prefix, uri) in env.Namespaces)
+            {
+                if (prefix.Length == 0) sb.DefaultElementNamespace(uri); else sb.AddNamespace(prefix, uri);
+            }
+            if (env.StaticBaseUri != null) sb.BaseUri(env.StaticBaseUri);
+            foreach (var s in env.Sources)
+            {
+                if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
+                var doc = LoadDoc(env, s).Root;
+                if (s.Role == ".") contextItem = doc;
+                else if (s.Role.StartsWith('$')) vars.Add((new QName("", s.Role[1..]), doc));
+            }
+        }
+        foreach (var (q, _) in vars) { varNames.Add(q); sb.AddVariable(q); }
+
+        // params and context-item select are evaluated with the environment's namespaces but no variables/focus
+        var staticNoVars = sb.Build();
+        if (env != null)
+        {
+            foreach (var p in env.Params)
+            {
+                if (p.Select == null) continue;
+                var q = new QName("", p.Name);
+                var v = Evaluate(p.Select, staticNoVars, new DynamicContext());
+                vars.Add((q, v)); varNames.Add(q); sb.AddVariable(q);
+            }
+            if (env.ContextItemSelect != null)
+            {
+                var v = Evaluate(env.ContextItemSelect, staticNoVars, new DynamicContext());
+                if (v.Count == 1) contextItem = v[0];
+            }
+        }
+        var sc = sb.Build();
+
+        var dyn = new DynamicContext(contextItem);
+        foreach (var (q, v) in vars) dyn.SetVariable(q, v);
+
+        string? text = tc.Test;
+        if (text == null && tc.TestFile != null)
+        {
+            try { text = File.ReadAllText(tc.TestFile); }
+            catch (IOException ex) { throw new EnvError("cannot read test file: " + ex.Message); }
+            if (support.XQueryProlog.IsMatch(text)) return new(set.Name, tc.Name, Status.Skip, "xquery-prolog");
+        }
+        if (text == null) throw new EnvError("no test expression");
+
+        // ---- compile + evaluate
+        ActualResult actual;
+        try
+        {
+            var expr = XPathExpression.Compile(text, sc);
+            actual = new ActualResult { Sequence = expr.Evaluate(dyn) };
+        }
+        catch (XPathStaticException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode }; }
+        catch (XPathException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode }; }
+        catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
+
+        // ---- assertions
+        var evaluator = new AssertionEvaluator(sc, dyn, varNames);
+        AssertOutcome o;
+        try { o = evaluator.Evaluate(tc.Result!, actual); }
+        catch (Exception ex) { return Crash(set, tc, ex, "engine(assert)"); }
+
+        var actualKind = actual.IsError ? "error:" + actual.ErrorCode : "value";
+        return o.Verdict switch
+        {
+            Verdict.Pass => new(set.Name, tc.Name, Status.Pass),
+            Verdict.Unsupported => new(set.Name, tc.Name, Status.Skip, "unsupported-assert: " + o.Kind),
+            _ => new(set.Name, tc.Name, Status.Fail, o.Detail, o.Kind, actualKind),
+        };
+    }
+
+    private static XdmSequence Evaluate(string xpath, StaticContext sc, DynamicContext dyn)
+    {
+        try { return XPathExpression.Compile(xpath, sc).Evaluate(dyn); }
+        catch (XPathStaticException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
+        catch (XPathException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
+    }
+}

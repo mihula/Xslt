@@ -1,0 +1,180 @@
+using System.Xml;
+using System.Xml.Linq;
+
+namespace Qt3Runner;
+
+/// <summary>A dependency element: type, value (space separated alternatives) and the satisfied flag (default true).</summary>
+public sealed record Dependency(string Type, string Value, bool Satisfied = true);
+
+public sealed class EnvSource
+{
+    public string Role { get; init; } = ".";
+    public string? File { get; init; }
+    public string? Uri { get; init; }
+    public string? Validation { get; init; }
+}
+
+public sealed class EnvParam
+{
+    public string Name { get; init; } = "";
+    public string? Select { get; init; }
+    public bool Declared { get; init; }
+    public string? As { get; init; }
+}
+
+public sealed class QtEnvironment
+{
+    public string? Name { get; init; }
+    public string BaseDir { get; init; } = "";
+    public List<EnvSource> Sources { get; } = [];
+    public List<EnvParam> Params { get; } = [];
+    public List<(string Prefix, string Uri)> Namespaces { get; } = [];
+    public string? StaticBaseUri { get; set; }
+    public List<(string Uri, bool IsDefault)> Collations { get; } = [];
+    public string? ContextItemSelect { get; set; }
+    public bool HasSchema { get; set; }
+    public bool HasResources { get; set; }
+}
+
+public sealed class TestCase
+{
+    public string Name { get; init; } = "";
+    public string Set { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string? EnvRef { get; init; }
+    public QtEnvironment? InlineEnv { get; init; }
+    public List<Dependency> Dependencies { get; } = [];
+    public string? Test { get; init; }
+    public string? TestFile { get; init; }
+    public bool HasModule { get; init; }
+    public Assertion? Result { get; init; }
+}
+
+public sealed class TestSet
+{
+    public string Name { get; init; } = "";
+    public string FilePath { get; init; } = "";
+    public string Dir => Path.GetDirectoryName(FilePath) ?? "";
+    public List<Dependency> Dependencies { get; } = [];
+    public Dictionary<string, QtEnvironment> Environments { get; } = new(StringComparer.Ordinal);
+    public List<TestCase> Cases { get; } = [];
+}
+
+public sealed class Catalog
+{
+    public string Root { get; init; } = "";
+    public Dictionary<string, QtEnvironment> Environments { get; } = new(StringComparer.Ordinal);
+    public List<(string Name, string File)> Sets { get; } = [];
+
+    public static readonly XNamespace Ns = "http://www.w3.org/2010/09/qt-fots-catalog";
+
+    public static Catalog Load(string suiteDir) => Parse(LoadXml(Path.Combine(suiteDir, "catalog.xml")), suiteDir);
+
+    public static Catalog Parse(XDocument doc, string suiteDir)
+    {
+        var cat = new Catalog { Root = suiteDir };
+        var root = doc.Root!;
+        foreach (var e in root.Elements(Ns + "environment"))
+        {
+            var env = ParseEnvironment(e, suiteDir);
+            if (env.Name != null) cat.Environments[env.Name] = env;
+        }
+        foreach (var e in root.Elements(Ns + "test-set"))
+            cat.Sets.Add(((string?)e.Attribute("name") ?? "", (string?)e.Attribute("file") ?? ""));
+        return cat;
+    }
+
+    public static XDocument LoadXml(string path)
+    {
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
+        using var r = XmlReader.Create(path, settings);
+        return XDocument.Load(r);
+    }
+
+    public static TestSet LoadSet(string suiteDir, string file)
+    {
+        var path = Path.GetFullPath(Path.Combine(suiteDir, file.Replace('/', Path.DirectorySeparatorChar)));
+        return ParseSet(LoadXml(path), path);
+    }
+
+    public static TestSet ParseSet(XDocument doc, string filePath)
+    {
+        var root = doc.Root!;
+        var dir = Path.GetDirectoryName(filePath) ?? "";
+        var set = new TestSet { Name = (string?)root.Attribute("name") ?? Path.GetFileNameWithoutExtension(filePath), FilePath = filePath };
+        foreach (var d in root.Elements(Ns + "dependency")) set.Dependencies.Add(ParseDependency(d));
+        foreach (var e in root.Elements(Ns + "environment"))
+        {
+            var env = ParseEnvironment(e, dir);
+            if (env.Name != null) set.Environments[env.Name] = env;
+        }
+        foreach (var tc in root.Elements(Ns + "test-case"))
+        {
+            var envEl = tc.Element(Ns + "environment");
+            string? envRef = (string?)envEl?.Attribute("ref");
+            QtEnvironment? inline = envEl != null && envRef == null ? ParseEnvironment(envEl, dir) : null;
+            var testEl = tc.Element(Ns + "test");
+            var resultEl = tc.Element(Ns + "result");
+            var c = new TestCase
+            {
+                Name = (string?)tc.Attribute("name") ?? "",
+                Set = set.Name,
+                Description = (string?)tc.Element(Ns + "description") ?? "",
+                EnvRef = envRef,
+                InlineEnv = inline,
+                Test = testEl != null && testEl.Attribute("file") == null ? testEl.Value : null,
+                TestFile = (string?)testEl?.Attribute("file") is { } f ? Path.GetFullPath(Path.Combine(dir, f)) : null,
+                HasModule = tc.Elements(Ns + "module").Any(),
+                Result = resultEl?.Elements().FirstOrDefault() is { } first ? Assertion.Parse(first, dir) : null,
+            };
+            foreach (var d in tc.Elements(Ns + "dependency")) c.Dependencies.Add(ParseDependency(d));
+            set.Cases.Add(c);
+        }
+        return set;
+    }
+
+    public static Dependency ParseDependency(XElement d) =>
+        new((string?)d.Attribute("type") ?? "", (string?)d.Attribute("value") ?? "",
+            !string.Equals((string?)d.Attribute("satisfied"), "false", StringComparison.OrdinalIgnoreCase));
+
+    public static QtEnvironment ParseEnvironment(XElement e, string baseDir)
+    {
+        var env = new QtEnvironment { Name = (string?)e.Attribute("name"), BaseDir = baseDir };
+        foreach (var c in e.Elements())
+        {
+            switch (c.Name.LocalName)
+            {
+                case "source":
+                    env.Sources.Add(new EnvSource
+                    {
+                        Role = (string?)c.Attribute("role") ?? ".", File = (string?)c.Attribute("file"),
+                        Uri = (string?)c.Attribute("uri"), Validation = (string?)c.Attribute("validation"),
+                    });
+                    break;
+                case "param":
+                    env.Params.Add(new EnvParam
+                    {
+                        Name = (string?)c.Attribute("name") ?? "", Select = (string?)c.Attribute("select"),
+                        Declared = (string?)c.Attribute("declared") == "true", As = (string?)c.Attribute("as"),
+                    });
+                    break;
+                case "namespace":
+                    env.Namespaces.Add(((string?)c.Attribute("prefix") ?? "", (string?)c.Attribute("uri") ?? ""));
+                    break;
+                case "static-base-uri":
+                    env.StaticBaseUri = (string?)c.Attribute("uri");
+                    break;
+                case "collation":
+                    env.Collations.Add(((string?)c.Attribute("uri") ?? "", (string?)c.Attribute("default") == "true"));
+                    break;
+                case "context-item":
+                    env.ContextItemSelect = (string?)c.Attribute("select");
+                    break;
+                case "schema": env.HasSchema = true; break;
+                case "resource": case "collection": env.HasResources = true; break;
+                // decimal-format, function-library etc.: ignored.
+            }
+        }
+        return env;
+    }
+}
