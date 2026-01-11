@@ -16,6 +16,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     private readonly int _offset;
     private readonly int _length;
 
+    /// <summary>The empty sequence (same as <c>default</c> and <c>[]</c>).</summary>
     public static XdmSequence Empty => default;
 
     private XdmSequence(IItem single) { _single = single; _array = null; _offset = 0; _length = 1; }
@@ -35,6 +36,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     // ------------------------------------------------------------ factories
 
+    /// <summary>A one-item sequence (no allocation).</summary>
     public static XdmSequence Of(IItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -55,6 +57,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     /// <summary>Wraps (does not copy) the array; the caller must not mutate it afterwards.</summary>
     public static XdmSequence FromArray(IItem[] items) => Slice(items, 0, items.Length);
 
+    /// <summary>Converts any <see cref="ISequence"/> (same as <see cref="XdmSequenceExtensions.ToXdm"/>).</summary>
     public static XdmSequence From(ISequence sequence)
     {
         ArgumentNullException.ThrowIfNull(sequence);
@@ -67,9 +70,12 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     // ------------------------------------------------------------ queries
 
+    /// <summary>Number of items.</summary>
     public int Count => _array != null ? _length : _single != null ? 1 : 0;
+    /// <summary>True for the empty sequence.</summary>
     public bool IsEmpty => _array == null && _single == null;
 
+    /// <summary>The item at the 0-based <paramref name="index"/>; throws <see cref="ArgumentOutOfRangeException"/> when out of range.</summary>
     public IItem this[int index]
     {
         get
@@ -117,6 +123,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     public XdmSequence Subsequence(int start) => Subsequence(start, Count - start);
 
+    /// <summary>Flat concatenation. Returns an operand unchanged when the other is empty; otherwise allocates one exact-size array.</summary>
     public XdmSequence Concat(XdmSequence other)
     {
         if (other.IsEmpty) return this;

@@ -17,13 +17,19 @@ public sealed class StaticContext
     /// <summary>Default context: standard prefixes, core functions, no base URI, no static variable check.</summary>
     public static StaticContext Default => DefaultInstance.Value;
 
+    /// <summary>Prefix bindings plus the default element and function namespaces used by the parser.</summary>
     public StaticNamespaces Namespaces { get; }
+    /// <summary>The function library expressions are checked and evaluated against.</summary>
     public FunctionLibrary Functions { get; }
+    /// <summary>Static base URI, or null when none was set.</summary>
     public string? BaseUri { get; }
     /// <summary>Statically known variable names, or null when unbound variables are not checked at compile time.</summary>
     public IReadOnlySet<QName>? VariableNames { get; }
+    /// <summary>Always the Unicode codepoint collation; no other collation is supported yet.</summary>
     public string DefaultCollation => DynamicContext.CodepointCollation;
+    /// <summary>Namespace applied to unprefixed element name tests and type names ("" = none).</summary>
     public string DefaultElementNamespace => Namespaces.DefaultElementNamespace;
+    /// <summary>Namespace applied to unprefixed function names (the fn: namespace by default).</summary>
     public string DefaultFunctionNamespace => Namespaces.DefaultFunctionNamespace;
 
     private StaticContext(StaticNamespaces ns, FunctionLibrary fns, string? baseUri, IReadOnlySet<QName>? vars)

@@ -85,6 +85,12 @@ internal sealed class StackFrame
     public ulong StateMask;
 }
 
+/// <summary>
+/// Forward-only, pull-based cursor over an XML token source that exposes the current node without building a tree.
+/// Call <see cref="MoveNext"/> to advance in document order (document node first); inspect the current node through the
+/// <c>Current*</c> members or the <see cref="Current"/> handle. Dispose it to return pooled buffers (and the source, if owned).
+/// Not thread-safe. See the design notes above for handle validity, supported axes and allocation behaviour.
+/// </summary>
 public sealed class StreamingCursor : IDisposable
 {
     private static int _ids;
@@ -113,6 +119,7 @@ public sealed class StreamingCursor : IDisposable
     private StreamNode? _cached;
     private int _cachedGen = -1;
 
+    /// <summary>Cursor over a custom token source; the source is disposed with the cursor when <paramref name="ownsSource"/> is true.</summary>
     public StreamingCursor(IStreamTokenSource source, StreamingOptions? options = null, bool ownsSource = true)
     {
         _src = source ?? throw new ArgumentNullException(nameof(source));
@@ -121,24 +128,32 @@ public sealed class StreamingCursor : IDisposable
         _buf = ArrayPool<char>.Shared.Rent(1024);
     }
 
+    /// <summary>Cursor over an existing reader. The reader is disposed with the cursor only when <paramref name="ownsReader"/> is true.</summary>
     public static StreamingCursor Create(XmlReader reader, StreamingOptions? options = null, bool ownsReader = false) =>
         new(new XmlReaderTokenSource(reader, ownsReader), options);
 
+    /// <summary>Cursor over a stream (UTF-8/UTF-16 detected by XmlReader; DTDs prohibited). The stream is disposed with the cursor.</summary>
     public static StreamingCursor Create(Stream stream, StreamingOptions? options = null) =>
         new(XmlReaderTokenSource.Create(stream), options);
 
+    /// <summary>Cursor over an in-memory XML string (mainly for tests and samples).</summary>
     public static StreamingCursor FromString(string xml, StreamingOptions? options = null) =>
         new(XmlReaderTokenSource.Create(new StringReader(xml)), options);
 
     // ------------------------------------------------------------------ state
 
+    /// <summary>The options this cursor was created with.</summary>
     public StreamingOptions Options => _options;
+    /// <summary>The token source's name table (used to atomize names for <see cref="NameMatcher"/>), if any.</summary>
     public XmlNameTable? NameTable => _src.NameTable;
     internal IStreamTokenSource Source => _src;
     /// <summary>Bumped on every movement; handles of leaf nodes are valid while it is unchanged.</summary>
     public int Generation => _gen;
+    /// <summary>True while the cursor is positioned on a node (false before the first move, after Skip/ConsumeText, and at the end).</summary>
     public bool HasCurrent => _has;
+    /// <summary>True once the end of the input has been reached or the cursor was disposed.</summary>
     public bool IsFinished => _state == State.Done;
+    /// <summary>Kind of the current node. Throws XTDE3365 when there is no current node.</summary>
     public NodeKind CurrentKind => _has ? _kind : throw Errors.NoCurrent();
 
     /// <summary>Number of ancestors of the current node (document = 0, root element = 1).</summary>

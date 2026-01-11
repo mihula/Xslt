@@ -12,14 +12,19 @@ public sealed class XPathExpression
 {
     private XPathExpression(string source, Expr ast, StaticContext sc) { Source = source; Ast = ast; StaticContext = sc; }
 
+    /// <summary>The XPath text this expression was compiled from.</summary>
     public string Source { get; }
+    /// <summary>The parsed, immutable syntax tree.</summary>
     public Expr Ast { get; }
+    /// <summary>The static context the expression was compiled under (namespaces, functions, declared variables).</summary>
     public StaticContext StaticContext { get; }
 
     /// <summary>
-    /// Parses and checks <paramref name="xpath"/>. Throws <see cref="XPathStaticException"/> (XPST0003 syntax, XPST0017 unknown function,
-    /// XPST0081 unknown prefix, XPST0008
-    /// (undeclared variable, only when the static context declares its variables).
+    /// Parses and statically checks <paramref name="xpath"/> against <paramref name="sc"/> (default: <c>StaticContext.Default</c>).
+    /// Throws <see cref="XPathStaticException"/> with XPST0003 (syntax), XPST0017 (unknown function or arity),
+    /// XPST0081 (undeclared namespace prefix) or XPST0008 (undeclared variable; only checked when the static context
+    /// declares its variables via <c>WithVariables</c>/<c>AddVariable</c>). Note that <see cref="XPathStaticException"/>
+    /// does not derive from <see cref="XPathException"/>.
     /// </summary>
     public static XPathExpression Compile(string xpath, StaticContext? sc = null)
     {
