@@ -58,6 +58,7 @@ public static partial class Atomics
             case XsUntypedAtomic u: return u.Value.Length > 0;
             case XsAnyUri u: return u.Value.Length > 0;
             case XsInteger i: return i.Value != 0;
+            case XsBigInteger: return true;
             case XsDecimal d: return d.Value != 0m;
             case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
             case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
@@ -78,6 +79,7 @@ public static partial class Atomics
     public static IAtomicValue Cast(IAtomicValue v, XsType target)
     {
         if (v.Type == target) return v;
+        if (CastExtra(v, target) is { } extra) return extra;
         switch (target)
         {
             case XsType.String: return XsString.Of(v.StringValue);
@@ -312,17 +314,20 @@ public static partial class Atomics
 
     // ---------------------------------------------------------------- numeric helpers
 
-    private static bool IsNumeric(IAtomicValue v) => v.Type is XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double;
+    private static bool IsNumeric(IAtomicValue v) => IsIntegerFamily(v.Type) || v.Type is XsType.Decimal or XsType.Float or XsType.Double;
 
-    private static int Rank(IAtomicValue v) => v.Type switch
+    private static int Rank(IAtomicValue v) => v is XsInteger ? 0 : v.Type switch
     {
-        XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
+        XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3,
+        _ when IsIntegerFamily(v.Type) => 1, // XsBigInteger: handled as decimal
+        _ => -1,
     };
 
     private static decimal ToDecimal(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
         XsDecimal d => d.Value,
+        XsBigInteger b => (decimal)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -332,6 +337,7 @@ public static partial class Atomics
         XsDecimal d => (double)d.Value,
         XsFloat f => f.Value,
         XsDouble d => d.Value,
+        XsBigInteger b => (double)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -340,6 +346,7 @@ public static partial class Atomics
         XsInteger i => i.Value,
         XsDecimal d => (float)d.Value,
         XsFloat f => f.Value,
+        XsBigInteger b => (float)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -353,6 +360,7 @@ public static partial class Atomics
             throw BadLexical(u.Value, XsType.Double);
         }
         if (!IsNumeric(v)) throw new XPathException("XPTY0004", $"Arithmetic is not defined for {v.Type}");
+        if (v is XsBigInteger big) return new XsDecimal((decimal)big.Value);
         return v;
     }
 
@@ -474,9 +482,9 @@ public static partial class Atomics
 
     private enum Cat { Numeric, Str, Bool, QName, Date, Other }
 
-    private static Cat Category(IAtomicValue v) => v.Type switch
+    private static Cat Category(IAtomicValue v) => IsIntegerFamily(v.Type) ? Cat.Numeric : v.Type switch
     {
-        XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
+        XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
         XsType.String or XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
         XsType.Boolean => Cat.Bool,
         XsType.QName => Cat.QName,
@@ -534,6 +542,7 @@ public static partial class Atomics
     public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
+        if (a is XsBinary || b is XsBinary) return BinaryCompare(op, a, b);
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other)
@@ -601,7 +610,7 @@ public static partial class Atomics
         return ValueCompare(valueOp, x, y);
     }
 
-    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => Category(other) switch
+    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
     {
         Cat.Numeric => Cast(u, XsType.Double),
         Cat.Str => new XsString(u.Value),

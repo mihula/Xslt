@@ -530,7 +530,8 @@ public static class XPathEvaluator
     private static XsType ResolveCastTarget(QName name)
     {
         if (AtomicTypes.TryResolve(name, out var t)) return t;
-        if (AtomicTypes.IsAnyAtomic(name)) throw new XPathException("XPST0080", "Cannot cast to xs:anyAtomicType");
+        if (AtomicTypes.IsAnyAtomic(name) || (name.Namespace == AtomicTypes.XsNamespace && name.Local == "NOTATION"))
+            throw new XPathException("XPST0080", $"Cannot cast to {name}");
         throw new XPathException("XPST0051", $"Unknown or unsupported atomic type {name}");
     }
 
@@ -544,6 +545,7 @@ public static class XPathEvaluator
             if (cs.AllowEmpty) return Seq.Empty;
             throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
         }
+        CheckQNameCastSource(cs.Operand, a, target);
         return CastAtomic(a, target, c);
     }
 
@@ -553,8 +555,21 @@ public static class XPathEvaluator
         var v = Eval(ca.Operand, c);
         if (v.Count == 0) return ca.AllowEmpty;
         if (v.Count > 1) return false;
-        try { CastAtomic(Atomics.AtomizeItem(v[0]), target, c); return true; }
+        try
+        {
+            var a = Atomics.AtomizeItem(v[0]);
+            CheckQNameCastSource(ca.Operand, a, target);
+            CastAtomic(a, target, c);
+            return true;
+        }
         catch (XPathException) { return false; }
+    }
+
+    /// <summary>XPath 2.0 F&O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>
+    private static void CheckQNameCastSource(Expr operand, IAtomicValue a, XsType target)
+    {
+        if (target == XsType.QName && a is not XsQName && operand is not Literal { Value: XsString })
+            throw new XPathException("XPTY0004", "Cast to xs:QName requires a string literal or an xs:QName operand");
     }
 
     /// <summary>Casts one atomic value; xs:QName from strings resolves prefixes via the context namespaces.</summary>

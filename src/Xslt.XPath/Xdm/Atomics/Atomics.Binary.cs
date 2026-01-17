@@ -1,0 +1,91 @@
+using Xslt.XPath.Ast;
+
+namespace Xslt.XPath.Xdm;
+
+/// <summary>xs:hexBinary / xs:base64Binary value (immutable byte sequence plus the type tag).</summary>
+public sealed class XsBinary : ItemBase, IAtomicValue
+{
+    private readonly byte[] _bytes;
+    private readonly XsType _type;
+
+    public XsBinary(byte[] bytes, XsType type)
+    {
+        _bytes = bytes ?? throw new ArgumentNullException(nameof(bytes));
+        _type = type is XsType.HexBinary or XsType.Base64Binary ? type : throw new ArgumentException("Not a binary type", nameof(type));
+    }
+
+    public ReadOnlySpan<byte> Bytes => _bytes;
+    public int Length => _bytes.Length;
+    public XsType Type => _type;
+
+    /// <summary>Canonical lexical form: upper-case hex, or canonical base64.</summary>
+    public override string StringValue => _type == XsType.HexBinary ? Convert.ToHexString(_bytes) : Convert.ToBase64String(_bytes);
+    public override string ToString() => StringValue;
+
+    public bool ValueEquals(XsBinary o) => _type == o._type && _bytes.AsSpan().SequenceEqual(o._bytes);
+}
+
+public static partial class Atomics
+{
+    private static IAtomicValue CastToBinary(IAtomicValue v, XsType target)
+    {
+        switch (v)
+        {
+            case XsBinary b: return new XsBinary(b.Bytes.ToArray(), target);
+            case XsString or XsUntypedAtomic:
+                var s = v.StringValue;
+                return new XsBinary(target == XsType.HexBinary ? ParseHex(s) : ParseBase64(s), target);
+            default: throw BadCast(v, target);
+        }
+    }
+
+    private static byte[] ParseHex(string raw)
+    {
+        var s = Trim(raw);
+        if ((s.Length & 1) != 0) throw BadLexical(raw, XsType.HexBinary);
+        var r = new byte[s.Length / 2];
+        for (int i = 0; i < r.Length; i++)
+        {
+            int hi = HexVal(s[2 * i]), lo = HexVal(s[2 * i + 1]);
+            if (hi < 0 || lo < 0) throw BadLexical(raw, XsType.HexBinary);
+            r[i] = (byte)(hi << 4 | lo);
+        }
+        return r;
+    }
+
+    private static int HexVal(char c) => c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+
+    /// <summary>XML Schema base64Binary lexical space: whitespace allowed between characters, padding rules enforced.</summary>
+    private static byte[] ParseBase64(string raw)
+    {
+        var sb = new System.Text.StringBuilder(raw.Length);
+        foreach (char c in raw)
+        {
+            if (IsWs(c)) continue;
+            sb.Append(c);
+        }
+        var s = sb.ToString();
+        if (s.Length % 4 != 0) throw BadLexical(raw, XsType.Base64Binary);
+        int pad = s.EndsWith("==", StringComparison.Ordinal) ? 2 : s.EndsWith('=') ? 1 : 0;
+        for (int i = 0; i < s.Length - pad; i++)
+        {
+            char c = s[i];
+            if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '+' || c == '/'))
+                throw BadLexical(raw, XsType.Base64Binary);
+        }
+        // Non-canonical trailing bits are forbidden by the schema lexical space.
+        if (pad == 2 && "AQgw".IndexOf(s[^3]) < 0) throw BadLexical(raw, XsType.Base64Binary);
+        if (pad == 1 && "AEIMQUYcgkosw048".IndexOf(s[^2]) < 0) throw BadLexical(raw, XsType.Base64Binary);
+        try { return Convert.FromBase64String(s); }
+        catch (FormatException) { throw BadLexical(raw, XsType.Base64Binary); }
+    }
+
+    /// <summary>eq / ne on binary values (F&amp;O op:hexBinary-equal / op:base64Binary-equal); other operators are not defined.</summary>
+    private static bool BinaryCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    {
+        if (a is not XsBinary x || b is not XsBinary y || x.Type != y.Type)
+            throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
+        if (op != BinaryOp.ValEq && op != BinaryOp.ValNe) throw new XPathException("XPTY0004", $"{a.Type} supports only eq and ne");
+        return x.ValueEquals(y) == (op == BinaryOp.ValEq);
+    }
+}
