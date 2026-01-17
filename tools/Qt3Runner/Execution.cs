@@ -134,6 +134,15 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var sc = sb.Build();
 
         var dyn = new DynamicContext(contextItem);
+        if (env != null && env.Sources.Any(x => x.Uri != null))
+        {
+            // fn:doc/fn:doc-available: documents declared with a uri attribute (absolute, or relative to the static base URI)
+            var byUri = new Dictionary<string, INode>(StringComparer.Ordinal);
+            foreach (var s in env.Sources.Where(x => x.Uri != null && x.File != null))
+                byUri[s.Uri!] = LoadDoc(env, s).Root;
+            dyn.DocumentResolver = abs => byUri.TryGetValue(abs, out var d) ? d
+                : byUri.FirstOrDefault(kv => !Uri.IsWellFormedUriString(kv.Key, UriKind.Absolute) && abs.EndsWith("/" + kv.Key, StringComparison.Ordinal)).Value;
+        }
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
         string? text = tc.Test;
