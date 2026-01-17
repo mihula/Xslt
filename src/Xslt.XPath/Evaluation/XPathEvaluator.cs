@@ -19,16 +19,13 @@ public static class XPathEvaluator
     public static ISequence Evaluate(Expr expr, DynamicContext ctx)
     {
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var scope = ctx.Scope;
+        using var tz = Atomics.PushTimezone(ctx.ExplicitImplicitTimezone);
         try { return Eval(expr, ctx); }
         finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.Scope = scope; }
     }
 
     /// <summary>Evaluates a parsed expression and returns the result as an <see cref="XdmSequence"/>.</summary>
-    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx)
-    {
-        using var _ = Atomics.PushTimezone(ctx.ExplicitImplicitTimezone);
-        return Evaluate(expr, ctx).ToXdm();
-    }
+    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
 
     public static ISequence Evaluate(string xpath, INode? contextNode, StaticNamespaces? ns = null,
         IReadOnlyDictionary<QName, ISequence>? vars = null)
