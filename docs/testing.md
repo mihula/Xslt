@@ -49,6 +49,31 @@ The memory tests allocate and measure on the current thread and call `GC.Collect
 - Add a test with every bug fix, named after the symptom. New function: cover each registered arity, the empty-sequence behaviour, a type error (XPTY0004) and a value error with its specific code.
 - Keep the build at zero warnings and the suite green before committing.
 
-## TODO: QT3 runner
+## QT3 conformance runner
 
-> **Not implemented in this repository.** A runner for the W3C QT3 (XQuery/XPath 3 Test Suite) catalogue is being developed separately and is not part of this tree. When it lands, this section will describe: how to obtain the QT3 test-suite checkout, how to run the runner against `Xslt.XPath` (full run and per-test-set subsets), how results and known failures are recorded, and which test sets are considered in scope for XPath 2.0 / XSLT 2.0. Until then there is no conformance number for this library; `docs/xpath-support.md` reflects the unit tests and manual verification only.
+`tools/Qt3Runner` runs the W3C QT3 test suite (qt3tests) against this engine. It measures only; it never changes engine behaviour.
+
+Get the suite (outside this repository, read-only data):
+
+```
+git clone --depth 1 https://github.com/w3c/qt3tests.git C:\Projects\_github\qt3tests
+```
+
+Build and run (the suite path defaults to `$env:QT3_PATH`, then `C:\Projects\_github\qt3tests`):
+
+```
+dotnet build tools/Qt3Runner -c Release
+dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results
+dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --set fn-abs --verbose      # one test set (glob)
+dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --test "K-*Func-1" --verbose # test names (glob)
+```
+
+Scope: only tests whose dependencies include XPath 2.0 (`XP20`) run. Tests that need XQuery, XPath 3.0+, schema awareness, XML 1.1 and similar features are skipped with a reason. The support table is `SupportTable` in `tools/Qt3Runner/Applicability.cs`.
+
+Output (in `--out`): `results.csv` and `results.json` (per test: set, test, status, expected, actual, detail with the engine's error message) and `failures-summary.md` (top failure buckets, worst test sets).
+
+Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (commit it); `--check-baseline` exits non-zero if a test that passed in the baseline now fails.
+
+Caveat: assertions such as `assert-eq`, `assert-deep-eq`, `assert` and `assert-type` are evaluated by this same engine, so an engine bug can change a verdict. Error-code, count, string-value and boolean checks are done by the runner itself. A test that kills the process (for example a stack overflow) can be excluded in `tools/Qt3Runner/skiplist.txt`.
+
+Reference numbers are in [xpath-support.md](xpath-support.md) once a full run has been recorded there.
