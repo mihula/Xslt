@@ -1,0 +1,139 @@
+# Architecture
+
+Everything described here lives in the single assembly `Xslt.XPath` (`src/Xslt.XPath`). There is no XSLT layer yet; the design leaves room for one (see [roadmap.md](roadmap.md)).
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    src["XPath text"] --> lex["XPathLexer<br/>(struct, allocation-free)"]
+    lex -->|tokens| parse["XPathParser<br/>(recursive descent)"]
+    ns["StaticNamespaces"] --> parse
+    parse --> ast["Expr AST<br/>(immutable records)"]
+    ast --> check["Checker<br/>(XPST0017, XPST0008)"]
+    sc["StaticContext<br/>(functions, variable names)"] --> check
+    check --> expr["XPathExpression<br/>(compiled, shareable)"]
+    expr --> eval["XPathEvaluator<br/>(tree walk)"]
+    dc["DynamicContext<br/>(focus, variables)"] --> eval
+    eval --> res["ISequence -> XdmSequence"]
+```
+
+1. **Lexer** (`Parsing/XPathLexer.cs`). A `struct` producing `Token(kind, start, length)` spans into the source string; no strings are created. Copying the struct snapshots the position, which is how the parser peeks one token ahead without allocating. Keywords are plain `Name` tokens: the parser decides from context whether `and`, `div`, `for`, ... are operators or names.
+2. **Parser** (`Parsing/XPathParser.cs`). Hand-written recursive descent, one method per grammar level (`ParseOr` ... `ParsePath`). It resolves namespace prefixes while parsing, using `StaticNamespaces`: name tests and function names in the AST already carry expanded `QName`s, so the evaluator never sees a prefix. Syntax errors throw `XPathStaticException` (XPST0003) with a character position; an unbound prefix is XPST0081; the `namespace::` axis is XPST0010.
+3. **AST** (`Ast/Expr.cs`). Immutable `Expr` records. Literal values are created once at parse time and reused.
+4. **Static checks** (`XPathExpression.Compile`, private `Checker`). Walks the AST once to verify that every function exists with that arity (XPST0017) and, if the `StaticContext` declares its variables, that every `$var` is in scope (XPST0008). That is all the static analysis there is: no type inference.
+5. **Evaluator** (`Evaluation/XPathEvaluator.cs`). A recursive tree walk: one `switch` on the node type, one small method per construct. Results are `ISequence`; `XPathExpression.Evaluate` converts the final result to `XdmSequence`.
+
+`XPathExpression.Compile(xpath, sc)` runs steps 1-4 once; `Evaluate(ctx)` runs step 5 any number of times. `XPathEvaluator.Evaluate(string, ...)` is a convenience that parses and evaluates without the checker.
+
+## Layering and namespaces
+
+```
+Xslt.XPath.Xdm            sequences, items, QName, XPathException            (no dependencies)
+Xslt.XPath.Xdm.Nodes      XdmDocument, XdmNode, XdmTreeBuilder, NodeAxes
+Xslt.XPath.Xdm.Streaming  StreamingCursor, StreamNode, StreamAxes, StreamSelect, token sources
+Xslt.XPath.Ast            Expr records, Axis, NodeTest
+Xslt.XPath.Parsing        lexer, parser, StaticNamespaces, XPathStaticException
+Xslt.XPath.Functions      FunctionLibrary and the fn:/xs: implementations
+Xslt.XPath.Evaluation     StaticContext, DynamicContext, XPathExpression, XPathEvaluator
+```
+
+The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
+
+Public entry points for a host application: `XdmTreeBuilder` (get a document), `StaticContext` + `XPathExpression` (compile), `DynamicContext` (focus and variables), `XdmSequence` (read results), `StreamingCursor` / `StreamSelect` (large inputs).
+
+## Design decisions and why
+
+### Flat sequences, and items are singleton sequences
+
+XDM sequences never nest, and a single item is indistinguishable from a one-item sequence. The code encodes both facts in the type system: `IItem : ISequence` with `Count == 1`. Consequences:
+
+- An expression that yields one value returns the item itself: no wrapper allocation. Most XPath expressions (`@id`, `count(x)`, `a = b`) are singletons, so this removes an allocation per sub-expression.
+- Flattening is a property of the builders (`Seq.Builder`, `XdmSequence.Builder`), not something each function must remember. A function cannot return a nested sequence because the type does not exist.
+- Function signatures stay uniform: every argument and result is an `ISequence`, and the conversion rules (`FunctionConversion.cs`) turn it into what the function wants.
+
+### `XdmSequence`: a struct for the public result type
+
+The classic `ISequence` implementations (`ArraySequence`, items, the empty sequence) are reference types behind an interface. `XdmSequence` is a `readonly struct` with three representations: empty (`default`), one item, or `(array, offset, length)`. Zero and one item cost no allocation; `Subsequence` is an O(1) slice that shares the array; enumeration uses a struct enumerator, so `foreach` does not box; `[CollectionBuilder]` gives C# 12 collection expressions with spread. The trade-off is that assigning an `XdmSequence` to an `ISequence` variable boxes it, and the struct must be passed by value or `in`. It is the public result type, while the evaluator internals keep the interface because they mostly pass single items and arrays through anyway.
+
+`XdmSequence.Builder` rents its working buffer from `ArrayPool<IItem>`, so growing a result does not leave garbage arrays behind; `ToSequence()` copies into an exact-size array and returns the rented one (cleared, so it does not keep items alive). It is a mutable struct that must stay in a local.
+
+### Sealed-record AST, record structs only for leaves
+
+An AST node that contains other nodes cannot be a struct (a struct cannot contain itself), so recursive nodes (`Binary`, `Path`, `Filter`, `For`, ...) are `sealed record` classes deriving from `abstract record Expr`. Records give value equality, `ToString` and `with` for free. Small non-recursive parts that are stored in arrays and never need identity (`ForBinding`, `NodeTest`, `Step`, `PathStep`) are `readonly record struct`s: no per-element object, better locality. Sealing makes the evaluator's type-switch checks cheap. The cost: arrays inside records (`Step.Predicates`, `Path.Steps`, `FunctionCall.Args`) are mutable in C# terms, so the AST must be treated as read-only; nothing in the library mutates it after parsing.
+
+### Atomics are sealed classes with caches
+
+XDM atomic values are polymorphic items that must be usable as `IItem` (and hence as one-item sequences). A `record struct` would be boxed every time it was used as an `IItem`, losing the benefit. So each atomic type is a sealed class deriving from `ItemBase`, and allocation is attacked differently:
+
+- `XsInteger.Of` caches -128..1023; `XsBoolean` has two singletons; `XsString.Of("")` is shared; `position()`, `last()`, `count()` and integer arithmetic go through `XsInteger.Of`, so small results hit the cache.
+- The value is stored in its native .NET representation (`long`, `decimal`, `double`, `float`, `string`); `StringValue` is computed on demand.
+- Dispatch is pattern matching on the sealed type, which the JIT turns into a method-table compare.
+
+The price is one small object per non-cached number. The alternative (a union struct with an `object` field plus a payload) was not tried; if profiling in later phases shows allocation of numbers dominating, that is the place to revisit.
+
+### Struct-of-arrays node tree
+
+`XdmDocument` stores all nodes in parallel arrays (kind, name index, parent, subtree end, value offset/length, attribute count) and all text in two `char[]` buffers. Nodes are numbered in document order, attributes directly after their element. Hence:
+
+- document order is `int` comparison, and a subtree is the half-open index range `(i, End[i])`: `descendant` is a linear scan, `following` is a scan from `End[i]`, `following-sibling` hops via `End[]`;
+- an element's string value is one slice of the text buffer (text nodes are stored in document order), with no concatenation until `StringValue` is read;
+- there is one `XdmDocument` object and a handful of arrays instead of one heap object per node (about 35 MB live for one million nodes in the memory test, versus a pointer-chasing object graph);
+- names are interned (`Names[]`), so a name test is an index lookup plus `QName` equality.
+
+`XdmNode` is a small class holding (document, index); creating one allocates, but it is cheap and equality is a field comparison. The tree is immutable after `Complete()`, so documents are safe to read from many threads.
+
+### ArrayPool use
+
+Pooled buffers are used where a buffer lives for one operation and its size is data-dependent: `XdmSequence.Builder` (`ArrayPool<IItem>`), and the streaming cursor's text buffer and scratch buffer (`ArrayPool<char>`, returned in `Dispose`). Long-lived or result-bearing arrays are exact-size and owned by the result.
+
+### Error model
+
+Two exception types, both carrying a W3C error code in `ErrorCode`:
+
+| Type | Namespace | Raised by | Examples |
+| --- | --- | --- | --- |
+| `XPathStaticException` | `Xslt.XPath.Parsing` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
+| `XPathException` | `Xslt.XPath.Xdm` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
+
+Neither derives from the other (both derive from `System.Exception`), so a caller that wants both must catch both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Some errors that the specification makes static are raised at evaluation time in this implementation (XPST0051 unknown type name, XPST0008 when no variable set was declared); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
+
+Internally, casting and comparison use exceptions for control flow in a few places (`Atomics.TryCast` catches `XPathException`); that is acceptable for an error path but not for a hot loop.
+
+### Compile once, evaluate many
+
+`StaticContext` holds what is known before evaluation: namespace bindings, the function library, base URI and, optionally, declared variable names. It is immutable (the `With...` methods and `StaticContext.CreateBuilder()` return new instances). `XPathExpression` binds an AST to the static context it was checked under. Evaluating under a `DynamicContext` that has no static settings of its own uses the expression's static context.
+
+Footgun: setting `DynamicContext.Namespaces` or `DynamicContext.Functions` (the legacy per-context overrides) makes the context count as having its own static settings, so the expression's static context is **not** adopted. An expression compiled with a custom function then fails at evaluation with XPST0017. Either leave the context's static settings untouched, or set `ctx.Static = expr.StaticContext`.
+
+## Thread-safety rules
+
+| Object | Rule |
+| --- | --- |
+| `XPathExpression` | Immutable; one instance may be evaluated concurrently, each thread with its own `DynamicContext`. |
+| `StaticContext`, `FunctionLibrary.Default` | Treat as read-only after construction; safe to share. `StaticNamespaces` and `FunctionLibrary` are themselves mutable classes: do not mutate the instances exposed by a `StaticContext` (its `With...` methods clone before changing). |
+| `DynamicContext` | **Not thread-safe.** The evaluator mutates the focus (item, position, size) and variable scope in place and restores them afterwards, to avoid per-item allocations. Use one instance per thread (`WithVariable` / `WithFocus` return copies). |
+| `XdmDocument`, `XdmNode` | Immutable after construction; safe to read concurrently. |
+| `XdmSequence` | Value type over immutable data; the array behind a slice must not be mutated (never exposed by the API except through `FromArray`, whose contract forbids it). `XdmSequence.Builder` is a single-owner struct. |
+| `StreamingCursor`, `StreamNode`, `StreamSelect` | Not thread-safe; single consumer. Handles are only valid on the cursor's own thread of use. |
+| `RegexTranslator` cache | Concurrent dictionary; safe. |
+| `Atomics.ImplicitTimezoneMinutes` | **Process-wide mutable static**, read when comparing `XsDate` values. Setting it from one thread affects all evaluations. Treat it as a start-up setting. (The member's comment mentions a dynamic-context override that does not exist.) |
+
+Verified: `Parallel.For` over eight threads sharing one compiled `XPathExpression` and one `XdmDocument`, each with its own `DynamicContext` and a different bound variable, produced the eight expected results.
+
+## Type hierarchy
+
+See the class diagram in [xdm.md](xdm.md#items-and-sequences). In short: `ISequence` <- `IItem` <- (`IAtomicValue`, `INode`); concrete atomics and nodes derive from `ItemBase`, which supplies the singleton-sequence behaviour; `XdmSequence`, `ArraySequence`, `RangeSequence` and the empty sequence implement `ISequence` directly.
+
+```mermaid
+flowchart TD
+    ISequence --> IItem
+    IItem --> IAtomicValue
+    IItem --> INode
+    ISequence -.-> XdmSequence["XdmSequence (struct)"]
+    ISequence -.-> ArraySequence
+    ISequence -.-> RangeSequence["RangeSequence (internal, lazy)"]
+    IAtomicValue --> XsString & XsInteger & XsDecimal & XsDouble & XsFloat & XsBoolean & XsUntypedAtomic & XsAnyUri & XsQName & XsDate
+    INode --> XdmNode["XdmNode (tree handle)"]
+    INode --> StreamNode["StreamNode (stream handle)"]
+```

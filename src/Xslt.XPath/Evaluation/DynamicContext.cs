@@ -23,8 +23,11 @@ public sealed class DynamicContext
 
     private DateTimeOffset? _now;
 
+    /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
     public IItem? ContextItem { get; set; }
+    /// <summary>1-based context position, as returned by fn:position().</summary>
     public int Position { get; set; } = 1;
+    /// <summary>Context size, as returned by fn:last().</summary>
     public int Size { get; set; } = 1;
     internal VarScope? Scope { get; set; }
 
@@ -61,8 +64,10 @@ public sealed class DynamicContext
     /// <summary>Current date/time; fixed on first access so it is stable during one evaluation.</summary>
     public DateTimeOffset CurrentDateTime => _now ??= DateTimeOffset.Now;
 
+    /// <summary>A context with an absent context item, position 1 and size 1.</summary>
     public DynamicContext() { }
 
+    /// <summary>A context with the given focus (default position 1, size 1).</summary>
     public DynamicContext(IItem? contextItem, int position = 1, int size = 1)
     {
         ContextItem = contextItem; Position = position; Size = size;
@@ -91,6 +96,7 @@ public sealed class DynamicContext
         return c;
     }
 
+    /// <summary>Looks up a variable binding (most recent first).</summary>
     public bool TryGetVariable(QName name, out ISequence value)
     {
         for (var s = Scope; s != null; s = s.Parent)

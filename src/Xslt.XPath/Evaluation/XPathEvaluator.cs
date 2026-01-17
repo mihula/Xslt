@@ -26,6 +26,11 @@ public static class XPathEvaluator
     /// <summary>Evaluates a parsed expression and returns the result as an <see cref="XdmSequence"/>.</summary>
     public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
 
+    /// <summary>
+    /// One-shot convenience: parses <paramref name="xpath"/> (no static checks, no caching), then evaluates it with
+    /// <paramref name="contextNode"/> as the context item and <paramref name="vars"/> bound as variables. Prefer
+    /// <see cref="XPathExpression"/> when an expression is evaluated more than once.
+    /// </summary>
     public static ISequence Evaluate(string xpath, INode? contextNode, StaticNamespaces? ns = null,
         IReadOnlyDictionary<QName, ISequence>? vars = null)
     {
