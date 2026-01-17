@@ -383,6 +383,9 @@ internal static class CoreFunctions
         if (atoms.Length == 0) return Seq.Empty;
         for (int i = 0; i < atoms.Length; i++)
             if (atoms[i] is XsUntypedAtomic) atoms[i] = Atomics.Cast(atoms[i], XsType.Double);
+        foreach (var t in atoms)
+            if (Atomics.IsDateTimeFamily(t.Type) && t.Type is not (XsType.Date or XsType.DateTime or XsType.Time or XsType.YearMonthDuration or XsType.DayTimeDuration))
+                throw new XPathException("FORG0006", $"{fn}: {t.Type} values are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
         bool nan = false;

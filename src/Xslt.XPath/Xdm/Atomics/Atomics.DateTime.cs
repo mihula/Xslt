@@ -275,8 +275,22 @@ public static partial class Atomics
                 throw DurOverflow();
             }
             if (divide && f == 0) throw DurOverflow();
-            try { factor = (decimal)f; } catch (OverflowException) { throw DurOverflow(); }
-            if (f != 0 && factor == 0) throw DurOverflow();
+            double af = Math.Abs(f);
+            if (f != 0 && (af >= 1e27 || af < 1e-27))
+            {
+                // outside the decimal range: compute in floating point
+                double basis = ym ? d.Months : (double)d.Seconds;
+                double r = divide ? basis / f : basis * f;
+                if (double.IsNaN(r) || double.IsInfinity(r) || Math.Abs(r) >= 7e28) throw DurOverflow();
+                if (ym)
+                {
+                    double rr = Math.Floor(r + 0.5);
+                    if (rr < -9.2e18 || rr > 9.2e18) throw DurOverflow();
+                    return new XsYearMonthDuration((long)rr);
+                }
+                return new XsDayTimeDuration((decimal)r);
+            }
+            factor = (decimal)f;
         }
         else factor = n is XsInteger i ? i.Value : ((XsDecimal)n).Value;
         if (divide && factor == 0) throw DurOverflow();
