@@ -149,7 +149,7 @@ public class ExpressionTests
     [Theory]
     [InlineData("(1,2) and true()", "FORG0006")]
     [InlineData("if ((1,2)) then 1 else 2", "FORG0006")]
-    [InlineData("xs:date('x') and 1", "XPST0017")]
+    [InlineData("xs:noSuchType('x') and 1", "XPST0017")]
     public void LogicErrors(string xpath, string code) => Assert.Equal(code, X.Code(xpath));
 
     // ------------------------------------------------------------ for / quantified / variables

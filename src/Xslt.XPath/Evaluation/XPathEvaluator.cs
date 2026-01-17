@@ -24,7 +24,11 @@ public static class XPathEvaluator
     }
 
     /// <summary>Evaluates a parsed expression and returns the result as an <see cref="XdmSequence"/>.</summary>
-    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
+    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx)
+    {
+        using var _ = Atomics.PushTimezone(ctx.ExplicitImplicitTimezone);
+        return Evaluate(expr, ctx).ToXdm();
+    }
 
     public static ISequence Evaluate(string xpath, INode? contextNode, StaticNamespaces? ns = null,
         IReadOnlyDictionary<QName, ISequence>? vars = null)
