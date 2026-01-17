@@ -214,6 +214,8 @@ internal static class QNameUriFunctions
     {
         foreach (char c in s)
             if (c <= 0x20 || c == 0x7F || "\"<>\\^`{|}".Contains(c)) return false;
+        for (int i = 0; i < s.Length; i++)
+            if (s[i] == '%' && (i + 2 >= s.Length || !char.IsAsciiHexDigit(s[i + 1]) || !char.IsAsciiHexDigit(s[i + 2]))) return false;
         var m = UriParts.Match(s);
         if (m.Groups[2].Success) return SchemeRx.IsMatch(m.Groups[2].Value);
         // no scheme: a colon in the first path segment of a relative reference is not allowed

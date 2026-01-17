@@ -103,7 +103,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             {
                 if (prefix.Length == 0) sb.DefaultElementNamespace(uri); else sb.AddNamespace(prefix, uri);
             }
-            if (env.StaticBaseUri != null) sb.BaseUri(env.StaticBaseUri);
+            if (env.StaticBaseUri != null && env.StaticBaseUri != "#UNDEFINED") sb.BaseUri(env.StaticBaseUri);
             foreach (var s in env.Sources)
             {
                 if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");

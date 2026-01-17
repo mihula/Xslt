@@ -128,12 +128,28 @@ public static class XPathEvaluator
         var f = AtomizeOpt(fs);
         var t = AtomizeOpt(ts);
         if (f == null || t == null) return Seq.Empty;
+        if (f is XsBigInteger || t is XsBigInteger) return BigRange(f, t);
         long from = RangeBound(f), to = RangeBound(t);
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
         if (count > int.MaxValue || count <= 0) throw new XPathException("FOAR0002", "Range too large");
         return new RangeSequence(from, (int)count);
+    }
+
+    /// <summary>Range with an operand beyond 64 bits: materialised (the count must stay small).</summary>
+    private static ISequence BigRange(IAtomicValue f, IAtomicValue t)
+    {
+        if (!Atomics.IsIntegerFamily(f.Type) || !Atomics.IsIntegerFamily(t.Type))
+            throw new XPathException("XPTY0004", "Range operand must be xs:integer");
+        System.Numerics.BigInteger from = f is XsBigInteger fb ? fb.Value : ((XsInteger)f).Value;
+        System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
+        if (from > to) return Seq.Empty;
+        var count = to - from + 1;
+        if (count > 10_000_000) throw new XPathException("FOAR0002", "Range too large");
+        var items = new IItem[(int)count];
+        for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);
+        return Seq.Of(items);
     }
 
     private static long RangeBound(IAtomicValue v)

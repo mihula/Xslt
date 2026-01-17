@@ -375,8 +375,10 @@ internal static class CoreFunctions
         if (atoms.Length == 0) return Seq.Empty;
         for (int i = 0; i < atoms.Length; i++)
             if (atoms[i] is XsUntypedAtomic) atoms[i] = Atomics.Cast(atoms[i], XsType.Double);
+        if (atoms[0] is XsQName or XsBinary) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
+        var commonInt = atoms[0].Type;
         bool nan = false;
         var best = atoms[0];
         for (int i = 0; i < atoms.Length; i++)
@@ -386,6 +388,7 @@ internal static class CoreFunctions
             if (numeric)
             {
                 topRank = Math.Max(topRank, Rank(v));
+                if (Atomics.IsIntegerFamily(v.Type) && Atomics.IsIntegerFamily(commonInt)) commonInt = Atomics.CommonIntegerType(commonInt, v.Type);
                 if (IsNaN(v)) { nan = true; continue; }
             }
             if (i == 0 || (numeric && IsNaN(best))) { best = v; continue; }
@@ -394,8 +397,8 @@ internal static class CoreFunctions
             catch (XPathException) { throw new XPathException("FORG0006", $"{fn}: values are not mutually comparable"); }
             if (max ? cmp > 0 : cmp < 0) best = v;
         }
-        if (!numeric) return best;
-        var target = topRank switch { 0 => XsType.Integer, 1 => XsType.Decimal, 2 => XsType.Float, _ => XsType.Double };
+        if (!numeric) return best is XsAnyUri u && atoms.Any(x => x is not XsAnyUri) ? XsString.Of(u.Value) : best;
+        var target = topRank switch { 0 => commonInt, 1 => XsType.Decimal, 2 => XsType.Float, _ => XsType.Double };
         if (nan) return target == XsType.Float ? new XsFloat(float.NaN) : new XsDouble(double.NaN);
         return Atomics.Cast(best, target);
     }

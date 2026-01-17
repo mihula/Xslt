@@ -1,3 +1,4 @@
+using Xslt.XPath.Ast;
 using System.Globalization;
 using System.Numerics;
 
@@ -53,6 +54,14 @@ public static partial class Atomics
         return false;
     }
 
+    /// <summary>Lowest common ancestor of two integer-family types (xs:integer when unrelated).</summary>
+    public static XsType CommonIntegerType(XsType a, XsType b)
+    {
+        for (XsType? t = a; t != null; t = BaseTypeOf(t.Value))
+            if (IsDerivedFrom(b, t.Value)) return t.Value == XsType.Decimal ? XsType.Integer : t.Value;
+        return XsType.Integer;
+    }
+
     private static string DerivedName(XsType t) => "xs:" + char.ToLowerInvariant(t.ToString()[0]) + t.ToString()[1..];
 
     private static bool InRange(XsType t, BigInteger v)
@@ -85,6 +94,29 @@ public static partial class Atomics
         }
         if (!InRange(target, big)) throw new XPathException("FORG0001", $"Value {big} is out of range for {DerivedName(target)}");
         return MakeInteger(big, target);
+    }
+
+    private static BigInteger ToBig(IAtomicValue v) => v is XsBigInteger b ? b.Value : ((XsInteger)v).Value;
+
+    /// <summary>Arithmetic when an xs:integer operand exceeds 64 bits (results are plain xs:integer, div gives xs:decimal).</summary>
+    private static IAtomicValue BigIntegerOp(BinaryOp op, BigInteger x, BigInteger y)
+    {
+        switch (op)
+        {
+            case BinaryOp.Add: return MakeInteger(x + y, XsType.Integer);
+            case BinaryOp.Sub: return MakeInteger(x - y, XsType.Integer);
+            case BinaryOp.Mul: return MakeInteger(x * y, XsType.Integer);
+            case BinaryOp.Div:
+                if (y.IsZero) throw DivZero();
+                try { return new XsDecimal((decimal)x / (decimal)y); }
+                catch (OverflowException) { throw Overflow(); }
+            case BinaryOp.IDiv:
+                if (y.IsZero) throw DivZero();
+                return MakeInteger(BigInteger.Divide(x, y), XsType.Integer);
+            default:
+                if (y.IsZero) throw DivZero();
+                return MakeInteger(BigInteger.Remainder(x, y), XsType.Integer);
+        }
     }
 
     internal static IAtomicValue MakeInteger(BigInteger big, XsType type)

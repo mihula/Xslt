@@ -327,7 +327,7 @@ public static partial class Atomics
     {
         XsInteger i => i.Value,
         XsDecimal d => d.Value,
-        XsBigInteger b => (decimal)b.Value,
+        XsBigInteger b => b.Value > new System.Numerics.BigInteger(decimal.MaxValue) ? decimal.MaxValue : b.Value < new System.Numerics.BigInteger(decimal.MinValue) ? decimal.MinValue : (decimal)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -360,7 +360,6 @@ public static partial class Atomics
             throw BadLexical(u.Value, XsType.Double);
         }
         if (!IsNumeric(v)) throw new XPathException("XPTY0004", $"Arithmetic is not defined for {v.Type}");
-        if (v is XsBigInteger big) return new XsDecimal((decimal)big.Value);
         return v;
     }
 
@@ -372,6 +371,7 @@ public static partial class Atomics
             case XsInteger i:
                 if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow");
                 return XsInteger.Of(-i.Value);
+            case XsBigInteger bi: return MakeInteger(-bi.Value, XsType.Integer);
             case XsDecimal d: return new XsDecimal(-d.Value);
             case XsFloat f: return new XsFloat(-f.Value);
             default: return new XsDouble(-((XsDouble)a).Value);
@@ -384,6 +384,10 @@ public static partial class Atomics
             throw new ArgumentException("Not an arithmetic operator", nameof(op));
         a = PrepArith(a);
         b = PrepArith(b);
+        if (a is XsBigInteger || b is XsBigInteger)
+        {
+            if (IsIntegerFamily(a.Type) && IsIntegerFamily(b.Type)) return BigIntegerOp(op, ToBig(a), ToBig(b));
+        }
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return IntegerOp(op, ((XsInteger)a).Value, ((XsInteger)b).Value);
@@ -509,6 +513,8 @@ public static partial class Atomics
     private static int NumCompare(IAtomicValue a, IAtomicValue b, out bool unordered)
     {
         unordered = false;
+        if ((a is XsBigInteger || b is XsBigInteger) && IsIntegerFamily(a.Type) && IsIntegerFamily(b.Type))
+            return ToBig(a).CompareTo(ToBig(b));
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return ((XsInteger)a).Value.CompareTo(((XsInteger)b).Value);
