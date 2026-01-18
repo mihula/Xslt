@@ -64,6 +64,17 @@ public sealed class DynamicContext
     /// <summary>Current date/time; fixed on first access so it is stable during one evaluation.</summary>
     public DateTimeOffset CurrentDateTime => _now ??= DateTimeOffset.Now;
 
+    private int? _implicitTimezone;
+
+    /// <summary>Implicit timezone in minutes from UTC (default 0 = Z); applied to timezone-less date/time values.</summary>
+    public int ImplicitTimezoneMinutes
+    {
+        get => _implicitTimezone ?? Atomics.ImplicitTimezoneMinutes;
+        set => _implicitTimezone = value;
+    }
+
+    internal int? ExplicitImplicitTimezone => _implicitTimezone;
+
     /// <summary>A context with an absent context item, position 1 and size 1.</summary>
     public DynamicContext() { }
 
@@ -110,7 +121,7 @@ public sealed class DynamicContext
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
-        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, _now = _now,
+        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     internal DynamicContext CloneWithStatic(StaticContext sc)

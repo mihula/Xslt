@@ -212,6 +212,7 @@ internal static class CoreFunctions
         if (IsStrLike(a)) return IsStrLike(b) && string.Equals(a.StringValue, b.StringValue, StringComparison.Ordinal);
         if (a is XsBoolean x) return b is XsBoolean y && x.Value == y.Value;
         if (a is XsQName q) return b is XsQName r && q.Value == r.Value;
+        if (Atomics.IsDateTimeFamily(a.Type)) return Atomics.IsDateTimeFamily(b.Type) && Atomics.DateTimeEquals(a, b);
         return false;
     }
 
@@ -229,6 +230,7 @@ internal static class CoreFunctions
             }
             if (IsStrLike(v)) return v.StringValue.GetHashCode();
             if (v is XsBoolean b) return b.Value ? 2 : 3;
+            if (Atomics.IsDateTimeFamily(v.Type)) return Atomics.DateTimeHash(v);
             return v.StringValue.GetHashCode();
         }
     }
@@ -338,10 +340,16 @@ internal static class CoreFunctions
         {
             var v = atoms[i];
             if (v is XsUntypedAtomic) atoms[i] = Atomics.Cast(v, XsType.Double);
-            else if (!AtomicTypes.IsNumeric(v))
+            else if (!AtomicTypes.IsNumeric(v) && v.Type is not (XsType.YearMonthDuration or XsType.DayTimeDuration))
                 throw new XPathException("FORG0006", $"{fn}: invalid argument type {v.Type}");
         }
         return atoms;
+    }
+
+    private static IAtomicValue AggAdd(IAtomicValue x, IAtomicValue y, string fn)
+    {
+        try { return Atomics.Arithmetic(BinaryOp.Add, x, y); }
+        catch (XPathException e) when (e.ErrorCode == "XPTY0004") { throw new XPathException("FORG0006", $"{fn}: values are not mutually addable"); }
     }
 
     private static ISequence Sum(ISequence[] a)
@@ -350,7 +358,7 @@ internal static class CoreFunctions
         if (items.Length == 0)
             return a.Length > 1 ? a[1] : XsInteger.Of(0);
         var acc = items[0];
-        for (int i = 1; i < items.Length; i++) acc = Atomics.Arithmetic(BinaryOp.Add, acc, items[i]);
+        for (int i = 1; i < items.Length; i++) acc = AggAdd(acc, items[i], "fn:sum");
         return acc;
     }
 
@@ -359,7 +367,7 @@ internal static class CoreFunctions
         var items = NumericItems(arg, "fn:avg");
         if (items.Length == 0) return Seq.Empty;
         var acc = items[0];
-        for (int i = 1; i < items.Length; i++) acc = Atomics.Arithmetic(BinaryOp.Add, acc, items[i]);
+        for (int i = 1; i < items.Length; i++) acc = AggAdd(acc, items[i], "fn:avg");
         return Atomics.Arithmetic(BinaryOp.Div, acc, XsInteger.Of(items.Length));
     }
 
@@ -375,6 +383,9 @@ internal static class CoreFunctions
         if (atoms.Length == 0) return Seq.Empty;
         for (int i = 0; i < atoms.Length; i++)
             if (atoms[i] is XsUntypedAtomic) atoms[i] = Atomics.Cast(atoms[i], XsType.Double);
+        foreach (var t in atoms)
+            if (Atomics.IsDateTimeFamily(t.Type) && t.Type is not (XsType.Date or XsType.DateTime or XsType.Time or XsType.YearMonthDuration or XsType.DayTimeDuration))
+                throw new XPathException("FORG0006", $"{fn}: {t.Type} values are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
         bool nan = false;

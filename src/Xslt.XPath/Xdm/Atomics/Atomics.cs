@@ -88,9 +88,7 @@ public static partial class Atomics
             case XsType.QName:
                 if (v is XsString or XsUntypedAtomic) return CastToQName(v.StringValue);
                 throw BadCast(v, target);
-            case XsType.Date:
-                if (v is XsString or XsUntypedAtomic) return XsDate.Parse(v.StringValue);
-                throw BadCast(v, target);
+            case var dt when IsDateTimeFamily(dt): return CastDateTime(v, target);
             case XsType.Boolean: return CastToBoolean(v);
             case XsType.Integer: return CastToInteger(v);
             case XsType.Decimal: return CastToDecimal(v);
@@ -374,6 +372,7 @@ public static partial class Atomics
     {
         if (op is not (BinaryOp.Add or BinaryOp.Sub or BinaryOp.Mul or BinaryOp.Div or BinaryOp.IDiv or BinaryOp.Mod))
             throw new ArgumentException("Not an arithmetic operator", nameof(op));
+        if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtArithmetic(op, a, b);
         a = PrepArith(a);
         b = PrepArith(b);
         switch (Math.Max(Rank(a), Rank(b)))
@@ -534,6 +533,7 @@ public static partial class Atomics
     public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
+        if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other)
@@ -608,12 +608,14 @@ public static partial class Atomics
         Cat.Bool => Cast(u, XsType.Boolean),
         Cat.QName => Cast(u, XsType.QName),
         Cat.Date => Cast(u, XsType.Date),
+        Cat.Other when IsDateTimeFamily(other.Type) => Cast(u, other.Type),
         _ => throw new XPathException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
     };
 
     /// <summary>Total order for order by / min / max. NaN sorts before every other number (and equals NaN). Strings by code point.</summary>
     public static int Compare(IAtomicValue a, IAtomicValue b)
     {
+        if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtCompare(a, b);
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other || ca == Cat.QName)

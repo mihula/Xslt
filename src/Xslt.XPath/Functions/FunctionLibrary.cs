@@ -27,6 +27,7 @@ public sealed class FunctionLibrary
         CoreFunctions.Register(l);
         StringFunctions.Register(l);
         ConstructorFunctions.Register(l);
+        DateTimeFunctions.Register(l);
         return l;
     }
 

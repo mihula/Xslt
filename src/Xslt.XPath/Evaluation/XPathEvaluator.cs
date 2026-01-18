@@ -19,6 +19,7 @@ public static class XPathEvaluator
     public static ISequence Evaluate(Expr expr, DynamicContext ctx)
     {
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var scope = ctx.Scope;
+        using var tz = Atomics.PushTimezone(ctx.ExplicitImplicitTimezone);
         try { return Eval(expr, ctx); }
         finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.Scope = scope; }
     }
