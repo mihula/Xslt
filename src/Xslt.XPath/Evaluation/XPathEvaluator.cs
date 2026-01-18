@@ -139,8 +139,41 @@ public static class XPathEvaluator
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
-        if (count > int.MaxValue || count <= 0) throw new XPathException("FOAR0002", "Range too large");
+        if (count > int.MaxValue || count <= 0) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         return new RangeSequence(from, (int)count);
+    }
+
+    /// <summary>
+    /// General comparison between a single xs:integer and a range expression (<c>v = a to b</c>, <c>v &lt; a to b</c>, ...):
+    /// answered from the bounds without materialising the range (so ranges beyond the 32-bit item limit still work).
+    /// Returns null when the operands do not have that shape; the caller then takes the generic path.
+    /// </summary>
+    private static ISequence? TryRangeCompare(Binary b, DynamicContext c)
+    {
+        bool rangeLeft = b.Left is Range;
+        var rng = rangeLeft ? (Range)b.Left : (Range)b.Right;
+        var fa = AtomizeOpt(Eval(rng.From, c));
+        var ta = AtomizeOpt(Eval(rng.To, c));
+        if (fa == null || ta == null || !Atomics.IsIntegerFamily(fa.Type) || !Atomics.IsIntegerFamily(ta.Type)) return null;
+        var os = Eval(rangeLeft ? b.Right : b.Left, c);
+        if (os.Count == 0) return XsBoolean.False;
+        if (os.Count != 1 || os[0] is not IAtomicValue ov || !Atomics.IsIntegerFamily(ov.Type)) return null;
+        System.Numerics.BigInteger Big(IAtomicValue a) => a is XsBigInteger bi ? bi.Value : ((XsInteger)a).Value;
+        var lo = Big(fa); var hi = Big(ta); var v = Big(ov);
+        if (lo > hi) return XsBoolean.False;
+        var op = b.Op;
+        if (rangeLeft) op = op switch { BinaryOp.GenLt => BinaryOp.GenGt, BinaryOp.GenLe => BinaryOp.GenGe, BinaryOp.GenGt => BinaryOp.GenLt, BinaryOp.GenGe => BinaryOp.GenLe, _ => op };
+        // exists x in [lo, hi] such that (v op x)
+        bool r = op switch
+        {
+            BinaryOp.GenEq => lo <= v && v <= hi,
+            BinaryOp.GenNe => !(lo == hi && lo == v),
+            BinaryOp.GenLt => v < hi,
+            BinaryOp.GenLe => v <= hi,
+            BinaryOp.GenGt => v > lo,
+            _ => v >= lo,
+        };
+        return XsBoolean.Of(r);
     }
 
     /// <summary>Range with an operand beyond 64 bits: materialised (the count must stay small).</summary>
@@ -152,7 +185,7 @@ public static class XPathEvaluator
         System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
         if (from > to) return Seq.Empty;
         var count = to - from + 1;
-        if (count > 10_000_000) throw new XPathException("FOAR0002", "Range too large");
+        if (count > 10_000_000) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         var items = new IItem[(int)count];
         for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);
         return Seq.Of(items);
@@ -187,6 +220,7 @@ public static class XPathEvaluator
             case BinaryOp.And:
                 return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
+                if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
                 return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
             case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
                 {

@@ -21,6 +21,9 @@ public sealed class XdmDocument
     internal readonly QName[] Names;
     internal readonly Dictionary<int, (int Start, int Count)> NsDecls;
     internal readonly List<(string Prefix, string Uri)> NsDeclList;
+    /// <summary>Indexes of attribute nodes declared as ID (resp. IDREF/IDREFS) by a DTD; null when the document carries no such type information.</summary>
+    internal HashSet<int>? IdAttributes { get; set; }
+    internal HashSet<int>? IdRefAttributes { get; set; }
 
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }

@@ -470,7 +470,9 @@ public class FunctionTests
         Assert.Equal("XYZ", X.Code("error(xs:QName('local:XYZ'), 'boom')"));
         var ex = Assert.Throws<XPathException>(() => X.Eval("error(xs:QName('local:XYZ'), 'boom')"));
         Assert.Contains("boom", ex.Message);
-        Assert.Equal("FOER0000", X.Code("error(())"));
+        // fn:error#1 declares a required xs:QName (F&O 2.0, QT3 K-ErrorFunc-4); #2 and #3 accept the empty sequence.
+        Assert.Equal("XPTY0004", X.Code("error(())"));
+        Assert.Equal("FOER0000", X.Code("error((), 'boom')"));
         Assert.Equal("XPTY0004", X.Code("error('notaqname')"));
     }
 

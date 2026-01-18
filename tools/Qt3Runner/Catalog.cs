@@ -14,6 +14,14 @@ public sealed class EnvSource
     public string? Validation { get; init; }
 }
 
+/// <summary>A collection element: its uri (empty = default collection) and either source files or a query yielding the items.</summary>
+public sealed class EnvCollection
+{
+    public string Uri { get; init; } = "";
+    public List<EnvSource> Sources { get; } = [];
+    public string? Query { get; init; }
+}
+
 public sealed class EnvParam
 {
     public string Name { get; init; } = "";
@@ -34,6 +42,7 @@ public sealed class QtEnvironment
     public string? ContextItemSelect { get; set; }
     public bool HasSchema { get; set; }
     public bool HasResources { get; set; }
+    public List<EnvCollection> Collections { get; } = [];
 }
 
 public sealed class TestCase
@@ -171,7 +180,16 @@ public sealed class Catalog
                     env.ContextItemSelect = (string?)c.Attribute("select");
                     break;
                 case "schema": env.HasSchema = true; break;
-                case "resource": case "collection": env.HasResources = true; break;
+                case "resource": env.HasResources = true; break;
+                case "collection":
+                {
+                    env.HasResources = true;
+                    var col = new EnvCollection { Uri = (string?)c.Attribute("uri") ?? "", Query = c.Elements().FirstOrDefault(x => x.Name.LocalName == "query")?.Value };
+                    foreach (var s in c.Elements().Where(x => x.Name.LocalName == "source"))
+                        col.Sources.Add(new EnvSource { Role = (string?)s.Attribute("role") ?? ".", File = (string?)s.Attribute("file"), Uri = (string?)s.Attribute("uri"), Validation = (string?)s.Attribute("validation") });
+                    env.Collections.Add(col);
+                    break;
+                }
                 // decimal-format, function-library etc.: ignored.
             }
         }

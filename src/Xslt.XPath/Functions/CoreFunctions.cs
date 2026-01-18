@@ -82,7 +82,7 @@ internal static class CoreFunctions
             var n = Conv.NodeOrContext(c, a, "fn:namespace-uri");
             return n == null || !n.HasName ? XsAnyUri.Of("") : XsAnyUri.Of(n.Name.Namespace);
         });
-        l.RegisterFn("node-name", 0, 1, static (c, a) =>
+        l.RegisterFn("node-name", 1, 1, static (c, a) =>
         {
             var n = Conv.NodeOrContext(c, a, "fn:node-name");
             return n == null || !n.HasName ? Seq.Empty : XsQName.Of(n.Name);
@@ -101,6 +101,14 @@ internal static class CoreFunctions
             return uri == null ? Seq.Empty : XsAnyUri.Of(uri);
         });
         l.RegisterFn("id", 1, 2, static (c, a) => Id(c, a));
+        l.RegisterFn("idref", 1, 2, static (c, a) => IdRef(c, a));
+        l.RegisterFn("nilled", 1, 1, static (_, a) =>
+        {
+            // No schema support: no element is ever nilled. Non-element nodes yield the empty sequence (F&O 14.1.8).
+            if (a[0].Count == 0) return Seq.Empty;
+            if (a[0].Count > 1 || a[0][0] is not INode n) throw Conv.TypeError("fn:nilled", "expected a single node");
+            return n.Kind == NodeKind.Element ? XsBoolean.False : Seq.Empty;
+        });
         l.RegisterFn("lang", 1, 2, static (c, a) => Lang(c, a));
 
         // ---- diagnostics
@@ -226,7 +234,8 @@ internal static class CoreFunctions
             if (AtomicTypes.IsNumeric(v))
             {
                 if (IsNaN(v)) return 1;
-                double d = Conv.ToDouble(v);
+                // equal values of different numeric types (decimal vs float vs double) must hash alike: use the coarsest (float) form
+                float d = (float)Conv.ToDouble(v);
                 return d == 0 ? 0 : d.GetHashCode();
             }
             if (IsStrLike(v)) return v.StringValue.GetHashCode();
@@ -514,31 +523,62 @@ internal static class CoreFunctions
 
     // ---- id / lang
 
-    private static ISequence Id(DynamicContext c, ISequence[] a)
+    /// <summary>Common argument handling of fn:id / fn:idref: the requested ID tokens and the document root of the target node (null when no tokens).</summary>
+    private static (HashSet<string> Ids, INode? Root) IdArguments(DynamicContext c, ISequence[] a, string fn)
     {
         INode? node;
         if (a.Length > 1)
         {
-            if (a[1].Count != 1 || a[1][0] is not INode n1) throw Conv.TypeError("fn:id", "the second argument must be a single node");
+            if (a[1].Count != 1 || a[1][0] is not INode n1) throw Conv.TypeError(fn, "the second argument must be a single node");
             node = n1;
         }
-        else node = Conv.ContextItem(c) as INode ?? throw Conv.TypeError("fn:id", "the context item is not a node");
+        else node = Conv.ContextItem(c) as INode ?? throw Conv.TypeError(fn, "the context item is not a node");
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var s in Conv.Strings(a[0], "fn:id"))
+        foreach (var s in Conv.Strings(a[0], fn))
             foreach (var t in s.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)) ids.Add(t);
-        if (ids.Count == 0) return Seq.Empty;
+        if (ids.Count == 0) return (ids, null);
         var root = node;
         while (root.Parent != null) root = root.Parent;
-        if (root.Kind != NodeKind.Document) throw new XPathException("FODC0001", "fn:id: the node is not in a tree rooted at a document node");
+        if (root.Kind != NodeKind.Document) throw new XPathException("FODC0001", $"{fn}: the node is not in a tree rooted at a document node");
+        return (ids, root);
+    }
+
+    /// <summary>
+    /// fn:id. An attribute is an ID when a DTD declares it as type ID, or (no schema or DTD type information is kept
+    /// otherwise) when it is xml:id or an unprefixed attribute named "id".
+    /// </summary>
+    private static ISequence Id(DynamicContext c, ISequence[] a)
+    {
+        var (ids, root) = IdArguments(c, a, "fn:id");
+        if (root == null) return Seq.Empty;
         var res = new List<INode>();
         foreach (var e in NodeAxes.Descendant(root))
         {
             if (e.Kind != NodeKind.Element) continue;
             foreach (var at in e.Attributes)
             {
-                bool isId = at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace");
+                bool isId = (at is XdmNode xa && xa.Document.IdAttributes?.Contains(xa.Index) == true)
+                    || (at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace"));
                 if (isId && ids.Remove(at.StringValue.Trim())) { res.Add(e); break; }
             }
+        }
+        return XPathEvaluator.NodesToSequence(res);
+    }
+
+    /// <summary>
+    /// fn:idref: attribute nodes whose DTD-declared type is IDREF or IDREFS and which reference one of the requested IDs.
+    /// Documents without DTD type information (including every document built without <c>AllowDtd</c>) have no IDREF nodes.
+    /// </summary>
+    private static ISequence IdRef(DynamicContext c, ISequence[] a)
+    {
+        var (ids, root) = IdArguments(c, a, "fn:idref");
+        if (root is not XdmNode { Document: var doc } || doc.IdRefAttributes is not { } refs) return Seq.Empty;
+        var res = new List<INode>();
+        foreach (var idx in refs.Order())
+        {
+            var at = doc.GetNode(idx);
+            foreach (var t in at.StringValue.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries))
+                if (ids.Contains(t)) { res.Add(at); break; }
         }
         return XPathEvaluator.NodesToSequence(res);
     }
@@ -575,6 +615,8 @@ internal static class CoreFunctions
     private static XPathException RaiseError(ISequence[] a)
     {
         string code = "FOER0000";
+        // fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?
+        if (a.Length == 1 && a[0].Count == 0) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
         if (a.Length > 0 && a[0].Count > 0)
         {
             var v = Atomics.AtomizeItem(a[0][0]);

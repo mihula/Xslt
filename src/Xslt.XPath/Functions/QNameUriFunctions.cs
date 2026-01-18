@@ -132,8 +132,18 @@ internal static class QNameUriFunctions
             var n = a[0].Count == 0 ? null : a[0].Count == 1 ? a[0][0] as INode ?? throw Conv.TypeError("fn:document-uri", "expected a node") : throw Conv.TypeError("fn:document-uri", "more than one item");
             return n is XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u ? XsAnyUri.Of(u) : Seq.Empty;
         });
-        l.RegisterFn("collection", 0, 1, static (_, _) =>
-            throw new XPathException("FODC0002", "fn:collection: no collections are available"));
+        l.RegisterFn("collection", 0, 1, static (c, a) =>
+        {
+            string? uri = a.Length == 0 ? null : Conv.StringOpt(a[0], "fn:collection");
+            string? abs = null;
+            if (uri != null)
+            {
+                if (!IsValidUriText(uri)) throw new XPathException("FODC0004", $"fn:collection: invalid URI \"{uri}\"");
+                abs = UriParts.Match(uri).Groups[2].Success ? uri : c.Static.BaseUri is { } b ? ResolveUri(uri, b, "fn:collection") : uri;
+            }
+            return c.CollectionResolver?.Invoke(abs)
+                ?? throw new XPathException("FODC0002", abs == null ? "fn:collection: no default collection is available" : $"fn:collection: collection \"{abs}\" is not available");
+        });
 
         // ---- collation arguments: only the codepoint collation is supported, anything else is FOCH0002
         foreach (var (name, arity) in new[] { ("compare", 3), ("contains", 3), ("starts-with", 3), ("ends-with", 3),
@@ -158,6 +168,7 @@ internal static class QNameUriFunctions
         l.Register(q, arity, (c, a) =>
         {
             var arg = a[arity - 1];
+            if (arg.Count != 1) throw Conv.TypeError("fn:" + local, "the collation argument must be a single xs:string");
             if (arg.Count == 1 && Atomics.AtomizeItem(arg[0]) is { } v && v is XsString or XsUntypedAtomic or XsAnyUri
                 && !IsCodepointCollation(v.StringValue, c.Static.BaseUri, local))
                 throw new XPathException("FOCH0002", $"fn:{local}: unsupported collation \"{v.StringValue}\"");

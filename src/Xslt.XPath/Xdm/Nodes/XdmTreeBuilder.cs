@@ -1,5 +1,6 @@
 using System.Xml;
 
+
 namespace Xslt.XPath.Xdm.Nodes;
 
 public sealed class XdmTreeBuilderOptions
@@ -29,6 +30,7 @@ public sealed class XdmTreeBuilder
     private readonly string? _baseUri;
     private bool _attrsAllowed;
     private int _currentElement = -1;
+    private HashSet<int>? _idAttrs, _idrefAttrs;
 
     public XdmTreeBuilder(string? baseUri = null)
     {
@@ -60,12 +62,47 @@ public sealed class XdmTreeBuilder
         return b.Complete();
     }
 
-    private static XmlReaderSettings Settings(XdmTreeBuilderOptions? o) => new()
+    private static XmlReaderSettings Settings(XdmTreeBuilderOptions? o)
     {
-        DtdProcessing = o?.AllowDtd == true ? DtdProcessing.Parse : DtdProcessing.Prohibit,
-        IgnoreWhitespace = o?.StripWhitespace ?? false,
-        XmlResolver = null,
-    };
+        var s = new XmlReaderSettings
+        {
+            DtdProcessing = o?.AllowDtd == true ? DtdProcessing.Parse : DtdProcessing.Prohibit,
+            IgnoreWhitespace = o?.StripWhitespace ?? false,
+            XmlResolver = null,
+        };
+        return s;
+    }
+
+    // Attribute types declared by <!ATTLIST> in the internal DTD subset: (element name, attribute name) -> true = ID, false = IDREF/IDREFS.
+    // XmlReader does not expose DTD attribute types without validation, so the declarations are read from the DOCTYPE text.
+    private Dictionary<(string Element, string Attribute), bool>? _dtdAttTypes;
+
+    private static readonly System.Text.RegularExpressions.Regex AttlistRx =
+        new(@"<!ATTLIST\s+([^\s>]+)\s+((?:[^>""']|""[^""]*""|'[^']*')*)>", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex AttTokenRx =
+        new(@"""[^""]*""|'[^']*'|\([^)]*\)|[^\s(""']+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private void ReadDtdAttributeTypes(string internalSubset)
+    {
+        foreach (System.Text.RegularExpressions.Match m in AttlistRx.Matches(internalSubset))
+        {
+            string element = m.Groups[1].Value;
+            var tokens = AttTokenRx.Matches(m.Groups[2].Value).Select(t => t.Value).ToArray();
+            for (int i = 0; i + 1 < tokens.Length;)
+            {
+                string name = tokens[i], type = tokens[i + 1];
+                i += 2;
+                if (type == "NOTATION" && i < tokens.Length) i++;      // NOTATION (a|b)
+                if (i < tokens.Length)
+                {
+                    if (tokens[i] == "#FIXED") i += 2;                  // #FIXED "value"
+                    else i++;                                           // #REQUIRED | #IMPLIED | "default"
+                }
+                bool? isId = type switch { "ID" => true, "IDREF" or "IDREFS" => false, _ => null };
+                if (isId != null) (_dtdAttTypes ??= [])[(element, name)] = isId.Value;
+            }
+        }
+    }
 
     private void ReadFrom(XmlReader reader, bool strip)
     {
@@ -75,6 +112,7 @@ public sealed class XdmTreeBuilder
             {
                 case XmlNodeType.Element:
                     bool empty = reader.IsEmptyElement;
+                    string elementRawName = reader.Name;
                     StartElement(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix));
                     if (reader.HasAttributes)
                     {
@@ -82,11 +120,19 @@ public sealed class XdmTreeBuilder
                         {
                             if (reader.Prefix == "xmlns") Namespace(reader.LocalName, reader.Value);
                             else if (reader.Prefix.Length == 0 && reader.LocalName == "xmlns") Namespace("", reader.Value);
-                            else Attribute(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix), reader.Value);
+                            else
+                            {
+                                Attribute(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix), reader.Value);
+                                if (_dtdAttTypes != null && _dtdAttTypes.TryGetValue((elementRawName, reader.Name), out bool isId))
+                                    (isId ? _idAttrs ??= [] : _idrefAttrs ??= []).Add(_count - 1);
+                            }
                         }
                         reader.MoveToElement();
                     }
                     if (empty) EndElement();
+                    break;
+                case XmlNodeType.DocumentType:
+                    if (reader.Value.Length > 0) ReadDtdAttributeTypes(reader.Value);
                     break;
                 case XmlNodeType.EndElement:
                     EndElement();
@@ -195,11 +241,14 @@ public sealed class XdmTreeBuilder
         _end[0] = _count;
         _vLen[0] = _textLen;
         int n = _count;
-        return new XdmDocument(
+        var doc = new XdmDocument(
             _kind.AsSpan(0, n).ToArray(), _name.AsSpan(0, n).ToArray(), _parent.AsSpan(0, n).ToArray(), _end.AsSpan(0, n).ToArray(),
             _vStart.AsSpan(0, n).ToArray(), _vLen.AsSpan(0, n).ToArray(), _attrCount.AsSpan(0, n).ToArray(),
             _text.AsSpan(0, _textLen).ToArray(), _misc.AsSpan(0, _miscLen).ToArray(), _names.ToArray(),
             _nsDecls, _nsList, _baseUri);
+        doc.IdAttributes = _idAttrs;
+        doc.IdRefAttributes = _idrefAttrs;
+        return doc;
     }
 
     // ------------------------------------------------------------------ internals

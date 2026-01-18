@@ -143,6 +143,20 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             dyn.DocumentResolver = abs => byUri.TryGetValue(abs, out var d) ? d
                 : byUri.FirstOrDefault(kv => !Uri.IsWellFormedUriString(kv.Key, UriKind.Absolute) && abs.EndsWith("/" + kv.Key, StringComparison.Ordinal)).Value;
         }
+        if (env != null && env.Collections.Count > 0)
+        {
+            // fn:collection: environment `collection` elements (uri "" = default collection); items come from source files or a query.
+            var cols = new Dictionary<string, ISequence>(StringComparer.Ordinal);
+            foreach (var col in env.Collections)
+            {
+                if (col.Sources.Any(s => s.Validation is "strict" or "lax")) throw new EnvError("validated collection source (unsupported)");
+                ISequence items = col.Query != null
+                    ? Evaluate(col.Query, staticNoVars, new DynamicContext())
+                    : new ArraySequence(col.Sources.Select(s => (IItem)LoadDoc(env, s).Root).ToArray());
+                cols[col.Uri] = items;
+            }
+            dyn.CollectionResolver = uri => cols.TryGetValue(uri ?? "", out var s) ? s : null;
+        }
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
         string? text = tc.Test;
