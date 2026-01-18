@@ -45,11 +45,16 @@ public sealed class XsInteger : ItemBase, IAtomicValue
         for (int i = 0; i < c.Length; i++) c[i] = new XsInteger(i + CacheMin);
         return c;
     }
+    // Derived integer types (xs:long ... xs:unsignedByte) reuse this class with a type tag: arithmetic, comparison and
+    // function code that pattern-matches XsInteger then accepts them for free, and plain xs:integer pays nothing extra
+    // beyond one field. Only xs:unsignedLong values above long.MaxValue need XsBigInteger (see Atomics.Derived.cs).
+    private readonly XsType _type = XsType.Integer;
     public long Value { get; }
     public XsInteger(long value) { Value = value; }
+    internal XsInteger(long value, XsType type) { Value = value; _type = type; }
     public static XsInteger Of(long v) => v >= CacheMin && v <= CacheMax ? Cache[v - CacheMin] : new XsInteger(v);
     public override string StringValue => Value.ToString(CultureInfo.InvariantCulture);
-    public XsType Type => XsType.Integer;
+    public XsType Type => _type;
     public override string ToString() => StringValue;
 }
 

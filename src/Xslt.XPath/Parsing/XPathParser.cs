@@ -628,10 +628,8 @@ internal sealed class ParserCore
                 var s = _src.AsSpan(t.Start, t.Length);
                 if (long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var l))
                     return new Literal(Literals.Integer(l));
-                // Beyond long range: fall back to decimal (real xs:integer is arbitrary precision).
-                if (decimal.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var d))
-                    return new Literal(Literals.Decimal(d));
-                return new Literal(Literals.Double(double.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture)));
+                // Beyond long range: xs:integer is arbitrary precision.
+                return new Literal(Literals.BigInteger(System.Numerics.BigInteger.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture)));
             }
             case TokenKind.Decimal:
             {

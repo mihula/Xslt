@@ -18,6 +18,7 @@ internal static class ConstructorFunctions
         Add(l, "anyURI", XsType.AnyUri);
         Add(l, "QName", XsType.QName);
         foreach (var (n, t) in DateTimeFunctions.ConstructorTypes) Add(l, n, t);
+        foreach (var (local, type) in AtomicTypes.ExtraTypeNames) Add(l, local, type);
     }
 
     private static void Add(FunctionLibrary l, string local, XsType type)

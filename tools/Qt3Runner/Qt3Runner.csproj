@@ -8,7 +8,7 @@
     <RootNamespace>Qt3Runner</RootNamespace>
     <AssemblyName>Qt3Runner</AssemblyName>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>

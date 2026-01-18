@@ -28,6 +28,7 @@ public sealed class FunctionLibrary
         StringFunctions.Register(l);
         ConstructorFunctions.Register(l);
         DateTimeFunctions.Register(l);
+        QNameUriFunctions.Register(l);
         return l;
     }
 

@@ -1,0 +1,1 @@
+[{"set":"fn-substring-after","test":"fn-substring-after-23","status":"fail","detail":"expected a result, got error FOCH0002: FOCH0002: fn:substring-after: unsupported collation \u0022collation/codepoint\u0022","expected":"assert-eq","actual":"error:FOCH0002"}]

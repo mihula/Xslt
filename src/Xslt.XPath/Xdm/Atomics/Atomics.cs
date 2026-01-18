@@ -58,6 +58,7 @@ public static partial class Atomics
             case XsUntypedAtomic u: return u.Value.Length > 0;
             case XsAnyUri u: return u.Value.Length > 0;
             case XsInteger i: return i.Value != 0;
+            case XsBigInteger: return true;
             case XsDecimal d: return d.Value != 0m;
             case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
             case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
@@ -78,6 +79,7 @@ public static partial class Atomics
     public static IAtomicValue Cast(IAtomicValue v, XsType target)
     {
         if (v.Type == target) return v;
+        if (CastExtra(v, target) is { } extra) return extra;
         switch (target)
         {
             case XsType.String: return XsString.Of(v.StringValue);
@@ -310,17 +312,20 @@ public static partial class Atomics
 
     // ---------------------------------------------------------------- numeric helpers
 
-    private static bool IsNumeric(IAtomicValue v) => v.Type is XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double;
+    private static bool IsNumeric(IAtomicValue v) => IsIntegerFamily(v.Type) || v.Type is XsType.Decimal or XsType.Float or XsType.Double;
 
-    private static int Rank(IAtomicValue v) => v.Type switch
+    private static int Rank(IAtomicValue v) => v is XsInteger ? 0 : v.Type switch
     {
-        XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
+        XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3,
+        _ when IsIntegerFamily(v.Type) => 1, // XsBigInteger: handled as decimal
+        _ => -1,
     };
 
     private static decimal ToDecimal(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
         XsDecimal d => d.Value,
+        XsBigInteger b => b.Value > new System.Numerics.BigInteger(decimal.MaxValue) ? decimal.MaxValue : b.Value < new System.Numerics.BigInteger(decimal.MinValue) ? decimal.MinValue : (decimal)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -330,6 +335,7 @@ public static partial class Atomics
         XsDecimal d => (double)d.Value,
         XsFloat f => f.Value,
         XsDouble d => d.Value,
+        XsBigInteger b => (double)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -338,6 +344,7 @@ public static partial class Atomics
         XsInteger i => i.Value,
         XsDecimal d => (float)d.Value,
         XsFloat f => f.Value,
+        XsBigInteger b => (float)b.Value,
         _ => throw new InvalidOperationException(),
     };
 
@@ -362,6 +369,7 @@ public static partial class Atomics
             case XsInteger i:
                 if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow");
                 return XsInteger.Of(-i.Value);
+            case XsBigInteger bi: return MakeInteger(-bi.Value, XsType.Integer);
             case XsDecimal d: return new XsDecimal(-d.Value);
             case XsFloat f: return new XsFloat(-f.Value);
             default: return new XsDouble(-((XsDouble)a).Value);
@@ -375,6 +383,10 @@ public static partial class Atomics
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtArithmetic(op, a, b);
         a = PrepArith(a);
         b = PrepArith(b);
+        if (a is XsBigInteger || b is XsBigInteger)
+        {
+            if (IsIntegerFamily(a.Type) && IsIntegerFamily(b.Type)) return BigIntegerOp(op, ToBig(a), ToBig(b));
+        }
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return IntegerOp(op, ((XsInteger)a).Value, ((XsInteger)b).Value);
@@ -473,9 +485,9 @@ public static partial class Atomics
 
     private enum Cat { Numeric, Str, Bool, QName, Date, Other }
 
-    private static Cat Category(IAtomicValue v) => v.Type switch
+    private static Cat Category(IAtomicValue v) => IsIntegerFamily(v.Type) ? Cat.Numeric : v.Type switch
     {
-        XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
+        XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
         XsType.String or XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
         XsType.Boolean => Cat.Bool,
         XsType.QName => Cat.QName,
@@ -500,6 +512,8 @@ public static partial class Atomics
     private static int NumCompare(IAtomicValue a, IAtomicValue b, out bool unordered)
     {
         unordered = false;
+        if ((a is XsBigInteger || b is XsBigInteger) && IsIntegerFamily(a.Type) && IsIntegerFamily(b.Type))
+            return ToBig(a).CompareTo(ToBig(b));
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return ((XsInteger)a).Value.CompareTo(((XsInteger)b).Value);
@@ -534,6 +548,7 @@ public static partial class Atomics
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
+        if (a is XsBinary || b is XsBinary) return BinaryCompare(op, a, b);
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other)
@@ -601,7 +616,7 @@ public static partial class Atomics
         return ValueCompare(valueOp, x, y);
     }
 
-    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => Category(other) switch
+    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
     {
         Cat.Numeric => Cast(u, XsType.Double),
         Cat.Str => new XsString(u.Value),

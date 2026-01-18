@@ -103,7 +103,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             {
                 if (prefix.Length == 0) sb.DefaultElementNamespace(uri); else sb.AddNamespace(prefix, uri);
             }
-            if (env.StaticBaseUri != null) sb.BaseUri(env.StaticBaseUri);
+            if (env.StaticBaseUri != null && env.StaticBaseUri != "#UNDEFINED") sb.BaseUri(env.StaticBaseUri);
             foreach (var s in env.Sources)
             {
                 if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
@@ -134,6 +134,15 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var sc = sb.Build();
 
         var dyn = new DynamicContext(contextItem);
+        if (env != null && env.Sources.Any(x => x.Uri != null))
+        {
+            // fn:doc/fn:doc-available: documents declared with a uri attribute (absolute, or relative to the static base URI)
+            var byUri = new Dictionary<string, INode>(StringComparer.Ordinal);
+            foreach (var s in env.Sources.Where(x => x.Uri != null && x.File != null))
+                byUri[s.Uri!] = LoadDoc(env, s).Root;
+            dyn.DocumentResolver = abs => byUri.TryGetValue(abs, out var d) ? d
+                : byUri.FirstOrDefault(kv => !Uri.IsWellFormedUriString(kv.Key, UriKind.Absolute) && abs.EndsWith("/" + kv.Key, StringComparison.Ordinal)).Value;
+        }
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
         string? text = tc.Test;

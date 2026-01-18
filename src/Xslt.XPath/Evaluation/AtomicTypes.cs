@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>Maps schema type names to the supported atomic types and hosts node-test matching.</summary>
-internal static class AtomicTypes
+internal static partial class AtomicTypes
 {
     public const string XsNamespace = "http://www.w3.org/2001/XMLSchema";
 
@@ -35,7 +35,7 @@ internal static class AtomicTypes
             case "gMonthDay": type = XsType.GMonthDay; return true;
             case "gDay": type = XsType.GDay; return true;
             case "gMonth": type = XsType.GMonth; return true;
-            default: return false;
+            default: return TryResolveExtra(name.Local, out type);
         }
     }
 
@@ -43,10 +43,10 @@ internal static class AtomicTypes
 
     /// <summary>Type hierarchy: integer derives from decimal; everything else matches exactly.</summary>
     public static bool IsInstance(IAtomicValue v, XsType t) =>
-        v.Type == t || (t == XsType.Decimal && v.Type == XsType.Integer)
+        v.Type == t || (t == XsType.Decimal && Atomics.IsIntegerFamily(v.Type)) || Atomics.IsDerivedFrom(v.Type, t)
         || (t == XsType.Duration && v.Type is XsType.YearMonthDuration or XsType.DayTimeDuration);
 
-    public static bool IsNumeric(IAtomicValue v) => v.Type is XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double;
+    public static bool IsNumeric(IAtomicValue v) => Atomics.IsIntegerFamily(v.Type) || v.Type is XsType.Decimal or XsType.Float or XsType.Double;
 
     /// <summary>Node-test matching for axis steps (principal node kind depends on the axis).</summary>
     public static bool Matches(INode n, in NodeTest t, Axis axis)

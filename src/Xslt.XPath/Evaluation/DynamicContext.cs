@@ -58,6 +58,11 @@ public sealed class DynamicContext
         set => _namespaces = value;
     }
     public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
+    /// <summary>
+    /// Resolves an absolute document URI for fn:doc / fn:doc-available (null = not retrievable -> FODC0002).
+    /// Null by default: documents are then loaded from the local file system relative to the static base URI.
+    /// </summary>
+    public Func<string, INode?>? DocumentResolver { get; set; }
     /// <summary>Receives fn:trace output (label, value). Null = discard.</summary>
     public Action<string, ISequence>? TraceHandler { get; set; }
 
@@ -121,7 +126,7 @@ public sealed class DynamicContext
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
-        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, _now = _now, _implicitTimezone = _implicitTimezone,
+        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     internal DynamicContext CloneWithStatic(StaticContext sc)

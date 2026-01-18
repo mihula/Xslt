@@ -1,0 +1,2 @@
+set,test,status,expected,actual,detail
+fn-substring-after,fn-substring-after-23,fail,assert-eq,error:FOCH0002,"expected a result, got error FOCH0002: FOCH0002: fn:substring-after: unsupported collation ""collation/codepoint"""

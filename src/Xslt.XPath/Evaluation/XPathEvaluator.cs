@@ -134,12 +134,28 @@ public static class XPathEvaluator
         var f = AtomizeOpt(fs);
         var t = AtomizeOpt(ts);
         if (f == null || t == null) return Seq.Empty;
+        if (f is XsBigInteger || t is XsBigInteger) return BigRange(f, t);
         long from = RangeBound(f), to = RangeBound(t);
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
         if (count > int.MaxValue || count <= 0) throw new XPathException("FOAR0002", "Range too large");
         return new RangeSequence(from, (int)count);
+    }
+
+    /// <summary>Range with an operand beyond 64 bits: materialised (the count must stay small).</summary>
+    private static ISequence BigRange(IAtomicValue f, IAtomicValue t)
+    {
+        if (!Atomics.IsIntegerFamily(f.Type) || !Atomics.IsIntegerFamily(t.Type))
+            throw new XPathException("XPTY0004", "Range operand must be xs:integer");
+        System.Numerics.BigInteger from = f is XsBigInteger fb ? fb.Value : ((XsInteger)f).Value;
+        System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
+        if (from > to) return Seq.Empty;
+        var count = to - from + 1;
+        if (count > 10_000_000) throw new XPathException("FOAR0002", "Range too large");
+        var items = new IItem[(int)count];
+        for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);
+        return Seq.Of(items);
     }
 
     private static long RangeBound(IAtomicValue v)
@@ -536,7 +552,8 @@ public static class XPathEvaluator
     private static XsType ResolveCastTarget(QName name)
     {
         if (AtomicTypes.TryResolve(name, out var t)) return t;
-        if (AtomicTypes.IsAnyAtomic(name)) throw new XPathException("XPST0080", "Cannot cast to xs:anyAtomicType");
+        if (AtomicTypes.IsAnyAtomic(name) || (name.Namespace == AtomicTypes.XsNamespace && name.Local == "NOTATION"))
+            throw new XPathException("XPST0080", $"Cannot cast to {name}");
         throw new XPathException("XPST0051", $"Unknown or unsupported atomic type {name}");
     }
 
@@ -550,6 +567,7 @@ public static class XPathEvaluator
             if (cs.AllowEmpty) return Seq.Empty;
             throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
         }
+        CheckQNameCastSource(cs.Operand, a, target);
         return CastAtomic(a, target, c);
     }
 
@@ -559,8 +577,21 @@ public static class XPathEvaluator
         var v = Eval(ca.Operand, c);
         if (v.Count == 0) return ca.AllowEmpty;
         if (v.Count > 1) return false;
-        try { CastAtomic(Atomics.AtomizeItem(v[0]), target, c); return true; }
+        try
+        {
+            var a = Atomics.AtomizeItem(v[0]);
+            CheckQNameCastSource(ca.Operand, a, target);
+            CastAtomic(a, target, c);
+            return true;
+        }
         catch (XPathException) { return false; }
+    }
+
+    /// <summary>XPath 2.0 F&O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>
+    private static void CheckQNameCastSource(Expr operand, IAtomicValue a, XsType target)
+    {
+        if (target == XsType.QName && a is not XsQName && operand is not Literal { Value: XsString })
+            throw new XPathException("XPTY0004", "Cast to xs:QName requires a string literal or an xs:QName operand");
     }
 
     /// <summary>Casts one atomic value; xs:QName from strings resolves prefixes via the context namespaces.</summary>
