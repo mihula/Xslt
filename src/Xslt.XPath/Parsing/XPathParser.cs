@@ -517,7 +517,8 @@ internal sealed class ParserCore
     // ---------- node tests ----------
 
     private static bool IsKindTestName(ReadOnlySpan<char> n) => n is
-        "node" or "text" or "comment" or "processing-instruction" or "document-node" or "element" or "attribute";
+        "node" or "text" or "comment" or "processing-instruction" or "document-node" or "element" or "attribute"
+        or "schema-element" or "schema-attribute";
 
     private NodeTest ParseNodeTest(bool attributeContext)
     {
@@ -579,7 +580,7 @@ internal sealed class ParserCore
                 break;
             case "document-node":
                 // document-node(element(...)) is accepted; the inner test is not represented in the AST.
-                if (_cur.Kind == TokenKind.Name && Peek().Kind == TokenKind.LParen && NameSpan() is "element")
+                if (_cur.Kind == TokenKind.Name && Peek().Kind == TokenKind.LParen && NameSpan() is "element" or "schema-element")
                     ParseKindTest();
                 result = new NodeTest(NodeTestKind.Document);
                 break;
@@ -605,6 +606,15 @@ internal sealed class ParserCore
                     if (!attr && _cur.Kind == TokenKind.Question) Advance();
                 }
                 break;
+            }
+            case "schema-element":
+            case "schema-attribute":
+            {
+                // No schema support: the declaration can never be found. An unbound prefix is still reported first (XPST0081),
+                // then the missing element/attribute declaration (XPST0008, XPath 2.0 section 2.5.4).
+                if (_cur.Kind != TokenKind.Name) throw Fail("expected a QName", _cur.Start);
+                var q = Resolve(Text(_cur), kw == "schema-attribute" ? "" : _ns.DefaultElementNamespace, _cur.Start);
+                throw new XPathStaticException("XPST0008", $"No {(kw == "schema-element" ? "element" : "attribute")} declaration for {q} in the in-scope schema (no schema is imported)", _cur.Start);
             }
             default: throw Fail($"unknown kind test '{kw}'", pos);
         }

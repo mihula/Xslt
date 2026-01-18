@@ -6,10 +6,14 @@ public sealed class XsString : ItemBase, IAtomicValue
 {
     public static readonly XsString Empty = new("");
     public string Value { get; }
+    // Derived string types (xs:normalizedString ... xs:ENTITY) reuse this class with a type tag, like XsInteger:
+    // every function that pattern-matches XsString accepts them, and plain xs:string pays one field.
+    private readonly XsType _type = XsType.String;
     public XsString(string value) { Value = value ?? throw new ArgumentNullException(nameof(value)); }
+    internal XsString(string value, XsType type) { Value = value; _type = type; }
     public static XsString Of(string value) => value.Length == 0 ? Empty : new XsString(value);
     public override string StringValue => Value;
-    public XsType Type => XsType.String;
+    public XsType Type => _type;
     public override string ToString() => Value;
 }
 

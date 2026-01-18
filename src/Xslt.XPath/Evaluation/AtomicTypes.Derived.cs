@@ -13,6 +13,9 @@ internal static partial class AtomicTypes
         ("unsignedLong", XsType.UnsignedLong), ("unsignedInt", XsType.UnsignedInt),
         ("unsignedShort", XsType.UnsignedShort), ("unsignedByte", XsType.UnsignedByte),
         ("hexBinary", XsType.HexBinary), ("base64Binary", XsType.Base64Binary),
+        ("normalizedString", XsType.NormalizedString), ("token", XsType.Token), ("language", XsType.Language),
+        ("NMTOKEN", XsType.NmToken), ("Name", XsType.Name), ("NCName", XsType.NcName),
+        ("ID", XsType.Id), ("IDREF", XsType.IdRef), ("ENTITY", XsType.Entity),
     ];
 
     private static bool TryResolveExtra(string local, out XsType type)

@@ -544,6 +544,7 @@ public static class XPathEvaluator
         var name = t.AtomicType!.Value;
         if (AtomicTypes.IsAnyAtomic(name)) return true;
         if (AtomicTypes.TryResolve(name, out var xt)) return AtomicTypes.IsInstance(a, xt);
+        if (name.Namespace == AtomicTypes.XsNamespace && name.Local == "NOTATION") return false; // abstract: no value is an instance
         throw new XPathException("XPST0051", $"Unknown atomic type {name}");
     }
 

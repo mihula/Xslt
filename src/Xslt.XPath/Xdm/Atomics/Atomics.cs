@@ -488,7 +488,8 @@ public static partial class Atomics
     private static Cat Category(IAtomicValue v) => IsIntegerFamily(v.Type) ? Cat.Numeric : v.Type switch
     {
         XsType.Decimal or XsType.Float or XsType.Double => Cat.Numeric,
-        XsType.String or XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
+        XsType.AnyUri or XsType.UntypedAtomic => Cat.Str,
+        _ when IsStringFamily(v.Type) => Cat.Str,
         XsType.Boolean => Cat.Bool,
         XsType.QName => Cat.QName,
         XsType.Date => Cat.Date,

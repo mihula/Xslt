@@ -43,6 +43,7 @@ public static partial class Atomics
         XsType.UnsignedInt => XsType.UnsignedLong,
         XsType.UnsignedShort => XsType.UnsignedInt,
         XsType.UnsignedByte => XsType.UnsignedShort,
+        XsType.NormalizedString or XsType.Token or XsType.Language or XsType.NmToken or XsType.Name or XsType.NcName or XsType.Id or XsType.IdRef or XsType.Entity => StringBaseOf(t),
         _ => null,
     };
 
@@ -130,6 +131,7 @@ public static partial class Atomics
     private static IAtomicValue? CastExtra(IAtomicValue v, XsType target)
     {
         if (target >= XsType.Long && target <= XsType.UnsignedByte) return CastToDerivedInteger(v, target);
+        if (target >= XsType.NormalizedString && target <= XsType.Entity) return CastToDerivedString(v, target);
         if (target == XsType.Integer && v is XsInteger { Type: not XsType.Integer } di) return XsInteger.Of(di.Value);
         if (target == XsType.Integer && v is XsBigInteger bi) return bi.Value >= long.MinValue && bi.Value <= long.MaxValue ? XsInteger.Of((long)bi.Value) : new XsBigInteger(bi.Value, XsType.Integer);
         if (v is XsBigInteger b2)

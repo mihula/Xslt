@@ -31,6 +31,9 @@ public enum XsType
     Long, Int, Short, Byte,
     NonNegativeInteger, PositiveInteger, NonPositiveInteger, NegativeInteger,
     UnsignedLong, UnsignedInt, UnsignedShort, UnsignedByte,
+    // Derived string types (appended; values are XsString instances carrying this tag, see Atomics.StringTypes.cs).
+    // NormalizedString..Entity must stay contiguous: Atomics.IsStringFamily relies on the range.
+    NormalizedString, Token, Language, NmToken, Name, NcName, Id, IdRef, Entity,
 }
 
 public interface IAtomicValue : IItem

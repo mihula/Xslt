@@ -197,7 +197,7 @@ internal static class CoreFunctions
 
     // ---- equality helpers (eq semantics where incomparable types are simply unequal)
 
-    private static bool IsStrLike(IAtomicValue v) => v.Type is XsType.String or XsType.UntypedAtomic or XsType.AnyUri;
+    private static bool IsStrLike(IAtomicValue v) => Atomics.IsStringFamily(v.Type) || v.Type is XsType.UntypedAtomic or XsType.AnyUri;
 
     private static bool IsNaN(IAtomicValue v) => v is XsDouble { Value: double d } && double.IsNaN(d) || v is XsFloat { Value: float f } && float.IsNaN(f);
 
