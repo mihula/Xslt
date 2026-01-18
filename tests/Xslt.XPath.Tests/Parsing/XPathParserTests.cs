@@ -892,9 +892,13 @@ public class XPathParserTests
     }
 
     [Fact]
-    public void Namespace_axis_not_supported()
+    public void Namespace_axis_parses_with_prefix_name_test()
     {
-        Assert.Equal("XPST0010", Err("namespace::a").ErrorCode);
+        var path = Assert.IsType<Xslt.XPath.Ast.Path>(XPathParser.Parse("namespace::a"));
+        var step = path.Steps[0].AxisStep!.Value;
+        Assert.Equal(Xslt.XPath.Ast.Axis.Namespace, step.Axis);
+        Assert.Equal("", step.Test.Name.Namespace);
+        Assert.Equal("a", step.Test.Name.Local);
     }
 
     [Fact]

@@ -22,12 +22,16 @@ public static class NodeAxes
         Axis.PrecedingSibling => PrecedingSibling(node),
         Axis.Preceding => Preceding(node),
         Axis.AncestorOrSelf => AncestorOrSelf(node),
+        Axis.Namespace => Namespaces(node),
         _ => throw new ArgumentOutOfRangeException(nameof(axis)),
     };
 
     /// <summary>True for reverse axes (positions count backwards in document order).</summary>
     public static bool IsReverse(Axis axis) =>
         axis is Axis.Parent or Axis.Ancestor or Axis.AncestorOrSelf or Axis.Preceding or Axis.PrecedingSibling;
+
+    /// <summary>The namespace axis: empty unless the context node is an element of the built-in tree model.</summary>
+    public static IEnumerable<INode> Namespaces(INode node) => node is XdmNode { Kind: NodeKind.Element } e ? NamespaceNode.Of(e) : [];
 
     public static IEnumerable<INode> Self(INode node) { yield return node; }
 

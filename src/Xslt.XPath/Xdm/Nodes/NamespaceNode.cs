@@ -1,0 +1,51 @@
+namespace Xslt.XPath.Xdm.Nodes;
+
+/// <summary>
+/// A namespace node, produced only by the (optional, deprecated in XPath 2.0) <c>namespace::</c> axis. The document tree does
+/// not store namespace nodes; one is materialised on demand for an (element, prefix) pair. Identity is that pair, so the same
+/// prefix on two different elements yields two different nodes. Name: Local = prefix (empty for the default namespace, which
+/// has no name); string value = namespace URI. Document order: after its element, before the element's attributes and
+/// children, and among the element's namespace nodes by ordinal prefix.
+/// </summary>
+public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
+{
+    public XdmNode Element { get; }
+    public string Prefix { get; }
+    public string Uri { get; }
+
+    internal NamespaceNode(XdmNode element, string prefix, string uri) { Element = element; Prefix = prefix; Uri = uri; }
+
+    public NodeKind Kind => NodeKind.Namespace;
+    public QName Name => new("", Prefix);
+    public bool HasName => Prefix.Length > 0;
+    public INode? Parent => Element;
+    public IEnumerable<INode> Children => [];
+    public IEnumerable<INode> Attributes => [];
+    public override string StringValue => Uri;
+    public IAtomicValue TypedValue => new XsString(Uri);
+
+    /// <summary>The namespace nodes of <paramref name="element"/> in document order (ordinal prefix order).</summary>
+    internal static IEnumerable<INode> Of(XdmNode element) =>
+        element.InScopeNamespaces()
+            .OrderBy(static ns => ns.prefix, StringComparer.Ordinal)
+            .Select(ns => (INode)new NamespaceNode(element, ns.prefix, ns.uri));
+
+    public int CompareDocumentOrder(INode other)
+    {
+        if (other is NamespaceNode o)
+        {
+            int c = Element.CompareDocumentOrder(o.Element);
+            return c != 0 ? c : string.CompareOrdinal(Prefix, o.Prefix);
+        }
+        if (other is not XdmNode x) throw new NotSupportedException("Cannot order nodes of different implementations");
+        if (!ReferenceEquals(x.Document, Element.Document)) return Element.Document.Id.CompareTo(x.Document.Id);
+        // Attributes and descendants of the element have larger indexes; the element itself and everything before it come first.
+        return x.Index <= Element.Index ? 1 : -1;
+    }
+
+    public bool IsSameNode(INode other) => other is NamespaceNode o && Element.Equals(o.Element) && o.Prefix == Prefix;
+    public bool Equals(NamespaceNode? o) => o is not null && IsSameNode(o);
+    public override bool Equals(object? o) => o is NamespaceNode n && Equals(n);
+    public override int GetHashCode() => HashCode.Combine(Element, Prefix);
+    public override string ToString() => $"Namespace({Prefix}={Uri})";
+}

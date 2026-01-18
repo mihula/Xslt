@@ -67,6 +67,18 @@ public class ExpressionTests
     [Fact]
     public void RangeRejectsNonInteger() => Assert.Equal("XPTY0004", X.Code("'a' to 3"));
 
+    [Fact]
+    public void HugeDecimalLiteral_IsNotAStaticError_RaisesFOAR0002WhenEvaluated()
+    {
+        const string lit = "999999999999999999999999999999999999999999999999999999999999.1";
+        Assert.Null(Record.Exception(() => XPathParser.Parse(lit)));
+        Assert.Equal("FOAR0002", X.Code(lit));
+        // never evaluated: no error
+        Assert.Equal("1", X.S("if (true()) then 1 else " + lit));
+        // the largest literal that fits stays an exact decimal
+        Assert.Equal("1.5", X.S("1.5"));
+    }
+
     // ------------------------------------------------------------ comparisons
 
     [Theory]

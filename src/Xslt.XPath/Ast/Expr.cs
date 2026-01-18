@@ -34,7 +34,7 @@ public readonly record struct ForBinding(QName Var, Expr In);
 public sealed record For(ForBinding[] Bindings, Expr Return) : Expr;
 public sealed record Quantified(bool Every, ForBinding[] Bindings, Expr Satisfies) : Expr;
 
-public enum Axis { Child, Descendant, Attribute, Self, DescendantOrSelf, FollowingSibling, Following, Parent, Ancestor, PrecedingSibling, Preceding, AncestorOrSelf }
+public enum Axis { Child, Descendant, Attribute, Self, DescendantOrSelf, FollowingSibling, Following, Parent, Ancestor, PrecedingSibling, Preceding, AncestorOrSelf, Namespace }
 
 public enum NodeTestKind
 {

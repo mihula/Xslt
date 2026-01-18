@@ -107,7 +107,14 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             foreach (var s in env.Sources)
             {
                 if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
-                var doc = LoadDoc(env, s).Root;
+                XdmNode doc;
+                try { doc = LoadDoc(env, s).Root; }
+                catch (EnvError) when (s.Uri != null)
+                {
+                    // A document that is reachable by URI but not well-formed must surface as FODC0002 from fn:doc (fn-doc-27/28),
+                    // not as an environment failure; the resolver below leaves it out.
+                    continue;
+                }
                 if (s.Role == ".") contextItem = doc;
                 else if (s.Role.StartsWith('$')) vars.Add((new QName("", s.Role[1..]), doc));
             }
@@ -139,7 +146,10 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             // fn:doc/fn:doc-available: documents declared with a uri attribute (absolute, or relative to the static base URI)
             var byUri = new Dictionary<string, INode>(StringComparer.Ordinal);
             foreach (var s in env.Sources.Where(x => x.Uri != null && x.File != null))
-                byUri[s.Uri!] = LoadDoc(env, s).Root;
+            {
+                try { byUri[s.Uri!] = LoadDoc(env, s).Root; }
+                catch (EnvError) { /* not well-formed: fn:doc reports FODC0002 */ }
+            }
             dyn.DocumentResolver = abs => byUri.TryGetValue(abs, out var d) ? d
                 : byUri.FirstOrDefault(kv => !Uri.IsWellFormedUriString(kv.Key, UriKind.Absolute) && abs.EndsWith("/" + kv.Key, StringComparison.Ordinal)).Value;
         }

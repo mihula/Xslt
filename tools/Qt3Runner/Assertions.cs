@@ -236,13 +236,13 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
         string expectedCanon;
         try
         {
-            XdmDocument doc;
+            // The expected XML is a fragment (zero or more top-level nodes), so wrap it in a root element, files included.
             var file = a.Attr("file");
-            if (file != null) doc = XdmTreeBuilder.Parse(File.ReadAllText(Path.GetFullPath(Path.Combine(a.BaseDir, file))), new() { AllowDtd = true });
-            else doc = XdmTreeBuilder.Parse("<root>" + a.Text + "</root>", new() { AllowDtd = true });
+            string frag = file != null ? File.ReadAllText(Path.GetFullPath(Path.Combine(a.BaseDir, file))) : a.Text;
+            frag = System.Text.RegularExpressions.Regex.Replace(frag, @"^\s*<\?xml[^>]*\?>", "");
+            var doc = XdmTreeBuilder.Parse("<root>" + frag + "</root>", new() { AllowDtd = true });
             var sb = new StringBuilder();
-            INode top = doc.Root;
-            if (file == null) top = top.Children.First(); // the wrapper <root>
+            INode top = doc.Root.Children.First(); // the wrapper <root>
             foreach (var c in top.Children) Canon(c, sb);
             expectedCanon = sb.ToString();
         }

@@ -499,12 +499,13 @@ internal sealed class ParserCore
             case "preceding-sibling": axis = Axis.PrecedingSibling; break;
             case "preceding": axis = Axis.Preceding; break;
             case "ancestor-or-self": axis = Axis.AncestorOrSelf; break;
-            case "namespace": throw new XPathStaticException("XPST0010", "the namespace axis is not supported", pos);
+            case "namespace": axis = Axis.Namespace; break;
             default: throw Fail($"unknown axis '{Text(_cur)}'", pos);
         }
         Advance(); // axis name
         Advance(); // ::
-        return AxisStep(axis, ParseNodeTest(axis == Axis.Attribute));
+        // Namespace-axis name tests are prefixes, not element names: no default element namespace applies (same as attributes).
+        return AxisStep(axis, ParseNodeTest(axis is Axis.Attribute or Axis.Namespace));
     }
 
     private PathStep ParsePrimaryWithPredicates()
@@ -647,7 +648,14 @@ internal sealed class ParserCore
                 var s = _src.AsSpan(t.Start, t.Length);
                 if (decimal.TryParse(s, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d))
                     return new Literal(Literals.Decimal(d));
-                throw Fail("decimal literal out of range", t.Start);
+                // xs:decimal here is System.Decimal (28-29 digits). A literal beyond that is syntactically valid, so it is not a
+                // static error; F&O 4.1 lets an implementation raise FOAR0002 for values beyond its limits, which we do when the
+                // literal is evaluated (K2-Literals-6 accepts it).
+                return new FunctionCall(new QName(StaticNamespaces.XPathFunctionsNamespace, "error", "fn"),
+                [
+                    new Literal(new XsQName(new QName("http://www.w3.org/2005/xqt-errors", "FOAR0002", "err"))),
+                    new Literal(Literals.String("xs:decimal literal exceeds the implementation limit")),
+                ]);
             }
             case TokenKind.Double:
             {

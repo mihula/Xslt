@@ -2,13 +2,14 @@
 
 ## Layout
 
-One test project, `tests/Xslt.XPath.Tests` (xunit 2.9.3, `net10.0`, `InternalsVisibleTo` from the library). 1223 tests at the time of writing (theory rows counted individually). The folders mirror the library namespaces:
+One test project, `tests/Xslt.XPath.Tests` (xunit 2.9.3, `net10.0`, `InternalsVisibleTo` from the library). 1948 tests at the time of writing (theory rows counted individually). The folders mirror the library namespaces:
 
 | Folder | Tests | Covers |
 | --- | --- | --- |
 | `Parsing/` | 170 | `XPathLexerTests`, `XPathParserTests` (AST shape, error codes and positions) |
-| `Evaluation/` | 739 | `ExpressionTests`, `PathTests`, `FunctionTests` (end-to-end through the real parser), `StaticContextTests` (compile-once API, contexts, custom functions, thread-sharing) |
+| `Evaluation/` | 1434 | `ExpressionTests`, `PathTests`, `NamespaceAxisTests`, `FunctionTests` (end-to-end through the real parser), `StaticContextTests` (compile-once API, contexts, custom functions, thread-sharing) |
 | `Xdm/` | 172 | `XdmSequenceTests`, `AtomicsTests` (casting, comparison, arithmetic), `XsDateTests`, `NodeTreeTests` (tree builder, axes, document order) |
+| `Qt3/` | 14 | `Qt3RunnerTests`: unit tests of the QT3 runner support code |
 | `Streaming/` | 142 | `StreamingCursorTests`, `StreamingAxesTests`, `StreamSelectTests`, `StreamingMemoryTests` (allocation and live-heap assertions over a generated 200k-item file) |
 
 `Evaluation/X.cs` is a small internal helper used by the expression tests: `X.Doc` (a sample document), `X.Parse`, `X.Eval` (parse + evaluate against an optional XML string), `X.S` (items joined by a space), `X.At` (evaluate relative to a node selected by another path) and `X.Code` (the W3C error code an expression raises, static or dynamic).
@@ -68,7 +69,9 @@ dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --set fn-abs --verbose 
 dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --test "K-*Func-1" --verbose # test names (glob)
 ```
 
-Scope: only tests whose dependencies include XPath 2.0 (`XP20`) run. Tests that need XQuery, XPath 3.0+, schema awareness, XML 1.1 and similar features are skipped with a reason. The support table is `SupportTable` in `tools/Qt3Runner/Applicability.cs`.
+Scope: only tests whose dependencies include XPath 2.0 (`XP20`) run. Tests that need XQuery, XPath 3.0+, schema awareness, XML 1.1 and similar features are skipped with a reason. The support table is `SupportTable` in `tools/Qt3Runner/Applicability.cs`; it declares the optional features `infoset-dtd` and `namespace-axis` as supported.
+
+Current result (baseline): 31821 tests in the catalogue, 15212 run and passed, 0 failed, 16609 skipped for out-of-scope dependencies. What stays skipped inside the XPath 2.0 area: `staticTyping` (15 tests; the engine does no static type inference, an optional feature), `higherOrderFunctions` / `serialization` / `schemaImport` / `schemaValidation` / XSD 1.1 / XML 1.1 / `advanced-uca-fallback` and similar (not XPath 2.0 features or not implemented), and the QT3 environments that import a schema (70). `assert-xml` is evaluated by the runner (expected XML is parsed as a fragment and canonicalised); a source file that is not well-formed and is reachable via `uri` yields FODC0002 from `fn:doc` rather than a skipped test.
 
 Environment plumbing: `source` (context item, `$variables`, `uri` for `fn:doc`) and `collection` elements (`uri=""` is the default collection; items come from `source` files or a `query`) are wired to `DynamicContext.DocumentResolver` / `CollectionResolver`. The runner never decides a verdict from them.
 
