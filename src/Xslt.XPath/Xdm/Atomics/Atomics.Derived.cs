@@ -142,6 +142,8 @@ public static partial class Atomics
                 case XsType.Boolean: return XsBoolean.Of(!b2.Value.IsZero);
             }
         }
+        if (target == XsType.AnyUri && v is XsString or XsUntypedAtomic && !Functions.QNameUriFunctions.IsStructurallyValidUri(Collapse(v.StringValue)))
+            throw BadLexical(v.StringValue, target);
         if (target == XsType.HexBinary || target == XsType.Base64Binary) return CastToBinary(v, target);
         return null;
     }

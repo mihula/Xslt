@@ -214,6 +214,12 @@ internal static class QNameUriFunctions
     {
         foreach (char c in s)
             if (c <= 0x20 || c == 0x7F || "\"<>\\^`{|}".Contains(c)) return false;
+        return IsStructurallyValidUri(s);
+    }
+
+    /// <summary>Lenient check used for the xs:anyURI cast: percent escapes, scheme syntax and the colon-in-first-segment rule only.</summary>
+    internal static bool IsStructurallyValidUri(string s)
+    {
         for (int i = 0; i < s.Length; i++)
             if (s[i] == '%' && (i + 2 >= s.Length || !char.IsAsciiHexDigit(s[i + 1]) || !char.IsAsciiHexDigit(s[i + 2]))) return false;
         var m = UriParts.Match(s);

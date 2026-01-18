@@ -212,6 +212,7 @@ internal static class CoreFunctions
         if (IsStrLike(a)) return IsStrLike(b) && string.Equals(a.StringValue, b.StringValue, StringComparison.Ordinal);
         if (a is XsBoolean x) return b is XsBoolean y && x.Value == y.Value;
         if (a is XsQName q) return b is XsQName r && q.Value == r.Value;
+        if (a is XsBinary ba) return b is XsBinary bb && ba.ValueEquals(bb);
         return false;
     }
 
