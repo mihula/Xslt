@@ -31,6 +31,8 @@ Long-term goal: a universal XSLT 2.0 library that passes the W3C XSLT 2.0 and XP
 
 ## Phase 3: XSLT 2.0 core (Planned)
 
+The detailed, work-package level plan (test-suite measurement, architecture decisions, parallel subagent packages, exit criteria, and the road to XSLT 3.0) lives in [xslt-plan.md](xslt-plan.md). The list below is the original scope sketch.
+
 - Stylesheet compiler: parse the XSLT document into an executable model, static analysis, `xsl:import` / `xsl:include`, `xsl:stylesheet` / `xsl:transform`, version handling, whitespace stripping of the stylesheet, static errors with XTSE codes.
 - Template matching: pattern compilation, default priorities, import precedence, modes, built-in template rules, `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`.
 - Instructions: `xsl:value-of`, `xsl:copy`, `xsl:copy-of`, `xsl:if`, `xsl:choose`, `xsl:for-each`, `xsl:variable`, `xsl:param`, `xsl:with-param`, `xsl:sort`, `xsl:text`, `xsl:element`, `xsl:attribute`, `xsl:comment`, `xsl:processing-instruction`, `xsl:message`, attribute value templates.
