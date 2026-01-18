@@ -41,6 +41,19 @@ internal static partial class AtomicTypes
 
     public static bool IsAnyAtomic(QName name) => name.Namespace == XsNamespace && name.Local == "anyAtomicType";
 
+    public static bool IsNotation(QName name) => name.Namespace == XsNamespace && name.Local == "NOTATION";
+
+    /// <summary>True when <paramref name="name"/> is usable as an atomic type in <c>instance of</c> / <c>treat as</c> (XPST0051 otherwise).</summary>
+    public static bool IsKnownItemType(QName name) => IsAnyAtomic(name) || IsNotation(name) || TryResolve(name, out _);
+
+    /// <summary>Null when <paramref name="name"/> is a valid <c>cast</c>/<c>castable</c> target; otherwise the static error (XPST0080 for abstract types, XPST0051 for unknown ones).</summary>
+    public static (string Code, string Message)? CastTargetError(QName name)
+    {
+        if (TryResolve(name, out _)) return null;
+        if (IsAnyAtomic(name) || IsNotation(name)) return ("XPST0080", $"Cannot cast to {name}");
+        return ("XPST0051", $"Unknown or unsupported atomic type {name}");
+    }
+
     /// <summary>Type hierarchy: integer derives from decimal; everything else matches exactly.</summary>
     public static bool IsInstance(IAtomicValue v, XsType t) =>
         v.Type == t || (t == XsType.Decimal && Atomics.IsIntegerFamily(v.Type)) || Atomics.IsDerivedFrom(v.Type, t)

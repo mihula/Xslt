@@ -42,8 +42,11 @@ public sealed class DynamicContext
         set { _static = value ?? throw new ArgumentNullException(nameof(value)); _functions = null; _namespaces = null; }
     }
 
-    /// <summary>True when neither a static context nor a Functions/Namespaces override was set.</summary>
-    internal bool UsesImplicitStatic => _static == null && _functions == null && _namespaces == null;
+    /// <summary>
+    /// True when no static context was set explicitly. Explicit <see cref="Functions"/> / <see cref="Namespaces"/> overrides
+    /// do not count: they win for their own facet, while every other facet still comes from the expression's static context.
+    /// </summary>
+    internal bool UsesImplicitStatic => _static == null;
 
     /// <summary>Function library; delegates to <see cref="Static"/> unless explicitly overridden.</summary>
     public FunctionLibrary Functions
@@ -135,10 +138,11 @@ public sealed class DynamicContext
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
+    /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>
     internal DynamicContext CloneWithStatic(StaticContext sc)
     {
         var c = Clone();
-        c.Static = sc;
+        c._static = sc;
         return c;
     }
 }

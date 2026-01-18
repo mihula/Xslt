@@ -84,11 +84,23 @@ public sealed class XPathExpression
                         if (st.AxisStep is { } ax) foreach (var pr in ax.Predicates) Check(pr, vars);
                     }
                     break;
-                case InstanceOf io: Check(io.Operand, vars); break;
-                case Treat t: Check(t.Operand, vars); break;
-                case Cast c: Check(c.Operand, vars); break;
-                case Castable ca: Check(ca.Operand, vars); break;
+                case InstanceOf io: CheckItemType(io.Type); Check(io.Operand, vars); break;
+                case Treat t: CheckItemType(t.Type); Check(t.Operand, vars); break;
+                case Cast c: CheckCastTarget(c.Target); Check(c.Operand, vars); break;
+                case Castable ca: CheckCastTarget(ca.Target); Check(ca.Operand, vars); break;
             }
+        }
+
+        // Type names are always statically known: an unknown atomic type is XPST0051 (XPST0080 for a cast to an abstract type).
+        private static void CheckItemType(SequenceType t)
+        {
+            if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name))
+                throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
+        }
+
+        private static void CheckCastTarget(QName target)
+        {
+            if (AtomicTypes.CastTargetError(target) is var (code, message)) throw new XPathStaticException(code, message);
         }
 
         private void CheckBindings(ForBinding[] bindings, Expr body, IReadOnlySet<QName>? vars)

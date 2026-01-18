@@ -26,7 +26,7 @@ Scope is **XPath 2.0 only**. XPath 3.x/3.1 syntax is not parsed: `let`, `!` (sim
 | `union`, `\|`, `intersect`, `except` | Supported | Results in document order without duplicates. |
 | Unary `+` / `-` | Supported | |
 | Name tests: `name`, `*`, `prefix:*`, `*:local` | Supported | Prefixes are resolved at parse time. Unprefixed element names use `DefaultElementNamespace`; unprefixed attribute names are in no namespace. |
-| Kind tests: `node()`, `text()`, `comment()`, `processing-instruction(target?)`, `document-node()`, `element(name?)`, `attribute(name?)` | Supported | The inner `element(...)` of `document-node(element(...))` and the optional type annotation of `element(n, T)`/`attribute(n, T)` are parsed and ignored. `schema-element` / `schema-attribute` are rejected (XPST0003). |
+| Kind tests: `node()`, `text()`, `comment()`, `processing-instruction(target?)`, `document-node()`, `element(name?)`, `attribute(name?)` | Supported | The inner `element(...)` of `document-node(element(...))` and the optional type annotation of `element(n, T)`/`attribute(n, T)` are parsed and ignored. `schema-element(n)` / `schema-attribute(n)` are parsed far enough to report an unbound prefix (XPST0081) and then the missing declaration (XPST0008): this engine is not schema-aware. |
 | Namespace axis `namespace::` | Not supported | XPST0010 at parse time. |
 | `typeswitch`, `let`, `!`, `\|\|`, XQuery constructors | Not supported | XPST0003. |
 
@@ -63,7 +63,8 @@ Supported atomic type names in `instance of`, `cast`, `castable` and constructor
 
 | Item | Status |
 | --- | --- |
-| Other built-in types (`xs:long`, `xs:int`, `xs:token`, `xs:NCName`, `xs:dateTime`, `xs:duration`, ...) | Not supported. `7 instance of xs:long` raises XPST0051 **at evaluation time** (the spec makes it a static error). |
+| Derived string types: `xs:normalizedString`, `xs:token`, `xs:language`, `xs:NMTOKEN`, `xs:Name`, `xs:NCName`, `xs:ID`, `xs:IDREF`, `xs:ENTITY` | Supported (constructors, `cast`, `castable`, `instance of`). Values are `XsString` instances carrying an `XsType` tag (the same design as the derived integers), so every string function, comparison and `distinct-values` treat them as strings. Casting applies the whitespace facet (replace for normalizedString, collapse for the rest) and then checks the lexical space (`xs:language` pattern; `XmlConvert.VerifyName` / `VerifyNCName` / `VerifyNMTOKEN` from .NET, i.e. the .NET name-character tables); an invalid value is FORG0001. Any atomic value can be cast to them (through its string value). Subtype relations: string > normalizedString > token > {language, NMTOKEN, Name}; Name > NCName > {ID, IDREF, ENTITY}. `xs:NMTOKENS`, `xs:IDREFS`, `xs:ENTITIES` (list types) and `xs:NOTATION` are not supported (`x instance of xs:NOTATION` is false; `cast as xs:NOTATION` is XPST0080). |
+| Other unsupported type names | `7 instance of xs:nosuch` is XPST0051 at compile time (`XPathExpression.Compile`), or at evaluation time through `XPathEvaluator.Evaluate(string, ...)`, which skips the checker. |
 | `xs:date` | Data model only. `XsDate` exists and `Atomics.Cast`/`Compare` handle `XsType.Date`, but `AtomicTypes` does not resolve the name and no `xs:date` constructor is registered. `'2024-01-01' cast as xs:date` raises XPST0051; `xs:date('2024-01-01')` raises XPST0017. Build values with `XsDate.Parse` / `new XsDate(...)`. |
 | User-defined and schema types | Not supported. |
 | `xs:integer` range | 64-bit (`long`). `xs:integer('12345678901234567890')` raises FORG0001, although the same digits as a literal give an `xs:decimal`. |
@@ -89,14 +90,16 @@ Namespaces: `fn:` (`http://www.w3.org/2005/xpath-functions`, the default functio
 | `string` | 0, 1 | |
 | `number` | 0, 1 | NaN on cast failure. |
 | `data` | 1 | |
-| `node-name` | 0, 1 | |
+| `node-name` | 1 | XPath 2.0 has no zero-argument form (XPST0017). |
 | `name`, `local-name`, `namespace-uri` | 0, 1 | `namespace-uri` returns `xs:anyURI`. |
 | `root` | 0, 1 | |
 | `base-uri` | 0, 1 | Only for `XdmNode` (the tree builder's base URI); empty for other node types. |
-| `id` | 1, 2 | Matches `id` / `xml:id` attributes only (no DTD-declared IDs). FODC0001 when the node is not in a document-rooted tree. |
+| `id` | 1, 2 | An ID is an attribute declared as type ID in the internal DTD subset (only when the tree was built with `AllowDtd`), `xml:id`, or an unprefixed attribute named `id`. FODC0001 when the node is not in a document-rooted tree. |
+| `idref` | 1, 2 | Attribute nodes declared IDREF/IDREFS in the internal DTD subset that reference one of the IDs; empty for trees without DTD type information. XPTY0004 / XPDY0002 / FODC0001 as for `id`. |
+| `nilled` | 1 | `false` for an element, empty for other nodes (no schema, so nothing is nilled); XPTY0004 for a non-node. |
 | `lang` | 1, 2 | |
 | `trace` | 2 | Calls `DynamicContext.TraceHandler`; returns its first argument. |
-| `error` | 0, 1, 2, 3 | The code is the local name of the `xs:QName` argument (default FOER0000); the description is used; the third argument is ignored. |
+| `error` | 0, 1, 2, 3 | The code is the local name of the `xs:QName` argument (default FOER0000); `error(())` is XPTY0004 (the one-argument form requires an `xs:QName`), `error((), d)` is FOER0000; the third argument is ignored. |
 
 ### fn: sequences and aggregates
 
@@ -139,21 +142,21 @@ Namespaces: `fn:` (`http://www.w3.org/2005/xpath-functions`, the default functio
 | `replace` | 3, 4 | FORX0003 when the pattern matches the empty string; FORX0004 for a bad replacement. |
 | `tokenize` | 2, 3 | FORX0003 as for `replace`. |
 
-Regex notes: patterns are translated from the XPath/XSD flavour to `System.Text.RegularExpressions` (`RegexTranslator`, cached per pattern+flags). Supported: `\i \I \c \C \w \W \s \S \d \D`, `\p{..}`/`\P{..}`, back references `\1`-`\9`, non-capturing groups `(?:`. Not supported (FORX0002): inline option groups such as `(?i)`, other `(?` constructs, `\I`/`\C`/`\S` inside a character class. `.` excludes `\n` and `\r` unless the `s` flag is given. Character-class subtraction is whatever .NET does with the same syntax and is not specially handled or tested here. `\w` is defined as letters, marks, numbers and symbols per the XSD definition, not .NET's `\w`.
+Regex notes: `RegexTranslator` (cached per pattern+flags) parses the XPath/XSD regular expression with a recursive-descent parser that validates the grammar and emits an equivalent .NET pattern; whatever the XSD grammar rejects is FORX0002 (unescaped `{ } ]`, a quantifier with nothing to repeat or with min > max, `{,n}`, unbalanced parentheses, `(?` constructs other than `(?:`, unknown escapes, unknown `\p{..}` categories, a back-reference to a group that does not exist or is not closed yet, an unescaped `-` that is neither first nor last in a class, reversed ranges, an empty class). Back-references follow the FO.E24 erratum (`\11` is group 11 only if at least 11 groups have been opened, otherwise `\1` followed by `1`). Character-class subtraction `[a-z-[aeiou]]`, reluctant quantifiers (`*?`, `+?`, `??`, `{n,m}?`) and `\i \I \c \C \w \W \s \S \d \D` (also inside classes) are supported. Flag `x` removes whitespace outside classes before parsing (even inside `\p{ ... }`); `s`, `m`, `i` as specified: `^`/`$` in `m` mode match around `\n` only and `^` does not match after a trailing newline; `i` applies to literals and ranges but not to `\p{..}` categories. Matching is by code point: `.`, negated classes and non-BMP literals and ranges treat a surrogate pair as one character. Limitation: .NET has no Unicode category data for non-BMP characters, so `\p{..}` never matches one. Flags other than `s m i x` are FORX0001. `\w` is defined as letters, marks, numbers and symbols per the XSD definition, not .NET's `\w`; `\i`/`\c` use `\p{L}`/`\p{N}` approximations of the XML name characters.
 
 ### xs: constructors
 
-`xs:string`, `xs:boolean`, `xs:integer`, `xs:decimal`, `xs:float`, `xs:double`, `xs:untypedAtomic`, `xs:anyURI`, `xs:QName`: one argument each, empty sequence in gives empty sequence out.
+`xs:string`, `xs:boolean`, `xs:integer`, `xs:decimal`, `xs:float`, `xs:double`, `xs:untypedAtomic`, `xs:anyURI`, `xs:QName`, plus the date/time, derived integer, binary and derived string types: one argument each, empty sequence in gives empty sequence out.
 
 ### Not implemented (XPath 2.0 F&O)
 
 | Group | Missing functions |
 | --- | --- |
-| Documents and collections | `fn:doc`, `fn:doc-available`, `fn:collection`, `fn:document-uri`, `fn:idref` |
+| Documents and collections | none of the XPath 2.0 F&O functions are missing; `fn:collection` needs a host-supplied `DynamicContext.CollectionResolver` |
 | Dates, times, durations | `fn:dateTime`, `fn:current-date`, `fn:current-time`, `fn:current-dateTime`, `fn:implicit-timezone`, all `*-from-date`/`*-from-time`/`*-from-dateTime`/`*-from-duration` accessors, `fn:adjust-*-to-timezone`; and the types themselves |
 | QNames and namespaces | `fn:QName`, `fn:resolve-QName`, `fn:prefix-from-QName`, `fn:local-name-from-QName`, `fn:namespace-uri-from-QName`, `fn:namespace-uri-for-prefix`, `fn:in-scope-prefixes` |
 | Strings and URIs | `fn:normalize-unicode`, `fn:codepoint-equal`, `fn:encode-for-uri`, `fn:iri-to-uri`, `fn:escape-html-uri`, `fn:resolve-uri` |
-| Context | `fn:static-base-uri`, `fn:default-collation`, `fn:nilled` |
+| Context | none missing |
 | XSLT 2.0 additions (Phase 3+) | `current()`, `key()`, `document()`, `format-number()`, `format-date*()`, `unparsed-text()`, `generate-id()`, `system-property()`, `regex-group()`, `current-group()`, ... |
 
 ## Known gaps and deviations
@@ -161,20 +164,20 @@ Regex notes: patterns are translated from the XPath/XSD flavour to `System.Text.
 | Area | State |
 | --- | --- |
 | Collation | Only `http://www.w3.org/2005/xpath-functions/collation/codepoint`. Collation arguments are accepted and ignored (no FOCH0002). |
-| Derived types and schema awareness | None. No `xs:long`, `xs:token`, no `schema-element()`, no type annotations on nodes. |
+| Derived types and schema awareness | Built-in derived integer and string types are supported (see Types). No user-defined or schema types, no `schema-element()` / `schema-attribute()` (XPST0008), no type annotations on nodes. |
 | Date/time/duration | Only `XsDate` in the data model, unreachable from XPath. |
 | `fn:doc` and URI resolution | None. Documents are supplied by the host through `XdmTreeBuilder`. |
 | Regex | .NET-backed subset translation, see above. |
 | Namespace axis | Not supported (XPST0010). Namespace nodes are never created; `XdmNode.InScopeNamespaces()` is the only access. |
-| Static typing | The static check covers function existence/arity, prefix resolution and (optionally) variable names. XPST0051 (unknown type) and XPST0008 without a declared variable set are raised **at evaluation time**. There is no static type inference, so XPTY errors are always dynamic. |
+| Static typing | The static check covers function existence/arity, prefix resolution, atomic type names in `cast`/`castable`/`instance of`/`treat` (XPST0051, XPST0080) and, when the static context declares its variables, variable names (XPST0008). XPST0008 for an undeclared variable cannot be detected when the host declares no variable set (the host may bind it at evaluation time): it is then raised at evaluation. There is no static type inference, so XPTY errors are always dynamic. |
 | `xs:integer` / `xs:decimal` precision | 64-bit and .NET `decimal` (see Types). |
 | Implicit timezone | `Atomics.ImplicitTimezoneMinutes` is a process-wide static (default 0), used only for `XsDate` comparison. `DynamicContext` has no override despite the member's comment. |
-| Case mapping | `upper-case`/`lower-case` use invariant simple mapping (no `ß` to `SS`). |
+| Case mapping | `upper-case`/`lower-case` use .NET invariant simple mapping (no `ß` to `SS`, no `İ` to `i` + U+0307): .NET exposes no full (SpecialCasing) mapping and the table is deliberately not hand-rolled. QT3 `fn-upper-case-18/21/22` and `fn-lower-case-21` stay failing for that reason. |
 | `XPathEvaluator.Evaluate(string, ...)` | Parses only; it skips the static checker, so unknown functions surface at evaluation time. Use `XPathExpression.Compile`. |
 
 ## Error codes used
 
-Static (`XPathStaticException`): XPST0003, XPST0008, XPST0010, XPST0017, XPST0081.
+Static (`XPathStaticException`): XPST0003, XPST0008, XPST0010, XPST0017, XPST0051, XPST0080, XPST0081. (`XPathException` and `XPathStaticException` share the base class `XPathErrorException`.)
 
 Dynamic (`XPathException`): XPDY0002, XPDY0050, XPST0008 (undeclared variable at run time), XPST0051, XPST0080, XPTY0004, XPTY0018, XPTY0019, XPTY0020, FOAR0001, FOAR0002, FOCA0001, FOCA0002, FOCA0003, FOCH0001, FODC0001, FODT0001, FODT0003, FOER0000, FONS0004, FORG0001, FORG0003, FORG0004, FORG0005, FORG0006, FORX0001, FORX0002, FORX0003, FORX0004.
 

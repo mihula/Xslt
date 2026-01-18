@@ -587,9 +587,8 @@ public static class XPathEvaluator
     private static XsType ResolveCastTarget(QName name)
     {
         if (AtomicTypes.TryResolve(name, out var t)) return t;
-        if (AtomicTypes.IsAnyAtomic(name) || (name.Namespace == AtomicTypes.XsNamespace && name.Local == "NOTATION"))
-            throw new XPathException("XPST0080", $"Cannot cast to {name}");
-        throw new XPathException("XPST0051", $"Unknown or unsupported atomic type {name}");
+        var (code, message) = AtomicTypes.CastTargetError(name)!.Value;
+        throw new XPathException(code, message); // normally caught at compile time by XPathExpression.Compile
     }
 
     private static ISequence EvalCast(Cast cs, DynamicContext c)

@@ -70,6 +70,8 @@ dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --test "K-*Func-1" --ve
 
 Scope: only tests whose dependencies include XPath 2.0 (`XP20`) run. Tests that need XQuery, XPath 3.0+, schema awareness, XML 1.1 and similar features are skipped with a reason. The support table is `SupportTable` in `tools/Qt3Runner/Applicability.cs`.
 
+Environment plumbing: `source` (context item, `$variables`, `uri` for `fn:doc`) and `collection` elements (`uri=""` is the default collection; items come from `source` files or a `query`) are wired to `DynamicContext.DocumentResolver` / `CollectionResolver`. The runner never decides a verdict from them.
+
 Output (in `--out`): `results.csv` and `results.json` (per test: set, test, status, expected, actual, detail with the engine's error message) and `failures-summary.md` (top failure buckets, worst test sets).
 
 Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (commit it); `--check-baseline` exits non-zero if a test that passed in the baseline now fails.

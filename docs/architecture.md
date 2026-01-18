@@ -21,7 +21,7 @@ flowchart LR
 1. **Lexer** (`Parsing/XPathLexer.cs`). A `struct` producing `Token(kind, start, length)` spans into the source string; no strings are created. Copying the struct snapshots the position, which is how the parser peeks one token ahead without allocating. Keywords are plain `Name` tokens: the parser decides from context whether `and`, `div`, `for`, ... are operators or names.
 2. **Parser** (`Parsing/XPathParser.cs`). Hand-written recursive descent, one method per grammar level (`ParseOr` ... `ParsePath`). It resolves namespace prefixes while parsing, using `StaticNamespaces`: name tests and function names in the AST already carry expanded `QName`s, so the evaluator never sees a prefix. Syntax errors throw `XPathStaticException` (XPST0003) with a character position; an unbound prefix is XPST0081; the `namespace::` axis is XPST0010.
 3. **AST** (`Ast/Expr.cs`). Immutable `Expr` records. Literal values are created once at parse time and reused.
-4. **Static checks** (`XPathExpression.Compile`, private `Checker`). Walks the AST once to verify that every function exists with that arity (XPST0017) and, if the `StaticContext` declares its variables, that every `$var` is in scope (XPST0008). That is all the static analysis there is: no type inference.
+4. **Static checks** (`XPathExpression.Compile`, private `Checker`). Walks the AST once to verify that every function exists with that arity (XPST0017) and, if the `StaticContext` declares its variables, that every `$var` is in scope (XPST0008). It also validates atomic type names in `cast`, `castable`, `instance of` and `treat as` (XPST0051, XPST0080). That is all the static analysis there is: no type inference.
 5. **Evaluator** (`Evaluation/XPathEvaluator.cs`). A recursive tree walk: one `switch` on the node type, one small method per construct. Results are `ISequence`; `XPathExpression.Evaluate` converts the final result to `XdmSequence`.
 
 `XPathExpression.Compile(xpath, sc)` runs steps 1-4 once; `Evaluate(ctx)` runs step 5 any number of times. `XPathEvaluator.Evaluate(string, ...)` is a convenience that parses and evaluates without the checker.
@@ -96,7 +96,7 @@ Two exception types, both carrying a W3C error code in `ErrorCode`:
 | `XPathStaticException` | `Xslt.XPath.Parsing` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
 | `XPathException` | `Xslt.XPath.Xdm` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
 
-Neither derives from the other (both derive from `System.Exception`), so a caller that wants both must catch both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Some errors that the specification makes static are raised at evaluation time in this implementation (XPST0051 unknown type name, XPST0008 when no variable set was declared); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
+The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath.Xdm`, which carries `ErrorCode`), not from each other, so a `catch (XPathException)` still sees only dynamic errors and existing catch orders keep compiling; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
 
 Internally, casting and comparison use exceptions for control flow in a few places (`Atomics.TryCast` catches `XPathException`); that is acceptable for an error path but not for a hot loop.
 
@@ -104,7 +104,15 @@ Internally, casting and comparison use exceptions for control flow in a few plac
 
 `StaticContext` holds what is known before evaluation: namespace bindings, the function library, base URI and, optionally, declared variable names. It is immutable (the `With...` methods and `StaticContext.CreateBuilder()` return new instances). `XPathExpression` binds an AST to the static context it was checked under. Evaluating under a `DynamicContext` that has no static settings of its own uses the expression's static context.
 
-Footgun: setting `DynamicContext.Namespaces` or `DynamicContext.Functions` (the legacy per-context overrides) makes the context count as having its own static settings, so the expression's static context is **not** adopted. An expression compiled with a custom function then fails at evaluation with XPST0017. Either leave the context's static settings untouched, or set `ctx.Static = expr.StaticContext`.
+Explicit `DynamicContext.Namespaces` / `DynamicContext.Functions` (the legacy per-context overrides) win for their own facet only: the expression's static context is still adopted for everything else (a custom function registered through the static context keeps resolving while `Namespaces` is overridden, and the static base URI and namespaces stay available while `Functions` is overridden). Only an explicitly set `ctx.Static` replaces the expression's static context entirely. An explicit `Functions` override hides functions registered in the static context.
+
+### Derived atomic types: type tags, not classes
+
+The derived integer types (`xs:long` ... `xs:unsignedByte`) and the derived string types (`xs:normalizedString` ... `xs:ENTITY`) reuse `XsInteger` / `XsString` with an `XsType` tag (`IAtomicValue.Type`), instead of one class per type. Code that pattern-matches `XsInteger` or `XsString` (arithmetic, comparison, string functions) accepts the derived values unchanged; subtype tests go through `Atomics.IsDerivedFrom` and casts through `CastExtra`. The `XsType` members for the string types were appended at the end of the enum (`NormalizedString` ... `Entity` stay contiguous, `Atomics.IsStringFamily` relies on the range).
+
+### DTD attribute types
+
+`XmlReader` does not expose DTD attribute types without validation, so `XdmTreeBuilder` (with `AllowDtd`) reads `<!ATTLIST>` declarations from the internal subset and records which attribute nodes are of type ID or IDREF/IDREFS (`XdmDocument.IdAttributes`, `IdRefAttributes`). `fn:id` and `fn:idref` use them. External DTD subsets are not loaded.
 
 ## Thread-safety rules
 
