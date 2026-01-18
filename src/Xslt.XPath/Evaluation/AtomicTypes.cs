@@ -64,7 +64,7 @@ internal static partial class AtomicTypes
     /// <summary>Node-test matching for axis steps (principal node kind depends on the axis).</summary>
     public static bool Matches(INode n, in NodeTest t, Axis axis)
     {
-        NodeKind principal = axis == Axis.Attribute ? NodeKind.Attribute : NodeKind.Element;
+        NodeKind principal = axis switch { Axis.Attribute => NodeKind.Attribute, Axis.Namespace => NodeKind.Namespace, _ => NodeKind.Element };
         switch (t.Kind)
         {
             case NodeTestKind.Name: return n.Kind == principal && n.Name == t.Name;

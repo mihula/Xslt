@@ -14,10 +14,11 @@ public sealed class SupportTable
     /// <summary>type -> supported values. Types not listed here are unsupported. An empty set means "nothing of that type is supported".</summary>
     public Dictionary<string, HashSet<string>> Supported { get; } = new(StringComparer.Ordinal)
     {
-        // No optional feature is supported by the engine (schemaImport, schemaValidation, staticTyping, higherOrderFunctions,
-        // namespace-axis, collection-stability, serialization, XQUpdate, ... ). A dependency with satisfied="false" on one of
-        // them is therefore satisfied and the test runs.
-        ["feature"] = [],
+        // Supported optional features: infoset-dtd (DTD ID/IDREF typing, fn:id/fn:idref) and namespace-axis (namespace:: axis).
+        // Everything else (schemaImport, schemaValidation, staticTyping, higherOrderFunctions, collection-stability,
+        // serialization, XQUpdate, ... ) is unsupported: a dependency with satisfied="false" on one of them is therefore
+        // satisfied and the test runs.
+        ["feature"] = ["infoset-dtd", "namespace-axis"],
         ["xml-version"] = ["1.0", "1.0:5+"],
         ["xsd-version"] = ["1.0"],
         ["language"] = ["en"],

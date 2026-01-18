@@ -14,13 +14,13 @@ What works today:
 - XDM: flat sequences, atomic values (string, boolean, integer, decimal, float, double, untypedAtomic, anyURI, QName), nodes, 12 of the 13 axes.
 - 61 `fn:` functions and 9 `xs:` constructors.
 - A forward-only streaming cursor (`StreamingCursor`, `StreamSelect`) for large documents.
-- 1223 xunit tests.
+- 1948 xunit tests.
 
 Honest limitations (details in [docs/xpath-support.md](docs/xpath-support.md)):
 
 - XPath 2.0 only. XPath 3.x syntax (`let`, `!`, `||`, inline functions, maps) is rejected with XPST0003.
 - No date/time/duration types in expressions. `XsDate` exists in the data model but is not reachable from XPath (no `xs:date` constructor or cast).
-- No derived types (`xs:long`, `xs:token`, ...), no schema awareness, no namespace axis (XPST0010).
+- No derived types (`xs:long`, `xs:token`, ...), no schema awareness, namespace axis supported for built-in trees (namespace nodes are created on demand).
 - Only the Unicode codepoint collation. Collation arguments to functions are accepted and ignored.
 - No `fn:doc`, `fn:collection`, `fn:current-date` and friends.
 - `xs:integer` is a 64-bit `long`, `xs:decimal` is a .NET `decimal` (28-29 digits).

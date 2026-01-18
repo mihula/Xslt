@@ -26,8 +26,8 @@ internal static class StringFunctions
             XsInteger.Of(CodepointLength(a.Length == 0 ? Conv.ContextItem(c).StringValue : Conv.StringOrEmpty(a[0], "fn:string-length"))));
         l.RegisterFn("normalize-space", 0, 1, static (c, a) =>
             XsString.Of(NormalizeSpace(a.Length == 0 ? Conv.ContextItem(c).StringValue : Conv.StringOrEmpty(a[0], "fn:normalize-space"))));
-        l.RegisterFn("upper-case", 1, 1, static (_, a) => XsString.Of(Conv.StringOrEmpty(a[0], "fn:upper-case").ToUpperInvariant()));
-        l.RegisterFn("lower-case", 1, 1, static (_, a) => XsString.Of(Conv.StringOrEmpty(a[0], "fn:lower-case").ToLowerInvariant()));
+        l.RegisterFn("upper-case", 1, 1, static (_, a) => XsString.Of(FullCaseMapping.ToUpper(Conv.StringOrEmpty(a[0], "fn:upper-case"))));
+        l.RegisterFn("lower-case", 1, 1, static (_, a) => XsString.Of(FullCaseMapping.ToLower(Conv.StringOrEmpty(a[0], "fn:lower-case"))));
         l.RegisterFn("substring", 2, 3, static (_, a) => Substring(a));
         l.RegisterFn("substring-before", 2, 3, static (_, a) =>
         {

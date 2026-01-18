@@ -57,6 +57,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
 
     public int CompareDocumentOrder(INode other)
     {
+        if (other is NamespaceNode ns) return -ns.CompareDocumentOrder(this);
         if (other is not XdmNode o) throw new NotSupportedException("Cannot order nodes of different implementations");
         if (ReferenceEquals(o.Document, Document)) return Index.CompareTo(o.Index);
         return Document.Id.CompareTo(o.Document.Id);

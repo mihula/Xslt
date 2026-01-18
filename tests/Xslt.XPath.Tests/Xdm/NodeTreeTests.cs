@@ -352,7 +352,7 @@ public class NodeTreeTests
     public void GenericAxesMatchFastAxesEverywhere()
     {
         var d = Doc();
-        foreach (Axis axis in Enum.GetValues<Axis>())
+        foreach (Axis axis in Enum.GetValues<Axis>().Where(a => a != Axis.Namespace)) // namespace nodes exist only for the built-in tree
         {
             for (int i = 0; i < d.NodeCount; i++)
             {
