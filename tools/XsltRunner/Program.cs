@@ -1,0 +1,205 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+
+namespace XsltRunner;
+
+public sealed class CliOptions
+{
+    public string Suite { get; set; } = Environment.GetEnvironmentVariable("XSLT30_PATH") ?? @"C:\Projects\_github\xslt30-test";
+    public string? Set { get; set; }
+    public string? Test { get; set; }
+    public string Out { get; set; } = "xslt-results";
+    public int TimeoutMs { get; set; } = 10000;
+    public bool Verbose { get; set; }
+    public bool ExcludeHeavy { get; set; }
+    public bool UpdateBaseline { get; set; }
+    public bool CheckBaseline { get; set; }
+    public bool CheckSurvey { get; set; }
+    public string? Baseline { get; set; }
+    public int Parallelism { get; set; } = Environment.ProcessorCount;
+    public string? SkipList { get; set; }
+
+    public static CliOptions Parse(string[] args)
+    {
+        var o = new CliOptions();
+        for (int i = 0; i < args.Length; i++)
+        {
+            string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"missing value for {args[i]}");
+            switch (args[i])
+            {
+                case "--suite": o.Suite = Next(); break;
+                case "--set": o.Set = Next(); break;
+                case "--test": o.Test = Next(); break;
+                case "--out": o.Out = Next(); break;
+                case "--timeout-ms": o.TimeoutMs = int.Parse(Next()); break;
+                case "--verbose": o.Verbose = true; break;
+                case "--exclude-heavy": o.ExcludeHeavy = true; break;
+                case "--update-baseline": o.UpdateBaseline = true; break;
+                case "--check-baseline": o.CheckBaseline = true; break;
+                case "--check-survey": o.CheckSurvey = true; break;
+                case "--baseline": o.Baseline = Next(); break;
+                case "--parallel": o.Parallelism = int.Parse(Next()); break;
+                case "--skip-list": o.SkipList = Next(); break;
+                default: throw new ArgumentException($"unknown argument {args[i]}");
+            }
+        }
+        return o;
+    }
+}
+
+public static class Program
+{
+    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey]";
+
+    /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
+    public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
+
+    public static Regex Glob(string pattern) =>
+        new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
+
+    public static bool SetMatches(Regex glob, SetRef s) => glob.IsMatch(s.Name) || glob.IsMatch(s.Dir) || glob.IsMatch(s.File);
+
+    public static bool IsHeavy(SetRef s) => HeavySets.Contains(s.Dir, StringComparer.Ordinal);
+
+    private static string ToolDir()
+    {
+        foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
+            {
+                var p = Path.Combine(d.FullName, "tools", "XsltRunner");
+                if (Directory.Exists(p)) return p;
+            }
+        return Directory.GetCurrentDirectory();
+    }
+
+    public static int Main(string[] args)
+    {
+        CliOptions o;
+        try { o = CliOptions.Parse(args); }
+        catch (Exception ex) when (ex is ArgumentException or FormatException) { Console.Error.WriteLine(ex.Message); Console.Error.WriteLine(Usage); return 2; }
+
+        if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
+        var sw = Stopwatch.StartNew();
+        var setGlob = o.Set == null ? null : Glob(o.Set);
+        var testGlob = o.Test == null ? null : Glob(o.Test);
+        var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
+        var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
+
+        var engine = EngineBinding.Create();
+        Console.WriteLine($"engine: {engine.Name}; {sets.Count} test-sets");
+        var executor = new TestExecutor(engine, new SupportTable(), o.TimeoutMs);
+        var results = new ConcurrentBag<TestResult>();
+        var bucketCounts = new ConcurrentDictionary<Bucket, int>();
+        var perFile = new ConcurrentDictionary<string, int[]>(StringComparer.Ordinal);
+        int done = 0;
+        Parallel.ForEach(sets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, o.Parallelism) }, s =>
+        {
+            TestSet set;
+            try { set = Catalog.LoadSet(o.Suite, s.File); }
+            catch (Exception ex)
+            {
+                results.Add(new TestResult(s.Name, "(test-set)", Status.Crash, "cannot load test-set: " + ex.Message, "", "crash: test-set load"));
+                return;
+            }
+            var counts = new int[5];
+            foreach (var tc in set.Cases)
+            {
+                var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc));
+                bucketCounts.AddOrUpdate(bucket, 1, (_, n) => n + 1);
+                counts[(int)bucket]++;
+                if (testGlob != null && !testGlob.IsMatch(tc.Name)) continue;
+                TestResult r;
+                if (o.ExcludeHeavy && IsHeavy(s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: heavy test-set");
+                else if (skipList.TryGetValue(set.Name + "/" + tc.Name, out var why) || skipList.TryGetValue(tc.Name, out why))
+                    r = new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why);
+                else r = executor.Run(set, tc);
+                results.Add(r);
+                if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
+            }
+            perFile[s.File] = counts;
+            int n = Interlocked.Increment(ref done);
+            if (!o.Verbose && n % 50 == 0) Console.Error.WriteLine($"  ... {n}/{sets.Count} test-sets");
+        });
+
+        var all = results.ToList();
+        var buckets = Enum.GetValues<Bucket>().ToDictionary(b => b, b => bucketCounts.GetValueOrDefault(b));
+        Console.WriteLine();
+        Console.Write(Reporting.SetTable(all));
+        Console.WriteLine();
+        Console.WriteLine(Reporting.BucketLine(buckets));
+        Console.WriteLine(Reporting.SummaryLine(all));
+        Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads}");
+        Reporting.WriteOutputs(o.Out, all, buckets);
+        Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
+
+        int exit = 0;
+        if (o.CheckSurvey)
+        {
+            var csv = Path.Combine(ToolDir(), "applicable-sets.csv");
+            var diffs = Survey.Compare(csv, perFile);
+            Console.WriteLine($"survey check against {csv}: {(diffs.Count == 0 ? "OK" : diffs.Count + " differences")}");
+            foreach (var d in diffs.Take(50)) Console.WriteLine("  " + d);
+            if (diffs.Count > 0) exit = 1;
+        }
+
+        var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), "baseline.json");
+        if (o.UpdateBaseline)
+        {
+            Reporting.UpdateBaseline(baselinePath, all);
+            Console.WriteLine($"baseline updated: {baselinePath}");
+        }
+        if (o.CheckBaseline)
+        {
+            var b = Reporting.LoadBaseline(baselinePath);
+            if (b == null) { Console.Error.WriteLine($"baseline not found: {baselinePath}"); return 2; }
+            var reg = Reporting.Regressions(b, all);
+            var ran = all.Where(r => r.Status != Status.Skip).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+            int notRun = b.Passing.Count(k => !ran.Contains(k));
+            Console.WriteLine($"baseline check: {b.Passing.Count} baseline passes, {notRun} not run/skipped this run, {reg.Count} regressions");
+            foreach (var k in reg.Take(100)) Console.WriteLine("  REGRESSION " + k);
+            if (reg.Count > 100) Console.WriteLine($"  ... and {reg.Count - 100} more");
+            if (reg.Count > 0) exit = 1;
+        }
+        // Timed-out workers may still be running; exit explicitly rather than waiting for them.
+        Environment.Exit(exit);
+        return exit;
+    }
+
+    /// <summary>Optional file: one "testName reason" or "set/testName reason" per line; quarantines tests that kill the process (stack overflow).</summary>
+    public static Dictionary<string, string> LoadSkipList(string path)
+    {
+        var d = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!File.Exists(path)) return d;
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var t = line.Trim();
+            if (t.Length == 0 || t[0] == '#') continue;
+            var i = t.IndexOf(' ');
+            d[i < 0 ? t : t[..i]] = i < 0 ? "quarantined" : t[(i + 1)..].Trim();
+        }
+        return d;
+    }
+}
+
+/// <summary>Cross-check of the per-set bucket counts against the survey CSV (applicable-sets.csv).</summary>
+public static class Survey
+{
+    public static List<string> Compare(string csvPath, IReadOnlyDictionary<string, int[]> perFile)
+    {
+        var diffs = new List<string>();
+        if (!File.Exists(csvPath)) { diffs.Add("survey file not found: " + csvPath); return diffs; }
+        var lines = File.ReadAllLines(csvPath).Skip(1).Where(l => l.Length > 0);
+        foreach (var line in lines)
+        {
+            var f = line.Split(',');
+            // group,sub,test_set,file,total,A,B,C,D,E
+            var file = f[3];
+            if (!perFile.TryGetValue(file, out var c)) continue; // set not selected in this run
+            var expected = f[5..10].Select(int.Parse).ToArray();
+            if (!expected.SequenceEqual(c)) diffs.Add($"{file}: survey A/B/C/D/E {string.Join('/', expected)}, runner {string.Join('/', c)}");
+        }
+        return diffs;
+    }
+}

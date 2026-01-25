@@ -1,0 +1,82 @@
+using Xslt.XPath.Xdm;
+
+namespace XsltRunner;
+
+/// <summary>
+/// The thin adapter between the runner and an XSLT engine. The runner only ever talks to this interface, so it can run end to end
+/// against <see cref="StubEngine"/> before <c>src/Xslt.Transform</c> exists. The real binding lives in <c>EngineBinding.cs</c> and maps these
+/// types onto <c>XsltCompiler.Compile(baseUri, stream)</c> / <c>XsltExecutable.CreateTransformation()</c> / <c>XsltTransformation.Transform()</c>.
+/// </summary>
+public interface IXsltEngine
+{
+    string Name { get; }
+
+    /// <summary>
+    /// Compiles the principal stylesheet and runs one transformation. Static (XTSE*) and dynamic (XTDE*) errors must surface as
+    /// <see cref="EngineErrorException"/> carrying the W3C code; anything else thrown is reported as an engine crash.
+    /// An engine that cannot do the work at all throws <see cref="EngineNotImplementedException"/> (reported as a failure, never as a pass).
+    /// </summary>
+    OutputDocument Run(TransformRequest request);
+}
+
+/// <summary>A result tree plus the means to serialize it with the serialization parameters the stylesheet declared.</summary>
+/// <param name="Tree">The result as a document node, or null if the engine only produced serialized text.</param>
+/// <param name="Serializer">Produces the serialized form (may throw <see cref="EngineErrorException"/> with an SE* code); null if unavailable.</param>
+public sealed record OutputDocument(INode? Tree, Func<string>? Serializer);
+
+/// <summary>Everything one transformation needs, in the shape of the public API contract of the plan (WP-A0).</summary>
+public sealed class TransformRequest
+{
+    /// <summary>Base URI of the principal stylesheet module (a file: URI).</summary>
+    public required Uri StylesheetUri { get; init; }
+    /// <summary>The principal stylesheet module's bytes (passed as the Stream to Compile).</summary>
+    public required byte[] Stylesheet { get; init; }
+
+    /// <summary>Global context item (source role="."), null if absent.</summary>
+    public INode? InitialContextItem { get; set; }
+    /// <summary>Initial match selection from initial-mode/@select (evaluated), null if absent.</summary>
+    public ISequence? InitialMatchSelection { get; set; }
+    /// <summary>Initial mode; the special names are QName("", "#default") and QName("", "#unnamed"). Null = not requested.</summary>
+    public QName? InitialMode { get; set; }
+    /// <summary>Initial named template (xsl:initial-template when the test names none), null = not requested.</summary>
+    public QName? InitialTemplate { get; set; }
+
+    /// <summary>Non-static stylesheet parameters.</summary>
+    public Dictionary<QName, ISequence> Parameters { get; } = [];
+    /// <summary>Static parameters (param static="yes"): must be known at compile time.</summary>
+    public Dictionary<QName, ISequence> StaticParameters { get; } = [];
+    /// <summary>Parameters passed to the initial template / initial mode (non-tunnel).</summary>
+    public Dictionary<QName, ISequence> TemplateParameters { get; } = [];
+    /// <summary>Tunnel parameters passed to the initial template / initial mode.</summary>
+    public Dictionary<QName, ISequence> TunnelParameters { get; } = [];
+
+    /// <summary>doc(), document() and source documents: receives the absolute URI, returns null when unknown.</summary>
+    public Func<string, INode?>? DocumentResolver { get; set; }
+    /// <summary>unparsed-text() resources.</summary>
+    public Func<Uri, TextReader>? UnparsedTextResolver { get; set; }
+    /// <summary>collection(): receives the collection URI (null = default collection), returns null when unknown.</summary>
+    public Func<string?, ISequence?>? CollectionResolver { get; set; }
+
+    /// <summary>Base output URI against which xsl:result-document/@href is resolved.</summary>
+    public required Uri BaseOutputUri { get; init; }
+    /// <summary>xsl:result-document capture (absolute URI of each secondary result).</summary>
+    public Action<Uri, OutputDocument>? ResultDocumentHandler { get; set; }
+    /// <summary>xsl:message capture (the message body serialized as an XML fragment / text).</summary>
+    public Action<string>? MessageHandler { get; set; }
+}
+
+/// <summary>A static or dynamic XSLT error with its W3C code.</summary>
+public sealed class EngineErrorException(string code, string message, bool isStatic = false) : Exception(message)
+{
+    public string Code { get; } = code;
+    public bool IsStatic { get; } = isStatic;
+}
+
+public sealed class EngineNotImplementedException(string message) : Exception(message);
+
+/// <summary>Placeholder engine: every transformation is "not implemented". Lets the runner run the whole catalog today with 0 passes.</summary>
+public sealed class StubEngine : IXsltEngine
+{
+    public string Name => "stub";
+    public OutputDocument Run(TransformRequest request) => throw new EngineNotImplementedException("XSLT engine not implemented (StubEngine)");
+}

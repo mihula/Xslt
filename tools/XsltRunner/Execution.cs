@@ -1,0 +1,315 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Xml;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace XsltRunner;
+
+public enum Status { Pass, Fail, Skip, Crash, Timeout }
+
+/// <param name="Expected">For failures: the failing assertion kind (or "error:CODE").</param>
+/// <param name="Actual">For failures: "error:CODE", "value", "not-implemented", "crash: Type: message" or "timeout".</param>
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "")
+{
+    public string Key => Set + "/" + Test;
+}
+
+/// <summary>The test cannot be set up (missing file, unsupported environment feature): reported as a skip with the reason.</summary>
+public sealed class EnvError(string message) : Exception(message);
+
+public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int timeoutMs)
+{
+    private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly AssertionEvaluator _evaluator = new();
+    private int _abandoned;
+
+    /// <summary>Number of timed-out worker threads that are still (probably) spinning in the background.</summary>
+    public int AbandonedThreads => _abandoned;
+
+    private const int StackBytes = 16 * 1024 * 1024;
+
+    public TestResult Run(TestSet set, TestCase tc)
+    {
+        var skip = SkipReason(set, tc);
+        if (skip != null) return new(set.Name, tc.Name, Status.Skip, skip);
+
+        TestResult? result = null;
+        var th = new Thread(() => result = Guard(set, tc), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
+        th.Start();
+        if (!th.Join(timeoutMs))
+        {
+            Interlocked.Increment(ref _abandoned);
+            return new(set.Name, tc.Name, Status.Timeout, $"no result after {timeoutMs} ms", tc.Result?.Kind ?? "", "timeout");
+        }
+        return result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result");
+    }
+
+    /// <summary>The reason a test is not run (bucket B/C/D/E, optional dependency, no assertion), or null.</summary>
+    public string? SkipReason(TestSet set, TestCase tc)
+    {
+        var merged = Applicability.Merge(set, tc).ToList();
+        var (bucket, excl) = Applicability.Classify(merged);
+        if (bucket != Bucket.A) return Applicability.BucketReason(bucket, excl);
+        var dep = Applicability.RuntimeSkipReason(merged, support);
+        if (dep != null) return dep;
+        if (tc.Result == null) return "no result assertion";
+        return null;
+    }
+
+    private TestResult Guard(TestSet set, TestCase tc)
+    {
+        try { return RunCore(set, tc); }
+        catch (EnvError ex) { return new(set.Name, tc.Name, Status.Skip, "env: " + ex.Message); }
+        catch (Exception ex) { return Crash(set, tc, ex, "harness"); }
+    }
+
+    private static TestResult Crash(TestSet set, TestCase tc, Exception ex, string where)
+    {
+        var msg = ex.Message.Split('\n')[0].Trim();
+        if (msg.Length > 120) msg = msg[..120];
+        return new(set.Name, tc.Name, Status.Crash, $"{where}: {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}",
+            tc.Result?.Kind ?? "", $"crash: {ex.GetType().Name}: {msg}");
+    }
+
+    private XsltEnvironment? ResolveEnv(TestSet set, TestCase tc)
+    {
+        if (tc.InlineEnv != null) return tc.InlineEnv;
+        if (tc.EnvRef == null) return null;
+        if (set.Environments.TryGetValue(tc.EnvRef, out var e)) return e;
+        throw new EnvError($"environment '{tc.EnvRef}' not found");
+    }
+
+    // ------------------------------------------------------------------ documents
+
+    private static string DirUri(string dir) => new Uri(Path.GetFullPath(dir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).AbsoluteUri;
+
+    private XdmDocument LoadFile(string path)
+    {
+        try
+        {
+            return _docs.GetOrAdd(path, p => new Lazy<XdmDocument>(() =>
+            {
+                using var fs = File.OpenRead(p);
+                return XdmTreeBuilder.Load(fs, new Uri(p).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true });
+            })).Value;
+        }
+        catch (Exception ex) when (ex is IOException or XmlException or UnauthorizedAccessException)
+        {
+            throw new EnvError($"cannot load '{Path.GetFileName(path)}': {ex.Message}");
+        }
+    }
+
+    private XdmDocument LoadSource(XsltEnvironment env, EnvSource s)
+    {
+        if (s.Content != null)
+        {
+            var key = "inline:" + env.BaseDir + "|" + s.Content;
+            try
+            {
+                return _docs.GetOrAdd(key, _ => new Lazy<XdmDocument>(() =>
+                {
+                    var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
+                    using var reader = XmlReader.Create(new StringReader(s.Content), settings);
+                    return XdmTreeBuilder.Load(reader, DirUri(env.BaseDir) + "inline-source.xml");
+                })).Value;
+            }
+            catch (XmlException ex) { throw new EnvError("inline source is not well-formed: " + ex.Message); }
+        }
+        if (s.File == null) throw new EnvError("source without file or content");
+        return LoadFile(Path.GetFullPath(Path.Combine(env.BaseDir, s.File.Replace('/', Path.DirectorySeparatorChar))));
+    }
+
+    // ------------------------------------------------------------------ request construction
+
+    private static ISequence EvalSelect(string xpath, IReadOnlyDictionary<string, string> namespaces, INode? context = null)
+    {
+        var b = StaticContext.CreateBuilder();
+        foreach (var (p, u) in namespaces) b.AddNamespace(p, u);
+        try { return XPathExpression.Compile(xpath, b.Build()).Evaluate(new DynamicContext(context)); }
+        catch (XPathErrorException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.ErrorCode}: {ex.Message}"); }
+    }
+
+    private ISequence ParamValue(XsltEnvironment? env, string baseDir, EnvParam p)
+    {
+        if (p.SourceAttr != null)
+            return LoadFile(Path.GetFullPath(Path.Combine(baseDir, p.SourceAttr.Replace('/', Path.DirectorySeparatorChar)))).Root;
+        return p.Select == null ? Seq.Empty : EvalSelect(p.Select, p.Namespaces);
+    }
+
+    private TransformRequest BuildRequest(TestSet set, TestCase tc, XsltEnvironment? env, List<string> messages, List<(Uri, OutputDocument)> resultDocs)
+    {
+        if (tc.HasPackage || env is { HasPackage: true }) throw new EnvError("packages are not supported");
+        if (env is { HasSchema: true }) throw new EnvError("environment imports a schema (unsupported)");
+        if (tc.HasInitialFunction) throw new EnvError("initial-function is not supported");
+
+        // ---- stylesheet
+        var sheets = tc.Stylesheets.Count > 0 ? tc.Stylesheets : env?.Stylesheets ?? [];
+        var principal = sheets.FirstOrDefault(s => s.Role == "principal") ?? sheets.FirstOrDefault(s => s.Role != "secondary") ?? sheets.FirstOrDefault();
+        if (principal?.File == null)
+            throw new EnvError(env?.Sources.Any(s => s.DefinesStylesheet) == true ? "stylesheet embedded in the source document (unsupported)" : "no stylesheet");
+        var sheetPath = Path.GetFullPath(Path.Combine(set.Dir, principal.File.Replace('/', Path.DirectorySeparatorChar)));
+        byte[] bytes;
+        try { bytes = File.ReadAllBytes(sheetPath); }
+        catch (IOException ex) { throw new EnvError("cannot read stylesheet: " + ex.Message); }
+
+        var outFile = tc.Output?.File;
+        var baseOut = new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
+        var req = new TransformRequest { StylesheetUri = new Uri(sheetPath), Stylesheet = bytes, BaseOutputUri = baseOut };
+
+        // ---- environment: sources, resources, collections
+        var docsByUri = new Dictionary<string, INode>(StringComparer.Ordinal);
+        var resourcesByUri = new Dictionary<string, EnvResource>(StringComparer.Ordinal);
+        Dictionary<string, ISequence>? collections = null;
+        var paramList = new List<EnvParam>();
+        if (env != null)
+        {
+            var baseUri = new Uri(DirUri(env.BaseDir));
+            foreach (var s in env.Sources)
+            {
+                if (s.Streaming) throw new EnvError("streaming source (unsupported)");
+                if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
+                if (s.XInclude) throw new EnvError("xinclude source (unsupported)");
+                INode doc;
+                try { doc = LoadSource(env, s).Root; }
+                catch (EnvError) when (s.Uri != null && s.Role.Length == 0) { continue; } // doc() of a broken document reports the error itself
+                if (s.Uri != null) docsByUri[new Uri(baseUri, s.Uri).AbsoluteUri] = doc;
+                if (s.Role == ".")
+                {
+                    req.InitialContextItem = null;
+                    if (s.Select != null)
+                    {
+                        var sel = EvalSelect(s.Select, s.Namespaces, doc);
+                        if (sel.Count == 1 && sel[0] is INode sn) req.InitialContextItem = sn;
+                        else throw new EnvError("source select did not yield a single node");
+                    }
+                    else req.InitialContextItem = doc;
+                }
+                else if (s.Role.StartsWith('$')) req.Parameters[new QName("", s.Role[1..])] = doc;
+            }
+            if (env.ContextItemSelect != null)
+            {
+                var v = EvalSelect(env.ContextItemSelect, env.ContextItemNamespaces);
+                if (v.Count == 1 && v[0] is INode cn) req.InitialContextItem = cn;
+                else if (v.Count == 1) throw new EnvError("atomic context item (unsupported)");
+            }
+            foreach (var r in env.Resources.Where(r => r.Uri != null && r.File != null)) resourcesByUri[new Uri(baseUri, r.Uri!).AbsoluteUri] = r;
+            if (env.Collections.Count > 0)
+            {
+                collections = new Dictionary<string, ISequence>(StringComparer.Ordinal);
+                foreach (var col in env.Collections)
+                {
+                    var members = col.Sources.Count > 0
+                        ? col.Sources.Select(s => (IItem)LoadSource(env, s).Root).ToArray()
+                        : env.Sources.Where(s => s.Uri != null && s.Role.Length == 0).Select(s => (IItem)LoadSource(env, s).Root).ToArray();
+                    collections[col.Uri] = new ArraySequence(members);
+                }
+            }
+            paramList.AddRange(env.Params);
+        }
+        foreach (var p in tc.Params)
+        {
+            paramList.RemoveAll(x => x.Name == p.Name && x.Static == p.Static);
+            paramList.Add(p);
+        }
+        foreach (var p in paramList)
+        {
+            var v = ParamValue(env, env?.BaseDir ?? set.Dir, p);
+            if (p.Static) req.StaticParameters[p.Name] = v; else req.Parameters[p.Name] = v;
+        }
+
+        // ---- initial template / mode
+        if (tc.InitialTemplate != null)
+        {
+            req.InitialTemplate = tc.InitialTemplate.Name ?? new QName(Catalog.XsltNs, "initial-template", "xsl");
+            AddInitialParams(req, tc.InitialTemplate.Params, set.Dir);
+        }
+        if (tc.InitialMode != null)
+        {
+            req.InitialMode = tc.InitialMode.Name;
+            if (tc.InitialMode.Select != null) req.InitialMatchSelection = EvalSelect(tc.InitialMode.Select, tc.InitialMode.Namespaces);
+            AddInitialParams(req, tc.InitialMode.Params, set.Dir);
+        }
+
+        // ---- resolvers and capture
+        req.DocumentResolver = abs => ResolveDocument(docsByUri, abs);
+        req.UnparsedTextResolver = uri => OpenResource(resourcesByUri, env?.BaseDir ?? set.Dir, uri);
+        if (collections != null) req.CollectionResolver = uri => collections.GetValueOrDefault(uri ?? "");
+        req.MessageHandler = m => { lock (messages) messages.Add(m); };
+        req.ResultDocumentHandler = (u, d) => { lock (resultDocs) resultDocs.Add((u, d)); };
+        return req;
+    }
+
+    private void AddInitialParams(TransformRequest req, List<EnvParam> ps, string dir)
+    {
+        foreach (var p in ps)
+        {
+            var v = ParamValue(null, dir, p);
+            if (p.Tunnel) req.TunnelParameters[p.Name] = v; else req.TemplateParameters[p.Name] = v;
+        }
+    }
+
+    private INode? ResolveDocument(Dictionary<string, INode> declared, string abs)
+    {
+        if (declared.TryGetValue(abs, out var d)) return d;
+        if (Uri.TryCreate(abs, UriKind.Absolute, out var u) && u.IsFile && File.Exists(u.LocalPath))
+        {
+            try { return LoadFile(u.LocalPath).Root; } catch (EnvError) { return null; }
+        }
+        return null;
+    }
+
+    private static TextReader OpenResource(Dictionary<string, EnvResource> declared, string dir, Uri uri)
+    {
+        string? path = null;
+        Encoding enc = Encoding.UTF8;
+        if (declared.TryGetValue(uri.AbsoluteUri, out var r))
+        {
+            path = Path.GetFullPath(Path.Combine(dir, r.File!.Replace('/', Path.DirectorySeparatorChar)));
+            if (r.Encoding != null) enc = Encoding.GetEncoding(r.Encoding);
+        }
+        else if (uri.IsFile) path = uri.LocalPath;
+        if (path == null || !File.Exists(path)) throw new FileNotFoundException("resource not found: " + uri);
+        return new StreamReader(path, enc, true);
+    }
+
+    // ------------------------------------------------------------------ run
+
+    private TestResult RunCore(TestSet set, TestCase tc)
+    {
+        var env = ResolveEnv(set, tc);
+        var messages = new List<string>();
+        var resultDocs = new List<(Uri, OutputDocument)>();
+        var req = BuildRequest(set, tc, env, messages, resultDocs);
+
+        ActualResult actual;
+        try
+        {
+            var output = engine.Run(req);
+            actual = new ActualResult { Output = output, Messages = messages.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+        }
+        catch (EngineNotImplementedException ex)
+        {
+            return new(set.Name, tc.Name, Status.Fail, ex.Message, tc.Result!.Kind, "not-implemented");
+        }
+        catch (EngineErrorException ex)
+        {
+            actual = new ActualResult { ErrorCode = ex.Code, ErrorMessage = ex.Message, Messages = messages.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+        }
+        catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
+
+        AssertOutcome o;
+        try { o = _evaluator.Evaluate(tc.Result!, actual); }
+        catch (Exception ex) { return Crash(set, tc, ex, "engine(assert)"); }
+
+        var actualKind = actual.IsError ? "error:" + actual.ErrorCode : "value";
+        return o.Verdict switch
+        {
+            Verdict.Pass => new(set.Name, tc.Name, Status.Pass),
+            Verdict.Unsupported => new(set.Name, tc.Name, Status.Skip, "unsupported-assert: " + o.Kind + (o.Detail.Length > 0 ? " (" + o.Detail + ")" : "")),
+            _ => new(set.Name, tc.Name, Status.Fail, o.Detail, o.Kind, actualKind),
+        };
+    }
+}

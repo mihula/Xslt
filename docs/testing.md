@@ -84,3 +84,39 @@ Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (c
 Caveat: assertions such as `assert-eq`, `assert-deep-eq`, `assert` and `assert-type` are evaluated by this same engine, so an engine bug can change a verdict. Error-code, count, string-value and boolean checks are done by the runner itself. A test that kills the process (for example a stack overflow) can be excluded in `tools/Qt3Runner/skiplist.txt`.
 
 Reference numbers are in [xpath-support.md](xpath-support.md) once a full run has been recorded there.
+
+## XSLT runner
+
+`tools/XsltRunner` runs the W3C XSLT 3.0 test suite (`xslt30-test`) against the XSLT engine. Like `Qt3Runner` it measures only and never changes engine behaviour. Its own unit tests live in a separate project, `tests/XsltRunner.Tests` (xunit; it references the runner project, so the runner stays a plain executable with no test dependencies). They cover the dependency filter, the catalog parser, every assertion evaluator, the executor (pass, wrong result, expected error, crash, timeout, skips) and the baseline logic.
+
+Get the suite (outside this repository, read-only data):
+
+```
+git clone --depth 1 https://github.com/w3c/xslt30-test.git C:\Projects\_github\xslt30-test
+```
+
+Build and run (the suite path defaults to `$env:XSLT30_PATH`, then `C:\Projects\_github\xslt30-test`):
+
+```
+dotnet build tools/XsltRunner -c Release
+dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --out xslt-results
+dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --set "insn/value-of" --verbose   # set name, directory (misc/regex) or file glob
+dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --test "message-00*" --verbose    # test names (glob)
+dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --exclude-heavy                   # skips misc/unicode-90 and misc/regex-syntax-xslt20
+```
+
+Other options: `--timeout-ms` (default 10000 per test), `--parallel N`, `--skip-list <file>`, `--check-survey`.
+
+**Engine binding.** The runner talks to the engine through `IXsltEngine` (`Engine.cs`), a thin adapter shaped like the API contract in [xslt-plan.md](xslt-plan.md) (`InitialContextItem`, `InitialMode`, `InitialTemplate`, `Parameters`, `DocumentResolver`, `ResultDocumentHandler`, `MessageHandler`, plus `StaticParameters`, template/tunnel parameters, `UnparsedTextResolver`, `CollectionResolver`, `BaseOutputUri`). `EngineBinding.Create()` in `EngineBinding.cs` is the one place that picks the engine; it currently returns `StubEngine`, which throws "not implemented" for every test, so the runner runs the whole catalog end to end with 0 passes (such tests are reported as failures with actual `not-implemented`; assertions are never evaluated for them, so even `error code="*"` cannot pass). Wiring the real engine means writing a small `IXsltEngine` implementation in that file (the file comment lists the four steps).
+
+**Scope (buckets).** Every test is classified from its merged dependencies (test-set level plus test-case level; both must hold): spec dependencies are intersected (`XSLT20`, `XSLT20+`, `XSLT10+`, `XSLT10 XSLT20` allow 2.0; `satisfied="false"` contributes the complement) and a satisfied feature in `schema_aware, streaming, streaming-fallback, higher_order_functions, dynamic_evaluation, xquery_invocation, XPath_3.1, XSD_1.1, XML_1.1, HTML5` excludes the test. Bucket A runs; B (needs an excluded feature), C (XSLT 3.0 only), D (XSLT 1.0 only) and E (contradictory) are skipped with the reason recorded (`bucket B: needs schema_aware`, ...). The suite today: A 7444, B 630, C 6525, D 0, E 2 (14601 tests in 234 test-sets). `--check-survey` compares the per-set counts with `tools/XsltRunner/applicable-sets.csv`, the survey of the suite that fixed these numbers. Tests of bucket A can still be skipped at run time, with a reason: a dependency the engine lacks (`SupportTable.Unsupported`, and `satisfied="false"` dependencies the engine supports, such as `backwards_compatibility`), or an unsupported environment (schema import, packages, streaming or validated sources, `initial-function`, a stylesheet embedded in the source document, a missing file).
+
+**Environments.** `source` (`role="."` is the context item, optionally narrowed by `select`; `role="$name"` binds a stylesheet parameter; `uri` makes the document available to `doc()`/`document()`, with files under the test-set directory also found by URI), inline `content`, `collection` (an empty one holds every source with a `uri`), `resource` (for `unparsed-text`), `param` with `select` (evaluated by this repository's XPath engine, with the in-scope namespaces of the `param` element; `static="yes"` goes to `StaticParameters`), `context-item`, `initial-template` and `initial-mode` (names, `#default`/`#unnamed`, `select`, tunnel parameters) and `output` (`file` sets the base output URI). `file=` paths are relative to the test-set directory.
+
+**Assertions**, in order of value: `error` (code, `*` accepts any), `assert-xml` (the expected fragment and the result are canonicalised and compared; attributes are sorted and, unless `ignore-prefixes="true"`, prefixes and in-scope namespaces take part; `file=` supported), `assert-string-value` (`normalize-space`), `assert` (XPath evaluated by the engine under test with the result document as context item and `$result` bound, namespaces from the catalog), `serialization-matches` (evaluated through `fn:matches`, so flags `i s x m` behave as in XPath), `assert-serialization` (line endings and surrounding whitespace ignored), `assert-message` (any captured message satisfies the child), `assert-serialization-error`, `assert-result-document` (relative `uri` resolved against the base output URI) and the containers `all-of`, `any-of`, `not`. Not implemented and therefore skipped with `unsupported-assert: <kind>` (never failed): `assert-warning`, `assert-eq`, `assert-deep-eq`, `assert-count`, `assert-empty`, `assert-true`, `assert-false`, `assert-type`, `assert-permutation`, `assert-posture-and-sweep` (none of them occurs in bucket A except where nested in the kinds above). A combination containing a skipped leaf is skipped unless another leaf already decides it.
+
+**Crash isolation.** Each test runs on its own thread (16 MB stack) with a timeout; exceptions become `crash`, a hang becomes `timeout` (the thread is abandoned and the run exits explicitly at the end). A stack overflow cannot be caught: put the test into `tools/XsltRunner/skiplist.txt` (`<test-name or set/test-name> <reason>`), where it is reported as skipped.
+
+Output (in `--out`): `results.csv` and `results.json` (set, test, status, expected, actual, detail), `failures-summary.md` (bucket counts, top failure buckets, worst test sets, skips by reason).
+
+Regression gate: `--update-baseline` rewrites `tools/XsltRunner/baseline.json`; `--check-baseline` exits non-zero if a test that passed in the baseline now fails. The baseline is committed only once the engine produces passes, and by the orchestrator after merging (see the plan), not by feature branches.

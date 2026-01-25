@@ -1,0 +1,1 @@
+# One entry per line: <test-name or set/test-name> <reason>. Quarantines tests that kill the process (e.g. stack overflow).
