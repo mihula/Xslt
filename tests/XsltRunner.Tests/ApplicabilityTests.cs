@@ -1,0 +1,81 @@
+using XsltRunner;
+
+namespace XsltRunner.Tests;
+
+public class ApplicabilityTests
+{
+    private static Dependency Spec(string v, bool sat = true) => new("spec", v, sat);
+    private static Dependency Feature(string v, bool sat = true) => new("feature", v, sat);
+
+    [Theory]
+    [InlineData("XSLT20", Bucket.A)]
+    [InlineData("XSLT20+", Bucket.A)]
+    [InlineData("XSLT10+", Bucket.A)]
+    [InlineData("XSLT10 XSLT20", Bucket.A)]
+    [InlineData("XSLT30+", Bucket.C)]
+    [InlineData("XSLT10", Bucket.D)]
+    public void SpecDependencyDecidesBucket(string spec, Bucket expected) =>
+        Assert.Equal(expected, Applicability.Classify([Spec(spec)]).Bucket);
+
+    [Fact]
+    public void SetAndCaseSpecsAreIntersected()
+    {
+        // set allows 2.0+, case allows 3.0+ only -> 3.0 only
+        Assert.Equal(Bucket.C, Applicability.Classify([Spec("XSLT20+"), Spec("XSLT30+")]).Bucket);
+        // set allows 1.0 only, case 2.0 only -> contradictory
+        Assert.Equal(Bucket.E, Applicability.Classify([Spec("XSLT10"), Spec("XSLT20")]).Bucket);
+    }
+
+    [Fact]
+    public void UnsatisfiedSpecContributesComplement() =>
+        Assert.Equal(Bucket.C, Applicability.Classify([Spec("XSLT20+"), Spec("XSLT20", false)]).Bucket);
+
+    [Theory]
+    [InlineData("schema_aware")]
+    [InlineData("streaming")]
+    [InlineData("higher_order_functions")]
+    [InlineData("XPath_3.1")]
+    [InlineData("XML_1.1")]
+    [InlineData("HTML5")]
+    public void SatisfiedExcludedFeatureMovesToBucketB(string feature)
+    {
+        var (b, excl) = Applicability.Classify([Spec("XSLT20+"), Feature(feature)]);
+        Assert.Equal(Bucket.B, b);
+        Assert.Equal([feature], excl);
+    }
+
+    [Fact]
+    public void UnsatisfiedExcludedFeatureIsKept() =>
+        Assert.Equal(Bucket.A, Applicability.Classify([Spec("XSLT20+"), Feature("schema_aware", false)]).Bucket);
+
+    [Fact]
+    public void OtherFeaturesDoNotChangeBucket() =>
+        Assert.Equal(Bucket.A, Applicability.Classify([Spec("XSLT20+"), Feature("serialization"), new Dependency("unicode-version", "9.0")]).Bucket);
+
+    [Fact]
+    public void OtherDependencyKindsAreNamedByElement()
+    {
+        var d = new Dependency("unicode-version", "9.0");
+        Assert.Equal("unicode-version", d.Name);
+        Assert.Equal("dtd", Feature("dtd").Name);
+    }
+
+    [Fact]
+    public void RuntimeSkipHonoursEngineSupport()
+    {
+        var support = new SupportTable();
+        Assert.Null(Applicability.RuntimeSkipReason([Spec("XSLT20+"), Feature("serialization")], support));
+        support.Unsupported.Add("serialization");
+        Assert.NotNull(Applicability.RuntimeSkipReason([Spec("XSLT20+"), Feature("serialization")], support));
+        // a test that requires the feature to be absent runs only when the engine lacks it
+        Assert.Null(Applicability.RuntimeSkipReason([Feature("serialization", false)], support));
+        Assert.NotNull(Applicability.RuntimeSkipReason([Feature("dtd", false)], new SupportTable()));
+    }
+
+    [Fact]
+    public void BucketReasonsAreRecorded()
+    {
+        Assert.Equal("bucket B: needs schema_aware+streaming", Applicability.BucketReason(Bucket.B, ["schema_aware", "streaming"]));
+        Assert.StartsWith("bucket C", Applicability.BucketReason(Bucket.C, []));
+    }
+}
