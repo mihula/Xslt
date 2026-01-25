@@ -114,6 +114,7 @@ public static class XPathEvaluator
         if (n == 0) return fn(c, NoArgs);
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(f.Args[i], c);
+        if (c.XPath10Compatibility) XPath10Compat.ConvertArguments(f.Name, args);
         return fn(c, args);
     }
 
@@ -200,6 +201,11 @@ public static class XPathEvaluator
 
     private static ISequence EvalUnary(Unary u, DynamicContext c)
     {
+        if (c.XPath10Compatibility)
+        {
+            var n = XPath10Compat.ArithmeticOperand(Eval(u.Operand, c));
+            return u.Negate ? Atomics.Negate(n) : AtomicTypes.IsNumeric(n) ? n : throw new XPathException("XPTY0004", $"Unary plus is not defined for {n.Type}");
+        }
         var a = AtomizeOpt(Eval(u.Operand, c));
         if (a == null) return Seq.Empty;
         if (u.Negate) return Atomics.Negate(a);
@@ -220,6 +226,7 @@ public static class XPathEvaluator
             case BinaryOp.And:
                 return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
+                if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
                 if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
                 return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
             case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
@@ -249,6 +256,8 @@ public static class XPathEvaluator
                 {
                     var ls = Eval(b.Left, c);
                     var rs = Eval(b.Right, c);
+                    if (c.XPath10Compatibility)
+                        return Atomics.Arithmetic(op, XPath10Compat.ArithmeticOperand(ls), XPath10Compat.ArithmeticOperand(rs));
                     var l = AtomizeOpt(ls);
                     var r = AtomizeOpt(rs);
                     if (l == null || r == null) return Seq.Empty;

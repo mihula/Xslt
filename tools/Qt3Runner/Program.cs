@@ -17,6 +17,7 @@ public sealed class CliOptions
     public string? Baseline { get; set; }
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
+    public Xp10Mode Xp10 { get; set; }
 
     public static CliOptions Parse(string[] args)
     {
@@ -37,6 +38,8 @@ public sealed class CliOptions
                 case "--baseline": o.Baseline = Next(); break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
+                case "--xp10-compat": o.Xp10 = Xp10Mode.Tagged; break;
+                case "--xp10-compat-all": o.Xp10 = Xp10Mode.All; break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
             }
         }
@@ -47,7 +50,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>]";
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all]";
 
     public static Regex Glob(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
@@ -72,7 +75,7 @@ public static class Program
         if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
         var sw = Stopwatch.StartNew();
         var catalog = Catalog.Load(o.Suite);
-        var support = new SupportTable();
+        var support = new SupportTable { Xp10 = o.Xp10 };
 
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);

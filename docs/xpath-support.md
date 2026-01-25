@@ -159,6 +159,18 @@ Regex notes: `RegexTranslator` (cached per pattern+flags) parses the XPath/XSD r
 | Context | none missing |
 | XSLT 2.0 additions (Phase 3+) | `current()`, `key()`, `document()`, `format-number()`, `format-date*()`, `unparsed-text()`, `generate-id()`, `system-property()`, `regex-group()`, `current-group()`, ... |
 
+## XPath 1.0 compatibility mode
+
+`StaticContext.XPath10Compatibility` (`WithXPath10Compatibility(bool)`, `Builder.XPath10Compatibility()`) switches on the "backwards compatible behavior" of XPath 2.0 for every expression compiled under that context; XSLT uses it for stylesheets with `version` below 2.0. It is off by default, survives all `With...` copies, and reaches the evaluator through the static context of the compiled expression (an explicit `DynamicContext.Static` overrides it). Rules, implemented in `Evaluation/XPath10Compat.cs`:
+
+- **Function arguments** (built-in `fn:` functions with a signature table, `xs:` constructors, `fn:concat`): a parameter that takes one item (or an optional item) uses only the first item of a longer sequence; a parameter declared `xs:string` / `xs:string?` receives `fn:string` of a non-string value (empty becomes `""` for a required string, as in `substring`); a parameter declared as a number receives `fn:number` of a non-numeric value (empty becomes NaN for a required one). Examples: `string(/r/n)` and `string-length(/r/s)` over several nodes, `contains(12345, 34)`, `round('abc')` = NaN, `substring('12345', '2', '3')`. User-registered functions are not converted (their signature is unknown).
+- **Arithmetic** (`+ - * div idiv mod`) and **unary** `+`/`-`: each operand is atomized, only the first item is used, the empty sequence becomes NaN (so `() + 1` is NaN, not `()`), and strings, booleans and untyped values go through `fn:number`. Numeric, date/time and duration operands are left alone. `idiv` of NaN raises FOAR0002 as usual.
+- **General comparison** (`= != < <= > >=`): a single boolean operand converts the other operand to its effective boolean value; otherwise each pair compares as numbers when either side is numeric, as booleans when one side is boolean and the other a string/untyped/boolean, and as numbers for the relational operators between strings or untyped values (`'10' > '9'` is true); `=`/`!=` between strings stay string comparisons. Other type combinations (dates, QNames, ...) keep the XPath 2.0 rules.
+- Unchanged by design: value comparisons (`eq`...), `to`, `fn:round` (already half-up, as in 1.0), effective boolean value, predicates, node comparisons.
+- Deferred: the function table lists the common string, numeric, node and name functions; other functions (date/time, QName, `insert-before`, `remove` with integer positions) keep the XPath 2.0 conversion rules.
+
+QT3 gate: the catalogue has no XP10-tagged tests (no `spec` value mentions XP10; the only dependency is the feature `xpath-1.0-compatibility`, on five tests, four of which are XP30+ and one needs `fn:generate-id`). `Qt3Runner --xp10-compat` runs tests carrying that feature in compatibility mode (still 0 runnable, baseline unchanged), and `--xp10-compat-all` compiles every test in compatibility mode as an informational probe: 15071 pass and 141 differ, all of them tests that expect an XPath 2.0 type error (XPTY0004, FORG0001) or the 2.0 empty-sequence result, i.e. differences by design. The behaviours are therefore covered by `XPath10CompatibilityTests` (77 cases).
+
 ## Known gaps and deviations
 
 | Area | State |
