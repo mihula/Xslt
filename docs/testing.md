@@ -83,7 +83,7 @@ Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (c
 
 Caveat: assertions such as `assert-eq`, `assert-deep-eq`, `assert` and `assert-type` are evaluated by this same engine, so an engine bug can change a verdict. Error-code, count, string-value and boolean checks are done by the runner itself. A test that kills the process (for example a stack overflow) can be excluded in `tools/Qt3Runner/skiplist.txt`.
 
-Reference numbers are in [xpath-support.md](xpath-support.md) once a full run has been recorded there.
+Status report: `python -I tools/qt3-status.py` turns `qt3-results/results.csv` into [qt3-status.md](qt3-status.md) (passing, failing, not runnable but in XPath 2.0 scope, out of scope; per area, per reason, per test set). Regenerate it after every conformance change and commit it with the baseline. Do not edit it by hand.
 
 ## XSLT runner
 
