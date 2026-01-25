@@ -7,7 +7,7 @@ One test project, `tests/Xslt.XPath.Tests` (xunit 2.9.3, `net10.0`, `InternalsVi
 | Folder | Tests | Covers |
 | --- | --- | --- |
 | `Parsing/` | 170 | `XPathLexerTests`, `XPathParserTests` (AST shape, error codes and positions) |
-| `Evaluation/` | 1434 | `ExpressionTests`, `PathTests`, `NamespaceAxisTests`, `FunctionTests` (end-to-end through the real parser), `StaticContextTests` (compile-once API, contexts, custom functions, thread-sharing) |
+| `Evaluation/` | 1434 | `ExpressionTests`, `PathTests`, `NamespaceAxisTests`, `FunctionTests` (end-to-end through the real parser), `StaticContextTests` (compile-once API, contexts, custom functions, thread-sharing), `XPath10CompatibilityTests` (compatibility mode) |
 | `Xdm/` | 172 | `XdmSequenceTests`, `AtomicsTests` (casting, comparison, arithmetic), `XsDateTests`, `NodeTreeTests` (tree builder, axes, document order) |
 | `Qt3/` | 14 | `Qt3RunnerTests`: unit tests of the QT3 runner support code |
 | `Streaming/` | 142 | `StreamingCursorTests`, `StreamingAxesTests`, `StreamSelectTests`, `StreamingMemoryTests` (allocation and live-heap assertions over a generated 200k-item file) |
@@ -76,6 +76,8 @@ Current result (baseline): 31821 tests in the catalogue, 15212 run and passed, 0
 Environment plumbing: `source` (context item, `$variables`, `uri` for `fn:doc`) and `collection` elements (`uri=""` is the default collection; items come from `source` files or a `query`) are wired to `DynamicContext.DocumentResolver` / `CollectionResolver`. The runner never decides a verdict from them.
 
 Output (in `--out`): `results.csv` and `results.json` (per test: set, test, status, expected, actual, detail with the engine's error message) and `failures-summary.md` (top failure buckets, worst test sets).
+
+XPath 1.0 compatibility probes: `--xp10-compat` runs tests tagged with the feature `xpath-1.0-compatibility` in compatibility mode; `--xp10-compat-all` compiles every test in that mode (informational, errors that XPath 2.0 expects legitimately differ). See [xpath-support.md](xpath-support.md).
 
 Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (commit it); `--check-baseline` exits non-zero if a test that passed in the baseline now fails.
 

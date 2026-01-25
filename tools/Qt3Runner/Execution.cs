@@ -139,6 +139,8 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             }
         }
         var sc = sb.Build();
+        var assertSc = sc; // assertions always run under the standard rules
+        if (support.UsesCompatibilityMode(set, tc)) sc = sc.WithXPath10Compatibility();
 
         var dyn = new DynamicContext(contextItem);
         if (env != null && env.Sources.Any(x => x.Uri != null))
@@ -190,7 +192,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
 
         // ---- assertions
-        var evaluator = new AssertionEvaluator(sc, dyn, varNames);
+        var evaluator = new AssertionEvaluator(assertSc, dyn, varNames);
         AssertOutcome o;
         try { o = evaluator.Evaluate(tc.Result!, actual); }
         catch (Exception ex) { return Crash(set, tc, ex, "engine(assert)"); }

@@ -30,6 +30,18 @@ public sealed class SupportTable
         ["limits"] = [],
     };
 
+    /// <summary>
+    /// XPath 1.0 compatibility mode switch (<c>--xp10-compat</c> / <c>--xp10-compat-all</c>). Off by default.
+    /// Tagged: the feature <c>xpath-1.0-compatibility</c> counts as supported and tests carrying that dependency are compiled in compatibility mode.
+    /// All: additionally every test is compiled in compatibility mode (informational; most XPath 2.0 error tests then differ by design).
+    /// </summary>
+    public Xp10Mode Xp10 { get; set; }
+
+    public bool UsesCompatibilityMode(TestSet set, TestCase tc) =>
+        Xp10 == Xp10Mode.All || (Xp10 == Xp10Mode.Tagged && set.Dependencies.Concat(tc.Dependencies).Any(d => d is { Type: "feature", Satisfied: true } && d.Value.Split(' ').Contains(CompatFeature)));
+
+    public const string CompatFeature = "xpath-1.0-compatibility";
+
     /// <summary>Test expressions that begin with an XQuery prolog cannot be XPath; they are skipped even when no spec dependency says so.</summary>
     public Regex XQueryProlog { get; } = new(
         @"^\s*(xquery\s+version|declare\s+(namespace|variable|function|default|option|base-uri|boundary-space|ordering|construction|copy-namespaces|context|decimal-format|revalidation)|import\s+(module|schema)|module\s+namespace)\b",
@@ -39,6 +51,7 @@ public sealed class SupportTable
 
     public bool IsSupported(Dependency d)
     {
+        if (Xp10 != Xp10Mode.Off && d.Type == "feature" && d.Value.Split(' ').Contains(CompatFeature)) return d.Satisfied;
         var tokens = d.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         bool has;
         if (d.Type == "spec")
@@ -58,6 +71,8 @@ public sealed class SupportTable
         return has == d.Satisfied;
     }
 }
+
+public enum Xp10Mode { Off, Tagged, All }
 
 public static class Applicability
 {

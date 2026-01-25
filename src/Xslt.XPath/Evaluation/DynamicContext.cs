@@ -60,6 +60,8 @@ public sealed class DynamicContext
         get => _namespaces ?? _static?.Namespaces;
         set => _namespaces = value;
     }
+    /// <summary>True when the static context in force enables XPath 1.0 compatibility mode.</summary>
+    internal bool XPath10Compatibility => _static?.XPath10Compatibility ?? false;
     public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
     /// <summary>
     /// Resolves an absolute document URI for fn:doc / fn:doc-available (null = not retrievable -> FODC0002).
