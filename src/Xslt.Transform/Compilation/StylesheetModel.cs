@@ -1,0 +1,32 @@
+using Xslt.Transform.Instructions;
+using Xslt.Transform.Serialization;
+using Xslt.Transform.Templates;
+using Xslt.Transform.Variables;
+using Xslt.Transform.Whitespace;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Compilation;
+
+/// <summary>The immutable result of compiling a stylesheet. Shared by all runs; never modified after construction.</summary>
+internal sealed class StylesheetModel
+{
+    private readonly Dictionary<QName, RuleEntry[]> _modes;
+    private readonly RuleEntry[] _allModeRules;
+
+    public IReadOnlyDictionary<QName, TemplateRule> NamedTemplates { get; }
+    public GlobalVariable[] Globals { get; }
+    public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
+    public SourceWhitespaceRules? Whitespace { get; }
+    public SerializationParameters Output { get; }
+
+    public StylesheetModel(
+        Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,
+        Dictionary<QName, AttributeSet> attributeSets, SourceWhitespaceRules? whitespace, SerializationParameters output)
+    {
+        _modes = modes; _allModeRules = allModeRules; NamedTemplates = named; Globals = globals;
+        AttributeSets = attributeSets; Whitespace = whitespace; Output = output;
+    }
+
+    /// <summary>The template rules of a mode, best match first. A mode without declared rules only has the rules declared for #all.</summary>
+    public RuleEntry[] RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;
+}

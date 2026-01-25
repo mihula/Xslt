@@ -1,0 +1,130 @@
+using System.Xml.Linq;
+using Xslt.Transform.Functions;
+using Xslt.Transform.Instructions;
+using Xslt.Transform.Runtime;
+using Xslt.Transform.Serialization;
+using Xslt.Transform.Templates;
+using Xslt.Transform.Variables;
+using Xslt.Transform.Whitespace;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Compilation;
+
+/// <summary>A top-level declaration with its import precedence and its position in the flattened stylesheet.</summary>
+internal sealed record Declaration(XElement Element, int Precedence, int Order);
+
+/// <summary>
+/// State of one stylesheet compilation: the shared XPath function library, the names of the global variables and the builders
+/// that declaration handlers (templates, variables, attribute sets, ...) register their results with.
+/// </summary>
+internal sealed class CompileContext
+{
+    public XsltCompilerOptions Options { get; }
+    public FunctionLibrary Functions { get; }
+    public HashSet<QName> GlobalVariableNames { get; } = [];
+
+    // Builders filled by declaration handlers.
+    public Dictionary<QName, List<RuleEntry>> ModeRules { get; } = [];
+    public List<RuleEntry> AllModeRules { get; } = [];
+    public Dictionary<QName, (TemplateRule Rule, int Precedence)> NamedTemplates { get; } = [];
+    public List<GlobalVariable> Globals { get; } = [];
+    public Dictionary<QName, List<AttributeSetPart>> AttributeSets { get; } = [];
+    public List<SpaceRule> SpaceRules { get; } = [];
+    public SerializationParameters Output { get; set; } = SerializationParameters.Default;
+    /// <summary>Every attribute set referenced by use-attribute-sets, checked against the declarations when the model is built (XTSE0710).</summary>
+    public List<QName> AttributeSetUses { get; } = [];
+
+    public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
+
+    public CompileContext(XsltCompilerOptions options)
+    {
+        Options = options;
+        Functions = XsltFunctions.CreateLibrary();
+    }
+
+    public Scope RootScopeFor(XElement el)
+    {
+        var s = Scope.Initial(this);
+        foreach (var a in el.Ancestors().Reverse()) s = s.Enter(a);
+        return s.Enter(el);
+    }
+
+    // ---------------------------------------------------------------- XPath
+
+    public XPathExpression XPath(string text, Scope scope, XElement el)
+    {
+        try { return XPathExpression.Compile(text, scope.Static); }
+        catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
+    }
+
+    public XPathExpression? OptionalXPath(XElement el, string attribute, Scope scope)
+    {
+        var a = el.Attribute(attribute);
+        return a == null ? null : XPath(a.Value, scope, el);
+    }
+
+    public Avt? OptionalAvt(XElement el, XName attribute, Scope scope)
+    {
+        var a = el.Attribute(attribute);
+        return a == null ? null : Avt.Compile(this, a.Value, scope, el);
+    }
+
+    // ---------------------------------------------------------------- attributes
+
+    public static string? Attr(XElement el, XName name) => el.Attribute(name)?.Value;
+
+    public static string RequiredAttr(XElement el, string name) =>
+        el.Attribute(name)?.Value ?? throw new XsltStaticException("XTSE0010", $"xsl:{el.Name.LocalName} requires the attribute '{name}'");
+
+    public static bool YesNo(XElement el, XName name, bool defaultValue)
+    {
+        var a = el.Attribute(name);
+        if (a == null) return defaultValue;
+        return a.Value.Trim() switch
+        {
+            "yes" or "true" or "1" => true,
+            "no" or "false" or "0" => false,
+            _ => throw new XsltStaticException("XTSE0020", $"Attribute {name.LocalName} must be yes or no, found '{a.Value}'"),
+        };
+    }
+
+    public static XsltStaticException Error(string code, string message) => new(code, message);
+
+    // ---------------------------------------------------------------- sequence constructors
+
+    /// <summary>Compiles the given child nodes as a sequence constructor. Variables bind for their following siblings.</summary>
+    public SequenceConstructor Body(IEnumerable<XNode> nodes, Scope scope)
+    {
+        var list = new List<Instruction>();
+        bool declaresVariables = false;
+        foreach (var node in nodes)
+        {
+            switch (node)
+            {
+                case XText t:
+                    list.Add(new Instructions.TextInstruction(t.Value));
+                    break;
+                case XElement e:
+                {
+                    var inner = scope.Enter(e);
+                    Instruction ins = e.Name.Namespace == XsltNs.Xsl
+                        ? InstructionRegistry.CompileInstruction(this, e, inner)
+                        : Instructions.LiteralResultElement.Compile(this, e, inner);
+                    list.Add(ins);
+                    if (ins is IVariableBinding vb)
+                    {
+                        scope = scope.WithVariable(vb.VariableName);
+                        declaresVariables = true;
+                    }
+                    break;
+                }
+            }
+        }
+        return list.Count == 0 ? SequenceConstructor.Empty : new SequenceConstructor(list.ToArray(), declaresVariables);
+    }
+
+    public SequenceConstructor Body(XElement parent, Scope scope) => Body(parent.Nodes(), scope);
+}

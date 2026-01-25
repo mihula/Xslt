@@ -1,0 +1,25 @@
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Output;
+
+/// <summary>
+/// Push-based receiver of constructed content. Instructions never build strings and re-parse them: they push events here.
+/// Implementations: <see cref="TreeSink"/> (builds an XDM tree), <see cref="SequenceSink"/> (collects items),
+/// <see cref="StringSink"/> (simple content as a string) and the serializer sink.
+/// Attributes and namespaces are only legal directly after <see cref="StartElement"/> (XTDE0410 otherwise).
+/// </summary>
+public interface IResultSink
+{
+    void StartElement(QName name);
+    void Attribute(QName name, string value);
+    void Namespace(string prefix, string uri);
+    void EndElement();
+    void Text(string value);
+    void Comment(string value);
+    void ProcessingInstruction(string target, string data);
+    /// <summary>
+    /// An item of a sequence constructor result: atomic values become text (adjacent atomic values are separated by a single
+    /// space); nodes are copied into a tree-building sink, or kept as they are by <see cref="SequenceSink"/>.
+    /// </summary>
+    void Item(IItem item);
+}

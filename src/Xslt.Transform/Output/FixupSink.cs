@@ -1,0 +1,203 @@
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Output;
+
+/// <summary>
+/// Shared logic of the content-constructing sinks: buffers the start tag until its attributes and namespaces are complete,
+/// removes duplicate attributes (last one wins), performs namespace fixup (every prefix used by an element or attribute name
+/// is bound, redundant declarations are dropped) and implements the atomic-value separator rule.
+/// </summary>
+internal abstract class FixupSink : IResultSink
+{
+    private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
+
+    private readonly List<(string Prefix, string Uri)> _bindings = [];
+    private readonly Stack<int> _marks = new();
+    private bool _pending;
+    private QName _pendingName;
+    private readonly List<(string Prefix, string Uri)> _pendingNs = [];
+    private readonly List<(QName Name, string Value)> _pendingAttrs = [];
+    private int _depth;
+    private bool _lastWasAtomic;
+    private int _generated;
+
+    /// <summary>Number of currently open elements.</summary>
+    protected int Depth => _depth;
+
+    protected abstract void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes);
+    protected abstract void EmitEndElement();
+    protected abstract void EmitText(string value);
+    protected abstract void EmitComment(string value);
+    protected abstract void EmitProcessingInstruction(string target, string data);
+
+    public void StartElement(QName name)
+    {
+        FlushPending();
+        _lastWasAtomic = false;
+        _pending = true;
+        _pendingName = name;
+        _pendingNs.Clear();
+        _pendingAttrs.Clear();
+        _depth++;
+    }
+
+    public void Attribute(QName name, string value)
+    {
+        if (!_pending) throw NotAllowed("an attribute");
+        for (int i = 0; i < _pendingAttrs.Count; i++)
+        {
+            if (_pendingAttrs[i].Name == name) { _pendingAttrs[i] = (name, value); return; }
+        }
+        _pendingAttrs.Add((name, value));
+    }
+
+    public void Namespace(string prefix, string uri)
+    {
+        if (!_pending) throw NotAllowed("a namespace node");
+        for (int i = 0; i < _pendingNs.Count; i++)
+        {
+            if (_pendingNs[i].Prefix != prefix) continue;
+            if (_pendingNs[i].Uri != uri)
+                throw new XsltDynamicException("XTDE0430", $"Conflicting namespace nodes for prefix '{prefix}'");
+            return;
+        }
+        _pendingNs.Add((prefix, uri));
+    }
+
+    public void EndElement()
+    {
+        FlushPending();
+        if (_depth == 0) throw new InvalidOperationException("EndElement without an open element");
+        _depth--;
+        int mark = _marks.Pop();
+        _bindings.RemoveRange(mark, _bindings.Count - mark);
+        _lastWasAtomic = false;
+        EmitEndElement();
+    }
+
+    public void Text(string value)
+    {
+        if (value.Length == 0) return;
+        FlushPending();
+        _lastWasAtomic = false;
+        EmitText(value);
+    }
+
+    public void Comment(string value)
+    {
+        FlushPending();
+        _lastWasAtomic = false;
+        EmitComment(value);
+    }
+
+    public void ProcessingInstruction(string target, string data)
+    {
+        FlushPending();
+        _lastWasAtomic = false;
+        EmitProcessingInstruction(target, data);
+    }
+
+    public void Item(IItem item)
+    {
+        if (item is INode node)
+        {
+            switch (node.Kind)
+            {
+                case NodeKind.Attribute: Attribute(node.Name, node.StringValue); break;
+                case NodeKind.Namespace: Namespace(node.Name.Local, node.StringValue); break;
+                default: NodeCopier.Copy(this, node, true); break;
+            }
+            _lastWasAtomic = false;
+            return;
+        }
+        FlushPending();
+        if (_lastWasAtomic) EmitText(" ");
+        string s = item.StringValue;
+        if (s.Length > 0) EmitText(s);
+        _lastWasAtomic = true;
+    }
+
+    private XsltDynamicException NotAllowed(string what) =>
+        _depth == 0
+            ? new XsltDynamicException("XTDE0420", $"Cannot add {what} to a document node")
+            : new XsltDynamicException("XTDE0410", $"Cannot add {what} after children have been added to the element");
+
+    private string? InScope(string prefix, List<(string Prefix, string Uri)> decls)
+    {
+        for (int i = decls.Count - 1; i >= 0; i--) if (decls[i].Prefix == prefix) return decls[i].Uri;
+        for (int i = _bindings.Count - 1; i >= 0; i--) if (_bindings[i].Prefix == prefix) return _bindings[i].Uri;
+        return prefix == "xml" ? XmlNs : null;
+    }
+
+    private static void SetDecl(List<(string Prefix, string Uri)> decls, string prefix, string uri)
+    {
+        for (int i = 0; i < decls.Count; i++)
+        {
+            if (decls[i].Prefix == prefix) { decls[i] = (prefix, uri); return; }
+        }
+        decls.Add((prefix, uri));
+    }
+
+    private string PrefixFor(string ns, string preferred, List<(string Prefix, string Uri)> decls)
+    {
+        if (ns == XmlNs) return "xml";
+        if (preferred.Length > 0 && InScope(preferred, decls) == ns) return preferred;
+        for (int i = decls.Count - 1; i >= 0; i--)
+            if (decls[i].Prefix.Length > 0 && decls[i].Uri == ns && InScope(decls[i].Prefix, decls) == ns) return decls[i].Prefix;
+        for (int i = _bindings.Count - 1; i >= 0; i--)
+            if (_bindings[i].Prefix.Length > 0 && _bindings[i].Uri == ns && InScope(_bindings[i].Prefix, decls) == ns) return _bindings[i].Prefix;
+        string p = preferred;
+        if (p.Length == 0 || InScope(p, decls) != null)
+        {
+            do { p = "ns" + (++_generated); } while (InScope(p, decls) != null);
+        }
+        SetDecl(decls, p, ns);
+        return p;
+    }
+
+    private void FlushPending()
+    {
+        if (!_pending) return;
+        _pending = false;
+        var decls = _pendingNs;
+        var name = _pendingName;
+
+        // Element name.
+        if (name.Namespace.Length == 0)
+        {
+            if (name.Prefix.Length != 0) name = new QName("", name.Local);
+            string? def = InScope("", decls);
+            if (!string.IsNullOrEmpty(def)) SetDecl(decls, "", "");
+        }
+        else if (name.Prefix != "xml" && InScope(name.Prefix, decls) != name.Namespace)
+        {
+            SetDecl(decls, name.Prefix, name.Namespace);
+        }
+
+        // Attribute names.
+        for (int i = 0; i < _pendingAttrs.Count; i++)
+        {
+            var (an, av) = _pendingAttrs[i];
+            if (an.Namespace.Length == 0)
+            {
+                if (an.Prefix.Length != 0) _pendingAttrs[i] = (new QName("", an.Local), av);
+                continue;
+            }
+            string p = PrefixFor(an.Namespace, an.Prefix, decls);
+            if (p != an.Prefix) _pendingAttrs[i] = (new QName(an.Namespace, an.Local, p), av);
+        }
+
+        // Drop declarations that are already in scope from the parent.
+        decls.RemoveAll(d =>
+        {
+            string inherited = "";
+            for (int i = _bindings.Count - 1; i >= 0; i--)
+                if (_bindings[i].Prefix == d.Prefix) { inherited = _bindings[i].Uri; break; }
+            return inherited == d.Uri;
+        });
+
+        _marks.Push(_bindings.Count);
+        _bindings.AddRange(decls);
+        EmitStartElement(name, decls, _pendingAttrs);
+    }
+}
