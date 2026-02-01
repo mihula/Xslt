@@ -25,14 +25,15 @@ internal static class XPath10Compat
     }
 
     /// <summary>
-    /// Operand of arithmetic or unary +/-: the empty sequence becomes NaN, only the first item of a longer sequence is used,
-    /// and strings, booleans and untyped values go through fn:number. Numeric and other (date, duration, ...) values are kept.
+    /// Operand of arithmetic or unary +/- (XPath 2.0 3.4): the empty sequence becomes NaN, only the first item of a longer sequence is
+    /// used, and booleans, strings, untyped values and every numeric value (xs:decimal including xs:integer, xs:float) go through
+    /// fn:number, i.e. become xs:double. xs:double itself and other types (dates, durations, ...) are kept.
     /// </summary>
     internal static IAtomicValue ArithmeticOperand(ISequence s)
     {
         if (s.Count == 0) return NaN;
         var a = Atomics.AtomizeItem(s[0]);
-        return a is XsString or XsBoolean or XsUntypedAtomic ? Number(a) : a;
+        return a is XsString or XsBoolean or XsUntypedAtomic || (a is not XsDouble && AtomicTypes.IsNumeric(a)) ? Number(a) : a;
     }
 
     // ------------------------------------------------------------------ function arguments
@@ -47,15 +48,16 @@ internal static class XPath10Compat
     {
         ["string"] = "A", ["number"] = "A", ["data"] = "-",
         ["string-length"] = "S", ["normalize-space"] = "S", ["upper-case"] = "S", ["lower-case"] = "S",
-        ["substring"] = "sDD", ["substring-before"] = "SS", ["substring-after"] = "SS",
-        ["contains"] = "SS", ["starts-with"] = "SS", ["ends-with"] = "SS",
-        ["translate"] = "Sss", ["compare"] = "SS", ["codepoint-equal"] = "SS",
-        ["string-to-codepoints"] = "S", ["matches"] = "Ss", ["replace"] = "Sss", ["tokenize"] = "Ss",
-        ["string-join"] = "-s", ["normalize-unicode"] = "S",
+        ["substring"] = "sDD", ["substring-before"] = "SSs", ["substring-after"] = "SSs",
+        ["contains"] = "SSs", ["starts-with"] = "SSs", ["ends-with"] = "SSs",
+        ["translate"] = "Sss", ["compare"] = "SSs", ["codepoint-equal"] = "SS",
+        ["string-to-codepoints"] = "S", ["matches"] = "Sss", ["replace"] = "Ssss", ["tokenize"] = "Sss",
+        ["string-join"] = "-s", ["normalize-unicode"] = "Ss",
         ["encode-for-uri"] = "S", ["iri-to-uri"] = "S", ["escape-html-uri"] = "S",
         ["doc"] = "S", ["doc-available"] = "S", ["resolve-uri"] = "SS",
-        ["round"] = "N", ["floor"] = "N", ["ceiling"] = "N", ["abs"] = "N", ["round-half-to-even"] = "N",
-        ["subsequence"] = "-DN",
+        ["round"] = "N", ["floor"] = "N", ["ceiling"] = "N", ["abs"] = "N", ["round-half-to-even"] = "NA",
+        ["subsequence"] = "-DD", ["insert-before"] = "-A", ["remove"] = "-A",
+        ["distinct-values"] = "-s",
         ["name"] = "A", ["local-name"] = "A", ["namespace-uri"] = "A", ["node-name"] = "A", ["root"] = "A",
         ["base-uri"] = "A", ["document-uri"] = "A", ["nilled"] = "A", ["lang"] = "SA", ["id"] = "-A", ["idref"] = "-A",
         ["index-of"] = "-A",
@@ -121,9 +123,10 @@ internal static class XPath10Compat
     private static bool IsRelational(BinaryOp valueOp) => valueOp is BinaryOp.ValLt or BinaryOp.ValLe or BinaryOp.ValGt or BinaryOp.ValGe;
 
     /// <summary>
-    /// General comparison under XPath 1.0 rules: a single boolean operand converts the other operand to its effective boolean value;
-    /// otherwise each pair is compared as numbers when either side is numeric (and always for the relational operators between
-    /// strings, booleans and numbers), as booleans when either side is boolean, and as strings otherwise.
+    /// General comparison with XPath 1.0 compatibility mode true (XPath 2.0 3.5.2): a single atomic xs:boolean operand converts the
+    /// other operand to its effective boolean value; otherwise the operands are atomized and every pair is compared with
+    /// fn:number applied to both items for the relational operators, or when either item is numeric, and with the ordinary
+    /// XPath 2.0 general comparison rules in all other cases (so xs:string against xs:boolean is still XPTY0004).
     /// </summary>
     internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b)
     {
@@ -145,21 +148,11 @@ internal static class XPath10Compat
 
     private static bool Pair(BinaryOp vop, IAtomicValue x, IAtomicValue y)
     {
-        bool nx = AtomicTypes.IsNumeric(x), ny = AtomicTypes.IsNumeric(y);
-        if (nx || ny) return Atomics.ValueCompare(vop, Number(x), Number(y));
-        bool bx = x is XsBoolean, by = y is XsBoolean;
-        bool sx = x is XsString or XsUntypedAtomic, sy = y is XsString or XsUntypedAtomic;
-        if (bx || by)
-        {
-            if ((bx || sx) && (by || sy))
-                return Atomics.ValueCompare(vop, XsBoolean.Of(AtomicEbv(x)), XsBoolean.Of(AtomicEbv(y)));
-        }
-        else if (IsRelational(vop) && sx && sy)
-        {
+        // Rule 3: the relational operators convert every item with fn:number, whatever its type.
+        // Magnitude rule 1: a numeric operand makes both sides xs:double (fn:number).
+        if (IsRelational(vop) || AtomicTypes.IsNumeric(x) || AtomicTypes.IsNumeric(y))
             return Atomics.ValueCompare(vop, Number(x), Number(y));
-        }
+        // Everything else (strings, booleans inside longer sequences, QNames, dates, ...) follows the XPath 2.0 general comparison rules.
         return Atomics.GeneralPair(vop, x, y);
     }
-
-    private static bool AtomicEbv(IAtomicValue a) => a is XsBoolean b ? b.Value : a.StringValue.Length > 0;
 }
