@@ -1,13 +1,13 @@
 # QT3 conformance status
 
-Generated 2026-11-10 by `tools/qt3-status.py` from `qt3-results/results.csv` (`tools/Qt3Runner`). Regenerate after every conformance change (commands at the top of the script). Do not edit by hand.
+Generated 2026-11-10 by `tools/qt3-status.py` from `qt3-results/results.csv` (`tools/Qt3Runner`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). Do not edit by hand.
 
-Every QT3 test falls into exactly one class:
+Every test falls into exactly one class:
 
 | Class | Meaning |
 | --- | --- |
 | **passing** | the engine ran it and the verdict matched |
-| **failing** | the engine ran it and the verdict did not match: a real defect |
+| **failing** | the engine ran it and the verdict did not match: a real defect (or a feature that is not implemented yet) |
 | **not runnable** | in scope for XPath 2.0 but skipped: unsupported feature, environment or assertion kind the runner cannot handle, missing Unicode/collation data |
 | **out of scope** | targets another language or version (XQuery, XPath 3.x, XSD 1.1, higher-order functions, ...) |
 
