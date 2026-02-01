@@ -2,7 +2,7 @@
 
 Status legend: **Done** (in the repository, covered by tests), **In progress**, **Planned** (not started), **Open** (known gap inside a finished phase). Phase boundaries are intentions, not commitments, and will change as the work teaches us things.
 
-Long-term goal: a universal XSLT library: complete XSLT 2.0 first (stylesheet parsing, static analysis, transformation, serialization), measured by the W3C XSLT test suite and QT3; then XSLT 3.0.
+Long-term goal: a universal, fully managed C# (.NET 10) XSLT library with no native or Java dependency. Order of work: complete XSLT 2.0 first (stylesheet parsing, static analysis, transformation, serialization), measured by the W3C XSLT test suite and QT3; then XSLT 3.0 (with XPath 3.1); and only when the whole scope is green, a measurement-driven performance phase (Phase 7) that aims to make this the best available XSLT processor: lowest memory, highest throughput, robust under extreme inputs.
 
 Where we stand (2026-11-10): XPath 2.0 / F&O is conformant against QT3 (15 212 of 15 369 in-scope tests pass, none fail, 157 are not runnable for optional features; see [qt3-status.md](qt3-status.md)). XSLT work is starting: the plan, test-suite runner and compiler skeleton are the current work (Phase 3).
 
@@ -38,7 +38,7 @@ Detailed work packages, API contract, ownership rules and exit criteria are in [
 | 3.2 Wire runner to engine | Bind `EngineBinding.cs`, first baseline, first pass-rate numbers in `xslt-support.md` | Planned (serial checkpoint) |
 | 3.3 Feature packages (B1 to B6, B8) | Template rules and modes; variables, typing, `xsl:function`; sorting, grouping, keys; `xsl:number` and formatting; text and IO functions (`analyze-string`, `document()`, `generate-id()`, ...); output and serialization; static errors (`XTSE*`). B7 (XPath 1.0 compatibility mode) is Done | Planned |
 | 3.4 Conformance drive | Merge everything, bucket failures by cause, one agent per cluster, including the two heavy Unicode/regex sets (2 447 tests) | Planned |
-| 3.5 Hardening for 2.0 | Security-conscious defaults (entity/DTD, resolvers, `unparsed-text`/`result-document` path policy), arbitrary-precision numerics, performance benchmarks and allocation tests, public API review, NuGet packaging, license decision, `xslt-support.md` | Planned |
+| 3.5 Hardening for 2.0 | Security-conscious defaults (entity/DTD, resolvers, `unparsed-text`/`result-document` path policy), arbitrary-precision numerics (correctness first, fast path in Phase 7), public API review, NuGet packaging, license decision, `xslt-support.md` | Planned |
 
 Out of scope for XSLT 2.0 (kept skipped by the runner, with reasons): the 630 "bucket B" tests that need schema awareness, higher-order functions, XML 1.1 or streaming. Schema-aware processing stays out unless a later decision changes that.
 
@@ -64,11 +64,46 @@ Gate: bucket C of the XSLT suite minus `strm/*` (about 4 000 tests). Own plan do
 
 Gate: `strm/*` (2 542 tests) and the streaming-capable subset of the rest. Static streamability analysis (posture and sweep), execution through `StreamingCursor` (see [streaming.md](streaming.md)), bounded `Materialize()` as the fallback, the span-based UTF-8 token source. The largest single design item; decided with the data from Phase 5.
 
+## Phase 7: benchmarking, stress testing and optimization (Planned)
+
+Starts when the functional scope is done (XSLT 2.0 and 3.0 conformance green, streaming decided). Source notes for this phase: [!instrukce-optimalizace-benchmark.md](!instrukce-optimalizace-benchmark.md) (Czech; this section is the English working version). The phase has two parts: measure first, then optimize in independent streams, each stream justified by a measured baseline and protected by the conformance gates (QT3 and XSLT baselines must not regress).
+
+### 7.1 Measurement baseline
+
+- **Benchmark project** (BenchmarkDotNet with `[MemoryDiagnoser]`, new `tools/` or `benchmarks/` project): realistic stylesheets and inputs (invoice-like documents, large flat and deeply nested documents, grouping-heavy and key-heavy transforms, regex and string-heavy transforms, serialization-heavy output). Record time, allocated bytes and GC collections (Gen 0/1/2) per scenario, with the baseline numbers committed in a results document and every later change compared against it. A baseline-versus-candidate pattern (current implementation versus optimized variant) is used for each stream.
+- **Stress tests** (separate from unit tests, run on demand, not in the default suite):
+  - *Deep recursion*: elements nested more than 1 000 levels, recursive `xsl:apply-templates` and `xsl:call-template`, long `descendant`/`ancestor` axis walks; no stack overflow, no per-level context allocation blow-up.
+  - *Massive grouping and keys*: 500 000+ item flat documents with `xsl:for-each-group` on a dynamic key, `xsl:key` lookups, `distinct-values`, sorting; verify near-linear scaling rather than O(N^2).
+  - *Allocation and GC pressure*: batch processing of 10 000 medium-sized documents in sequence; Gen 0/1/2 counts, peak working set, no growth over time (leak check).
+  - *Wide and large inputs*: very wide elements (many attributes and children), long text nodes, large string concatenations, large sequences, big serialized outputs.
+  - *Concurrency*: one compiled executable shared across threads, throughput scaling and no shared mutable state.
+- **Edge-case catalogue**: pathological regexes, huge `xsl:number` ranges, deep `xsl:include`/`xsl:import` chains, very large `xsl:sort` inputs; each with an explicit expected limit or error code (XPDY0130-style limits are part of the contract, not accidents).
+- **Reporting**: a generated or hand-maintained `docs/performance.md` with scenario, input size, time, allocations, peak memory, machine description and commit; regenerated for every optimization stream.
+
+### 7.2 Optimization streams (independent, each measured against the baseline)
+
+Candidate streams, ordered by expected payoff; the baseline decides the real order and which ones are worth doing.
+
+1. **Name interning (QName table)**: map element, attribute and namespace names to integer ids so name tests, key lookups and template matching compare integers; pattern-match indexing by node name for template rules.
+2. **Span-based tokenizing and parsing**: `ReadOnlySpan<char>`/`ReadOnlyMemory<char>` in the XPath lexer and in XML input paths, no substrings; the UTF-8 span token source that is only an interface today.
+3. **Allocation reduction in the evaluator**: pooling of temporary buffers (`ArrayPool<T>`), struct enumerators and lazy sequences instead of materialized `List<T>`, avoiding `DynamicContext` cloning per evaluation (a known cost noted by the compiler-skeleton work), cached atomic values.
+4. **Compiled evaluation**: replace the tree-walking evaluator for hot paths with delegate/compiled forms of the AST (expression compilation, constant folding, static type-driven fast paths); evaluate cost against maintainability before committing.
+5. **Memory model of the node tree**: the struct-of-arrays tree is already compact; look at namespace storage (copying is O(depth) per element today), string storage and sharing, optional lazy materialization for large inputs.
+6. **Streaming and bounded memory**: use the Phase 6 streaming machinery to cap memory for large inputs on streamable stylesheets; bounded `Materialize()` as the fallback; measure peak memory instead of time here.
+7. **Grouping, sorting and key structures**: hash-based grouping and key indexes, stable sort with minimal comparisons and cached sort keys, avoiding repeated atomization.
+8. **Regex and string functions**: caching translated regexes, avoiding repeated translation per call, full-case-mapping fast paths.
+9. **Serialization**: buffered, allocation-free writers, avoiding intermediate strings.
+10. **Numerics**: arbitrary-precision `xs:integer`/`xs:decimal` (the correctness item from Phase 2) implemented with a small-value fast path so common cases do not pay for it.
+
+Each stream: write the benchmark and stress scenario first, record the baseline, implement, show the delta, keep conformance green, document the change and the trade-offs. A stream is dropped if the measured gain does not justify the complexity.
+
+Phase 7 exit: published baseline and final numbers, no known O(N^2) hot path, documented memory and throughput characteristics, and a clear statement of the limits the library enforces.
+
 ## Cross-cutting, ongoing
 
 - **Conformance reporting.** After every merge that changes behaviour: run the runner, check the baseline, regenerate the status report. QT3: `dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results` then `python -I tools/qt3-status.py`. The XSLT runner gets the same treatment once it has passes (a `docs/xslt-status.md` generated the same way: planned in step 3.2).
 - **Baselines.** One agent, the orchestrator, regenerates and commits `baseline.json` files after merges; work packages do not commit them (avoids conflicts).
-- **Performance.** Number allocation, the tree-walking evaluator (a compiled/delegate form of the AST), path evaluation and document-order sorting, regex translation, the UTF-8 span tokenizer; BenchmarkDotNet benchmarks and regression tracking, allocation tests kept.
+- **Performance discipline until Phase 7.** Do not optimize speculatively; keep the existing allocation and memory tests green, keep recursion depth safe (the processor already runs `Transform()` on a large-stack thread), and note performance observations in the work-package reports so Phase 7 starts with a list. Cheap guards may be added earlier (for example a deep-recursion test) but the benchmark baseline and optimization streams belong to Phase 7.
 - **Packaging.** NuGet package, public API review (exception types, `InternalsVisibleTo` surface), license decision (none chosen yet).
 
 ## Changes to the previous roadmap
@@ -78,3 +113,4 @@ Gate: `strm/*` (2 542 tests) and the streaming-capable subset of the rest. Stati
 - Old Phase 4 (grouping, keys, regex, `xsl:function`, `xsl:number`, decimal formats) moved into Phase 3, because they are XSLT 2.0 features required by the bucket A exit criterion; only streaming stayed separate (now Phase 6).
 - Old Phase 5 (conformance drive and performance) became step 3.4 / 3.5 and the cross-cutting list; conformance is no longer a final phase but runs continuously.
 - New: Phase 4 (XPath 3.1), Phase 5 (XSLT 3.0 non-streaming), Phase 6 (streaming), reflecting the stated goal of XSLT 3.0 after XSLT 2.0.
+- New: Phase 7 (benchmarking, stress testing, optimization) as the last phase, from the notes in `!instrukce-optimalizace-benchmark.md`; the performance item of the old roadmap moved there.
