@@ -63,9 +63,11 @@ internal sealed class Scope
         bool hasNsDecl = false;
         foreach (var a in el.Attributes()) if (a.IsNamespaceDeclaration) { hasNsDecl = true; break; }
         var xpdAttr = el.Attribute(xpd);
+        // extension-element-prefixes excludes the namespaces from the result exactly like exclude-result-prefixes.
         var erpAttr = el.Attribute(erp);
+        var eepAttr = el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
-        if (!hasNsDecl && xpdAttr == null && erpAttr == null && baseAttr == null) return this;
+        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
         if (hasNsDecl)
@@ -78,15 +80,16 @@ internal sealed class Scope
             }
         }
         var excluded = Ns.ExcludedUris;
-        if (erpAttr != null)
+        foreach (var list in new[] { erpAttr, eepAttr })
         {
-            excluded = new HashSet<string>(excluded);
-            foreach (var tok in erpAttr.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            if (list == null) continue;
+            if (ReferenceEquals(excluded, Ns.ExcludedUris)) excluded = new HashSet<string>(excluded);
+            foreach (var tok in list.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (tok == "#all") foreach (var u in ns.Values) excluded.Add(u);
+                if (tok == "#all") foreach (var all in ns.Values) excluded.Add(all);
                 else if (tok == "#default") { if (ns.TryGetValue("", out var d)) excluded.Add(d); }
-                else if (ns.TryGetValue(tok, out var u)) excluded.Add(u);
-                else throw new XsltStaticException("XTSE0808", $"exclude-result-prefixes names the undeclared prefix '{tok}'");
+                else if (ns.TryGetValue(tok, out var uri)) excluded.Add(uri);
+                else throw new XsltStaticException("XTSE0808", $"{list.Name.LocalName} names the undeclared prefix '{tok}'");
             }
         }
         string baseUri = Ns.BaseUri;

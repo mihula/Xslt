@@ -26,6 +26,7 @@ internal static class InstructionRegistry
         // ---- instructions (append only) ----
         Instruction("apply-templates", ApplyTemplatesInstruction.Compile);
         Instruction("attribute", AttributeInstruction.Compile);
+        Instruction("call-template", CallTemplateInstruction.Compile);
         Instruction("choose", ChooseInstruction.Compile);
         Instruction("comment", CommentInstruction.Compile);
         Instruction("copy", CopyInstruction.Compile);
@@ -50,14 +51,15 @@ internal static class InstructionRegistry
         Declaration("variable", GlobalVariable.CompileDeclaration);
     }
 
-    private static void Instruction(string name, InstructionFactory factory) => Instructions.Add(name, factory);
+    // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.
+    private static void Instruction(string name, InstructionFactory factory) => Instructions[name] = factory;
 
-    private static void Declaration(string name, DeclarationHandler handler) => Declarations.Add(name, handler);
+    private static void Declaration(string name, DeclarationHandler handler) => Declarations[name] = handler;
 
     // XSLT 2.0 elements that exist but are not implemented yet: reported as such instead of as unknown elements.
     private static readonly HashSet<string> KnownInstructions =
     [
-        "analyze-string", "apply-imports", "call-template", "character-map", "document", "fallback", "for-each-group", "key", "matching-substring",
+        "analyze-string", "apply-imports", "character-map", "document", "fallback", "for-each-group", "key", "matching-substring",
         "namespace", "next-match", "non-matching-substring", "number", "perform-sort", "result-document", "sort", "with-param",
     ];
 

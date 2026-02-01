@@ -86,8 +86,22 @@ internal sealed class CommentInstruction(XPathExpression? select, SequenceConstr
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        string value = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), " ") : body!.EvaluateString(ctx, "");
-        output.Comment(value);
+        string value = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), " ") : body!.EvaluateString(ctx, " ");
+        output.Comment(FixHyphens(value));
+    }
+
+    /// <summary>A comment must not contain "--" or end with "-": a space is inserted (the recoverable behaviour of XSLT 2.0 section 11.4).</summary>
+    internal static string FixHyphens(string s)
+    {
+        if (!s.Contains("--") && !s.EndsWith('-')) return s;
+        var sb = new System.Text.StringBuilder(s.Length + 4);
+        foreach (char c in s)
+        {
+            if (c == '-' && sb.Length > 0 && sb[^1] == '-') sb.Append(' ');
+            sb.Append(c);
+        }
+        if (sb.Length > 0 && sb[^1] == '-') sb.Append(' ');
+        return sb.ToString();
     }
 }
 
@@ -107,7 +121,7 @@ internal sealed class ProcessingInstructionInstruction(Avt name, XPathExpression
         string target = name.Evaluate(ctx).Trim();
         if (!XsltNs.IsNCName(target) || target.Equals("xml", StringComparison.OrdinalIgnoreCase))
             throw new XsltDynamicException("XTDE0890", $"'{target}' is not a valid processing instruction name");
-        string data = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), " ") : body!.EvaluateString(ctx, "");
+        string data = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), " ") : body!.EvaluateString(ctx, " ");
         output.ProcessingInstruction(target, data.TrimStart().Replace("?>", "? >"));
     }
 }

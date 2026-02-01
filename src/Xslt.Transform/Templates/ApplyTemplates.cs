@@ -109,7 +109,7 @@ internal sealed class ApplyTemplatesInstruction : Instruction
         if (_select != null) items = _select.Evaluate(ctx.Dc);
         else
         {
-            var item = ctx.Dc.ContextItem ?? throw new XsltDynamicException("XTDE0640", "xsl:apply-templates without select requires a context item");
+            var item = ctx.Dc.ContextItem ?? throw new XsltDynamicException("XPDY0002", "xsl:apply-templates without select requires a context item");
             if (item is not INode node) throw new XsltDynamicException("XTTE0510", "xsl:apply-templates without select requires the context item to be a node");
             var b = new Seq.Builder();
             foreach (var c in node.Children) b.Add(c);

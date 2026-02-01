@@ -1,6 +1,6 @@
 using Xslt.XPath.Xdm;
 
-namespace Xslt.Transform.Tests;
+namespace Xslt.Transform.Tests.Instructions;
 
 public class InstructionTests
 {

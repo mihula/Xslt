@@ -75,8 +75,5 @@ internal sealed class ExecContext
     /// <summary>A context with its own variable scope (a copy of the focus); bindings added to it do not leak back.</summary>
     public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule);
 
-    public IItem RequireContextItem(string what) =>
-        Dc.ContextItem ?? throw new XsltDynamicException("XTDE0640", $"The context item is absent in {what}");
-
     public void Bind(QName name, ISequence value) => Dc.SetVariable(name, value);
 }

@@ -41,6 +41,14 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         if (cc.ModeRules.TryGetValue(Templates.ModeNames.Default, out var def)) modes[Templates.ModeNames.Default] = Sort(def.Concat(cc.AllModeRules));
 
         var named = cc.NamedTemplates.ToDictionary(kv => kv.Key, kv => kv.Value.Rule);
+        foreach (var site in cc.CallSites)
+        {
+            if (!named.TryGetValue(site.Name, out var target))
+                throw new XsltStaticException("XTSE0650", $"No template named '{site.Name}' exists");
+            foreach (var p in site.ParameterNames)
+                if (!target.Params.Any(d => d.Name == p))
+                    throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
+        }
 
         // Global variables: for one name the declaration with the highest import precedence wins; a tie is XTSE0630.
         var globals = new List<GlobalVariable>();

@@ -52,8 +52,19 @@ Directory ownership follows the plan: `Patterns/`, `Templates/` (B1), `Variables
 
 ## What is stubbed or missing (WP-A0)
 
-- Not implemented, and rejected with `XTSE0010 ... not implemented yet`: `xsl:call-template`, `apply-imports`, `next-match`, `xsl:sort`, `for-each-group`, `xsl:number`, `analyze-string`, `xsl:key`, `xsl:function`, `xsl:document`, `xsl:namespace`, `perform-sort`, `result-document`, `character-map`, `decimal-format`, `namespace-alias`, tunnel parameters.
+- `xsl:call-template` is implemented here (with `xsl:with-param`, XTSE0650/0670/0680 checks) although the plan lists it under WP-B1; B1 should not redo it.
+- Not implemented, and rejected with `XTSE0010 ... not implemented yet`: `apply-imports`, `next-match`, `xsl:sort`, `for-each-group`, `xsl:number`, `analyze-string`, `xsl:key`, `xsl:function`, `xsl:document`, `xsl:namespace`, `perform-sort`, `result-document`, `character-map`, `decimal-format`, `namespace-alias`, tunnel parameters.
 - `as` on variables and parameters is accepted but not enforced (no sequence-type conversion); `xsl:text`/`xsl:value-of` accept `disable-output-escaping` without applying it.
 - The serializer is minimal: XML and text methods, no indentation, CDATA sections, DOCTYPE, character maps or HTML rules; `xsl:output` is parsed (unnamed definition only) and its parameters are carried in `SerializationParameters`.
 - Static checks beyond a few codes (attribute validation on XSLT elements, forwards-compatible mode, `use-when`, duplicate-declaration rules, namespace aliases) belong to WP-B8.
 - XPath compatibility mode for `version="1.0"` stylesheets belongs to WP-B7.
+- `doc()` without a `DocumentResolver` loads files through the XPath default and therefore bypasses strip-space; trees copied for strip-space lose DTD ID/IDREF information.
+- No XSLT 3.0 default initial template (`xsl:initial-template`) yet: without a context item and without `InitialTemplate` the run fails with XTDE0040.
+
+## Limits of the XPath seams (requests for `Xslt.XPath`, WP-B7 or the orchestrator)
+
+None of these blocks WP-A0, but each is a workaround:
+
+- `DynamicContext` cannot drop a variable binding and has no slot for host state: hence one `DynamicContext` fork per sequence constructor that declares variables, and the reserved `current` variable that carries the current item.
+- `XPathExpression.Evaluate` clones the `DynamicContext` on every call when the context has no explicit static context (the normal case here).
+- `XdmNode` has no public accessor for the namespaces declared on an element (only in-scope ones), so `NodeCopier` computes a diff against the parent scope: O(depth) per copied element.

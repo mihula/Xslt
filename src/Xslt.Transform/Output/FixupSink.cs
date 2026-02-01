@@ -77,9 +77,10 @@ internal abstract class FixupSink : IResultSink
 
     public void Text(string value)
     {
+        // A zero-length text node separates the atomic values around it (the space rule applies before such nodes are dropped).
+        _lastWasAtomic = false;
         if (value.Length == 0) return;
         FlushPending();
-        _lastWasAtomic = false;
         EmitText(value);
     }
 

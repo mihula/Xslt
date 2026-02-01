@@ -1,4 +1,4 @@
-namespace Xslt.Transform.Tests;
+namespace Xslt.Transform.Tests.Instructions;
 
 public class ConstructionTests
 {
@@ -137,6 +137,42 @@ public class ConstructionTests
     [InlineData("a b")]
     public void ProcessingInstruction_InvalidName_IsXTDE0890(string name) =>
         Assert.Equal("XTDE0890", T.CodeOfBody($"<xsl:processing-instruction name=\"{name}\"/>"));
+
+    [Theory]
+    [InlineData("a--b", "a- -b")]
+    [InlineData("a---b", "a- - -b")]
+    [InlineData("a-", "a- ")]
+    [InlineData("--", "- - ")]
+    [InlineData("a-b", "a-b")]
+    public void Comment_HyphensAreSeparatedByASpace(string content, string expected) =>
+        Assert.Equal($"<!--{expected}-->", T.Do($"<xsl:comment>{content}</xsl:comment>"));
+
+    [Fact]
+    public void Comment_ContentItemsAreSeparatedByASpace() =>
+        Assert.Equal("<!--1 2 x-->", T.Do("<xsl:comment><xsl:sequence select=\"1, 2\"/><xsl:sequence select=\"'x'\"/></xsl:comment>"));
+
+    [Fact]
+    public void ProcessingInstruction_ContentItemsAreSeparatedByASpace() =>
+        Assert.Equal("<?t 1 2?>", T.Do("<xsl:processing-instruction name=\"t\"><xsl:sequence select=\"1, 2\"/></xsl:processing-instruction>"));
+
+    [Fact]
+    public void ZeroLengthTextNodeSeparatesAtomicValues() =>
+        Assert.Equal("1 2|12", T.Do("<xsl:sequence select=\"1, 2\"/>|<xsl:sequence select=\"1\"/><xsl:value-of select=\"''\"/><xsl:sequence select=\"2\"/>"));
+
+    [Fact]
+    public void ExtensionElementPrefixes_AreNotCopiedToTheResult()
+    {
+        string xsl = T.Sheet("<xsl:template match=\"/\"><a/></xsl:template>", "xmlns:ext=\"urn:ext\" extension-element-prefixes=\"ext\"");
+        Assert.Equal("<a/>", T.Out(xsl));
+    }
+
+    [Fact]
+    public void ApplyTemplatesWithoutSelect_AndNoContextItem_IsXPDY0002()
+    {
+        var t = T.Compile(T.Sheet("<xsl:template name=\"t\"><xsl:apply-templates/></xsl:template>")).CreateTransformation();
+        t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "t");
+        Assert.Equal("XPDY0002", Assert.Throws<XsltDynamicException>(() => t.Transform()).ErrorCode);
+    }
 
     // ---------------------------------------------------------------- copy / copy-of
 

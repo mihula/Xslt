@@ -36,6 +36,8 @@ internal sealed class CompileContext
     public SerializationParameters Output { get; set; } = SerializationParameters.Default;
     /// <summary>Every attribute set referenced by use-attribute-sets, checked against the declarations when the model is built (XTSE0710).</summary>
     public List<QName> AttributeSetUses { get; } = [];
+    /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
+    public List<CallSite> CallSites { get; } = [];
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 

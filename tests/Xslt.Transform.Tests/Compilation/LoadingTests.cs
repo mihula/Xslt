@@ -2,7 +2,7 @@ using System.Text;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
-namespace Xslt.Transform.Tests;
+namespace Xslt.Transform.Tests.Compilation;
 
 public class LoadingTests
 {
