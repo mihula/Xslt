@@ -1,0 +1,31 @@
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform;
+
+/// <summary>
+/// Static (compile-time) stylesheet error carrying the W3C code (XTSE0010, ...). XPath static errors found in
+/// stylesheet expressions (XPST0003, XPST0008, ...) are reported through this type with their own XPath code.
+/// </summary>
+public sealed class XsltStaticException : XPathErrorException
+{
+    public XsltStaticException(string errorCode, string message) : base(errorCode, $"{errorCode}: {message}") { }
+
+    private XsltStaticException(string errorCode, string fullMessage, bool _) : base(errorCode, fullMessage) { }
+
+    /// <summary>Re-wraps an XPath error (the message already starts with the code).</summary>
+    internal static XsltStaticException FromXPath(XPathErrorException e) => new(e.ErrorCode, e.Message, true);
+}
+
+/// <summary>
+/// Dynamic error raised while running a transformation, carrying the W3C code (XTDE0040, ...). Dynamic XPath errors
+/// (FORG0001, XPTY0004, ...) are reported through this type with their own code.
+/// </summary>
+public sealed class XsltDynamicException : XPathErrorException
+{
+    public XsltDynamicException(string errorCode, string message) : base(errorCode, $"{errorCode}: {message}") { }
+
+    private XsltDynamicException(string errorCode, string fullMessage, bool _) : base(errorCode, fullMessage) { }
+
+    /// <summary>Re-wraps an XPath error (the message already starts with the code).</summary>
+    internal static XsltDynamicException FromXPath(XPathErrorException e) => new(e.ErrorCode, e.Message, true);
+}

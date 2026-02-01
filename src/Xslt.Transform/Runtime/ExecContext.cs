@@ -1,0 +1,79 @@
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Templates;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Runtime;
+
+/// <summary>Holds "the current item" (what <c>current()</c> returns); bound as a reserved variable so XPath functions can reach it.</summary>
+internal sealed class CurrentHolder : ISequence
+{
+    public static readonly QName VariableName = new("urn:xslt-transform:internal", "current");
+
+    public IItem? Value;
+
+    public int Count => Value == null ? 0 : 1;
+    public IItem this[int index] => Value != null && index == 0 ? Value : throw new ArgumentOutOfRangeException(nameof(index));
+    public IEnumerator<IItem> GetEnumerator() { if (Value != null) yield return Value; }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>A value evaluated on first use (global variables); a cycle is XTDE0640.</summary>
+internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequence
+{
+    private ISequence? _value;
+    private bool _running;
+
+    private ISequence Value
+    {
+        get
+        {
+            if (_value != null) return _value;
+            if (_running) throw new XsltDynamicException("XTDE0640", $"Circular reference in the definition of global variable ${name}");
+            _running = true;
+            try { _value = compute(); }
+            finally { _running = false; }
+            return _value;
+        }
+    }
+
+    public int Count => Value.Count;
+    public IItem this[int index] => Value[index];
+    public IEnumerator<IItem> GetEnumerator() => Value.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>State of one transformation run (single-threaded).</summary>
+internal sealed class RunState
+{
+    public required StylesheetModel Model { get; init; }
+    public required XsltTransformation Transformation { get; init; }
+    public CurrentHolder Current { get; } = new();
+    /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
+    public DynamicContext GlobalContext { get; set; } = new();
+    public Func<string, INode?>? DocumentResolver { get; set; }
+
+    public void Message(string text) => Transformation.MessageHandler?.Invoke(text);
+}
+
+/// <summary>Execution context of an instruction: the XPath dynamic context (focus and variables) plus XSLT state.</summary>
+internal sealed class ExecContext
+{
+    public RunState Run { get; }
+    public DynamicContext Dc { get; }
+    /// <summary>The mode in effect for <c>#current</c>.</summary>
+    public QName Mode { get; }
+    public TemplateRule? Rule { get; }
+
+    public ExecContext(RunState run, DynamicContext dc, QName mode, TemplateRule? rule)
+    {
+        Run = run; Dc = dc; Mode = mode; Rule = rule;
+    }
+
+    public IItem? ContextItem => Dc.ContextItem;
+
+    /// <summary>A context with its own variable scope (a copy of the focus); bindings added to it do not leak back.</summary>
+    public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule);
+
+    public void Bind(QName name, ISequence value) => Dc.SetVariable(name, value);
+}

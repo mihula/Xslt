@@ -1,0 +1,58 @@
+using Xslt.Transform.Output;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.Transform.Runtime;
+
+/// <summary>An executable instruction of the compiled stylesheet. Instances are immutable after compilation and shared between runs.</summary>
+internal abstract class Instruction
+{
+    public abstract void Execute(ExecContext ctx, IResultSink output);
+}
+
+/// <summary>Implemented by instructions that introduce a variable binding for their following siblings (xsl:variable).</summary>
+internal interface IVariableBinding
+{
+    QName VariableName { get; }
+}
+
+/// <summary>A compiled sequence constructor.</summary>
+internal sealed class SequenceConstructor(Instruction[] items, bool declaresVariables)
+{
+    public static readonly SequenceConstructor Empty = new([], false);
+
+    public Instruction[] Items { get; } = items;
+    public bool IsEmpty => Items.Length == 0;
+
+    public void Execute(ExecContext ctx, IResultSink output)
+    {
+        if (Items.Length == 0) return;
+        // Variables declared in the body bind in place; fork so they do not outlive the constructor.
+        if (declaresVariables) ctx = ctx.Fork();
+        foreach (var i in Items) i.Execute(ctx, output);
+    }
+
+    /// <summary>Evaluates to a sequence of items (node identity of xsl:sequence results is preserved).</summary>
+    public ISequence Evaluate(ExecContext ctx)
+    {
+        var sink = new SequenceSink();
+        Execute(ctx, sink);
+        return sink.Result();
+    }
+
+    /// <summary>Evaluates into a temporary tree (a document node), the value of a variable without select.</summary>
+    public XdmDocument BuildTree(ExecContext ctx)
+    {
+        var sink = new TreeSink(null);
+        Execute(ctx, sink);
+        return sink.Complete();
+    }
+
+    /// <summary>Evaluates as simple content joined with <paramref name="separator"/>.</summary>
+    public string EvaluateString(ExecContext ctx, string separator)
+    {
+        var sink = new StringSink(separator);
+        Execute(ctx, sink);
+        return sink.Result();
+    }
+}

@@ -1,0 +1,95 @@
+using System.Xml.Linq;
+using Xslt.Transform.Instructions;
+using Xslt.Transform.Runtime;
+using Xslt.Transform.Serialization;
+using Xslt.Transform.Templates;
+using Xslt.Transform.Variables;
+using Xslt.Transform.Whitespace;
+
+namespace Xslt.Transform.Compilation;
+
+internal delegate Instruction InstructionFactory(CompileContext cc, XElement element, Scope scope);
+
+internal delegate void DeclarationHandler(CompileContext cc, Declaration declaration, Scope scope);
+
+/// <summary>
+/// The one place where XSLT elements are mapped to their compilers. Work packages register their instructions and declarations
+/// by appending lines to the two static constructors' blocks below; nothing else in the compiler needs to change.
+/// </summary>
+internal static class InstructionRegistry
+{
+    private static readonly Dictionary<string, InstructionFactory> Instructions = [];
+    private static readonly Dictionary<string, DeclarationHandler> Declarations = [];
+
+    static InstructionRegistry()
+    {
+        // ---- instructions (append only) ----
+        Instruction("apply-templates", ApplyTemplatesInstruction.Compile);
+        Instruction("attribute", AttributeInstruction.Compile);
+        Instruction("call-template", CallTemplateInstruction.Compile);
+        Instruction("choose", ChooseInstruction.Compile);
+        Instruction("comment", CommentInstruction.Compile);
+        Instruction("copy", CopyInstruction.Compile);
+        Instruction("copy-of", CopyOfInstruction.Compile);
+        Instruction("element", ElementInstruction.Compile);
+        Instruction("for-each", ForEachInstruction.Compile);
+        Instruction("if", IfInstruction.Compile);
+        Instruction("message", MessageInstruction.Compile);
+        Instruction("processing-instruction", ProcessingInstructionInstruction.Compile);
+        Instruction("sequence", SequenceInstruction.Compile);
+        Instruction("text", TextInstruction.CompileXslText);
+        Instruction("value-of", ValueOfInstruction.Compile);
+        Instruction("variable", VariableInstruction.Compile);
+
+        // ---- top-level declarations (append only) ----
+        Declaration("attribute-set", AttributeSet.CompileDeclaration);
+        Declaration("output", OutputDeclaration.Compile);
+        Declaration("param", GlobalVariable.CompileDeclaration);
+        Declaration("preserve-space", SourceWhitespaceRules.CompileDeclaration);
+        Declaration("strip-space", SourceWhitespaceRules.CompileDeclaration);
+        Declaration("template", TemplateDeclaration.Compile);
+        Declaration("variable", GlobalVariable.CompileDeclaration);
+    }
+
+    // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.
+    private static void Instruction(string name, InstructionFactory factory) => Instructions[name] = factory;
+
+    private static void Declaration(string name, DeclarationHandler handler) => Declarations[name] = handler;
+
+    // XSLT 2.0 elements that exist but are not implemented yet: reported as such instead of as unknown elements.
+    private static readonly HashSet<string> KnownInstructions =
+    [
+        "analyze-string", "apply-imports", "character-map", "document", "fallback", "for-each-group", "key", "matching-substring",
+        "namespace", "next-match", "non-matching-substring", "number", "perform-sort", "result-document", "sort", "with-param",
+    ];
+
+    private static readonly HashSet<string> KnownDeclarations =
+    [
+        "character-map", "decimal-format", "function", "import-schema", "key", "namespace-alias",
+    ];
+
+    public static Instruction CompileInstruction(CompileContext cc, XElement element, Scope scope)
+    {
+        string local = element.Name.LocalName;
+        if (Instructions.TryGetValue(local, out var factory)) return factory(cc, element, scope);
+        if (KnownInstructions.Contains(local))
+            throw new XsltStaticException("XTSE0010", $"xsl:{local} is not implemented yet");
+        throw new XsltStaticException("XTSE0010", $"Unknown XSLT element xsl:{local}");
+    }
+
+    public static void CompileDeclaration(CompileContext cc, Declaration declaration, Scope scope)
+    {
+        var el = declaration.Element;
+        if (el.Name.Namespace == XsltNs.Xsl)
+        {
+            string local = el.Name.LocalName;
+            if (Declarations.TryGetValue(local, out var handler)) { handler(cc, declaration, scope); return; }
+            if (KnownDeclarations.Contains(local))
+                throw new XsltStaticException("XTSE0010", $"xsl:{local} is not implemented yet");
+            throw new XsltStaticException("XTSE0010", $"xsl:{local} is not allowed as a top-level element");
+        }
+        // Elements from other namespaces are user-defined data elements and are ignored; no namespace is an error.
+        if (el.Name.Namespace == XNamespace.None)
+            throw new XsltStaticException("XTSE0130", $"The top-level element '{el.Name.LocalName}' is not in a namespace");
+    }
+}

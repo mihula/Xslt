@@ -1,0 +1,40 @@
+using Xslt.Transform.Serialization;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.Transform;
+
+/// <summary>A result tree (a document node) together with the serialization parameters that apply to it.</summary>
+public sealed class XdmResult
+{
+    public XdmResult(XdmDocument document, SerializationParameters serialization)
+    {
+        Document = document; Serialization = serialization;
+    }
+
+    /// <summary>The result tree.</summary>
+    public XdmDocument Document { get; }
+    /// <summary>The document node of <see cref="Document"/>.</summary>
+    public XdmNode Root => Document.Root;
+    /// <summary>The result as a sequence (one document node).</summary>
+    public XdmSequence Items => XdmSequence.Of(Root);
+    public SerializationParameters Serialization { get; }
+
+    /// <summary>Serializes with the stylesheet's xsl:output parameters.</summary>
+    public string Serialize()
+    {
+        using var w = new StringWriter();
+        Serialize(w);
+        return w.ToString();
+    }
+
+    public void Serialize(TextWriter writer) => SerializerSink.Serialize(Root, Serialization, writer);
+
+    /// <summary>Serializes with explicit parameters (for example without the XML declaration).</summary>
+    public string Serialize(SerializationParameters parameters)
+    {
+        using var w = new StringWriter();
+        SerializerSink.Serialize(Root, parameters, w);
+        return w.ToString();
+    }
+}

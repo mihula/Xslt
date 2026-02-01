@@ -1,0 +1,48 @@
+using Xslt.Transform.Output;
+using Xslt.Transform.Patterns;
+using Xslt.Transform.Runtime;
+using Xslt.Transform.Variables;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Templates;
+
+/// <summary>The names of the special modes.</summary>
+internal static class ModeNames
+{
+    /// <summary>The unnamed (default) mode. '#' cannot occur in an NCName, so it never clashes with a user mode.</summary>
+    public static readonly QName Default = new("", "#default");
+}
+
+/// <summary>A compiled xsl:template: optional name, parameters and body. A rule with a match pattern is entered in the mode tables as one <see cref="RuleEntry"/> per pattern alternative.</summary>
+internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, SequenceConstructor body)
+{
+    public QName? Name { get; } = name;
+    public ParamDeclaration[] Params { get; } = parameters;
+    public SequenceConstructor Body { get; } = body;
+
+    /// <summary>Runs the body with the given focus. Parameters not passed take their defaults; a missing required parameter is XTDE0700.</summary>
+    public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
+    {
+        var dc = run.GlobalContext.WithFocus(focus, position, size);
+        var ctx = new ExecContext(run, dc, mode, this);
+        foreach (var p in Params)
+        {
+            ISequence value;
+            if (passed != null && passed.TryGetValue(p.Name, out var v)) value = v;
+            else if (p.Required) throw new XsltDynamicException("XTDE0700", $"No value supplied for the required parameter ${p.Name}");
+            else value = VariableValue.Evaluate(ctx, p.Select, p.Body);
+            dc.SetVariable(p.Name, value);
+        }
+        Body.Execute(ctx, output);
+    }
+}
+
+/// <summary>One match alternative of a template in one mode.</summary>
+internal sealed class RuleEntry(Pattern pattern, double priority, int precedence, int order, TemplateRule rule)
+{
+    public Pattern Pattern { get; } = pattern;
+    public double Priority { get; } = priority;
+    public int Precedence { get; } = precedence;
+    public int Order { get; } = order;
+    public TemplateRule Rule { get; } = rule;
+}
