@@ -4,9 +4,9 @@ Status legend: **Done** (in the repository, covered by tests), **In progress**, 
 
 Long-term goal: a universal XSLT library: complete XSLT 2.0 first (stylesheet parsing, static analysis, transformation, serialization), measured by the W3C XSLT test suite and QT3; then XSLT 3.0.
 
-Where we stand (2026-11-10): XPath 2.0 / F&O is conformant against QT3 (15 212 of 15 369 in-scope tests pass, none fail, 157 are not runnable for optional features; see [qt3-status.md](qt3-status.md)). XSLT work is starting: the plan, test-suite runner and compiler skeleton are the current work (Phase 3).
+Where we stand (2026-11-10): XPath 2.0 / F&O is conformant against QT3 (15 212 of 15 369 in-scope tests pass, none fail, 157 are not runnable for optional features; see [qt3-status.md](qt3-status.md)). XSLT work is under way (Phase 3): the compiler skeleton and the runner are wired together, and the first measurement of the W3C XSLT suite is in [xslt-status.md](xslt-status.md): 3 539 of the 7 444 XSLT 2.0-applicable tests pass (47.5 %; the 1 460 `misc/unicode-90` tests are not part of that run), 2 414 fail, mostly because instructions are not implemented yet.
 
-Related documents: [xslt-plan.md](xslt-plan.md) (work packages and execution order for Phase 3), [qt3-status.md](qt3-status.md) (generated conformance report), [xpath-support.md](xpath-support.md), [testing.md](testing.md).
+Related documents: [xslt-status.md](xslt-status.md) (generated XSLT conformance report), [xslt-plan.md](xslt-plan.md) (work packages and execution order for Phase 3), [qt3-status.md](qt3-status.md) (generated conformance report), [xpath-support.md](xpath-support.md), [testing.md](testing.md).
 
 ## Phase 1: XPath 2.0 / XDM library (Done)
 
@@ -34,8 +34,8 @@ Detailed work packages, API contract, ownership rules and exit criteria are in [
 | Step | Content | Status |
 | --- | --- | --- |
 | 3.0 Plan and measurement | Survey of the XSLT test suite (bucket counts, assertion mix), plan, decisions on architecture and ownership | Done |
-| 3.1 Foundation (A0 + A1) | `src/Xslt.Transform` compiler skeleton and core instructions, minimal serializer; `tools/XsltRunner` with stub engine (reports bucket counts 7 444 / 630 / 6 525) | In progress: runner merged, compiler skeleton running |
-| 3.2 Wire runner to engine | Bind `EngineBinding.cs`, first baseline, first pass-rate numbers in `xslt-support.md` | Planned (serial checkpoint) |
+| 3.1 Foundation (A0 + A1) | `src/Xslt.Transform` compiler skeleton and core instructions, minimal serializer; `tools/XsltRunner` with stub engine (reports bucket counts 7 444 / 630 / 6 525) | Done |
+| 3.2 Wire runner to engine | `EngineBinding.cs` drives `Xslt.Transform` (`--stub` keeps the stub), minimal engine support for the runner's request fields (initial match selection, template parameters, collection resolver, XTDE0045), first `baseline.json` (3 539 passing tests) and the generated [xslt-status.md](xslt-status.md) | Done |
 | 3.3 Feature packages (B1 to B6, B8) | Template rules and modes; variables, typing, `xsl:function`; sorting, grouping, keys; `xsl:number` and formatting; text and IO functions (`analyze-string`, `document()`, `generate-id()`, ...); output and serialization; static errors (`XTSE*`). B7 (XPath 1.0 compatibility mode) is Done | Planned |
 | 3.4 Conformance drive | Merge everything, bucket failures by cause, one agent per cluster, including the two heavy Unicode/regex sets (2 447 tests) | Planned |
 | 3.5 Hardening for 2.0 | Security-conscious defaults (entity/DTD, resolvers, `unparsed-text`/`result-document` path policy), arbitrary-precision numerics, performance benchmarks and allocation tests, public API review, NuGet packaging, license decision, `xslt-support.md` | Planned |
@@ -66,7 +66,7 @@ Gate: `strm/*` (2 542 tests) and the streaming-capable subset of the rest. Stati
 
 ## Cross-cutting, ongoing
 
-- **Conformance reporting.** After every merge that changes behaviour: run the runner, check the baseline, regenerate the status report. QT3: `dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results` then `python -I tools/qt3-status.py`. The XSLT runner gets the same treatment once it has passes (a `docs/xslt-status.md` generated the same way: planned in step 3.2).
+- **Conformance reporting.** After every merge that changes behaviour: run the runner, check the baseline, regenerate the status report. QT3: `dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results` then `python -I tools/qt3-status.py`. The XSLT runner has the same treatment: `dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --out xslt-results --exclude-set "misc/unicode-90" --update-baseline` then `python -I tools/qt3-status.py --suite xslt` (writes `docs/xslt-status.md`); see [testing.md](testing.md).
 - **Baselines.** One agent, the orchestrator, regenerates and commits `baseline.json` files after merges; work packages do not commit them (avoids conflicts).
 - **Performance.** Number allocation, the tree-walking evaluator (a compiled/delegate form of the AST), path evaluation and document-order sorting, regex translation, the UTF-8 span tokenizer; BenchmarkDotNet benchmarks and regression tracking, allocation tests kept.
 - **Packaging.** NuGet package, public API review (exception types, `InternalsVisibleTo` surface), license decision (none chosen yet).

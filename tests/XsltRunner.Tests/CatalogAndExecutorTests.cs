@@ -280,3 +280,70 @@ public class ReportingTests
         File.Delete(csv);
     }
 }
+
+public class RealEngineBindingTests
+{
+    private static OutputDocument Run(string xsl, Action<TransformRequest>? setup = null)
+    {
+        var req = new TransformRequest
+        {
+            StylesheetUri = new Uri("file:///test/main.xsl"),
+            Stylesheet = System.Text.Encoding.UTF8.GetBytes(xsl),
+            BaseOutputUri = new Uri("file:///test/result.xml"),
+        };
+        req.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+        setup?.Invoke(req);
+        return new RealEngine().Run(req);
+    }
+
+    private const string Xsl = "xmlns:xsl='http://www.w3.org/1999/XSL/Transform' version='2.0'";
+
+    [Fact]
+    public void Success_DeliversTreeAndSerializer()
+    {
+        var o = Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><out>x</out></xsl:template></xsl:stylesheet>");
+        Assert.Equal("x", o.Tree!.StringValue);
+        Assert.Contains("<out>x</out>", o.Serializer!());
+    }
+
+    [Fact]
+    public void StaticError_KeepsCodeAndIsStatic()
+    {
+        var ex = Assert.Throws<EngineErrorException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:value-of select='$nope'/></xsl:template></xsl:stylesheet>"));
+        Assert.Equal("XPST0008", ex.Code);
+        Assert.True(ex.IsStatic);
+    }
+
+    [Fact]
+    public void DynamicError_KeepsCodeAndIsNotStatic()
+    {
+        var ex = Assert.Throws<EngineErrorException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:value-of select='1 div 0 cast as xs:integer' xmlns:xs='http://www.w3.org/2001/XMLSchema'/></xsl:template></xsl:stylesheet>"));
+        Assert.False(ex.IsStatic);
+    }
+
+    [Fact]
+    public void UnimplementedConstruct_IsNotImplementedNotAnErrorCode()
+    {
+        // The engine reports unimplemented instructions as XTSE0010; they must never count as that error code.
+        Assert.Throws<EngineNotImplementedException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:number/></xsl:template></xsl:stylesheet>"));
+    }
+
+    [Fact]
+    public void RealStaticXTSE0010_IsStillAnError()
+    {
+        var ex = Assert.Throws<EngineErrorException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:if/></xsl:template></xsl:stylesheet>"));
+        Assert.Equal("XTSE0010", ex.Code);
+    }
+
+    [Fact]
+    public void StubFlag_SelectsTheStub() => Assert.IsType<StubEngine>(EngineBinding.Create(stub: true));
+
+    [Fact]
+    public void SkipList_Wildcards()
+    {
+        var d = new Dictionary<string, string> { ["unicode90-C-*"] = "big", ["exact"] = "e" };
+        Assert.Equal("big", Program.SkipReason(d, "unicode-90", "unicode90-C-012"));
+        Assert.Null(Program.SkipReason(d, "unicode-90", "unicode90-Cc-012"));
+        Assert.Equal("e", Program.SkipReason(d, "s", "exact"));
+    }
+}

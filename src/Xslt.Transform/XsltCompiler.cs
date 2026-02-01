@@ -10,6 +10,9 @@ public sealed class XsltCompilerOptions
     /// resource cannot be retrieved (XTSE0165). Default: <c>file:</c> URIs are read from the file system, everything else fails.
     /// </summary>
     public Func<Uri, Stream?>? StylesheetResolver { get; set; }
+
+    /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
+    public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
 }
 
 /// <summary>Compiles a stylesheet into an immutable, thread-safe <see cref="XsltExecutable"/>.</summary>

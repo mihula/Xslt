@@ -16,6 +16,9 @@ public sealed class CliOptions
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
     public bool CheckSurvey { get; set; }
+    public bool Stub { get; set; }
+    public string? ExcludeSet { get; set; }
+    public int HeavyTimeoutMs { get; set; } = 2000;
     public string? Baseline { get; set; }
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
@@ -38,6 +41,9 @@ public sealed class CliOptions
                 case "--update-baseline": o.UpdateBaseline = true; break;
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--check-survey": o.CheckSurvey = true; break;
+                case "--stub": o.Stub = true; break;
+                case "--exclude-set": o.ExcludeSet = Next(); break;
+                case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
                 case "--baseline": o.Baseline = Next(); break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
@@ -51,7 +57,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey]";
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -87,9 +93,12 @@ public static class Program
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
-        var engine = EngineBinding.Create();
+        var engine = EngineBinding.Create(o.Stub);
         Console.WriteLine($"engine: {engine.Name}; {sets.Count} test-sets");
         var executor = new TestExecutor(engine, new SupportTable(), o.TimeoutMs);
+        // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
+        var heavyExecutor = new TestExecutor(engine, new SupportTable(), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
+        var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
         var perFile = new ConcurrentDictionary<string, int[]>(StringComparer.Ordinal);
@@ -111,10 +120,11 @@ public static class Program
                 counts[(int)bucket]++;
                 if (testGlob != null && !testGlob.IsMatch(tc.Name)) continue;
                 TestResult r;
-                if (o.ExcludeHeavy && IsHeavy(s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: heavy test-set");
-                else if (skipList.TryGetValue(set.Name + "/" + tc.Name, out var why) || skipList.TryGetValue(tc.Name, out why))
+                if (excludeGlob != null && SetMatches(excludeGlob, s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: --exclude-set");
+                else if (o.ExcludeHeavy && IsHeavy(s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: heavy test-set");
+                else if (SkipReason(skipList, set.Name, tc.Name) is { } why)
                     r = new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why);
-                else r = executor.Run(set, tc);
+                else r = (IsHeavy(s) ? heavyExecutor : executor).Run(set, tc);
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
@@ -130,7 +140,7 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine(Reporting.BucketLine(buckets));
         Console.WriteLine(Reporting.SummaryLine(all));
-        Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads}");
+        Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads + heavyExecutor.AbandonedThreads}");
         Reporting.WriteOutputs(o.Out, all, buckets);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
@@ -167,7 +177,17 @@ public static class Program
         return exit;
     }
 
-    /// <summary>Optional file: one "testName reason" or "set/testName reason" per line; quarantines tests that kill the process (stack overflow).</summary>
+    /// <summary>The skip-list reason for a test (exact name, "set/name", or a wildcard entry such as <c>unicode90-C-*</c>), or null.</summary>
+    public static string? SkipReason(Dictionary<string, string> skipList, string set, string test)
+    {
+        if (skipList.TryGetValue(set + "/" + test, out var why) || skipList.TryGetValue(test, out why)) return why;
+        foreach (var (key, reason) in skipList)
+            if (key.Contains('*') || key.Contains('?'))
+                if (Glob(key).IsMatch(test) || Glob(key).IsMatch(set + "/" + test)) return reason;
+        return null;
+    }
+
+    /// <summary>Optional file: one "testName reason" or "set/testName reason" per line (wildcards * and ? allowed); quarantines tests that kill the process (stack overflow).</summary>
     public static Dictionary<string, string> LoadSkipList(string path)
     {
         var d = new Dictionary<string, string>(StringComparer.Ordinal);

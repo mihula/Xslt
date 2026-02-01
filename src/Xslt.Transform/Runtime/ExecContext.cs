@@ -52,6 +52,8 @@ internal sealed class RunState
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }
+    /// <summary>Tunnel parameters supplied by the host at the initial boundary (null when none).</summary>
+    public Dictionary<QName, ISequence>? InitialTunnelParameters { get; set; }
 
     public void Message(string text) => Transformation.MessageHandler?.Invoke(text);
 }

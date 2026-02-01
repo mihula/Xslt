@@ -4,7 +4,7 @@ Status: work package WP-A0 of [xslt-plan.md](xslt-plan.md). The XPath/F&O layer 
 
 ## Public API
 
-`XsltCompiler.Compile(Uri, Stream)` returns an `XsltExecutable`; `executable.CreateTransformation()` returns a per-run `XsltTransformation` with inputs (`InitialContextItem`, `InitialMode`, `InitialTemplate`, `Parameters`, `DocumentResolver`) and handlers (`MessageHandler`, plus `UnparsedTextResolver` and `ResultDocumentHandler`, which are declared but not used yet). `Transform()` returns an `XdmResult`: the principal result tree (a document node), the `SerializationParameters` from `xsl:output`, and `Serialize()`.
+`XsltCompiler.Compile(Uri, Stream)` returns an `XsltExecutable`; `executable.CreateTransformation()` returns a per-run `XsltTransformation` with inputs (`InitialContextItem`, `InitialMatchSelection`, `InitialMode`, `InitialTemplate`, `Parameters`, `TemplateParameters`, `TunnelParameters`, `DocumentResolver`, `CollectionResolver`, `BaseOutputUri`; an initial mode that no template names is XTDE0045) and handlers (`MessageHandler`, plus `UnparsedTextResolver` and `ResultDocumentHandler`, which are declared but not used yet). `Transform()` returns an `XdmResult`: the principal result tree (a document node), the `SerializationParameters` from `xsl:output`, and `Serialize()`.
 
 ## Model: compile once, run many
 

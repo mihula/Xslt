@@ -25,11 +25,24 @@ public sealed class XsltTransformation
     public QName? InitialMode { get; set; }
     /// <summary>When set, the run starts by calling this named template instead of applying templates to the context item.</summary>
     public QName? InitialTemplate { get; set; }
+    /// <summary>
+    /// Initial match selection: the items to which templates are applied in <see cref="InitialMode"/> instead of the context item
+    /// (XSLT 3.0 "initial match selection"). The global context item is unaffected.
+    /// </summary>
+    public ISequence? InitialMatchSelection { get; set; }
+    /// <summary>Non-tunnel parameters passed to the initial template or to the initial apply-templates.</summary>
+    public IDictionary<QName, ISequence> TemplateParameters { get; } = new Dictionary<QName, ISequence>();
+    /// <summary>Tunnel parameters supplied at the initial boundary; visible to tunnel parameters of the initial template rules (consumed once tunnel parameters exist, WP-B2).</summary>
+    public IDictionary<QName, ISequence> TunnelParameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Values of global parameters, by name.</summary>
     public IDictionary<QName, ISequence> Parameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Resolves absolute URIs for <c>doc()</c>, <c>document()</c> and source documents. Null: files are loaded from the file system.</summary>
     public Func<string, INode?>? DocumentResolver { get; set; }
     public Func<Uri, TextReader>? UnparsedTextResolver { get; set; }
+    /// <summary>Resolves <c>collection()</c>: receives the collection URI (null for the default collection), returns null when unknown.</summary>
+    public Func<string?, ISequence?>? CollectionResolver { get; set; }
+    /// <summary>The base output URI against which relative <c>xsl:result-document/@href</c> values are resolved (WP-B6).</summary>
+    public Uri? BaseOutputUri { get; set; }
     /// <summary>Receives secondary results of <c>xsl:result-document</c> (not implemented yet, WP-B6).</summary>
     public Action<Uri, XdmResult>? ResultDocumentHandler { get; set; }
     /// <summary>Receives the text of every <c>xsl:message</c>.</summary>
@@ -84,7 +97,7 @@ public sealed class XsltTransformation
             };
         }
 
-        var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver };
+        var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
         _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
         gc.SetVariable(CurrentHolder.VariableName, run.Current);
         run.GlobalContext = gc;
@@ -103,20 +116,29 @@ public sealed class XsltTransformation
         }
 
         var sink = new TreeSink(null);
-        QName mode = InitialMode ?? ModeNames.Default;
+        QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
+        if (InitialTemplate == null && !model.HasMode(mode))
+            throw new XsltDynamicException("XTDE0045", $"The initial mode '{mode}' is not named by any template");
+        run.InitialTunnelParameters = TunnelParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TunnelParameters);
+        var passed = TemplateParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TemplateParameters);
         if (InitialTemplate is { } name)
         {
             if (!model.NamedTemplates.TryGetValue(name, out var rule))
                 throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist");
             run.Current.Value = contextNode;
-            rule.Invoke(run, contextNode, 1, 1, mode, null, sink);
+            rule.Invoke(run, contextNode, 1, 1, mode, passed, sink);
+        }
+        else if (InitialMatchSelection is { } selection)
+        {
+            var ctx = new ExecContext(run, gc.WithFocus(contextNode, 1, 1), mode, null);
+            TemplateExecution.Apply(ctx, selection, mode, passed, sink);
         }
         else
         {
             if (contextNode == null)
                 throw new XsltDynamicException("XTDE0040", "No initial context item and no initial template: nothing to transform");
             var ctx = new ExecContext(run, gc.WithFocus(contextNode, 1, 1), mode, null);
-            TemplateExecution.Apply(ctx, XdmSequence.Of(contextNode), mode, null, sink);
+            TemplateExecution.Apply(ctx, XdmSequence.Of(contextNode), mode, passed, sink);
         }
         return new XdmResult(sink.Complete(), model.Output);
     }

@@ -11,6 +11,9 @@ internal static class ModeNames
 {
     /// <summary>The unnamed (default) mode. '#' cannot occur in an NCName, so it never clashes with a user mode.</summary>
     public static readonly QName Default = new("", "#default");
+
+    /// <summary>Maps the host's spelling of the unnamed mode (<c>#unnamed</c>, <c>#default</c>) to <see cref="Default"/>.</summary>
+    public static QName Normalize(QName mode) => mode.Namespace.Length == 0 && mode.Local is "#unnamed" or "#default" ? Default : mode;
 }
 
 /// <summary>A compiled xsl:template: optional name, parameters and body. A rule with a match pattern is entered in the mode tables as one <see cref="RuleEntry"/> per pattern alternative.</summary>
