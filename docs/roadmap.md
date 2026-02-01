@@ -14,7 +14,7 @@ Lexer, parser, immutable AST; evaluator (paths, predicates, `for`/`some`/`every`
 
 ## Phase 2: complete XPath 2.0 type system, functions and conformance (Done)
 
-Done and verified against QT3: date/time/duration and Gregorian types; the derived integer, string and binary types; collations (registry, FOCH0002, codepoint plus culture collations); `fn:doc`, `fn:doc-available`, `fn:collection` (resolver hooks), `fn:document-uri`, `fn:idref`, `fn:id`, DTD ID/IDREF typing, URI resolution; QName/namespace functions, `fn:normalize-unicode`, URI encoding functions, `fn:nilled`; static typing fixes (XPST0051, XPST0080, undeclared variables raised statically; shared `XPathErrorException` base; static context adoption); grammar-validating XPath-to-.NET regex translator; full SpecialCasing case mapping; huge decimal literals; XPath 1.0 compatibility mode (`StaticContext.XPath10Compatibility`).
+Done and verified against QT3: date/time/duration and Gregorian types; the derived integer, string and binary types; collations (registry, FOCH0002, codepoint plus culture collations); `fn:doc`, `fn:doc-available`, `fn:collection` (resolver hooks), `fn:document-uri`, `fn:idref`, `fn:id`, DTD ID/IDREF typing, URI resolution; QName/namespace functions, `fn:normalize-unicode`, URI encoding functions, `fn:nilled`; static typing fixes (XPST0051, XPST0080, undeclared variables raised statically; shared `XPathErrorException` base; static context adoption); grammar-validating XPath-to-.NET regex translator; full SpecialCasing case mapping; huge decimal literals; XPath 1.0 compatibility mode (`StaticContext.XPath10Compatibility`, reviewed against the spec).
 
 QT3 runner (`tools/Qt3Runner`) with baseline gate and the generated report `qt3-status.md` (`tools/qt3-status.py`).
 
@@ -23,7 +23,7 @@ Open items that stay in scope for XPath 2.0 but are not exercised by a failing Q
 | Item | Status |
 | --- | --- |
 | `xs:integer` is 64-bit and `xs:decimal` is `System.Decimal` (about 28 digits); arbitrary precision per the spec is not implemented | Open (hardening, Phase 5) |
-| Compatibility-mode rules were written from memory of the spec and have no QT3 gate (QT3 has no XP10-tagged tests); date/time, QName and some positional functions keep XPath 2.0 conversions | Open: review against XPath 2.0 section 3.10 before the XSLT conformance run depends on them |
+| XPath 1.0 compatibility mode: reviewed against XPath 2.0 Appendix I and XSLT 2.0 section 3.8 (25-row checklist in `xpath-support.md`, five deviations fixed); no QT3 gate exists. Date/time and QName functions still need signature-table entries, and the stylesheet compiler must apply the per-element `version` rules and the function-conversion rules to `xsl:function` | Done in the library; the compiler part is tracked in B8 and B2 |
 | Namespace axis only for built-in `XdmNode` trees; streaming cursor does not support it | Open |
 | QT3 tests that are in XPath 2.0 scope but not runnable: schema-dependent (94), `staticTyping` (15), `advanced-uca-fallback` (28), `non_empty_sequence_collection` (7), a few Unicode-version and normalization-form cases | Open, listed per reason in [qt3-status.md](qt3-status.md); the schema-dependent ones stay out unless schema awareness is decided |
 
