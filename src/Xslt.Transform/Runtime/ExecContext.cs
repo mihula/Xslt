@@ -49,6 +49,8 @@ internal sealed class RunState
     public required StylesheetModel Model { get; init; }
     public required XsltTransformation Transformation { get; init; }
     public CurrentHolder Current { get; } = new();
+    /// <summary>The current captured substrings (regex-group()), set by xsl:matching-substring.</summary>
+    public Text.RegexGroupHolder RegexGroups { get; } = new();
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }

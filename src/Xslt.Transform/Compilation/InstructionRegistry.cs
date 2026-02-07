@@ -40,6 +40,7 @@ internal static class InstructionRegistry
         Instruction("text", TextInstruction.CompileXslText);
         Instruction("value-of", ValueOfInstruction.Compile);
         Instruction("variable", VariableInstruction.Compile);
+        Instruction("analyze-string", Text.AnalyzeStringInstruction.Compile);
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);

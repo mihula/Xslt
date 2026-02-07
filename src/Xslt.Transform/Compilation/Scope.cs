@@ -120,6 +120,7 @@ internal sealed class Scope
         b.BaseUri(Ns.BaseUri.Length > 0 ? Ns.BaseUri : null);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
+        b.AddVariable(Text.RegexGroupHolder.VariableName);
         foreach (var g in _cc.GlobalVariableNames) b.AddVariable(g);
         for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
         return b.Build();

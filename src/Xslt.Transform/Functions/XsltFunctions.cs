@@ -21,6 +21,7 @@ internal static class XsltFunctions
     private static void Register(FunctionLibrary l)
     {
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
+        Defined.XsltFunctionSet.Register(l);
     }
 
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>

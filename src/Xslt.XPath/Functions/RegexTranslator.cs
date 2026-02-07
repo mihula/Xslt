@@ -20,20 +20,24 @@ namespace Xslt.XPath.Functions;
 /// (<c>(?i:..)</c>), never to <c>\p{..}</c> categories, as the specification requires (<c>\p{Lu}</c> with <c>i</c> does not match "m").
 /// </para>
 /// </summary>
-internal static class RegexTranslator
+public static class RegexTranslator
 {
-    private static readonly ConcurrentDictionary<(string, string), Regex> Cache = new();
+    private static readonly ConcurrentDictionary<(string, string, bool), Regex> Cache = new();
 
-    public static Regex Get(string pattern, string flags)
+    /// <summary>
+    /// Translates and compiles <paramref name="pattern"/> (cached). <paramref name="allowNonCapturingGroups"/> enables the
+    /// XPath 3.0 <c>(?:...)</c> group, which is a syntax error (FORX0002) in XPath 2.0 and XSLT 2.0.
+    /// </summary>
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false)
     {
-        if (Cache.TryGetValue((pattern, flags), out var rx)) return rx;
-        rx = Build(pattern, flags);
+        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups), out var rx)) return rx;
+        rx = Build(pattern, flags, allowNonCapturingGroups);
         if (Cache.Count > 512) Cache.Clear();
-        Cache[(pattern, flags)] = rx;
+        Cache[(pattern, flags, allowNonCapturingGroups)] = rx;
         return rx;
     }
 
-    private static Regex Build(string pattern, string flags)
+    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups)
     {
         bool dotAll = false, multi = false, ignoreWs = false, ci = false;
         foreach (char f in flags)
@@ -48,7 +52,7 @@ internal static class RegexTranslator
             }
         }
         if (ignoreWs) pattern = StripWhitespace(pattern);
-        string translated = new Parser(pattern, dotAll, multi, ci).Run();
+        string translated = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups).Run();
         try { return new Regex(translated, RegexOptions.CultureInvariant); }
         catch (ArgumentException ex) { throw new XPathException("FORX0002", $"Invalid regular expression \"{pattern}\": {ex.Message}"); }
     }
@@ -82,8 +86,6 @@ internal static class RegexTranslator
 
     private const string NameStart = @"\p{L}_:";
     private const string NameChar = @"\p{L}\p{N}_:.\-\p{M}";
-    private const string WordChars = @"\p{L}\p{M}\p{N}\p{S}";
-    private const string NonWordChars = @"\p{P}\p{Z}\p{C}";
     private const string Space = @"\x20\t\n\r";
     private const string AnyCodePoint = @"(?:[^\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])";
 
@@ -93,6 +95,92 @@ internal static class RegexTranslator
         "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Z", "Zs", "Zl", "Zp",
         "S", "Sm", "Sc", "Sk", "So", "C", "Cc", "Cf", "Co", "Cn",
     ];
+
+    /// <summary>
+    /// Unicode data for code points above U+FFFF, which .NET regular expressions cannot see (they work on UTF-16 code units):
+    /// categories are scanned once from <see cref="CharUnicodeInfo"/> (the runtime's Unicode version), blocks come from a table.
+    /// </summary>
+    private static class UnicodeData
+    {
+        private const int AstralStart = 0x10000, AstralEnd = 0x10FFFF;
+        private static readonly ConcurrentDictionary<string, List<(int Lo, int Hi)>> CategoryCache = new();
+
+        // The astral blocks of the XML Schema block list; IsPrivateUse is E000-F8FF plus the two supplementary private use planes.
+        private static readonly Dictionary<string, (int Lo, int Hi)[]> Blocks = new()
+        {
+            ["IsOldItalic"] = [(0x10300, 0x1032F)],
+            ["IsGothic"] = [(0x10330, 0x1034F)],
+            ["IsDeseret"] = [(0x10400, 0x1044F)],
+            ["IsByzantineMusicalSymbols"] = [(0x1D000, 0x1D0FF)],
+            ["IsMusicalSymbols"] = [(0x1D100, 0x1D1FF)],
+            ["IsMathematicalAlphanumericSymbols"] = [(0x1D400, 0x1D7FF)],
+            ["IsCJKUnifiedIdeographsExtensionB"] = [(0x20000, 0x2A6DF)],
+            ["IsCJKCompatibilityIdeographsSupplement"] = [(0x2F800, 0x2FA1F)],
+            ["IsTags"] = [(0xE0000, 0xE007F)],
+            ["IsPrivateUse"] = [(0xF0000, 0xFFFFD), (0x100000, 0x10FFFD)],
+        };
+
+        private static readonly HashSet<string> AstralOnly = ["IsOldItalic", "IsGothic", "IsDeseret", "IsByzantineMusicalSymbols",
+            "IsMusicalSymbols", "IsMathematicalAlphanumericSymbols", "IsCJKUnifiedIdeographsExtensionB",
+            "IsCJKCompatibilityIdeographsSupplement", "IsTags"];
+
+        public static bool IsAstralOnlyBlock(string name) => AstralOnly.Contains(name);
+
+        public static List<(int Lo, int Hi)> AstralBlock(string name) => Blocks.TryGetValue(name, out var r) ? [.. r] : [];
+
+        public static List<(int Lo, int Hi)> AstralCategory(string name) => [.. CategoryCache.GetOrAdd(name, Scan)];
+
+        public static List<(int Lo, int Hi)> ComplementAstral(List<(int Lo, int Hi)> ranges)
+        {
+            var sorted = ranges.OrderBy(r => r.Lo).ToList();
+            var result = new List<(int, int)>();
+            int next = AstralStart;
+            foreach (var (lo, hi) in sorted)
+            {
+                if (lo > next) result.Add((next, lo - 1));
+                next = Math.Max(next, hi + 1);
+            }
+            if (next <= AstralEnd) result.Add((next, AstralEnd));
+            return result;
+        }
+
+        private static List<(int Lo, int Hi)> Scan(string name)
+        {
+            var list = new List<(int, int)>();
+            int start = -1;
+            for (int cp = AstralStart; cp <= AstralEnd; cp++)
+            {
+                bool inside = Matches(name, CharUnicodeInfo.GetUnicodeCategory(cp));
+                if (inside) { if (start < 0) start = cp; }
+                else if (start >= 0) { list.Add((start, cp - 1)); start = -1; }
+            }
+            if (start >= 0) list.Add((start, AstralEnd));
+            return list;
+        }
+
+        private static bool Matches(string name, UnicodeCategory c)
+        {
+            string code = Code(c);
+            return name.Length == 1 ? code[0] == name[0] : code == name;
+        }
+
+        private static string Code(UnicodeCategory c) => c switch
+        {
+            UnicodeCategory.UppercaseLetter => "Lu", UnicodeCategory.LowercaseLetter => "Ll", UnicodeCategory.TitlecaseLetter => "Lt",
+            UnicodeCategory.ModifierLetter => "Lm", UnicodeCategory.OtherLetter => "Lo",
+            UnicodeCategory.NonSpacingMark => "Mn", UnicodeCategory.SpacingCombiningMark => "Mc", UnicodeCategory.EnclosingMark => "Me",
+            UnicodeCategory.DecimalDigitNumber => "Nd", UnicodeCategory.LetterNumber => "Nl", UnicodeCategory.OtherNumber => "No",
+            UnicodeCategory.SpaceSeparator => "Zs", UnicodeCategory.LineSeparator => "Zl", UnicodeCategory.ParagraphSeparator => "Zp",
+            UnicodeCategory.Control => "Cc", UnicodeCategory.Format => "Cf", UnicodeCategory.Surrogate => "Cs",
+            UnicodeCategory.PrivateUse => "Co", UnicodeCategory.OtherNotAssigned => "Cn",
+            UnicodeCategory.ConnectorPunctuation => "Pc", UnicodeCategory.DashPunctuation => "Pd", UnicodeCategory.OpenPunctuation => "Ps",
+            UnicodeCategory.ClosePunctuation => "Pe", UnicodeCategory.InitialQuotePunctuation => "Pi",
+            UnicodeCategory.FinalQuotePunctuation => "Pf", UnicodeCategory.OtherPunctuation => "Po",
+            UnicodeCategory.MathSymbol => "Sm", UnicodeCategory.CurrencySymbol => "Sc", UnicodeCategory.ModifierSymbol => "Sk",
+            UnicodeCategory.OtherSymbol => "So",
+            _ => "Cn",
+        };
+    }
 
     private sealed class CharClass
     {
@@ -115,7 +203,7 @@ internal static class RegexTranslator
         }
     }
 
-    private sealed class Parser(string p, bool dotAll, bool multi, bool ci)
+    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing)
     {
         private int _i;
         private int _groupsOpened;
@@ -194,8 +282,8 @@ internal static class RegexTranslator
                     int number = 0;
                     if (_i < p.Length && p[_i] == '?')
                     {
-                        if (_i + 1 < p.Length && p[_i + 1] == ':') { _sb.Append("(?:"); _i += 2; }
-                        else throw Fail("unsupported (? construct");
+                        if (allowNonCapturing && _i + 1 < p.Length && p[_i + 1] == ':') { _sb.Append("(?:"); _i += 2; }
+                        else throw Fail("unsupported (? construct (non-capturing groups are an XPath 3.0 feature)");
                     }
                     else { number = ++_groupsOpened; _sb.Append('('); }
                     ParseRegExp();
@@ -282,15 +370,15 @@ internal static class RegexTranslator
                 case '{': case '}': case '(': case ')': case '[': case ']': case '$':
                     return e;
                 case 's': cls.Frags.Add(Space); return null;
-                case 'S': cls.Alts.Add($"[^{Space}]"); return null;
+                case 'S': AddNegatedBmp(cls, Space); return null;
                 case 'i': cls.Frags.Add(NameStart); return null;
-                case 'I': cls.Alts.Add($"[^{NameStart}]"); return null;
+                case 'I': AddNegatedBmp(cls, NameStart); return null;
                 case 'c': cls.Frags.Add(NameChar); return null;
-                case 'C': cls.Alts.Add($"[^{NameChar}]"); return null;
-                case 'd': cls.Frags.Add(@"\p{Nd}"); return null;
-                case 'D': cls.Frags.Add(@"\P{Nd}"); return null;
-                case 'w': cls.Frags.Add(WordChars); return null;
-                case 'W': cls.Frags.Add(NonWordChars); return null;
+                case 'C': AddNegatedBmp(cls, NameChar); return null;
+                case 'd': AddProperty(cls, "Nd", false); return null;
+                case 'D': AddProperty(cls, "Nd", true); return null;
+                case 'w': foreach (var cat in WordCategories) AddProperty(cls, cat, false); return null;
+                case 'W': foreach (var cat in NonWordCategories) AddProperty(cls, cat, false); return null;
                 case 'p':
                 case 'P':
                 {
@@ -300,7 +388,7 @@ internal static class RegexTranslator
                     string name = p.Substring(_i + 1, close - _i - 1);
                     if (!Categories.Contains(name) && !(name.StartsWith("Is", StringComparison.Ordinal) && name.Length > 2 && IsBlockName(name)))
                         throw Fail($"unknown category or block '{name}'");
-                    cls.Frags.Add("\\" + e + "{" + name + "}");
+                    AddProperty(cls, name, e == 'P');
                     _i = close + 1;
                     return null;
                 }
@@ -361,13 +449,16 @@ internal static class RegexTranslator
                     char next = _i + 1 < p.Length ? p[_i + 1] : '\0';
                     if (next == '[')
                     {
+                        if (first) throw Fail("a character class subtraction needs a positive group before it");
                         _i++;
                         cls.Subtract = ParseClass();
                         if (_i >= p.Length || p[_i] != ']') throw Fail("a character class subtraction must end the class");
                         _i++;
                         return cls;
                     }
-                    if (!first && next != ']') throw Fail("'-' must be escaped unless first or last in a character class");
+                    // A '-' in the middle of a group is a literal only when a range follows it ("[a-c-1-4]"); "[0-9-.]" stays an error.
+                    if (!first && next != ']' && !(_i + 3 < p.Length && p[_i + 2] == '-' && p[_i + 3] != ']'))
+                        throw Fail("'-' must be escaped unless first or last in a character class");
                     _i++;
                     cls.AddRange('-', '-');
                     first = false;
@@ -417,21 +508,95 @@ internal static class RegexTranslator
                 alts.Add(ci ? "(?i:[" + body + "])" : "[" + body + "]");
             }
             if (cls.Frags.Count > 0) alts.Add("[" + string.Concat(cls.Frags) + "]");
-            foreach (var (lo, hi) in cls.Astral) AddAstral(alts, lo, hi);
+            AddAstral(alts, cls.Astral);
             alts.AddRange(cls.Alts);
             string pos = alts.Count == 0 ? "(?!)" : "(?:" + string.Join('|', alts) + ")";
-            if (cls.Subtract != null) pos = "(?:(?!" + EmitClass(cls.Subtract) + ")" + pos + ")";
-            return cls.Negated ? "(?:(?!" + pos + ")" + AnyCodePoint + ")" : pos;
+            string sub = cls.Subtract != null ? "(?!" + EmitClass(cls.Subtract) + ")" : "";
+            // The subtraction applies to the (possibly negated) group: [^cde-[ag]] is "not c, d or e, and not a or g".
+            if (cls.Negated) return "(?:" + sub + "(?!" + pos + ")" + AnyCodePoint + ")";
+            return sub.Length > 0 ? "(?:" + sub + pos + ")" : pos;
         }
 
-        private static void AddAstral(List<string> alts, int lo, int hi)
+        /// <summary>
+        /// Adds alternatives matching the given astral code point ranges as surrogate pairs. Ranges are split per high surrogate;
+        /// consecutive high surrogates with the same set of low surrogates share one alternative.
+        /// </summary>
+        private static void AddAstral(List<string> alts, List<(int Lo, int Hi)> ranges)
         {
-            string a = char.ConvertFromUtf32(lo), b = char.ConvertFromUtf32(hi);
-            char h1 = a[0], l1 = a[1], h2 = b[0], l2 = b[1];
-            if (h1 == h2) { alts.Add($"{Hex(h1)}[{Hex(l1)}-{Hex(l2)}]"); return; }
-            alts.Add($"{Hex(h1)}[{Hex(l1)}-\\uDFFF]");
-            if (h2 - h1 > 1) alts.Add($"[{Hex(h1 + 1)}-{Hex(h2 - 1)}][\\uDC00-\\uDFFF]");
-            alts.Add($"{Hex(h2)}[\\uDC00-{Hex(l2)}]");
+            if (ranges.Count == 0) return;
+            var byHigh = new SortedDictionary<int, List<(int, int)>>();
+            foreach (var (lo, hi) in ranges)
+            {
+                for (int cp = lo; cp <= hi;)
+                {
+                    int block = (cp - 0x10000) >> 10;
+                    int end = Math.Min(hi, 0x10000 + ((block + 1) << 10) - 1);
+                    if (!byHigh.TryGetValue(0xD800 + block, out var lows)) byHigh[0xD800 + block] = lows = [];
+                    lows.Add((0xDC00 + ((cp - 0x10000) & 0x3FF), 0xDC00 + ((end - 0x10000) & 0x3FF)));
+                    cp = end + 1;
+                }
+            }
+            int runStart = -1, runEnd = -1;
+            string? runKey = null;
+            void Flush()
+            {
+                if (runKey == null) return;
+                alts.Add((runStart == runEnd ? Hex(runStart) : $"[{Hex(runStart)}-{Hex(runEnd)}]") + runKey);
+                runKey = null;
+            }
+            foreach (var (high, lows) in byHigh)
+            {
+                lows.Sort();
+                var sb = new StringBuilder("[");
+                int curLo = lows[0].Item1, curHi = lows[0].Item2;
+                foreach (var (l, h) in lows.Skip(1))
+                {
+                    if (l <= curHi + 1) curHi = Math.Max(curHi, h);
+                    else { sb.Append(Hex(curLo)).Append('-').Append(Hex(curHi)); curLo = l; curHi = h; }
+                }
+                sb.Append(Hex(curLo)).Append('-').Append(Hex(curHi)).Append(']');
+                string key = sb.ToString();
+                if (runKey == key && high == runEnd + 1) runEnd = high;
+                else { Flush(); runStart = runEnd = high; runKey = key; }
+            }
+            Flush();
+        }
+
+        // ---------------------------------------------------------------- properties (categories and blocks)
+
+        private static readonly string[] WordCategories = ["L", "M", "N", "S"];
+        private static readonly string[] NonWordCategories = ["P", "Z", "C"];
+
+        /// <summary>The complement of a BMP escape such as \S: every other BMP code unit except surrogates, plus all astral code points.</summary>
+        private static void AddNegatedBmp(CharClass cls, string bmpFragment)
+        {
+            cls.Alts.Add($"[^{bmpFragment}\\uD800-\\uDFFF]");
+            cls.Astral.Add((0x10000, 0x10FFFF));
+        }
+
+        /// <summary>
+        /// Adds <c>\p{name}</c> (or <c>\P{name}</c> when <paramref name="negate"/>) to a class. The BMP part uses the .NET
+        /// property; the astral part comes from <see cref="UnicodeData"/> because .NET regexes only see UTF-16 code units.
+        /// </summary>
+        private static void AddProperty(CharClass cls, string name, bool negate)
+        {
+            bool block = name.StartsWith("Is", StringComparison.Ordinal) && name.Length > 2;
+            List<(int Lo, int Hi)> astral = block ? UnicodeData.AstralBlock(name) : UnicodeData.AstralCategory(name);
+            string? bmp = block && UnicodeData.IsAstralOnlyBlock(name) ? null : $"\\p{{{name}}}";
+            if (!negate)
+            {
+                if (bmp != null)
+                {
+                    if (name == "C") cls.Alts.Add(@"[\p{C}-[\uD800-\uDFFF]]"); // .NET counts surrogates (Cs) as C
+                    else cls.Frags.Add(bmp);
+                }
+                cls.Astral.AddRange(astral);
+            }
+            else
+            {
+                cls.Alts.Add(bmp == null ? @"[^\uD800-\uDFFF]" : $"[^{bmp}\\uD800-\\uDFFF]");
+                cls.Astral.AddRange(UnicodeData.ComplementAstral(astral));
+            }
         }
     }
 }
