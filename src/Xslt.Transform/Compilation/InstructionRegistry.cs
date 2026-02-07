@@ -68,6 +68,9 @@ internal static class InstructionRegistry
         "character-map", "decimal-format", "function", "import-schema", "key", "namespace-alias",
     ];
 
+    /// <summary>True if the XSLT instruction <c>xsl:<paramref name="local"/></c> is implemented (what <c>element-available</c> reports).</summary>
+    public static bool IsInstructionAvailable(string local) => Instructions.ContainsKey(local);
+
     public static Instruction CompileInstruction(CompileContext cc, XElement element, Scope scope)
     {
         string local = element.Name.LocalName;

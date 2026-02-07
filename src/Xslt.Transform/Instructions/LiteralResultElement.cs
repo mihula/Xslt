@@ -10,7 +10,7 @@ namespace Xslt.Transform.Instructions;
 internal sealed class LiteralResultElement : Instruction
 {
     private static readonly HashSet<string> IgnoredXslAttributes =
-        ["version", "exclude-result-prefixes", "extension-element-prefixes", "xpath-default-namespace", "default-collation", "use-when", "inherit-namespaces"];
+        ["version", "exclude-result-prefixes", "extension-element-prefixes", "xpath-default-namespace", "default-collation", "use-when", "inherit-namespaces", "validation", "type"];
 
     private readonly QName _name;
     private readonly (string Prefix, string Uri)[] _namespaces;
@@ -40,7 +40,7 @@ internal sealed class LiteralResultElement : Instruction
             if (a.IsNamespaceDeclaration) continue;
             if (a.Name.Namespace == XsltNs.Xsl)
             {
-                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets")
+                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets" && !scope.Forwards)
                     throw new XsltStaticException("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
                 continue;
             }

@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Templates;
 
 /// <summary>A call site recorded at compile time and checked once all templates are known (XTSE0650, XTSE0680).</summary>
-internal sealed record CallSite(QName Name, QName[] ParameterNames);
+internal sealed record CallSite(QName Name, QName[] ParameterNames, bool Backwards = false);
 
 /// <summary><c>xsl:call-template</c>: runs a named template with the current focus.</summary>
 internal sealed class CallTemplateInstruction(QName name, WithParam[] parameters) : Instruction
@@ -24,7 +24,7 @@ internal sealed class CallTemplateInstruction(QName name, WithParam[] parameters
         }
         var names = ps.Select(p => p.Name).ToArray();
         if (names.Distinct().Count() != names.Length) throw new XsltStaticException("XTSE0670", "Duplicate parameter name in xsl:call-template");
-        cc.CallSites.Add(new CallSite(name, names));
+        cc.CallSites.Add(new CallSite(name, names, scope.Backwards));
         return new CallTemplateInstruction(name, ps.ToArray());
     }
 

@@ -11,10 +11,9 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
-        var loader = new ModuleLoader(options);
-        loader.Load(baseUri, stylesheet);
-
         var cc = new CompileContext(options);
+        var loader = new ModuleLoader(cc);
+        loader.Load(baseUri, stylesheet);
 
         // Pass 1: names of the global variables and parameters, so that every expression may refer to every global.
         foreach (var d in loader.Declarations)
@@ -46,7 +45,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             if (!named.TryGetValue(site.Name, out var target))
                 throw new XsltStaticException("XTSE0650", $"No template named '{site.Name}' exists");
             foreach (var p in site.ParameterNames)
-                if (!target.Params.Any(d => d.Name == p))
+                if (!site.Backwards && !target.Params.Any(d => d.Name == p))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
         }
 

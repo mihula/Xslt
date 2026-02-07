@@ -123,9 +123,16 @@ internal sealed class CompileContext
                 case XElement e:
                 {
                     var inner = scope.Enter(e);
-                    Instruction ins = e.Name.Namespace == XsltNs.Xsl
-                        ? InstructionRegistry.CompileInstruction(this, e, inner)
-                        : Instructions.LiteralResultElement.Compile(this, e, inner);
+                    Instruction ins;
+                    if (e.Name.Namespace == XsltNs.Xsl)
+                    {
+                        string local = e.Name.LocalName;
+                        if (local == "fallback") ins = Static.FallbackInstructions.Ignored;
+                        else if (!Static.XsltSchema.IsInstruction(local)) ins = Static.FallbackInstructions.Compile(this, e, inner, false);
+                        else ins = InstructionRegistry.CompileInstruction(this, e, inner);
+                    }
+                    else if (inner.Ns.ExtensionUris.Contains(e.Name.NamespaceName)) ins = Static.FallbackInstructions.Compile(this, e, inner, true);
+                    else ins = Instructions.LiteralResultElement.Compile(this, e, inner);
                     list.Add(ins);
                     if (ins is IVariableBinding vb)
                     {

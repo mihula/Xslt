@@ -8,8 +8,10 @@ namespace Xslt.Transform.Compilation;
 /// declarations. Handles simplified stylesheets, xml:base, stylesheet whitespace stripping, <c>xsl:include</c> (declarations are
 /// inlined at the position of the include) and <c>xsl:import</c> (imported declarations get a lower import precedence).
 /// </summary>
-internal sealed class ModuleLoader(XsltCompilerOptions options)
+internal sealed class ModuleLoader(CompileContext cc)
 {
+    private readonly XsltCompilerOptions options = cc.Options;
+    private readonly Static.StylesheetValidator _validator = new(cc);
     private int _nextPrecedence;
     private int _nextOrder;
 
@@ -135,7 +137,7 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
     }
 
     /// <summary>Returns the xsl:stylesheet / xsl:transform element of a module (synthesizing it for a simplified stylesheet), after whitespace stripping.</summary>
-    private static XElement StylesheetElement(XDocument doc)
+    private XElement StylesheetElement(XDocument doc)
     {
         var root = doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
         StripStylesheetWhitespace(root);
@@ -143,6 +145,7 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         {
             if (root.Attribute("version") == null)
                 throw new XsltStaticException("XTSE0010", $"xsl:{root.Name.LocalName} requires the attribute 'version'");
+            _validator.ProcessModule(root);
             return root;
         }
         if (root.Name.Namespace == XsltNs.Xsl)
@@ -156,6 +159,7 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         root.Remove();
         var template = new XElement(XsltNs.Xsl + "template", new XAttribute("match", "/"), root);
         var wrapper = new XElement(XsltNs.Xsl + "stylesheet", new XAttribute("version", version), template);
+        _validator.ProcessModule(wrapper);
         return wrapper;
     }
 
