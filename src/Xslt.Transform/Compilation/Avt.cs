@@ -10,8 +10,9 @@ namespace Xslt.Transform.Compilation;
 internal sealed class Avt
 {
     private readonly object[] _parts;   // string or XPathExpression
+    private readonly bool _backwards;   // backwards-compatible behavior: only the first item of an expression's value is used
 
-    private Avt(object[] parts) { _parts = parts; }
+    private Avt(object[] parts, bool backwards) { _parts = parts; _backwards = backwards; }
 
     public bool IsConstant => _parts.Length == 0 || (_parts.Length == 1 && _parts[0] is string);
 
@@ -42,7 +43,7 @@ internal sealed class Avt
             else { lit.Append(c); i++; }
         }
         if (lit.Length > 0) parts.Add(lit.ToString());
-        return new Avt(parts.ToArray());
+        return new Avt(parts.ToArray(), scope.Backwards);
     }
 
     /// <summary>Finds the '}' that closes an expression starting at <paramref name="start"/>, skipping string literals.</summary>
@@ -67,7 +68,11 @@ internal sealed class Avt
         foreach (var p in _parts)
         {
             if (p is string s) sb.Append(s);
-            else sb.Append(Util.JoinAtomized(((XPathExpression)p).Evaluate(ctx.Dc), " "));
+            else
+            {
+                var value = ((XPathExpression)p).Evaluate(ctx.Dc);
+                sb.Append(_backwards ? Util.FirstAtomized(value) : Util.JoinAtomized(value, " "));
+            }
         }
         return sb.ToString();
     }
@@ -75,6 +80,9 @@ internal sealed class Avt
 
 internal static class Util
 {
+    /// <summary>The string value of the atomized first item (empty string for an empty sequence): XSLT 2.0 backwards-compatible behavior.</summary>
+    public static string FirstAtomized(ISequence seq) => seq.Count == 0 ? "" : Atomics.AtomizeItem(seq[0]).StringValue;
+
     /// <summary>Atomizes the sequence and joins the string values with <paramref name="separator"/>.</summary>
     public static string JoinAtomized(ISequence seq, string separator)
     {

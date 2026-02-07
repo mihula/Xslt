@@ -58,7 +58,18 @@ internal sealed class CompileContext
 
     public XPathExpression XPath(string text, Scope scope, XElement el)
     {
-        try { return XPathExpression.Compile(text, scope.Static); }
+        var sc = scope.Static;
+        try
+        {
+            // Backwards-compatible behavior (XSLT 2.0 section 3.8): every call of a function that is not available (outside the
+            // standard function namespace) binds to a fallback that raises XTDE1425 only when it is evaluated. The XPath library
+            // has no wildcard seam, so each unknown name found by the static check is registered and the expression is compiled again.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { return XPathExpression.Compile(text, sc); }
+                catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && Static.FallbackFunctions.TryRegister(e, scope, ref sc)) { }
+            }
+        }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
     }
 

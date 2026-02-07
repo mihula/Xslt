@@ -22,7 +22,7 @@ internal sealed class TextInstruction(string text) : Instruction
 }
 
 /// <summary><c>xsl:value-of</c>.</summary>
-internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator) : Instruction
+internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool firstItemOnly) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
@@ -30,13 +30,17 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
         CompileContext.YesNo(el, "disable-output-escaping", false);
-        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope));
+        // Backwards-compatible behavior: with select and without separator only the first item is used (XSLT 2.0 section 11.4.2).
+        bool firstItemOnly = scope.Backwards && select != null && el.Attribute("separator") == null;
+        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope), firstItemOnly);
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
-        string s = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), sep) : body!.EvaluateString(ctx, sep);
+        string s = select != null
+            ? (firstItemOnly ? Util.FirstAtomized(select.Evaluate(ctx.Dc)) : Util.JoinAtomized(select.Evaluate(ctx.Dc), sep))
+            : body!.EvaluateString(ctx, sep);
         output.Text(s);
     }
 }
