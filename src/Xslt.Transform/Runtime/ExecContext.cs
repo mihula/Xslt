@@ -66,16 +66,21 @@ internal sealed class ExecContext
     /// <summary>The mode in effect for <c>#current</c>.</summary>
     public QName Mode { get; }
     public TemplateRule? Rule { get; }
+    /// <summary>The template rule alternative chosen for the context item: the "current template rule" of <c>xsl:apply-imports</c> and <c>xsl:next-match</c>; null when absent.</summary>
+    public RuleEntry? Matched { get; }
 
-    public ExecContext(RunState run, DynamicContext dc, QName mode, TemplateRule? rule)
+    public ExecContext(RunState run, DynamicContext dc, QName mode, TemplateRule? rule, RuleEntry? matched = null)
     {
-        Run = run; Dc = dc; Mode = mode; Rule = rule;
+        Run = run; Dc = dc; Mode = mode; Rule = rule; Matched = matched;
     }
 
     public IItem? ContextItem => Dc.ContextItem;
 
     /// <summary>A context with its own variable scope (a copy of the focus); bindings added to it do not leak back.</summary>
-    public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule);
+    public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule, Matched);
+
+    /// <summary>The same focus and variables, but with no current template rule (inside xsl:for-each and similar instructions, XSLT 2.0 section 6.6).</summary>
+    public ExecContext WithoutCurrentRule() => Matched == null && Rule == null ? this : new(Run, Dc, Mode, null, null);
 
     public void Bind(QName name, ISequence value) => Dc.SetVariable(name, value);
 }

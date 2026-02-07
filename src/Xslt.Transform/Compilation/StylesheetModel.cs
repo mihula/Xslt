@@ -10,20 +10,22 @@ namespace Xslt.Transform.Compilation;
 /// <summary>The immutable result of compiling a stylesheet. Shared by all runs; never modified after construction.</summary>
 internal sealed class StylesheetModel
 {
-    private readonly Dictionary<QName, RuleEntry[]> _modes;
-    private readonly RuleEntry[] _allModeRules;
+    private readonly Dictionary<QName, RuleSet> _modes;
+    private readonly RuleSet _allModeRules;
 
     public IReadOnlyDictionary<QName, TemplateRule> NamedTemplates { get; }
     public GlobalVariable[] Globals { get; }
     public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
     public SourceWhitespaceRules? Whitespace { get; }
     public SerializationParameters Output { get; }
+    /// <summary>Two matching rules of equal precedence and priority are XTRE0540 (otherwise the later one wins).</summary>
+    public bool FailOnMultipleMatch { get; init; }
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,
         Dictionary<QName, AttributeSet> attributeSets, SourceWhitespaceRules? whitespace, SerializationParameters output)
     {
-        _modes = modes; _allModeRules = allModeRules; NamedTemplates = named; Globals = globals;
+        _modes = modes.ToDictionary(kv => kv.Key, kv => new RuleSet(kv.Value)); _allModeRules = new RuleSet(allModeRules); NamedTemplates = named; Globals = globals;
         AttributeSets = attributeSets; Whitespace = whitespace; Output = output;
     }
 
@@ -31,5 +33,5 @@ internal sealed class StylesheetModel
     public bool HasMode(QName mode) => _modes.ContainsKey(mode);
 
     /// <summary>The template rules of a mode, best match first. A mode without declared rules only has the rules declared for #all.</summary>
-    public RuleEntry[] RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;
+    public RuleSet RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;
 }

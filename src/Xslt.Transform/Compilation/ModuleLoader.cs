@@ -25,7 +25,7 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
 
     private static XDocument Parse(Uri baseUri, Stream stream)
     {
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
+        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = LocalFileResolver.Instance };
         try
         {
             using var reader = XmlReader.Create(stream, settings, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString);
@@ -34,6 +34,18 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         catch (XmlException e)
         {
             throw new XsltStaticException("XTSE0010", $"The stylesheet is not well-formed XML: {e.Message}");
+        }
+    }
+
+    /// <summary>Resolves the external DTD subset of a stylesheet module (entities such as <c>&amp;child;</c>) from the local file system only.</summary>
+    private sealed class LocalFileResolver : XmlResolver
+    {
+        public static readonly LocalFileResolver Instance = new();
+
+        public override object? GetEntity(Uri absoluteUri, string? role, Type? ofObjectToReturn)
+        {
+            if (!absoluteUri.IsFile) throw new XmlException($"External resource '{absoluteUri}' is not a local file and is not loaded");
+            return File.OpenRead(absoluteUri.LocalPath);
         }
     }
 
@@ -50,14 +62,25 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         return s ?? throw new XsltStaticException(code, $"Cannot retrieve the stylesheet module '{target}'");
     }
 
-    private static Uri Resolve(XElement directive, Uri moduleUri)
+    private static Uri Resolve(XElement directive, Uri moduleUri) => Resolve(directive, moduleUri, out _);
+
+    /// <summary>Resolves the href of an include/import; a fragment identifier (an embedded stylesheet module) is returned separately.</summary>
+    private static Uri Resolve(XElement directive, Uri moduleUri, out string? fragment)
     {
         string href = directive.Attribute("href")?.Value
             ?? throw new XsltStaticException("XTSE0010", $"xsl:{directive.Name.LocalName} requires the attribute 'href'");
+        fragment = null;
+        int hash = href.IndexOf('#');
+        if (hash >= 0) { fragment = Uri.UnescapeDataString(href[(hash + 1)..]); href = href[..hash]; }
         if (!Uri.TryCreate(EffectiveBase(directive, moduleUri), href, out var target))
             throw new XsltStaticException("XTSE0165", $"Invalid href '{href}'");
         return target;
     }
+
+    /// <summary>The element with the given ID (xml:id or an attribute named id, which is how DTD-declared IDs are approximated) in the document.</summary>
+    private static XElement FindById(XDocument doc, string id, Uri target) =>
+        doc.Descendants().FirstOrDefault(e => e.Attribute(XsltNs.XmlId)?.Value == id || e.Attribute("id")?.Value == id)
+        ?? throw new XsltStaticException("XTSE0165", $"The fragment '#{id}' does not identify an element in '{target}'");
 
     /// <summary>The base URI of an element: the module URI adjusted by the xml:base attributes of the element and its ancestors.</summary>
     private static Uri EffectiveBase(XElement el, Uri moduleUri)
@@ -74,22 +97,23 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         return current;
     }
 
-    private void LoadModule(XDocument doc, Uri moduleUri, List<string> path)
+    private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null)
     {
-        var root = StylesheetElement(doc);
+        var root = StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri));
         var own = new List<XElement>();
-        var imports = new List<XElement>();
+        var imports = new List<(XElement Element, Uri ModuleUri)>();
+        int importFloor = _nextPrecedence;   // the modules imported by this stylesheet level get precedences [importFloor, own precedence)
         Flatten(root, moduleUri, path, own, imports);
 
-        foreach (var imp in imports)
+        foreach (var (imp, impModuleUri) in imports)
         {
-            var target = Resolve(imp, moduleUri);
-            string key = Key(target);
+            var target = Resolve(imp, impModuleUri, out var importFragment);
+            string key = Key(target) + (importFragment == null ? "" : "#" + importFragment);
             if (path.Contains(key)) throw new XsltStaticException("XTSE0210", $"Circular xsl:import of '{target}'");
             XDocument idoc;
             using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
             path.Add(key);
-            LoadModule(idoc, target, path);
+            LoadModule(idoc, target, path, importFragment);
             path.RemoveAt(path.Count - 1);
         }
 
@@ -99,23 +123,23 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
             // Pin the effective base URI on the declaration so it survives flattening (the module's own URI is lost otherwise).
             var b = EffectiveBase(d, moduleUri);
             if (b.IsAbsoluteUri) d.SetAttributeValue(XsltNs.XmlBase, b.AbsoluteUri);
-            Declarations.Add(new Declaration(d, precedence, _nextOrder++));
+            Declarations.Add(new Declaration(d, precedence, _nextOrder++, importFloor));
         }
     }
 
-    private void Flatten(XElement stylesheet, Uri moduleUri, List<string> path, List<XElement> own, List<XElement> imports)
+    private void Flatten(XElement stylesheet, Uri moduleUri, List<string> path, List<XElement> own, List<(XElement Element, Uri ModuleUri)> imports)
     {
         bool seenDeclaration = false;
         foreach (var child in stylesheet.Elements())
         {
             if (child.Name == XsltNs.Xsl + "include")
             {
-                var target = Resolve(child, moduleUri);
-                string key = Key(target);
+                var target = Resolve(child, moduleUri, out var fragment);
+                string key = Key(target) + (fragment == null ? "" : "#" + fragment);
                 if (path.Contains(key)) throw new XsltStaticException("XTSE0180", $"Circular xsl:include of '{target}'");
                 XDocument idoc;
                 using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
-                var iroot = StylesheetElement(idoc);
+                var iroot = StylesheetElement(idoc, fragment == null ? null : FindById(idoc, fragment, target));
                 path.Add(key);
                 Flatten(iroot, target, path, own, imports);
                 path.RemoveAt(path.Count - 1);
@@ -124,7 +148,7 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
             else if (child.Name == XsltNs.Xsl + "import")
             {
                 if (seenDeclaration) throw new XsltStaticException("XTSE0200", "xsl:import must precede all other top-level elements");
-                imports.Add(child);
+                imports.Add((child, moduleUri));
             }
             else
             {
@@ -135,9 +159,9 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
     }
 
     /// <summary>Returns the xsl:stylesheet / xsl:transform element of a module (synthesizing it for a simplified stylesheet), after whitespace stripping.</summary>
-    private static XElement StylesheetElement(XDocument doc)
+    private static XElement StylesheetElement(XDocument doc, XElement? embedded = null)
     {
-        var root = doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
+        var root = embedded ?? doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
         StripStylesheetWhitespace(root);
         if (root.Name == XsltNs.Xsl + "stylesheet" || root.Name == XsltNs.Xsl + "transform")
         {
