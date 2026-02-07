@@ -20,6 +20,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         foreach (var d in loader.Declarations)
         {
             var el = d.Element;
+            if (el.Name == XsltNs.Xsl + "function") { Functions.User.UserFunctions.Predeclare(cc, el); continue; }
             if (el.Name.Namespace != XsltNs.Xsl || el.Name.LocalName is not ("variable" or "param")) continue;
             var scope = cc.RootScopeFor(el);
             cc.GlobalVariableNames.Add(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el));
@@ -46,7 +47,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             if (!named.TryGetValue(site.Name, out var target))
                 throw new XsltStaticException("XTSE0650", $"No template named '{site.Name}' exists");
             foreach (var p in site.ParameterNames)
-                if (!target.Params.Any(d => d.Name == p))
+                if (!target.Params.Any(d => d.Name == p && !d.Tunnel))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
         }
 

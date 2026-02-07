@@ -61,7 +61,8 @@ internal sealed class SequenceSink : IResultSink
     public void Namespace(string prefix, string uri)
     {
         if (_depth > 0) { _tree!.Namespace(prefix, uri); return; }
-        throw new XsltDynamicException("XTDE0420", "A free-standing namespace node cannot be constructed here");
+        FlushText();
+        _items.Add(Variables.NamespaceNodes.Create(prefix, uri));
     }
 
     public void EndElement()
