@@ -84,6 +84,17 @@ internal abstract class FixupSink : IResultSink
         EmitText(value);
     }
 
+    public void RawText(string value)
+    {
+        _lastWasAtomic = false;
+        if (value.Length == 0) return;
+        FlushPending();
+        EmitRawText(value);
+    }
+
+    /// <summary>Text with output escaping disabled; sinks that do not track the property write it as ordinary text.</summary>
+    protected virtual void EmitRawText(string value) => EmitText(value);
+
     public void Comment(string value)
     {
         FlushPending();

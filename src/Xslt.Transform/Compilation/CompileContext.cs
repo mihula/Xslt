@@ -33,7 +33,8 @@ internal sealed class CompileContext
     public List<GlobalVariable> Globals { get; } = [];
     public Dictionary<QName, List<AttributeSetPart>> AttributeSets { get; } = [];
     public List<SpaceRule> SpaceRules { get; } = [];
-    public SerializationParameters Output { get; set; } = SerializationParameters.Default;
+    /// <summary>xsl:output and xsl:character-map declarations (WP-B6), merged into output definitions when the model is built.</summary>
+    public OutputCollector Outputs { get; } = new();
     /// <summary>Every attribute set referenced by use-attribute-sets, checked against the declarations when the model is built (XTSE0710).</summary>
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>

@@ -287,6 +287,10 @@ public class LoadingTests
     }
 
     [Fact]
-    public void Output_LaterDeclarationsOverrideEarlierAttributes() =>
-        Assert.Equal("<a/>", T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"no\" method=\"xml\"/><xsl:output omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a/></xsl:template>")).Serialize());
+    public void Output_DeclarationsOfOneDefinitionAreMerged() =>
+        Assert.Equal("<a/>", T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"yes\"/><xsl:output method=\"xml\"/><xsl:template match=\"/\"><a/></xsl:template>")).Serialize());
+
+    [Fact]
+    public void Output_ConflictingValuesOfTheSamePrecedenceAreXTSE1560() =>
+        Assert.Equal("XTSE1560", T.Code(T.Sheet("<xsl:output omit-xml-declaration=\"no\" method=\"xml\"/><xsl:output omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a/></xsl:template>")));
 }

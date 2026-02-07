@@ -20,6 +20,9 @@ public sealed class XdmResult
     public XdmSequence Items => XdmSequence.Of(Root);
     public SerializationParameters Serialization { get; }
 
+    /// <summary>The recorded events of the tree (kept for results built by a final result sink: they carry disable-output-escaping); null otherwise.</summary>
+    internal IReadOnlyList<SerEvent>? Events { get; init; }
+
     /// <summary>Serializes with the stylesheet's xsl:output parameters.</summary>
     public string Serialize()
     {
@@ -28,13 +31,19 @@ public sealed class XdmResult
         return w.ToString();
     }
 
-    public void Serialize(TextWriter writer) => SerializerSink.Serialize(Root, Serialization, writer);
+    public void Serialize(TextWriter writer) => Write(Serialization, writer);
+
+    private void Write(SerializationParameters parameters, TextWriter writer)
+    {
+        if (Events != null) Serializer.Write(Events, parameters, writer);
+        else SerializerSink.Serialize(Root, parameters, writer);
+    }
 
     /// <summary>Serializes with explicit parameters (for example without the XML declaration).</summary>
     public string Serialize(SerializationParameters parameters)
     {
         using var w = new StringWriter();
-        SerializerSink.Serialize(Root, parameters, w);
+        Write(parameters, w);
         return w.ToString();
     }
 }

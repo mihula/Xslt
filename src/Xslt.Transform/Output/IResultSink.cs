@@ -22,4 +22,9 @@ public interface IResultSink
     /// space); nodes are copied into a tree-building sink, or kept as they are by <see cref="SequenceSink"/>.
     /// </summary>
     void Item(IItem item);
+    /// <summary>
+    /// Text whose output escaping is disabled (<c>disable-output-escaping="yes"</c>). Only a sink that writes a final result tree keeps the
+    /// property; every other sink treats it as ordinary text (temporary trees and sequences ignore it).
+    /// </summary>
+    void RawText(string value) => Text(value);
 }

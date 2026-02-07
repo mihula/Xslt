@@ -18,6 +18,8 @@ internal sealed class StylesheetModel
     public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
     public SourceWhitespaceRules? Whitespace { get; }
     public SerializationParameters Output { get; }
+    /// <summary>The merged output definitions (unnamed, named, character maps) for xsl:result-document.</summary>
+    public OutputDefinitions Outputs { get; init; } = OutputDefinitions.Empty;
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,

@@ -14,30 +14,36 @@ internal sealed class TextInstruction(string text) : Instruction
     public static Instruction CompileXslText(CompileContext cc, XElement el, Scope scope)
     {
         if (el.Elements().Any()) throw new XsltStaticException("XTSE0010", "xsl:text must contain only text");
-        CompileContext.YesNo(el, "disable-output-escaping", false); // validated; not applied yet (WP-B6)
-        return new TextInstruction(el.Value);
+        return new TextInstruction(el.Value, CompileContext.YesNo(el, "disable-output-escaping", false));
     }
 
-    public override void Execute(ExecContext ctx, IResultSink output) => output.Text(text);
+    private readonly bool _disableEscaping;
+
+    public TextInstruction(string text, bool disableEscaping) : this(text) { _disableEscaping = disableEscaping; }
+
+    public override void Execute(ExecContext ctx, IResultSink output)
+    {
+        if (_disableEscaping) output.RawText(text); else output.Text(text);
+    }
 }
 
 /// <summary><c>xsl:value-of</c>.</summary>
-internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator) : Instruction
+internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool disableEscaping) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var select = cc.OptionalXPath(el, "select", scope);
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
-        CompileContext.YesNo(el, "disable-output-escaping", false);
-        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope));
+        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
+            CompileContext.YesNo(el, "disable-output-escaping", false));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
         string s = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), sep) : body!.EvaluateString(ctx, sep);
-        output.Text(s);
+        if (disableEscaping) output.RawText(s); else output.Text(s);
     }
 }
 

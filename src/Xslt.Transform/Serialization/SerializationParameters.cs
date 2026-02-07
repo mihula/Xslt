@@ -3,22 +3,91 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Serialization;
 
 /// <summary>
-/// Serialization parameters from <c>xsl:output</c> (the unnamed output definition). The minimal serializer applies
-/// <see cref="Method"/> (xml and text; html/xhtml currently fall back to xml), <see cref="OmitXmlDeclaration"/>, <see cref="Encoding"/>
-/// (label only), <see cref="Standalone"/> and <see cref="Version"/>. The remaining parameters are recorded for the serialization package.
+/// Serialization parameters of one output definition (<c>xsl:output</c>, optionally overridden by <c>xsl:result-document</c>).
+/// Every parameter distinguishes "explicitly specified" (the <c>...Raw</c> property is non-null) from "absent": defaults that
+/// depend on the output method or on the result tree (method itself, indent, media type, encoding behaviour) are resolved when the
+/// result is serialized, by <see cref="Serializer"/>. The public properties return the effective value with the XML-method default.
 /// </summary>
 public sealed record SerializationParameters
 {
-    public string Method { get; init; } = "xml";
-    public bool OmitXmlDeclaration { get; init; }
-    public bool Indent { get; init; }
-    public string Encoding { get; init; } = "UTF-8";
-    public string? Standalone { get; init; }
-    public string Version { get; init; } = "1.0";
-    public string? MediaType { get; init; }
-    public string? DoctypePublic { get; init; }
-    public string? DoctypeSystem { get; init; }
+    public string? MethodRaw { get; init; }
+    public string? VersionRaw { get; init; }
+    public string? EncodingRaw { get; init; }
+    public bool? OmitXmlDeclarationRaw { get; init; }
+    public bool? IndentRaw { get; init; }
+    /// <summary>"yes", "no" or "omit"; null when not specified.</summary>
+    public string? StandaloneRaw { get; init; }
+    public string? MediaTypeRaw { get; init; }
+    /// <summary>Zero length means "explicitly absent".</summary>
+    public string? DoctypePublicRaw { get; init; }
+    /// <summary>Zero length means "explicitly absent".</summary>
+    public string? DoctypeSystemRaw { get; init; }
+    public bool? EscapeUriAttributesRaw { get; init; }
+    public bool? IncludeContentTypeRaw { get; init; }
+    public bool? UndeclarePrefixesRaw { get; init; }
+    public bool? ByteOrderMarkRaw { get; init; }
+    public string? NormalizationFormRaw { get; init; }
+    /// <summary>Union of all declared cdata-section-elements.</summary>
     public IReadOnlyList<QName> CdataSectionElements { get; init; } = [];
+    /// <summary>The expanded character map (code point to replacement string); null or empty when no character map applies.</summary>
+    public IReadOnlyDictionary<int, string>? CharacterMap { get; init; }
+
+    /// <summary>The output method; the XML default when not specified (see <see cref="MethodRaw"/>: when null the serializer picks the method from the result tree).</summary>
+    public string Method { get => MethodRaw ?? "xml"; init => MethodRaw = value; }
+    public string Version { get => VersionRaw ?? "1.0"; init => VersionRaw = value; }
+    public string Encoding { get => EncodingRaw ?? "UTF-8"; init => EncodingRaw = value; }
+    public bool OmitXmlDeclaration { get => OmitXmlDeclarationRaw ?? false; init => OmitXmlDeclarationRaw = value; }
+    public bool Indent { get => IndentRaw ?? false; init => IndentRaw = value; }
+    /// <summary>"yes", "no" or null (omit).</summary>
+    public string? Standalone { get => StandaloneRaw is null or "omit" ? null : StandaloneRaw; init => StandaloneRaw = value ?? "omit"; }
+    public string? MediaType { get => MediaTypeRaw; init => MediaTypeRaw = value; }
+    public string? DoctypePublic { get => string.IsNullOrEmpty(DoctypePublicRaw) ? null : DoctypePublicRaw; init => DoctypePublicRaw = value; }
+    public string? DoctypeSystem { get => string.IsNullOrEmpty(DoctypeSystemRaw) ? null : DoctypeSystemRaw; init => DoctypeSystemRaw = value; }
+    public bool EscapeUriAttributes { get => EscapeUriAttributesRaw ?? true; init => EscapeUriAttributesRaw = value; }
+    public bool IncludeContentType { get => IncludeContentTypeRaw ?? true; init => IncludeContentTypeRaw = value; }
+    public bool UndeclarePrefixes { get => UndeclarePrefixesRaw ?? false; init => UndeclarePrefixesRaw = value; }
+    public string NormalizationForm { get => NormalizationFormRaw ?? "none"; init => NormalizationFormRaw = value; }
 
     public static SerializationParameters Default { get; } = new();
+
+    /// <summary>
+    /// Overlays <paramref name="over"/> on this definition the way one <c>xsl:output</c> overrides another: explicit values win,
+    /// cdata-section-elements are united and character maps supplement (the overlay takes precedence).
+    /// </summary>
+    public SerializationParameters Overlay(SerializationParameters over)
+    {
+        var cdata = CdataSectionElements;
+        if (over.CdataSectionElements.Count > 0)
+        {
+            var list = new List<QName>(cdata);
+            foreach (var q in over.CdataSectionElements) if (!list.Contains(q)) list.Add(q);
+            cdata = list;
+        }
+        var map = CharacterMap;
+        if (over.CharacterMap is { Count: > 0 })
+        {
+            var d = map == null ? new Dictionary<int, string>() : new Dictionary<int, string>(map);
+            foreach (var kv in over.CharacterMap) d[kv.Key] = kv.Value;
+            map = d;
+        }
+        return this with
+        {
+            MethodRaw = over.MethodRaw ?? MethodRaw,
+            VersionRaw = over.VersionRaw ?? VersionRaw,
+            EncodingRaw = over.EncodingRaw ?? EncodingRaw,
+            OmitXmlDeclarationRaw = over.OmitXmlDeclarationRaw ?? OmitXmlDeclarationRaw,
+            IndentRaw = over.IndentRaw ?? IndentRaw,
+            StandaloneRaw = over.StandaloneRaw ?? StandaloneRaw,
+            MediaTypeRaw = over.MediaTypeRaw ?? MediaTypeRaw,
+            DoctypePublicRaw = over.DoctypePublicRaw ?? DoctypePublicRaw,
+            DoctypeSystemRaw = over.DoctypeSystemRaw ?? DoctypeSystemRaw,
+            EscapeUriAttributesRaw = over.EscapeUriAttributesRaw ?? EscapeUriAttributesRaw,
+            IncludeContentTypeRaw = over.IncludeContentTypeRaw ?? IncludeContentTypeRaw,
+            UndeclarePrefixesRaw = over.UndeclarePrefixesRaw ?? UndeclarePrefixesRaw,
+            ByteOrderMarkRaw = over.ByteOrderMarkRaw ?? ByteOrderMarkRaw,
+            NormalizationFormRaw = over.NormalizationFormRaw ?? NormalizationFormRaw,
+            CdataSectionElements = cdata,
+            CharacterMap = map,
+        };
+    }
 }
