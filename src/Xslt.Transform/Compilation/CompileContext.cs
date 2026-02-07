@@ -13,8 +13,8 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Compilation;
 
-/// <summary>A top-level declaration with its import precedence and its position in the flattened stylesheet.</summary>
-internal sealed record Declaration(XElement Element, int Precedence, int Order);
+/// <summary>A top-level declaration with its import precedence, its position in the flattened stylesheet and the lowest import precedence of the modules imported by its stylesheet level (<c>xsl:apply-imports</c> range).</summary>
+internal sealed record Declaration(XElement Element, int Precedence, int Order, int ImportFloor = 0);
 
 /// <summary>
 /// State of one stylesheet compilation: the shared XPath function library, the names of the global variables and the builders

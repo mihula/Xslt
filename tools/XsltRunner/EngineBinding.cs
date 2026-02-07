@@ -25,7 +25,7 @@ public sealed class RealEngine : IXsltEngine
     {
         try
         {
-            var options = new XsltCompilerOptions();
+            var options = new XsltCompilerOptions { OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 

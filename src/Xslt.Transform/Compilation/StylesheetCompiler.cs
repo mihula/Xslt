@@ -48,6 +48,10 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             foreach (var p in site.ParameterNames)
                 if (!target.Params.Any(d => d.Name == p))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
+            // A required parameter must be supplied by every xsl:call-template (tunnel parameters arrive implicitly: WP-B2 must exempt them here).
+            foreach (var d in target.Params)
+                if (d.Required && !site.ParameterNames.Contains(d.Name))
+                    throw new XsltStaticException("XTSE0690", $"The call of template '{site.Name}' does not supply the required parameter ${d.Name}");
         }
 
         // Global variables: for one name the declaration with the highest import precedence wins; a tie is XTSE0630.
@@ -65,11 +69,14 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
         CheckAttributeSets(cc, sets);
 
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output);
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
+        {
+            FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
+        };
     }
 
     private static RuleEntry[] Sort(IEnumerable<RuleEntry> rules) =>
-        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ToArray();
+        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ThenByDescending(r => r.Alternative).ToArray();
 
     private static void CheckAttributeSets(CompileContext cc, Dictionary<QName, AttributeSet> sets)
     {

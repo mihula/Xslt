@@ -158,6 +158,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var outFile = tc.Output?.File;
         var baseOut = new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
         var req = new TransformRequest { StylesheetUri = new Uri(sheetPath), Stylesheet = bytes, BaseOutputUri = baseOut };
+        req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 
         // ---- environment: sources, resources, collections
         var docsByUri = new Dictionary<string, INode>(StringComparer.Ordinal);
