@@ -72,8 +72,23 @@ internal sealed class VariableInstruction(VarDef def) : Instruction, IVariableBi
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new VariableInstruction(VariableValue.Compile(cc, el, scope));
 
-    public override void Execute(ExecContext ctx, IResultSink output) =>
-        ctx.Bind(VariableName, def.Evaluate(ctx, VariableValue.VariableTypeError));
+    public override void Execute(ExecContext ctx, IResultSink output)
+    {
+        ISequence value;
+        // A circular reference through a global variable only matters when the local variable is used: defer the error to the first use.
+        try { value = def.Evaluate(ctx, VariableValue.VariableTypeError); }
+        catch (XsltDynamicException e) when (e.ErrorCode == "XTDE0640") { value = new FailedValue(e); }
+        ctx.Bind(VariableName, value);
+    }
+}
+
+/// <summary>A variable value whose evaluation failed; the error is raised when the variable is used.</summary>
+internal sealed class FailedValue(Exception error) : ISequence
+{
+    public int Count => throw error;
+    public IItem this[int index] => throw error;
+    public IEnumerator<IItem> GetEnumerator() => throw error;
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 /// <summary>A template parameter declaration (<c>xsl:param</c> inside xsl:template).</summary>
@@ -90,6 +105,8 @@ internal sealed class ParamDeclaration(VarDef def, bool required, bool tunnel)
     {
         var def = VariableValue.Compile(cc, el, scope);
         bool required = CompileContext.YesNo(el, "required", false);
+        if (required && (def.Select != null || def.Body != null))
+            throw new XsltStaticException("XTSE0010", $"The required parameter ${def.Name} must not have a default value");
         bool tunnel = CompileContext.YesNo(el, "tunnel", false);
         return new ParamDeclaration(def, required, tunnel);
     }
@@ -201,6 +218,8 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
         if (isParam && CompileContext.YesNo(el, "tunnel", false))
             throw new XsltStaticException("XTSE0020", "Tunnel parameters are not allowed on global parameters");
         bool required = isParam && CompileContext.YesNo(el, "required", false);
+        if (required && (def.Select != null || def.Body != null))
+            throw new XsltStaticException("XTSE0010", $"The required parameter ${def.Name} must not have a default value");
         cc.Globals.Add(new GlobalVariable(def, isParam, required, d.Precedence));
     }
 }

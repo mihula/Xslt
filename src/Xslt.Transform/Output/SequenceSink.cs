@@ -1,4 +1,3 @@
-using System.Text;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -14,26 +13,14 @@ internal sealed class SequenceSink : IResultSink
     private Seq.Builder _items;
     private TreeSink? _tree;
     private int _depth;
-    private StringBuilder? _text;
 
     public ISequence Result()
     {
-        FlushText();
         return _items.ToSequence();
-    }
-
-    private void FlushText()
-    {
-        if (_text == null || _text.Length == 0) return;
-        var tree = new TreeSink();
-        tree.Text(_text.ToString());
-        _items.Add(tree.Complete().GetNode(1));
-        _text.Clear();
     }
 
     private void Standalone(Action<TreeSink> build)
     {
-        FlushText();
         var tree = new TreeSink();
         build(tree);
         _items.Add(tree.Complete().GetNode(1));
@@ -41,7 +28,7 @@ internal sealed class SequenceSink : IResultSink
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) { FlushText(); _tree = new TreeSink(); }
+        if (_depth == 0) _tree = new TreeSink();
         _tree!.StartElement(name);
         _depth++;
     }
@@ -50,7 +37,6 @@ internal sealed class SequenceSink : IResultSink
     {
         if (_depth > 0) { _tree!.Attribute(name, value); return; }
         // A free-standing attribute node: hang it on a scratch element and return the attribute node.
-        FlushText();
         var t = new TreeSink();
         t.StartElement(new QName("", "scratch"));
         t.Attribute(name, value);
@@ -61,7 +47,6 @@ internal sealed class SequenceSink : IResultSink
     public void Namespace(string prefix, string uri)
     {
         if (_depth > 0) { _tree!.Namespace(prefix, uri); return; }
-        FlushText();
         _items.Add(Variables.NamespaceNodes.Create(prefix, uri));
     }
 
@@ -77,9 +62,11 @@ internal sealed class SequenceSink : IResultSink
 
     public void Text(string value)
     {
-        if (value.Length == 0) return;
-        if (_depth > 0) { _tree!.Text(value); return; }
-        (_text ??= new StringBuilder()).Append(value);
+        // A free-standing text node: every text instruction yields a node of its own (text nodes are merged only when a tree is
+        // built), and a zero-length one is kept (XSLT 2.0 section 5.7.2).
+        if (_depth > 0) { if (value.Length > 0) _tree!.Text(value); return; }
+        if (value.Length == 0) { _items.Add(new Variables.EmptyTextNode()); return; }
+        Standalone(t => t.Text(value));
     }
 
     public void Comment(string value)
@@ -97,7 +84,6 @@ internal sealed class SequenceSink : IResultSink
     public void Item(IItem item)
     {
         if (_depth > 0) { _tree!.Item(item); return; }
-        FlushText();
         _items.Add(item);
     }
 }

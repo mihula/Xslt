@@ -30,7 +30,7 @@ internal static class TemplateExecution
                 holder.Value = item;
                 var entry = FindRule(rules, node, ctx.Dc);
                 if (entry != null) entry.Rule.Invoke(run, node, i + 1, n, mode, passed, output);
-                else BuiltIn(ctx, node, mode, output);
+                else BuiltIn(ctx, node, mode, passed, output);
             }
         }
         finally { holder.Value = saved; }
@@ -45,7 +45,7 @@ internal static class TemplateExecution
     }
 
     /// <summary>The built-in template rules (XSLT 2.0 section 6.6).</summary>
-    private static void BuiltIn(ExecContext ctx, INode node, QName mode, IResultSink output)
+    private static void BuiltIn(ExecContext ctx, INode node, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
     {
         switch (node.Kind)
         {
@@ -53,7 +53,7 @@ internal static class TemplateExecution
             case NodeKind.Element:
                 var b = new Seq.Builder();
                 foreach (var c in node.Children) b.Add(c);
-                Apply(ctx, b.ToSequence(), mode, null, output);
+                Apply(ctx, b.ToSequence(), mode, passed, output); // the built-in rules pass their parameters on
                 break;
             case NodeKind.Text:
             case NodeKind.Attribute:

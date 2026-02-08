@@ -40,6 +40,7 @@ internal static class TemplateDeclaration
         while (idx < children.Count && children[idx] is XElement pe && pe.Name == XsltNs.Xsl + "param")
         {
             var pd = ParamDeclaration.Compile(cc, pe, bodyScope.Enter(pe));
+            if (parameters.Any(x => x.Name == pd.Name)) throw new XsltStaticException("XTSE0580", $"Duplicate template parameter ${pd.Name}");
             parameters.Add(pd);
             bodyScope = bodyScope.WithVariable(pd.Name);
             idx++;

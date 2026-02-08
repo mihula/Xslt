@@ -75,6 +75,7 @@ internal static class UserFunctions
     /// <summary>Pass 1: makes the function known to every expression of the stylesheet (name and arity), before any expression is compiled.</summary>
     public static void Predeclare(CompileContext cc, XElement el)
     {
+        CompileContext.YesNo(el, "override", true); // validated (XTSE0020); stylesheet functions always override library functions of other namespaces
         var (name, ps) = Header(cc.RootScopeFor(el), el);
         var key = (name, ps.Length);
         if (cc.UserFunctions.ContainsKey(key)) return;

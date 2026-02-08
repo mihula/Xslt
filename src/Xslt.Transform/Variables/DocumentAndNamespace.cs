@@ -41,10 +41,10 @@ internal sealed class NamespaceInstruction(Avt name, XPathExpression? select, Se
             throw new XsltDynamicException("XTDE0920", $"'{prefix}' is not a valid namespace prefix");
         string uri = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), " ") : body!.EvaluateString(ctx, " ");
         if (uri.Length == 0 && prefix.Length > 0) throw new XsltDynamicException("XTDE0930", "The namespace URI of xsl:namespace is a zero-length string");
+        if (uri == "http://www.w3.org/2000/xmlns/" || uri.Count(c => c == '#') > 1 || !Uri.TryCreate(uri, UriKind.RelativeOrAbsolute, out _))
+            throw new XsltDynamicException("XTDE0905", $"'{uri}' is not a valid namespace URI");
         if (prefix == "xml" ? uri != XsltNs.XmlUri : uri == XsltNs.XmlUri)
             throw new XsltDynamicException("XTDE0925", $"The namespace '{uri}' cannot be bound to the prefix '{prefix}'");
-        if (uri == "http://www.w3.org/2000/xmlns/")
-            throw new XsltDynamicException("XTDE0925", "The xmlns namespace cannot be declared");
         output.Namespace(prefix, uri);
     }
 }
