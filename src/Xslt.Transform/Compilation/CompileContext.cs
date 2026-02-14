@@ -38,6 +38,10 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>Required non-tunnel parameters of the named templates (highest import precedence wins), for the XTSE0690 check at call sites.</summary>
+    public Dictionary<QName, (int Precedence, int Order, QName[] Required)> RequiredTemplateParams { get; } = [];
+    /// <summary>The xsl:namespace-alias declarations, resolved before any template is compiled.</summary>
+    public Static.NamespaceAliasTable Aliases { get; } = new();
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 

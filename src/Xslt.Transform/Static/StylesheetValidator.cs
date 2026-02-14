@@ -29,6 +29,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private static partial Regex DecimalLexical();
 
     private bool _anyExtension;
+    private readonly HashSet<string> _inputTypeAnnotations = [];
 
     /// <summary>Validates the module whose <c>xsl:stylesheet</c> / <c>xsl:transform</c> element is <paramref name="root"/> and applies <c>use-when</c>.</summary>
     public void ProcessModule(XElement root)
@@ -38,6 +39,12 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         CheckAttributes(root, spec);
         if (root.Attribute("default-validation") is { } dv && dv.Value.Trim() != "strip")
             throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+        if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
+        {
+            _inputTypeAnnotations.Add(ita.Value.Trim());
+            if (_inputTypeAnnotations.Count > 1)
+                throw Err("XTSE0265", "One module specifies input-type-annotations=\"strip\" and another \"preserve\"");
+        }
         ApplyUseWhen(root);
 
         StripBlankText(root, "XTSE0120");
@@ -394,6 +401,9 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "param":
             case "with-param":
                 CheckReservedName(el, "name");
+                if (name == "param" && el.Parent is { } owner && owner.Name.LocalName is "stylesheet" or "transform" or "function"
+                    && owner.Name.Namespace == XsltNs.Xsl && el.Attribute("tunnel")?.Value.Trim() == "yes")
+                    throw Err("XTSE0020", "tunnel=\"yes\" is not allowed on a stylesheet or function parameter");
                 if (el.Attribute("select") != null && hasContent && !(name == "param" && el.Parent is { } p && p.Name == XsltNs.Xsl + "function"))
                     throw Err("XTSE0620", $"xsl:{name} has both a select attribute and content");
                 break;
@@ -450,6 +460,10 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "template":
                 CheckTemplate(el);
                 break;
+            case "apply-templates":
+                if (el.Attribute("mode") is { } m && !IsModeToken(m.Value.Trim()))
+                    throw Err("XTSE0020", $"'{m.Value}' is not a valid mode");
+                break;
             case "attribute-set":
             case "decimal-format":
             case "character-map":
@@ -466,6 +480,13 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "import-schema":
                 throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
         }
+    }
+
+    private static bool IsModeToken(string t)
+    {
+        if (t is "#default" or "#current") return true;
+        int colon = t.IndexOf(':');
+        return XsltNs.IsNCName(colon < 0 ? t : t[(colon + 1)..]) && (colon < 0 || XsltNs.IsNCName(t[..colon]));
     }
 
     private static void CheckTemplate(XElement el)

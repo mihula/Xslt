@@ -38,7 +38,7 @@ internal sealed class Avt
             else if (c == '}')
             {
                 if (i + 1 < text.Length && text[i + 1] == '}') { lit.Append('}'); i += 2; continue; }
-                throw new XsltStaticException("XTSE0350", $"Unmatched '}}' in attribute value template '{text}'");
+                throw new XsltStaticException("XTSE0370", $"Unmatched '}}' in attribute value template '{text}'");
             }
             else { lit.Append(c); i++; }
         }

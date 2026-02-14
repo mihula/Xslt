@@ -43,6 +43,7 @@ internal static class InstructionRegistry
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
+        Declaration("namespace-alias", Static.NamespaceAliasTable.CompileDeclaration);
         Declaration("output", OutputDeclaration.Compile);
         Declaration("param", GlobalVariable.CompileDeclaration);
         Declaration("preserve-space", SourceWhitespaceRules.CompileDeclaration);

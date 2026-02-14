@@ -24,7 +24,7 @@ internal static class UseWhen
         var scope = cc.RootScopeFor(el);
         try
         {
-            var expression = Compile(cc, attr.Value, scope);
+            var expression = Compile(cc, attr.Value, scope, el.BaseUri);
             var dc = new DynamicContext();
             foreach (var (name, value) in cc.Options.StaticParameters) dc.SetVariable(name, value);
             return Atomics.EffectiveBooleanValue(expression.Evaluate(dc));
@@ -33,13 +33,13 @@ internal static class UseWhen
         catch (XPathErrorException e) { throw XsltStaticException.FromXPath(e); }
     }
 
-    private static XPathExpression Compile(CompileContext cc, string text, Scope scope)
+    private static XPathExpression Compile(CompileContext cc, string text, Scope scope, string baseUri)
     {
         var b = StaticContext.CreateBuilder().Functions(cc.Functions);
         foreach (var (prefix, uri) in scope.Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);
-        b.BaseUri(scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null);
+        b.BaseUri(baseUri.Length > 0 ? baseUri : (scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null));
         b.XPath10Compatibility(scope.Backwards);
         foreach (var name in cc.Options.StaticParameters.Keys) b.AddVariable(name);
         StaticFunctions.AddTo(b, cc, scope);
@@ -83,6 +83,9 @@ internal static class StaticFunctions
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1440", defaultNamespaceApplies: true);
             return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.IsInstructionAvailable(name.Local));
         });
+        // Resources cannot be accessed while the stylesheet is being compiled (XSLT 2.0 section 3.12): the availability functions say no.
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "doc-available"), 1, 1, static (_, _) => XsBoolean.False);
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "unparsed-text-available"), 1, 2, static (_, _) => XsBoolean.False);
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "type-available"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1428", defaultNamespaceApplies: true);
@@ -100,7 +103,7 @@ internal static class StaticFunctions
     {
         "version" => "2.0",
         "vendor" => "Xslt.Transform",
-        "vendor-url" => "",
+        "vendor-url" => "https://example.org/xslt-transform",
         "product-name" => "Xslt.Transform",
         "product-version" => "1.0",
         "is-schema-aware" => "no",
