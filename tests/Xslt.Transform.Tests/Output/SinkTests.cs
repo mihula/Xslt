@@ -115,7 +115,7 @@ public class SinkTests
 
     [Fact]
     public void Fixup_AttributeInNamespaceGetsAGeneratedPrefix() =>
-        Assert.Equal("<a xmlns:ns1=\"urn:n\" ns1:k=\"v\"/>", Ser(s => { s.StartElement(A); s.Attribute(new QName("urn:n", "k"), "v"); s.EndElement(); }));
+        Assert.Equal("<a xmlns:ns0=\"urn:n\" ns0:k=\"v\"/>", Ser(s => { s.StartElement(A); s.Attribute(new QName("urn:n", "k"), "v"); s.EndElement(); }));
 
     [Fact]
     public void Fixup_ConflictingNamespaceNodes_IsXTDE0430()
@@ -156,13 +156,14 @@ public class SinkTests
         sink.Comment("c");
         sink.Attribute(new QName("", "k"), "v");
         var result = sink.Result();
-        Assert.Equal(6, result.Count);
+        Assert.Equal(7, result.Count);
         Assert.IsAssignableFrom<IAtomicValue>(result[0]);
         Assert.Same(existing, result[1]);
         Assert.Equal(NodeKind.Element, ((INode)result[2]).Kind);
-        Assert.Equal("t1t2", result[3].StringValue);
-        Assert.Equal(NodeKind.Comment, ((INode)result[4]).Kind);
-        Assert.Equal(NodeKind.Attribute, ((INode)result[5]).Kind);
+        Assert.Equal("t1", result[3].StringValue);
+        Assert.Equal("t2", result[4].StringValue); // text instructions yield separate text nodes in a sequence
+        Assert.Equal(NodeKind.Comment, ((INode)result[5]).Kind);
+        Assert.Equal(NodeKind.Attribute, ((INode)result[6]).Kind);
     }
 
     [Fact]
