@@ -113,6 +113,7 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
         var holder = ctx.Run.Current;
         var savedItem = dc.ContextItem; int savedPos = dc.Position, savedSize = dc.Size;
         var savedCurrent = holder.Value;
+        var inner = ctx.WithoutCurrentRule();   // the current template rule is absent inside xsl:for-each
         try
         {
             for (int i = 0; i < n; i++)
@@ -120,7 +121,7 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
                 var item = items[i];
                 dc.ContextItem = item; dc.Position = i + 1; dc.Size = n;
                 holder.Value = item;
-                body.Execute(ctx, output);
+                body.Execute(inner, output);
             }
         }
         finally

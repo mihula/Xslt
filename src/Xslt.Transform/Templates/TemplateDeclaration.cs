@@ -23,6 +23,7 @@ internal static class TemplateDeclaration
             throw new XsltStaticException("XTSE0500", "xsl:template without a match attribute must not have priority or mode");
 
         QName? name = nameAttr == null ? null : scope.ResolveQName(nameAttr, false, el);
+        if (name != null) ReservedNames.Check(name.Value, "template name");
 
         double? priority = null;
         if (priorityAttr != null)
@@ -40,7 +41,8 @@ internal static class TemplateDeclaration
         while (idx < children.Count && children[idx] is XElement pe && pe.Name == XsltNs.Xsl + "param")
         {
             var pd = ParamDeclaration.Compile(cc, pe, bodyScope.Enter(pe));
-            if (parameters.Any(x => x.Name == pd.Name)) throw new XsltStaticException("XTSE0580", $"Duplicate template parameter ${pd.Name}");
+            if (parameters.Any(x => x.Name == pd.Name))
+                throw new XsltStaticException("XTSE0580", $"Duplicate parameter ${pd.Name} in xsl:template");
             parameters.Add(pd);
             bodyScope = bodyScope.WithVariable(pd.Name);
             idx++;
@@ -61,10 +63,12 @@ internal static class TemplateDeclaration
 
         if (match == null) return;
         var modes = ParseModes(modeAttr, scope, el);
+        int alt = 0;
         foreach (var pattern in Pattern.Compile(cc, match, scope, el))
         {
             double p = priority ?? pattern.DefaultPriority;
-            var entry = new RuleEntry(pattern, p, d.Precedence, d.Order, rule);
+            // Alternatives of a union pattern are separate rules when each has its own default priority; with an explicit priority they rank equal.
+            var entry = new RuleEntry(pattern, p, d.Precedence, d.Order, rule, d.ImportFloor, priority == null ? alt++ : 0);
             foreach (var m in modes)
             {
                 if (m == AllModes) cc.AllModeRules.Add(entry);
@@ -88,9 +92,18 @@ internal static class TemplateDeclaration
             if (tok == "#default") result.Add(ModeNames.Default);
             else if (tok == "#all") result.Add(AllModes);
             else if (tok == "#current") throw new XsltStaticException("XTSE0550", "#current is not allowed in the mode attribute of xsl:template");
-            else result.Add(scope.ResolveQName(tok, false, el, "XTSE0550"));
+            else
+            {
+                var q = scope.ResolveQName(tok, false, el, "XTSE0550");
+                ReservedNames.Check(q, "mode name");
+                result.Add(q);
+            }
         }
         if (result.Count == 0) throw new XsltStaticException("XTSE0550", "The mode attribute is empty");
+        if (result.Distinct().Count() != result.Count)
+            throw new XsltStaticException("XTSE0550", $"The mode attribute '{attr}' lists the same mode more than once");
+        if (result.Contains(AllModes) && result.Count > 1)
+            throw new XsltStaticException("XTSE0550", "The token #all must not be combined with other modes");
         return result;
     }
 }

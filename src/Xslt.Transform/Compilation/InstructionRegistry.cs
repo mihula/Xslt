@@ -25,6 +25,8 @@ internal static class InstructionRegistry
     {
         // ---- instructions (append only) ----
         Instruction("apply-templates", ApplyTemplatesInstruction.Compile);
+        Instruction("apply-imports", NextRuleInstruction.CompileApplyImports);
+        Instruction("next-match", NextRuleInstruction.CompileNextMatch);
         Instruction("attribute", AttributeInstruction.Compile);
         Instruction("call-template", CallTemplateInstruction.Compile);
         Instruction("choose", ChooseInstruction.Compile);

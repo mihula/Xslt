@@ -11,6 +11,7 @@ internal static class XsltNs
     public static readonly XNamespace Xsl = Uri;
     public static readonly XName XmlBase = XNamespace.Xml + "base";
     public static readonly XName XmlSpace = XNamespace.Xml + "space";
+    public static readonly XName XmlId = XNamespace.Xml + "id";
     public const string XmlUri = "http://www.w3.org/XML/1998/namespace";
 
     /// <summary>True if <paramref name="s"/> is a valid NCName (an XML name without a colon).</summary>

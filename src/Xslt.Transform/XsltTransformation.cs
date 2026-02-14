@@ -127,6 +127,9 @@ public sealed class XsltTransformation
         {
             if (!model.NamedTemplates.TryGetValue(name, out var rule))
                 throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist");
+            foreach (var rp in rule.Params)
+                if (rp.Required && (passed == null || !passed.ContainsKey(rp.Name)))
+                    throw new XsltDynamicException("XTDE0060", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
             run.Current.Value = contextNode;
             rule.Invoke(run, contextNode, 1, 1, mode, passed, sink);
         }
