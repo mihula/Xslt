@@ -24,10 +24,10 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     public SequenceConstructor Body { get; } = body;
 
     /// <summary>Runs the body with the given focus. Parameters not passed take their defaults; a missing required parameter is XTDE0700.</summary>
-    public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
+    public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output, RuleEntry? matched = null)
     {
         var dc = run.GlobalContext.WithFocus(focus, position, size);
-        var ctx = new ExecContext(run, dc, mode, this);
+        var ctx = new ExecContext(run, dc, mode, this, matched);
         foreach (var p in Params)
         {
             ISequence value;
@@ -40,9 +40,15 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     }
 }
 
-/// <summary>One match alternative of a template in one mode.</summary>
-internal sealed class RuleEntry(Pattern pattern, double priority, int precedence, int order, TemplateRule rule)
+/// <summary>
+/// One match alternative of a template. <paramref name="importFloor"/> is the lowest import precedence of the modules imported by the
+/// stylesheet level the template was declared in; <c>xsl:apply-imports</c> only considers rules in <c>[ImportFloor, Precedence)</c>.
+/// </summary>
+internal sealed class RuleEntry(Pattern pattern, double priority, int precedence, int order, TemplateRule rule, int importFloor = 0, int alternative = 0)
 {
+    public int ImportFloor { get; } = importFloor;
+    /// <summary>Position of the union alternative among the alternatives of one template that have their own default priority (later ranks higher); 0 when the template has an explicit priority.</summary>
+    public int Alternative { get; } = alternative;
     public Pattern Pattern { get; } = pattern;
     public double Priority { get; } = priority;
     public int Precedence { get; } = precedence;

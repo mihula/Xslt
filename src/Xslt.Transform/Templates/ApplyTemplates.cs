@@ -9,61 +9,6 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Templates;
 
-/// <summary>Template rule selection and the built-in rules.</summary>
-internal static class TemplateExecution
-{
-    /// <summary>Applies the templates of <paramref name="mode"/> to each node of <paramref name="nodes"/> (focus: the node, its position and the count).</summary>
-    public static void Apply(ExecContext ctx, ISequence nodes, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
-    {
-        var run = ctx.Run;
-        var rules = run.Model.RulesFor(mode);
-        var holder = run.Current;
-        var saved = holder.Value;
-        int n = nodes.Count;
-        try
-        {
-            for (int i = 0; i < n; i++)
-            {
-                var item = nodes[i];
-                if (item is not INode node)
-                    throw new XsltDynamicException("XTTE0520", "xsl:apply-templates selected an item that is not a node");
-                holder.Value = item;
-                var entry = FindRule(rules, node, ctx.Dc);
-                if (entry != null) entry.Rule.Invoke(run, node, i + 1, n, mode, passed, output);
-                else BuiltIn(ctx, node, mode, output);
-            }
-        }
-        finally { holder.Value = saved; }
-    }
-
-    private static RuleEntry? FindRule(RuleEntry[] rules, INode node, DynamicContext dc)
-    {
-        // Rules are sorted: higher precedence, then higher priority, then later in the stylesheet first.
-        foreach (var r in rules)
-            if (r.Pattern.Matches(node, dc)) return r;
-        return null;
-    }
-
-    /// <summary>The built-in template rules (XSLT 2.0 section 6.6).</summary>
-    private static void BuiltIn(ExecContext ctx, INode node, QName mode, IResultSink output)
-    {
-        switch (node.Kind)
-        {
-            case NodeKind.Document:
-            case NodeKind.Element:
-                var b = new Seq.Builder();
-                foreach (var c in node.Children) b.Add(c);
-                Apply(ctx, b.ToSequence(), mode, null, output);
-                break;
-            case NodeKind.Text:
-            case NodeKind.Attribute:
-            case NodeKind.Namespace:
-                output.Text(node.StringValue);
-                break;
-        }
-    }
-}
-
 /// <summary><c>xsl:apply-templates</c>.</summary>
 internal sealed class ApplyTemplatesInstruction : Instruction
 {
@@ -89,7 +34,7 @@ internal sealed class ApplyTemplatesInstruction : Instruction
             {
                 "#default" => ModeNames.Default,
                 "#current" => null,
-                _ => scope.ResolveQName(m, false, el, "XTSE0550"),
+                _ => ModeQName(scope, m, el),
             };
         }
         var sorter = Sorter.Compile(cc, el, scope);
@@ -100,7 +45,23 @@ internal sealed class ApplyTemplatesInstruction : Instruction
             else if (Sorter.IsSort(child)) { }
             else throw new XsltStaticException("XTSE0010", "Only xsl:sort and xsl:with-param are allowed in xsl:apply-templates");
         }
+        CheckDuplicateParams(ps);
         return new ApplyTemplatesInstruction(select, mode, ps.ToArray(), sorter);
+    }
+
+    private static QName ModeQName(Scope scope, string lexical, XElement el)
+    {
+        var q = scope.ResolveQName(lexical, false, el);
+        ReservedNames.Check(q, "mode name");
+        return q;
+    }
+
+    /// <summary>Two xsl:with-param children with the same name are XTSE0670.</summary>
+    internal static void CheckDuplicateParams(List<WithParam> ps)
+    {
+        var seen = new HashSet<QName>();
+        foreach (var p in ps)
+            if (!seen.Add(p.Name)) throw new XsltStaticException("XTSE0670", $"Duplicate xsl:with-param '{p.Name}'");
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
