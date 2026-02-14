@@ -32,6 +32,8 @@ internal sealed class NsInfo
     /// <summary>Namespace URIs that literal result elements must not copy (exclude-result-prefixes); the XSLT namespace is always excluded.</summary>
     public HashSet<string> ExcludedUris { get; init; } = [XsltNs.Uri];
     public string BaseUri { get; init; } = "";
+    /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (WP-B3: selects the collation-aware function library).</summary>
+    public string DefaultCollation { get; init; } = "";
 }
 
 internal sealed record VarChain(QName Name, VarChain? Next);
@@ -68,7 +70,8 @@ internal sealed class Scope
         var erpAttr = el.Attribute(erp);
         var eepAttr = el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
-        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null) return this;
+        var dcAttr = el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
+        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
         if (hasNsDecl)
@@ -106,6 +109,7 @@ internal sealed class Scope
             XPathDefaultNamespace = xpdAttr?.Value.Trim() ?? Ns.XPathDefaultNamespace,
             ExcludedUris = excluded,
             BaseUri = baseUri,
+            DefaultCollation = dcAttr?.Value.Trim() ?? Ns.DefaultCollation,
         }, Vars);
     }
 
@@ -114,7 +118,7 @@ internal sealed class Scope
 
     private StaticContext BuildStatic()
     {
-        var b = StaticContext.CreateBuilder().Functions(_cc.Functions);
+        var b = StaticContext.CreateBuilder().Functions(_cc.FunctionsFor(Ns.DefaultCollation, Ns.BaseUri));
         foreach (var (prefix, uri) in Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
