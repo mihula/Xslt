@@ -18,6 +18,8 @@ internal sealed class StylesheetModel
     public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
     public SourceWhitespaceRules? Whitespace { get; }
     public SerializationParameters Output { get; }
+    /// <summary>The declared keys by name (WP-B3).</summary>
+    public IReadOnlyDictionary<QName, Keys.KeySet> Keys { get; init; } = new Dictionary<QName, Keys.KeySet>();
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,

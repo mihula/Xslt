@@ -1,7 +1,10 @@
 using System.Xml.Linq;
+using Xslt.Transform.Grouping;
 using Xslt.Transform.Instructions;
+using Xslt.Transform.Keys;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Serialization;
+using Xslt.Transform.Sorting;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
@@ -40,6 +43,9 @@ internal static class InstructionRegistry
         Instruction("text", TextInstruction.CompileXslText);
         Instruction("value-of", ValueOfInstruction.Compile);
         Instruction("variable", VariableInstruction.Compile);
+        Instruction("for-each-group", ForEachGroupInstruction.Compile);   // WP-B3
+        Instruction("perform-sort", PerformSortInstruction.Compile);      // WP-B3
+        Instruction("sort", SortInstruction.Compile);                     // WP-B3 (misplaced xsl:sort: static error)
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
@@ -49,6 +55,7 @@ internal static class InstructionRegistry
         Declaration("strip-space", SourceWhitespaceRules.CompileDeclaration);
         Declaration("template", TemplateDeclaration.Compile);
         Declaration("variable", GlobalVariable.CompileDeclaration);
+        Declaration("key", KeyDefinition.Compile);                        // WP-B3
     }
 
     // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.

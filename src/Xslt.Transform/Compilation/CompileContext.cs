@@ -38,6 +38,8 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
+    public List<Keys.KeyDefinition> Keys { get; } = [];
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 

@@ -65,7 +65,10 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
         CheckAttributeSets(cc, sets);
 
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output);
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
+        {
+            Keys = Keys.KeySet.Build(cc.Keys),
+        };
     }
 
     private static RuleEntry[] Sort(IEnumerable<RuleEntry> rules) =>
