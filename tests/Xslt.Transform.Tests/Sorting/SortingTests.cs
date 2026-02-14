@@ -107,6 +107,10 @@ public class SortingTests
         Assert.Equal("XTDE1035", T.CodeOfBody("<xsl:for-each select=\"/d/i[1]\"><xsl:sort select=\"@k\" collation=\"http://unknown/\"/></xsl:for-each>", Doc));
 
     [Fact]
+    public void UnknownCollationIsAnErrorEvenForNoItems() =>
+        Assert.Equal("XTDE1035", T.CodeOfBody("<xsl:for-each select=\"/d/none\"><xsl:sort select=\"@k\" collation=\"http://unknown/\"/></xsl:for-each>", Doc));
+
+    [Fact]
     public void DefaultCollationAttributeIsUsedBySort() =>
         Assert.Equal("aAbc", T.Do("<xsl:for-each select=\"/d/i\"><xsl:sort select=\"@k\"/><xsl:value-of select=\"@k\"/></xsl:for-each>", Doc,
             "default-collation=\"http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive\""));

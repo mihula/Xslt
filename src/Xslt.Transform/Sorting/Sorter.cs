@@ -44,8 +44,6 @@ internal sealed partial class Sorter
     /// <summary>Sorts <paramref name="items"/>; sort keys are evaluated with each item as context item (position and size from the input order).</summary>
     public ISequence Sort(ExecContext ctx, ISequence items)
     {
-        int n = items.Count;
-        if (n == 0) return items;   // a single item is still evaluated: errors in its sort key must surface
         var order = Order(ctx, items, null);
         var b = new Seq.Builder();
         foreach (int i in order) b.Add(items[i]);
