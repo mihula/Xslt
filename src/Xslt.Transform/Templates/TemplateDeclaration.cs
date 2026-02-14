@@ -48,7 +48,7 @@ internal static class TemplateDeclaration
             idx++;
         }
         var body = cc.Body(children.Skip(idx), bodyScope);
-        var rule = new TemplateRule(name, parameters.ToArray(), body);
+        var rule = new TemplateRule(name, parameters.ToArray(), body) { ResultType = VariableValue.CompileType(cc, el, bodyScope) };
 
         if (name != null)
         {

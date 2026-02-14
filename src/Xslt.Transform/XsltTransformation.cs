@@ -100,12 +100,13 @@ public sealed class XsltTransformation
         var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
         _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
         gc.SetVariable(CurrentHolder.VariableName, run.Current);
+        gc.SetVariable(RunHolder.VariableName, new RunHolder(run));
         run.GlobalContext = gc;
 
         foreach (var g in model.Globals)
         {
             ISequence value;
-            if (g.IsParam && Parameters.TryGetValue(g.Name, out var supplied)) value = supplied;
+            if (g.IsParam && Parameters.TryGetValue(g.Name, out var supplied)) value = g.Supplied(supplied);
             else if (g.IsParam && g.Required) throw new XsltDynamicException("XTDE0050", $"No value supplied for the required stylesheet parameter ${g.Name}");
             else
             {
@@ -120,6 +121,7 @@ public sealed class XsltTransformation
         if (InitialTemplate == null && !model.HasMode(mode))
             throw new XsltDynamicException("XTDE0045", $"The initial mode '{mode}' is not named by any template");
         run.InitialTunnelParameters = TunnelParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TunnelParameters);
+        run.Tunnel = run.InitialTunnelParameters;
         var passed = TemplateParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TemplateParameters);
         if (InitialTemplate is { } name)
         {
@@ -150,12 +152,14 @@ public sealed class XsltTransformation
     {
         var holder = run.Current;
         var saved = holder.Value;
+        var savedTunnel = run.Tunnel;
         holder.Value = contextNode;
+        run.Tunnel = null; // a global variable never sees the tunnel parameters of whichever template happens to force it
         try
         {
             var ctx = new ExecContext(run, run.GlobalContext.WithFocus(contextNode, 1, 1), ModeNames.Default, null);
-            return VariableValue.Evaluate(ctx, g.Select, g.Body);
+            return g.Evaluate(ctx);
         }
-        finally { holder.Value = saved; }
+        finally { holder.Value = saved; run.Tunnel = savedTunnel; }
     }
 }

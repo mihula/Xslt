@@ -38,6 +38,8 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>The stylesheet functions by name and arity (registered in pass 1 so that every expression can call them).</summary>
+    public Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; } = [];
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 
