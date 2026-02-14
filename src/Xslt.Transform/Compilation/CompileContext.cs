@@ -40,6 +40,8 @@ internal sealed class CompileContext
     public List<CallSite> CallSites { get; } = [];
     /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
     public List<Keys.KeyDefinition> Keys { get; } = [];
+    /// <summary>The stylesheet functions by name and arity (registered in pass 1 so that every expression can call them).</summary>
+    public Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; } = [];
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 

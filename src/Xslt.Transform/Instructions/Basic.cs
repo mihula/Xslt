@@ -22,7 +22,7 @@ internal sealed class TextInstruction(string text) : Instruction
 }
 
 /// <summary><c>xsl:value-of</c>.</summary>
-internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator) : Instruction
+internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool firstItemOnly) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
@@ -30,13 +30,16 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
         CompileContext.YesNo(el, "disable-output-escaping", false);
-        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope));
+        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
+            select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el)); // backwards compatible: only the first item
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
-        string s = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), sep) : body!.EvaluateString(ctx, sep);
+        ISequence? items = select?.Evaluate(ctx.Dc);
+        if (firstItemOnly && items is { Count: > 1 }) items = items[0];
+        string s = items != null ? Util.JoinAtomized(items, sep) : body!.EvaluateString(ctx, sep);
         output.Text(s);
     }
 }
@@ -155,7 +158,14 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
     {
         foreach (var item in select.Evaluate(ctx.Dc))
         {
-            if (item is INode node) NodeCopier.Copy(output, node, copyNamespaces);
+            if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
+            {
+                // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
+                var tree = new TreeSink();
+                NodeCopier.Copy(tree, doc, copyNamespaces);
+                output.Item(tree.Complete().Root);
+            }
+            else if (item is INode node) NodeCopier.Copy(output, node, copyNamespaces);
             else output.Item(item);
         }
     }
@@ -173,7 +183,15 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
         if (item is not INode node) { output.Item(item); return; }
         switch (node.Kind)
         {
-            case NodeKind.Document: body.Execute(ctx, output); break;
+            case NodeKind.Document:
+                if (output is SequenceSink)
+                {
+                    var tree = new TreeSink();
+                    body.Execute(ctx, tree);
+                    output.Item(tree.Complete().Root);
+                }
+                else body.Execute(ctx, output);
+                break;
             case NodeKind.Element:
                 NodeCopier.StartElementCopy(output, node, copyNamespaces);
                 AttributeSetRefs.Apply(ctx, attributeSets, output);

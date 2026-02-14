@@ -24,7 +24,7 @@ internal static class ReservedNames
 }
 
 /// <summary>A call site recorded at compile time and checked once all templates are known (XTSE0650, XTSE0680).</summary>
-internal sealed record CallSite(QName Name, QName[] ParameterNames);
+internal sealed record CallSite(QName Name, QName[] ParameterNames, bool Lenient = false);
 
 /// <summary><c>xsl:call-template</c>: runs a named template with the current focus.</summary>
 internal sealed class CallTemplateInstruction(QName name, WithParam[] parameters) : Instruction
@@ -39,9 +39,10 @@ internal sealed class CallTemplateInstruction(QName name, WithParam[] parameters
             if (child is XElement ce && ce.Name == XsltNs.Xsl + "with-param") ps.Add(WithParam.Compile(cc, ce, scope.Enter(ce)));
             else throw new XsltStaticException("XTSE0010", "Only xsl:with-param is allowed in xsl:call-template");
         }
-        var names = ps.Select(p => p.Name).ToArray();
-        if (names.Distinct().Count() != names.Length) throw new XsltStaticException("XTSE0670", "Duplicate parameter name in xsl:call-template");
-        cc.CallSites.Add(new CallSite(name, names));
+        var names = ps.Where(p => !p.Tunnel).Select(p => p.Name).ToArray();
+        var tunnelNames = ps.Where(p => p.Tunnel).Select(p => p.Name).ToArray();
+        if (names.Distinct().Count() != names.Length || tunnelNames.Distinct().Count() != tunnelNames.Length) throw new XsltStaticException("XTSE0670", "Duplicate parameter name in xsl:call-template");
+        cc.CallSites.Add(new CallSite(name, names, Variables.Compat.IsBackwardsCompatible(el)));
         return new CallTemplateInstruction(name, ps.ToArray());
     }
 

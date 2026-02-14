@@ -18,6 +18,19 @@ internal sealed class CurrentHolder : ISequence
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
+/// <summary>Reserved variable that gives XPath functions implemented by the stylesheet (xsl:function) access to the run state.</summary>
+internal sealed class RunHolder(RunState run) : ISequence
+{
+    public static readonly QName VariableName = new("urn:xslt-transform:internal", "run");
+
+    public RunState Run { get; } = run;
+
+    public int Count => 0;
+    public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
+    public IEnumerator<IItem> GetEnumerator() { yield break; }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 /// <summary>A value evaluated on first use (global variables); a cycle is XTDE0640.</summary>
 internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequence
 {
@@ -54,6 +67,8 @@ internal sealed class RunState
     public Func<string, INode?>? DocumentResolver { get; set; }
     /// <summary>Tunnel parameters supplied by the host at the initial boundary (null when none).</summary>
     public Dictionary<QName, ISequence>? InitialTunnelParameters { get; set; }
+    /// <summary>The tunnel parameters in effect for the template being executed (dynamically scoped, see <c>ParamBinding</c>); null when empty.</summary>
+    public Dictionary<QName, ISequence>? Tunnel { get; set; }
 
     public void Message(string text) => Transformation.MessageHandler?.Invoke(text);
 }

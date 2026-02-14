@@ -1,0 +1,125 @@
+using System.Xml.Linq;
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Runtime;
+using Xslt.Transform.Templates;
+using Xslt.Transform.Variables;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Functions.User;
+
+/// <summary>A compiled <c>xsl:function</c>.</summary>
+internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[] parameterTypes, SeqType? resultType, int precedence)
+{
+    public QName Name { get; } = name;
+    public int Precedence { get; } = precedence;
+    public SequenceConstructor Body { get; set; } = SequenceConstructor.Empty;
+
+    /// <summary>
+    /// Calls the function: the arguments are converted to the declared parameter types (function conversion rules, XTTE0790), the body
+    /// runs without a focus and without tunnel parameters, and the result is converted to the declared result type (XTTE0780).
+    /// </summary>
+    public ISequence Call(RunState run, ISequence[] args)
+    {
+        var dc = run.GlobalContext.WithFocus(null, 0, 0);
+        var ctx = new ExecContext(run, dc, ModeNames.Default, null);
+        for (int i = 0; i < parameterNames.Length; i++)
+        {
+            var t = parameterTypes[i];
+            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], "XTTE0790", $"Argument {i + 1} of {Name}()"));
+        }
+        var holder = run.Current;
+        var savedCurrent = holder.Value;
+        var savedTunnel = run.Tunnel;
+        holder.Value = null;
+        run.Tunnel = null;
+        try
+        {
+            var result = Body.Evaluate(ctx);
+            return resultType == null ? result : resultType.Convert(result, "XTTE0780", $"The result of {Name}()");
+        }
+        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; }
+    }
+}
+
+/// <summary>The winner among the declarations of one function name and arity (the one with the highest import precedence).</summary>
+internal sealed class FunctionSlot
+{
+    public UserFunction? Winner { get; set; }
+}
+
+/// <summary>Handling of the top-level <c>xsl:function</c> declaration.</summary>
+internal static class UserFunctions
+{
+    private static readonly HashSet<string> ReservedNamespaces =
+    [
+        XsltNs.Uri, "http://www.w3.org/2005/xpath-functions", "http://www.w3.org/2001/XMLSchema", "http://www.w3.org/2001/XMLSchema-instance",
+        "http://www.w3.org/2005/xpath-functions/math", "http://www.w3.org/XML/1998/namespace",
+    ];
+
+    private static (QName Name, XElement[] Params) Header(Scope scope, XElement el)
+    {
+        var name = scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el);
+        if (name.Namespace.Length == 0) throw new XsltStaticException("XTSE0740", $"The name of a stylesheet function must have a prefix: '{name}'");
+        if (ReservedNamespaces.Contains(name.Namespace)) throw new XsltStaticException("XTSE0080", $"The function name '{name}' is in a reserved namespace");
+        var ps = new List<XElement>();
+        foreach (var child in el.Nodes())
+        {
+            if (child is XElement pe && pe.Name == XsltNs.Xsl + "param") ps.Add(pe);
+            else break;
+        }
+        return (name, ps.ToArray());
+    }
+
+    /// <summary>Pass 1: makes the function known to every expression of the stylesheet (name and arity), before any expression is compiled.</summary>
+    public static void Predeclare(CompileContext cc, XElement el)
+    {
+        CompileContext.YesNo(el, "override", true); // validated (XTSE0020); stylesheet functions always override library functions of other namespaces
+        var (name, ps) = Header(cc.RootScopeFor(el), el);
+        var key = (name, ps.Length);
+        if (cc.UserFunctions.ContainsKey(key)) return;
+        var slot = new FunctionSlot();
+        cc.UserFunctions[key] = slot;
+        cc.Functions.Register(name, ps.Length, (dc, args) =>
+        {
+            var fn = slot.Winner!;
+            if (!dc.TryGetVariable(RunHolder.VariableName, out var h) || h is not RunHolder holder)
+                throw new XsltDynamicException("XTDE0000", "A stylesheet function was called outside a transformation");
+            return fn.Call(holder.Run, args);
+        });
+    }
+
+    /// <summary>Pass 2: compiles the declaration and registers it as the candidate for its name and arity.</summary>
+    public static void Compile(CompileContext cc, Declaration d, Scope scope)
+    {
+        var el = d.Element;
+        var (name, paramElements) = Header(scope, el);
+        var names = new QName[paramElements.Length];
+        var types = new SeqType?[paramElements.Length];
+        var bodyScope = scope;
+        for (int i = 0; i < paramElements.Length; i++)
+        {
+            var pe = paramElements[i];
+            var inner = bodyScope.Enter(pe);
+            if (pe.Attribute("select") != null || pe.Nodes().Any())
+                throw new XsltStaticException("XTSE0760", "A parameter of a stylesheet function must not have a default value");
+            names[i] = scope.ResolveQName(CompileContext.RequiredAttr(pe, "name"), false, pe);
+            if (Array.IndexOf(names, names[i], 0, i) >= 0) throw new XsltStaticException("XTSE0580", $"Duplicate parameter name ${names[i]}");
+            types[i] = VariableValue.CompileType(cc, pe, inner);
+            bodyScope = bodyScope.WithVariable(names[i]);
+        }
+        var resultType = VariableValue.CompileType(cc, el, bodyScope);
+        var function = new UserFunction(name, names, types, resultType, d.Precedence);
+        function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
+
+        var slot = cc.UserFunctions[(name, names.Length)];
+        if (slot.Winner is { } existing)
+        {
+            if (existing.Precedence == d.Precedence)
+                throw new XsltStaticException("XTSE0770", $"Duplicate stylesheet function {name}#{names.Length}");
+            if (existing.Precedence > d.Precedence) return;
+        }
+        slot.Winner = function;
+    }
+}

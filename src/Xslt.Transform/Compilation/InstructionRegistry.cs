@@ -36,6 +36,8 @@ internal static class InstructionRegistry
         Instruction("comment", CommentInstruction.Compile);
         Instruction("copy", CopyInstruction.Compile);
         Instruction("copy-of", CopyOfInstruction.Compile);
+        Instruction("document", DocumentInstruction.Compile);
+        Instruction("namespace", NamespaceInstruction.Compile);
         Instruction("element", ElementInstruction.Compile);
         Instruction("for-each", ForEachInstruction.Compile);
         Instruction("if", IfInstruction.Compile);
@@ -52,6 +54,7 @@ internal static class InstructionRegistry
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
         Declaration("output", OutputDeclaration.Compile);
+        Declaration("function", Functions.User.UserFunctions.Compile);
         Declaration("param", GlobalVariable.CompileDeclaration);
         Declaration("preserve-space", SourceWhitespaceRules.CompileDeclaration);
         Declaration("strip-space", SourceWhitespaceRules.CompileDeclaration);
