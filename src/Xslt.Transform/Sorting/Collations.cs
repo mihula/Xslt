@@ -16,6 +16,17 @@ internal abstract class XsltCollation
     /// <summary>Equal strings under the collation produce equal keys.</summary>
     public abstract string Key(string s);
     public virtual bool Equal(string a, string b) => Compare(a, b) == 0;
+
+    /// <summary>Index of the first occurrence of <paramref name="sub"/> in <paramref name="s"/> (-1 if none) and the length of the matching text.</summary>
+    public virtual int IndexOf(string s, string sub, out int matchLength)
+    {
+        // Default for collations whose Key keeps string positions (case folding): search the keys.
+        matchLength = sub.Length;
+        return Key(s).IndexOf(Key(sub), StringComparison.Ordinal);
+    }
+
+    public virtual bool StartsWith(string s, string prefix) => Key(s).StartsWith(Key(prefix), StringComparison.Ordinal);
+    public virtual bool EndsWith(string s, string suffix) => Key(s).EndsWith(Key(suffix), StringComparison.Ordinal);
 }
 
 /// <summary>The Unicode codepoint collation (the default of the default).</summary>
@@ -62,6 +73,19 @@ internal sealed class CultureCollation(string uri, CompareInfo info, CompareOpti
     }
 
     public override string Key(string s) => Convert.ToHexString(info.GetSortKey(s, options).KeyData);
+
+    public override int IndexOf(string s, string sub, out int matchLength)
+    {
+        // Linguistic matching: try every substring length at each start (matches may differ in length, e.g. ligatures).
+        for (int i = 0; i <= s.Length; i++)
+            for (int len = 0; i + len <= s.Length; len++)
+                if (info.Compare(s.AsSpan(i, len), sub, options) == 0) { matchLength = len; return i; }
+        matchLength = 0;
+        return -1;
+    }
+
+    public override bool StartsWith(string s, string prefix) => info.IsPrefix(s, prefix, options);
+    public override bool EndsWith(string s, string suffix) => info.IsSuffix(s, suffix, options);
 
     private static int Norm(int c) => c < 0 ? -1 : c > 0 ? 1 : 0;
 }

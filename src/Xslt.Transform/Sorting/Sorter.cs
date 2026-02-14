@@ -59,6 +59,7 @@ internal sealed partial class Sorter
     public int[] Order(ExecContext ctx, ISequence focusItems, Action<int>? enter)
     {
         int n = focusItems.Count;
+        ctx = ctx.WithoutCurrentRule();   // sort keys are evaluated without a current template rule
         var resolved = new ResolvedKey[_keys.Length];
         for (int k = 0; k < _keys.Length; k++) resolved[k] = _keys[k].Resolve(ctx);
 

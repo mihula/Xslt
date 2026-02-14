@@ -84,6 +84,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         var items = _select.Evaluate(ctx.Dc);
         if (items.Count == 0) return;
         var state = DynamicState.For(ctx.Run);
+        ctx = ctx.WithoutCurrentRule();   // the current template rule is absent inside xsl:for-each-group (XSLT 2.0 section 6.6)
 
         var groups = FormGroups(ctx, items);
         int g = groups.Count;

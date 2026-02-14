@@ -73,6 +73,31 @@ public class SortingTests
     public void HtmlAsciiCaseInsensitiveCollationIgnoresAsciiCase() =>
         Assert.Equal("aAbc", Sorted("select='@k' collation='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'"));
 
+    private const string Ci = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive";
+
+    [Theory]
+    [InlineData("compare('Abc', 'aBC', '" + Ci + "')", "0")]
+    [InlineData("contains('Hello World', 'WORLD', '" + Ci + "')", "true")]
+    [InlineData("starts-with('Hello', 'HE', '" + Ci + "')", "true")]
+    [InlineData("ends-with('Hello', 'LLO', '" + Ci + "')", "true")]
+    [InlineData("substring-before('Hello World', 'WOR', '" + Ci + "')", "Hello ")]
+    [InlineData("substring-after('Hello World', 'O W', '" + Ci + "')", "orld")]
+    [InlineData("index-of(('a', 'B', 'b'), 'B', '" + Ci + "')", "2 3")]
+    [InlineData("count(distinct-values(('a', 'A', 'b'), '" + Ci + "'))", "2")]
+    [InlineData("deep-equal(('a', 'B'), ('A', 'b'), '" + Ci + "')", "true")]
+    [InlineData("max(('a', 'B', 'c'), '" + Ci + "')", "c")]
+    [InlineData("min(('b', 'A', 'c'), '" + Ci + "')", "A")]
+    public void CollationArgumentOfFunctions(string expr, string expected) =>
+        Assert.Equal(expected, T.Do($"<xsl:value-of select=\"{expr}\"/>"));
+
+    [Fact]
+    public void FunctionsWithoutCollationArgumentUseTheDefaultCollation() =>
+        Assert.Equal("0", T.Do("<xsl:value-of select=\"compare('Abc', 'aBC')\"/>", attrs: $"default-collation=\"{Ci}\""));
+
+    [Fact]
+    public void UnknownCollationInAFunctionIsFoch0002() =>
+        Assert.Equal("FOCH0002", T.CodeOfBody("<xsl:value-of select=\"compare('a', 'b', 'http://unknown/')\"/>"));
+
     [Fact]
     public void UnknownCollationIsXtde1035() =>
         Assert.Equal("XTDE1035", T.CodeOfBody("<xsl:for-each select=\"/d/i\"><xsl:sort select=\"@k\" collation=\"http://unknown/\"/></xsl:for-each>", Doc));

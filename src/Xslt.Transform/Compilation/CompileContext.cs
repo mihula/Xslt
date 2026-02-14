@@ -49,6 +49,27 @@ internal sealed class CompileContext
         Functions = XsltFunctions.CreateLibrary();
     }
 
+    private readonly Dictionary<string, FunctionLibrary> _collationLibraries = [];
+
+    /// <summary>
+    /// The function library for expressions under the given <c>default-collation</c> (WP-B3): the shared library when the default is
+    /// the codepoint collation, otherwise a copy whose collation-taking functions use it when called without a collation argument.
+    /// </summary>
+    public FunctionLibrary FunctionsFor(string defaultCollationList, string baseUri)
+    {
+        if (defaultCollationList.Length == 0) return Functions;
+        if (_collationLibraries.TryGetValue(defaultCollationList, out var lib)) return lib;
+        var collation = Sorting.Collations.TryResolveList(defaultCollationList, baseUri)
+            ?? throw new XsltStaticException("XTSE0125", $"None of the collations in default-collation=\"{defaultCollationList}\" is supported");
+        if (collation is Sorting.CodepointCollation) lib = Functions;
+        else
+        {
+            lib = Functions.Clone();
+            Sorting.CollationFunctions.ApplyDefault(lib, collation);
+        }
+        return _collationLibraries[defaultCollationList] = lib;
+    }
+
     public Scope RootScopeFor(XElement el)
     {
         var s = Scope.Initial(this);
