@@ -57,6 +57,9 @@ internal static class InstructionRegistry
 
     private static void Declaration(string name, DeclarationHandler handler) => Declarations[name] = handler;
 
+    /// <summary>True if an XSLT instruction with this local name is implemented (what <c>element-available()</c> reports).</summary>
+    public static bool HasInstruction(string local) => Instructions.ContainsKey(local);
+
     // XSLT 2.0 elements that exist but are not implemented yet: reported as such instead of as unknown elements.
     private static readonly HashSet<string> KnownInstructions =
     [

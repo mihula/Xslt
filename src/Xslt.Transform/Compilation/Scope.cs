@@ -121,6 +121,7 @@ internal sealed class Scope
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
         b.AddVariable(Text.RegexGroupHolder.VariableName);
+        b.AddVariable(Functions.Defined.RunStateHolder.VariableName);
         foreach (var g in _cc.GlobalVariableNames) b.AddVariable(g);
         for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
         return b.Build();

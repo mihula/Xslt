@@ -101,6 +101,7 @@ public sealed class XsltTransformation
         _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
         gc.SetVariable(CurrentHolder.VariableName, run.Current);
         gc.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
+        gc.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
         run.GlobalContext = gc;
 
         foreach (var g in model.Globals)

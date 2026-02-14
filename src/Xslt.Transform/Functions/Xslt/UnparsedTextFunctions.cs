@@ -1,0 +1,108 @@
+using System.Text;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Functions.Defined;
+
+internal static partial class XsltFunctionSet
+{
+    private static void RegisterUnparsedText(FunctionLibrary l)
+    {
+        l.RegisterFn("unparsed-text", 1, 2, static (c, a) =>
+        {
+            string? href = StringArg(a[0], "unparsed-text");
+            if (href == null) return Seq.Empty;
+            string? encoding = a.Length == 2 ? StringArg(a[1], "unparsed-text") : null;
+            return XsString.Of(ReadUnparsedText(c, href, encoding, "unparsed-text"));
+        });
+        l.RegisterFn("unparsed-text-available", 1, 2, static (c, a) =>
+        {
+            string? href = StringArg(a[0], "unparsed-text-available");
+            if (href == null) return XsBoolean.False;
+            string? encoding = a.Length == 2 ? StringArg(a[1], "unparsed-text-available") : null;
+            try { ReadUnparsedText(c, href, encoding, "unparsed-text-available"); return XsBoolean.True; }
+            catch (XPathException) { return XsBoolean.False; }
+        });
+    }
+
+    /// <summary>
+    /// Reads a text resource (F&amp;O 3.0 unparsed-text): FOUT1170 when the URI is invalid, has a fragment or cannot be read,
+    /// FOUT1190 for an unknown encoding or undecodable or non-XML characters. Results are cached per run, so the function is
+    /// deterministic. The transformation's <c>UnparsedTextResolver</c> supplies the text when set (it has chosen the encoding);
+    /// otherwise <c>file:</c> URIs are read from disk.
+    /// </summary>
+    private static string ReadUnparsedText(DynamicContext c, string href, string? encodingName, string fn)
+    {
+        if (href.Contains('#')) throw new XPathException("FOUT1170", $"{fn}: the URI '{href}' contains a fragment identifier");
+        string absolute = href;
+        if (!Uri.TryCreate(href, UriKind.Absolute, out _))
+        {
+            if (c.Static.BaseUri is not { } baseUri) throw new XPathException("FOUT1170", $"{fn}: the relative URI '{href}' has no base URI");
+            try { absolute = CallLibrary(c, "resolve-uri", XsString.Of(href), XsString.Of(baseUri)).FirstOrDefault()?.StringValue ?? href; }
+            catch (XPathException) { throw new XPathException("FOUT1170", $"{fn}: cannot resolve the URI '{href}'"); }
+        }
+        if (!Uri.TryCreate(absolute, UriKind.Absolute, out var uri)) throw new XPathException("FOUT1170", $"{fn}: invalid URI '{href}'");
+
+        Encoding? encoding = null;
+        if (encodingName != null)
+        {
+            try { encoding = Encoding.GetEncoding(encodingName.Trim(), EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback); }
+            catch (ArgumentException) { throw new XPathException("FOUT1190", $"{fn}: unsupported encoding '{encodingName}'"); }
+        }
+
+        var holder = Holder(c);
+        var key = (uri.AbsoluteUri, encodingName ?? "");
+        if (holder.UnparsedTextCache.TryGetValue(key, out var cached)) return cached;
+
+        string text;
+        try
+        {
+            if (holder.Run.Transformation.UnparsedTextResolver is { } resolver)
+            {
+                using var reader = resolver(uri);
+                text = reader.ReadToEnd();
+            }
+            else if (uri.IsFile)
+            {
+                text = Decode(File.ReadAllBytes(uri.LocalPath), encoding);
+            }
+            else throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}' (only file URIs are supported without a resolver)");
+        }
+        catch (XPathException) { throw; }
+        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"{fn}: '{uri}' cannot be decoded"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            throw new XPathException("FOUT1170", $"{fn}: cannot read '{uri}': {e.Message}");
+        }
+
+        if (text.Length > 0 && text[0] == '﻿') text = text[1..];
+        if (!AllXmlChars(text)) throw new XPathException("FOUT1190", $"{fn}: '{uri}' contains characters that are not valid in XML");
+        holder.UnparsedTextCache[key] = text;
+        return text;
+    }
+
+    /// <summary>Decodes with the given encoding, or UTF-8 unless a UTF-16 or UTF-8 byte order mark says otherwise.</summary>
+    private static string Decode(byte[] bytes, Encoding? encoding)
+    {
+        if (encoding == null)
+        {
+            if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) encoding = new UnicodeEncoding(true, true, true);
+            else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) encoding = new UnicodeEncoding(false, true, true);
+            else encoding = new UTF8Encoding(false, true);
+        }
+        return encoding.GetString(bytes);
+    }
+
+    private static bool AllXmlChars(string s)
+    {
+        for (int i = 0; i < s.Length; i++)
+        {
+            char ch = s[i];
+            if (ch is '\t' or '\n' or '\r' || (ch >= 0x20 && ch <= 0xD7FF) || (ch >= 0xE000 && ch <= 0xFFFD)) continue;
+            if (char.IsHighSurrogate(ch) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { i++; continue; }
+            return false;
+        }
+        return true;
+    }
+}

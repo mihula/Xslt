@@ -96,9 +96,6 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         int precedence = _nextPrecedence++;
         foreach (var d in own)
         {
-            // Pin the effective base URI on the declaration so it survives flattening (the module's own URI is lost otherwise).
-            var b = EffectiveBase(d, moduleUri);
-            if (b.IsAbsoluteUri) d.SetAttributeValue(XsltNs.XmlBase, b.AbsoluteUri);
             Declarations.Add(new Declaration(d, precedence, _nextOrder++));
         }
     }
@@ -128,6 +125,10 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
             }
             else
             {
+                // Pin the effective base URI on the declaration so it survives flattening: the URI of the module that contains
+                // the declaration (not of the module that includes it) is what relative URIs in its expressions resolve against.
+                var b = EffectiveBase(child, moduleUri);
+                if (b.IsAbsoluteUri) child.SetAttributeValue(XsltNs.XmlBase, b.AbsoluteUri);
                 own.Add(child);
                 seenDeclaration = true;
             }
