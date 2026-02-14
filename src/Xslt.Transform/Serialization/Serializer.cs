@@ -24,11 +24,7 @@ internal sealed class Serializer
         "area", "base", "basefont", "br", "col", "frame", "hr", "img", "input", "isindex", "link", "meta", "param",
     };
 
-    // XHTML 1.0 compatibility: only these elements use the "<br />" form; the others are written with an end tag.
-    private static readonly HashSet<string> XhtmlVoid = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "area", "base", "br", "col", "hr", "img", "input", "link", "meta", "param",
-    };
+    private static readonly HashSet<string> XhtmlVoid = HtmlVoid;
 
     private static readonly HashSet<string> BooleanAttributes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -82,12 +78,12 @@ internal sealed class Serializer
     /// <summary>Serializes the events. Serialization errors raise <see cref="XsltDynamicException"/> with the SE* code.</summary>
     public static void Write(IReadOnlyList<SerEvent> events, SerializationParameters p, TextWriter w)
     {
-        string method = p.MethodRaw ?? DetectMethod(events);
+        string method = p.MethodRaw ?? DetectMethod(events, p.ImplicitXhtmlAsXml);
         if (method.StartsWith('{')) method = "xml"; // an implementation-defined method: the closest supported one
         new Serializer(w, p, method).Run(events);
     }
 
-    private static string DetectMethod(IReadOnlyList<SerEvent> events)
+    private static string DetectMethod(IReadOnlyList<SerEvent> events, bool implicitXml)
     {
         int depth = 0;
         foreach (var e in events)
@@ -95,7 +91,7 @@ internal sealed class Serializer
             switch (e.Kind)
             {
                 case SerKind.Start when depth == 0:
-                    if (e.Name.Namespace == XhtmlNs && e.Name.Local == "html") return "xhtml";
+                    if (e.Name.Namespace == XhtmlNs && e.Name.Local == "html") return implicitXml ? "xml" : "xhtml";
                     if (e.Name.Namespace.Length == 0 && e.Name.Local.Equals("html", StringComparison.OrdinalIgnoreCase)) return "html";
                     return "xml";
                 case SerKind.Text or SerKind.RawText when depth == 0 && !string.IsNullOrWhiteSpace(e.Value):
@@ -110,6 +106,7 @@ internal sealed class Serializer
 
     private void CheckParameters()
     {
+        if (_p.InvalidValue != null) throw new XsltDynamicException("SEPM0016", _p.InvalidValue);
         var enc = _p.EncodingRaw;
         if (enc != null && !EncodingSupport.IsSupported(enc))
             throw new XsltDynamicException("SESU0007", $"The encoding '{enc}' is not supported");
@@ -254,7 +251,7 @@ internal sealed class Serializer
         void FlushText()
         {
             if (sb.Length == 0) return;
-            list.Add(new SerEvent(SerKind.Text, Value: Normalize(sb.ToString())));
+            list.Add(new SerEvent(SerKind.Text, Value: sb.ToString()));
             sb.Clear();
         }
         foreach (var e in src)
@@ -265,13 +262,7 @@ internal sealed class Serializer
                 case SerKind.RawText: FlushText(); list.Add(e); break;
                 case SerKind.Start:
                     FlushText();
-                    if (_norm != null && e.Attributes is { Length: > 0 } at)
-                    {
-                        var copy = new (QName, string)[at.Length];
-                        for (int k = 0; k < at.Length; k++) copy[k] = (at[k].Name, Normalize(at[k].Value));
-                        list.Add(e with { Attributes = copy });
-                    }
-                    else list.Add(e);
+                    list.Add(e);
                     break;
                 case SerKind.Comment or SerKind.ProcessingInstruction:
                     FlushText();
@@ -393,8 +384,10 @@ internal sealed class Serializer
     private void WriteMeta()
     {
         string media = _p.MediaType ?? "text/html";
-        _w.Write("<meta http-equiv=\"Content-Type\" content=\"");
-        _w.Write(media); _w.Write("; charset="); _w.Write(_charset);
+        _w.Write("<meta http-equiv=\"");
+        WriteAttributeValue("Content-Type", false);
+        _w.Write("\" content=\"");
+        WriteAttributeValue(media + "; charset=" + _charset, false);
         _w.Write(_xhtml ? "\" />" : "\">");
     }
 
@@ -475,6 +468,7 @@ internal sealed class Serializer
 
     private static string EscapeUri(string s)
     {
+        try { s = s.Normalize(NormalizationForm.FormC); } catch (ArgumentException) { /* lone surrogate: leave as is */ }
         StringBuilder? sb = null;
         for (int i = 0; i < s.Length; i++)
         {
@@ -497,39 +491,63 @@ internal sealed class Serializer
         _w.Write(decimalForm ? "&#" + cp.ToString(CultureInfo.InvariantCulture) + ";" : "&#x" + cp.ToString("X", CultureInfo.InvariantCulture) + ";");
     }
 
-    private void WriteAttributeValue(string s, bool uriEscaped)
+    /// <summary>
+    /// Splits text into runs mapped by a character map (written verbatim) and unmapped runs. Normalization applies to the unmapped
+    /// runs only: character mapping happens on the original characters, and its result is never normalized.
+    /// </summary>
+    private IEnumerable<(string Text, bool Mapped)> Segments(string s)
     {
-        for (int i = 0; i < s.Length; i++)
+        if (_map == null) { yield return (Normalize(s), false); yield break; }
+        var sb = new StringBuilder();
+        foreach (var (cp, _) in CodePoints(s))
         {
-            int cp = s[i];
-            if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { cp = char.ConvertToUtf32(s[i], s[i + 1]); i++; }
-            if (_map != null && _map.TryGetValue(cp, out var mapped)) { _w.Write(mapped); continue; }
-            if (_html)
+            if (_map.TryGetValue(cp, out var m))
             {
-                if (cp is >= 0x7F and <= 0x9F && !uriEscaped && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
-                if (cp == '&') { _w.Write(i + 1 < s.Length && s[i + 1] == '{' ? "&" : "&amp;"); }
-                else if (cp == '"') _w.Write("&quot;");
-                else if (!_representable(cp)) WriteCharRef(cp, true);
+                if (sb.Length > 0) { yield return (Normalize(sb.ToString()), false); sb.Clear(); }
+                yield return (m, true);
+            }
+            else if (cp < 0x10000) sb.Append((char)cp);
+            else sb.Append(char.ConvertFromUtf32(cp));
+        }
+        if (sb.Length > 0) yield return (Normalize(sb.ToString()), false);
+    }
+
+    private void WriteAttributeValue(string value, bool uriEscaped)
+    {
+        foreach (var (s, mapped) in uriEscaped ? new[] { (Normalize(value), false) } : Segments(value))
+        {
+            if (mapped) { _w.Write(s); continue; }
+            for (int i = 0; i < s.Length; i++)
+            {
+                int cp = s[i];
+                if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { cp = char.ConvertToUtf32(s[i], s[i + 1]); i++; }
+                if (_html)
+                {
+                    if (cp is >= 0x7F and <= 0x9F && !uriEscaped && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
+                    if (cp == '&') { _w.Write(i + 1 < s.Length && s[i + 1] == '{' ? "&" : "&amp;"); }
+                    else if (cp == '"') _w.Write("&quot;");
+                    else if (!_representable(cp)) WriteCharRef(cp, true);
+                    else WriteCodePoint(cp);
+                    continue;
+                }
+                switch (cp)
+                {
+                    case '&': _w.Write("&amp;"); continue;
+                    case '<': _w.Write("&lt;"); continue;
+                    case '>': _w.Write("&gt;"); continue;
+                    case '"': _w.Write(_xhtml ? "&#34;" : "&quot;"); continue;
+                    case '\t': _w.Write("&#x9;"); continue;
+                    case '\n': _w.Write("&#xA;"); continue;
+                    case '\r': _w.Write("&#xD;"); continue;
+                }
+                if (NeedsRef(cp)) WriteCharRef(cp, false);
                 else WriteCodePoint(cp);
-                continue;
             }
-            switch (cp)
-            {
-                case '&': _w.Write("&amp;"); continue;
-                case '<': _w.Write("&lt;"); continue;
-                case '>': _w.Write("&gt;"); continue;
-                case '"': _w.Write(uriEscaped && _xhtml ? "&#34;" : "&quot;"); continue;
-                case '\t': _w.Write("&#x9;"); continue;
-                case '\n': _w.Write("&#xA;"); continue;
-                case '\r': _w.Write("&#xD;"); continue;
-            }
-            if (NeedsRef(cp)) WriteCharRef(cp, false);
-            else WriteCodePoint(cp);
         }
     }
 
     private bool NeedsRef(int cp) =>
-        !_representable(cp) || (_xml11 && (cp is >= 1 and <= 0x1F || cp is >= 0x7F and <= 0x9F || cp == 0x2028));
+        !_representable(cp) || cp is >= 0x7F and <= 0x9F || (_xml11 && (cp is >= 1 and <= 0x1F || cp == 0x2028));
 
     private void WriteCodePoint(int cp)
     {
@@ -539,52 +557,49 @@ internal sealed class Serializer
 
     private void WriteText(SerEvent e, OpenElement? parent)
     {
-        string s = e.Value;
         if (_text)
         {
-            foreach (var (cp, mapped) in CodePoints(s))
+            foreach (var (seg, mapped) in Segments(e.Value))
             {
-                if (_map != null && _map.TryGetValue(cp, out var m)) { _w.Write(m); continue; }
-                if (!_representable(cp)) throw new XsltDynamicException("SERE0008", $"The character U+{cp:X4} cannot be represented in the encoding {_p.Encoding}");
-                WriteCodePoint(cp);
-                _ = mapped;
+                if (mapped) { _w.Write(seg); continue; }
+                foreach (var (cp, _) in CodePoints(seg))
+                {
+                    if (!_representable(cp)) throw new XsltDynamicException("SERE0008", $"The character U+{cp:X4} cannot be represented in the encoding {_p.Encoding}");
+                    WriteCodePoint(cp);
+                }
             }
             return;
         }
         if (e.Kind == SerKind.RawText)
         {
-            foreach (var (cp, _) in CodePoints(s))
+            foreach (var (cp, _) in CodePoints(e.Value))
             {
                 if (!_representable(cp)) WriteCharRef(cp, _html);
                 else WriteCodePoint(cp);
             }
             return;
         }
-        if (parent is { Raw: true })
+        if (parent is { Cdata: true } && !_html) { WriteCdata(Normalize(e.Value)); return; }
+        bool raw = parent is { Raw: true }; // script and style content of the HTML method is not escaped
+        foreach (var (seg, mapped) in Segments(e.Value))
         {
-            // script and style content of the HTML method is not escaped.
-            foreach (var (cp, _) in CodePoints(s))
+            if (mapped) { _w.Write(seg); continue; }
+            foreach (var (cp, _) in CodePoints(seg))
             {
-                if (_map != null && _map.TryGetValue(cp, out var m)) { _w.Write(m); continue; }
-                if (!_representable(cp)) WriteCharRef(cp, true);
+                if (_html && cp is >= 0x7F and <= 0x9F && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
+                if (!raw)
+                {
+                    switch (cp)
+                    {
+                        case '&': _w.Write("&amp;"); continue;
+                        case '<': _w.Write("&lt;"); continue;
+                        case '>': _w.Write("&gt;"); continue;
+                        case '\r' when !_html: _w.Write("&#xD;"); continue;
+                    }
+                }
+                if (_html ? !_representable(cp) : NeedsRef(cp)) WriteCharRef(cp, _html);
                 else WriteCodePoint(cp);
             }
-            return;
-        }
-        if (parent is { Cdata: true } && !_html) { WriteCdata(s); return; }
-        foreach (var (cp, _) in CodePoints(s))
-        {
-            if (_map != null && _map.TryGetValue(cp, out var m)) { _w.Write(m); continue; }
-            if (_html && cp is >= 0x7F and <= 0x9F && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
-            switch (cp)
-            {
-                case '&': _w.Write("&amp;"); continue;
-                case '<': _w.Write("&lt;"); continue;
-                case '>': _w.Write("&gt;"); continue;
-                case '\r' when !_html: _w.Write("&#xD;"); continue;
-            }
-            if (_html ? !_representable(cp) : NeedsRef(cp)) WriteCharRef(cp, _html);
-            else WriteCodePoint(cp);
         }
     }
 
@@ -593,16 +608,14 @@ internal sealed class Serializer
         bool inCdata = false;
         void Open() { if (!inCdata) { _w.Write("<![CDATA["); inCdata = true; } }
         void Close() { if (inCdata) { _w.Write("]]>"); inCdata = false; } }
-        int n = 0;
         var cps = CodePoints(s).ToList();
         for (int i = 0; i < cps.Count; i++)
         {
             int cp = cps[i].Cp;
-            if (_map != null && _map.TryGetValue(cp, out var m)) { Close(); _w.Write(m); n++; continue; }
             if (!_representable(cp)) { Close(); WriteCharRef(cp, false); continue; }
             Open();
             // "]]>" must not appear inside a CDATA section: split it between the second ']' and '>'.
-            if (cp == '>' && i >= 2 && cps[i - 1].Cp == ']' && cps[i - 2].Cp == ']' && inCdata)
+            if (cp == '>' && i >= 2 && cps[i - 1].Cp == ']' && cps[i - 2].Cp == ']')
             {
                 _w.Write("]]><![CDATA[>");
                 continue;
@@ -610,7 +623,6 @@ internal sealed class Serializer
             WriteCodePoint(cp);
         }
         Close();
-        _ = n;
     }
 
     private static IEnumerable<(int Cp, bool Pair)> CodePoints(string s)

@@ -28,8 +28,16 @@ internal sealed class ModuleLoader(XsltCompilerOptions options)
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
         try
         {
-            using var reader = XmlReader.Create(stream, settings, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString);
-            return XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace);
+            string systemId = baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString;
+            var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            buffer.Position = 0;
+            XDocument doc;
+            using (var reader = XmlReader.Create(buffer, settings, systemId))
+                doc = XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace);
+            buffer.Position = 0;
+            using (var second = XmlReader.Create(buffer, settings, systemId)) WrittenPrefix.Annotate(doc, second);
+            return doc;
         }
         catch (XmlException e)
         {

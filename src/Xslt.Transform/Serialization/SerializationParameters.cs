@@ -27,6 +27,10 @@ public sealed record SerializationParameters
     public bool? UndeclarePrefixesRaw { get; init; }
     public bool? ByteOrderMarkRaw { get; init; }
     public string? NormalizationFormRaw { get; init; }
+    /// <summary>The implicit principal result of a version 1.0 stylesheet is never detected as XHTML: the default method is xml (XSLT 2.0, section 20).</summary>
+    public bool ImplicitXhtmlAsXml { get; init; }
+    /// <summary>Set when an <c>xsl:result-document</c> attribute value turned out to be invalid at run time: reported as SEPM0016 when the result is serialized.</summary>
+    public string? InvalidValue { get; init; }
     /// <summary>Union of all declared cdata-section-elements.</summary>
     public IReadOnlyList<QName> CdataSectionElements { get; init; } = [];
     /// <summary>The expanded character map (code point to replacement string); null or empty when no character map applies.</summary>
@@ -88,6 +92,7 @@ public sealed record SerializationParameters
             NormalizationFormRaw = over.NormalizationFormRaw ?? NormalizationFormRaw,
             CdataSectionElements = cdata,
             CharacterMap = map,
+            InvalidValue = over.InvalidValue ?? InvalidValue,
         };
     }
 }

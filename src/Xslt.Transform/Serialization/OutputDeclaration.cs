@@ -34,7 +34,7 @@ internal sealed class OutputCollector
     private void AddOutput(Declaration d, Scope scope)
     {
         var el = d.Element;
-        QName? name = el.Attribute("name") is { } n ? scope.ResolveQName(n.Value, false, el) : null;
+        QName? name = el.Attribute("name") is { } n ? QNames.Resolve(scope, n.Value, false, el) : null;
         var attrs = new Dictionary<string, string>();
         foreach (var a in SingleValued)
         {
@@ -52,14 +52,14 @@ internal sealed class OutputCollector
     {
         var list = new List<QName>();
         if (el.Attribute("use-character-maps") is { } uc)
-            foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) list.Add(scope.ResolveQName(tok, false, el, "XTSE1590"));
+            foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) list.Add(QNames.Resolve(scope, tok, false, el, "XTSE1590"));
         return list.ToArray();
     }
 
     private void AddMap(Declaration d, Scope scope)
     {
         var el = d.Element;
-        var name = scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el);
+        var name = QNames.Resolve(scope, CompileContext.RequiredAttr(el, "name"), false, el);
         var uses = ParseMapNames(el, scope);
         var list = new List<(int, string)>();
         foreach (var child in el.Elements())
@@ -76,6 +76,17 @@ internal sealed class OutputCollector
     }
 
     private readonly List<QName> _extraMapUses = [];
+
+    /// <summary>The version attribute of the principal stylesheet module (it decides the default output method for XHTML results).</summary>
+    public string? PrincipalVersion { get; set; }
+
+    /// <summary>The version of the principal module: the module whose declarations have the highest import precedence.</summary>
+    public static string? PrincipalVersionOf(List<Declaration> declarations)
+    {
+        if (declarations.Count == 0) return null;
+        var top = declarations.MaxBy(d => d.Precedence)!;
+        return top.Element.Parent?.Attribute("version")?.Value.Trim();
+    }
 
     /// <summary>Records character maps referenced by <c>xsl:result-document</c>, checked (XTSE1590) when the definitions are built.</summary>
     public void NoteMapUses(IEnumerable<QName> names) => _extraMapUses.AddRange(names);
@@ -212,6 +223,12 @@ internal static class OutputAttributes
                 throw new XsltStaticException(code, $"The attribute {attr} must be an NMTOKEN, found '{value}'");
             case "encoding":
                 return v;
+            case "doctype-public":
+                // PubidLiteral: #x20 | #xD | #xA | [a-zA-Z0-9] | [-'()+,./:=?;!*#@$_%]
+                foreach (char c in value)
+                    if (!(c is ' ' or '\r' or '\n' || (c < 128 && (char.IsAsciiLetterOrDigit(c) || "-'()+,./:=?;!*#@$_%".Contains(c)))))
+                        throw new XsltStaticException(code, $"'{value}' is not a valid public identifier");
+                return value;
             default:
                 return value; // media-type, doctype-public, doctype-system: free strings
         }
@@ -241,5 +258,22 @@ internal static class OutputAttributes
             ByteOrderMarkRaw = Flag("byte-order-mark"),
             NormalizationFormRaw = a.GetValueOrDefault("normalization-form"),
         };
+    }
+}
+
+/// <summary>Lexical QName and URIQualifiedName (<c>Q{uri}local</c>) resolution for the names of output definitions and character maps.</summary>
+internal static class QNames
+{
+    public static QName Resolve(Scope scope, string lexical, bool useDefaultNamespace, XElement el, string errorCode = "XTSE0020")
+    {
+        string s = lexical.Trim();
+        if (s.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = s.IndexOf('}');
+            string local = close < 0 ? "" : s[(close + 1)..];
+            if (close < 0 || !XsltNs.IsNCName(local)) throw new XsltStaticException(errorCode, $"'{lexical}' is not a valid QName");
+            return new QName(s[2..close].Trim(), local);
+        }
+        return scope.ResolveQName(s, useDefaultNamespace, el, errorCode);
     }
 }

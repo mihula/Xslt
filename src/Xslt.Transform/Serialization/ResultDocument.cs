@@ -46,10 +46,10 @@ internal sealed class ResultDocumentInstruction : Instruction
         if (el.Attribute("output-version") is { } ov) overrides.Add(("version", Avt.Compile(cc, ov.Value, scope, el)));
         var maps = new List<QName>();
         if (el.Attribute("use-character-maps") is { } uc)
-            foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) maps.Add(scope.ResolveQName(tok, false, el, "XTSE1590"));
+            foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) maps.Add(QNames.Resolve(scope, tok, false, el, "XTSE1590"));
         cc.Outputs.NoteMapUses(maps);
         var format = cc.OptionalAvt(el, "format", scope);
-        if (format is { IsConstant: true }) scope.ResolveQName(format.Constant, false, el, "XTDE1460");
+        if (format is { IsConstant: true }) QNames.Resolve(scope, format.Constant, false, el, "XTDE1460");
         return new ResultDocumentInstruction(format, cc.OptionalAvt(el, "href", scope), cc.OptionalAvt(el, "cdata-section-elements", scope),
             overrides.ToArray(), maps.ToArray(), cc.Body(el, scope), scope, el);
     }
@@ -66,19 +66,21 @@ internal sealed class ResultDocumentInstruction : Instruction
         if (_format != null)
         {
             QName fq;
-            try { fq = _scope.ResolveQName(_format.Evaluate(ctx), false, _element, "XTDE1460"); }
+            try { fq = QNames.Resolve(_scope, _format.Evaluate(ctx), false, _element, "XTDE1460"); }
             catch (XsltStaticException e) { throw new XsltDynamicException("XTDE1460", e.Message); }
             if (!defs.Named.TryGetValue(fq, out var named))
                 throw new XsltDynamicException("XTDE1460", $"No xsl:output declaration is named '{fq}'");
             p = named;
         }
         var attrs = new Dictionary<string, string>();
+        string? invalid = null;
         foreach (var (name, avt) in _overrides)
         {
+            // An invalid value is a serialization error (SEPM0016): it surfaces when the result is serialized.
             try { attrs[name] = OutputAttributes.Normalize(name, avt.Evaluate(ctx), _element, _scope, "XTDE0030", "XTDE1570"); }
-            catch (XsltStaticException e) { throw new XsltDynamicException(e.ErrorCode, e.Message); }
+            catch (XsltStaticException e) { invalid ??= e.Message; }
         }
-        var over = OutputAttributes.Parse(attrs, "XTDE0030");
+        var over = OutputAttributes.Parse(attrs, "XTDE0030") with { InvalidValue = invalid };
         if (_cdata != null)
         {
             var list = new List<QName>();
