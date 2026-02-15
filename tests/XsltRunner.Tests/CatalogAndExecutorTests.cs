@@ -325,7 +325,7 @@ public class RealEngineBindingTests
     public void UnimplementedConstruct_IsNotImplementedNotAnErrorCode()
     {
         // The engine reports unimplemented instructions as XTSE0010; they must never count as that error code.
-        Assert.Throws<EngineNotImplementedException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:number/></xsl:template></xsl:stylesheet>"));
+        Assert.Throws<EngineNotImplementedException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:fallback/></xsl:template></xsl:stylesheet>"));
     }
 
     [Fact]

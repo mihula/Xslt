@@ -109,7 +109,8 @@ public sealed class AssertionEvaluator
             case "assert-string-value":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
-                bool norm = string.Equals(a.Attr("normalize-space"), "true", StringComparison.OrdinalIgnoreCase);
+                // The catalog schema declares normalize-space with default "true" for assert-string-value.
+                bool norm = !string.Equals(a.Attr("normalize-space"), "false", StringComparison.OrdinalIgnoreCase);
                 var got = subject.Tree.StringValue; var exp = a.Text;
                 if (norm) { got = NormalizeSpace(got); exp = NormalizeSpace(exp); }
                 return got == exp ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(exp)}', got '{Trunc(got)}'");
@@ -177,8 +178,17 @@ public sealed class AssertionEvaluator
         {
             return new(Verdict.Unsupported, a.Kind, "expected XML could not be read: " + ex.Message);
         }
-        return actualCanon == expectedCanon ? AssertOutcome.Pass
-            : new(Verdict.Fail, a.Kind, $"expected {Trunc(expectedCanon)}, got {Trunc(actualCanon)}");
+        if (actualCanon == expectedCanon) return AssertOutcome.Pass;
+        // Whitespace around an expected document that starts and ends with markup (typically a result file that ends in a newline) is
+        // not part of the document: accept the result when it matches the trimmed expected text as well.
+        string withoutDeclaration = System.Text.RegularExpressions.Regex.Replace(ExpectedText(a), @"^\s*<\?xml[^>]*\?>", "");
+        string trimmed = withoutDeclaration.Trim();
+        if (trimmed.StartsWith('<') && trimmed.EndsWith('>') && trimmed.Length != withoutDeclaration.Length)
+        {
+            try { if (XmlCompare.CanonOf(XmlCompare.ParseFragment(trimmed), ignorePrefixes) == actualCanon) return AssertOutcome.Pass; }
+            catch (System.Xml.XmlException) { }
+        }
+        return new(Verdict.Fail, a.Kind, $"expected {Trunc(expectedCanon)}, got {Trunc(actualCanon)}");
     }
 
     // ------------------------------------------------------------------ serialization assertions

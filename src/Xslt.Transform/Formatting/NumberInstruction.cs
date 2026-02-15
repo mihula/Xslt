@@ -1,0 +1,269 @@
+using System.Globalization;
+using System.Numerics;
+using System.Xml.Linq;
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Output;
+using Xslt.Transform.Patterns;
+using Xslt.Transform.Runtime;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Formatting;
+
+/// <summary><c>xsl:number</c> (XSLT 2.0 section 12): computes a place marker (from <c>value</c> or from the position of a node) and formats it.</summary>
+internal sealed class NumberInstruction : Instruction
+{
+    private enum Level { Single, Multiple, Any }
+
+    private readonly XPathExpression? _value;
+    private readonly XPathExpression? _select;
+    private readonly Level _level;
+    private readonly Pattern[]? _count;
+    private readonly Pattern[]? _from;
+    private readonly Avt? _format, _lang, _letterValue, _ordinal, _groupingSeparator, _groupingSize;
+
+    private NumberInstruction(XElement el, CompileContext cc, Scope scope)
+    {
+        _value = cc.OptionalXPath(el, "value", scope);
+        _select = cc.OptionalXPath(el, "select", scope);
+        string level = (CompileContext.Attr(el, "level") ?? "single").Trim();
+        _level = level switch
+        {
+            "single" => Level.Single,
+            "multiple" => Level.Multiple,
+            "any" => Level.Any,
+            _ => throw new XsltStaticException("XTSE0020", $"Invalid level '{level}' on xsl:number"),
+        };
+        if (CompileContext.Attr(el, "count") is { } count) _count = Pattern.Compile(cc, count, scope, el);
+        if (CompileContext.Attr(el, "from") is { } from) _from = Pattern.Compile(cc, from, scope, el);
+        if (_value != null && (_select != null || el.Attribute("level") != null || _count != null || _from != null))
+            throw new XsltStaticException("XTSE0975", "xsl:number has a value attribute together with select, level, count or from");
+        _backwardsCompatible = IsBackwardsCompatible(el);
+        _format = cc.OptionalAvt(el, "format", scope);
+        _lang = cc.OptionalAvt(el, "lang", scope);
+        _letterValue = cc.OptionalAvt(el, "letter-value", scope);
+        _ordinal = cc.OptionalAvt(el, "ordinal", scope);
+        _groupingSeparator = cc.OptionalAvt(el, "grouping-separator", scope);
+        _groupingSize = cc.OptionalAvt(el, "grouping-size", scope);
+    }
+
+    public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new NumberInstruction(el, cc, scope);
+
+    private readonly bool _backwardsCompatible;
+
+    /// <summary>
+    /// Backwards compatible behavior is on when the effective version of the instruction is below 2.0: the nearest
+    /// <c>version</c> attribute of an XSLT element or <c>xsl:version</c> attribute of another element, on the element or an ancestor.
+    /// </summary>
+    private static bool IsBackwardsCompatible(XElement el)
+    {
+        foreach (var e in el.AncestorsAndSelf())
+        {
+            var attr = e.Name.Namespace == XsltNs.Xsl ? e.Attribute("version") : e.Attribute(XsltNs.Xsl + "version");
+            if (attr == null) continue;
+            return double.TryParse(attr.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && v < 2.0;
+        }
+        return false;
+    }
+
+    public override void Execute(ExecContext ctx, IResultSink output)
+    {
+        var numbers = _value != null ? FromValue(ctx) : FromPosition(ctx);
+        string formatText = _format?.Evaluate(ctx) ?? "1";
+        var options = Options(ctx);
+        output.Text(NumberFormat.Parse(formatText).Format(numbers, options));
+    }
+
+    private NumberingOptions Options(ExecContext ctx)
+    {
+        string? langText = _lang?.Evaluate(ctx).Trim();
+        if (!string.IsNullOrEmpty(langText))
+        {
+            try { System.Xml.XmlConvert.VerifyNMTOKEN(langText); }
+            catch (System.Xml.XmlException) { throw new XsltDynamicException("XTDE0030", $"Invalid lang '{langText}'"); }
+        }
+        string lang = NumberWords.PrimaryLanguage(langText);
+        string? letterValue = _letterValue?.Evaluate(ctx).Trim();
+        if (letterValue != null && letterValue is not ("alphabetic" or "traditional"))
+            throw new XsltDynamicException("XTDE0030", $"Invalid letter-value '{letterValue}'");
+        string? ordinal = _ordinal?.Evaluate(ctx);
+        string? sep = _groupingSeparator?.Evaluate(ctx);
+        int size = 0;
+        if (_groupingSize != null)
+        {
+            string sz = _groupingSize.Evaluate(ctx).Trim();
+            if (!int.TryParse(sz, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out size) || size < 0)
+                throw new XsltDynamicException("XTDE0030", $"Invalid grouping-size '{sz}'");
+        }
+        return new NumberingOptions(lang, letterValue, ordinal, sep, size);
+    }
+
+    // ---------------------------------------------------------------- value attribute
+
+    private List<BigInteger?> FromValue(ExecContext ctx)
+    {
+        var result = new List<BigInteger?>();
+        var items = _value!.Evaluate(ctx.Dc);
+        if (_backwardsCompatible)
+        {
+            // Only the first item counts; an empty sequence is NaN; a value that is not an integer is formatted as "NaN".
+            if (items.Count == 0) { result.Add(null); return result; }
+            var first = Atomics.AtomizeItem(items[0]);
+            result.Add(first switch
+            {
+                XsInteger i => i.Value,
+                XsBigInteger b => b.Value,
+                _ => RoundToInteger(ToDouble(first)) is { } r && r.Sign >= 0 ? r : null,
+            });
+            return result;
+        }
+        foreach (var item in items)
+        {
+            var v = Atomics.AtomizeItem(item);
+            BigInteger? n = v switch
+            {
+                XsInteger i => i.Value,
+                XsBigInteger b => b.Value,
+                _ => RoundToInteger(ToDouble(v)),
+            };
+            if (n is not { } value || value.Sign < 0)
+                throw new XsltDynamicException("XTDE0980", $"The value '{v.StringValue}' of xsl:number cannot be converted to a non-negative integer");
+            result.Add(value);
+        }
+        return result;
+    }
+
+    /// <summary>xs:integer(round($d)) as an exact integer; null for NaN and infinity.</summary>
+    private static BigInteger? RoundToInteger(double d)
+    {
+        double r = Math.Floor(d + 0.5);
+        return double.IsNaN(r) || double.IsInfinity(r) ? null : new BigInteger(r);
+    }
+
+    private static double ToDouble(IAtomicValue v) => v switch
+    {
+        XsInteger i => i.Value,
+        XsDecimal d => (double)d.Value,
+        XsDouble d => d.Value,
+        XsFloat f => f.Value,
+        XsBoolean b => b.Value ? 1 : 0,
+        _ => double.TryParse(v.StringValue.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var x) ? x : double.NaN,
+    };
+
+    // ---------------------------------------------------------------- node position
+
+    private List<BigInteger?> FromPosition(ExecContext ctx)
+    {
+        INode selected;
+        if (_select != null)
+        {
+            var seq = _select.Evaluate(ctx.Dc);
+            if (seq.Count != 1 || seq[0] is not INode n)
+                throw new XsltDynamicException("XTTE1000", "The select expression of xsl:number must return a single node");
+            selected = n;
+        }
+        else
+        {
+            if (ctx.ContextItem is not INode n)
+                throw new XsltDynamicException("XTTE0990", "xsl:number without value or select requires a node as the context item");
+            selected = n;
+        }
+
+        var dc = ctx.Dc;
+        var holder = ctx.Run.Current;
+        // In a pattern, current() is the node being matched.
+        bool Matches(Pattern[] patterns, INode n)
+        {
+            var saved = holder.Value;
+            holder.Value = n;
+            try { return patterns.Any(p => p.Matches(n, dc)); }
+            finally { holder.Value = saved; }
+        }
+        bool MatchesCount(INode n) => _count != null
+            ? Matches(_count, n)
+            : n.Kind == selected.Kind && (!selected.HasName || n.Name == selected.Name) && (selected.Kind != NodeKind.Namespace);
+        bool MatchesFrom(INode n) => n.Parent == null || (_from != null && Matches(_from, n));
+
+        var result = new List<BigInteger?>();
+        switch (_level)
+        {
+            case Level.Single:
+            {
+                INode? a = null;
+                for (var n = selected; n != null; n = n.Parent) if (MatchesCount(n)) { a = n; break; }
+                if (a == null) return result;
+                INode? f = null;
+                for (var n = selected; n != null; n = n.Parent) if (MatchesFrom(n)) { f = n; break; }
+                bool within = false;
+                for (var n = a; n != null; n = n.Parent) if (f != null && n.IsSameNode(f)) { within = true; break; }
+                if (within) result.Add(1 + PrecedingSiblingCount(a, MatchesCount));
+                break;
+            }
+            case Level.Multiple:
+            {
+                var chain = new List<INode>();
+                for (var n = selected; n != null; n = n.Parent)
+                {
+                    if (MatchesCount(n)) chain.Add(n);
+                    if (MatchesFrom(n)) break;
+                }
+                chain.Reverse();
+                foreach (var n in chain) result.Add(1 + PrecedingSiblingCount(n, MatchesCount));
+                break;
+            }
+            default:
+            {
+                long count = 0;
+                INode? cur = selected;
+                if (selected.Kind == NodeKind.Attribute)
+                {
+                    // Attributes are not part of the preceding axis: count the attribute itself, continue from its element.
+                    if (MatchesCount(selected)) count++;
+                    if (!MatchesFrom(selected)) cur = selected.Parent;
+                    else cur = null;
+                }
+                for (; cur != null; cur = PreviousInDocumentOrder(cur))
+                {
+                    if (MatchesCount(cur)) count++;
+                    if (MatchesFrom(cur)) break;
+                }
+                if (count > 0) result.Add(count);
+                break;
+            }
+        }
+        return result;
+    }
+
+    private static long PrecedingSiblingCount(INode node, Func<INode, bool> matchesCount)
+    {
+        if (node.Kind == NodeKind.Attribute || node.Parent == null) return 0;
+        long count = 0;
+        foreach (var sibling in node.Parent.Children)
+        {
+            if (sibling.IsSameNode(node)) break;
+            if (matchesCount(sibling)) count++;
+        }
+        return count;
+    }
+
+    /// <summary>The node that precedes <paramref name="node"/> in document order (attributes excluded): the deepest last descendant of the previous sibling, else the parent.</summary>
+    private static INode? PreviousInDocumentOrder(INode node)
+    {
+        var parent = node.Parent;
+        if (parent == null) return null;
+        INode? previous = null;
+        foreach (var sibling in parent.Children)
+        {
+            if (sibling.IsSameNode(node)) break;
+            previous = sibling;
+        }
+        if (previous == null) return parent;
+        while (true)
+        {
+            INode? last = null;
+            foreach (var child in previous.Children) last = child;
+            if (last == null) return previous;
+            previous = last;
+        }
+    }
+}

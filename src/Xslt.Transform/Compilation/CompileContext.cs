@@ -38,6 +38,8 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>The xsl:decimal-format declarations (resolved when the model is built).</summary>
+    public Formatting.DecimalFormats DecimalFormats { get; } = new();
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 
@@ -45,6 +47,7 @@ internal sealed class CompileContext
     {
         Options = options;
         Functions = XsltFunctions.CreateLibrary();
+        Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
     }
 
     public Scope RootScopeFor(XElement el)
