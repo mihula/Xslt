@@ -1,7 +1,10 @@
 using System.Xml.Linq;
+using Xslt.Transform.Grouping;
 using Xslt.Transform.Instructions;
+using Xslt.Transform.Keys;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Serialization;
+using Xslt.Transform.Sorting;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
@@ -25,12 +28,16 @@ internal static class InstructionRegistry
     {
         // ---- instructions (append only) ----
         Instruction("apply-templates", ApplyTemplatesInstruction.Compile);
+        Instruction("apply-imports", NextRuleInstruction.CompileApplyImports);
+        Instruction("next-match", NextRuleInstruction.CompileNextMatch);
         Instruction("attribute", AttributeInstruction.Compile);
         Instruction("call-template", CallTemplateInstruction.Compile);
         Instruction("choose", ChooseInstruction.Compile);
         Instruction("comment", CommentInstruction.Compile);
         Instruction("copy", CopyInstruction.Compile);
         Instruction("copy-of", CopyOfInstruction.Compile);
+        Instruction("document", DocumentInstruction.Compile);
+        Instruction("namespace", NamespaceInstruction.Compile);
         Instruction("element", ElementInstruction.Compile);
         Instruction("for-each", ForEachInstruction.Compile);
         Instruction("if", IfInstruction.Compile);
@@ -41,16 +48,21 @@ internal static class InstructionRegistry
         Instruction("text", TextInstruction.CompileXslText);
         Instruction("value-of", ValueOfInstruction.Compile);
         Instruction("variable", VariableInstruction.Compile);
+        Instruction("for-each-group", ForEachGroupInstruction.Compile);   // WP-B3
+        Instruction("perform-sort", PerformSortInstruction.Compile);      // WP-B3
+        Instruction("sort", SortInstruction.Compile);                     // WP-B3 (misplaced xsl:sort: static error)
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
         Declaration("decimal-format", Formatting.DecimalFormats.CompileDeclaration);
         Declaration("output", OutputDeclaration.Compile);
+        Declaration("function", Functions.User.UserFunctions.Compile);
         Declaration("param", GlobalVariable.CompileDeclaration);
         Declaration("preserve-space", SourceWhitespaceRules.CompileDeclaration);
         Declaration("strip-space", SourceWhitespaceRules.CompileDeclaration);
         Declaration("template", TemplateDeclaration.Compile);
         Declaration("variable", GlobalVariable.CompileDeclaration);
+        Declaration("key", KeyDefinition.Compile);                        // WP-B3
     }
 
     // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.
