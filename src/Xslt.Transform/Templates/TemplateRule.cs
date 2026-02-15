@@ -23,26 +23,35 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     public ParamDeclaration[] Params { get; } = parameters;
     public SequenceConstructor Body { get; } = body;
 
+    /// <summary>The declared result type (<c>as</c> on xsl:template), or null.</summary>
+    public SeqType? ResultType { get; init; }
+
     /// <summary>Runs the body with the given focus. Parameters not passed take their defaults; a missing required parameter is XTDE0700.</summary>
-    public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
+    public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output, RuleEntry? matched = null)
     {
         var dc = run.GlobalContext.WithFocus(focus, position, size);
-        var ctx = new ExecContext(run, dc, mode, this);
-        foreach (var p in Params)
+        var ctx = new ExecContext(run, dc, mode, this, matched);
+        var savedTunnel = ParamBinding.Enter(run, passed);
+        try
         {
-            ISequence value;
-            if (passed != null && passed.TryGetValue(p.Name, out var v)) value = v;
-            else if (p.Required) throw new XsltDynamicException("XTDE0700", $"No value supplied for the required parameter ${p.Name}");
-            else value = VariableValue.Evaluate(ctx, p.Select, p.Body);
-            dc.SetVariable(p.Name, value);
+            ParamBinding.Bind(ctx, Params, passed);
+            if (ResultType == null) { Body.Execute(ctx, output); return; }
+            var result = ResultType.Convert(Body.Evaluate(ctx), "XTTE0505", "The result of the template");
+            foreach (var item in result) output.Item(item);
         }
-        Body.Execute(ctx, output);
+        finally { ParamBinding.Leave(run, savedTunnel); }
     }
 }
 
-/// <summary>One match alternative of a template in one mode.</summary>
-internal sealed class RuleEntry(Pattern pattern, double priority, int precedence, int order, TemplateRule rule)
+/// <summary>
+/// One match alternative of a template. <paramref name="importFloor"/> is the lowest import precedence of the modules imported by the
+/// stylesheet level the template was declared in; <c>xsl:apply-imports</c> only considers rules in <c>[ImportFloor, Precedence)</c>.
+/// </summary>
+internal sealed class RuleEntry(Pattern pattern, double priority, int precedence, int order, TemplateRule rule, int importFloor = 0, int alternative = 0)
 {
+    public int ImportFloor { get; } = importFloor;
+    /// <summary>Position of the union alternative among the alternatives of one template that have their own default priority (later ranks higher); 0 when the template has an explicit priority.</summary>
+    public int Alternative { get; } = alternative;
     public Pattern Pattern { get; } = pattern;
     public double Priority { get; } = priority;
     public int Precedence { get; } = precedence;

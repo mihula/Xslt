@@ -22,6 +22,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         foreach (var d in loader.Declarations)
         {
             var el = d.Element;
+            if (el.Name == XsltNs.Xsl + "function") { Functions.User.UserFunctions.Predeclare(cc, el); continue; }
             if (el.Name.Namespace != XsltNs.Xsl || el.Name.LocalName is not ("variable" or "param")) continue;
             var scope = cc.RootScopeFor(el);
             cc.GlobalVariableNames.Add(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el));
@@ -48,8 +49,12 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             if (!named.TryGetValue(site.Name, out var target))
                 throw new XsltStaticException("XTSE0650", $"No template named '{site.Name}' exists");
             foreach (var p in site.ParameterNames)
-                if (!target.Params.Any(d => d.Name == p))
+                if (!site.Lenient && !target.Params.Any(d => d.Name == p && !d.Tunnel))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
+            // A required parameter must be supplied by every xsl:call-template (tunnel parameters arrive implicitly: WP-B2 must exempt them here).
+            foreach (var d in target.Params)
+                if (d.Required && !d.Tunnel && !site.ParameterNames.Contains(d.Name))
+                    throw new XsltStaticException("XTSE0690", $"The call of template '{site.Name}' does not supply the required parameter ${d.Name}");
         }
 
         // Global variables: for one name the declaration with the highest import precedence wins; a tie is XTSE0630.
@@ -69,11 +74,16 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
 
         var outputs = cc.Outputs.Build();
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput) { Outputs = outputs };
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
+        {
+            Outputs = outputs,
+            Keys = Keys.KeySet.Build(cc.Keys),
+            FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
+        };
     }
 
     private static RuleEntry[] Sort(IEnumerable<RuleEntry> rules) =>
-        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ToArray();
+        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ThenByDescending(r => r.Alternative).ToArray();
 
     private static void CheckAttributeSets(CompileContext cc, Dictionary<QName, AttributeSet> sets)
     {

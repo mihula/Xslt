@@ -19,7 +19,6 @@ internal abstract class FixupSink : IResultSink
     private readonly List<(QName Name, string Value)> _pendingAttrs = [];
     private int _depth;
     private bool _lastWasAtomic;
-    private int _generated;
 
     /// <summary>Number of currently open elements.</summary>
     protected int Depth => _depth;
@@ -150,10 +149,12 @@ internal abstract class FixupSink : IResultSink
         decls.Add((prefix, uri));
     }
 
-    private string PrefixFor(string ns, string preferred, List<(string Prefix, string Uri)> decls)
+    private string PrefixFor(string ns, string preferred, List<(string Prefix, string Uri)> decls, bool derive = false)
     {
         if (ns == XmlNs) return "xml";
         if (preferred.Length > 0 && InScope(preferred, decls) == ns) return preferred;
+        // The prefix requested by the name is kept whenever it is free: the stylesheet asked for that declaration.
+        if (preferred.Length > 0 && InScope(preferred, decls) == null) { SetDecl(decls, preferred, ns); return preferred; }
         for (int i = decls.Count - 1; i >= 0; i--)
             if (decls[i].Prefix.Length > 0 && decls[i].Uri == ns && InScope(decls[i].Prefix, decls) == ns) return decls[i].Prefix;
         for (int i = _bindings.Count - 1; i >= 0; i--)
@@ -161,7 +162,10 @@ internal abstract class FixupSink : IResultSink
         string p = preferred;
         if (p.Length == 0 || InScope(p, decls) != null)
         {
-            do { p = "ns" + (++_generated); } while (InScope(p, decls) != null);
+            // Generated prefixes are ns0, ns1, ...; a conflicting element prefix p becomes p_0, p_1, ... (the first one not in scope).
+            int n = 0;
+            string stem = derive && preferred.Length > 0 ? preferred + "_" : "ns";
+            do { p = stem + n++; } while (InScope(p, decls) != null);
         }
         SetDecl(decls, p, ns);
         return p;
@@ -183,7 +187,10 @@ internal abstract class FixupSink : IResultSink
         }
         else if (name.Prefix != "xml" && InScope(name.Prefix, decls) != name.Namespace)
         {
-            SetDecl(decls, name.Prefix, name.Namespace);
+            // A namespace node of this very element that binds the prefix to another URI wins: the element gets another prefix.
+            if (decls.Exists(d => d.Prefix == name.Prefix))
+                name = new QName(name.Namespace, name.Local, PrefixFor(name.Namespace, name.Prefix, decls, true));
+            else SetDecl(decls, name.Prefix, name.Namespace);
         }
 
         // Attribute names.

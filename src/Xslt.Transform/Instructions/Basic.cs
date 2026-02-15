@@ -28,7 +28,7 @@ internal sealed class TextInstruction(string text) : Instruction
 }
 
 /// <summary><c>xsl:value-of</c>.</summary>
-internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool disableEscaping) : Instruction
+internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool firstItemOnly, bool disableEscaping) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
@@ -36,13 +36,16 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
         return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
+            select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el), // backwards compatible: only the first item
             CompileContext.YesNo(el, "disable-output-escaping", false));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
-        string s = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), sep) : body!.EvaluateString(ctx, sep);
+        ISequence? items = select?.Evaluate(ctx.Dc);
+        if (firstItemOnly && items is { Count: > 1 }) items = items[0];
+        string s = items != null ? Util.JoinAtomized(items, sep) : body!.EvaluateString(ctx, sep);
         if (disableEscaping) output.RawText(s); else output.Text(s);
     }
 }
@@ -116,6 +119,7 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
         var holder = ctx.Run.Current;
         var savedItem = dc.ContextItem; int savedPos = dc.Position, savedSize = dc.Size;
         var savedCurrent = holder.Value;
+        var inner = ctx.WithoutCurrentRule();   // the current template rule is absent inside xsl:for-each
         try
         {
             for (int i = 0; i < n; i++)
@@ -123,7 +127,7 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
                 var item = items[i];
                 dc.ContextItem = item; dc.Position = i + 1; dc.Size = n;
                 holder.Value = item;
-                body.Execute(ctx, output);
+                body.Execute(inner, output);
             }
         }
         finally
@@ -170,7 +174,14 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
     {
         foreach (var item in select.Evaluate(ctx.Dc))
         {
-            if (item is INode node) NodeCopier.Copy(output, node, copyNamespaces);
+            if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
+            {
+                // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
+                var tree = new TreeSink();
+                NodeCopier.Copy(tree, doc, copyNamespaces);
+                output.Item(tree.Complete().Root);
+            }
+            else if (item is INode node) NodeCopier.Copy(output, node, copyNamespaces);
             else output.Item(item);
         }
     }

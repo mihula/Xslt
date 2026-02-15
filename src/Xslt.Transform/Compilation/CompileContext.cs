@@ -13,8 +13,8 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Compilation;
 
-/// <summary>A top-level declaration with its import precedence and its position in the flattened stylesheet.</summary>
-internal sealed record Declaration(XElement Element, int Precedence, int Order);
+/// <summary>A top-level declaration with its import precedence, its position in the flattened stylesheet and the lowest import precedence of the modules imported by its stylesheet level (<c>xsl:apply-imports</c> range).</summary>
+internal sealed record Declaration(XElement Element, int Precedence, int Order, int ImportFloor = 0);
 
 /// <summary>
 /// State of one stylesheet compilation: the shared XPath function library, the names of the global variables and the builders
@@ -39,6 +39,10 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
+    public List<Keys.KeyDefinition> Keys { get; } = [];
+    /// <summary>The stylesheet functions by name and arity (registered in pass 1 so that every expression can call them).</summary>
+    public Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; } = [];
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 
@@ -46,6 +50,27 @@ internal sealed class CompileContext
     {
         Options = options;
         Functions = XsltFunctions.CreateLibrary();
+    }
+
+    private readonly Dictionary<string, FunctionLibrary> _collationLibraries = [];
+
+    /// <summary>
+    /// The function library for expressions under the given <c>default-collation</c> (WP-B3): the shared library when the default is
+    /// the codepoint collation, otherwise a copy whose collation-taking functions use it when called without a collation argument.
+    /// </summary>
+    public FunctionLibrary FunctionsFor(string defaultCollationList, string baseUri)
+    {
+        if (defaultCollationList.Length == 0) return Functions;
+        if (_collationLibraries.TryGetValue(defaultCollationList, out var lib)) return lib;
+        var collation = Sorting.Collations.TryResolveList(defaultCollationList, baseUri)
+            ?? throw new XsltStaticException("XTSE0125", $"None of the collations in default-collation=\"{defaultCollationList}\" is supported");
+        if (collation is Sorting.CodepointCollation) lib = Functions;
+        else
+        {
+            lib = Functions.Clone();
+            Sorting.CollationFunctions.ApplyDefault(lib, collation);
+        }
+        return _collationLibraries[defaultCollationList] = lib;
     }
 
     public Scope RootScopeFor(XElement el)

@@ -41,6 +41,9 @@ public sealed class TransformRequest
     /// <summary>Initial named template (xsl:initial-template when the test names none), null = not requested.</summary>
     public QName? InitialTemplate { get; set; }
 
+    /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
+    public bool FailOnMultipleMatch { get; set; }
+
     /// <summary>Non-static stylesheet parameters.</summary>
     public Dictionary<QName, ISequence> Parameters { get; } = [];
     /// <summary>Static parameters (param static="yes"): must be known at compile time.</summary>

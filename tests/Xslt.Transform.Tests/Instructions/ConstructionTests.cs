@@ -98,7 +98,7 @@ public class ConstructionTests
     public void Attribute_WithNamespace_GetsAPrefix()
     {
         string r = T.Do("<e><xsl:attribute name=\"a\" namespace=\"urn:n\">v</xsl:attribute></e>");
-        Assert.Matches("^<e xmlns:ns1=\"urn:n\" ns1:a=\"v\"/>$", r);
+        Assert.Matches("^<e xmlns:ns0=\"urn:n\" ns0:a=\"v\"/>$", r);
     }
 
     [Fact]
