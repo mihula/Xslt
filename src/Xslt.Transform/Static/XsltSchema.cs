@@ -38,7 +38,7 @@ internal enum ContentModel
 }
 
 /// <summary>Type of an attribute value, for the checks that raise XTSE0020.</summary>
-internal enum AttrKind { Any, YesNo, Enum }
+internal enum AttrKind { Any, YesNo, Enum, QName, Char }
 
 internal sealed class ElementSpec
 {
@@ -93,6 +93,8 @@ internal static class XsltSchema
                 if (req) required.Add(t);
                 if (string.IsNullOrEmpty(kind)) map[t] = (AttrKind.Any, null, avt);
                 else if (kind == "yn") map[t] = (AttrKind.YesNo, YesNoValues, avt);
+                else if (kind == "qname") map[t] = (AttrKind.QName, null, avt);
+                else if (kind == "char") map[t] = (AttrKind.Char, null, avt);
                 else if (kind == "validation") map[t] = (AttrKind.Enum, Validation, avt);
                 else map[t] = (AttrKind.Enum, kind.Split('|'), avt);
             }
@@ -112,20 +114,20 @@ internal static class XsltSchema
         E("import-schema", "namespace schema-location", ContentModel.Any, declaration: true);
         E("strip-space", "elements!", ContentModel.Empty, declaration: true);
         E("preserve-space", "elements!", ContentModel.Empty, declaration: true);
-        E("template", "match name priority mode as", ContentModel.ParamsThenSequence, declaration: true);
-        E("attribute-set", "name! use-attribute-sets", ContentModel.Attributes, declaration: true);
-        E("function", "name! as override:yn", ContentModel.ParamsThenSequence, declaration: true);
+        E("template", "match name:qname priority mode as", ContentModel.ParamsThenSequence, declaration: true);
+        E("attribute-set", "name!:qname use-attribute-sets", ContentModel.Attributes, declaration: true);
+        E("function", "name!:qname as override:yn", ContentModel.ParamsThenSequence, declaration: true);
         E("namespace-alias", "stylesheet-prefix! result-prefix!", ContentModel.Empty, declaration: true);
-        E("key", "name! match! use collation", ContentModel.SequenceConstructor, declaration: true);
-        E("decimal-format", "name decimal-separator grouping-separator infinity minus-sign NaN percent per-mille zero-digit digit pattern-separator", ContentModel.Empty, declaration: true);
-        E("output", "name method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version", ContentModel.Empty, declaration: true);
-        E("character-map", "name! use-character-maps", ContentModel.OutputCharacters, declaration: true);
+        E("key", "name!:qname match! use collation", ContentModel.SequenceConstructor, declaration: true);
+        E("decimal-format", "name:qname decimal-separator:char grouping-separator:char infinity minus-sign:char NaN percent:char per-mille:char zero-digit:char digit:char pattern-separator:char", ContentModel.Empty, declaration: true);
+        E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version", ContentModel.Empty, declaration: true);
+        E("character-map", "name!:qname use-character-maps", ContentModel.OutputCharacters, declaration: true);
         E("output-character", "character! string!", ContentModel.Empty);
 
         // ---- instructions (xsl:param and xsl:variable double as declarations)
-        E("variable", "name! select as", ContentModel.SequenceConstructor, instruction: true, declaration: true);
-        E("param", "name! select as required:yn tunnel:yn", ContentModel.SequenceConstructor, declaration: true);
-        E("with-param", "name! select as tunnel:yn", ContentModel.SequenceConstructor);
+        E("variable", "name!:qname select as", ContentModel.SequenceConstructor, instruction: true, declaration: true);
+        E("param", "name!:qname select as required:yn tunnel:yn", ContentModel.SequenceConstructor, declaration: true);
+        E("with-param", "name!:qname select as tunnel:yn", ContentModel.SequenceConstructor);
         E("apply-templates", "select mode", ContentModel.SortsAndWithParams, instruction: true);
         E("apply-imports", "", ContentModel.WithParams, instruction: true);
         E("next-match", "", ContentModel.WithParamsAndFallback, instruction: true);
@@ -134,7 +136,7 @@ internal static class XsltSchema
         E("choose", "", ContentModel.Choose, instruction: true);
         E("when", "test!", ContentModel.SequenceConstructor);
         E("otherwise", "", ContentModel.SequenceConstructor);
-        E("call-template", "name!", ContentModel.WithParams, instruction: true);
+        E("call-template", "name!:qname", ContentModel.WithParams, instruction: true);
         E("element", "name!:~ namespace:~ inherit-namespaces:yn use-attribute-sets type validation:validation", ContentModel.SequenceConstructor, instruction: true);
         E("attribute", "name!:~ namespace:~ select separator:~ type validation:validation", ContentModel.SequenceConstructor, instruction: true);
         E("value-of", "select separator:~ disable-output-escaping:yn", ContentModel.SequenceConstructor, instruction: true);

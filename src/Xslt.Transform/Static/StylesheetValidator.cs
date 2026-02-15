@@ -117,8 +117,12 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 string name = a.Name.LocalName;
                 if (spec != null && spec.Attributes.TryGetValue(name, out var info))
                 {
-                    if (info.Kind != AttrKind.Any && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim()))
+                    if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
+                    if (info.Kind == AttrKind.QName && !IsLexicalQName(a.Value.Trim()))
+                        throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not a QName");
+                    if (info.Kind == AttrKind.Char && a.Value.EnumerateRunes().Count() != 1)
+                        throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} must be a single character");
                 }
                 else if (!XsltSchema.StandardAttributes.Contains(name))
                 {
@@ -395,6 +399,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     {
         string name = el.Name.LocalName;
         bool hasContent = el.Nodes().Any();
+        foreach (var patternAttribute in PatternAttributes(name))
+            if (el.Attribute(patternAttribute) is { } pattern) CheckNoGroupFunctions(pattern.Value);
         switch (name)
         {
             case "variable":
@@ -435,6 +441,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "key":
             {
                 CheckReservedName(el, "name");
+                if (el.Attribute("collation") is { } keyCollation && !CollationUris.Contains(keyCollation.Value.Trim()))
+                    throw Err("XTSE1210", $"The collation '{keyCollation.Value}' is not recognized");
                 bool use = el.Attribute("use") != null;
                 if (use == hasContent) throw Err("XTSE1205", "xsl:key requires exactly one of the use attribute and content");
                 break;
@@ -464,8 +472,11 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 if (el.Attribute("mode") is { } m && !IsModeToken(m.Value.Trim()))
                     throw Err("XTSE0020", $"'{m.Value}' is not a valid mode");
                 break;
-            case "attribute-set":
             case "decimal-format":
+                CheckReservedName(el, "name");
+                CheckDecimalFormat(el);
+                break;
+            case "attribute-set":
             case "character-map":
             case "output":
                 CheckReservedName(el, "name");
@@ -480,6 +491,59 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "import-schema":
                 throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
         }
+    }
+
+    private static string[] PatternAttributes(string element) => element switch
+    {
+        "template" or "key" => ["match"],
+        "number" => ["count", "from"],
+        "for-each-group" => ["group-starting-with", "group-ending-with"],
+        _ => [],
+    };
+
+    /// <summary>current-group() and current-grouping-key() must not be used in a pattern (XTSE1060, XTSE1070).</summary>
+    private static void CheckNoGroupFunctions(string pattern)
+    {
+        string text = StringLiteral().Replace(pattern, "''");
+        if (CurrentGroup().IsMatch(text)) throw Err("XTSE1060", "current-group() must not be used in a pattern");
+        if (CurrentGroupingKey().IsMatch(text)) throw Err("XTSE1070", "current-grouping-key() must not be used in a pattern");
+    }
+
+    [GeneratedRegex("'[^']*'|\"[^\"]*\"")]
+    private static partial Regex StringLiteral();
+
+    [GeneratedRegex(@"(?<![-\w.])current-group\s*\(")]
+    private static partial Regex CurrentGroup();
+
+    [GeneratedRegex(@"(?<![-\w.])current-grouping-key\s*\(")]
+    private static partial Regex CurrentGroupingKey();
+
+    /// <summary>XTSE1295 (zero-digit must be a digit with value zero) and XTSE1300 (explicitly given picture characters must be distinct).</summary>
+    private static void CheckDecimalFormat(XElement el)
+    {
+        if (el.Attribute("zero-digit") is { } zero)
+        {
+            var rune = zero.Value.EnumerateRunes().First();
+            if (System.Text.Rune.GetUnicodeCategory(rune) != System.Globalization.UnicodeCategory.DecimalDigitNumber
+                || System.Text.Rune.GetNumericValue(rune) != 0)
+                throw Err("XTSE1295", $"The zero-digit '{zero.Value}' is not a digit with value zero");
+        }
+        var seen = new HashSet<string>();
+        foreach (var attribute in new[] { "decimal-separator", "grouping-separator", "percent", "per-mille", "zero-digit", "digit", "pattern-separator" })
+            if (el.Attribute(attribute) is { } a && !seen.Add(a.Value))
+                throw Err("XTSE1300", $"The character '{a.Value}' is used for more than one purpose in xsl:decimal-format");
+    }
+
+    /// <summary>A lexical QName (NCName or prefix:NCName), or an EQName Q{uri}local.</summary>
+    private static bool IsLexicalQName(string s)
+    {
+        if (s.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = s.IndexOf('}');
+            return close > 0 && XsltNs.IsNCName(s[(close + 1)..]);
+        }
+        int colon = s.IndexOf(':');
+        return XsltNs.IsNCName(colon < 0 ? s : s[(colon + 1)..]) && (colon < 0 || XsltNs.IsNCName(s[..colon]));
     }
 
     private static bool IsModeToken(string t)
