@@ -20,8 +20,15 @@ public static class XmlCompare
         switch (n.Kind)
         {
             case NodeKind.Document:
-                foreach (var c in n.Children) Canon(c, sb, ignorePrefixes, parentNs);
+            {
+                // A parsed document has no whitespace-only text between its top-level nodes (it is insignificant, and the expected
+                // fragment is typically indented), so such text is dropped unless the document consists of nothing else.
+                var kids = n.Children.ToList();
+                var drop = kids.Any(c => !IsTopLevelWhitespace(c));
+                foreach (var c in kids)
+                    if (!(drop && IsTopLevelWhitespace(c))) Canon(c, sb, ignorePrefixes, parentNs);
                 break;
+            }
             case NodeKind.Element:
             {
                 var ns = parentNs;
@@ -51,6 +58,8 @@ public static class XmlCompare
             default: throw new NotSupportedException($"cannot serialize a {n.Kind} node");
         }
     }
+
+    private static bool IsTopLevelWhitespace(INode c) => c.Kind == NodeKind.Text && c.StringValue.AsSpan().Trim(" \t\r\n").IsEmpty;
 
     private static Dictionary<string, string> InScope(INode element)
     {
