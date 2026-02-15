@@ -153,8 +153,18 @@ internal sealed class SequenceInstruction(XPathExpression select) : Instruction
 /// <summary><c>xsl:copy-of</c>: copies the selected items (atomic values as they are, nodes as new nodes).</summary>
 internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespaces) : Instruction
 {
-    public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true));
+    public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
+    {
+        foreach (var a in el.Attributes())
+        {
+            if (a.IsNamespaceDeclaration || a.Name.Namespace != XNamespace.None) continue;
+            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation"))
+                throw new XsltStaticException("XTSE0090", $"Unknown attribute '{a.Name.LocalName}' on xsl:copy-of");
+        }
+        if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))
+            throw new XsltStaticException("XTSE0260", "xsl:copy-of must be empty");
+        return new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true));
+    }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
@@ -178,7 +188,16 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
         if (item is not INode node) { output.Item(item); return; }
         switch (node.Kind)
         {
-            case NodeKind.Document: body.Execute(ctx, output); break;
+            case NodeKind.Document:
+                if (output is SequenceSink)
+                {
+                    // In a sequence the copy is a new document node; elsewhere its content is simply added to the result.
+                    var tree = new TreeSink();
+                    body.Execute(ctx, tree);
+                    output.Item(tree.Complete().Root);
+                }
+                else body.Execute(ctx, output);
+                break;
             case NodeKind.Element:
                 NodeCopier.StartElementCopy(output, node, copyNamespaces);
                 AttributeSetRefs.Apply(ctx, attributeSets, output);

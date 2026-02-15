@@ -283,7 +283,7 @@ public class LoadingTests
         Assert.Equal("ISO-8859-1", r.Serialization.Encoding);
         Assert.Equal("yes", r.Serialization.Standalone);
         Assert.True(r.Serialization.Indent);
-        Assert.Equal("<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"yes\"?><a/>", r.Serialize());
+        Assert.Equal("<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"yes\"?>\n<a/>", r.Serialize());
     }
 
     [Fact]

@@ -146,9 +146,14 @@ internal sealed class Serializer
         CheckParameters();
         var events = Prepare(src);
 
-        if ((_p.ByteOrderMarkRaw ?? false)) _w.Write('﻿');
+        if ((_p.ByteOrderMarkRaw ?? false)) _w.Write((char)0xFEFF);
         bool declared = false;
-        if (_xmlLike && !_p.OmitXmlDeclaration) { WriteDeclaration(); declared = true; }
+        if (_xmlLike && !_p.OmitXmlDeclaration)
+        {
+            WriteDeclaration();
+            declared = true;
+            if (_indent && events.Count > 0) _w.Write('\n');
+        }
 
         // Pre-pass: which elements have text children?
         var hasText = new bool[events.Count];
