@@ -37,8 +37,12 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
         XsltSchema.TryGet(root.Name.LocalName, out var spec);
         CheckAttributes(root, spec);
-        if (root.Attribute("default-validation") is { } dv && dv.Value.Trim() != "strip")
-            throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+        if (root.Attribute("default-validation") is { } dv)
+        {
+            string v = dv.Value.Trim();
+            if (v is not ("strip" or "preserve" or "strict" or "lax")) throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed");
+            if (v != "strip") throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+        }
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
             _inputTypeAnnotations.Add(ita.Value.Trim());
@@ -171,9 +175,9 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ValidateXsl(XElement el, ElementSpec spec)
     {
         CheckAttributes(el, spec);
-        ExtraChecks(el, spec);
         if (spec.Content != ContentModel.Any && spec.Content != ContentModel.TopLevel) ApplyUseWhen(el);
         ValidateContent(el, spec);
+        ExtraChecks(el, spec); // after the content model: "content does not correspond" (XTSE0010) is reported before select-versus-content conflicts
     }
 
     private static bool IsXsl(XNode n, string local) => n is XElement e && e.Name == XsltNs.Xsl + local;
@@ -407,6 +411,9 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "param":
             case "with-param":
                 CheckReservedName(el, "name");
+                if (name == "param" && el.Attribute("required")?.Value.Trim() == "yes" && (el.Attribute("select") != null || hasContent)
+                    && !(el.Parent is { } fn && fn.Name == XsltNs.Xsl + "function"))
+                    throw Err("XTSE0010", "A parameter with required=\"yes\" must have no select attribute and no content");
                 if (name == "param" && el.Parent is { } owner && owner.Name.LocalName is "stylesheet" or "transform" or "function"
                     && owner.Name.Namespace == XsltNs.Xsl && el.Attribute("tunnel")?.Value.Trim() == "yes")
                     throw Err("XTSE0020", "tunnel=\"yes\" is not allowed on a stylesheet or function parameter");

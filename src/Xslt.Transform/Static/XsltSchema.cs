@@ -107,8 +107,8 @@ internal static class XsltSchema
 
 
         // ---- declarations
-        E("stylesheet", "id extension-element-prefixes exclude-result-prefixes version! xpath-default-namespace default-validation:preserve|strip default-collation input-type-annotations:preserve|strip|unspecified", ContentModel.TopLevel);
-        E("transform", "id extension-element-prefixes exclude-result-prefixes version! xpath-default-namespace default-validation:preserve|strip default-collation input-type-annotations:preserve|strip|unspecified", ContentModel.TopLevel);
+        E("stylesheet", "id extension-element-prefixes exclude-result-prefixes version! xpath-default-namespace default-validation default-collation input-type-annotations:preserve|strip|unspecified", ContentModel.TopLevel);
+        E("transform", "id extension-element-prefixes exclude-result-prefixes version! xpath-default-namespace default-validation default-collation input-type-annotations:preserve|strip|unspecified", ContentModel.TopLevel);
         E("import", "href!", ContentModel.Empty, declaration: true);
         E("include", "href!", ContentModel.Empty, declaration: true);
         E("import-schema", "namespace schema-location", ContentModel.Any, declaration: true);
@@ -148,16 +148,16 @@ internal static class XsltSchema
         E("copy", "copy-namespaces:yn inherit-namespaces:yn use-attribute-sets type validation:validation", ContentModel.SequenceConstructor, instruction: true);
         E("copy-of", "select! copy-namespaces:yn type validation:validation", ContentModel.Empty, instruction: true);
         E("sequence", "select", ContentModel.FallbackOnly, instruction: true);
-        E("number", "value select level:single|multiple|any count from format:~ lang:~ letter-value:~ ordinal:~ grouping-separator:~ grouping-size:~", ContentModel.Empty, instruction: true);
-        E("sort", "select lang:~ order:~ collation:~ stable:~ case-order:~ data-type:~", ContentModel.SequenceConstructor);
+        E("number", "value select level:single|multiple|any count from format:~ lang:~ letter-value:alphabetic|traditional~ ordinal:~ grouping-separator:~ grouping-size:~", ContentModel.Empty, instruction: true);
+        E("sort", "select lang:~ order:ascending|descending~ collation:~ stable:yn~ case-order:upper-first|lower-first~ data-type:~", ContentModel.SequenceConstructor);
         E("perform-sort", "select", ContentModel.SortsPlusSequence, instruction: true);
         E("for-each-group", "select! group-by group-adjacent group-starting-with group-ending-with collation:~", ContentModel.SortsThenSequence, instruction: true);
         E("analyze-string", "select! regex!:~ flags:~", ContentModel.AnalyzeString, instruction: true);
         E("matching-substring", "", ContentModel.SequenceConstructor);
         E("non-matching-substring", "", ContentModel.SequenceConstructor);
-        E("message", "select terminate:~", ContentModel.SequenceConstructor, instruction: true);
+        E("message", "select terminate:yn~", ContentModel.SequenceConstructor, instruction: true);
         E("fallback", "", ContentModel.SequenceConstructor, instruction: true);
-        E("result-document", "format:~ href:~ validation:validation type method:~ byte-order-mark:~ cdata-section-elements:~ doctype-public:~ doctype-system:~ encoding:~ escape-uri-attributes:~ include-content-type:~ indent:~ media-type:~ normalization-form:~ omit-xml-declaration:~ standalone:~ undeclare-prefixes:~ use-character-maps output-version:~", ContentModel.SequenceConstructor, instruction: true);
+        E("result-document", "format:~ href:~ validation:validation type method:~ byte-order-mark:yn~ cdata-section-elements:~ doctype-public:~ doctype-system:~ encoding:~ escape-uri-attributes:yn~ include-content-type:yn~ indent:yn~ media-type:~ normalization-form:~ omit-xml-declaration:yn~ standalone:yes|no|omit~ undeclare-prefixes:yn~ use-character-maps output-version:~", ContentModel.SequenceConstructor, instruction: true);
 
         return d;
     }
