@@ -100,6 +100,7 @@ public sealed class XsltTransformation
         var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
         _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
         gc.SetVariable(CurrentHolder.VariableName, run.Current);
+        gc.SetVariable(Grouping.DynamicState.VariableName, new Grouping.DynamicState(run));   // WP-B3: current group, key indexes
         gc.SetVariable(RunHolder.VariableName, new RunHolder(run));
         run.GlobalContext = gc;
 

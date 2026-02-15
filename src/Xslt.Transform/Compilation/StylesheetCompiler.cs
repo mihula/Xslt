@@ -72,6 +72,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
 
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
         {
+            Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
         };
     }
