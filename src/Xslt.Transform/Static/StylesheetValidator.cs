@@ -523,6 +523,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         int colon = s.IndexOf(':');
         if (colon < 0) return;
         string? uri = s[..colon] == "xml" ? XsltNs.XmlUri : el.GetNamespaceOfPrefix(s[..colon])?.NamespaceName;
+        // xsl:initial-template is the one name in the XSLT namespace that a template may have (the default initial template, XSLT 3.0).
+        if (uri == XsltNs.Uri && el.Name == XsltNs.Xsl + "template" && s[(colon + 1)..] == "initial-template") return;
         if (uri != null && ReservedNamespaces.Contains(uri))
             throw Err("XTSE0080", $"The name '{s}' is in a reserved namespace");
     }

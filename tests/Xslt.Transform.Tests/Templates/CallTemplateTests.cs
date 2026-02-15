@@ -53,8 +53,8 @@ public class CallTemplateTests
             "<xsl:template name=\"n\"><xsl:param name=\"a\"/></xsl:template>")));
 
     [Fact]
-    public void CallTemplate_MissingRequiredParameter_IsXTDE0700() =>
-        Assert.Equal("XTDE0700", T.Code(T.Sheet(
+    public void CallTemplate_MissingRequiredParameter_IsXTSE0690() =>
+        Assert.Equal("XTSE0690", T.Code(T.Sheet(
             "<xsl:template match=\"/\"><xsl:call-template name=\"n\"/></xsl:template><xsl:template name=\"n\"><xsl:param name=\"a\" required=\"yes\"/></xsl:template>")));
 
     [Fact]

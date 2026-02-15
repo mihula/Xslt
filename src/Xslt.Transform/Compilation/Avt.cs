@@ -60,6 +60,18 @@ internal sealed class Avt
         return -1;
     }
 
+    /// <summary>Evaluates an attribute value template whose value must be yes or no; anything else is XTDE0030.</summary>
+    public bool EvaluateYesNo(ExecContext ctx)
+    {
+        string v = Evaluate(ctx).Trim();
+        return v switch
+        {
+            "yes" => true,
+            "no" => false,
+            _ => throw new XsltDynamicException("XTDE0030", $"The value '{v}' is not one of the permitted values (yes, no)"),
+        };
+    }
+
     public string Evaluate(ExecContext ctx)
     {
         if (_parts.Length == 0) return "";
