@@ -42,6 +42,7 @@ internal static class InstructionRegistry
         Instruction("for-each", ForEachInstruction.Compile);
         Instruction("if", IfInstruction.Compile);
         Instruction("message", MessageInstruction.Compile);
+        Instruction("number", Formatting.NumberInstruction.Compile);
         Instruction("processing-instruction", ProcessingInstructionInstruction.Compile);
         Instruction("sequence", SequenceInstruction.Compile);
         Instruction("text", TextInstruction.CompileXslText);
@@ -53,6 +54,7 @@ internal static class InstructionRegistry
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
+        Declaration("decimal-format", Formatting.DecimalFormats.CompileDeclaration);
         Declaration("output", OutputDeclaration.Compile);
         Declaration("function", Functions.User.UserFunctions.Compile);
         Declaration("param", GlobalVariable.CompileDeclaration);

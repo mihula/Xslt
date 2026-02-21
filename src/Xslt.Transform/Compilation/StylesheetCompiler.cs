@@ -70,6 +70,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
         CheckAttributeSets(cc, sets);
 
+        cc.DecimalFormats.Resolve();
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
         {
             Keys = Keys.KeySet.Build(cc.Keys),

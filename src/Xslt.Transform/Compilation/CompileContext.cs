@@ -38,6 +38,8 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>The xsl:decimal-format declarations (resolved when the model is built).</summary>
+    public Formatting.DecimalFormats DecimalFormats { get; } = new();
     /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
     public List<Keys.KeyDefinition> Keys { get; } = [];
     /// <summary>The stylesheet functions by name and arity (registered in pass 1 so that every expression can call them).</summary>
@@ -49,6 +51,7 @@ internal sealed class CompileContext
     {
         Options = options;
         Functions = XsltFunctions.CreateLibrary();
+        Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
     }
 
     private readonly Dictionary<string, FunctionLibrary> _collationLibraries = [];

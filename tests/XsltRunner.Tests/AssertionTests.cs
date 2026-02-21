@@ -35,6 +35,7 @@ public class AssertionTests
     [Fact] public void AssertXml_AttributeOrderIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a y='2' x='1'/>]]></assert-xml>", Ok("<a x=\"1\" y=\"2\"/>")));
     [Fact] public void AssertXml_TextDiffers_Fails() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a>x</a>]]></assert-xml>", Ok("<a>y</a>")));
     [Fact] public void AssertXml_Fragment_Passes() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/>text<!--c-->]]></assert-xml>", Ok("<a/>text<!--c-->")));
+    [Fact] public void AssertXml_WhitespaceAroundTheExpectedDocumentIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[\n<a><b/></a>\r\n]]></assert-xml>", Ok("<a><b/></a>")));
     [Fact] public void AssertXml_XmlDeclarationInExpectedIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<?xml version='1.0'?><a/>]]></assert-xml>", Ok("<a/>")));
 
     [Fact]
@@ -84,6 +85,9 @@ public class AssertionTests
     [Fact] public void StringValue_Equal() => Assert.Equal(Verdict.Pass, V("<assert-string-value>ab</assert-string-value>", Ok("<a>a<b>b</b></a>")));
     [Fact] public void StringValue_Differs() => Assert.Equal(Verdict.Fail, V("<assert-string-value>x</assert-string-value>", Ok("<a>y</a>")));
     [Fact] public void StringValue_NormalizeSpace() => Assert.Equal(Verdict.Pass, V("<assert-string-value normalize-space='true'> a  b </assert-string-value>", Ok("<a>a\n b</a>")));
+
+    [Fact] public void StringValue_NormalizesSpaceByDefault() => Assert.Equal(Verdict.Pass, V("<assert-string-value> a  b </assert-string-value>", Ok("<a>a\n b</a>")));
+    [Fact] public void StringValue_NormalizeSpaceFalse_ComparesExactly() => Assert.Equal(Verdict.Fail, V("<assert-string-value normalize-space='false'> a  b </assert-string-value>", Ok("<a>a b</a>")));
 
     // ---- assert (XPath)
 
