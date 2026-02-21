@@ -202,10 +202,17 @@ public class NumberInstructionTests
         Assert.Equal("XTTE0990", T.CodeOfBody("<xsl:for-each select='1 to 3'><xsl:number/></xsl:for-each>"));
 
     [Fact]
+    public void AttributeValuesAreValidatedBeforeTheNodeIsSelected() =>
+        Assert.Equal("XTDE0030", T.CodeOfBody("<xsl:number select='/doc/*' lang='#'/>", "<doc><a/><a/></doc>"));
+
+    [Fact]
     public void SelectOfSeveralNodesIsXtte1000() => Assert.Equal("XTTE1000", T.CodeOfBody("<xsl:number select='/doc/*'/>", "<doc><a/><a/></doc>"));
 
     [Theory]
     [InlineData("lang='#####'")]
+    [InlineData("lang='42'")]
+    [InlineData("lang='en_US'")]
+    [InlineData("lang='abcdefghi'")]
     [InlineData("letter-value='sometimes'")]
     [InlineData("grouping-size='x' grouping-separator=','")]
     public void InvalidAttributeValueIsXtde0030(string attrs) => Assert.Equal("XTDE0030", T.CodeOfBody($"<xsl:number value='1' {attrs}/>"));

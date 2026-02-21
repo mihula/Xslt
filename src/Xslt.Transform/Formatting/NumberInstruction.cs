@@ -68,9 +68,10 @@ internal sealed class NumberInstruction : Instruction
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        var numbers = _value != null ? FromValue(ctx) : FromPosition(ctx);
+        // The attribute value templates are evaluated (and validated) before the place marker is computed.
         string formatText = _format?.Evaluate(ctx) ?? "1";
         var options = Options(ctx);
+        var numbers = _value != null ? FromValue(ctx) : FromPosition(ctx);
         output.Text(NumberFormat.Parse(formatText).Format(numbers, options));
     }
 
@@ -79,8 +80,9 @@ internal sealed class NumberInstruction : Instruction
         string? langText = _lang?.Evaluate(ctx).Trim();
         if (!string.IsNullOrEmpty(langText))
         {
-            try { System.Xml.XmlConvert.VerifyNMTOKEN(langText); }
-            catch (System.Xml.XmlException) { throw new XsltDynamicException("XTDE0030", $"Invalid lang '{langText}'"); }
+            // A value valid for xml:lang: a language code and optional subtags (RFC 3066 shape).
+            if (!System.Text.RegularExpressions.Regex.IsMatch(langText, "^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$"))
+                throw new XsltDynamicException("XTDE0030", $"Invalid lang '{langText}'");
         }
         string lang = NumberWords.PrimaryLanguage(langText);
         string? letterValue = _letterValue?.Evaluate(ctx).Trim();
