@@ -40,7 +40,12 @@ internal sealed class ModuleLoader(CompileContext cc)
         if (doc.DocumentType?.InternalSubset is { } subset)
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(subset, @"<!ATTLIST\s+[^\s>]+\s+([^\s>]+)\s+ID(?![A-Za-z])"))
                 idNames.Add(m.Groups[1].Value);
-        var found = doc.Root?.DescendantsAndSelf().FirstOrDefault(e => e.Attributes().Any(a => idNames.Contains(a.Name) && a.Value == fragment));
+        // The id attribute of xsl:stylesheet / xsl:transform (and xsl:id of a literal result element of a simplified stylesheet) identifies the module
+        // even without a DTD, which is how an embedded stylesheet is usually addressed.
+        var found = doc.Root?.DescendantsAndSelf().FirstOrDefault(e =>
+            e.Attributes().Any(a => idNames.Contains(a.Name) && a.Value == fragment)
+            || (e.Name.Namespace == XsltNs.Xsl && e.Name.LocalName is "stylesheet" or "transform" && e.Attribute("id")?.Value == fragment)
+            || (e.Attribute(XsltNs.Xsl + "id")?.Value == fragment));
         return found ?? throw new XsltStaticException("XTSE0165", $"The fragment identifier '#{fragment}' does not identify an element of '{uri}'");
     }
 

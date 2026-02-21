@@ -50,11 +50,19 @@ internal sealed class Avt
     private static int FindClose(string s, int start)
     {
         char quote = '\0';
+        int comments = 0; // XPath comments (: ... :) nest and may contain curly brackets
         for (int i = start; i < s.Length; i++)
         {
             char c = s[i];
+            if (comments > 0)
+            {
+                if (c == ':' && i + 1 < s.Length && s[i + 1] == ')') { comments--; i++; }
+                else if (c == '(' && i + 1 < s.Length && s[i + 1] == ':') { comments++; i++; }
+                continue;
+            }
             if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
             if (c is '\'' or '"') quote = c;
+            else if (c == '(' && i + 1 < s.Length && s[i + 1] == ':') { comments++; i++; }
             else if (c == '}') return i;
         }
         return -1;

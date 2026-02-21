@@ -23,7 +23,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private static readonly HashSet<string> LreAttributes =
         [.. XsltSchema.StandardAttributes, "use-attribute-sets", "type", "validation", "inherit-namespaces"];
 
-    private static readonly string[] CollationUris = ["http://www.w3.org/2005/xpath-functions/collation/codepoint"];
+    private static readonly string[] CollationUris = KnownCollations.Uris;
 
     [GeneratedRegex(@"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$")]
     private static partial Regex DecimalLexical();
@@ -218,6 +218,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             {
                 int i = 0;
                 var seen = new HashSet<string>();
+                nodes = DropBlankTextBefore(nodes, "param");
                 while (i < nodes.Count && IsXsl(nodes[i], "param"))
                 {
                     var p = (XElement)nodes[i];
@@ -233,12 +234,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             }
             case ContentModel.SortsThenSequence:
             {
+                nodes = DropBlankTextBefore(nodes, "sort");
                 int i = ValidateSorts(nodes, el);
                 ValidateSequence(nodes.Skip(i), el);
                 break;
             }
             case ContentModel.SortsPlusSequence:
             {
+                nodes = DropBlankTextBefore(nodes, "sort");
                 int i = ValidateSorts(nodes, el);
                 if (el.Attribute("select") != null)
                 {
@@ -320,6 +323,25 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private static ElementSpec SpecOf(string local) => XsltSchema.TryGet(local, out var s) ? s : throw new InvalidOperationException(local);
 
     private static ElementSpec ParamSpec => SpecOf("param");
+
+    /// <summary>
+    /// Whitespace-only text (kept by xml:space="preserve") before or between the leading <paramref name="local"/> children is stripped:
+    /// it is not part of the sequence constructor that follows them.
+    /// </summary>
+    private static List<XNode> DropBlankTextBefore(List<XNode> nodes, string local)
+    {
+        int lastLeading = -1;
+        for (int k = 0; k < nodes.Count; k++)
+        {
+            if (nodes[k] is XText t && string.IsNullOrWhiteSpace(t.Value)) continue;
+            if (IsXsl(nodes[k], local)) { lastLeading = k; continue; }
+            break;
+        }
+        if (lastLeading < 0) return nodes;
+        for (int k = 0; k < lastLeading; k++)
+            if (nodes[k] is XText) nodes[k].Remove();
+        return nodes.Where(n => n.Parent != null).ToList();
+    }
 
     private int ValidateSorts(List<XNode> nodes, XElement el)
     {

@@ -255,6 +255,49 @@ public class StaticErrorTests
     public void UnmatchedRightCurlyInAttributeValueTemplate_IsXTSE0370() =>
         Assert.Equal("XTSE0370", Body("<r a=\"x}\"/>"));
 
+    [Fact]
+    public void AttributeValueTemplateExpressionMayContainCommentsWithCurlyBrackets() =>
+        Assert.Equal("<r a=\"x1 2y\"/>", T.Out(T.Body("<r a=\"x{(1, (: a } comment { :) 2)}y\"/>")));
+
+    [Fact]
+    public void WhitespaceBeforeParamIsStrippedEvenWithXmlSpacePreserve() =>
+        Assert.Equal("[p]", T.Out(T.Sheet(
+            "<xsl:template match=\"/\" xml:space=\"preserve\">\n  <xsl:param name=\"p\" select=\"'p'\"/>\n  <xsl:param name=\"q\" select=\"'q'\"/>[<xsl:value-of select=\"$p\"/>]</xsl:template>")));
+
+    [Fact]
+    public void RequiredParameterWithSelect_IsXTSE0010() =>
+        Assert.Equal("XTSE0010", Decl("<xsl:template name=\"t\"><xsl:param name=\"p\" select=\"1\" required=\"yes\"/></xsl:template>"));
+
+    [Fact]
+    public void DefaultValidationStrict_IsXTSE1660() =>
+        Assert.Equal("XTSE1660", T.Code(T.Sheet("<xsl:template match=\"/\"/>", "default-validation=\"strict\"")));
+
+    [Fact]
+    public void KeyWithTemplateInside_IsXTSE0010() =>
+        Assert.Equal("XTSE0010", Decl("<xsl:key name=\"k\" match=\"a\" use=\".\"><xsl:template match=\"/\"/></xsl:key>"));
+
+    [Theory]
+    [InlineData("<xsl:message terminate=\"NO\"/>")]
+    [InlineData("<xsl:for-each select=\"1\"><xsl:sort select=\".\" order=\"up\"/></xsl:for-each>")]
+    public void ConstantValueTemplateWithAnInvalidValue_IsXTSE0020(string body) => Assert.Equal("XTSE0020", Body(body));
+
+    [Theory]
+    [InlineData("<xsl:decimal-format decimal-separator=\"ab\"/>", "XTSE0020")]
+    [InlineData("<xsl:decimal-format name=\"a::b\"/>", "XTSE0020")]
+    [InlineData("<xsl:decimal-format zero-digit=\"2\"/>", "XTSE1295")]
+    [InlineData("<xsl:decimal-format zero-digit=\"0\" digit=\"0\"/>", "XTSE1300")]
+    [InlineData("<xsl:key name=\"k\" match=\"a\" use=\"1\" collation=\"urn:unknown\"/>", "XTSE1210")]
+    public void DeclarationAttributeValues(string declaration, string expected) => Assert.Equal(expected, Decl(declaration));
+
+    [Theory]
+    [InlineData("<xsl:template match=\"*[current-group()]\"/>", "XTSE1060")]
+    [InlineData("<xsl:template match=\"*[current-grouping-key() = 1]\"/>", "XTSE1070")]
+    public void GroupFunctionsInPatterns(string declaration, string expected) => Assert.Equal(expected, Decl(declaration));
+
+    [Fact]
+    public void GroupFunctionNameInAStringLiteralOfAPatternIsFine() =>
+        Assert.Null(Decl("<xsl:template match=\"*[@a = 'current-group()']\"/>"));
+
     // ------------------------------------------------------------------ errors inside excluded or ignored places are not reported
 
     [Fact]
