@@ -182,4 +182,16 @@ public class ResultDocumentTests
     [Fact]
     public void ResultDocumentsInsideFunctionLikeSequenceConstructorsAreXTDE1480() =>
         Assert.Equal("XTDE1480", Code("", "<xsl:variable name=\"s\" as=\"item()*\"><xsl:result-document href=\"a\"><a/></xsl:result-document></xsl:variable>"));
+
+    [Fact]
+    public void CurrentOutputUriIsTheBaseOutputUri()
+    {
+        var (principal, _) = Run("<xsl:output method=\"text\"/>", "<xsl:value-of select=\"current-output-uri()\"/>");
+        Assert.Equal("file:///out/main.xml", principal.Serialize());
+        Assert.Equal("", T.Run(T.Sheet("<xsl:output method=\"text\"/><xsl:template match=\"/\"><xsl:value-of select=\"string(current-output-uri())\"/></xsl:template>")).Serialize());
+    }
+
+    [Fact]
+    public void NestedResultDocumentToThePrincipalUriConflictsWithTheImplicitResult() =>
+        Assert.Equal("XTDE1490", Code("", "<out><xsl:result-document href=\"one.xml\"><one><xsl:result-document href=\"{current-output-uri()}\"><two/></xsl:result-document></one></xsl:result-document></out>"));
 }

@@ -24,6 +24,7 @@ internal static class XsltFunctions
         Grouping.GroupFunctions.Register(l);   // WP-B3
         Keys.KeyFunction.Register(l);          // WP-B3
         Sorting.CollationFunctions.Register(l);   // WP-B3: collation arguments beyond codepoint
+        Serialization.OutputFunctions.Register(l);   // WP-B6: current-output-uri()
     }
 
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>
