@@ -101,6 +101,7 @@ internal sealed class CompileContext
     public SequenceConstructor Body(IEnumerable<XNode> nodes, Scope scope)
     {
         var list = new List<Instruction>();
+        string initialBaseUri = scope.Ns.BaseUri; // the static base URI of the constructor: the base URI of trees it builds
         bool declaresVariables = false;
         foreach (var node in nodes)
         {
@@ -125,7 +126,8 @@ internal sealed class CompileContext
                 }
             }
         }
-        return list.Count == 0 ? SequenceConstructor.Empty : new SequenceConstructor(list.ToArray(), declaresVariables);
+        string baseUri = initialBaseUri;
+        return list.Count == 0 && baseUri.Length == 0 ? SequenceConstructor.Empty : new SequenceConstructor(list.ToArray(), declaresVariables) { BaseUri = baseUri.Length == 0 ? null : baseUri };
     }
 
     public SequenceConstructor Body(XElement parent, Scope scope) => Body(parent.Nodes(), scope);

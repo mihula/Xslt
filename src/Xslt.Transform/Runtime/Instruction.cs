@@ -23,6 +23,8 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
 
     public Instruction[] Items { get; } = items;
     public bool IsEmpty => Items.Length == 0;
+    /// <summary>The static base URI of the constructor (xml:base on the instruction included): the base URI of the trees <see cref="BuildTree"/> creates.</summary>
+    public string? BaseUri { get; init; }
 
     public void Execute(ExecContext ctx, IResultSink output)
     {
@@ -43,9 +45,11 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     /// <summary>Evaluates into a temporary tree (a document node), the value of a variable without select.</summary>
     public XdmDocument BuildTree(ExecContext ctx)
     {
-        var sink = new TreeSink(null);
+        var sink = new TreeSink(BaseUri);
         Execute(ctx, sink);
-        return sink.Complete();
+        var tree = sink.Complete();
+        if (BaseUri != null) Functions.Defined.ConstructedTrees.Mark(tree); // has a base URI but no document URI
+        return tree;
     }
 
     /// <summary>Evaluates as simple content joined with <paramref name="separator"/>.</summary>

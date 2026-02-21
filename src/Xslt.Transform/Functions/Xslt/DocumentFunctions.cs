@@ -59,17 +59,21 @@ internal static partial class XsltFunctionSet
         }
     }
 
-    private static string ResolveAgainst(string relative, string? baseUri)
+    private static string ResolveAgainst(string relative, string? baseUri) =>
+        baseUri == null ? relative : BaseUris.TryResolve(baseUri, relative) ?? relative;
+
+    /// <summary>
+    /// fn:document-uri: the URI a document was loaded from. Trees built by the transformation (temporary trees carry the base
+    /// URI of the instruction that built them) have none.
+    /// </summary>
+    private static void RegisterDocumentUri(FunctionLibrary l)
     {
-        if (baseUri == null || AbsoluteUriRegex.IsMatch(relative)) return relative;
-        try
+        l.RegisterFn("document-uri", 1, 1, static (_, a) =>
         {
-            var f = FunctionLibrary.Default;
-            if (f.TryGet(new QName(FunctionLibrary.FnNamespace, "resolve-uri"), 2, out var resolve))
-                return resolve(new DynamicContext(), [XsString.Of(relative), XsString.Of(baseUri)]).FirstOrDefault()?.StringValue ?? relative;
-        }
-        catch (XPathException) { /* an unusable base: keep the value as written */ }
-        return relative;
+            if (a[0].Count == 0) return Seq.Empty;
+            if (a[0].Count > 1 || a[0][0] is not INode n) throw TypeError("fn:document-uri", "the argument must be a single node");
+            return n is XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u && !ConstructedTrees.IsConstructed(d.Document) ? XsAnyUri.Of(u) : Seq.Empty;
+        });
     }
 
     // ---------------------------------------------------------------- document()

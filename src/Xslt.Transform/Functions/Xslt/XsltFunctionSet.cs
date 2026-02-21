@@ -36,6 +36,7 @@ internal static partial class XsltFunctionSet
         l.RegisterFn("regex-group", 1, 1, static (c, a) => RegexGroup(c, a[0]));
         RegisterDocument(l);
         RegisterBaseUri(l);
+        RegisterDocumentUri(l);
         RegisterSystem(l);
         RegisterUnparsedText(l);
     }
