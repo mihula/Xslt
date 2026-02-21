@@ -64,7 +64,7 @@ Directory ownership follows the plan: `Patterns/`, `Templates/` (B1), `Variables
 ## What is stubbed or missing (WP-A0)
 
 - `xsl:call-template` is implemented here (with `xsl:with-param`, XTSE0650/0670/0680 checks) although the plan lists it under WP-B1; B1 should not redo it.
-- Not implemented, and rejected with `XTSE0010 ... not implemented yet`: `apply-imports`, `next-match`, `xsl:sort`, `for-each-group`, `xsl:number`, `analyze-string`, `xsl:key`, `xsl:function`, `xsl:document`, `xsl:namespace`, `perform-sort`, `result-document`, `character-map`, `decimal-format`, `namespace-alias`, tunnel parameters.
+- Not implemented, and rejected with `XTSE0010 ... not implemented yet`: `apply-imports`, `next-match`, `xsl:sort`, `for-each-group`, `xsl:number`, `analyze-string`, `xsl:key`, `xsl:function`, `xsl:document`, `xsl:namespace`, `perform-sort`, `result-document`, `character-map`, `decimal-format`, tunnel parameters.
 - `as` on variables and parameters is accepted but not enforced (no sequence-type conversion); `xsl:text`/`xsl:value-of` accept `disable-output-escaping` without applying it.
 - The serializer is minimal: XML and text methods, no indentation, CDATA sections, DOCTYPE, character maps or HTML rules; `xsl:output` is parsed (unnamed definition only) and its parameters are carried in `SerializationParameters`.
 - Static analysis, compatibility modes, `use-when` and namespace aliases are implemented (see Static analysis above); duplicate-declaration rules for constructs that a later package implements (XTSE0660, 0770, 1290, 1220, 1560, 1580 ...) stay with that package.
