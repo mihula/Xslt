@@ -136,7 +136,8 @@ internal static class DateFormatter
             case 'w': Need(dateOk, spec); return Integer(WeekOfMonth(f), "1", first, second, minW, maxW, lang);
             case 'H': Need(timeOk, spec); return Integer(f.Hour, "1", first, second, minW, maxW, lang);
             case 'h': Need(timeOk, spec); return Integer(f.Hour % 12 == 0 ? 12 : f.Hour % 12, "1", first, second, minW, maxW, lang);
-            case 'P': Need(timeOk, spec); return Named(f.Hour < 12 ? "am" : "pm", first, minW, maxW, lang);
+            // The am/pm marker is never padded to a minimum width (the suite expects "12Am" for [PNn,3-3]).
+            case 'P': Need(timeOk, spec); return Named(f.Hour < 12 ? "am" : "pm", first, null, maxW, lang);
             case 'm': Need(timeOk, spec); return Integer(f.Minute, "01", first, second, minW, maxW, lang);
             case 's': Need(timeOk, spec); return Integer((long)Math.Floor(f.Second), "01", first, second, minW, maxW, lang);
             case 'f': Need(timeOk, spec); return Fraction(f.Second, first, minW, maxW);

@@ -34,6 +34,14 @@ internal sealed class NumberInstruction : Instruction
             "any" => Level.Any,
             _ => throw new XsltStaticException("XTSE0020", $"Invalid level '{level}' on xsl:number"),
         };
+        foreach (string attribute in new[] { "count", "from" })
+        {
+            if (CompileContext.Attr(el, attribute) is not { } text) continue;
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, @"(?<![\w.-])current-group\s*\("))
+                throw new XsltStaticException("XTSE1060", "current-group() must not be used in a pattern");
+            if (System.Text.RegularExpressions.Regex.IsMatch(text, @"(?<![\w.-])current-grouping-key\s*\("))
+                throw new XsltStaticException("XTSE1070", "current-grouping-key() must not be used in a pattern");
+        }
         if (CompileContext.Attr(el, "count") is { } count) _count = Pattern.Compile(cc, count, scope, el);
         if (CompileContext.Attr(el, "from") is { } from) _from = Pattern.Compile(cc, from, scope, el);
         if (_value != null && (_select != null || el.Attribute("level") != null || _count != null || _from != null))

@@ -172,6 +172,11 @@ public class FormatNumberTests
     public void CharacterAttributesMustBeASingleCharacter(string attrs) => Assert.Equal("XTSE0020", FmtCode("1", $"<xsl:decimal-format {attrs}/>"));
 
     [Fact]
+    public void StandardAttributesAreAllowedOnTheDeclaration() =>
+        Assert.Equal("1,5", Fmt("format-number(1.5, '0,0')",
+            "<xsl:decimal-format version='2.0' exclude-result-prefixes='xs' xpath-default-namespace='urn:x' default-collation='http://www.w3.org/2005/xpath-functions/collation/codepoint' decimal-separator=',' grouping-separator='.'/>"));
+
+    [Fact]
     public void UnknownAttributeIsXtse0090() => Assert.Equal("XTSE0090", FmtCode("1", "<xsl:decimal-format exponent-separator='e'/>"));
 
     [Fact]

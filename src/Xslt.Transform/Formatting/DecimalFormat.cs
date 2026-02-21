@@ -43,7 +43,9 @@ internal sealed class DecimalFormats
         {
             if (attribute.IsNamespaceDeclaration || attribute.Name.Namespace != XNamespace.None) continue;
             string local = attribute.Name.LocalName;
-            if (local is not ("name" or "infinity" or "NaN") && Array.IndexOf(CharAttributes, local) < 0)
+            // The standard attributes of XSLT 2.0 section 3.5 are allowed on every XSLT element.
+            if (local is not ("name" or "infinity" or "NaN" or "version" or "exclude-result-prefixes" or "extension-element-prefixes"
+                    or "xpath-default-namespace" or "default-collation" or "use-when") && Array.IndexOf(CharAttributes, local) < 0)
                 throw new XsltStaticException("XTSE0090", $"Unknown attribute '{local}' on xsl:decimal-format");
         }
         var name = el.Attribute("name") is { } n ? scope.ResolveQName(n.Value, false, el) : UnnamedKey;

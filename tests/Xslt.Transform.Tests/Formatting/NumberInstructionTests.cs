@@ -194,6 +194,13 @@ public class NumberInstructionTests
     public void ValueWithSelectLevelCountOrFromIsXtse0975(string attrs) =>
         Assert.Equal("XTSE0975", T.CodeOfBody($"<xsl:number {attrs}/>"));
 
+    [Theory]
+    [InlineData("count='*[empty(current-group())]'", "XTSE1060")]
+    [InlineData("from='*[current-group()]'", "XTSE1060")]
+    [InlineData("count='*[empty(current-grouping-key())]'", "XTSE1070")]
+    public void GroupFunctionsInCountOrFromPatternsAreStaticErrors(string attrs, string code) =>
+        Assert.Equal(code, T.CodeOfBody($"<xsl:number {attrs}/>"));
+
     [Fact]
     public void InvalidLevelIsStaticError() => Assert.Equal("XTSE0020", T.CodeOfBody("<xsl:number level='deep'/>"));
 
