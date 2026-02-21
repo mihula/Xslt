@@ -44,6 +44,7 @@ internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         var q = DynamicQName.Resolve(name.Evaluate(ctx), ns?.Evaluate(ctx), inScope, true, "XTDE0820", "XTDE0830");
+        if (q.Namespace == "http://www.w3.org/2000/xmlns/") throw new XsltDynamicException("XTDE0835", "An element cannot be in the xmlns namespace");
         output.StartElement(q);
         AttributeSetRefs.Apply(ctx, attributeSets, output);
         body.Execute(ctx, output);
@@ -66,8 +67,8 @@ internal sealed class AttributeInstruction(Avt name, Avt? ns, IReadOnlyDictionar
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         var q = DynamicQName.Resolve(name.Evaluate(ctx), ns?.Evaluate(ctx), inScope, false, "XTDE0850", "XTDE0860");
-        if (q.Namespace.Length == 0 && q.Local == "xmlns" || q.Namespace == "http://www.w3.org/2000/xmlns/")
-            throw new XsltDynamicException("XTDE0855", "An attribute cannot be named xmlns or be in the xmlns namespace");
+        if (q.Namespace.Length == 0 && q.Local == "xmlns") throw new XsltDynamicException("XTDE0855", "An attribute cannot be named xmlns");
+        if (q.Namespace == "http://www.w3.org/2000/xmlns/") throw new XsltDynamicException("XTDE0865", "An attribute cannot be in the xmlns namespace");
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
         string value = select != null ? Util.JoinAtomized(select.Evaluate(ctx.Dc), sep) : body!.EvaluateString(ctx, sep);
         output.Attribute(q, value);

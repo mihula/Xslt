@@ -22,6 +22,9 @@ internal static class XsltFunctions
     {
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
         Defined.XsltFunctionSet.Register(l);
+        Grouping.GroupFunctions.Register(l);   // WP-B3
+        Keys.KeyFunction.Register(l);          // WP-B3
+        Sorting.CollationFunctions.Register(l);   // WP-B3: collation arguments beyond codepoint
     }
 
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>
