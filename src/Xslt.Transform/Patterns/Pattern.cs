@@ -276,6 +276,10 @@ internal sealed class Pattern
     /// </summary>
     public bool Matches(INode node, DynamicContext context)
     {
+        // The current captured substrings (regex-group()) are empty while a pattern is evaluated (XSLT 2.0 section 15.2).
+        var groups = Text.RegexGroupHolder.Active;
+        var savedMatch = groups?.Match;
+        if (groups != null) groups.Match = null;
         try
         {
             if (_steps.Length == 0)
@@ -290,6 +294,10 @@ internal sealed class Pattern
         {
             // XSLT 2.0 section 5.5.4: a dynamic or type error while testing a pattern is recoverable; the recovery is "no match".
             return false;
+        }
+        finally
+        {
+            if (groups != null) groups.Match = savedMatch;
         }
     }
 

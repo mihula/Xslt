@@ -188,11 +188,11 @@ public sealed class AssertionEvaluator
     {
         if (subject.Serializer == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no serializer");
         var text = subject.Serializer();
-        var v = new[] { new QName("", "s"), new QName("", "p"), new QName("", "f") };
-        var expr = XPathExpression.Compile("fn:matches($s, $p, $f)", StaticFor(a, v));
-        var ctx = new DynamicContext()
-            .SetVariable(v[0], new XsString(text)).SetVariable(v[1], new XsString(ExpectedText(a))).SetVariable(v[2], new XsString(a.Attr("flags") ?? ""));
-        return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass
+        // The catalog's regular expressions use the XPath 3.0 syntax (non-capturing groups), which the XPath 2.0 matches() rejects.
+        bool matched;
+        try { matched = Xslt.XPath.Functions.RegexTranslator.Get(ExpectedText(a), a.Attr("flags") ?? "", allowNonCapturingGroups: true).IsMatch(text); }
+        catch (XPathErrorException ex) { return new(Verdict.Fail, a.Kind, $"assertion regex failed: {ex.ErrorCode}: {ex.Message}"); }
+        return matched ? AssertOutcome.Pass
             : new(Verdict.Fail, a.Kind, $"serialization does not match /{Trunc(a.Text)}/: {Trunc(text)}");
     }
 

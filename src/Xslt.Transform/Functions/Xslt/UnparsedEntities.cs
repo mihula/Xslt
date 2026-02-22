@@ -1,0 +1,79 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.Transform.Functions.Defined;
+
+/// <summary>
+/// <c>unparsed-entity-uri()</c> and <c>unparsed-entity-public-id()</c>. The XDM tree does not keep DTD information, so the
+/// unparsed entity declarations (<c>&lt;!ENTITY name SYSTEM "uri" NDATA type&gt;</c>) of a document are read from the file the
+/// document was loaded from (its internal subset and an external DTD subset next to it), once per document. Documents without
+/// a file location have no unparsed entities.
+/// </summary>
+internal static partial class XsltFunctionSet
+{
+    private sealed record UnparsedEntity(string SystemUri, string? PublicId);
+
+    private static readonly ConditionalWeakTable<XdmDocument, Dictionary<string, UnparsedEntity>> EntityCache = new();
+
+    private static readonly Regex DoctypeRegex = new(
+        @"<!DOCTYPE\s+[^\s\[>]+(?:\s+(?:SYSTEM\s+(?<q1>[""'])(?<sys>.*?)\k<q1>|PUBLIC\s+(?<q2>[""'])(?<pub>.*?)\k<q2>\s+(?<q3>[""'])(?<sys2>.*?)\k<q3>))?\s*(?:\[(?<internal>.*?)\]\s*)?>",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+    private static readonly Regex EntityRegex = new(
+        @"<!ENTITY\s+(?<name>[^\s%]+)\s+(?:SYSTEM\s+(?<q1>[""'])(?<sys>.*?)\k<q1>|PUBLIC\s+(?<q2>[""'])(?<pub>.*?)\k<q2>\s+(?<q3>[""'])(?<sys2>.*?)\k<q3>)\s+NDATA\s+[^\s>]+\s*>",
+        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+    private static void RegisterUnparsedEntities(FunctionLibrary l)
+    {
+        l.RegisterFn("unparsed-entity-uri", 1, 1, static (c, a) =>
+            XsAnyUri.Of(LookupEntity(c, a[0], "unparsed-entity-uri")?.SystemUri ?? ""));
+        l.RegisterFn("unparsed-entity-public-id", 1, 1, static (c, a) =>
+            XsString.Of(LookupEntity(c, a[0], "unparsed-entity-public-id")?.PublicId ?? ""));
+    }
+
+    private static UnparsedEntity? LookupEntity(DynamicContext c, ISequence nameArg, string fn)
+    {
+        string name = StringArg(nameArg, fn) ?? throw TypeError(fn, "the name must be a string");
+        if (c.ContextItem == null) throw new XPathException("XPDY0002", $"{fn}: the context item is absent");
+        if (c.ContextItem is not INode node) throw new XPathException("XTDE1370", $"{fn}: the context item is not a node");
+        if (node is not XdmNode xn) return null;
+        var entities = EntityCache.GetValue(xn.Document, static doc => LoadEntities(doc.BaseUri));
+        return entities.TryGetValue(name, out var e) ? e : null;
+    }
+
+    private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri)
+    {
+        var result = new Dictionary<string, UnparsedEntity>(StringComparer.Ordinal);
+        if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile || !File.Exists(docUri.LocalPath)) return result;
+        try
+        {
+            string text = File.ReadAllText(docUri.LocalPath);
+            var m = DoctypeRegex.Match(text);
+            if (!m.Success) return result;
+            // The first declaration of an entity is binding, and the internal subset is read before the external one.
+            Collect(m.Groups["internal"].Value, docUri, result);
+            string? dtd = m.Groups["sys"].Success ? m.Groups["sys"].Value : m.Groups["sys2"].Success ? m.Groups["sys2"].Value : null;
+            if (dtd != null && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile && File.Exists(dtdUri.LocalPath))
+                Collect(File.ReadAllText(dtdUri.LocalPath), dtdUri, result);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* unreadable: no unparsed entities */ }
+        return result;
+    }
+
+    private static void Collect(string declarations, Uri declaredIn, Dictionary<string, UnparsedEntity> into)
+    {
+        foreach (Match m in EntityRegex.Matches(declarations))
+        {
+            string name = m.Groups["name"].Value;
+            if (into.ContainsKey(name)) continue;
+            string system = m.Groups["sys"].Success ? m.Groups["sys"].Value : m.Groups["sys2"].Value;
+            string? pub = m.Groups["pub"].Success ? m.Groups["pub"].Value : null;
+            string resolved = BaseUris.TryResolve(declaredIn.AbsoluteUri, system.Replace('\\', '/')) ?? system;
+            into[name] = new UnparsedEntity(resolved, pub);
+        }
+    }
+}

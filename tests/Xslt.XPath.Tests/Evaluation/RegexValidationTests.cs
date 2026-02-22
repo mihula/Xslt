@@ -48,7 +48,9 @@ public class RegexValidationTests
     [InlineData("matches('-', '[a-]')", "true")]
     [InlineData("matches('b', '[a-z-[aeiou]]')", "true")]
     [InlineData("matches('e', '[a-z-[aeiou]]')", "false")]
-    [InlineData("matches('e', '[^a-z-[aeiou]]')", "true")]
+    // XSD Part 2 [16]: charClassSub ::= ( posCharGroup | negCharGroup ) '-' charClassExpr, so [^a-z-[aeiou]] is (not a-z) minus aeiou.
+    [InlineData("matches('e', '[^a-z-[aeiou]]')", "false")]
+    [InlineData("matches('B', '[^a-z-[aeiou]]')", "true")]
     [InlineData("matches('{', '\\{')", "true")]
     [InlineData("matches('a', 'a{1}')", "true")]
     [InlineData("matches('aaa', '^a{2,}$')", "true")]

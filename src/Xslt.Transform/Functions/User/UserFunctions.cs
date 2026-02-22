@@ -32,6 +32,8 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
         var holder = run.Current;
         var savedCurrent = holder.Value;
         var savedTunnel = run.Tunnel;
+        var savedGroups = run.RegexGroups.Match; // the captured substrings are empty inside a stylesheet function (XSLT 2.0 15.2)
+        run.RegexGroups.Match = null;
         holder.Value = null;
         run.Tunnel = null;
         try
@@ -39,7 +41,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
             var result = Body.Evaluate(ctx);
             return resultType == null ? result : resultType.Convert(result, "XTTE0780", $"The result of {Name}()");
         }
-        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; }
+        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; run.RegexGroups.Match = savedGroups; }
     }
 }
 

@@ -15,13 +15,13 @@ Every test falls into exactly one class:
 
 | Class | Tests | Share of all |
 | --- | --: | --: |
-| passing | 5336 | 36.5 % |
-| failing | 617 | 4.2 % |
-| not runnable | 1491 | 10.2 % |
+| passing | 5800 | 39.7 % |
+| failing | 152 | 1.0 % |
+| not runnable | 1492 | 10.2 % |
 | out of scope | 7157 | 49.0 % |
 | **all** | **14601** | |
 
-XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5336** pass (71.7 %), **617** fail, **1491** are not runnable. Of the tests the engine can actually run, 89.6 % pass.
+XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5800** pass (77.9 %), **152** fail, **1492** are not runnable. Of the tests the engine can actually run, 97.4 % pass.
 
 ## By area
 
@@ -29,18 +29,18 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 
 | Area | Passing | Failing | Not runnable | Out of scope | All |
 | --- | --: | --: | --: | --: | --: |
-| misc | 1509 | 286 | 1469 | 1389 | 4653 |
+| misc | 1725 | 69 | 1470 | 1389 | 4653 |
 | strm | 0 | 0 | 0 | 2542 | 2542 |
-| insn | 908 | 86 | 0 | 711 | 1705 |
-| attr | 591 | 42 | 13 | 871 | 1517 |
-| decl | 476 | 26 | 1 | 855 | 1358 |
-| fn | 671 | 139 | 7 | 427 | 1244 |
-| type | 621 | 17 | 1 | 217 | 856 |
-| expr | 560 | 21 | 0 | 145 | 726 |
+| insn | 973 | 21 | 0 | 711 | 1705 |
+| attr | 615 | 18 | 13 | 871 | 1517 |
+| decl | 486 | 16 | 1 | 855 | 1358 |
+| fn | 794 | 16 | 7 | 427 | 1244 |
+| type | 633 | 5 | 1 | 217 | 856 |
+| expr | 574 | 7 | 0 | 145 | 726 |
 
 ## Failing tests (run, but wrong result)
 
-617 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
+152 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
 
 ### Failure buckets by expected versus actual outcome
 
@@ -48,48 +48,48 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 
 | # | Tests | Expected | Actual | Examples |
 | --: | --: | --- | --- | --- |
-| 1 | 124 | assert-xml | value | `accessor/accessor-006`, `accessor/accessor-024`, `accessor/accessor-028` |
-| 2 | 121 | assert | not-implemented | `analyze-string/analyze-string-096`, `regex-classes/regex-classes-001`, `regex-classes/regex-classes-002` |
-| 3 | 94 | assert-xml | error:XPST0017 | `accessor/accessor-036`, `analyze-string/analyze-string-077`, `analyze-string/analyze-string-080` |
-| 4 | 53 | assert | error:XPST0017 | `as/as-0141`, `axes/axes-057`, `axes/axes-058` |
-| 5 | 44 | assert | value | `attribute/attribute-0601`, `base-uri/base-uri-014`, `choose/choose-0107` |
-| 6 | 39 | error:FORX0002 | value | `regex-syntax-xslt20/regex-syntax-xslt20-0754`, `regex-syntax-xslt20/regex-syntax-xslt20-0766`, `regex-syntax-xslt20/regex-syntax-xslt20-0845` |
-| 7 | 34 | assert-xml | not-implemented | `analyze-string/analyze-string-002`, `analyze-string/analyze-string-005`, `analyze-string/analyze-string-006` |
-| 8 | 21 | assert | error:FORX0002 | `regex-syntax-xslt20/regex-syntax-xslt20-0056`, `regex-syntax-xslt20/regex-syntax-xslt20-0086`, `regex-syntax-xslt20/regex-syntax-xslt20-0102` |
-| 9 | 12 | error | not-implemented | `analyze-string/analyze-string-001`, `analyze-string/analyze-string-003`, `analyze-string/analyze-string-045` |
-| 10 | 8 | all-of | not-implemented | `analyze-string/analyze-string-007`, `analyze-string/analyze-string-033`, `analyze-string/analyze-string-064` |
-| 11 | 3 | error:XTDE1390 | error:XPST0017 | `error/error-1390a`, `error/error-1390b`, `error/error-1390c` |
-| 12 | 3 | error:XTDE1400 | error:XPST0017 | `error/error-1400a`, `error/error-1400b`, `error/error-1400c` |
-| 13 | 3 | serialization-matches | error:XTSE0090 | `output/output-0724`, `output/output-0725`, `output/output-0726` |
-| 14 | 2 | assert | error:XPST0003 | `match/match-248`, `match/match-254` |
-| 15 | 2 | assert | error:XTSE0080 | `backwards/backwards-046`, `for-each-group/for-each-group-091` |
-| 16 | 2 | assert-string-value | value | `message/message-0304`, `version/version-017` |
-| 17 | 2 | assert-xml | error:FOAR0002 | `format-number/format-number-047`, `math/math-3311` |
-| 18 | 2 | error:XPDY0050 | value | `sequence/sequence-0135`, `sequence/sequence-0136` |
-| 19 | 2 | error:XTDE0060 | value | `initial-template/initial-template-002a`, `initial-template/initial-template-003a` |
-| 20 | 2 | error:XTDE0440 | value | `error/error-0440a`, `error/error-0440b` |
-| 21 | 2 | error:XTDE0610 | error:XTTE0590 | `error/error-0610a`, `error/error-0610c` |
-| 22 | 2 | error:XTDE1270 | value | `error/error-1270b`, `error/error-1270c` |
-| 23 | 2 | error:XTDE1370 | error:XPST0017 | `error/error-1370a`, `error/error-1370b` |
-| 24 | 2 | error:XTDE1380 | error:XPST0017 | `error/error-1380a`, `error/error-1380b` |
-| 25 | 2 | error:XTDE1440 | error:XPST0017 | `error/error-1440a`, `error/error-1440b` |
-| 26 | 2 | error:XTSE0090 | value | `function/function-0119a`, `function/function-0120a` |
-| 27 | 1 | assert | error:FOAR0002 | `math/math-3315` |
-| 28 | 1 | assert | error:FODC0002 | `collection/collection-002` |
-| 29 | 1 | assert | error:FONS0004 | `choose/choose-0106` |
-| 30 | 1 | assert | error:XPTY0004 | `xpath-compat/xpath-compat-0102` |
-| 31 | 1 | assert-serialization | error:XPST0017 | `expression/expression-2101` |
-| 32 | 1 | assert-serialization | value | `select/select-6101` |
-| 33 | 1 | assert-xml | error:XPST0003 | `id/id-041` |
-| 34 | 1 | assert-xml | error:XPTY0004 | `backwards/backwards-042` |
-| 35 | 1 | assert-xml | error:XTDE0420 | `namespace/namespace-3005` |
-| 36 | 1 | assert-xml | error:XTSE0010 | `collations/collations-0128` |
-| 37 | 1 | assert-xml | error:XTSE0080 | `choose/choose-0202` |
-| 38 | 1 | assert-xml | error:XTSE0090 | `function/function-1902` |
-| 39 | 1 | assert-xml | error:XTTE0570 | `namespace/namespace-0912` |
-| 40 | 1 | assert-xml | error:XTTE1020 | `backwards/backwards-012` |
+| 1 | 50 | assert | value | `attribute/attribute-0601`, `docbook/docbook-002`, `embedded-stylesheet/embedded-stylesheet-013` |
+| 2 | 46 | assert-xml | value | `as/as-1303`, `as/as-1304`, `attribute/attribute-0004` |
+| 3 | 4 | assert | error:XPST0003 | `for-each-group/for-each-group-084`, `function/function-0302`, `match/match-248` |
+| 4 | 3 | serialization-matches | error:XTSE0090 | `output/output-0724`, `output/output-0725`, `output/output-0726` |
+| 5 | 2 | assert | error:XTSE0080 | `backwards/backwards-046`, `for-each-group/for-each-group-091` |
+| 6 | 2 | assert-string-value | value | `message/message-0304`, `version/version-017` |
+| 7 | 2 | assert-xml | error:FOAR0002 | `format-number/format-number-047`, `math/math-3311` |
+| 8 | 2 | error:XTDE0060 | value | `initial-template/initial-template-002a`, `initial-template/initial-template-003a` |
+| 9 | 2 | error:XTDE0440 | value | `error/error-0440a`, `error/error-0440b` |
+| 10 | 2 | error:XTDE0610 | error:XTTE0590 | `error/error-0610a`, `error/error-0610c` |
+| 11 | 2 | error:XTSE0090 | value | `function/function-0119a`, `function/function-0120a` |
+| 12 | 1 | assert | error:FOAR0002 | `math/math-3315` |
+| 13 | 1 | assert | error:FODC0002 | `collection/collection-002` |
+| 14 | 1 | assert | error:FONS0004 | `choose/choose-0106` |
+| 15 | 1 | assert | error:XPTY0004 | `xpath-compat/xpath-compat-0102` |
+| 16 | 1 | assert | error:XTDE0040 | `format-number/format-number-070` |
+| 17 | 1 | assert | error:XTDE1425 | `docbook/docbook-001` |
+| 18 | 1 | assert-serialization | value | `select/select-6101` |
+| 19 | 1 | assert-xml | error:FOUT1170 | `unparsed-text/unparsed-text-2002` |
+| 20 | 1 | assert-xml | error:XPST0003 | `id/id-041` |
+| 21 | 1 | assert-xml | error:XPTY0004 | `backwards/backwards-042` |
+| 22 | 1 | assert-xml | error:XTDE0420 | `namespace/namespace-3005` |
+| 23 | 1 | assert-xml | error:XTSE0010 | `collations/collations-0128` |
+| 24 | 1 | assert-xml | error:XTSE0080 | `choose/choose-0202` |
+| 25 | 1 | assert-xml | error:XTSE0090 | `function/function-1902` |
+| 26 | 1 | assert-xml | error:XTTE0570 | `namespace/namespace-0912` |
+| 27 | 1 | assert-xml | error:XTTE1020 | `backwards/backwards-012` |
+| 28 | 1 | error:FORG0002 | value | `resolve-uri/resolve-uri-018` |
+| 29 | 1 | error:XPDY0002 | value | `strip-space/strip-space-023` |
+| 30 | 1 | error:XPST0003 | value | `error/error-XPST0003o` |
+| 31 | 1 | error:XPTY0004 | value | `type/type-0168a` |
+| 32 | 1 | error:XTDE0047 | value | `error/error-0047a` |
+| 33 | 1 | error:XTDE0420 | value | `error/error-0420a` |
+| 34 | 1 | error:XTDE1270 | error:XPDY0002 | `error/error-1270a` |
+| 35 | 1 | error:XTDE1270 | value | `error/error-1270c` |
+| 36 | 1 | error:XTDE1370 | error:XPDY0002 | `error/error-1370a` |
+| 37 | 1 | error:XTDE1370 | value | `error/error-1370b` |
+| 38 | 1 | error:XTDE1380 | error:XPDY0002 | `error/error-1380a` |
+| 39 | 1 | error:XTDE1380 | value | `error/error-1380b` |
+| 40 | 1 | error:XTDE3160 | error:XTSE0010 | `system-property/system-property-022` |
 
-18 smaller buckets (18 tests) are not listed.
+6 smaller buckets (6 tests) are not listed.
 
 ### Failure buckets by first unimplemented construct
 
@@ -97,68 +97,68 @@ The engine rejects constructs it does not implement yet (`XTSE0010 ... not imple
 
 | # | Tests | Cause | Main test sets |
 | --: | --: | --- | --- |
-| 1 | 175 | XTSE0010 xsl:analyze-string not implemented yet | misc/regex-classes (120), insn/analyze-string (42), misc/error (4), misc/regex (4) |
-| 2 | 124 | expected assert-xml, actual value | fn/base-uri (28), misc/collations (11), misc/embedded-stylesheet (9), expr/axes (5) |
-| 3 | 61 | XPST0017 unknown function document#1 | fn/document (24), fn/key (6), attr/as (4), attr/select (4) |
-| 4 | 44 | expected assert, actual value | misc/regex-syntax-xslt20 (25), expr/math (3), decl/strip-space (3), attr/strip-type-annotations (3) |
-| 5 | 39 | expected error:FORX0002, actual value | misc/regex-syntax-xslt20 (39) |
-| 6 | 21 | XPST0017 unknown function generate-id#1 | fn/key (4), fn/root (4), expr/axes (3), expr/expression (3) |
-| 7 | 21 | expected assert, actual error:FORX0002 | misc/regex-syntax-xslt20 (21) |
-| 8 | 17 | XPST0017 unknown function document#2 | fn/document (14), fn/resolve-uri (2), misc/bug (1) |
-| 9 | 17 | XPST0017 unknown function system-property#1 | fn/system-property (12), attr/version (2), fn/core-function (1), fn/format-number (1) |
-| 10 | 6 | XPST0017 unknown function unparsed-entity-uri#1 | fn/unparsed-entity-uri (6) |
-| 11 | 5 | XPST0017 unknown function function-available#1 | fn/function-available (4), attr/use-when (1) |
-| 12 | 4 | XPST0017 unknown function function-available#2 | fn/function-available (3), decl/function (1) |
-| 13 | 4 | XPST0017 unknown function generate-id#0 | fn/key (2), misc/bug (1), type/namespace (1) |
-| 14 | 3 | XPST0017 unknown function unparsed-text#1 | fn/unparsed-text (2), insn/message (1) |
-| 15 | 3 | XPST0017 unknown function unparsed-text#2 | fn/unparsed-text (2), fn/normalize-unicode (1) |
-| 16 | 3 | expected error:XTDE1390, actual error:XPST0017 | misc/error (3) |
-| 17 | 3 | expected error:XTDE1400, actual error:XPST0017 | misc/error (3) |
-| 18 | 3 | expected serialization-matches, actual error:XTSE0090 | decl/output (3) |
-| 19 | 2 | XPST0017 unknown function element-available#1 | decl/function (1), insn/try (1) |
-| 20 | 2 | XPST0017 unknown function regex-group#1 | insn/analyze-string (2) |
-| 21 | 2 | XPST0017 unknown function type-available#1 | fn/type-available (2) |
-| 22 | 2 | expected assert, actual error:XPST0003 | attr/match (2) |
-| 23 | 2 | expected assert, actual error:XTSE0080 | misc/backwards (1), insn/for-each-group (1) |
-| 24 | 2 | expected assert-string-value, actual value | insn/message (1), attr/version (1) |
-| 25 | 2 | expected assert-xml, actual error:FOAR0002 | fn/format-number (1), expr/math (1) |
-| 26 | 2 | expected error:XPDY0050, actual value | insn/sequence (2) |
-| 27 | 2 | expected error:XTDE0060, actual value | misc/initial-template (2) |
-| 28 | 2 | expected error:XTDE0440, actual value | misc/error (2) |
-| 29 | 2 | expected error:XTDE0610, actual error:XTTE0590 | misc/error (2) |
-| 30 | 2 | expected error:XTDE1270, actual value | misc/error (2) |
-| 31 | 2 | expected error:XTDE1370, actual error:XPST0017 | misc/error (2) |
-| 32 | 2 | expected error:XTDE1380, actual error:XPST0017 | misc/error (2) |
-| 33 | 2 | expected error:XTDE1440, actual error:XPST0017 | misc/error (2) |
-| 34 | 2 | expected error:XTSE0090, actual value | decl/function (2) |
-| 35 | 1 | XPST0017 unknown function unparsed-text-available#1 | fn/unparsed-text (1) |
-| 36 | 1 | expected assert, actual error:FOAR0002 | expr/math (1) |
-| 37 | 1 | expected assert, actual error:FODC0002 | fn/collection (1) |
-| 38 | 1 | expected assert, actual error:FONS0004 | insn/choose (1) |
-| 39 | 1 | expected assert, actual error:XPTY0004 | expr/xpath-compat (1) |
-| 40 | 1 | expected assert-serialization, actual value | attr/select (1) |
+| 1 | 50 | expected assert, actual value | misc/regex-classes (28), misc/regex-syntax-xslt20 (4), expr/math (3), decl/strip-space (3) |
+| 2 | 46 | expected assert-xml, actual value | misc/embedded-stylesheet (9), attr/match (5), decl/attribute-set (3), insn/construct-node (3) |
+| 3 | 4 | expected assert, actual error:XPST0003 | attr/match (2), insn/for-each-group (1), decl/function (1) |
+| 4 | 3 | expected serialization-matches, actual error:XTSE0090 | decl/output (3) |
+| 5 | 2 | expected assert, actual error:XTSE0080 | misc/backwards (1), insn/for-each-group (1) |
+| 6 | 2 | expected assert-string-value, actual value | insn/message (1), attr/version (1) |
+| 7 | 2 | expected assert-xml, actual error:FOAR0002 | fn/format-number (1), expr/math (1) |
+| 8 | 2 | expected error:XTDE0060, actual value | misc/initial-template (2) |
+| 9 | 2 | expected error:XTDE0440, actual value | misc/error (2) |
+| 10 | 2 | expected error:XTDE0610, actual error:XTTE0590 | misc/error (2) |
+| 11 | 2 | expected error:XTSE0090, actual value | decl/function (2) |
+| 12 | 1 | expected assert, actual error:FOAR0002 | expr/math (1) |
+| 13 | 1 | expected assert, actual error:FODC0002 | fn/collection (1) |
+| 14 | 1 | expected assert, actual error:FONS0004 | insn/choose (1) |
+| 15 | 1 | expected assert, actual error:XPTY0004 | expr/xpath-compat (1) |
+| 16 | 1 | expected assert, actual error:XTDE0040 | fn/format-number (1) |
+| 17 | 1 | expected assert, actual error:XTDE1425 | misc/docbook (1) |
+| 18 | 1 | expected assert-serialization, actual value | attr/select (1) |
+| 19 | 1 | expected assert-xml, actual error:FOUT1170 | fn/unparsed-text (1) |
+| 20 | 1 | expected assert-xml, actual error:XPST0003 | fn/id (1) |
+| 21 | 1 | expected assert-xml, actual error:XPTY0004 | misc/backwards (1) |
+| 22 | 1 | expected assert-xml, actual error:XTDE0420 | type/namespace (1) |
+| 23 | 1 | expected assert-xml, actual error:XTSE0010 | misc/collations (1) |
+| 24 | 1 | expected assert-xml, actual error:XTSE0080 | insn/choose (1) |
+| 25 | 1 | expected assert-xml, actual error:XTSE0090 | decl/function (1) |
+| 26 | 1 | expected assert-xml, actual error:XTTE0570 | type/namespace (1) |
+| 27 | 1 | expected assert-xml, actual error:XTTE1020 | misc/backwards (1) |
+| 28 | 1 | expected error:FORG0002, actual value | fn/resolve-uri (1) |
+| 29 | 1 | expected error:XPDY0002, actual value | decl/strip-space (1) |
+| 30 | 1 | expected error:XPST0003, actual value | misc/error (1) |
+| 31 | 1 | expected error:XPTY0004, actual value | type/type (1) |
+| 32 | 1 | expected error:XTDE0047, actual value | misc/error (1) |
+| 33 | 1 | expected error:XTDE0420, actual value | misc/error (1) |
+| 34 | 1 | expected error:XTDE1270, actual error:XPDY0002 | misc/error (1) |
+| 35 | 1 | expected error:XTDE1270, actual value | misc/error (1) |
+| 36 | 1 | expected error:XTDE1370, actual error:XPDY0002 | misc/error (1) |
+| 37 | 1 | expected error:XTDE1370, actual value | misc/error (1) |
+| 38 | 1 | expected error:XTDE1380, actual error:XPDY0002 | misc/error (1) |
+| 39 | 1 | expected error:XTDE1380, actual value | misc/error (1) |
+| 40 | 1 | expected error:XTDE3160, actual error:XTSE0010 | fn/system-property (1) |
 
-26 smaller buckets (26 tests) are not listed.
+6 smaller buckets (6 tests) are not listed.
 
 ### Failing tests grouped by actual error
 
 Up to 12 test names per group; the complete list is in `results.csv`.
 
-- **value** (228): `accessor/accessor-006`, `accessor/accessor-024`, `accessor/accessor-028`, `as/as-1303`, `as/as-1304`, `attribute/attribute-0004`, `attribute/attribute-0601`, `attribute/attribute-0806`, `attribute-set/attribute-set-0107`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `attribute-set/attribute-set-1802`, and 216 more
-- **not-implemented** (175): `analyze-string/analyze-string-001`, `analyze-string/analyze-string-002`, `analyze-string/analyze-string-003`, `analyze-string/analyze-string-005`, `analyze-string/analyze-string-006`, `analyze-string/analyze-string-007`, `analyze-string/analyze-string-008`, `analyze-string/analyze-string-012`, `analyze-string/analyze-string-033`, `analyze-string/analyze-string-034`, `analyze-string/analyze-string-045`, `analyze-string/analyze-string-046`, and 163 more
-- **error:XPST0017** (163): `accessor/accessor-036`, `analyze-string/analyze-string-077`, `analyze-string/analyze-string-080`, `as/as-0136`, `as/as-0137`, `as/as-0138`, `as/as-0141`, `axes/axes-057`, `axes/axes-058`, `axes/axes-064`, `bug/bug-2501`, `bug/bug-2502`, and 151 more
-- **error:FORX0002** (21): `regex-syntax-xslt20/regex-syntax-xslt20-0056`, `regex-syntax-xslt20/regex-syntax-xslt20-0086`, `regex-syntax-xslt20/regex-syntax-xslt20-0102`, `regex-syntax-xslt20/regex-syntax-xslt20-0379`, `regex-syntax-xslt20/regex-syntax-xslt20-0380`, `regex-syntax-xslt20/regex-syntax-xslt20-0381`, `regex-syntax-xslt20/regex-syntax-xslt20-0382`, `regex-syntax-xslt20/regex-syntax-xslt20-0383`, `regex-syntax-xslt20/regex-syntax-xslt20-0384`, `regex-syntax-xslt20/regex-syntax-xslt20-0385`, `regex-syntax-xslt20/regex-syntax-xslt20-0386`, `regex-syntax-xslt20/regex-syntax-xslt20-0387`, and 9 more
+- **value** (115): `as/as-1303`, `as/as-1304`, `attribute/attribute-0004`, `attribute/attribute-0601`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `attribute-set/attribute-set-1802`, `avt/avt-1205`, `backwards/backwards-038`, `backwards/backwards-041`, `base-uri/base-uri-024`, `base-uri/base-uri-046`, and 103 more
+- **error:XPST0003** (5): `for-each-group/for-each-group-084`, `function/function-0302`, `id/id-041`, `match/match-248`, `match/match-254`
 - **error:XTSE0010** (4): `collations/collations-0128`, `number/number-1004`, `sequence/sequence-0132`, `system-property/system-property-022`
 - **error:XTSE0080** (4): `backwards/backwards-046`, `choose/choose-0202`, `disable-output-escaping/doe-0409`, `for-each-group/for-each-group-091`
 - **error:XTSE0090** (4): `function/function-1902`, `output/output-0724`, `output/output-0725`, `output/output-0726`
 - **error:FOAR0002** (3): `format-number/format-number-047`, `math/math-3311`, `math/math-3315`
-- **error:XPST0003** (3): `id/id-041`, `match/match-248`, `match/match-254`
+- **error:XPDY0002** (3): `error/error-1270a`, `error/error-1370a`, `error/error-1380a`
 - **error:XTTE0590** (3): `error/error-0600a`, `error/error-0610a`, `error/error-0610c`
 - **error:XPTY0004** (2): `backwards/backwards-042`, `xpath-compat/xpath-compat-0102`
 - **error:FODC0002** (1): `collection/collection-002`
 - **error:FONS0004** (1): `choose/choose-0106`
-- **error:XPDY0002** (1): `error/error-1270a`
+- **error:FOUT1170** (1): `unparsed-text/unparsed-text-2002`
+- **error:XTDE0040** (1): `format-number/format-number-070`
 - **error:XTDE0420** (1): `namespace/namespace-3005`
+- **error:XTDE1425** (1): `docbook/docbook-001`
 - **error:XTSE1570** (1): `character-map/character-map-026`
 - **error:XTTE0570** (1): `namespace/namespace-0912`
 - **error:XTTE1020** (1): `backwards/backwards-012`
@@ -180,6 +180,7 @@ Up to 12 test names per group; the complete list is in `results.csv`.
 | 1 | `dependency: ignore_doc_failure (absent required)` | misc/error (1) |
 | 1 | `dependency: supported_calendars_in_date_formatting_functions=CB (absent required)` | fn/format-date-en (1) |
 | 1 | `env: source without file or content` | fn/id (1) |
+| 1 | `skip-list: exceeds the per-test timeout; slow regex over a huge Unicode` | misc/regex-classes (1) |
 
 ## Out of scope (buckets B, C, D, E)
 
@@ -200,100 +201,100 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | Test set | Passing | Failing | Not runnable | Out of scope | Pass rate (of in-scope) |
 | --- | --: | --: | --: | --: | --: |
 | misc/unicode-90 | 0 | 0 | 1460 | 0 | 0.0 % |
-| misc/regex-classes | 0 | 120 | 0 | 0 | 0.0 % |
-| misc/regex-syntax-xslt20 | 902 | 85 | 0 | 0 | 91.4 % |
-| insn/analyze-string | 1 | 44 | 0 | 13 | 2.2 % |
-| fn/document | 23 | 38 | 0 | 3 | 37.7 % |
-| misc/error | 363 | 30 | 3 | 183 | 91.7 % |
-| fn/base-uri | 19 | 29 | 0 | 7 | 39.6 % |
-| fn/system-property | 1 | 13 | 2 | 11 | 6.2 % |
+| misc/regex-classes | 91 | 28 | 1 | 0 | 75.8 % |
+| misc/error | 378 | 15 | 3 | 183 | 95.5 % |
 | misc/embedded-stylesheet | 4 | 10 | 4 | 0 | 22.2 % |
-| attr/as | 98 | 6 | 7 | 93 | 88.3 % |
-| fn/key | 76 | 13 | 0 | 10 | 85.4 % |
-| misc/collations | 30 | 12 | 0 | 1 | 71.4 % |
-| type/namespace | 195 | 10 | 0 | 19 | 95.1 % |
-| insn/sequence | 78 | 10 | 0 | 4 | 88.6 % |
-| expr/axes | 194 | 8 | 0 | 0 | 96.0 % |
-| misc/bug | 78 | 8 | 0 | 0 | 90.7 % |
-| insn/for-each-group | 49 | 7 | 0 | 29 | 87.5 % |
-| decl/function | 43 | 7 | 0 | 60 | 86.0 % |
-| fn/function-available | 0 | 7 | 0 | 3 | 0.0 % |
+| attr/as | 102 | 2 | 7 | 93 | 91.9 % |
 | attr/match | 103 | 7 | 0 | 184 | 93.6 % |
-| attr/select | 146 | 7 | 0 | 5 | 95.4 % |
-| expr/math | 147 | 6 | 0 | 6 | 96.1 % |
-| misc/regex | 43 | 6 | 0 | 16 | 87.8 % |
-| fn/resolve-uri | 15 | 6 | 0 | 3 | 71.4 % |
-| fn/unparsed-entity-uri | 0 | 6 | 0 | 6 | 0.0 % |
-| fn/unparsed-text | 0 | 6 | 0 | 0 | 0.0 % |
-| attr/xpath-default-namespace | 15 | 4 | 2 | 5 | 71.4 % |
 | misc/backwards | 41 | 5 | 0 | 1 | 89.1 % |
-| expr/expression | 99 | 5 | 0 | 1 | 95.2 % |
-| fn/id | 38 | 4 | 1 | 0 | 88.4 % |
-| insn/message | 21 | 5 | 0 | 19 | 80.8 % |
-| insn/number | 255 | 5 | 0 | 11 | 98.1 % |
-| type/type | 54 | 4 | 1 | 20 | 91.5 % |
-| decl/variable | 97 | 5 | 0 | 6 | 95.1 % |
-| attr/version | 29 | 4 | 1 | 1 | 85.3 % |
-| fn/accessor | 33 | 4 | 0 | 16 | 89.2 % |
-| decl/attribute-set | 42 | 4 | 0 | 4 | 91.3 % |
-| attr/avt | 28 | 3 | 1 | 3 | 87.5 % |
+| expr/math | 148 | 5 | 0 | 6 | 96.7 % |
 | fn/collection | 2 | 1 | 3 | 0 | 33.3 % |
-| insn/construct-node | 29 | 4 | 0 | 1 | 87.9 % |
+| insn/for-each-group | 52 | 4 | 0 | 29 | 92.9 % |
+| decl/function | 46 | 4 | 0 | 60 | 92.0 % |
+| fn/id | 39 | 3 | 1 | 0 | 90.7 % |
 | misc/initial-template | 3 | 2 | 2 | 4 | 42.9 % |
-| fn/root | 6 | 4 | 0 | 0 | 60.0 % |
+| insn/message | 22 | 4 | 0 | 19 | 84.6 % |
+| misc/regex-syntax-xslt20 | 983 | 4 | 0 | 0 | 99.6 % |
 | decl/strip-space | 18 | 4 | 0 | 8 | 81.8 % |
-| attr/tunnel | 50 | 4 | 0 | 4 | 92.6 % |
-| insn/attribute | 20 | 3 | 0 | 7 | 87.0 % |
-| insn/choose | 51 | 3 | 0 | 1 | 94.4 % |
-| insn/copy | 72 | 3 | 0 | 73 | 96.0 % |
+| decl/attribute-set | 43 | 3 | 0 | 4 | 93.5 % |
+| insn/construct-node | 30 | 3 | 0 | 1 | 90.9 % |
 | attr/disable-output-escaping | 6 | 1 | 2 | 23 | 66.7 % |
+| type/namespace | 202 | 3 | 0 | 19 | 98.5 % |
 | decl/output | 138 | 3 | 0 | 91 | 97.9 % |
-| attr/strip-type-annotations | 0 | 3 | 0 | 24 | 0.0 % |
-| attr/use-when | 77 | 3 | 0 | 22 | 96.2 % |
-| misc/catalog | 0 | 2 | 0 | 11 | 0.0 % |
+| fn/system-property | 13 | 1 | 2 | 11 | 81.2 % |
+| fn/unparsed-text | 3 | 3 | 0 | 0 | 50.0 % |
+| attr/version | 31 | 2 | 1 | 1 | 91.2 % |
+| attr/xpath-default-namespace | 18 | 1 | 2 | 5 | 85.7 % |
+| insn/attribute | 21 | 2 | 0 | 7 | 91.3 % |
+| attr/avt | 30 | 1 | 1 | 3 | 93.8 % |
+| fn/base-uri | 46 | 2 | 0 | 7 | 95.8 % |
+| insn/choose | 52 | 2 | 0 | 1 | 96.3 % |
+| insn/copy | 73 | 2 | 0 | 73 | 97.3 % |
 | misc/docbook | 0 | 2 | 0 | 2 | 0.0 % |
 | fn/format-number | 68 | 2 | 0 | 4 | 97.1 % |
-| decl/namespace-alias | 24 | 2 | 0 | 0 | 92.3 % |
-| type/string | 131 | 2 | 0 | 3 | 98.5 % |
-| fn/type-available | 0 | 2 | 0 | 5 | 0.0 % |
-| misc/whitespace | 26 | 2 | 0 | 0 | 92.9 % |
+| insn/number | 258 | 2 | 0 | 11 | 99.2 % |
+| fn/resolve-uri | 19 | 2 | 0 | 3 | 90.5 % |
+| attr/select | 151 | 2 | 0 | 5 | 98.7 % |
+| type/type | 57 | 1 | 1 | 20 | 96.6 % |
+| fn/unparsed-entity-uri | 4 | 2 | 0 | 6 | 66.7 % |
+| attr/use-when | 78 | 2 | 0 | 22 | 97.5 % |
 | expr/xpath-compat | 16 | 2 | 0 | 0 | 88.9 % |
-| misc/xslt-compat | 11 | 2 | 0 | 0 | 84.6 % |
+| misc/bug | 85 | 1 | 0 | 0 | 98.8 % |
 | decl/character-map | 28 | 1 | 0 | 0 | 96.6 % |
-| fn/core-function | 89 | 1 | 0 | 0 | 98.9 % |
+| misc/collations | 41 | 1 | 0 | 1 | 97.6 % |
 | type/date | 97 | 1 | 0 | 40 | 99.0 % |
-| fn/format-date | 36 | 1 | 0 | 3 | 97.3 % |
 | fn/format-date-en | 32 | 0 | 1 | 0 | 97.0 % |
 | decl/import-schema | 0 | 0 | 1 | 204 | 0.0 % |
-| fn/normalize-unicode | 17 | 1 | 0 | 0 | 94.4 % |
-| fn/position | 208 | 1 | 0 | 2 | 99.5 % |
 | insn/result-document | 79 | 1 | 0 | 74 | 98.8 % |
-| insn/try | 4 | 1 | 0 | 37 | 80.0 % |
+| insn/sequence | 87 | 1 | 0 | 4 | 98.9 % |
+| decl/variable | 101 | 1 | 0 | 6 | 99.0 % |
+| misc/whitespace | 27 | 1 | 0 | 0 | 96.4 % |
+| fn/accessor | 37 | 0 | 0 | 16 | 100.0 % |
+| insn/analyze-string | 45 | 0 | 0 | 13 | 100.0 % |
 | insn/apply-templates | 42 | 0 | 0 | 8 | 100.0 % |
+| expr/axes | 202 | 0 | 0 | 0 | 100.0 % |
 | type/boolean | 112 | 0 | 0 | 0 | 100.0 % |
 | misc/built-in-templates | 4 | 0 | 0 | 2 | 100.0 % |
 | insn/call-template | 35 | 0 | 0 | 7 | 100.0 % |
 | expr/castable | 4 | 0 | 0 | 5 | 100.0 % |
+| misc/catalog | 2 | 0 | 0 | 11 | 100.0 % |
+| fn/core-function | 90 | 0 | 0 | 0 | 100.0 % |
 | fn/current | 1 | 0 | 0 | 0 | 100.0 % |
 | expr/data-manipulation | 28 | 0 | 0 | 0 | 100.0 % |
 | fn/deep-equal | 2 | 0 | 0 | 0 | 100.0 % |
+| fn/document | 61 | 0 | 0 | 3 | 100.0 % |
 | insn/element | 19 | 0 | 0 | 10 | 100.0 % |
+| expr/expression | 104 | 0 | 0 | 1 | 100.0 % |
 | fn/extension-functions | 5 | 0 | 0 | 2 | 100.0 % |
 | expr/for | 4 | 0 | 0 | 0 | 100.0 % |
+| fn/format-date | 37 | 0 | 0 | 3 | 100.0 % |
+| fn/function-available | 7 | 0 | 0 | 3 | 100.0 % |
 | decl/import | 39 | 0 | 0 | 3 | 100.0 % |
 | decl/include | 15 | 0 | 0 | 1 | 100.0 % |
 | misc/initial-mode | 4 | 0 | 0 | 1 | 100.0 % |
+| fn/key | 89 | 0 | 0 | 10 | 100.0 % |
 | insn/lre | 26 | 0 | 0 | 9 | 100.0 % |
 | attr/mode | 33 | 0 | 0 | 136 | 100.0 % |
+| decl/namespace-alias | 26 | 0 | 0 | 0 | 100.0 % |
 | insn/next-match | 28 | 0 | 0 | 12 | 100.0 % |
 | type/node | 32 | 0 | 0 | 0 | 100.0 % |
 | expr/nodetest | 3 | 0 | 0 | 35 | 100.0 % |
+| fn/normalize-unicode | 18 | 0 | 0 | 0 | 100.0 % |
 | decl/param | 26 | 0 | 0 | 5 | 100.0 % |
 | expr/path | 10 | 0 | 0 | 0 | 100.0 % |
+| fn/position | 209 | 0 | 0 | 2 | 100.0 % |
 | expr/predicate | 55 | 0 | 0 | 2 | 100.0 % |
+| misc/regex | 49 | 0 | 0 | 16 | 100.0 % |
+| fn/root | 10 | 0 | 0 | 0 | 100.0 % |
 | insn/sort | 74 | 0 | 0 | 6 | 100.0 % |
+| type/string | 133 | 0 | 0 | 3 | 100.0 % |
+| attr/strip-type-annotations | 3 | 0 | 0 | 24 | 100.0 % |
 | decl/template | 6 | 0 | 0 | 0 | 100.0 % |
+| insn/try | 5 | 0 | 0 | 37 | 100.0 % |
+| attr/tunnel | 54 | 0 | 0 | 4 | 100.0 % |
+| fn/type-available | 2 | 0 | 0 | 5 | 100.0 % |
 | attr/validation | 6 | 0 | 0 | 61 | 100.0 % |
 | insn/xsl-document | 25 | 0 | 0 | 0 | 100.0 % |
+| misc/xslt-compat | 13 | 0 | 0 | 0 | 100.0 % |
 
 137 further test sets contain only out-of-scope tests and are not listed (for example: attr/declared-modes, attr/expand-text, attr/package-version, attr/shadow, attr/static, attr/streamable, decl/accept, decl/accumulator).

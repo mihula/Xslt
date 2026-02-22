@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using Xslt.Transform.Functions.Defined;
 
 namespace Xslt.Transform.Compilation;
 
@@ -132,6 +133,25 @@ internal sealed class ModuleLoader(CompileContext cc)
         return current;
     }
 
+    /// <summary>
+    /// Like <see cref="EffectiveBase"/> but keeps the base URI as text: .NET reads <c>d://tests/</c> as a DOS path, while XML base
+    /// URIs are any absolute URI reference. Null when the module has no absolute base.
+    /// </summary>
+    private static string? EffectiveBaseString(XElement el, Uri moduleUri)
+    {
+        var chain = new List<string>();
+        for (var e = el; e != null; e = e.Parent)
+            if (e.Attribute(XsltNs.XmlBase)?.Value is { } v) chain.Add(v);
+        string? current = moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null;
+        for (int i = chain.Count - 1; i >= 0; i--)
+        {
+            string value = chain[i].Trim();
+            if (BaseUris.IsAbsolute(value)) current = value;
+            else if (current != null && BaseUris.TryResolve(current, value) is { } resolved) current = resolved;
+        }
+        return current;
+    }
+
     private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null)
     {
         var root = StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri));
@@ -155,9 +175,6 @@ internal sealed class ModuleLoader(CompileContext cc)
         int precedence = _nextPrecedence++;
         foreach (var d in own)
         {
-            // Pin the effective base URI on the declaration so it survives flattening (the module's own URI is lost otherwise).
-            var b = EffectiveBase(d, moduleUri);
-            if (b.IsAbsoluteUri) d.SetAttributeValue(XsltNs.XmlBase, b.AbsoluteUri);
             Declarations.Add(new Declaration(d, precedence, _nextOrder++, importFloor));
         }
     }
@@ -187,6 +204,10 @@ internal sealed class ModuleLoader(CompileContext cc)
             }
             else
             {
+                // Pin the effective base URI on the declaration so it survives flattening: the URI of the module that contains
+                // the declaration (not of the module that includes it) is what relative URIs in its expressions resolve against.
+                string? b = EffectiveBaseString(child, moduleUri);
+                if (b != null) child.SetAttributeValue(XsltNs.XmlBase, b);
                 own.Add(child);
                 seenDeclaration = true;
             }

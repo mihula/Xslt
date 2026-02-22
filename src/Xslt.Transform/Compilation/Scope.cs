@@ -1,4 +1,5 @@
 using System.Xml;
+using Xslt.Transform.Functions.Defined;
 using System.Xml.Linq;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
@@ -152,9 +153,8 @@ internal sealed class Scope
         string baseUri = Ns.BaseUri;
         if (baseAttr != null)
         {
-            baseUri = Uri.TryCreate(baseUri, UriKind.Absolute, out var b) && Uri.TryCreate(b, baseAttr.Value, out var r)
-                ? r.AbsoluteUri
-                : baseAttr.Value;
+            string value = baseAttr.Value.Trim();
+            baseUri = BaseUris.IsAbsolute(value) || baseUri.Length == 0 ? value : BaseUris.TryResolve(baseUri, value) ?? value;
         }
         return new Scope(_cc, new NsInfo
         {
@@ -191,6 +191,8 @@ internal sealed class Scope
         b.XPath10Compatibility(Ns.Backwards);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
+        b.AddVariable(Text.RegexGroupHolder.VariableName);
+        b.AddVariable(Functions.Defined.RunStateHolder.VariableName);
         foreach (var g in _cc.GlobalVariableNames) b.AddVariable(g);
         for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
         return b.Build();
