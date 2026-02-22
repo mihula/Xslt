@@ -325,7 +325,7 @@ public class RealEngineBindingTests
     public void UnimplementedConstruct_IsNotImplementedNotAnErrorCode()
     {
         // The engine reports unimplemented constructs as XTSE0010; they must never count as that error code. Use whichever instruction is still unimplemented (xsl:analyze-string until WP-B5 lands).
-        Assert.Throws<EngineNotImplementedException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:analyze-string select='"a"' regex='a'><xsl:matching-substring/></xsl:analyze-string></xsl:template></xsl:stylesheet>"));
+        Assert.Throws<EngineNotImplementedException>(() => Run($"<xsl:stylesheet {Xsl}><xsl:template match='/'><xsl:analyze-string select='.' regex='a'><xsl:matching-substring/></xsl:analyze-string></xsl:template></xsl:stylesheet>"));
     }
 
     [Fact]
