@@ -18,6 +18,19 @@ internal sealed class CurrentHolder : ISequence
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
+/// <summary>Reserved variable that gives XPath functions implemented by the stylesheet (xsl:function) access to the run state.</summary>
+internal sealed class RunHolder(RunState run) : ISequence
+{
+    public static readonly QName VariableName = new("urn:xslt-transform:internal", "run");
+
+    public RunState Run { get; } = run;
+
+    public int Count => 0;
+    public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
+    public IEnumerator<IItem> GetEnumerator() { yield break; }
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 /// <summary>A value evaluated on first use (global variables); a cycle is XTDE0640.</summary>
 internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequence
 {
@@ -54,6 +67,8 @@ internal sealed class RunState
     public Func<string, INode?>? DocumentResolver { get; set; }
     /// <summary>Tunnel parameters supplied by the host at the initial boundary (null when none).</summary>
     public Dictionary<QName, ISequence>? InitialTunnelParameters { get; set; }
+    /// <summary>The tunnel parameters in effect for the template being executed (dynamically scoped, see <c>ParamBinding</c>); null when empty.</summary>
+    public Dictionary<QName, ISequence>? Tunnel { get; set; }
 
     public void Message(string text) => Transformation.MessageHandler?.Invoke(text);
 }
@@ -66,16 +81,21 @@ internal sealed class ExecContext
     /// <summary>The mode in effect for <c>#current</c>.</summary>
     public QName Mode { get; }
     public TemplateRule? Rule { get; }
+    /// <summary>The template rule alternative chosen for the context item: the "current template rule" of <c>xsl:apply-imports</c> and <c>xsl:next-match</c>; null when absent.</summary>
+    public RuleEntry? Matched { get; }
 
-    public ExecContext(RunState run, DynamicContext dc, QName mode, TemplateRule? rule)
+    public ExecContext(RunState run, DynamicContext dc, QName mode, TemplateRule? rule, RuleEntry? matched = null)
     {
-        Run = run; Dc = dc; Mode = mode; Rule = rule;
+        Run = run; Dc = dc; Mode = mode; Rule = rule; Matched = matched;
     }
 
     public IItem? ContextItem => Dc.ContextItem;
 
     /// <summary>A context with its own variable scope (a copy of the focus); bindings added to it do not leak back.</summary>
-    public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule);
+    public ExecContext Fork() => new(Run, Dc.WithFocus(Dc.ContextItem, Dc.Position, Dc.Size), Mode, Rule, Matched);
+
+    /// <summary>The same focus and variables, but with no current template rule (inside xsl:for-each and similar instructions, XSLT 2.0 section 6.6).</summary>
+    public ExecContext WithoutCurrentRule() => Matched == null && Rule == null ? this : new(Run, Dc, Mode, null, null);
 
     public void Bind(QName name, ISequence value) => Dc.SetVariable(name, value);
 }

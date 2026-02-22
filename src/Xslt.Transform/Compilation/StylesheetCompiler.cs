@@ -19,7 +19,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         foreach (var d in loader.Declarations)
         {
             var el = d.Element;
-            if (el.Name == XsltNs.Xsl + "template" && el.Attribute("name") != null) NoteRequiredParams(cc, d);
+            if (el.Name == XsltNs.Xsl + "function") { Functions.User.UserFunctions.Predeclare(cc, el); continue; }
             if (el.Name.Namespace != XsltNs.Xsl || el.Name.LocalName is not ("variable" or "param")) continue;
             var scope = cc.RootScopeFor(el);
             cc.GlobalVariableNames.Add(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el));
@@ -37,20 +37,6 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         return Build(cc);
     }
 
-    /// <summary>Records the required non-tunnel parameters of a named template: a call that omits one is XTSE0690.</summary>
-    private static void NoteRequiredParams(CompileContext cc, Declaration d)
-    {
-        var el = d.Element;
-        var scope = cc.RootScopeFor(el);
-        var name = scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el);
-        var required = new List<QName>();
-        foreach (var p in el.Elements().TakeWhile(e => e.Name == XsltNs.Xsl + "param"))
-            if (CompileContext.YesNo(p, "required", false) && !CompileContext.YesNo(p, "tunnel", false))
-                required.Add(scope.Enter(p).ResolveQName(CompileContext.RequiredAttr(p, "name"), false, p));
-        if (!cc.RequiredTemplateParams.TryGetValue(name, out var known) || (d.Precedence, d.Order).CompareTo((known.Precedence, known.Order)) > 0)
-            cc.RequiredTemplateParams[name] = (d.Precedence, d.Order, required.ToArray());
-    }
-
     private static StylesheetModel Build(CompileContext cc)
     {
         // Mode tables: the rules of a mode plus the #all rules, best first.
@@ -65,12 +51,12 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             if (!named.TryGetValue(site.Name, out var target))
                 throw new XsltStaticException("XTSE0650", $"No template named '{site.Name}' exists");
             foreach (var p in site.ParameterNames)
-                if (!site.Backwards && !target.Params.Any(d => d.Name == p))
+                if (!site.Lenient && !target.Params.Any(d => d.Name == p && !d.Tunnel))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
-            if (cc.RequiredTemplateParams.TryGetValue(site.Name, out var info))
-                foreach (var r in info.Required)
-                    if (!site.ParameterNames.Contains(r))
-                        throw new XsltStaticException("XTSE0690", $"The required parameter ${r} of the template '{site.Name}' is not supplied");
+            // A required parameter must be supplied by every xsl:call-template (tunnel parameters arrive implicitly: WP-B2 must exempt them here).
+            foreach (var d in target.Params)
+                if (d.Required && !d.Tunnel && !site.ParameterNames.Contains(d.Name))
+                    throw new XsltStaticException("XTSE0690", $"The call of template '{site.Name}' does not supply the required parameter ${d.Name}");
         }
 
         // Global variables: for one name the declaration with the highest import precedence wins; a tie is XTSE0630.
@@ -88,11 +74,15 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
         CheckAttributeSets(cc, sets);
 
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output);
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
+        {
+            Keys = Keys.KeySet.Build(cc.Keys),
+            FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
+        };
     }
 
     private static RuleEntry[] Sort(IEnumerable<RuleEntry> rules) =>
-        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ToArray();
+        rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ThenByDescending(r => r.Alternative).ToArray();
 
     private static void CheckAttributeSets(CompileContext cc, Dictionary<QName, AttributeSet> sets)
     {

@@ -23,8 +23,6 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private static readonly HashSet<string> LreAttributes =
         [.. XsltSchema.StandardAttributes, "use-attribute-sets", "type", "validation", "inherit-namespaces"];
 
-    private static readonly string[] CollationUris = KnownCollations.Uris;
-
     [GeneratedRegex(@"^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)$")]
     private static partial Regex DecimalLexical();
 
@@ -151,10 +149,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (version != null && !ownVersion) Scope.ParseVersion(version.Value);
         if (el.Attribute(Scope.StdAttr(el, "default-collation")) is { } collation)
         {
-            bool recognized = false;
-            foreach (var tok in collation.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-                if (CollationUris.Contains(tok)) recognized = true;
-            if (!recognized) throw Err("XTSE0125", $"None of the collation URIs '{collation.Value}' is recognized");
+            if (Sorting.Collations.TryResolveList(collation.Value, el.BaseUri) == null)
+                throw Err("XTSE0125", $"None of the collation URIs '{collation.Value}' is recognized");
         }
     }
 
@@ -470,7 +466,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "key":
             {
                 CheckReservedName(el, "name");
-                if (el.Attribute("collation") is { } keyCollation && !CollationUris.Contains(keyCollation.Value.Trim()))
+                if (el.Attribute("collation") is { } keyCollation && Sorting.Collations.TryResolve(keyCollation.Value.Trim(), el.BaseUri) == null)
                     throw Err("XTSE1210", $"The collation '{keyCollation.Value}' is not recognized");
                 bool use = el.Attribute("use") != null;
                 if (use == hasContent) throw Err("XTSE1205", "xsl:key requires exactly one of the use attribute and content");

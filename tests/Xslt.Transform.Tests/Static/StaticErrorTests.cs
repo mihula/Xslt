@@ -163,10 +163,6 @@ public class StaticErrorTests
     [InlineData("<xsl:key name=\"xs:k\" match=\"a\" use=\"1\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>")]
     public void ReservedNamespaceInName_IsXTSE0080(string declaration) => Assert.Equal("XTSE0080", Decl(declaration));
 
-    [Fact]
-    public void TemplateNamedInitialTemplate_IsAllowed() =>
-        Assert.Null(Decl("<xsl:template name=\"xsl:initial-template\"/>"));
-
     [Theory]
     [InlineData("<xsl:template/>")]
     [InlineData("<xsl:template name=\"t\" mode=\"m\"/>")]

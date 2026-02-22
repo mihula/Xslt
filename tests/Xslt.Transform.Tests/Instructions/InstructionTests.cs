@@ -258,10 +258,6 @@ public class InstructionTests
             "<xsl:template match=\"/\"><xsl:param name=\"a\" select=\"2\"/><xsl:param name=\"b\" select=\"$a * 2\"/><xsl:value-of select=\"$a, $b\" separator=\",\"/></xsl:template>")));
 
     [Fact]
-    public void Template_TunnelParam_IsRejectedForNow() =>
-        Assert.Equal("XTSE0010", T.Code(T.Sheet("<xsl:template match=\"/\"><xsl:param name=\"a\" tunnel=\"yes\"/></xsl:template>")));
-
-    [Fact]
     public void DocumentNodePattern_MatchesOnlyTheDocumentNode() =>
         Assert.Equal("[doc-node]", T.Out(T.Sheet("<xsl:template match=\"document-node()\">[doc-node]</xsl:template>")));
 
