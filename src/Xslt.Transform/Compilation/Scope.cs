@@ -183,6 +183,8 @@ internal sealed class Scope
                 throw new XsltStaticException("XTSE0125", $"None of the collations in default-collation=\"{Ns.DefaultCollation}\" is supported");
             b.DefaultCollation(Ns.DefaultCollation);
         }
+        // XSLT 2.0: the statically known namespaces are the in-scope namespaces of the element; 'fn' is not predeclared (XPST0081).
+        b.WithoutPredeclaredPrefix("fn");
         foreach (var (prefix, uri) in Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
