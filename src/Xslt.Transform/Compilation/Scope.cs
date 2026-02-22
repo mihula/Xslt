@@ -32,6 +32,14 @@ internal sealed class NsInfo
     /// <summary>Namespace URIs that literal result elements must not copy (exclude-result-prefixes); the XSLT namespace is always excluded.</summary>
     public HashSet<string> ExcludedUris { get; init; } = [XsltNs.Uri];
     public string BaseUri { get; init; } = "";
+    /// <summary>Namespace URIs declared as extension namespaces (extension-element-prefixes) in scope.</summary>
+    public HashSet<string> ExtensionUris { get; init; } = [];
+    /// <summary>Backwards-compatible behavior (XSLT 2.0 section 3.8): the effective version is below 2.0.</summary>
+    public bool Backwards { get; init; }
+    /// <summary>Forwards-compatible behavior (XSLT 2.0 section 3.9): the effective version is above 2.0. Independent of <see cref="Backwards"/>.</summary>
+    public bool Forwards { get; init; }
+    /// <summary>The effective <c>[xsl:]version</c> in scope (0 when none was seen yet).</summary>
+    public decimal Version { get; init; }
     /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (WP-B3: selects the collation-aware function library).</summary>
     public string DefaultCollation { get; init; } = "";
 }
@@ -57,10 +65,34 @@ internal sealed class Scope
 
     public Scope WithVariable(QName name) => new(_cc, Ns, new VarChain(name, Vars));
 
+    /// <summary>True when the effective version is below 2.0 (XPath 1.0 backwards-compatible behavior).</summary>
+    public bool Backwards => Ns.Backwards;
+
+    /// <summary>True when the effective version is above 2.0 (forwards-compatible behavior).</summary>
+    public bool Forwards => Ns.Forwards;
+
+    /// <summary>The attribute name of the standard attribute <paramref name="local"/> on <paramref name="el"/> (unprefixed on XSLT elements, in the XSLT namespace elsewhere).</summary>
+    public static XName StdAttr(XElement el, string local) =>
+        el.Name.Namespace == XsltNs.Xsl ? local : XsltNs.Xsl + local;
+
+    /// <summary>Parses the value of a <c>version</c> attribute (an xs:decimal) or raises XTSE0110.</summary>
+    public static decimal ParseVersion(string value)
+    {
+        string v = value.Trim();
+        if (v.Length == 0 || v.Any(c => !(char.IsAsciiDigit(c) || c is '.' or '+' or '-'))
+            || !decimal.TryParse(v, System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var d))
+            throw new XsltStaticException("XTSE0110", $"The value '{value}' of the version attribute is not a decimal number");
+        return d;
+    }
+
     /// <summary>The scope inside <paramref name="el"/> (same instance when the element changes nothing).</summary>
     public Scope Enter(XElement el)
     {
         bool isXsl = el.Name.Namespace == XsltNs.Xsl;
+        // xsl:output and xsl:result-document have their own version attribute (the serialization version): not the standard one.
+        bool ownVersion = isXsl && el.Name.LocalName is "output" or "result-document";
+        var verAttr = ownVersion ? null : el.Attribute(isXsl ? "version" : XsltNs.Xsl + "version");
         XName xpd = isXsl ? "xpath-default-namespace" : XsltNs.Xsl + "xpath-default-namespace";
         XName erp = isXsl ? "exclude-result-prefixes" : XsltNs.Xsl + "exclude-result-prefixes";
         bool hasNsDecl = false;
@@ -71,7 +103,7 @@ internal sealed class Scope
         var eepAttr = el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
         var dcAttr = el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
-        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null) return this;
+        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
         if (hasNsDecl)
@@ -84,17 +116,38 @@ internal sealed class Scope
             }
         }
         var excluded = Ns.ExcludedUris;
+        var extension = Ns.ExtensionUris;
         foreach (var list in new[] { erpAttr, eepAttr })
         {
             if (list == null) continue;
+            bool isExtension = list == eepAttr;
             if (ReferenceEquals(excluded, Ns.ExcludedUris)) excluded = new HashSet<string>(excluded);
+            if (isExtension && ReferenceEquals(extension, Ns.ExtensionUris)) extension = new HashSet<string>(extension);
             foreach (var tok in list.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             {
-                if (tok == "#all") foreach (var all in ns.Values) excluded.Add(all);
-                else if (tok == "#default") { if (ns.TryGetValue("", out var d)) excluded.Add(d); }
-                else if (ns.TryGetValue(tok, out var uri)) excluded.Add(uri);
-                else throw new XsltStaticException("XTSE0808", $"{list.Name.LocalName} names the undeclared prefix '{tok}'");
+                if (tok == "#all" && !isExtension) foreach (var all in ns.Values) excluded.Add(all);
+                else if (tok == "#default")
+                {
+                    if (!ns.TryGetValue("", out var d) || d.Length == 0)
+                        throw new XsltStaticException(isExtension ? "XTSE1430" : "XTSE0809", $"#default is used in {list.Name.LocalName} but there is no default namespace");
+                    excluded.Add(d);
+                    if (isExtension) extension!.Add(d);
+                }
+                else if (tok != "#all" && ns.TryGetValue(tok, out var uri))
+                {
+                    excluded.Add(uri);
+                    if (isExtension) extension!.Add(uri);
+                }
+                else throw new XsltStaticException(isExtension ? "XTSE1430" : "XTSE0808", $"{list.Name.LocalName} names the undeclared prefix '{tok}'");
             }
+        }
+        decimal version = Ns.Version;
+        bool backwards = Ns.Backwards, forwards = Ns.Forwards;
+        if (verAttr != null)
+        {
+            version = ParseVersion(verAttr.Value);
+            backwards = version < 2.0m;
+            forwards = version > 2.0m;
         }
         string baseUri = Ns.BaseUri;
         if (baseAttr != null)
@@ -108,7 +161,11 @@ internal sealed class Scope
             Namespaces = ns,
             XPathDefaultNamespace = xpdAttr?.Value.Trim() ?? Ns.XPathDefaultNamespace,
             ExcludedUris = excluded,
+            ExtensionUris = extension,
             BaseUri = baseUri,
+            Version = version,
+            Backwards = backwards,
+            Forwards = forwards,
             DefaultCollation = dcAttr?.Value.Trim() ?? Ns.DefaultCollation,
         }, Vars);
     }
@@ -122,6 +179,7 @@ internal sealed class Scope
         foreach (var (prefix, uri) in Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
+        b.XPath10Compatibility(Ns.Backwards);
         b.BaseUri(Ns.BaseUri.Length > 0 ? Ns.BaseUri : null);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);

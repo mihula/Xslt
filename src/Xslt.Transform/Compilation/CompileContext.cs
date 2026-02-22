@@ -39,6 +39,8 @@ internal sealed class CompileContext
     public List<QName> AttributeSetUses { get; } = [];
     /// <summary>Every xsl:call-template, checked against the named templates when the model is built.</summary>
     public List<CallSite> CallSites { get; } = [];
+    /// <summary>The xsl:namespace-alias declarations, resolved before any template is compiled.</summary>
+    public Static.NamespaceAliasTable Aliases { get; } = new();
     /// <summary>The xsl:decimal-format declarations (resolved when the model is built).</summary>
     public Formatting.DecimalFormats DecimalFormats { get; } = new();
     /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
@@ -87,7 +89,18 @@ internal sealed class CompileContext
 
     public XPathExpression XPath(string text, Scope scope, XElement el)
     {
-        try { return XPathExpression.Compile(text, scope.Static); }
+        var sc = scope.Static;
+        try
+        {
+            // Backwards-compatible behavior (XSLT 2.0 section 3.8): every call of a function that is not available (outside the
+            // standard function namespace) binds to a fallback that raises XTDE1425 only when it is evaluated. The XPath library
+            // has no wildcard seam, so each unknown name found by the static check is registered and the expression is compiled again.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { return XPathExpression.Compile(text, sc); }
+                catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && Static.FallbackFunctions.TryRegister(e, scope, ref sc)) { }
+            }
+        }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
     }
 
@@ -141,9 +154,16 @@ internal sealed class CompileContext
                 case XElement e:
                 {
                     var inner = scope.Enter(e);
-                    Instruction ins = e.Name.Namespace == XsltNs.Xsl
-                        ? InstructionRegistry.CompileInstruction(this, e, inner)
-                        : Instructions.LiteralResultElement.Compile(this, e, inner);
+                    Instruction ins;
+                    if (e.Name.Namespace == XsltNs.Xsl)
+                    {
+                        string local = e.Name.LocalName;
+                        if (local == "fallback") ins = Static.FallbackInstructions.Ignored;
+                        else if (!Static.XsltSchema.IsInstruction(local)) ins = Static.FallbackInstructions.Compile(this, e, inner, false);
+                        else ins = InstructionRegistry.CompileInstruction(this, e, inner);
+                    }
+                    else if (inner.Ns.ExtensionUris.Contains(e.Name.NamespaceName)) ins = Static.FallbackInstructions.Compile(this, e, inner, true);
+                    else ins = Instructions.LiteralResultElement.Compile(this, e, inner);
                     list.Add(ins);
                     if (ins is IVariableBinding vb)
                     {

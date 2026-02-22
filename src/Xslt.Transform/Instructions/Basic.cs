@@ -237,7 +237,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         body.Execute(ctx, sink);
         string text = sink.Complete().Root.StringValue;
         ctx.Run.Message(text);
-        if (terminate != null && terminate.Evaluate(ctx).Trim() is "yes" or "true" or "1")
+        if (terminate != null && terminate.EvaluateYesNo(ctx))
             throw new XsltDynamicException("XTMM9000", text);
     }
 }

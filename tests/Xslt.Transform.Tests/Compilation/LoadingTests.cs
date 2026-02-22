@@ -52,7 +52,7 @@ public class LoadingTests
     [Fact]
     public void UnimplementedInstructions_AreReportedAsSuch()
     {
-        var e = Assert.Throws<XsltStaticException>(() => T.Compile(T.Body("<xsl:fallback/>")));
+        var e = Assert.Throws<XsltStaticException>(() => T.Compile(T.Body("<xsl:analyze-string select=\"'a'\" regex=\"a\"><xsl:matching-substring/></xsl:analyze-string>")));
         Assert.Equal("XTSE0010", e.ErrorCode);
         Assert.Contains("not implemented", e.Message);
     }

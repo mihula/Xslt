@@ -10,8 +10,9 @@ namespace Xslt.Transform.Compilation;
 internal sealed class Avt
 {
     private readonly object[] _parts;   // string or XPathExpression
+    private readonly bool _backwards;   // backwards-compatible behavior: only the first item of an expression's value is used
 
-    private Avt(object[] parts) { _parts = parts; }
+    private Avt(object[] parts, bool backwards) { _parts = parts; _backwards = backwards; }
 
     public bool IsConstant => _parts.Length == 0 || (_parts.Length == 1 && _parts[0] is string);
 
@@ -37,26 +38,46 @@ internal sealed class Avt
             else if (c == '}')
             {
                 if (i + 1 < text.Length && text[i + 1] == '}') { lit.Append('}'); i += 2; continue; }
-                throw new XsltStaticException("XTSE0350", $"Unmatched '}}' in attribute value template '{text}'");
+                throw new XsltStaticException("XTSE0370", $"Unmatched '}}' in attribute value template '{text}'");
             }
             else { lit.Append(c); i++; }
         }
         if (lit.Length > 0) parts.Add(lit.ToString());
-        return new Avt(parts.ToArray());
+        return new Avt(parts.ToArray(), scope.Backwards);
     }
 
     /// <summary>Finds the '}' that closes an expression starting at <paramref name="start"/>, skipping string literals.</summary>
     private static int FindClose(string s, int start)
     {
         char quote = '\0';
+        int comments = 0; // XPath comments (: ... :) nest and may contain curly brackets
         for (int i = start; i < s.Length; i++)
         {
             char c = s[i];
+            if (comments > 0)
+            {
+                if (c == ':' && i + 1 < s.Length && s[i + 1] == ')') { comments--; i++; }
+                else if (c == '(' && i + 1 < s.Length && s[i + 1] == ':') { comments++; i++; }
+                continue;
+            }
             if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
             if (c is '\'' or '"') quote = c;
+            else if (c == '(' && i + 1 < s.Length && s[i + 1] == ':') { comments++; i++; }
             else if (c == '}') return i;
         }
         return -1;
+    }
+
+    /// <summary>Evaluates an attribute value template whose value must be yes or no; anything else is XTDE0030.</summary>
+    public bool EvaluateYesNo(ExecContext ctx)
+    {
+        string v = Evaluate(ctx).Trim();
+        return v switch
+        {
+            "yes" => true,
+            "no" => false,
+            _ => throw new XsltDynamicException("XTDE0030", $"The value '{v}' is not one of the permitted values (yes, no)"),
+        };
     }
 
     public string Evaluate(ExecContext ctx)
@@ -67,7 +88,11 @@ internal sealed class Avt
         foreach (var p in _parts)
         {
             if (p is string s) sb.Append(s);
-            else sb.Append(Util.JoinAtomized(((XPathExpression)p).Evaluate(ctx.Dc), " "));
+            else
+            {
+                var value = ((XPathExpression)p).Evaluate(ctx.Dc);
+                sb.Append(_backwards ? Util.FirstAtomized(value) : Util.JoinAtomized(value, " "));
+            }
         }
         return sb.ToString();
     }
@@ -75,6 +100,9 @@ internal sealed class Avt
 
 internal static class Util
 {
+    /// <summary>The string value of the atomized first item (empty string for an empty sequence): XSLT 2.0 backwards-compatible behavior.</summary>
+    public static string FirstAtomized(ISequence seq) => seq.Count == 0 ? "" : Atomics.AtomizeItem(seq[0]).StringValue;
+
     /// <summary>Atomizes the sequence and joins the string values with <paramref name="separator"/>.</summary>
     public static string JoinAtomized(ISequence seq, string separator)
     {

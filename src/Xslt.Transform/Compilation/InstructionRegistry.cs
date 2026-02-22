@@ -55,6 +55,7 @@ internal static class InstructionRegistry
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
+        Declaration("namespace-alias", Static.NamespaceAliasTable.CompileDeclaration);
         Declaration("decimal-format", Formatting.DecimalFormats.CompileDeclaration);
         Declaration("output", OutputCollector.CompileOutput);
         Declaration("character-map", OutputCollector.CompileCharacterMap);
@@ -83,6 +84,9 @@ internal static class InstructionRegistry
     [
         "decimal-format", "function", "import-schema", "key", "namespace-alias",
     ];
+
+    /// <summary>True if the XSLT instruction <c>xsl:<paramref name="local"/></c> is implemented (what <c>element-available</c> reports).</summary>
+    public static bool IsInstructionAvailable(string local) => Instructions.ContainsKey(local);
 
     public static Instruction CompileInstruction(CompileContext cc, XElement element, Scope scope)
     {

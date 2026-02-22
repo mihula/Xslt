@@ -381,13 +381,16 @@ public class InstructionTests
 
     [Theory]
     [InlineData("{")]
-    [InlineData("a}b")]
     [InlineData("{1+")]
     public void AttributeValueTemplate_Malformed_IsAStaticError(string avt)
     {
         string? code = T.CodeOfBody($"<e v=\"{avt}\"/>");
         Assert.True(code is "XTSE0350" or "XPST0003", code);
     }
+
+    [Fact]
+    public void AttributeValueTemplate_UnmatchedRightCurlyBracket_IsXTSE0370() =>
+        Assert.Equal("XTSE0370", T.CodeOfBody("<e v=\"a}b\"/>"));
 
     [Fact]
     public void AttributeValueTemplate_UndeclaredVariable_IsXPST0008() =>
