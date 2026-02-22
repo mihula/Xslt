@@ -190,6 +190,55 @@ public class XsltFunctionTests
     public void TypeAvailableWithInvalidNameIsXTDE1428() =>
         Assert.Equal("XTDE1428", T.CodeOfBody("<xsl:value-of select=\"type-available('nope:t')\"/>"));
 
+    // ---------------------------------------------------------------- current-dateTime
+
+    [Fact]
+    public void CurrentDateTimeIsStableForTheWholeRun()
+    {
+        string xsl = T.Sheet(
+            "<xsl:variable name=\"global\" select=\"current-dateTime()\"/>" +
+            "<xsl:template match=\"/\"><xsl:variable name=\"a\" select=\"current-dateTime()\"/>" +
+            "<xsl:variable name=\"busy\" select=\"count(for $i in 1 to 300000 return $i)\"/>" +
+            "<xsl:for-each select=\"1 to 3\"><xsl:value-of select=\"$a = current-dateTime() and $a = $global and current-date() = xs:date($a) and current-time() = xs:time($a)\"/> </xsl:for-each>" +
+            "<xsl:value-of select=\"$busy\"/></xsl:template>", XsAttrs);
+        Assert.Equal("truetruetrue300000", T.Out(xsl));
+    }
+
+    // ---------------------------------------------------------------- unparsed entities
+
+    [Fact]
+    public void UnparsedEntityUriAndPublicIdAreReadFromTheDtd()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "xslt-entities-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "ext.dtd"),
+                "<!NOTATION gif SYSTEM \"gif\"><!ENTITY outer SYSTEM \"pics/outer.gif\" NDATA gif><!ENTITY both SYSTEM \"external.gif\" NDATA gif>");
+            string xmlPath = Path.Combine(dir, "doc.xml");
+            File.WriteAllText(xmlPath,
+                "<?xml version=\"1.0\"?><!DOCTYPE doc SYSTEM \"ext.dtd\" [ <!NOTATION gif SYSTEM \"gif\"> " +
+                "<!ENTITY inner PUBLIC \"-//Pub//Pic//EN\" \"../up.gif\" NDATA gif> <!ENTITY both SYSTEM \"internal.gif\" NDATA gif> ]><doc/>");
+            string baseUri = new Uri(dir + Path.DirectorySeparatorChar).AbsoluteUri;
+            string xsl = T.Body(
+                "<xsl:value-of select=\"unparsed-entity-uri('inner'), unparsed-entity-public-id('inner'), unparsed-entity-uri('outer'), unparsed-entity-uri('both'), '[', unparsed-entity-uri('none'), ']', unparsed-entity-public-id('outer')\" separator=\"|\"/>");
+            string result = T.Out(xsl, "<doc/>", t => t.InitialContextItem =
+                XdmTreeBuilder.Load(new MemoryStream(File.ReadAllBytes(xmlPath)), new Uri(xmlPath).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true }).Root);
+            string parent = new Uri(new Uri(baseUri), "../up.gif").AbsoluteUri;
+            Assert.Equal($"{parent}|-//Pub//Pic//EN|{baseUri}pics/outer.gif|{baseUri}internal.gif|[||]|", result);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void UnparsedEntityUriIsAnAnyUri() =>
+        Assert.Equal("true", Value("unparsed-entity-uri('x') instance of xs:anyURI", attrs: XsAttrs));
+
+    [Fact]
+    public void UnparsedEntityUriWithoutContextItemIsAnError() =>
+        Assert.Equal("XPDY0002", T.Code(T.Sheet("<xsl:template name=\"t\"><xsl:value-of select=\"unparsed-entity-uri('x')\"/></xsl:template>"), "<doc/>",
+            t => { t.InitialContextItem = null; t.InitialTemplate = new QName("", "t"); }));
+
     // ---------------------------------------------------------------- unparsed-text
 
     private static Action<XsltTransformation> Texts(Dictionary<string, string> texts, List<Uri>? requested = null) => t =>

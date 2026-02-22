@@ -20,6 +20,10 @@ internal sealed class RegexGroupHolder : ISequence
 
     public Match? Match;
 
+    /// <summary>The holder of the run on this thread (a transformation runs on one thread); lets pattern matching reset the captured substrings cheaply.</summary>
+    [ThreadStatic]
+    public static RegexGroupHolder? Active;
+
     public int Count => 0;
     public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
     public IEnumerator<IItem> GetEnumerator() { yield break; }

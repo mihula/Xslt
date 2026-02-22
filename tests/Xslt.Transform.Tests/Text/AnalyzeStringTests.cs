@@ -79,6 +79,39 @@ public class AnalyzeStringTests
         Assert.Equal("<out>[b]</out>",
             Analyze("'abc'", "b", "<xsl:matching-substring>[<xsl:value-of select=\"current()\"/>]</xsl:matching-substring>"));
 
+    private const string FnNs = "xmlns:f=\"urn:f\" exclude-result-prefixes=\"f\"";
+
+    [Fact]
+    public void RegexGroupIsEmptyInsideAStylesheetFunction()
+    {
+        string xsl = T.Sheet(
+            "<xsl:function name=\"f:g\"><xsl:sequence select=\"concat('[', regex-group(1), ']')\"/></xsl:function>" +
+            "<xsl:template match=\"/\"><out><xsl:analyze-string select=\"'a'\" regex=\"(a)\"><xsl:matching-substring>" +
+            "<xsl:value-of select=\"regex-group(1), f:g()\"/>:<xsl:value-of select=\"regex-group(1)\"/></xsl:matching-substring></xsl:analyze-string></out></xsl:template>", FnNs);
+        Assert.Equal("<out>a []:a</out>", T.Out(xsl));
+    }
+
+    [Fact]
+    public void RegexGroupSurvivesApplyTemplatesAndCallTemplate()
+    {
+        string xsl = T.Sheet(
+            "<xsl:template match=\"e\"><xsl:value-of select=\"regex-group(1)\"/></xsl:template>" +
+            "<xsl:template name=\"n\"><xsl:value-of select=\"regex-group(1)\"/></xsl:template>" +
+            "<xsl:template match=\"/\"><xsl:variable name=\"e\" select=\"/doc/e\"/><out><xsl:analyze-string select=\"'a'\" regex=\"(a)\"><xsl:matching-substring>" +
+            "<xsl:apply-templates select=\"$e\"/>-<xsl:call-template name=\"n\"/></xsl:matching-substring></xsl:analyze-string></out></xsl:template>");
+        Assert.Equal("<out>a-a</out>", T.Out(xsl, "<doc><e/></doc>"));
+    }
+
+    [Fact]
+    public void RegexGroupIsEmptyWhileAPatternIsEvaluated()
+    {
+        string xsl = T.Sheet(
+            "<xsl:template match=\"e[. = regex-group(1)]\">matched</xsl:template>" +
+            "<xsl:template match=\"/\"><xsl:variable name=\"e\" select=\"/doc/e\"/><out><xsl:analyze-string select=\"'a'\" regex=\"(a)\"><xsl:matching-substring>" +
+            "<xsl:apply-templates select=\"$e\"/></xsl:matching-substring></xsl:analyze-string></out></xsl:template>");
+        Assert.Equal("<out>a</out>", T.Out(xsl, "<doc><e>a</e></doc>"));
+    }
+
     [Fact]
     public void FocusIsRestoredAfterTheInstruction()
     {

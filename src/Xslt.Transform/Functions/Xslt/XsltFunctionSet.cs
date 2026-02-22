@@ -39,6 +39,7 @@ internal static partial class XsltFunctionSet
         RegisterDocumentUri(l);
         RegisterSystem(l);
         RegisterUnparsedText(l);
+        RegisterUnparsedEntities(l);
     }
 
     // ---------------------------------------------------------------- shared argument helpers
