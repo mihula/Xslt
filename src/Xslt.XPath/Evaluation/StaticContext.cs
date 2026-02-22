@@ -60,6 +60,10 @@ public sealed class StaticContext
         return new(ns, Functions, BaseUri, VariableNames, XPath10Compatibility);
     }
 
+    /// <summary>Returns a copy without the predeclared binding of <paramref name="prefix"/> (see <see cref="StaticNamespaces.RemovePredeclared"/>).</summary>
+    public StaticContext WithoutPredeclaredPrefix(string prefix) =>
+        new(Namespaces.Clone().RemovePredeclared(prefix), Functions, BaseUri, VariableNames, XPath10Compatibility);
+
     /// <summary>Replaces the namespace bindings with a private copy of <paramref name="ns"/>.</summary>
     public StaticContext WithNamespaces(StaticNamespaces ns) =>
         new(ns.Clone(), Functions, BaseUri, VariableNames, XPath10Compatibility);
@@ -102,6 +106,12 @@ public sealed class StaticContext
         private HashSet<QName>? _vars;
 
         public Builder AddNamespace(string prefix, string uri) { _ns.Add(prefix, uri); return this; }
+        /// <summary>
+        /// Drops the predeclared binding of a prefix (xs, xsi, fn, local) unless it has been rebound, so that only declared prefixes resolve.
+        /// The XSLT compiler calls <c>WithoutPredeclaredPrefix("fn")</c> before adding the stylesheet's in-scope namespaces
+        /// (unprefixed function names still use the default function namespace).
+        /// </summary>
+        public Builder WithoutPredeclaredPrefix(string prefix) { _ns.RemovePredeclared(prefix); return this; }
         public Builder DefaultElementNamespace(string uri) { _ns.DefaultElementNamespace = uri; return this; }
         public Builder DefaultFunctionNamespace(string uri) { _ns.DefaultFunctionNamespace = uri; return this; }
         public Builder BaseUri(string? uri) { _baseUri = uri; return this; }
