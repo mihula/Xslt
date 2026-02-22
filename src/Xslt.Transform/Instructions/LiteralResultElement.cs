@@ -26,7 +26,7 @@ internal sealed class LiteralResultElement : Instruction
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var aliases = cc.Aliases;
-        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
+        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
         if (aliases.TryMap(name.Namespace, out var aliased)) name = new QName(aliased.Uri, el.Name.LocalName, aliased.Prefix);
 
         var ns = new List<(string, string)>();
@@ -49,7 +49,7 @@ internal sealed class LiteralResultElement : Instruction
                     throw new XsltStaticException("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
                 continue;
             }
-            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
+            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : a.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
             if (qn.Namespace.Length > 0 && aliases.TryMap(qn.Namespace, out var attrAlias)) qn = new QName(attrAlias.Uri, a.Name.LocalName, attrAlias.Prefix);
             attrs.Add((qn, Avt.Compile(cc, a.Value, scope, el)));
         }

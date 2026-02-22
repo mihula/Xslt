@@ -62,6 +62,8 @@ internal sealed class RunState
     public required StylesheetModel Model { get; init; }
     public required XsltTransformation Transformation { get; init; }
     public CurrentHolder Current { get; } = new();
+    /// <summary>Final result trees written so far (xsl:result-document bookkeeping, WP-B6).</summary>
+    public Serialization.ResultDocumentState Results { get; } = new();
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }

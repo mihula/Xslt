@@ -109,7 +109,8 @@ public sealed class AssertionEvaluator
             case "assert-string-value":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
-                bool norm = string.Equals(a.Attr("normalize-space"), "true", StringComparison.OrdinalIgnoreCase);
+                // The catalog schema declares normalize-space with default "true" for assert-string-value.
+                bool norm = !string.Equals(a.Attr("normalize-space"), "false", StringComparison.OrdinalIgnoreCase);
                 var got = subject.Tree.StringValue; var exp = a.Text;
                 if (norm) { got = NormalizeSpace(got); exp = NormalizeSpace(exp); }
                 return got == exp ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(exp)}', got '{Trunc(got)}'");

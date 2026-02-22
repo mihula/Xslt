@@ -148,7 +148,7 @@ internal static class XsltSchema
         E("copy", "copy-namespaces:yn inherit-namespaces:yn use-attribute-sets type validation:validation", ContentModel.SequenceConstructor, instruction: true);
         E("copy-of", "select! copy-namespaces:yn type validation:validation", ContentModel.Empty, instruction: true);
         E("sequence", "select", ContentModel.FallbackOnly, instruction: true);
-        E("number", "value select level:single|multiple|any count from format:~ lang:~ letter-value:alphabetic|traditional~ ordinal:~ grouping-separator:~ grouping-size:~", ContentModel.Empty, instruction: true);
+        E("number", "value select level:single|multiple|any count from format:~ lang:~ letter-value:~ ordinal:~ grouping-separator:~ grouping-size:~", ContentModel.Empty, instruction: true);
         E("sort", "select lang:~ order:ascending|descending~ collation:~ stable:yn~ case-order:upper-first|lower-first~ data-type:~", ContentModel.SequenceConstructor);
         E("perform-sort", "select", ContentModel.SortsPlusSequence, instruction: true);
         E("for-each-group", "select! group-by group-adjacent group-starting-with group-ending-with collation:~", ContentModel.SortsThenSequence, instruction: true);
