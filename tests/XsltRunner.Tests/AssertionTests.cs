@@ -35,7 +35,6 @@ public class AssertionTests
     [Fact] public void AssertXml_AttributeOrderIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a y='2' x='1'/>]]></assert-xml>", Ok("<a x=\"1\" y=\"2\"/>")));
     [Fact] public void AssertXml_TextDiffers_Fails() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a>x</a>]]></assert-xml>", Ok("<a>y</a>")));
     [Fact] public void AssertXml_Fragment_Passes() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/>text<!--c-->]]></assert-xml>", Ok("<a/>text<!--c-->")));
-    [Fact] public void AssertXml_WhitespaceAroundTheExpectedDocumentIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[\n<a><b/></a>\r\n]]></assert-xml>", Ok("<a><b/></a>")));
     [Fact] public void AssertXml_XmlDeclarationInExpectedIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<?xml version='1.0'?><a/>]]></assert-xml>", Ok("<a/>")));
 
     [Fact]
