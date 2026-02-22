@@ -44,6 +44,7 @@ internal static class InstructionRegistry
         Instruction("message", MessageInstruction.Compile);
         Instruction("number", Formatting.NumberInstruction.Compile);
         Instruction("processing-instruction", ProcessingInstructionInstruction.Compile);
+        Instruction("result-document", ResultDocumentInstruction.Compile);
         Instruction("sequence", SequenceInstruction.Compile);
         Instruction("text", TextInstruction.CompileXslText);
         Instruction("value-of", ValueOfInstruction.Compile);
@@ -55,7 +56,8 @@ internal static class InstructionRegistry
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
         Declaration("decimal-format", Formatting.DecimalFormats.CompileDeclaration);
-        Declaration("output", OutputDeclaration.Compile);
+        Declaration("output", OutputCollector.CompileOutput);
+        Declaration("character-map", OutputCollector.CompileCharacterMap);
         Declaration("function", Functions.User.UserFunctions.Compile);
         Declaration("param", GlobalVariable.CompileDeclaration);
         Declaration("preserve-space", SourceWhitespaceRules.CompileDeclaration);
@@ -74,12 +76,12 @@ internal static class InstructionRegistry
     private static readonly HashSet<string> KnownInstructions =
     [
         "analyze-string", "apply-imports", "character-map", "document", "fallback", "for-each-group", "key", "matching-substring",
-        "namespace", "next-match", "non-matching-substring", "number", "perform-sort", "result-document", "sort", "with-param",
+        "namespace", "next-match", "non-matching-substring", "number", "perform-sort", "sort", "with-param",
     ];
 
     private static readonly HashSet<string> KnownDeclarations =
     [
-        "character-map", "decimal-format", "function", "import-schema", "key", "namespace-alias",
+        "decimal-format", "function", "import-schema", "key", "namespace-alias",
     ];
 
     public static Instruction CompileInstruction(CompileContext cc, XElement element, Scope scope)

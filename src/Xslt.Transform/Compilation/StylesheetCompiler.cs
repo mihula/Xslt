@@ -1,4 +1,5 @@
 using Xslt.Transform.Instructions;
+using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
@@ -15,6 +16,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         loader.Load(baseUri, stylesheet);
 
         var cc = new CompileContext(options);
+        cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
 
         // Pass 1: names of the global variables and parameters, so that every expression may refer to every global.
         foreach (var d in loader.Declarations)
@@ -71,8 +73,11 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
         CheckAttributeSets(cc, sets);
 
         cc.DecimalFormats.Resolve();
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
+        var outputs = cc.Outputs.Build();
+        var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
         {
+            Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
         };

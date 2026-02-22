@@ -25,7 +25,7 @@ internal sealed class LiteralResultElement : Instruction
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
-        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
+        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
 
         var ns = new List<(string, string)>();
         foreach (var (prefix, uri) in scope.Ns.Namespaces)
@@ -44,7 +44,7 @@ internal sealed class LiteralResultElement : Instruction
                     throw new XsltStaticException("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
                 continue;
             }
-            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
+            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : a.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
             attrs.Add((qn, Avt.Compile(cc, a.Value, scope, el)));
         }
 
