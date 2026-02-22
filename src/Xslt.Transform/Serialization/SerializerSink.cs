@@ -1,26 +1,22 @@
-using System.Text;
 using Xslt.Transform.Output;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Serialization;
 
 /// <summary>
-/// Streaming minimal serializer: writes the pushed events as XML (or as plain text for method="text"). No indentation,
-/// no character maps, no CDATA sections, no DOCTYPE; HTML output rules are not applied.
+/// Sink that serializes the pushed events: it records the (namespace-fixed-up) events and <see cref="Finish"/> hands them to the
+/// <see cref="Serializer"/>, which applies the serialization parameters (method, indentation, DOCTYPE, character maps, ...).
 /// </summary>
 internal sealed class SerializerSink : FixupSink
 {
     private readonly TextWriter _w;
     private readonly SerializationParameters _p;
-    private readonly bool _text;
-    private readonly Stack<QName> _open = new();
-    private bool _tagOpen;
-    private bool _started;
+    private readonly List<SerEvent> _events = [];
 
     public SerializerSink(TextWriter writer, SerializationParameters parameters)
     {
         _w = writer; _p = parameters;
-        _text = parameters.Method == "text";
     }
 
     /// <summary>Serializes a node (document: its children) with the given parameters.</summary>
@@ -31,112 +27,62 @@ internal sealed class SerializerSink : FixupSink
         sink.Finish();
     }
 
-    /// <summary>Writes the XML declaration if nothing was written yet (an empty result still gets one).</summary>
-    public void Finish() => Begin();
+    /// <summary>Writes the serialized form (an empty result still gets an XML declaration, as the specification requires).</summary>
+    public void Finish() => Serializer.Write(_events, _p, _w);
 
-    private void Begin()
+    protected override void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes) =>
+        _events.Add(SerRecorder.Start(name, namespaces, attributes));
+
+    protected override void EmitEndElement() => _events.Add(new SerEvent(SerKind.End));
+    protected override void EmitText(string value) => _events.Add(new SerEvent(SerKind.Text, Value: value));
+    protected override void EmitRawText(string value) => _events.Add(new SerEvent(SerKind.RawText, Value: value));
+    protected override void EmitComment(string value) => _events.Add(new SerEvent(SerKind.Comment, Value: value));
+    protected override void EmitProcessingInstruction(string target, string data) =>
+        _events.Add(new SerEvent(SerKind.ProcessingInstruction, new QName("", target), Value: data));
+}
+
+internal static class SerRecorder
+{
+    public static SerEvent Start(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes)
     {
-        if (_started) return;
-        _started = true;
-        if (_text || _p.OmitXmlDeclaration) return;
-        _w.Put("<?xml version=\"").Put(_p.Version);
-        _w.Put("\" encoding=\"").Put(_p.Encoding).Put('"');
-        if (_p.Standalone != null) _w.Put(" standalone=\"").Put(_p.Standalone).Put('"');
-        _w.Write("?>");
-    }
-
-    private void CloseTag()
-    {
-        if (!_tagOpen) return;
-        _w.Write('>');
-        _tagOpen = false;
-    }
-
-    private static string Qualified(QName n) => n.Prefix.Length > 0 ? n.Prefix + ":" + n.Local : n.Local;
-
-    protected override void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes)
-    {
-        Begin();
-        _open.Push(name);
-        if (_text) return;
-        CloseTag();
-        _w.Put('<').Put(Qualified(name));
-        foreach (var (p, u) in namespaces)
-        {
-            _w.Write(p.Length == 0 ? " xmlns=\"" : " xmlns:" + p + "=\"");
-            WriteEscaped(u, true);
-            _w.Write('"');
-        }
-        foreach (var (n, v) in attributes)
-        {
-            _w.Put(' ').Put(Qualified(n)).Put("=\"");
-            WriteEscaped(v, true);
-            _w.Write('"');
-        }
-        _tagOpen = true;
-    }
-
-    protected override void EmitEndElement()
-    {
-        var name = _open.Pop();
-        if (_text) return;
-        if (_tagOpen) { _w.Write("/>"); _tagOpen = false; }
-        else _w.Put("</").Put(Qualified(name)).Put('>');
-    }
-
-    protected override void EmitText(string value)
-    {
-        Begin();
-        if (_text) { _w.Write(value); return; }
-        CloseTag();
-        WriteEscaped(value, false);
-    }
-
-    protected override void EmitComment(string value)
-    {
-        Begin();
-        if (_text) return;
-        CloseTag();
-        _w.Put("<!--").Put(value).Put("-->");
-    }
-
-    protected override void EmitProcessingInstruction(string target, string data)
-    {
-        Begin();
-        if (_text) return;
-        CloseTag();
-        _w.Put("<?").Put(target);
-        if (data.Length > 0) _w.Put(' ').Put(data);
-        _w.Write("?>");
-    }
-
-    private void WriteEscaped(string s, bool attribute)
-    {
-        int start = 0;
-        for (int i = 0; i < s.Length; i++)
-        {
-            string? rep = s[i] switch
-            {
-                '&' => "&amp;",
-                '<' => "&lt;",
-                '>' => "&gt;",
-                '"' when attribute => "&quot;",
-                '\r' => "&#xD;",
-                '\n' when attribute => "&#xA;",
-                '\t' when attribute => "&#x9;",
-                _ => null,
-            };
-            if (rep == null) continue;
-            _w.Write(s.AsSpan(start, i - start));
-            _w.Write(rep);
-            start = i + 1;
-        }
-        _w.Write(s.AsSpan(start));
+        var ns = new (string, string)[namespaces.Count];
+        for (int i = 0; i < ns.Length; i++) ns[i] = namespaces[i];
+        var at = new (QName, string)[attributes.Count];
+        for (int i = 0; i < at.Length; i++) at[i] = attributes[i];
+        return new SerEvent(SerKind.Start, name, ns, at);
     }
 }
 
-internal static class TextWriterChain
+/// <summary>
+/// Sink for a final result tree (the principal result and the content of <c>xsl:result-document</c>): builds the tree and, in
+/// parallel, records the events so that the serializer sees properties the tree cannot carry (disable-output-escaping). Being
+/// an instance of this class is what puts an instruction in "final output state" (XTDE1480).
+/// </summary>
+internal sealed class FinalResultSink : TreeSink
 {
-    public static TextWriter Put(this TextWriter w, string s) { w.Write(s); return w; }
-    public static TextWriter Put(this TextWriter w, char c) { w.Write(c); return w; }
+    private readonly List<SerEvent> _events = [];
+
+    public FinalResultSink(string? baseUri = null) : base(baseUri) { }
+
+    /// <summary>True when anything but whitespace text was written to the tree.</summary>
+    public bool HasContent => _events.Any(e => e.Kind is not SerKind.Text || !string.IsNullOrWhiteSpace(e.Value));
+
+    protected override void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes)
+    {
+        _events.Add(SerRecorder.Start(name, namespaces, attributes));
+        base.EmitStartElement(name, namespaces, attributes);
+    }
+
+    protected override void EmitEndElement() { _events.Add(new SerEvent(SerKind.End)); base.EmitEndElement(); }
+    protected override void EmitText(string value) { _events.Add(new SerEvent(SerKind.Text, Value: value)); base.EmitText(value); }
+    protected override void EmitRawText(string value) { _events.Add(new SerEvent(SerKind.RawText, Value: value)); base.EmitText(value); }
+    protected override void EmitComment(string value) { _events.Add(new SerEvent(SerKind.Comment, Value: value)); base.EmitComment(value); }
+    protected override void EmitProcessingInstruction(string target, string data)
+    {
+        _events.Add(new SerEvent(SerKind.ProcessingInstruction, new QName("", target), Value: data));
+        base.EmitProcessingInstruction(target, data);
+    }
+
+    /// <summary>Completes the tree and wraps it, with the recorded events, as a result.</summary>
+    public XdmResult Complete(SerializationParameters parameters) => new(Complete(), parameters) { Events = _events };
 }

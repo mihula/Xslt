@@ -10,7 +10,7 @@ namespace Xslt.Transform.Instructions;
 internal sealed class LiteralResultElement : Instruction
 {
     private static readonly HashSet<string> IgnoredXslAttributes =
-        ["version", "exclude-result-prefixes", "extension-element-prefixes", "xpath-default-namespace", "default-collation", "use-when", "inherit-namespaces"];
+        ["version", "exclude-result-prefixes", "extension-element-prefixes", "xpath-default-namespace", "default-collation", "use-when", "inherit-namespaces", "validation", "type"];
 
     private readonly QName _name;
     private readonly (string Prefix, string Uri)[] _namespaces;
@@ -25,12 +25,17 @@ internal sealed class LiteralResultElement : Instruction
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
-        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
+        var aliases = cc.Aliases;
+        var name = new QName(el.Name.NamespaceName, el.Name.LocalName, el.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(el.Name.Namespace) ?? "");
+        if (aliases.TryMap(name.Namespace, out var aliased)) name = new QName(aliased.Uri, el.Name.LocalName, aliased.Prefix);
 
         var ns = new List<(string, string)>();
         foreach (var (prefix, uri) in scope.Ns.Namespaces)
         {
-            if (prefix == "xml" || uri.Length == 0 || scope.Ns.ExcludedUris.Contains(uri)) continue;
+            if (prefix == "xml" || uri.Length == 0) continue;
+            bool? decision = aliases.Decide(prefix, uri);
+            if (decision == false) continue; // a literal namespace URI of xsl:namespace-alias is not copied
+            if (decision == null && scope.Ns.ExcludedUris.Contains(uri)) continue;
             ns.Add((prefix, uri));
         }
 
@@ -40,11 +45,12 @@ internal sealed class LiteralResultElement : Instruction
             if (a.IsNamespaceDeclaration) continue;
             if (a.Name.Namespace == XsltNs.Xsl)
             {
-                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets")
+                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets" && !scope.Forwards)
                     throw new XsltStaticException("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
                 continue;
             }
-            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
+            var qn = new QName(a.Name.NamespaceName, a.Name.LocalName, a.Name.Namespace == XNamespace.None ? "" : a.Annotation<WrittenPrefix>()?.Prefix ?? el.GetPrefixOfNamespace(a.Name.Namespace) ?? "");
+            if (qn.Namespace.Length > 0 && aliases.TryMap(qn.Namespace, out var attrAlias)) qn = new QName(attrAlias.Uri, a.Name.LocalName, attrAlias.Prefix);
             attrs.Add((qn, Avt.Compile(cc, a.Value, scope, el)));
         }
 

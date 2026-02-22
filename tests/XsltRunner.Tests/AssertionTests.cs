@@ -85,6 +85,9 @@ public class AssertionTests
     [Fact] public void StringValue_Differs() => Assert.Equal(Verdict.Fail, V("<assert-string-value>x</assert-string-value>", Ok("<a>y</a>")));
     [Fact] public void StringValue_NormalizeSpace() => Assert.Equal(Verdict.Pass, V("<assert-string-value normalize-space='true'> a  b </assert-string-value>", Ok("<a>a\n b</a>")));
 
+    [Fact] public void StringValue_NormalizesSpaceByDefault() => Assert.Equal(Verdict.Pass, V("<assert-string-value> a  b </assert-string-value>", Ok("<a>a\n b</a>")));
+    [Fact] public void StringValue_NormalizeSpaceFalse_ComparesExactly() => Assert.Equal(Verdict.Fail, V("<assert-string-value normalize-space='false'> a  b </assert-string-value>", Ok("<a>a b</a>")));
+
     // ---- assert (XPath)
 
     [Fact] public void Assert_XPathOverResultDocument() => Assert.Equal(Verdict.Pass, V("<assert>count(/a/b) = 2</assert>", Ok("<a><b/><b/></a>")));

@@ -1,0 +1,149 @@
+using System.Xml.Linq;
+using Xslt.Transform.Compilation;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Static;
+
+/// <summary>
+/// Static evaluation of <c>[xsl:]use-when</c> (XSLT 2.0 section 3.12). The expression is compiled and evaluated while the
+/// stylesheet is still being loaded: no context item, no variables except the static parameters supplied through
+/// <see cref="XsltCompilerOptions.StaticParameters"/>, and the functions of the XPath library plus the four XSLT availability
+/// functions (<c>system-property</c>, <c>function-available</c>, <c>element-available</c>, <c>type-available</c>), which are
+/// answered from compile-time knowledge.
+/// </summary>
+internal static class UseWhen
+{
+    /// <summary>True if the element has no use-when attribute or the attribute evaluates to true.</summary>
+    public static bool IsIncluded(CompileContext cc, XElement el)
+    {
+        var attr = el.Attribute(Scope.StdAttr(el, "use-when"));
+        if (attr == null) return true;
+        var scope = cc.RootScopeFor(el);
+        try
+        {
+            var expression = Compile(cc, attr.Value, scope, el.BaseUri);
+            var dc = new DynamicContext();
+            foreach (var (name, value) in cc.Options.StaticParameters) dc.SetVariable(name, value);
+            return Atomics.EffectiveBooleanValue(expression.Evaluate(dc));
+        }
+        catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
+        catch (XPathErrorException e) { throw XsltStaticException.FromXPath(e); }
+    }
+
+    private static XPathExpression Compile(CompileContext cc, string text, Scope scope, string baseUri)
+    {
+        var b = StaticContext.CreateBuilder().Functions(cc.Functions);
+        foreach (var (prefix, uri) in scope.Ns.Namespaces)
+            if (prefix.Length > 0) b.AddNamespace(prefix, uri);
+        b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);
+        b.BaseUri(baseUri.Length > 0 ? baseUri : (scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null));
+        b.XPath10Compatibility(scope.Backwards);
+        foreach (var name in cc.Options.StaticParameters.Keys) b.AddVariable(name);
+        StaticFunctions.AddTo(b, cc, scope);
+        var sc = b.Build();
+        for (int attempt = 0; ; attempt++)
+        {
+            try { return XPathExpression.Compile(text, sc); }
+            catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && FallbackFunctions.TryRegister(e, scope, ref sc)) { }
+        }
+    }
+}
+
+/// <summary>The XSLT functions that <c>use-when</c> expressions may call (the stylesheet is not fully known yet).</summary>
+internal static class StaticFunctions
+{
+    public static void AddTo(StaticContext.Builder b, CompileContext cc, Scope scope)
+    {
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "system-property"), 1, 1, (c, a) =>
+        {
+            var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1390");
+            return XsString.Of(name.Namespace == XsltNs.Uri ? SystemProperty(name.Local) : "");
+        });
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "function-available"), 1, 2, (c, a) =>
+        {
+            var name = ResolveLexical(Arg(a[0]), scope, true, "XTDE1400");
+            bool found;
+            if (a.Length == 2)
+            {
+                int arity = int.Parse(Atomics.AtomizeItem(a[1][0]).StringValue, System.Globalization.CultureInfo.InvariantCulture);
+                found = c.Functions.TryGet(name, arity, out _);
+            }
+            else
+            {
+                found = false;
+                for (int arity = 0; arity <= 16 && !found; arity++) found = c.Functions.TryGet(name, arity, out _);
+            }
+            return XsBoolean.Of(found);
+        });
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "element-available"), 1, 1, (c, a) =>
+        {
+            var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1440", defaultNamespaceApplies: true);
+            return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.IsInstructionAvailable(name.Local));
+        });
+        // Resources cannot be accessed while the stylesheet is being compiled (XSLT 2.0 section 3.12): the availability functions say no.
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "doc-available"), 1, 1, static (_, _) => XsBoolean.False);
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "unparsed-text-available"), 1, 2, static (_, _) => XsBoolean.False);
+        b.AddFunction(new QName(FunctionLibrary.FnNamespace, "type-available"), 1, 1, (c, a) =>
+        {
+            var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1428", defaultNamespaceApplies: true);
+            return XsBoolean.Of(IsKnownType(name));
+        });
+    }
+
+    private static string Arg(ISequence s)
+    {
+        if (s.Count != 1) throw new XPathException("XPTY0004", "A single string argument is required");
+        return Atomics.AtomizeItem(s[0]).StringValue;
+    }
+
+    private static string SystemProperty(string local) => local switch
+    {
+        "version" => "2.0",
+        "vendor" => "Xslt.Transform",
+        "vendor-url" => "https://example.org/xslt-transform",
+        "product-name" => "Xslt.Transform",
+        "product-version" => "1.0",
+        "is-schema-aware" => "no",
+        "supports-serialization" => "yes",
+        "supports-backwards-compatibility" => "yes",
+        "supports-namespace-axis" => "yes",
+        "supports-streaming" => "no",
+        "supports-dynamic-evaluation" => "no",
+        _ => "",
+    };
+
+    private static bool IsKnownType(QName name)
+    {
+        // The constructor-type check of the XPath static checker answers this: an unknown atomic type is XPST0051.
+        try
+        {
+            var sc = StaticContext.CreateBuilder().AddNamespace("t", name.Namespace.Length == 0 ? "urn:none" : name.Namespace).Build();
+            _ = XPathExpression.Compile(name.Namespace.Length == 0 ? $"() instance of {name.Local}?" : $"() instance of t:{name.Local}?", sc);
+            return true;
+        }
+        catch (XPathErrorException) { return false; }
+    }
+
+    private static QName ResolveLexical(string lexical, Scope scope, bool functionName, string errorCode, bool defaultNamespaceApplies = false)
+    {
+        string s = lexical.Trim();
+        int colon = s.IndexOf(':');
+        string prefix = colon < 0 ? "" : s[..colon];
+        string local = colon < 0 ? s : s[(colon + 1)..];
+        if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix)))
+            throw new XPathException(errorCode, $"'{lexical}' is not a valid lexical QName");
+        if (colon < 0)
+        {
+            if (functionName) return new QName(FunctionLibrary.FnNamespace, local);
+            string ns = defaultNamespaceApplies && scope.Ns.Namespaces.TryGetValue("", out var d) ? d : "";
+            return new QName(ns, local);
+        }
+        if (prefix == "xml") return new QName(XsltNs.XmlUri, local, prefix);
+        if (!scope.Ns.Namespaces.TryGetValue(prefix, out var uri) || uri.Length == 0)
+            throw new XPathException(errorCode, $"The prefix '{prefix}' is not declared");
+        return new QName(uri, local, prefix);
+    }
+}

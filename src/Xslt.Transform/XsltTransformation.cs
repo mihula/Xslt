@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
+using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
@@ -120,7 +121,7 @@ public sealed class XsltTransformation
             gc.SetVariable(g.Name, value);
         }
 
-        var sink = new TreeSink(null);
+        var sink = new FinalResultSink();
         QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
         if (InitialTemplate == null && !model.HasMode(mode))
             throw new XsltDynamicException("XTDE0045", $"The initial mode '{mode}' is not named by any template");
@@ -149,7 +150,12 @@ public sealed class XsltTransformation
             var ctx = new ExecContext(run, gc.WithFocus(contextNode, 1, 1), mode, null);
             TemplateExecution.Apply(ctx, XdmSequence.Of(contextNode), mode, passed, sink);
         }
-        return new XdmResult(sink.Complete(), model.Output);
+        if (run.Results.Principal is { } principal)
+        {
+            if (sink.HasContent) throw new XsltDynamicException("XTDE1490", "A final result tree is written to the principal result URI both implicitly and by xsl:result-document");
+            return principal;
+        }
+        return sink.Complete(model.Output);
     }
 
     private static ISequence EvaluateGlobal(RunState run, GlobalVariable g, INode? contextNode)

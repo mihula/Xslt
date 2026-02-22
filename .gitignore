@@ -5,3 +5,5 @@ obj/
 .claude/
 qt3-results/
 xslt-results/
+xslt-tmp/
+qt3-tmp/
