@@ -31,13 +31,13 @@ internal sealed partial class ForEachGroupInstruction : Instruction
     private readonly XPathExpression? _keyExpr;
     private readonly Pattern[]? _patterns;
     private readonly Avt? _collation;
-    private readonly XsltCollation _defaultCollation;
+    private readonly XPathCollation _defaultCollation;
     private readonly string _baseUri;
     private readonly Sorter? _sorter;
     private readonly SequenceConstructor _body;
 
     private ForEachGroupInstruction(XPathExpression select, Mode mode, XPathExpression? keyExpr, Pattern[]? patterns, Avt? collation,
-        XsltCollation defaultCollation, string baseUri, Sorter? sorter, SequenceConstructor body)
+        XPathCollation defaultCollation, string baseUri, Sorter? sorter, SequenceConstructor body)
     {
         _select = select; _mode = mode; _keyExpr = keyExpr; _patterns = patterns; _collation = collation;
         _defaultCollation = defaultCollation; _baseUri = baseUri; _sorter = sorter; _body = body;
@@ -224,7 +224,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         holder.Value = item;
     }
 
-    private XsltCollation ResolveCollation(ExecContext ctx)
+    private XPathCollation ResolveCollation(ExecContext ctx)
     {
         if (_collation == null) return _defaultCollation;
         string uri = _collation.Evaluate(ctx).Trim();

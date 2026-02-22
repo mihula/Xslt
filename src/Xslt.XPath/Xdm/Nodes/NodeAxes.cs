@@ -33,6 +33,9 @@ public static class NodeAxes
     /// <summary>The namespace axis: empty unless the context node is an element of the built-in tree model.</summary>
     public static IEnumerable<INode> Namespaces(INode node) => node is XdmNode { Kind: NodeKind.Element } e ? NamespaceNode.Of(e) : [];
 
+    /// <summary>Does the node satisfy a kind test (<c>element(N, T)</c>, <c>document-node(element(N))</c>, <c>text()</c>, ...)? Name tests are not kind tests.</summary>
+    public static bool MatchesKindTest(INode node, in NodeTest test) => Evaluation.AtomicTypes.MatchesKind(node, test);
+
     public static IEnumerable<INode> Self(INode node) { yield return node; }
 
     public static IEnumerable<INode> Parent(INode node)

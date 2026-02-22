@@ -35,6 +35,11 @@ public class AssertionTests
     [Fact] public void AssertXml_AttributeOrderIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a y='2' x='1'/>]]></assert-xml>", Ok("<a x=\"1\" y=\"2\"/>")));
     [Fact] public void AssertXml_TextDiffers_Fails() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a>x</a>]]></assert-xml>", Ok("<a>y</a>")));
     [Fact] public void AssertXml_Fragment_Passes() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/>text<!--c-->]]></assert-xml>", Ok("<a/>text<!--c-->")));
+    [Fact] public void AssertXml_TopLevelWhitespaceInExpectedIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[\t<a/>\n  <b/>\n]]></assert-xml>", Ok("<a/><b/>")));
+    [Fact] public void AssertXml_TopLevelWhitespaceInActualIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/><b/>]]></assert-xml>", Ok("\n <a/>\n <b/>\n")));
+    [Fact] public void AssertXml_TopLevelNonWhitespaceTextStillCompared() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a/>x<b/>]]></assert-xml>", Ok("<a/><b/>")));
+    [Fact] public void AssertXml_WhitespaceInsideElementsStillCompared() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a> <b/></a>]]></assert-xml>", Ok("<a><b/></a>")));
+    [Fact] public void AssertXml_WhitespaceOnlyResult_NotDroppedWhenNothingElse() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a/>]]></assert-xml>", Ok(" ")));
     [Fact] public void AssertXml_XmlDeclarationInExpectedIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<?xml version='1.0'?><a/>]]></assert-xml>", Ok("<a/>")));
 
     [Fact]

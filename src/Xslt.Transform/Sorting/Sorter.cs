@@ -131,11 +131,11 @@ internal sealed partial class Sorter
     private readonly record struct KeyValue(string? Text, double Number, IAtomicValue? Atom);
 
     /// <summary>The run-time values of the attributes of one xsl:sort.</summary>
-    private sealed class ResolvedKey(bool descending, DataKind kind, XsltCollation? collation, string? collationError)
+    private sealed class ResolvedKey(bool descending, DataKind kind, XPathCollation? collation, string? collationError)
     {
         public bool Descending { get; } = descending;
         public DataKind Kind { get; } = kind;
-        public XsltCollation Collation => collation ?? throw new XsltDynamicException("XTDE1035", collationError ?? "Unknown collation");
+        public XPathCollation Collation => collation ?? throw new XsltDynamicException("XTDE1035", collationError ?? "Unknown collation");
 
         public int Compare(in KeyValue a, in KeyValue b)
         {
@@ -174,7 +174,7 @@ internal sealed partial class Sorter
         private XPathExpression? _select;
         private SequenceConstructor? _body;
         private Attr _lang = null!, _order = null!, _caseOrder = null!, _dataType = null!, _collation = null!;
-        private XsltCollation _defaultCollation = null!;
+        private XPathCollation _defaultCollation = null!;
         private string _baseUri = "";
 
         public static SortKey Compile(CompileContext cc, XElement el, Scope scope)
@@ -201,7 +201,7 @@ internal sealed partial class Sorter
             string? order = _order.Get(ctx);
             string? dt = _dataType.Get(ctx);
             var kind = dt switch { "text" => DataKind.Text, "number" => DataKind.Number, _ => DataKind.Natural };
-            XsltCollation? coll = null;
+            XPathCollation? coll = null;
             string? error = null;
             if (kind != DataKind.Number)
             {
@@ -288,7 +288,7 @@ internal sealed partial class Sorter
 /// <summary>Compile-time lookup of <c>default-collation</c> (inherited from ancestors like any standard attribute).</summary>
 internal static class CollationScope
 {
-    public static XsltCollation DefaultFor(XElement el, Scope scope)
+    public static XPathCollation DefaultFor(XElement el, Scope scope)
     {
         for (var e = el; e != null; e = e.Parent)
         {

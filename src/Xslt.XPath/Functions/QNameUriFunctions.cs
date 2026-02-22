@@ -145,35 +145,8 @@ internal static class QNameUriFunctions
                 ?? throw new XPathException("FODC0002", abs == null ? "fn:collection: no default collection is available" : $"fn:collection: collection \"{abs}\" is not available");
         });
 
-        // ---- collation arguments: only the codepoint collation is supported, anything else is FOCH0002
-        foreach (var (name, arity) in new[] { ("compare", 3), ("contains", 3), ("starts-with", 3), ("ends-with", 3),
-                     ("substring-before", 3), ("substring-after", 3), ("index-of", 3), ("deep-equal", 3),
-                     ("distinct-values", 2), ("min", 2), ("max", 2) })
-            WrapCollation(l, name, arity);
-    }
-
-    /// <summary>A collation URI is the codepoint collation when equal to it, or when a relative URI resolves to it against the static base URI.</summary>
-    private static bool IsCodepointCollation(string uri, string? baseUri, string fn)
-    {
-        if (uri == DynamicContext.CodepointCollation) return true;
-        if (baseUri == null || Uri.IsWellFormedUriString(uri, UriKind.Absolute)) return false;
-        try { return ResolveUri(uri, baseUri, fn) == DynamicContext.CodepointCollation; }
-        catch (XPathException) { return false; }
-    }
-
-    private static void WrapCollation(FunctionLibrary l, string local, int arity)
-    {
-        var q = new QName(FunctionLibrary.FnNamespace, local);
-        if (!l.TryGet(q, arity, out var inner)) return;
-        l.Register(q, arity, (c, a) =>
-        {
-            var arg = a[arity - 1];
-            if (arg.Count != 1) throw Conv.TypeError("fn:" + local, "the collation argument must be a single xs:string");
-            if (arg.Count == 1 && Atomics.AtomizeItem(arg[0]) is { } v && v is XsString or XsUntypedAtomic or XsAnyUri
-                && !IsCodepointCollation(v.StringValue, c.Static.BaseUri, local))
-                throw new XPathException("FOCH0002", $"fn:{local}: unsupported collation \"{v.StringValue}\"");
-            return inner(c, a);
-        });
+        // ---- collation arguments and the static default collation (compare, contains, ..., min, max)
+        CollationAwareFunctions.Register(l);
     }
 
     // ------------------------------------------------------------------ helpers

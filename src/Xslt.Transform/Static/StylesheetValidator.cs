@@ -149,7 +149,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (version != null && !ownVersion) Scope.ParseVersion(version.Value);
         if (el.Attribute(Scope.StdAttr(el, "default-collation")) is { } collation)
         {
-            if (Sorting.Collations.TryResolveList(collation.Value, el.BaseUri) == null)
+            if (Xslt.XPath.Evaluation.Collations.TryResolveList(collation.Value, el.BaseUri) == null)
                 throw Err("XTSE0125", $"None of the collation URIs '{collation.Value}' is recognized");
         }
     }
@@ -466,7 +466,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "key":
             {
                 CheckReservedName(el, "name");
-                if (el.Attribute("collation") is { } keyCollation && Sorting.Collations.TryResolve(keyCollation.Value.Trim(), el.BaseUri) == null)
+                if (el.Attribute("collation") is { } keyCollation && Xslt.XPath.Evaluation.Collations.TryResolve(keyCollation.Value.Trim(), el.BaseUri) == null)
                     throw Err("XTSE1210", $"The collation '{keyCollation.Value}' is not recognized");
                 bool use = el.Attribute("use") != null;
                 if (use == hasContent) throw Err("XTSE1205", "xsl:key requires exactly one of the use attribute and content");

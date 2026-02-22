@@ -6,7 +6,7 @@ namespace Xslt.Transform.Output;
 /// <summary>
 /// Collects the result of a sequence constructor as a sequence of items. Items pushed with <see cref="Item"/> are kept as they are
 /// (node identity is preserved, which is what xsl:sequence needs); nodes constructed by element/text/comment/PI/attribute events
-/// become new nodes. A constructed top-level node lives in a private tree (its parent is a document node; the XDM requires none).
+/// become new nodes. A constructed top-level node is the root of its own standalone tree (no parent, as the XDM requires).
 /// </summary>
 internal sealed class SequenceSink : IResultSink
 {
@@ -21,14 +21,14 @@ internal sealed class SequenceSink : IResultSink
 
     private void Standalone(Action<TreeSink> build)
     {
-        var tree = new TreeSink();
+        var tree = new TreeSink(null, standaloneRoot: true);
         build(tree);
-        _items.Add(tree.Complete().GetNode(1));
+        _items.Add(tree.Complete().Root);
     }
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) _tree = new TreeSink();
+        if (_depth == 0) _tree = new TreeSink(null, standaloneRoot: true);
         _tree!.StartElement(name);
         _depth++;
     }
@@ -36,12 +36,10 @@ internal sealed class SequenceSink : IResultSink
     public void Attribute(QName name, string value)
     {
         if (_depth > 0) { _tree!.Attribute(name, value); return; }
-        // A free-standing attribute node: hang it on a scratch element and return the attribute node.
-        var t = new TreeSink();
-        t.StartElement(new QName("", "scratch"));
-        t.Attribute(name, value);
-        t.EndElement();
-        _items.Add(t.Complete().GetNode(2));
+        // A free-standing attribute node: a tree whose root is the attribute itself (no parent).
+        var t = new TreeSink(null, standaloneRoot: true);
+        t.FreeAttribute(name, value);
+        _items.Add(t.Complete().Root);
     }
 
     public void Namespace(string prefix, string uri)
@@ -55,7 +53,7 @@ internal sealed class SequenceSink : IResultSink
         _tree!.EndElement();
         if (--_depth == 0)
         {
-            _items.Add(_tree.Complete().GetNode(1));
+            _items.Add(_tree.Complete().Root);
             _tree = null;
         }
     }

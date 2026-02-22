@@ -75,6 +75,33 @@ internal static partial class AtomicTypes
         }
     }
 
+    private const string XsNs = "http://www.w3.org/2001/XMLSchema";
+
+    /// <summary>
+    /// The type annotation of <c>element(N, T)</c> / <c>attribute(N, T)</c>. Without schema support every element is xs:untyped and
+    /// every attribute xs:untypedAtomic, so only those types (and their supertypes) can match.
+    /// </summary>
+    private static bool TypeAllows(in NodeTest t, bool attribute)
+    {
+        if (t.TypeName is not { } tn) return true;
+        if (tn.Namespace != XsNs) return false;
+        return attribute ? tn.Local is "untypedAtomic" or "anyAtomicType" or "anySimpleType" : tn.Local is "untyped" or "anyType";
+    }
+
+    /// <summary><c>document-node(element(...))</c>: exactly one element child, no text children, and that element matches the inner test.</summary>
+    private static bool DocumentContentMatches(INode doc, in NodeTest inner)
+    {
+        INode? element = null;
+        foreach (var c in doc.Children)
+        {
+            if (c.Kind == NodeKind.Text) return false;
+            if (c.Kind != NodeKind.Element) continue;
+            if (element != null) return false;
+            element = c;
+        }
+        return element != null && MatchesKind(element, inner);
+    }
+
     public static bool MatchesKind(INode n, in NodeTest t)
     {
         switch (t.Kind)
@@ -83,9 +110,9 @@ internal static partial class AtomicTypes
             case NodeTestKind.Text: return n.Kind == NodeKind.Text;
             case NodeTestKind.Comment: return n.Kind == NodeKind.Comment;
             case NodeTestKind.PI: return n.Kind == NodeKind.ProcessingInstruction && (t.Name.Local == null || n.Name.Local == t.Name.Local);
-            case NodeTestKind.Document: return n.Kind == NodeKind.Document;
-            case NodeTestKind.Element: return n.Kind == NodeKind.Element && (t.Name.Local == null || n.Name == t.Name);
-            case NodeTestKind.Attribute: return n.Kind == NodeKind.Attribute && (t.Name.Local == null || n.Name == t.Name);
+            case NodeTestKind.Document: return n.Kind == NodeKind.Document && (t.ContentTest is not { } inner || DocumentContentMatches(n, inner));
+            case NodeTestKind.Element: return n.Kind == NodeKind.Element && (t.Name.Local == null || n.Name == t.Name) && TypeAllows(t, false);
+            case NodeTestKind.Attribute: return n.Kind == NodeKind.Attribute && (t.Name.Local == null || n.Name == t.Name) && TypeAllows(t, true);
             case NodeTestKind.Name: return n.Kind == NodeKind.Element && n.Name == t.Name;
             case NodeTestKind.Wildcard: return n.Kind == NodeKind.Element;
             case NodeTestKind.NsWildcard: return n.Kind == NodeKind.Element && n.Name.Local == t.Local;

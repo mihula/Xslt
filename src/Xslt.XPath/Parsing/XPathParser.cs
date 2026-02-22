@@ -444,7 +444,7 @@ internal sealed class ParserCore
         return list.ToArray();
     }
 
-    private PathStep AxisStep(Axis axis, NodeTest test) => new(new Step(axis, test, ParsePredicates()), null);
+    private PathStep AxisStep(Axis axis, NodeTest test, bool explicitAxis = false) => new(new Step(axis, test, ParsePredicates(), explicitAxis), null);
 
     private PathStep ParseStep()
     {
@@ -505,7 +505,7 @@ internal sealed class ParserCore
         Advance(); // axis name
         Advance(); // ::
         // Namespace-axis name tests are prefixes, not element names: no default element namespace applies (same as attributes).
-        return AxisStep(axis, ParseNodeTest(axis is Axis.Attribute or Axis.Namespace));
+        return AxisStep(axis, ParseNodeTest(axis is Axis.Attribute or Axis.Namespace), explicitAxis: true);
     }
 
     private PathStep ParsePrimaryWithPredicates()
@@ -580,10 +580,11 @@ internal sealed class ParserCore
                 else result = new NodeTest(NodeTestKind.PI);
                 break;
             case "document-node":
-                // document-node(element(...)) is accepted; the inner test is not represented in the AST.
+                // document-node(element(...)): the inner element test is kept in the AST (schema-element() is rejected by ParseKindTest).
                 if (_cur.Kind == TokenKind.Name && Peek().Kind == TokenKind.LParen && NameSpan() is "element" or "schema-element")
-                    ParseKindTest();
-                result = new NodeTest(NodeTestKind.Document);
+                    result = new NodeTest(NodeTestKind.Document, Content: [ParseKindTest()]);
+                else
+                    result = new NodeTest(NodeTestKind.Document);
                 break;
             case "element":
             case "attribute":
@@ -599,12 +600,14 @@ internal sealed class ParserCore
                 }
                 if (_cur.Kind == TokenKind.Comma && result.Kind == kind)
                 {
-                    // optional type annotation: parsed and ignored (no schema support in phase 1)
+                    // optional type annotation, kept in the AST (no schema support: only xs:untyped / xs:anyType style names can match)
                     Advance();
                     if (_cur.Kind != TokenKind.Name) throw Fail("expected type name", _cur.Start);
-                    Resolve(Text(_cur), _ns.DefaultElementNamespace, _cur.Start);
+                    var typeName = Resolve(Text(_cur), _ns.DefaultElementNamespace, _cur.Start);
                     Advance();
-                    if (!attr && _cur.Kind == TokenKind.Question) Advance();
+                    bool nillable = false;
+                    if (!attr && _cur.Kind == TokenKind.Question) { Advance(); nillable = true; }
+                    result = result with { TypeName = typeName, TypeNillable = nillable };
                 }
                 break;
             }

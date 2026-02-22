@@ -23,7 +23,6 @@ internal static class XsltFunctions
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
         Grouping.GroupFunctions.Register(l);   // WP-B3
         Keys.KeyFunction.Register(l);          // WP-B3
-        Sorting.CollationFunctions.Register(l);   // WP-B3: collation arguments beyond codepoint
         Serialization.OutputFunctions.Register(l);   // WP-B6: current-output-uri()
     }
 

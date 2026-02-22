@@ -9,6 +9,12 @@ public sealed class XdmTreeBuilderOptions
     public bool StripWhitespace { get; set; }
     /// <summary>Allow DTDs (entities are expanded). Default false (DtdProcessing.Prohibit).</summary>
     public bool AllowDtd { get; set; }
+    /// <summary>
+    /// Build a tree whose root is the single top-level node itself (element, text, comment, processing instruction or attribute) instead
+    /// of a document node: the root has no parent, <c>root()</c> returns it and a rooted path <c>/</c> on it raises XPDY0050.
+    /// Exactly one top-level node must be added before <see cref="XdmTreeBuilder.Complete"/>. Default false (document-rooted).
+    /// </summary>
+    public bool StandaloneRoot { get; set; }
 }
 
 /// <summary>
@@ -32,9 +38,14 @@ public sealed class XdmTreeBuilder
     private int _currentElement = -1;
     private HashSet<int>? _idAttrs, _idrefAttrs;
 
-    public XdmTreeBuilder(string? baseUri = null)
+    private readonly bool _standalone;
+
+    public XdmTreeBuilder(string? baseUri = null) : this(baseUri, null) { }
+
+    public XdmTreeBuilder(string? baseUri, XdmTreeBuilderOptions? options)
     {
         _baseUri = baseUri;
+        _standalone = options?.StandaloneRoot ?? false;
         int d = NewNode(NodeKind.Document, -1, -1);
         _vStart[d] = 0;
         _open.Push(d);
@@ -170,7 +181,8 @@ public sealed class XdmTreeBuilder
     /// <summary>Adds an attribute to the element just started (must precede any content).</summary>
     public void Attribute(QName name, string value)
     {
-        if (!_attrsAllowed) throw new InvalidOperationException("Attributes must directly follow StartElement");
+        bool freeAttr = _standalone && _open.Count == 1 && _count == 1;
+        if (!_attrsAllowed && !freeAttr) throw new InvalidOperationException("Attributes must directly follow StartElement");
         int el = _open.Peek();
         int i = NewNode(NodeKind.Attribute, Intern(name), el);
         SetMisc(i, value);
@@ -238,6 +250,7 @@ public sealed class XdmTreeBuilder
     public XdmDocument Complete()
     {
         if (_open.Count != 1) throw new InvalidOperationException("Unclosed element");
+        if (_standalone) return CompleteStandalone();
         _end[0] = _count;
         _vLen[0] = _textLen;
         int n = _count;
@@ -249,6 +262,34 @@ public sealed class XdmTreeBuilder
         doc.IdAttributes = _idAttrs;
         doc.IdRefAttributes = _idrefAttrs;
         return doc;
+    }
+
+    /// <summary>Drops the private document node: the single top-level node becomes node 0 and loses its parent.</summary>
+    private XdmDocument CompleteStandalone()
+    {
+        if (_count < 2 || TopLevelCount() != 1) throw new InvalidOperationException("A standalone tree needs exactly one top-level node");
+        int n = _count - 1;
+        var kind = _kind.AsSpan(1, n).ToArray();
+        var name = _name.AsSpan(1, n).ToArray();
+        var parent = new int[n]; var end = new int[n];
+        for (int i = 0; i < n; i++) { parent[i] = _parent[i + 1] - 1; end[i] = _end[i + 1] - 1; }
+        var vStart = _vStart.AsSpan(1, n).ToArray();
+        var vLen = _vLen.AsSpan(1, n).ToArray();
+        var attrCount = _attrCount.AsSpan(1, n).ToArray();
+        var nsDecls = new Dictionary<int, (int, int)>();
+        foreach (var (k, v) in _nsDecls) if (k > 0) nsDecls[k - 1] = v;
+        var doc = new XdmDocument(kind, name, parent, end, vStart, vLen, attrCount,
+            _text.AsSpan(0, _textLen).ToArray(), _misc.AsSpan(0, _miscLen).ToArray(), _names.ToArray(), nsDecls, _nsList, _baseUri);
+        if (_idAttrs != null) doc.IdAttributes = [.. _idAttrs.Select(i => i - 1)];
+        if (_idrefAttrs != null) doc.IdRefAttributes = [.. _idrefAttrs.Select(i => i - 1)];
+        return doc;
+    }
+
+    private int TopLevelCount()
+    {
+        int c = 0;
+        for (int j = 1; j < _count; j = _end[j]) c++;
+        return c;
     }
 
     // ------------------------------------------------------------------ internals

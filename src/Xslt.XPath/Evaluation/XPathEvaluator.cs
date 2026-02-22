@@ -226,9 +226,9 @@ public static class XPathEvaluator
             case BinaryOp.And:
                 return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
-                if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
+                if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation));
                 if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
-                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c)));
+                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation));
             case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
                 {
                     var ls = Eval(b.Left, c);
@@ -236,7 +236,7 @@ public static class XPathEvaluator
                     var l = AtomizeOpt(ls);
                     var r = AtomizeOpt(rs);
                     if (l == null || r == null) return Seq.Empty;
-                    return XsBoolean.Of(Atomics.ValueCompare(op, l, r));
+                    return XsBoolean.Of(Atomics.ValueCompare(op, l, r, c.Static.NonCodepointDefaultCollation));
                 }
             case BinaryOp.Is or BinaryOp.NodeBefore or BinaryOp.NodeAfter:
                 {

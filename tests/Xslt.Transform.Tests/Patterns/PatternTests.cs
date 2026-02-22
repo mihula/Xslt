@@ -11,6 +11,37 @@ public class PatternTests
     private static string Code(string match) =>
         T.Code(T.Sheet("<xsl:template match=\"" + match + "\">x</xsl:template>")) ?? "none";
 
+    // ---------------------------------------------------------------- kind tests kept in the AST
+
+    private const string XsDecl = " xmlns:xs='http://www.w3.org/2001/XMLSchema'";
+
+    [Fact]
+    public void ExplicitChildDocumentNodeDiffersFromDocumentNode() =>
+        Assert.Equal("D", T.Out(T.Sheet("<xsl:template match='document-node()'>D</xsl:template><xsl:template match='child::document-node()' priority='5'>WRONG</xsl:template>"), "<r/>"));
+
+    [Fact]
+    public void DocumentNodeWithElementTest_MatchesOnlyThatElement() =>
+        Assert.Equal("R-", T.Out(T.Sheet(
+            "<xsl:template match='/'><xsl:apply-templates select='.' mode='a'/>-<xsl:apply-templates select='.' mode='b'/></xsl:template>" +
+            "<xsl:template match='document-node(element(r))' mode='a'>R</xsl:template><xsl:template match='document-node(element(other))' mode='b'>O</xsl:template>"), "<r/>"));
+
+    [Fact]
+    public void Priority_TypedElementTestIsQuarter() =>
+        Assert.Equal("typed", Apply("<xsl:template match='foo'>name</xsl:template><xsl:template match='element(foo, xs:untyped)'" + XsDecl + ">typed</xsl:template>", "<r><foo/></r>"));
+
+    [Fact]
+    public void Priority_TypedWildcardElementTestIsZero() =>
+        Assert.Equal("typed", Apply("<xsl:template match='*'>wild</xsl:template><xsl:template match='element(*, xs:untyped)'" + XsDecl + ">typed</xsl:template>", "<r><foo/></r>"));
+
+    [Fact]
+    public void Priority_DocumentNodeOfTypedElementTakesInnerPriority() =>
+        Assert.Equal("typed", T.Out(T.Sheet(
+            "<xsl:template match='document-node()'>plain</xsl:template><xsl:template match='document-node(element(r, xs:untyped))'" + XsDecl + ">typed</xsl:template>"), "<r/>"));
+
+    [Fact]
+    public void TypedElementTestWithNonUntypedTypeNeverMatches() =>
+        Assert.Equal("wild", Apply("<xsl:template match='*'>wild</xsl:template><xsl:template match='element(foo, xs:integer)' priority='5'" + XsDecl + ">typed</xsl:template>", "<r><foo/></r>"));
+
     // ---------------------------------------------------------------- default priorities
 
     [Fact]

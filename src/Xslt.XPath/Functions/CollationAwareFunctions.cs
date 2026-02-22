@@ -1,75 +1,79 @@
 using Xslt.XPath.Evaluation;
-using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.Transform.Sorting;
+namespace Xslt.XPath.Functions;
 
 /// <summary>
-/// Collation-aware versions of the F&amp;O functions that take an optional collation argument. The XPath library only knows the
-/// codepoint collation (it raises FOCH0002 for anything else), so for a stylesheet the library entries are wrapped: with a
-/// codepoint collation (or none) the original implementation runs, with any other collation known to
-/// <see cref="Collations"/> the work is done here. Operators and functions called without a collation argument still use the
-/// codepoint collation: the XPath static context has no default-collation setting (see the WP-B3 report).
+/// Collation-aware implementations of the F&amp;O functions that take an optional collation argument (compare, contains, starts-with,
+/// ends-with, substring-before, substring-after, index-of, distinct-values, deep-equal, min, max). <see cref="Register"/> wraps the
+/// library entries: the collation is the explicit argument (resolved in the static context's <see cref="CollationRegistry"/>,
+/// FOCH0002 when unknown) or, for the forms without one, the static default collation. With the codepoint collation the original
+/// implementation runs unchanged; any other collation is handled here.
 /// </summary>
-internal static class CollationFunctions
+internal static class CollationAwareFunctions
 {
-    /// <summary>Wraps the collation-argument forms of the library entries (explicit collation URI).</summary>
-    public static void Register(FunctionLibrary l) => Specs((name, arity, impl) => Wrap(l, name, arity, impl));
+    private delegate ISequence Impl(DynamicContext c, ISequence[] args, XPathCollation collation, XPathFunction raw);
 
-    /// <summary>Makes the forms without a collation argument use <paramref name="defaultCollation"/> (the stylesheet default-collation in force).</summary>
-    public static void ApplyDefault(FunctionLibrary l, XsltCollation defaultCollation) =>
-        Specs((name, arity, impl) => l.RegisterFn(name, arity - 1, arity - 1, (c, args) => impl(c, args, defaultCollation)));
-
-    private static void Specs(Action<string, int, Impl> Wrap)
+    public static void Register(FunctionLibrary l)
     {
-        Wrap("compare", 3, Compare);
-        Wrap("contains", 3, (c, a, k) => XsBoolean.Of(k.IndexOf(Str(a[0]), Str(a[1]), out _) >= 0));
-        Wrap("starts-with", 3, (c, a, k) => XsBoolean.Of(k.StartsWith(Str(a[0]), Str(a[1]))));
-        Wrap("ends-with", 3, (c, a, k) => XsBoolean.Of(k.EndsWith(Str(a[0]), Str(a[1]))));
-        Wrap("substring-before", 3, (c, a, k) =>
+        void Wrap(string name, int explicitArity, Impl impl)
+        {
+            var q = new QName(FunctionLibrary.FnNamespace, name);
+            if (!l.TryGet(q, explicitArity, out var rawExplicit) || !l.TryGet(q, explicitArity - 1, out var rawDefault)) return;
+            l.Register(q, explicitArity, (c, a) =>
+            {
+                var k = Explicit(c, a[explicitArity - 1], name);
+                return k == null ? rawExplicit(c, a) : impl(c, a, k, rawExplicit);
+            });
+            l.Register(q, explicitArity - 1, (c, a) =>
+            {
+                var k = c.Static.NonCodepointDefaultCollation;
+                return k == null ? rawDefault(c, a) : impl(c, a, k, rawDefault);
+            });
+        }
+
+        Wrap("compare", 3, (c, a, k, raw0) => Compare(c, a, k));
+        Wrap("contains", 3, (c, a, k, raw0) => XsBoolean.Of(k.IndexOf(Str(a[0]), Str(a[1]), out _) >= 0));
+        Wrap("starts-with", 3, (c, a, k, raw0) => XsBoolean.Of(k.StartsWith(Str(a[0]), Str(a[1]))));
+        Wrap("ends-with", 3, (c, a, k, raw0) => XsBoolean.Of(k.EndsWith(Str(a[0]), Str(a[1]))));
+        Wrap("substring-before", 3, (c, a, k, raw0) =>
         {
             string s = Str(a[0]), t = Str(a[1]);
             if (t.Length == 0) return XsString.Of("");
             int i = k.IndexOf(s, t, out _);
             return XsString.Of(i < 0 ? "" : s[..i]);
         });
-        Wrap("substring-after", 3, (c, a, k) =>
+        Wrap("substring-after", 3, (c, a, k, raw0) =>
         {
             string s = Str(a[0]), t = Str(a[1]);
             if (t.Length == 0) return XsString.Of(s);
             int i = k.IndexOf(s, t, out int len);
             return XsString.Of(i < 0 ? "" : s[(i + len)..]);
         });
-        Wrap("index-of", 3, IndexOf);
-        Wrap("distinct-values", 2, DistinctValues);
-        Wrap("deep-equal", 3, (c, a, k) => XsBoolean.Of(DeepEqual(a[0], a[1], k)));
-        Wrap("min", 2, (c, a, k) => MinMax(c, a[0], k, max: false));
-        Wrap("max", 2, (c, a, k) => MinMax(c, a[0], k, max: true));
+        Wrap("index-of", 3, (c, a, k, raw0) => IndexOf(c, a, k));
+        Wrap("distinct-values", 2, (c, a, k, raw0) => DistinctValues(c, a, k));
+        Wrap("deep-equal", 3, (c, a, k, raw0) => XsBoolean.Of(DeepEqual(a[0], a[1], k)));
+        Wrap("min", 2, (c, a, k, raw) => MinMax(c, a[0], k, raw, max: false));
+        Wrap("max", 2, (c, a, k, raw) => MinMax(c, a[0], k, raw, max: true));
     }
 
-    private delegate ISequence Impl(DynamicContext c, ISequence[] args, XsltCollation collation);
-
-    private static void Wrap(FunctionLibrary l, string name, int arity, Impl impl)
+    /// <summary>The collation named by an explicit argument: null for the codepoint collation, FOCH0002 for an unknown one.</summary>
+    private static XPathCollation? Explicit(DynamicContext c, ISequence arg, string local)
     {
-        if (!l.TryGet(new QName(FunctionLibrary.FnNamespace, name), arity, out var original)) return;
-        l.RegisterFn(name, arity, arity, (c, args) =>
-        {
-            if (args[arity - 1].Count == 1)
-            {
-                string uri = Atomics.AtomizeItem(args[arity - 1][0]).StringValue;
-                var k = Collations.TryResolve(uri, c.Static.BaseUri);
-                if (k != null && k is not CodepointCollation) return impl(c, args, k);
-            }
-            return original(c, args);   // codepoint, or the original reports FOCH0002 / the type error
-        });
+        if (arg.Count != 1) throw Conv.TypeError("fn:" + local, "the collation argument must be a single xs:string");
+        var v = Atomics.AtomizeItem(arg[0]);
+        if (v is not (XsString or XsUntypedAtomic or XsAnyUri)) return null;   // the raw implementation reports the type error, if any
+        var k = c.Static.Collations.TryResolve(v.StringValue, c.Static.BaseUri)
+            ?? throw new XPathException("FOCH0002", $"fn:{local}: unsupported collation \"{v.StringValue}\"");
+        return k is CodepointCollation ? null : k;
     }
 
     private static string Str(ISequence s) => s.Count == 0 ? "" : Atomics.AtomizeItem(s[0]).StringValue;
 
-    private static ISequence Compare(DynamicContext c, ISequence[] a, XsltCollation k) =>
+    private static ISequence Compare(DynamicContext c, ISequence[] a, XPathCollation k) =>
         a[0].Count == 0 || a[1].Count == 0 ? Seq.Empty : XsInteger.Of(k.Compare(Str(a[0]), Str(a[1])));
 
-    private static ISequence IndexOf(DynamicContext c, ISequence[] a, XsltCollation k)
+    private static ISequence IndexOf(DynamicContext c, ISequence[] a, XPathCollation k)
     {
         var map = new AtomicMap<object>(k, nanEqualsNan: false);
         if (a[1].Count != 1) throw new XPathException("XPTY0004", "fn:index-of: the search value must be a single atomic value");
@@ -82,7 +86,7 @@ internal static class CollationFunctions
     }
 
 
-    private static ISequence DistinctValues(DynamicContext c, ISequence[] a, XsltCollation k)
+    private static ISequence DistinctValues(DynamicContext c, ISequence[] a, XPathCollation k)
     {
         var map = new AtomicMap<object>(k, nanEqualsNan: true);
         var b = new Seq.Builder();
@@ -94,7 +98,7 @@ internal static class CollationFunctions
         return b.ToSequence();
     }
 
-    private static ISequence MinMax(DynamicContext c, ISequence seq, XsltCollation k, bool max)
+    private static ISequence MinMax(DynamicContext c, ISequence seq, XPathCollation k, XPathFunction raw, bool max)
     {
         var atoms = Atomics.Atomize(seq);
         if (atoms.Length == 0) return Seq.Empty;
@@ -103,7 +107,7 @@ internal static class CollationFunctions
         if (!allStrings)
         {
             // The collation is irrelevant for other types: run the codepoint implementation with the original arguments.
-            return OriginalMinMax(c, seq, max);
+            return raw(c, [seq]);
         }
         var best = atoms[0];
         for (int i = 1; i < atoms.Length; i++)
@@ -114,15 +118,9 @@ internal static class CollationFunctions
         return best;
     }
 
-    private static ISequence OriginalMinMax(DynamicContext c, ISequence seq, bool max)
-    {
-        c.Functions.TryGet(new QName(FunctionLibrary.FnNamespace, max ? "max" : "min"), 1, out var f);
-        return f(c, [seq]);
-    }
-
     // ---- deep-equal under a collation
 
-    private static bool DeepEqual(ISequence a, ISequence b, XsltCollation k)
+    private static bool DeepEqual(ISequence a, ISequence b, XPathCollation k)
     {
         if (a.Count != b.Count) return false;
         var map = new AtomicMap<object>(k, nanEqualsNan: true);
@@ -131,14 +129,14 @@ internal static class CollationFunctions
         return true;
     }
 
-    private static bool ItemEqual(IItem x, IItem y, XsltCollation k, AtomicMap<object> map)
+    private static bool ItemEqual(IItem x, IItem y, XPathCollation k, AtomicMap<object> map)
     {
         if (x is IAtomicValue ax) return y is IAtomicValue ay && map.SameKey(ax, ay);
         if (y is IAtomicValue) return false;
         return NodeEqual((INode)x, (INode)y, k, map);
     }
 
-    private static bool NodeEqual(INode x, INode y, XsltCollation k, AtomicMap<object> map)
+    private static bool NodeEqual(INode x, INode y, XPathCollation k, AtomicMap<object> map)
     {
         if (x.Kind != y.Kind) return false;
         switch (x.Kind)
@@ -169,7 +167,7 @@ internal static class CollationFunctions
         }
     }
 
-    private static bool ChildrenEqual(INode x, INode y, XsltCollation k, AtomicMap<object> map)
+    private static bool ChildrenEqual(INode x, INode y, XPathCollation k, AtomicMap<object> map)
     {
         var xc = x.Children.Where(n => n.Kind is NodeKind.Element or NodeKind.Text).ToList();
         var yc = y.Children.Where(n => n.Kind is NodeKind.Element or NodeKind.Text).ToList();

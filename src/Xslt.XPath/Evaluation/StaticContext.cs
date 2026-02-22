@@ -12,21 +12,27 @@ namespace Xslt.XPath.Evaluation;
 /// </summary>
 public sealed class StaticContext
 {
-    private static readonly Lazy<StaticContext> DefaultInstance = new(() => new StaticContext(new StaticNamespaces(), FunctionLibrary.Default, null, null, false));
+    private static readonly Lazy<StaticContext> DefaultInstance = new(() => new StaticContext(new StaticNamespaces(), FunctionLibrary.Default));
 
-    /// <summary>Default context: standard prefixes, core functions, no base URI, no static variable check.</summary>
+    /// <summary>Default context: standard prefixes, core functions, no base URI, no static variable check, codepoint default collation.</summary>
     public static StaticContext Default => DefaultInstance.Value;
 
     /// <summary>Prefix bindings plus the default element and function namespaces used by the parser.</summary>
-    public StaticNamespaces Namespaces { get; }
+    public StaticNamespaces Namespaces { get; private set; }
     /// <summary>The function library expressions are checked and evaluated against.</summary>
-    public FunctionLibrary Functions { get; }
+    public FunctionLibrary Functions { get; private set; }
     /// <summary>Static base URI, or null when none was set.</summary>
-    public string? BaseUri { get; }
+    public string? BaseUri { get; private set; }
     /// <summary>Statically known variable names, or null when unbound variables are not checked at compile time.</summary>
-    public IReadOnlySet<QName>? VariableNames { get; }
-    /// <summary>Always the Unicode codepoint collation; no other collation is supported yet.</summary>
-    public string DefaultCollation => DynamicContext.CodepointCollation;
+    public IReadOnlySet<QName>? VariableNames { get; private set; }
+    /// <summary>The collations known to this context (collation URIs of function arguments are resolved here).</summary>
+    public CollationRegistry Collations { get; private set; } = CollationRegistry.Default;
+    /// <summary>The default collation used by string comparison operators and by the collation-taking functions when no collation argument is given.</summary>
+    public XPathCollation DefaultCollationInstance { get; private set; } = CodepointCollation.Instance;
+    /// <summary>URI of the default collation (the codepoint collation unless one was set with <c>WithDefaultCollation</c> / the builder).</summary>
+    public string DefaultCollation => DefaultCollationInstance.Uri;
+    /// <summary>The default collation, or null when it is the codepoint collation (the fast path of the operators and functions).</summary>
+    internal XPathCollation? NonCodepointDefaultCollation => DefaultCollationInstance is CodepointCollation ? null : DefaultCollationInstance;
     /// <summary>Namespace applied to unprefixed element name tests and type names ("" = none).</summary>
     public string DefaultElementNamespace => Namespaces.DefaultElementNamespace;
     /// <summary>Namespace applied to unprefixed function names (the fn: namespace by default).</summary>
@@ -36,58 +42,88 @@ public sealed class StaticContext
     /// It is part of the compiled expression: first-item reduction and string/number conversion of function arguments,
     /// XPath 1.0 general comparison rules and fn:number conversion of arithmetic and unary operands.
     /// </summary>
-    public bool XPath10Compatibility { get; }
+    public bool XPath10Compatibility { get; private set; }
 
-    private StaticContext(StaticNamespaces ns, FunctionLibrary fns, string? baseUri, IReadOnlySet<QName>? vars, bool xp10)
+    private StaticContext(StaticNamespaces ns, FunctionLibrary fns) { Namespaces = ns; Functions = fns; }
+
+    private StaticContext With(Action<StaticContext> change)
     {
-        Namespaces = ns; Functions = fns; BaseUri = baseUri; VariableNames = vars; XPath10Compatibility = xp10;
+        var c = (StaticContext)MemberwiseClone();
+        change(c);
+        return c;
     }
 
-    public StaticContext WithNamespace(string prefix, string uri) =>
-        new(Namespaces.Clone().Add(prefix, uri), Functions, BaseUri, VariableNames, XPath10Compatibility);
+    public StaticContext WithNamespace(string prefix, string uri) => With(c => c.Namespaces = Namespaces.Clone().Add(prefix, uri));
 
     public StaticContext WithDefaultElementNamespace(string uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        var ns = Namespaces.Clone(); ns.DefaultElementNamespace = uri;
-        return new(ns, Functions, BaseUri, VariableNames, XPath10Compatibility);
+        return With(c => { c.Namespaces = Namespaces.Clone(); c.Namespaces.DefaultElementNamespace = uri; });
     }
 
     public StaticContext WithDefaultFunctionNamespace(string uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
-        var ns = Namespaces.Clone(); ns.DefaultFunctionNamespace = uri;
-        return new(ns, Functions, BaseUri, VariableNames, XPath10Compatibility);
+        return With(c => { c.Namespaces = Namespaces.Clone(); c.Namespaces.DefaultFunctionNamespace = uri; });
     }
 
+    /// <summary>Returns a copy without the predeclared binding of <paramref name="prefix"/> (see <see cref="StaticNamespaces.RemovePredeclared"/>).</summary>
+    public StaticContext WithoutPredeclaredPrefix(string prefix) => With(c => c.Namespaces = Namespaces.Clone().RemovePredeclared(prefix));
+
     /// <summary>Replaces the namespace bindings with a private copy of <paramref name="ns"/>.</summary>
-    public StaticContext WithNamespaces(StaticNamespaces ns) =>
-        new(ns.Clone(), Functions, BaseUri, VariableNames, XPath10Compatibility);
+    public StaticContext WithNamespaces(StaticNamespaces ns) => With(c => c.Namespaces = ns.Clone());
 
     /// <summary>Uses <paramref name="library"/> as is (it must not be modified afterwards).</summary>
-    public StaticContext WithFunctions(FunctionLibrary library) =>
-        new(Namespaces, library ?? throw new ArgumentNullException(nameof(library)), BaseUri, VariableNames, XPath10Compatibility);
+    public StaticContext WithFunctions(FunctionLibrary library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        return With(c => c.Functions = library);
+    }
 
     /// <summary>Adds one function to a private copy of the current library.</summary>
     public StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
-        new(Namespaces, Functions.Clone().Register(name, minArgs, maxArgs, fn), BaseUri, VariableNames, XPath10Compatibility);
+        With(c => c.Functions = Functions.Clone().Register(name, minArgs, maxArgs, fn));
 
     /// <summary>Returns a copy with XPath 1.0 compatibility mode switched on (default) or off.</summary>
-    public StaticContext WithXPath10Compatibility(bool enabled = true) =>
-        new(Namespaces, Functions, BaseUri, VariableNames, enabled);
+    public StaticContext WithXPath10Compatibility(bool enabled = true) => With(c => c.XPath10Compatibility = enabled);
 
-    public StaticContext WithBaseUri(string? baseUri) => new(Namespaces, Functions, baseUri, VariableNames, XPath10Compatibility);
+    public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
     /// <summary>Declares the statically known variables (enables XPST0008 detection at compile time). Replaces earlier declarations.</summary>
-    public StaticContext WithVariables(IEnumerable<QName> names) =>
-        new(Namespaces, Functions, BaseUri, new HashSet<QName>(names), XPath10Compatibility);
+    public StaticContext WithVariables(IEnumerable<QName> names) => With(c => c.VariableNames = new HashSet<QName>(names));
 
     /// <summary>Declares variables in no namespace by local name.</summary>
     public StaticContext WithVariableNames(params string[] localNames) =>
         WithVariables(localNames.Select(n => new QName("", n)));
 
     /// <summary>Disables compile-time variable checking.</summary>
-    public StaticContext WithoutVariableCheck() => new(Namespaces, Functions, BaseUri, null, XPath10Compatibility);
+    public StaticContext WithoutVariableCheck() => With(c => c.VariableNames = null);
+
+    /// <summary>
+    /// Returns a copy whose default collation is the first supported URI of <paramref name="uriOrList"/> (a whitespace-separated list is
+    /// allowed, as for the XSLT <c>default-collation</c> attribute; relative URIs resolve against the static base URI).
+    /// Throws <see cref="ArgumentException"/> when none of them is known to <see cref="Collations"/>.
+    /// </summary>
+    public StaticContext WithDefaultCollation(string uriOrList)
+    {
+        ArgumentNullException.ThrowIfNull(uriOrList);
+        var k = Collations.TryResolveList(uriOrList, BaseUri) ?? throw new ArgumentException($"No supported collation in \"{uriOrList}\"", nameof(uriOrList));
+        return With(c => c.DefaultCollationInstance = k);
+    }
+
+    /// <summary>Returns a copy using <paramref name="collation"/> as the default collation.</summary>
+    public StaticContext WithDefaultCollation(XPathCollation collation)
+    {
+        ArgumentNullException.ThrowIfNull(collation);
+        return With(c => c.DefaultCollationInstance = collation);
+    }
+
+    /// <summary>Returns a copy using <paramref name="registry"/> to resolve collation URIs (the default collation is re-resolved only if set again).</summary>
+    public StaticContext WithCollations(CollationRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        return With(c => c.Collations = registry);
+    }
 
     /// <summary>Mutable builder producing an immutable <see cref="StaticContext"/>.</summary>
     public static Builder CreateBuilder() => new();
@@ -100,8 +136,17 @@ public sealed class StaticContext
         private string? _baseUri;
         private bool _xp10;
         private HashSet<QName>? _vars;
+        private CollationRegistry _collations = CollationRegistry.Default;
+        private string? _defaultCollationList;
+        private XPathCollation? _defaultCollation;
 
         public Builder AddNamespace(string prefix, string uri) { _ns.Add(prefix, uri); return this; }
+        /// <summary>
+        /// Drops the predeclared binding of a prefix (xs, xsi, fn, local) unless it has been rebound, so that only declared prefixes resolve.
+        /// The XSLT compiler calls <c>WithoutPredeclaredPrefix("fn")</c> before adding the stylesheet's in-scope namespaces
+        /// (unprefixed function names still use the default function namespace).
+        /// </summary>
+        public Builder WithoutPredeclaredPrefix(string prefix) { _ns.RemovePredeclared(prefix); return this; }
         public Builder DefaultElementNamespace(string uri) { _ns.DefaultElementNamespace = uri; return this; }
         public Builder DefaultFunctionNamespace(string uri) { _ns.DefaultFunctionNamespace = uri; return this; }
         public Builder BaseUri(string? uri) { _baseUri = uri; return this; }
@@ -116,8 +161,30 @@ public sealed class StaticContext
         }
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
         public Builder AddVariable(string localName) => AddVariable(new QName("", localName));
+        /// <summary>The registry collation URIs are resolved in (default: <see cref="CollationRegistry.Default"/>).</summary>
+        public Builder Collations(CollationRegistry registry) { _collations = registry ?? throw new ArgumentNullException(nameof(registry)); return this; }
+        /// <summary>
+        /// Sets the default collation by URI, or by a whitespace-separated list of candidate URIs of which the first supported one wins
+        /// (relative URIs resolve against the base URI). <see cref="Build"/> throws <see cref="InvalidOperationException"/> if none is known.
+        /// </summary>
+        public Builder DefaultCollation(string uriOrList) { _defaultCollationList = uriOrList; _defaultCollation = null; return this; }
+        /// <summary>Sets the default collation object directly.</summary>
+        public Builder DefaultCollation(XPathCollation collation) { _defaultCollation = collation; _defaultCollationList = null; return this; }
 
-        public StaticContext Build() =>
-            new(_ns.Clone(), _fnsOwned ? _fns.Clone() : _fns, _baseUri, _vars == null ? null : new HashSet<QName>(_vars), _xp10);
+        public StaticContext Build()
+        {
+            var sc = new StaticContext(_ns.Clone(), _fnsOwned ? _fns.Clone() : _fns)
+            {
+                BaseUri = _baseUri,
+                VariableNames = _vars == null ? null : new HashSet<QName>(_vars),
+                XPath10Compatibility = _xp10,
+                Collations = _collations,
+            };
+            if (_defaultCollation != null) sc.DefaultCollationInstance = _defaultCollation;
+            else if (_defaultCollationList != null)
+                sc.DefaultCollationInstance = _collations.TryResolveList(_defaultCollationList, _baseUri)
+                    ?? throw new InvalidOperationException($"No supported collation in \"{_defaultCollationList}\"");
+            return sc;
+        }
     }
 }

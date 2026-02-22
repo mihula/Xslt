@@ -9,13 +9,13 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Keys;
 
 /// <summary>One <c>xsl:key</c> declaration: the nodes it matches, how their key values are computed, and its collation.</summary>
-internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression? use, SequenceConstructor? body, XsltCollation collation, int precedence)
+internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression? use, SequenceConstructor? body, XPathCollation collation, int precedence)
 {
     public QName Name { get; } = name;
     public Pattern[] Match { get; } = match;
     public XPathExpression? Use { get; } = use;
     public SequenceConstructor? Body { get; } = body;
-    public XsltCollation Collation { get; } = collation;
+    public XPathCollation Collation { get; } = collation;
     public int Precedence { get; } = precedence;
 
     /// <summary>XSLT 2.0 <c>xsl:key</c> declaration handler.</summary>
@@ -33,7 +33,7 @@ internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression
         if (CompileContext.YesNo(el, "composite", false))
             throw new XsltStaticException("XTSE0010", "xsl:key composite=\"yes\" is not implemented yet");
 
-        XsltCollation collation;
+        XPathCollation collation;
         string? collationAttr = CompileContext.Attr(el, "collation");
         if (collationAttr != null)
             collation = Collations.TryResolve(collationAttr, scope.Ns.BaseUri) ?? throw new XsltStaticException("XTSE1210", $"The collation '{collationAttr}' is not supported");
@@ -48,7 +48,7 @@ internal sealed class KeySet(QName name, KeyDefinition[] definitions)
 {
     public QName Name { get; } = name;
     public KeyDefinition[] Definitions { get; } = definitions;
-    public XsltCollation Collation { get; } = definitions[0].Collation;
+    public XPathCollation Collation { get; } = definitions[0].Collation;
 
     public static Dictionary<QName, KeySet> Build(IEnumerable<KeyDefinition> all)
     {
