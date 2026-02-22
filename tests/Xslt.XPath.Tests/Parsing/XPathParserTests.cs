@@ -708,6 +708,39 @@ public class XPathParserTests
     }
 
     [Fact]
+    public void Document_node_keeps_inner_element_test()
+    {
+        var t = AxisOf(Assert.Single(AsPath("document-node(element(a))").Steps)).Test;
+        Assert.Equal("a", Assert.IsType<NodeTest>(t.ContentTest).Name.Local);
+        Assert.Equal(NodeTestKind.Element, t.ContentTest!.Value.Kind);
+        Assert.Null(AxisOf(Assert.Single(AsPath("document-node()").Steps)).Test.ContentTest);
+        Assert.Null(AxisOf(Assert.Single(AsPath("document-node(element(*))").Steps)).Test.ContentTest!.Value.Name.Local);
+    }
+
+    [Fact]
+    public void Explicit_axis_is_recorded()
+    {
+        Assert.True(AxisOf(Assert.Single(AsPath("child::document-node()").Steps)).ExplicitAxis);
+        Assert.False(AxisOf(Assert.Single(AsPath("document-node()").Steps)).ExplicitAxis);
+        Assert.True(AxisOf(Assert.Single(AsPath("attribute::a").Steps)).ExplicitAxis);
+        Assert.False(AxisOf(Assert.Single(AsPath("@a").Steps)).ExplicitAxis);
+        Assert.False(AxisOf(Assert.Single(AsPath("a").Steps)).ExplicitAxis);
+    }
+
+    [Fact]
+    public void Element_test_keeps_type_annotation()
+    {
+        var ns = new StaticNamespaces();
+        var t = AxisOf(Assert.Single(AsPath("element(a, xs:untyped?)").Steps)).Test;
+        Assert.Equal("untyped", t.TypeName!.Value.Local);
+        Assert.True(t.TypeNillable);
+        var u = AxisOf(Assert.Single(AsPath("element(a, xs:untyped)").Steps)).Test;
+        Assert.False(u.TypeNillable);
+        Assert.Null(AxisOf(Assert.Single(AsPath("element(a)").Steps)).Test.TypeName);
+        Assert.Equal("untypedAtomic", AxisOf(Assert.Single(AsPath("attribute(a, xs:untypedAtomic)").Steps)).Test.TypeName!.Value.Local);
+    }
+
+    [Fact]
     public void Text_kind_test_on_descendant_axis()
     {
         var p = AsPath("//text()");

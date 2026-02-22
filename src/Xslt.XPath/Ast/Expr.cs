@@ -44,9 +44,18 @@ public enum NodeTestKind
 
 /// <summary>Name tests carry resolved expanded names (parser resolves prefixes via the static context).
 /// Name: exact QName. NsWildcard: Local set. PrefixWildcard: Namespace set.</summary>
-public readonly record struct NodeTest(NodeTestKind Kind, QName Name = default, string? Namespace = null, string? Local = null);
+/// <summary>Kind-test details (kept in the AST so pattern code needs no source text): <c>TypeName</c>/<c>TypeNillable</c> are the type
+/// annotation of <c>element(N, T)</c> / <c>attribute(N, T)</c> (<c>T?</c> sets TypeNillable); <c>Content</c> holds the inner
+/// <c>element(...)</c> test of <c>document-node(element(...))</c> as a zero- or one-element array (a struct cannot contain itself).</summary>
+public readonly record struct NodeTest(NodeTestKind Kind, QName Name = default, string? Namespace = null, string? Local = null,
+    QName? TypeName = null, bool TypeNillable = false, NodeTest[]? Content = null)
+{
+    /// <summary>The inner element test of <c>document-node(element(...))</c>, or null.</summary>
+    public NodeTest? ContentTest => Content is { Length: 1 } ? Content[0] : null;
+}
 
-public readonly record struct Step(Axis Axis, NodeTest Test, Expr[] Predicates);
+/// <summary><c>ExplicitAxis</c> is true when the axis was written out (<c>child::x</c>, <c>attribute::x</c>) rather than abbreviated (<c>x</c>, <c>@x</c>, <c>..</c>).</summary>
+public readonly record struct Step(Axis Axis, NodeTest Test, Expr[] Predicates, bool ExplicitAxis = false);
 
 /// <summary>Exactly one non-null: an axis step, or an arbitrary expression step (E1/E2 where E2 is not an axis step).
 /// "//" is expanded by the parser to a descendant-or-self::node() step.</summary>

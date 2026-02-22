@@ -3,6 +3,7 @@ using Xslt.Transform.Compilation;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
 using Path = Xslt.XPath.Ast.Path;
 using XRange = Xslt.XPath.Ast.Range;
 
@@ -132,15 +133,15 @@ internal sealed class Pattern
             if (s.Axis is not (Axis.Child or Axis.Attribute))
                 throw Invalid(text, $"the axis {s.Axis} is not allowed in a pattern (only child and attribute)");
             if (first) { headViaDescendant = viaDescendant; first = false; }
-            steps.Add(new PStep(s.Axis, s.Test, s.Predicates, viaDescendant));
+            steps.Add(new PStep(s.Axis, s.Test, s.Predicates, viaDescendant)
+            {
+                // An explicit child::document-node() step is legal but can never match; document-node() alone matches document nodes.
+                NeverMatchesDocument = s is { ExplicitAxis: true, Axis: Axis.Child, Test.Kind: NodeTestKind.Document },
+            });
             viaDescendant = false;
         }
         if (steps.Count == 0 && head == PatternHead.None) throw Invalid(text, "empty pattern");
         if (steps.Count == 0 && head == PatternHead.Root && viaDescendant) throw Invalid(text, "a pattern cannot end with '//'");
-
-        // The AST does not distinguish document-node() from child::document-node(); the source text does.
-        if (text.Contains("child::document-node(", StringComparison.Ordinal))
-            foreach (var s in steps) if (s.Test.Kind == NodeTestKind.Document) s.NeverMatchesDocument = true;
 
         return new Pattern(steps.ToArray(), head, headExpr, headViaDescendant, sc, ComputePriority(head, steps, text));
     }
@@ -201,10 +202,11 @@ internal sealed class Pattern
         var st = steps[0];
         if (st.Predicates.Length > 0) return 0.5;
         bool named(QName q) => !string.IsNullOrEmpty(q.Local);
-        // element(N, T) / attribute(N, T): the AST drops the type annotation, so look at the source text (priority 0.25; element(*, T): 0).
-        if (st.Test.Kind is NodeTestKind.Element or NodeTestKind.Attribute && TypedKindTest.IsMatch(text))
-            return named(st.Test.Name) ? 0.25 : 0;
-        return st.Test.Kind switch
+        // element(N, T) / attribute(N, T): priority 0.25 (element(*, T): 0); document-node(element(...)) has the priority of the inner test.
+        var test = st.Test.Kind == NodeTestKind.Document && st.Test.ContentTest is { } inner ? inner : st.Test;
+        if (test.Kind is NodeTestKind.Element or NodeTestKind.Attribute && test.TypeName != null)
+            return named(test.Name) ? 0.25 : 0;
+        return test.Kind switch
         {
             NodeTestKind.Name => 0,
             NodeTestKind.PrefixWildcard or NodeTestKind.NsWildcard => -0.25,
@@ -213,10 +215,6 @@ internal sealed class Pattern
             _ => -0.5,
         };
     }
-
-    private static readonly System.Text.RegularExpressions.Regex TypedKindTest = new(
-        @"^\s*(child::|attribute::|@)?(element|attribute)\(\s*[^,)\s]+\s*,\s*[^)\s]+\s*\??\s*\)\s*$",
-        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static int Bit(NodeKind k) => 1 << (int)k;
 
@@ -266,9 +264,8 @@ internal sealed class Pattern
             case NodeTestKind.Text: return n.Kind == NodeKind.Text;
             case NodeTestKind.Comment: return n.Kind == NodeKind.Comment;
             case NodeTestKind.PI: return n.Kind == NodeKind.ProcessingInstruction && (string.IsNullOrEmpty(t.Name.Local) || n.Name.Local == t.Name.Local);
-            case NodeTestKind.Document: return !s.NeverMatchesDocument && n.Kind == NodeKind.Document;
-            case NodeTestKind.Element: return n.Kind == NodeKind.Element && (string.IsNullOrEmpty(t.Name.Local) || n.Name == t.Name);
-            case NodeTestKind.Attribute: return n.Kind == NodeKind.Attribute && (string.IsNullOrEmpty(t.Name.Local) || n.Name == t.Name);
+            case NodeTestKind.Document: return !s.NeverMatchesDocument && NodeAxes.MatchesKindTest(n, t);
+            case NodeTestKind.Element or NodeTestKind.Attribute: return NodeAxes.MatchesKindTest(n, t);
             default: return false;
         }
     }
