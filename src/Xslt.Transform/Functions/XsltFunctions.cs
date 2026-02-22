@@ -14,14 +14,22 @@ internal static class XsltFunctions
     public static FunctionLibrary CreateLibrary()
     {
         var library = FunctionLibrary.Default.Clone();
-        Register(library);
+        Register(library, runtimeFunctions: true);
         return library;
     }
 
-    private static void Register(FunctionLibrary l)
+    /// <summary>The library of <c>use-when</c> expressions: without the functions that need a running transformation (document, generate-id, unparsed-text, ...).</summary>
+    public static FunctionLibrary CreateStaticLibrary()
+    {
+        var library = FunctionLibrary.Default.Clone();
+        Register(library, runtimeFunctions: false);
+        return library;
+    }
+
+    private static void Register(FunctionLibrary l, bool runtimeFunctions)
     {
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
-        Defined.XsltFunctionSet.Register(l);
+        if (runtimeFunctions) Defined.XsltFunctionSet.Register(l);
         Grouping.GroupFunctions.Register(l);   // WP-B3
         Keys.KeyFunction.Register(l);          // WP-B3
         Sorting.CollationFunctions.Register(l);   // WP-B3: collation arguments beyond codepoint
