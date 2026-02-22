@@ -2,14 +2,14 @@ using System.Globalization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.Transform.Sorting;
+namespace Xslt.XPath.Evaluation;
 
 /// <summary>
 /// A collation as XSLT needs it for xsl:sort, xsl:for-each-group and xsl:key. Besides ordering it can produce a hash key:
 /// two strings are equal under the collation exactly when their keys are ordinally equal, so grouping and key indexes can
 /// use dictionaries instead of pairwise comparison (no O(N^2) behaviour).
 /// </summary>
-internal abstract class XsltCollation
+public abstract class XPathCollation
 {
     public abstract string Uri { get; }
     public abstract int Compare(string a, string b);
@@ -30,7 +30,7 @@ internal abstract class XsltCollation
 }
 
 /// <summary>The Unicode codepoint collation (the default of the default).</summary>
-internal sealed class CodepointCollation : XsltCollation
+public sealed class CodepointCollation : XPathCollation
 {
     public static readonly CodepointCollation Instance = new();
     public override string Uri => DynamicContext.CodepointCollation;
@@ -40,7 +40,7 @@ internal sealed class CodepointCollation : XsltCollation
 }
 
 /// <summary>http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive: ASCII letters fold to lower case, then codepoint order.</summary>
-internal sealed class HtmlAsciiCaseInsensitiveCollation : XsltCollation
+public sealed class HtmlAsciiCaseInsensitiveCollation : XPathCollation
 {
     public const string UriValue = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive";
     public static readonly HtmlAsciiCaseInsensitiveCollation Instance = new();
@@ -59,7 +59,7 @@ internal sealed class HtmlAsciiCaseInsensitiveCollation : XsltCollation
 }
 
 /// <summary>A linguistic collation built on the .NET culture data: a culture, comparison options and an optional upper-first rule.</summary>
-internal sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst) : XsltCollation
+public sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst) : XPathCollation
 {
     public override string Uri => uri;
 
@@ -90,16 +90,40 @@ internal sealed class CultureCollation(string uri, CompareInfo info, CompareOpti
     private static int Norm(int c) => c < 0 ? -1 : c > 0 ? 1 : 0;
 }
 
-/// <summary>The collations known to the processor, looked up by URI.</summary>
-internal static class Collations
+/// <summary>
+/// The collations known to an XPath/XSLT processor, looked up by URI. <see cref="Default"/> holds the built-in collations (codepoint,
+/// html-ascii-case-insensitive, UCA URIs); an instance can be given more collations with <see cref="Register(XPathCollation)"/> or a
+/// resolver function, and be injected into a static context with <c>StaticContext.Builder.Collations(registry)</c>.
+/// </summary>
+public sealed class CollationRegistry
 {
-    public static XsltCollation Codepoint => CodepointCollation.Instance;
+    private readonly Dictionary<string, XPathCollation> _byUri = new(StringComparer.Ordinal);
+    private readonly List<Func<string, XPathCollation?>> _resolvers = [];
+
+    /// <summary>The shared registry with the built-in collations; registering on it affects the whole process.</summary>
+    public static CollationRegistry Default { get; } = new();
+
+    /// <summary>Makes <paramref name="collation"/> available under its <see cref="XPathCollation.Uri"/> (replaces an earlier registration).</summary>
+    public CollationRegistry Register(XPathCollation collation)
+    {
+        ArgumentNullException.ThrowIfNull(collation);
+        lock (_byUri) _byUri[collation.Uri] = collation;
+        return this;
+    }
+
+    /// <summary>Adds a resolver consulted (after exact registrations, before the built-ins) with the absolute collation URI; null = not mine.</summary>
+    public CollationRegistry Register(Func<string, XPathCollation?> resolver)
+    {
+        ArgumentNullException.ThrowIfNull(resolver);
+        lock (_byUri) _resolvers.Add(resolver);
+        return this;
+    }
 
     /// <summary>
     /// Resolves a collation URI (relative URIs against <paramref name="baseUri"/>). Returns null when the URI names no collation
     /// this processor supports.
     /// </summary>
-    public static XsltCollation? TryResolve(string uri, string? baseUri)
+    public XPathCollation? TryResolve(string uri, string? baseUri)
     {
         uri = uri.Trim();
         if (uri.Length == 0) return null;
@@ -110,6 +134,36 @@ internal static class Collations
                 || !System.Uri.TryCreate(b, uri, out var abs)) return null;
             full = abs.OriginalString;
         }
+        lock (_byUri)
+        {
+            if (_byUri.TryGetValue(full, out var reg)) return reg;
+            foreach (var r in _resolvers) if (r(full) is { } c) return c;
+        }
+        return Collations.BuiltIn(full);
+    }
+
+    /// <summary>Resolves a whitespace-separated list of candidate URIs (the form of <c>default-collation</c>): the first supported one wins.</summary>
+    public XPathCollation? TryResolveList(string list, string? baseUri)
+    {
+        foreach (var u in list.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            if (TryResolve(u, baseUri) is { } c) return c;
+        return null;
+    }
+}
+
+/// <summary>The built-in collations and helpers; the lookup methods use <see cref="CollationRegistry.Default"/>.</summary>
+public static class Collations
+{
+    public static XPathCollation Codepoint => CodepointCollation.Instance;
+
+    /// <inheritdoc cref="CollationRegistry.TryResolve"/>
+    public static XPathCollation? TryResolve(string uri, string? baseUri) => CollationRegistry.Default.TryResolve(uri, baseUri);
+
+    /// <inheritdoc cref="CollationRegistry.TryResolveList"/>
+    public static XPathCollation? TryResolveList(string list, string? baseUri) => CollationRegistry.Default.TryResolveList(list, baseUri);
+
+    internal static XPathCollation? BuiltIn(string full)
+    {
         if (full == DynamicContext.CodepointCollation) return CodepointCollation.Instance;
         if (full == HtmlAsciiCaseInsensitiveCollation.UriValue) return HtmlAsciiCaseInsensitiveCollation.Instance;
         const string uca = "http://www.w3.org/2013/collation/UCA";
@@ -117,19 +171,11 @@ internal static class Collations
         return null;
     }
 
-    /// <summary>Resolves a whitespace-separated list of candidate URIs (the form of <c>default-collation</c>): the first supported one wins.</summary>
-    public static XsltCollation? TryResolveList(string list, string? baseUri)
-    {
-        foreach (var u in list.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            if (TryResolve(u, baseUri) is { } c) return c;
-        return null;
-    }
-
     /// <summary>
     /// The collation implied by <c>lang</c> and <c>case-order</c> (implementation-defined when no collation is given): culture
     /// ordering of the language, lower case first unless <paramref name="caseOrder"/> is <c>upper-first</c>.
     /// </summary>
-    public static XsltCollation ForLang(string? lang, string? caseOrder)
+    public static XPathCollation ForLang(string? lang, string? caseOrder)
     {
         var culture = CultureOf(lang);
         bool upper = caseOrder == "upper-first";
@@ -143,7 +189,7 @@ internal static class Collations
         catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
     }
 
-    private static XsltCollation? TryUca(string uri, string query)
+    private static XPathCollation? TryUca(string uri, string query)
     {
         string? lang = null, strength = null, caseFirst = null, fallback = null;
         bool numeric = false;

@@ -2,7 +2,7 @@ using System.Numerics;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.Transform.Sorting;
+namespace Xslt.XPath.Evaluation;
 
 /// <summary>
 /// A map from atomic values to <typeparamref name="T"/> where two values are the same key when they are equal under the XPath
@@ -10,7 +10,7 @@ namespace Xslt.Transform.Sorting;
 /// (collation key for strings, the double value for numbers) followed by an <c>eq</c> check where the hash is not exact, so
 /// grouping and key indexes are O(1) per value. Values of incomparable types are simply different keys (never an error).
 /// </summary>
-internal sealed class AtomicMap<T>(XsltCollation collation, bool nanEqualsNan)
+public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
 {
     private readonly Dictionary<object, T> _exact = [];
     private readonly Dictionary<object, List<(IAtomicValue Value, T Item)>> _inexact = [];

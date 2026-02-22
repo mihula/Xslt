@@ -118,11 +118,17 @@ internal sealed class Scope
 
     private StaticContext BuildStatic()
     {
-        var b = StaticContext.CreateBuilder().Functions(_cc.FunctionsFor(Ns.DefaultCollation, Ns.BaseUri));
+        var b = StaticContext.CreateBuilder().Functions(_cc.Functions);
+        b.BaseUri(Ns.BaseUri.Length > 0 ? Ns.BaseUri : null);
+        if (Ns.DefaultCollation.Length > 0)
+        {
+            if (Collations.TryResolveList(Ns.DefaultCollation, Ns.BaseUri) == null)
+                throw new XsltStaticException("XTSE0125", $"None of the collations in default-collation=\"{Ns.DefaultCollation}\" is supported");
+            b.DefaultCollation(Ns.DefaultCollation);
+        }
         foreach (var (prefix, uri) in Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
-        b.BaseUri(Ns.BaseUri.Length > 0 ? Ns.BaseUri : null);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
         foreach (var g in _cc.GlobalVariableNames) b.AddVariable(g);

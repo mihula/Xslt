@@ -545,7 +545,11 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a value comparison operator", nameof(op)),
     };
 
-    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    /// <summary>
+    /// Value comparison (<c>eq ne lt le gt ge</c>). Strings (and anyURI/untypedAtomic compared as strings) are compared with
+    /// <paramref name="collation"/>, the codepoint collation when null.
+    /// </summary>
+    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
@@ -560,7 +564,10 @@ public static partial class Atomics
                 int c = NumCompare(a, b, out bool un);
                 return Apply(op, c, un);
             case Cat.Str:
-                return Apply(op, CodepointCompare(a.StringValue, b.StringValue), false);
+                return collation == null ? Apply(op, CodepointCompare(a.StringValue, b.StringValue), false)
+                    : op == BinaryOp.ValEq ? collation.Equal(a.StringValue, b.StringValue)
+                    : op == BinaryOp.ValNe ? !collation.Equal(a.StringValue, b.StringValue)
+                    : Apply(op, collation.Compare(a.StringValue, b.StringValue), false);
             case Cat.Bool:
                 return Apply(op, ((XsBoolean)a).Value.CompareTo(((XsBoolean)b).Value), false);
             case Cat.Date:
@@ -584,7 +591,7 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b)
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null)
     {
         var vop = ToValueOp(op);
         int na = a.Count, nb = b.Count;
@@ -596,25 +603,25 @@ public static partial class Atomics
             var x = AtomizeItem(a[i]);
             if (bAtoms == null)
             {
-                if (GeneralPair(vop, x, single)) return true;
+                if (GeneralPair(vop, x, single, collation)) return true;
             }
             else
             {
                 for (int j = 0; j < bAtoms.Length; j++)
-                    if (GeneralPair(vop, x, bAtoms[j])) return true;
+                    if (GeneralPair(vop, x, bAtoms[j], collation)) return true;
             }
         }
         return false;
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
-    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y)
+    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null)
     {
         bool ux = x is XsUntypedAtomic, uy = y is XsUntypedAtomic;
         if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y);
         else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x);
         // untyped vs untyped: both compared as strings (ValueCompare treats untyped as string).
-        return ValueCompare(valueOp, x, y);
+        return ValueCompare(valueOp, x, y, collation);
     }
 
     private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
@@ -629,7 +636,7 @@ public static partial class Atomics
     };
 
     /// <summary>Total order for order by / min / max. NaN sorts before every other number (and equals NaN). Strings by code point.</summary>
-    public static int Compare(IAtomicValue a, IAtomicValue b)
+    public static int Compare(IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null)
     {
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtCompare(a, b);
         var ca = Category(a);
@@ -644,7 +651,7 @@ public static partial class Atomics
                 bool na = IsNaN(a), nb = IsNaN(b);
                 return na && nb ? 0 : na ? -1 : 1;
             case Cat.Str:
-                return CodepointCompare(a.StringValue, b.StringValue);
+                return collation == null ? CodepointCompare(a.StringValue, b.StringValue) : collation.Compare(a.StringValue, b.StringValue);
             case Cat.Date:
                 return DateCompare((XsDate)a, (XsDate)b);
             default:

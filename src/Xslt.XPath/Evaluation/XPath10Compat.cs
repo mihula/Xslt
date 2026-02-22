@@ -128,7 +128,7 @@ internal static class XPath10Compat
     /// fn:number applied to both items for the relational operators, or when either item is numeric, and with the ordinary
     /// XPath 2.0 general comparison rules in all other cases (so xs:string against xs:boolean is still XPTY0004).
     /// </summary>
-    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b)
+    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, XPathCollation? collation = null)
     {
         var vop = ToValueOp(op);
         if (IsSingleBoolean(a) || IsSingleBoolean(b))
@@ -141,18 +141,18 @@ internal static class XPath10Compat
         {
             var x = Atomics.AtomizeItem(a[i]);
             for (int j = 0; j < nb; j++)
-                if (Pair(vop, x, bAtoms[j])) return true;
+                if (Pair(vop, x, bAtoms[j], collation)) return true;
         }
         return false;
     }
 
-    private static bool Pair(BinaryOp vop, IAtomicValue x, IAtomicValue y)
+    private static bool Pair(BinaryOp vop, IAtomicValue x, IAtomicValue y, XPathCollation? collation)
     {
         // Rule 3: the relational operators convert every item with fn:number, whatever its type.
         // Magnitude rule 1: a numeric operand makes both sides xs:double (fn:number).
         if (IsRelational(vop) || AtomicTypes.IsNumeric(x) || AtomicTypes.IsNumeric(y))
             return Atomics.ValueCompare(vop, Number(x), Number(y));
         // Everything else (strings, booleans inside longer sequences, QNames, dates, ...) follows the XPath 2.0 general comparison rules.
-        return Atomics.GeneralPair(vop, x, y);
+        return Atomics.GeneralPair(vop, x, y, collation);
     }
 }
