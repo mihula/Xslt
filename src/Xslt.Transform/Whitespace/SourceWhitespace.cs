@@ -44,7 +44,18 @@ internal sealed class SourceWhitespaceRules
         {
             string? ns, local;
             double priority;
-            if (tok == "*") { ns = null; local = null; priority = -0.5; }
+            if (tok.StartsWith("Q{", StringComparison.Ordinal))
+            {
+                // EQName: Q{uri}local or Q{uri}*
+                int close = tok.IndexOf('}');
+                if (close < 0) throw new XsltStaticException("XTSE0020", $"'{tok}' is not a valid name test");
+                ns = tok[2..close];
+                string rest = tok[(close + 1)..];
+                if (rest == "*") { local = null; priority = -0.25; }
+                else if (XsltNs.IsNCName(rest)) { local = rest; priority = 0; }
+                else throw new XsltStaticException("XTSE0020", $"'{tok}' is not a valid name test");
+            }
+            else if (tok == "*") { ns = null; local = null; priority = -0.5; }
             else if (tok.StartsWith("*:", StringComparison.Ordinal)) { ns = null; local = tok[2..]; priority = -0.25; }
             else if (tok.EndsWith(":*", StringComparison.Ordinal))
             {

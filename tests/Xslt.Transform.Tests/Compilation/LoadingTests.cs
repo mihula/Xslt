@@ -52,7 +52,7 @@ public class LoadingTests
     [Fact]
     public void UnimplementedInstructions_AreReportedAsSuch()
     {
-        var e = Assert.Throws<XsltStaticException>(() => T.Compile(T.Body("<xsl:number/>")));
+        var e = Assert.Throws<XsltStaticException>(() => T.Compile(T.Body("<xsl:analyze-string select=\"'a'\" regex=\"a\"><xsl:matching-substring/></xsl:analyze-string>")));
         Assert.Equal("XTSE0010", e.ErrorCode);
         Assert.Contains("not implemented", e.Message);
     }
@@ -283,10 +283,14 @@ public class LoadingTests
         Assert.Equal("ISO-8859-1", r.Serialization.Encoding);
         Assert.Equal("yes", r.Serialization.Standalone);
         Assert.True(r.Serialization.Indent);
-        Assert.Equal("<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"yes\"?><a/>", r.Serialize());
+        Assert.Equal("<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"yes\"?>\n<a/>", r.Serialize());
     }
 
     [Fact]
-    public void Output_LaterDeclarationsOverrideEarlierAttributes() =>
-        Assert.Equal("<a/>", T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"no\" method=\"xml\"/><xsl:output omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a/></xsl:template>")).Serialize());
+    public void Output_DeclarationsOfOneDefinitionAreMerged() =>
+        Assert.Equal("<a/>", T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"yes\"/><xsl:output method=\"xml\"/><xsl:template match=\"/\"><a/></xsl:template>")).Serialize());
+
+    [Fact]
+    public void Output_ConflictingValuesOfTheSamePrecedenceAreXTSE1560() =>
+        Assert.Equal("XTSE1560", T.Code(T.Sheet("<xsl:output omit-xml-declaration=\"no\" method=\"xml\"/><xsl:output omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a/></xsl:template>")));
 }

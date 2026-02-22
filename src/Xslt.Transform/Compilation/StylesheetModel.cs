@@ -18,6 +18,8 @@ internal sealed class StylesheetModel
     public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
     public SourceWhitespaceRules? Whitespace { get; }
     public SerializationParameters Output { get; }
+    /// <summary>The merged output definitions (unnamed, named, character maps) for xsl:result-document.</summary>
+    public OutputDefinitions Outputs { get; init; } = OutputDefinitions.Empty;
     /// <summary>The declared keys by name (WP-B3).</summary>
     public IReadOnlyDictionary<QName, Keys.KeySet> Keys { get; init; } = new Dictionary<QName, Keys.KeySet>();
     /// <summary>Two matching rules of equal precedence and priority are XTRE0540 (otherwise the later one wins).</summary>

@@ -1,4 +1,5 @@
 using Xslt.Transform.Instructions;
+using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
@@ -11,10 +12,10 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
-        var loader = new ModuleLoader(options);
-        loader.Load(baseUri, stylesheet);
-
         var cc = new CompileContext(options);
+        var loader = new ModuleLoader(cc);
+        loader.Load(baseUri, stylesheet);
+        cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
 
         // Pass 1: names of the global variables and parameters, so that every expression may refer to every global.
         foreach (var d in loader.Declarations)
@@ -26,9 +27,14 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             cc.GlobalVariableNames.Add(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el));
         }
 
+        // Namespace aliases must be known before any literal result element is compiled.
+        foreach (var d in loader.Declarations)
+            if (d.Element.Name == XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
+        cc.Aliases.Resolve();
+
         // Pass 2: compile every declaration (imported modules first, so later registrations win ties by order).
         foreach (var d in loader.Declarations)
-            InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
+            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
 
         return Build(cc);
     }
@@ -70,8 +76,12 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
         CheckAttributeSets(cc, sets);
 
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), cc.Output)
+        cc.DecimalFormats.Resolve();
+        var outputs = cc.Outputs.Build();
+        var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
         {
+            Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
         };

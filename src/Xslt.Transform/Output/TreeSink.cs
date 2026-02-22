@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.Transform.Output;
 
 /// <summary>Builds an XDM tree (a document node) with <see cref="XdmTreeBuilder"/>: temporary trees, variables, principal and secondary results.</summary>
-internal sealed class TreeSink : FixupSink
+internal class TreeSink : FixupSink
 {
     private readonly XdmTreeBuilder _builder;
 

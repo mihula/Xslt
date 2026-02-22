@@ -1,0 +1,128 @@
+using System.Text;
+using System.Xml.Linq;
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Output;
+using Xslt.Transform.Runtime;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.Transform.Serialization;
+
+/// <summary>Per-run bookkeeping of the final result trees: the URIs already used (XTDE1490) and a principal result created by an <c>xsl:result-document</c> without href.</summary>
+internal sealed class ResultDocumentState
+{
+    public HashSet<string> Uris { get; } = [];
+    /// <summary>The final result tree written to the base output URI by an explicit xsl:result-document (it becomes the principal result).</summary>
+    public XdmResult? Principal { get; set; }
+}
+
+/// <summary><c>xsl:result-document</c>: builds a final result tree and hands it, with its URI, to the result-document handler.</summary>
+internal sealed class ResultDocumentInstruction : Instruction
+{
+    private static readonly string[] AvtAttributes =
+    [
+        "method", "byte-order-mark", "doctype-public", "doctype-system", "encoding", "escape-uri-attributes", "include-content-type",
+        "indent", "media-type", "normalization-form", "omit-xml-declaration", "standalone", "undeclare-prefixes",
+    ];
+
+    private readonly Avt? _format, _href, _cdata;
+    private readonly (string Name, Avt Value)[] _overrides;
+    private readonly QName[] _charMaps;
+    private readonly SequenceConstructor _body;
+    private readonly Scope _scope;
+    private readonly XElement _element;
+
+    private ResultDocumentInstruction(Avt? format, Avt? href, Avt? cdata, (string, Avt)[] overrides, QName[] charMaps, SequenceConstructor body, Scope scope, XElement element)
+    {
+        _format = format; _href = href; _cdata = cdata; _overrides = overrides; _charMaps = charMaps; _body = body; _scope = scope; _element = element;
+    }
+
+    public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
+    {
+        if (el.Attribute("type") != null || el.Attribute("validation") is { } v && v.Value.Trim() is "strict" or "lax")
+            throw new XsltStaticException("XTSE1660", "Schema validation of result documents is not supported");
+        var overrides = new List<(string, Avt)>();
+        foreach (var a in AvtAttributes)
+            if (el.Attribute(a) is { } at) overrides.Add((a, Avt.Compile(cc, at.Value, scope, el)));
+        if (el.Attribute("output-version") is { } ov) overrides.Add(("version", Avt.Compile(cc, ov.Value, scope, el)));
+        var maps = new List<QName>();
+        if (el.Attribute("use-character-maps") is { } uc)
+            foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) maps.Add(QNames.Resolve(scope, tok, false, el, "XTSE1590"));
+        cc.Outputs.NoteMapUses(maps);
+        var format = cc.OptionalAvt(el, "format", scope);
+        if (format is { IsConstant: true }) QNames.Resolve(scope, format.Constant, false, el, "XTDE1460");
+        return new ResultDocumentInstruction(format, cc.OptionalAvt(el, "href", scope), cc.OptionalAvt(el, "cdata-section-elements", scope),
+            overrides.ToArray(), maps.ToArray(), cc.Body(el, scope), scope, el);
+    }
+
+    public override void Execute(ExecContext ctx, IResultSink output)
+    {
+        if (output is not FinalResultSink)
+            throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
+        var run = ctx.Run;
+        var defs = run.Model.Outputs;
+
+        // Output definition and overrides.
+        SerializationParameters p = defs.Unnamed;
+        if (_format != null)
+        {
+            QName fq;
+            try { fq = QNames.Resolve(_scope, _format.Evaluate(ctx), false, _element, "XTDE1460"); }
+            catch (XsltStaticException e) { throw new XsltDynamicException("XTDE1460", e.Message); }
+            if (!defs.Named.TryGetValue(fq, out var named))
+                throw new XsltDynamicException("XTDE1460", $"No xsl:output declaration is named '{fq}'");
+            p = named;
+        }
+        var attrs = new Dictionary<string, string>();
+        string? invalid = null;
+        foreach (var (name, avt) in _overrides)
+        {
+            // An invalid value is a serialization error (SEPM0016): it surfaces when the result is serialized.
+            try { attrs[name] = OutputAttributes.Normalize(name, avt.Evaluate(ctx), _element, _scope, "XTDE0030", "XTDE1570"); }
+            catch (XsltStaticException e) { invalid ??= e.Message; }
+        }
+        var over = OutputAttributes.Parse(attrs, "XTDE0030") with { InvalidValue = invalid };
+        if (_cdata != null)
+        {
+            var list = new List<QName>();
+            foreach (var tok in _cdata.Evaluate(ctx).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                try { list.Add(_scope.ResolveQName(tok, true, _element)); }
+                catch (XsltStaticException e) { throw new XsltDynamicException("XTDE0030", e.Message); }
+            }
+            over = over with { CdataSectionElements = list };
+        }
+        if (_charMaps.Length > 0) over = over with { CharacterMap = defs.Combine(_charMaps) };
+        p = p.Overlay(over);
+
+        // The URI of the result tree.
+        string href = _href?.Evaluate(ctx) ?? "";
+        var baseUri = run.Transformation.BaseOutputUri ?? DefaultBase;
+        Uri abs;
+        try { abs = href.Length == 0 ? baseUri : new Uri(baseUri, href); }
+        catch (UriFormatException) { throw new XsltDynamicException("XTDE1490", $"'{href}' is not a valid URI reference"); }
+        bool principal = abs.AbsoluteUri == baseUri.AbsoluteUri;
+        if (!run.Results.Uris.Add(abs.AbsoluteUri))
+            throw new XsltDynamicException("XTDE1490", $"Two final result trees are written to the URI {abs}");
+
+        var sink = new FinalResultSink(abs.AbsoluteUri);
+        _body.Execute(ctx, sink);
+        var result = sink.Complete(p);
+        if (principal) { run.Results.Principal = result; return; }
+        if (run.Transformation.ResultDocumentHandler is { } handler) handler(abs, result);
+        else if (abs.IsFile) WriteFile(abs, result);
+    }
+
+    private static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
+
+    private static void WriteFile(Uri uri, XdmResult result)
+    {
+        string path = uri.LocalPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var p = result.Serialization;
+        string text = result.Serialize();
+        var enc = (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name))
+            ? Encoding.GetEncoding(name.Trim())
+            : new UTF8Encoding(false);
+        File.WriteAllText(path, text, enc);
+    }
+}

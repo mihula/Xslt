@@ -14,24 +14,30 @@ internal sealed class TextInstruction(string text) : Instruction
     public static Instruction CompileXslText(CompileContext cc, XElement el, Scope scope)
     {
         if (el.Elements().Any()) throw new XsltStaticException("XTSE0010", "xsl:text must contain only text");
-        CompileContext.YesNo(el, "disable-output-escaping", false); // validated; not applied yet (WP-B6)
-        return new TextInstruction(el.Value);
+        return new TextInstruction(el.Value, CompileContext.YesNo(el, "disable-output-escaping", false));
     }
 
-    public override void Execute(ExecContext ctx, IResultSink output) => output.Text(text);
+    private readonly bool _disableEscaping;
+
+    public TextInstruction(string text, bool disableEscaping) : this(text) { _disableEscaping = disableEscaping; }
+
+    public override void Execute(ExecContext ctx, IResultSink output)
+    {
+        if (_disableEscaping) output.RawText(text); else output.Text(text);
+    }
 }
 
 /// <summary><c>xsl:value-of</c>.</summary>
-internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool firstItemOnly) : Instruction
+internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstructor? body, Avt? separator, bool firstItemOnly, bool disableEscaping) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var select = cc.OptionalXPath(el, "select", scope);
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
-        CompileContext.YesNo(el, "disable-output-escaping", false);
         return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
-            select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el)); // backwards compatible: only the first item
+            select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el), // backwards compatible: only the first item
+            CompileContext.YesNo(el, "disable-output-escaping", false));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -40,7 +46,7 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         ISequence? items = select?.Evaluate(ctx.Dc);
         if (firstItemOnly && items is { Count: > 1 }) items = items[0];
         string s = items != null ? Util.JoinAtomized(items, sep) : body!.EvaluateString(ctx, sep);
-        output.Text(s);
+        if (disableEscaping) output.RawText(s); else output.Text(s);
     }
 }
 
@@ -151,8 +157,18 @@ internal sealed class SequenceInstruction(XPathExpression select) : Instruction
 /// <summary><c>xsl:copy-of</c>: copies the selected items (atomic values as they are, nodes as new nodes).</summary>
 internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespaces) : Instruction
 {
-    public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true));
+    public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
+    {
+        foreach (var a in el.Attributes())
+        {
+            if (a.IsNamespaceDeclaration || a.Name.Namespace != XNamespace.None) continue;
+            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation"))
+                throw new XsltStaticException("XTSE0090", $"Unknown attribute '{a.Name.LocalName}' on xsl:copy-of");
+        }
+        if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))
+            throw new XsltStaticException("XTSE0260", "xsl:copy-of must be empty");
+        return new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true));
+    }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
@@ -186,6 +202,7 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
             case NodeKind.Document:
                 if (output is SequenceSink)
                 {
+                    // In a sequence the copy is a new document node; elsewhere its content is simply added to the result.
                     var tree = new TreeSink();
                     body.Execute(ctx, tree);
                     output.Item(tree.Complete().Root);
@@ -220,7 +237,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         body.Execute(ctx, sink);
         string text = sink.Complete().Root.StringValue;
         ctx.Run.Message(text);
-        if (terminate != null && terminate.Evaluate(ctx).Trim() is "yes" or "true" or "1")
+        if (terminate != null && terminate.EvaluateYesNo(ctx))
             throw new XsltDynamicException("XTMM9000", text);
     }
 }
