@@ -139,4 +139,17 @@ public class StandaloneRootTests
         b.StartElement(new QName("", "a")); b.EndElement();
         Assert.Equal(NodeKind.Document, b.Complete().Root.Kind);
     }
+
+    // A copied element keeps the base URI of its original (XDM element copy, QT3 fn/base-uri 024/046): the transformation only
+    // learns it while copying, so the builder accepts it late.
+    [Fact]
+    public void BuilderBaseUri_CanBeSetWhileBuilding_AndReachesTheRoot()
+    {
+        var b = new XdmTreeBuilder("http://static/", Standalone);
+        b.StartElement(new QName("", "e"));
+        b.BaseUri = "http://www.example.com/xml/";
+        b.EndElement();
+        var root = (XdmNode)b.Complete().Root;
+        Assert.Equal("http://www.example.com/xml/", root.BaseUri);
+    }
 }

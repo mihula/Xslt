@@ -33,12 +33,19 @@ public sealed class XdmTreeBuilder
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
     private readonly List<(string, string)> _nsList = [];
     private readonly Stack<int> _open = new();
-    private readonly string? _baseUri;
+    private string? _baseUri;
     private bool _attrsAllowed;
     private int _currentElement = -1;
     private HashSet<int>? _idAttrs, _idrefAttrs;
 
     private readonly bool _standalone;
+
+    /// <summary>
+    /// The base URI recorded for the finished tree (the base URI of its root: the document node, or the element of a standalone
+    /// root). It may be changed until <see cref="Complete"/>, so a caller that only learns it while building (a copied element
+    /// keeps the base URI of its original, XDM element copy) can set it late.
+    /// </summary>
+    public string? BaseUri { get => _baseUri; set => _baseUri = value; }
 
     public XdmTreeBuilder(string? baseUri = null) : this(baseUri, null) { }
 

@@ -201,7 +201,7 @@ public class XPath10CompatibilityTests
     }
 
     [Fact]
-    public void ToOperator_IsNotAffected() => Assert.Equal("XPTY0004", CCode("/r/n to 3"));
+    public void ToOperator_FollowsTheFunctionConversionRules() => Assert.Equal("1 2 3", C("/r/n to 3")); // first-item rule, QT3 backwards-042
 
     [Fact]
     public void XsConstructor_UsesFirstItem() => Assert.Equal("1", C("xs:string(/r/n)"));
@@ -299,10 +299,50 @@ public class XPath10CompatibilityTests
         Assert.Equal("3", C("count(distinct-values(/r/n))"));
     }
 
-    // F&O App. C (round/floor/ceiling): "In 2.0, if argument is (), the result is ()"; the empty sequence already matches
-    // numeric?, so the compatibility conversion of 3.1.5 does not apply.
+    // QT3 xpath-compat-0302 / attr/version-021 (XSLT 2.0 backwards compatible behavior): a numeric? parameter that is
+    // empty becomes fn:number(()) = NaN, so round/floor/ceiling/abs of an empty sequence give NaN, not ().
+    [Theory]
+    [InlineData("round(())")]
+    [InlineData("floor(())")]
+    [InlineData("ceiling(/r/none)")]
+    [InlineData("abs(())")]
+    [InlineData("round-half-to-even(())")]
+    public void NumericFunctionsOfEmptySequence_GiveNaN(string xpath) => Assert.Equal("NaN", C(xpath));
+
     [Fact]
-    public void RoundOfEmptySequence_StaysEmpty() => Assert.Equal("0", C("count(round(()))"));
+    public void NumericFunctionsOfEmptySequence_StayEmptyInStandardMode() => Assert.Equal("0", Std("count(floor(()))"));
+
+    // backwards-042: range operands follow the function conversion rules, so the first-item rule applies.
+    [Fact]
+    public void RangeOperands_UseFirstItem() => Assert.Equal("1 2 3", C("(1 to 5) to (3,4)"));
+
+    [Fact]
+    public void RangeOperands_SequencesAreATypeErrorInStandardMode() => Assert.Equal("XPTY0004", X.Code("(1 to 5) to (3,4)"));
+
+    // xpath-compat-0102: fn:dateTime takes xs:date? and xs:time?, so a longer sequence is cut to its first item.
+    [Theory]
+    [InlineData("string(dateTime((xs:date('1999-11-11'), xs:date('2006-05-11')), (xs:time('07:00:11'), xs:time('12:34:56'))))", "1999-11-11T07:00:11")]
+    [InlineData("string(year-from-date((xs:date('1999-11-11'), xs:date('2006-05-11'))))", "1999")]
+    [InlineData("string(hours-from-time((xs:time('07:00:11'), xs:time('12:34:56'))))", "7")]
+    [InlineData("string(years-from-duration((xs:yearMonthDuration('P2Y'), xs:yearMonthDuration('P5Y'))))", "2")]
+    [InlineData("string(timezone-from-dateTime((xs:dateTime('2000-01-01T00:00:00Z'), xs:dateTime('2000-01-01T00:00:00+05:00'))))", "PT0S")]
+    [InlineData("string(adjust-date-to-timezone((xs:date('1999-11-11Z'), xs:date('2006-05-11Z')), (xs:dayTimeDuration('PT0S'), xs:dayTimeDuration('PT1H'))))", "1999-11-11Z")]
+    [InlineData("local-name-from-QName((xs:QName('a'), xs:QName('b')))", "a")]
+    [InlineData("prefix-from-QName((xs:QName('a'), xs:QName('b')))", "")]
+    [InlineData("namespace-uri-from-QName((xs:QName('a'), xs:QName('b')))", "")]
+    [InlineData("string(count(in-scope-prefixes((/r, /r/s))))", "1")]
+    [InlineData("local-name-from-QName(resolve-QName(('a','b'), /r))", "a")]
+    [InlineData("local-name-from-QName(QName(('urn:a','urn:b'), ('p:y','q:z')))", "y")]
+    public void DateTimeAndQNameFunctions_UseFirstItem(string xpath, string expected)
+    {
+        var sc = StaticContext.Default.WithXPath10Compatibility();
+        var ctx = new DynamicContext(X.Parse(Xml));
+        Assert.Equal(expected, X.Str(XPathExpression.Compile(xpath, sc).Evaluate(ctx)));
+    }
+
+    [Fact]
+    public void DateTimeFunctions_SequencesAreATypeErrorInStandardMode() =>
+        Assert.Equal("XPTY0004", X.Code("year-from-date((xs:date('1999-11-11'), xs:date('2006-05-11')))"));
 
     // 3.5.2 rule 1 and Appendix I.1: true() > number('0.5') is false even in compatibility mode.
     [Fact]
