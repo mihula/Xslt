@@ -123,6 +123,16 @@ public sealed class AssertionEvaluator
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
                 return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
             }
+            case "assert-eq":
+            {
+                // The result (a tree, or a message body) is atomized, so for text-only content this compares its string value
+                // with the value of the expression: $result eq (expression).
+                if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
+                var sc = StaticFor(a, [ResultVar]);
+                var expr = XPathExpression.Compile("$result eq (" + a.Text + ")", sc);
+                var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
+                return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert-eq is false: " + Trunc(a.Text.Trim()));
+            }
             case "serialization-matches": return SerializationMatches(a, subject);
             case "assert-serialization": return AssertSerialization(a, subject);
             default:
@@ -155,7 +165,30 @@ public sealed class AssertionEvaluator
     private static string ExpectedText(Assertion a)
     {
         var file = a.Attr("file");
-        return file != null ? File.ReadAllText(Path.GetFullPath(Path.Combine(a.BaseDir, file.Replace('/', Path.DirectorySeparatorChar)))) : a.Text;
+        if (file == null) return a.Text;
+        return ReadExpectedFile(Path.GetFullPath(Path.Combine(a.BaseDir, file.Replace('/', Path.DirectorySeparatorChar))), a.Attr("encoding"));
+    }
+
+    /// <summary>
+    /// Reads an expected-result file. The catalog schema says the <c>encoding</c> attribute of assert-serialization "describes the encoding
+    /// of the file"; without it the encoding of an XML file is its declaration (UTF-8 otherwise; a byte order mark wins).
+    /// Line endings are normalised to LF: the suite stores its files with LF and a checkout with core.autocrlf converts them.
+    /// </summary>
+    public static string ReadExpectedFile(string path, string? encodingName)
+    {
+        var bytes = File.ReadAllBytes(path);
+        var enc = encodingName != null ? Encoding.GetEncoding(encodingName) : DeclaredEncoding(bytes) ?? new UTF8Encoding(false);
+        using var reader = new StreamReader(new MemoryStream(bytes), enc, detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd().Replace("\r\n", "\n");
+    }
+
+    private static Encoding? DeclaredEncoding(byte[] bytes)
+    {
+        // The XML declaration is ASCII-compatible in every encoding the suite uses for files (UTF-16 has a byte order mark and wins anyway).
+        var head = Encoding.Latin1.GetString(bytes, 0, Math.Min(bytes.Length, 200));
+        var m = System.Text.RegularExpressions.Regex.Match(head, @"^\s*<\?xml[^>]*?encoding\s*=\s*[""']([A-Za-z0-9._-]+)[""']");
+        if (!m.Success) return null;
+        try { return Encoding.GetEncoding(m.Groups[1].Value); } catch (ArgumentException) { return null; }
     }
 
     // ------------------------------------------------------------------ assert-xml
@@ -173,7 +206,13 @@ public sealed class AssertionEvaluator
         catch (System.Xml.XmlException ex) { return new(Verdict.Fail, a.Kind, "serialized result is not well-formed XML: " + ex.Message); }
 
         string expectedCanon;
-        try { expectedCanon = XmlCompare.CanonOf(XmlCompare.ParseFragment(ExpectedText(a)), ignorePrefixes); }
+        try
+        {
+            var expectedText = ExpectedText(a);
+            // An expected file is a document: whitespace before and after its document element is not content (inline fragments are exact).
+            if (a.Attr("file") != null) expectedText = expectedText.Trim();
+            expectedCanon = XmlCompare.CanonOf(XmlCompare.ParseFragment(expectedText), ignorePrefixes);
+        }
         catch (Exception ex) when (ex is System.Xml.XmlException or IOException or NotSupportedException)
         {
             return new(Verdict.Unsupported, a.Kind, "expected XML could not be read: " + ex.Message);

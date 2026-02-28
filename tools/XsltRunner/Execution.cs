@@ -102,7 +102,11 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
     }
 
-    private XdmDocument LoadSource(XsltEnvironment env, EnvSource s)
+    /// <summary>
+    /// The node a source stands for: the document node of its file or inline content, the element a <c>file="doc.xml#id"</c> reference
+    /// names (an <c>xml:id</c> or <c>id</c> attribute; used for collection members), or the document a <c>select</c> expression yields.
+    /// </summary>
+    private INode LoadSource(XsltEnvironment env, EnvSource s)
     {
         if (s.Content != null)
         {
@@ -114,12 +118,25 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
                     var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
                     using var reader = XmlReader.Create(new StringReader(s.Content), settings);
                     return XdmTreeBuilder.Load(reader, DirUri(env.BaseDir) + "inline-source.xml");
-                })).Value;
+                })).Value.Root;
             }
             catch (XmlException ex) { throw new EnvError("inline source is not well-formed: " + ex.Message); }
         }
-        if (s.File == null) throw new EnvError("source without file or content");
-        return LoadFile(Path.GetFullPath(Path.Combine(env.BaseDir, s.File.Replace('/', Path.DirectorySeparatorChar))));
+        if (s.File == null)
+        {
+            if (s.Select == null) throw new EnvError("source without file or content");
+            var sel = EvalSelect(s.Select, s.Namespaces);
+            if (sel.Count == 1 && sel[0] is INode { Kind: NodeKind.Document } d) return d;
+            throw new EnvError("source select did not yield a single document node");
+        }
+        var file = s.File;
+        var hash = file.IndexOf('#');
+        var root = LoadFile(Path.GetFullPath(Path.Combine(env.BaseDir, (hash < 0 ? file : file[..hash]).Replace('/', Path.DirectorySeparatorChar)))).Root;
+        if (hash < 0) return root;
+        var id = file[(hash + 1)..].Replace("'", "''");
+        var found = EvalSelect($"descendant::*[@xml:id = '{id}' or @id = '{id}']", new Dictionary<string, string> { ["xml"] = "http://www.w3.org/XML/1998/namespace" }, root);
+        if (found.Count >= 1 && found[0] is INode element) return element;
+        throw new EnvError($"no element with id '{id}' in '{file}'");
     }
 
     // ------------------------------------------------------------------ request construction
@@ -146,18 +163,29 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         if (tc.HasInitialFunction) throw new EnvError("initial-function is not supported");
 
         // ---- stylesheet
+        // A source with defines-stylesheet="true" is itself the principal stylesheet module: its xml-stylesheet processing instruction
+        // names the embedded xsl:stylesheet (href="#id"), which is passed to the engine as source.xml#id. A <stylesheet role="secondary">
+        // of such an environment is only a module that the embedded one includes or imports (resolved against the source's own URI).
         var sheets = tc.Stylesheets.Count > 0 ? tc.Stylesheets : env?.Stylesheets ?? [];
-        var principal = sheets.FirstOrDefault(s => s.Role == "principal") ?? sheets.FirstOrDefault(s => s.Role != "secondary") ?? sheets.FirstOrDefault();
+        var embedded = tc.Stylesheets.Count == 0 ? env?.Sources.FirstOrDefault(s => s.DefinesStylesheet && s.File != null) : null;
+        var principal = embedded != null ? new StylesheetRef { File = embedded.File, Role = "principal" }
+            : sheets.FirstOrDefault(s => s.Role == "principal") ?? sheets.FirstOrDefault(s => s.Role != "secondary") ?? sheets.FirstOrDefault();
         if (principal?.File == null)
-            throw new EnvError(env?.Sources.Any(s => s.DefinesStylesheet) == true ? "stylesheet embedded in the source document (unsupported)" : "no stylesheet");
-        var sheetPath = Path.GetFullPath(Path.Combine(set.Dir, principal.File.Replace('/', Path.DirectorySeparatorChar)));
+            throw new EnvError(env?.Sources.Any(s => s.DefinesStylesheet) == true ? "stylesheet embedded in an inline source (unsupported)" : "no stylesheet");
+        var sheetPath = Path.GetFullPath(Path.Combine(embedded != null ? env!.BaseDir : set.Dir, principal.File.Replace('/', Path.DirectorySeparatorChar)));
         byte[] bytes;
         try { bytes = File.ReadAllBytes(sheetPath); }
         catch (IOException ex) { throw new EnvError("cannot read stylesheet: " + ex.Message); }
+        var sheetUri = new Uri(sheetPath);
+        if (embedded != null)
+        {
+            var id = EmbeddedStylesheet.FindFragment(bytes);
+            if (id != null) sheetUri = new UriBuilder(sheetUri) { Fragment = id }.Uri;
+        }
 
         var outFile = tc.Output?.File;
         var baseOut = new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
-        var req = new TransformRequest { StylesheetUri = new Uri(sheetPath), Stylesheet = bytes, BaseOutputUri = baseOut };
+        var req = new TransformRequest { StylesheetUri = sheetUri, Stylesheet = bytes, BaseOutputUri = baseOut };
         req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 
         // ---- environment: sources, resources, collections
@@ -174,13 +202,14 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
                 if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
                 if (s.XInclude) throw new EnvError("xinclude source (unsupported)");
                 INode doc;
-                try { doc = LoadSource(env, s).Root; }
+                try { doc = LoadSource(env, s); }
                 catch (EnvError) when (s.Uri != null && s.Role.Length == 0) { continue; } // doc() of a broken document reports the error itself
                 if (s.Uri != null) docsByUri[new Uri(baseUri, s.Uri).AbsoluteUri] = doc;
                 if (s.Role == ".")
                 {
                     req.InitialContextItem = null;
-                    if (s.Select != null)
+                    // With a file (or content) select narrows the document; without one it already produced the document (LoadSource).
+                    if (s.Select != null && (s.File != null || s.Content != null))
                     {
                         var sel = EvalSelect(s.Select, s.Namespaces, doc);
                         if (sel.Count == 1 && sel[0] is INode sn) req.InitialContextItem = sn;
@@ -203,9 +232,10 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
                 foreach (var col in env.Collections)
                 {
                     var members = col.Sources.Count > 0
-                        ? col.Sources.Select(s => (IItem)LoadSource(env, s).Root).ToArray()
-                        : env.Sources.Where(s => s.Uri != null && s.Role.Length == 0).Select(s => (IItem)LoadSource(env, s).Root).ToArray();
-                    collections[col.Uri] = new ArraySequence(members);
+                        ? col.Sources.Select(s => (IItem)LoadSource(env, s)).ToArray()
+                        : env.Sources.Where(s => s.Uri != null && s.Role.Length == 0).Select(s => (IItem)LoadSource(env, s)).ToArray();
+                    // collection() receives an absolute URI; the catalog gives it relative to the environment (the default collection has none).
+                    collections[col.Uri.Length == 0 ? "" : new Uri(baseUri, col.Uri).AbsoluteUri] = new ArraySequence(members);
                 }
             }
             paramList.AddRange(env.Params);
@@ -273,7 +303,10 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
         else if (uri.IsFile) path = uri.LocalPath;
         if (path == null || !File.Exists(path)) throw new FileNotFoundException("resource not found: " + uri);
-        return new StreamReader(path, enc, true);
+        // The suite stores its text resources with LF; a checkout with core.autocrlf (the Windows default) turns them into CRLF, which
+        // the expected results (parsed from the catalog, so LF) do not contain. Undo that here, once, at the data boundary.
+        using var reader = new StreamReader(path, enc, true);
+        return new StringReader(reader.ReadToEnd().Replace("\r\n", "\n"));
     }
 
     // ------------------------------------------------------------------ run

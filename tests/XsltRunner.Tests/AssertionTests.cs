@@ -35,8 +35,46 @@ public class AssertionTests
     [Fact] public void AssertXml_AttributeOrderIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a y='2' x='1'/>]]></assert-xml>", Ok("<a x=\"1\" y=\"2\"/>")));
     [Fact] public void AssertXml_TextDiffers_Fails() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a>x</a>]]></assert-xml>", Ok("<a>y</a>")));
     [Fact] public void AssertXml_Fragment_Passes() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/>text<!--c-->]]></assert-xml>", Ok("<a/>text<!--c-->")));
-    [Fact] public void AssertXml_TopLevelWhitespaceInExpectedIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[\t<a/>\n  <b/>\n]]></assert-xml>", Ok("<a/><b/>")));
-    [Fact] public void AssertXml_TopLevelWhitespaceInActualIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/><b/>]]></assert-xml>", Ok("\n <a/>\n <b/>\n")));
+    // A fragment that is a well-formed document (one top-level element) is parsed as a document: whitespace around the element is not content.
+    [Fact] public void AssertXml_WhitespaceAroundSingleRootIsIgnored() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[\t<a/>\n]]></assert-xml>", Ok("\n <a/>\n")));
+    // A genuine fragment is parsed inside a wrapper element, where whitespace between top-level nodes is content (catalog schema, assert-xml).
+    [Fact] public void AssertXml_WhitespaceBetweenFragmentNodesIsContent() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a/>\n<b/>]]></assert-xml>", Ok("<a/><b/>")));
+    [Fact] public void AssertXml_WhitespaceBetweenFragmentNodesMatchesWhenEqual() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a/>\n<b/>]]></assert-xml>", Ok("<a/>\n<b/>")));
+    [Fact] public void AssertXml_XmlDeclarationAndNewlineLeaveNoStrayTextNode() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<?xml version='1.0'?>\n<a/>x<b/>]]></assert-xml>", Ok("<a/>x<b/>")));
+    // C14N attribute order: no-namespace attributes first, then by namespace URI, then local name, by code point (not by "{uri}local" text).
+    [Fact] public void AssertXml_AttributeOrderFollowsC14N() => Assert.Equal(Verdict.Pass, V("<assert-xml><![CDATA[<a xmlns:p='urn:p' xmlns:q='urn:a' z='1' é='2' q:b='3' p:a='4'/>]]></assert-xml>", Ok("<a xmlns:p=\"urn:p\" xmlns:q=\"urn:a\" q:b=\"3\" p:a=\"4\" é=\"2\" z=\"1\"/>")));
+    [Fact] public void AssertXml_CarriageReturnsAreContent() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a>x y</a>]]></assert-xml>", Ok("<a>x&#13;y</a>")));
+
+    // ---- assert-eq
+
+    [Fact] public void AssertEq_StringValueOfResultEqualsExpression() => Assert.Equal(Verdict.Pass, V("<assert-eq>\"a b\"</assert-eq>", Ok("a b")));
+    [Fact] public void AssertEq_DifferentValue_Fails() => Assert.Equal(Verdict.Fail, V("<assert-eq>\"a c\"</assert-eq>", Ok("a b")));
+    [Fact] public void AssertEq_ComputedExpression() => Assert.Equal(Verdict.Pass, V("<assert-eq>concat('a', ' b')</assert-eq>", Ok("a b")));
+
+    // ---- expected files
+
+    [Fact]
+    public void ExpectedFile_IsDecodedWithTheDeclaredEncoding()
+    {
+        var dir = Directory.CreateTempSubdirectory("xr-enc").FullName;
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "latin.out"), [.. "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\r\n<out>caf"u8, 0xE9, .. "</out>"u8]);
+            File.WriteAllBytes(Path.Combine(dir, "plain.out"), [.. "<out>caf"u8, 0xE9, .. "</out>"u8]);
+            string ReadLatin(string name, string? enc) => AssertionEvaluator.ReadExpectedFile(Path.Combine(dir, name), enc);
+            // the encoding attribute of assert-serialization describes the file
+            Assert.Equal("<out>café</out>", ReadLatin("plain.out", "ISO-8859-1"));
+            // an XML declaration is honoured when there is no encoding attribute; CRLF becomes LF (git autocrlf checkouts)
+            Assert.Equal("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<out>café</out>", ReadLatin("latin.out", null));
+
+            var a = Assertion.Parse(XElement.Parse("<assert-serialization xmlns=\"" + Catalog.Ns + "\" file=\"latin.out\"/>"), dir);
+            var doc = new OutputDocument(null, () => "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<out>café</out>");
+            Assert.Equal(Verdict.Pass, Ev.Evaluate(a, new ActualResult { Output = doc }).Verdict);
+            var xml = Assertion.Parse(XElement.Parse("<assert-xml xmlns=\"" + Catalog.Ns + "\" file=\"latin.out\"/>"), dir);
+            Assert.Equal(Verdict.Pass, Ev.Evaluate(xml, Ok("<out>café</out>")).Verdict);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
     [Fact] public void AssertXml_TopLevelNonWhitespaceTextStillCompared() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a/>x<b/>]]></assert-xml>", Ok("<a/><b/>")));
     [Fact] public void AssertXml_WhitespaceInsideElementsStillCompared() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a> <b/></a>]]></assert-xml>", Ok("<a><b/></a>")));
     [Fact] public void AssertXml_WhitespaceOnlyResult_NotDroppedWhenNothingElse() => Assert.Equal(Verdict.Fail, V("<assert-xml><![CDATA[<a/>]]></assert-xml>", Ok(" ")));
@@ -186,7 +224,7 @@ public class AssertionTests
     {
         var a = Ok("<a/>");
         Assert.Equal(Verdict.Unsupported, V("<assert-warning/>", a));
-        Assert.Equal(Verdict.Unsupported, V("<assert-eq>1</assert-eq>", a));
+        Assert.Equal(Verdict.Unsupported, V("<assert-deep-eq>1</assert-deep-eq>", a));
         // an unsupported leaf next to a passing one: the combination is unsupported, a failing one still fails
         Assert.Equal(Verdict.Unsupported, V("<all-of><assert>/a</assert><assert-warning/></all-of>", a));
         Assert.Equal(Verdict.Fail, V("<all-of><assert>/b</assert><assert-warning/></all-of>", a));

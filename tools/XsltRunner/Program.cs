@@ -95,9 +95,9 @@ public static class Program
 
         var engine = EngineBinding.Create(o.Stub);
         Console.WriteLine($"engine: {engine.Name}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, new SupportTable(), o.TimeoutMs);
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(), o.TimeoutMs);
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, new SupportTable(), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
