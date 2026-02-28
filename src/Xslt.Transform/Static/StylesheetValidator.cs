@@ -47,6 +47,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             if (_inputTypeAnnotations.Count > 1)
                 throw Err("XTSE0265", "One module specifies input-type-annotations=\"strip\" and another \"preserve\"");
         }
+        // use-when on the xsl:stylesheet / xsl:transform element itself excludes the whole module.
+        if (!UseWhen.IsIncluded(cc, root)) root.RemoveNodes();
         ApplyUseWhen(root);
 
         StripBlankText(root, "XTSE0120");
@@ -221,6 +223,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     ValidateXsl(p, ParamSpec);
                     if (name == "function" && (p.Attribute("select") != null || p.Nodes().Any()))
                         throw Err("XTSE0760", "A parameter of a stylesheet function must not have a default value");
+                    if (name == "function" && p.Attribute("required") is { } req && req.Value.Trim() != "yes")
+                        throw Err("XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
                     if (!seen.Add(ExpandedName(p, p.Attribute("name")!.Value)))
                         throw Err("XTSE0580", $"Duplicate parameter name '{p.Attribute("name")!.Value}'");
                     i++;

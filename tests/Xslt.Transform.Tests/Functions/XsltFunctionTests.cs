@@ -236,7 +236,7 @@ public class XsltFunctionTests
 
     [Fact]
     public void UnparsedEntityUriWithoutContextItemIsAnError() =>
-        Assert.Equal("XPDY0002", T.Code(T.Sheet("<xsl:template name=\"t\"><xsl:value-of select=\"unparsed-entity-uri('x')\"/></xsl:template>"), "<doc/>",
+        Assert.Equal("XTDE1370", T.Code(T.Sheet("<xsl:template name=\"t\"><xsl:value-of select=\"unparsed-entity-uri('x')\"/></xsl:template>"), "<doc/>",
             t => { t.InitialContextItem = null; t.InitialTemplate = new QName("", "t"); }));
 
     // ---------------------------------------------------------------- unparsed-text

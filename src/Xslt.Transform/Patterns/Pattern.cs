@@ -225,6 +225,9 @@ internal sealed class Pattern
         var last = steps[^1];
         var principal = last.Axis == Axis.Attribute ? NodeKind.Attribute : NodeKind.Element;
         var t = last.Test;
+        if (last.Axis == Axis.Attribute && t.Kind is NodeTestKind.Element or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
+            return (Bit(NodeKind.Attribute), null);   // never matches: TestMatches rejects it
+        if (last.Axis != Axis.Attribute && t.Kind == NodeTestKind.Attribute) return (Bit(NodeKind.Element), null);   // likewise
         switch (t.Kind)
         {
             case NodeTestKind.Name: return (Bit(principal), t.Name);
@@ -253,6 +256,11 @@ internal sealed class Pattern
         var t = s.Test;
         bool attr = s.Axis == Axis.Attribute;
         var principal = attr ? NodeKind.Attribute : NodeKind.Element;
+        // On the attribute axis only attribute nodes are selected: element(), text(), comment(), processing-instruction() and
+        // document-node() never match there.
+        if (attr && t.Kind is NodeTestKind.Element or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
+            return false;
+        if (!attr && t.Kind == NodeTestKind.Attribute) return false;   // attribute() on the child axis selects nothing
         switch (t.Kind)
         {
             case NodeTestKind.Name: return n.Kind == principal && n.Name == t.Name;

@@ -27,6 +27,15 @@ internal static partial class XsltFunctionSet
         @"<!ENTITY\s+(?<name>[^\s%]+)\s+(?:SYSTEM\s+(?<q1>[""'])(?<sys>.*?)\k<q1>|PUBLIC\s+(?<q2>[""'])(?<pub>.*?)\k<q2>\s+(?<q3>[""'])(?<sys2>.*?)\k<q3>)\s+NDATA\s+[^\s>]+\s*>",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
+    /// <summary>New document nodes made by copying a document node keep the unparsed entities of the document they were copied from.</summary>
+    private static readonly ConditionalWeakTable<XdmDocument, XdmDocument> CopiedFrom = new();
+
+    /// <summary>Records that <paramref name="copy"/> is a copy of the document node <paramref name="original"/> (xsl:copy, xsl:copy-of).</summary>
+    internal static void InheritUnparsedEntities(XdmDocument copy, INode original)
+    {
+        if (original is XdmNode xn && !ReferenceEquals(xn.Document, copy)) CopiedFrom.AddOrUpdate(copy, xn.Document);
+    }
+
     private static void RegisterUnparsedEntities(FunctionLibrary l)
     {
         l.RegisterFn("unparsed-entity-uri", 1, 1, static (c, a) =>
@@ -38,10 +47,14 @@ internal static partial class XsltFunctionSet
     private static UnparsedEntity? LookupEntity(DynamicContext c, ISequence nameArg, string fn)
     {
         string name = StringArg(nameArg, fn) ?? throw TypeError(fn, "the name must be a string");
-        if (c.ContextItem == null) throw new XPathException("XPDY0002", $"{fn}: the context item is absent");
-        if (c.ContextItem is not INode node) throw new XPathException("XTDE1370", $"{fn}: the context item is not a node");
+        string code = fn == "unparsed-entity-uri" ? "XTDE1370" : "XTDE1380";
+        if (c.ContextItem == null) throw new XPathException(code, $"{fn}: the context item is absent");
+        if (c.ContextItem is not INode node) throw new XPathException(code, $"{fn}: the context item is not a node");
         if (node is not XdmNode xn) return null;
-        var entities = EntityCache.GetValue(xn.Document, static doc => LoadEntities(doc.BaseUri));
+        if (xn.Root.Kind != NodeKind.Document) throw new XPathException(code, $"{fn}: the root of the tree containing the context node is not a document node");
+        var origin = xn.Document;
+        while (CopiedFrom.TryGetValue(origin, out var source)) origin = source;
+        var entities = EntityCache.GetValue(origin, static doc => LoadEntities(doc.BaseUri));
         return entities.TryGetValue(name, out var e) ? e : null;
     }
 

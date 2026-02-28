@@ -48,6 +48,8 @@ public sealed class XsltTransformation
     public Action<Uri, XdmResult>? ResultDocumentHandler { get; set; }
     /// <summary>Receives the text of every <c>xsl:message</c>.</summary>
     public Action<string>? MessageHandler { get; set; }
+    /// <summary>Receives the content of every <c>xsl:message</c> as a document node (called before <see cref="MessageHandler"/>), for hosts that inspect structured messages.</summary>
+    public Action<INode>? MessageNodeHandler { get; set; }
 
     /// <summary>Runs the transformation. Dynamic errors raise <see cref="XsltDynamicException"/> with the W3C code.</summary>
     public XdmResult Transform()
@@ -123,12 +125,19 @@ public sealed class XsltTransformation
 
         var sink = new FinalResultSink();
         QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
-        if (InitialTemplate == null && !model.HasMode(mode))
+        // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
+        QName? initialTemplate = InitialTemplate;
+        if (initialTemplate == null && InitialMatchSelection == null && contextNode == null)
+        {
+            var defaultName = new QName(XsltNs.Uri, "initial-template", "xsl");
+            if (model.NamedTemplates.ContainsKey(defaultName)) initialTemplate = defaultName;
+        }
+        if (initialTemplate == null && !model.HasMode(mode))
             throw new XsltDynamicException("XTDE0045", $"The initial mode '{mode}' is not named by any template");
         run.InitialTunnelParameters = TunnelParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TunnelParameters);
         run.Tunnel = run.InitialTunnelParameters;
         var passed = TemplateParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TemplateParameters);
-        if (InitialTemplate is { } name)
+        if (initialTemplate is { } name)
         {
             if (!model.NamedTemplates.TryGetValue(name, out var rule))
                 throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist");

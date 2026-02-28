@@ -41,10 +41,12 @@ internal sealed class AttributeSet(QName name, AttributeSetPart[] parts)
     {
         if (active.Contains(Name)) throw new XsltDynamicException("XTSE0720", $"Circular reference in attribute set '{Name}'");
         active.Push(Name);
+        // Only global variables and parameters are visible in an attribute set: use the global bindings with the caller's focus.
+        var global = new ExecContext(ctx.Run, ctx.Run.GlobalContext.WithFocus(ctx.Dc.ContextItem, ctx.Dc.Position, ctx.Dc.Size), ctx.Mode, ctx.Rule, ctx.Matched);
         foreach (var part in Parts)
         {
-            AttributeSetRefs.Apply(ctx, part.Uses, output, active);
-            foreach (var a in part.Attributes) a.Execute(ctx, output);
+            AttributeSetRefs.Apply(global, part.Uses, output, active);
+            foreach (var a in part.Attributes) a.Execute(global, output);
         }
         active.Pop();
     }

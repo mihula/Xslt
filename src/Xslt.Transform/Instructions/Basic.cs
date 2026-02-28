@@ -179,9 +179,20 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
                 // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
                 var tree = new TreeSink();
                 NodeCopier.Copy(tree, doc, copyNamespaces);
-                output.Item(tree.Complete().Root);
+                var copy = tree.Complete();
+                Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, doc);
+                output.Item(copy.Root);
             }
-            else if (item is INode node) NodeCopier.Copy(output, node, copyNamespaces);
+            else if (item is INode node)
+            {
+                if (node.Kind == NodeKind.Element && output is SequenceSink seq)
+                {
+                    seq.LastCompleted = null;
+                    NodeCopier.Copy(output, node, copyNamespaces);
+                    if (seq.LastCompleted != null) Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
+                }
+                else NodeCopier.Copy(output, node, copyNamespaces);
+            }
             else output.Item(item);
         }
     }
@@ -205,15 +216,19 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
                     // In a sequence the copy is a new document node; elsewhere its content is simply added to the result.
                     var tree = new TreeSink();
                     body.Execute(ctx, tree);
-                    output.Item(tree.Complete().Root);
+                    var copy = tree.Complete();
+                    Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, node);
+                    output.Item(copy.Root);
                 }
-                else body.Execute(ctx, output);
+                else body.Execute(ctx, new DocumentContentGuard(output));
                 break;
             case NodeKind.Element:
+                if (output is SequenceSink seq) seq.LastCompleted = null;
                 NodeCopier.StartElementCopy(output, node, copyNamespaces);
                 AttributeSetRefs.Apply(ctx, attributeSets, output);
                 body.Execute(ctx, output);
                 output.EndElement();
+                if (output is SequenceSink seq2 && seq2.LastCompleted != null) Functions.Defined.XsltFunctionSet.CopyBaseUri(seq2.LastCompleted, node, deep: false);
                 break;
             case NodeKind.Attribute: output.Attribute(node.Name, node.StringValue); break;
             case NodeKind.Text: output.Text(node.StringValue); break;
@@ -235,8 +250,9 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         var sink = new TreeSink();
         if (select != null) foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item);
         body.Execute(ctx, sink);
-        string text = sink.Complete().Root.StringValue;
-        ctx.Run.Message(text);
+        var content = sink.Complete().Root;
+        string text = content.StringValue;
+        ctx.Run.Message(text, content);
         if (terminate != null && terminate.EvaluateYesNo(ctx))
             throw new XsltDynamicException("XTMM9000", text);
     }
