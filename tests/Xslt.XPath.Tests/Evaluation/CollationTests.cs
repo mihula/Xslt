@@ -108,6 +108,34 @@ public class CollationTests
     [Fact] public void UcaStrengthPrimary_IgnoresCaseAndAccents() =>
         Assert.Equal("0", Eval("compare('e', 'É', 'http://www.w3.org/2013/collation/UCA?strength=primary')", StaticContext.Default));
 
+    // QT3 tests with the feature advanced-uca-fallback (the QT3 runner skips them). Implemented: numeric, alternate, caseLevel.
+    // Not implemented (no .NET equivalent): backwards=yes (compare-039), alternate=shifted at quaternary strength.
+    private const string Uca = "http://www.w3.org/2013/collation/UCA?lang=en;";
+
+    [Theory]
+    [InlineData("starts-with('Chapter-001', 'Chapter-1', 'numeric=yes')", "true")]
+    [InlineData("starts-with('Chapter-100', 'Chapter-20', 'numeric=yes')", "false")]
+    [InlineData("ends-with('Chapter-001', 'Chapter-1', 'numeric=yes')", "true")]
+    [InlineData("ends-with('Chapter-001', 'Chapter-2', 'numeric=yes')", "false")]
+    [InlineData("compare('Chap2', 'Chap10', 'numeric=yes')", "-1")]
+    [InlineData("contains('Chapter-001', 'Chapter-1', 'numeric=yes')", "true")]
+    [InlineData("compare('database', 'data base', 'alternate=blanked;strength=tertiary')", "0")]
+    [InlineData("compare('database', 'data base', 'alternate=blanked;strength=quaternary')", "0")]
+    [InlineData("compare('database', 'data base', 'alternate=shifted;strength=tertiary')", "0")]
+    [InlineData("contains('abc-def', 'abcdef', 'alternate=blanked')", "true")]
+    [InlineData("contains('abcdef', 'c-d', 'alternate=blanked')", "true")]
+    [InlineData("contains('-', '----', 'alternate=blanked')", "true")]
+    [InlineData("compare('DATABASE', 'DÃTAbase', 'strength=primary;caseLevel=yes;caseFirst=lower')", "1")]
+    [InlineData("compare('DATABASE', 'DÃTABASE', 'strength=primary;caseLevel=yes')", "0")]
+    [InlineData("compare('database', 'data base', 'strength=tertiary')", "1")]
+    public void UcaParameters(string call, string expected)
+    {
+        // the collation string is the last argument of every call: turn 'params' into the full URI
+        int q = call.LastIndexOf(", '", StringComparison.Ordinal);
+        string expr = call[..(q + 3)] + Uca + call[(q + 3)..];
+        Assert.Equal(expected, Eval(expr, StaticContext.Default));
+    }
+
     // ---- injected registry
 
     private sealed class LengthCollation : XPathCollation
