@@ -207,6 +207,16 @@ internal static class QNameUriFunctions
     {
         foreach (char c in s)
             if (c <= 0x20 || c == 0x7F || "\"<>\\^`{|}".Contains(c)) return false;
+        // RFC 3986: a URI reference has at most one '#' (the fragment delimiter); '#' is not allowed inside the fragment.
+        int hash = s.IndexOf('#');
+        if (hash >= 0 && s.IndexOf('#', hash + 1) >= 0) return false;
+        // '[' and ']' only delimit an IP literal inside the authority
+        if (s.AsSpan().IndexOfAny('[', ']') >= 0)
+        {
+            var m = UriParts.Match(s);
+            if (m.Groups[5].Value.AsSpan().IndexOfAny('[', ']') >= 0 || m.Groups[7].Value.AsSpan().IndexOfAny('[', ']') >= 0
+                || m.Groups[9].Value.AsSpan().IndexOfAny('[', ']') >= 0) return false;
+        }
         return IsStructurallyValidUri(s);
     }
 

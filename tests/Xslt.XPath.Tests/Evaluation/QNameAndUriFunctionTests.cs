@@ -108,6 +108,11 @@ public class QNameAndUriFunctionTests
     {
         Assert.Equal("FORG0002", X.Code("resolve-uri(':', 'http://a/')"));
         Assert.Equal("FORG0002", X.Code("resolve-uri('x', 'a/b')"));
+        Assert.Equal("FORG0002", X.Code("resolve-uri('##some.uri', 'http://localhost/base/')")); // fn/resolve-uri-018: '#' inside the fragment
+        Assert.Equal("FORG0002", X.Code("resolve-uri('a#b#c', 'http://a/')"));
+        Assert.Equal("FORG0002", X.Code("resolve-uri('a[b]', 'http://a/')"));
+        Assert.Equal("FORG0002", X.Code("resolve-uri('x#a[1]', 'http://a/')"));
+        Assert.Equal("http://[::1]/x", X.S("resolve-uri('//[::1]/x', 'http://a/')"));
         Assert.Equal("FONS0005", X.Code("resolve-uri('x')"));
     }
 

@@ -132,6 +132,7 @@ public static class XPathEvaluator
     {
         var fs = Eval(r.From, c);
         var ts = Eval(r.To, c);
+        if (c.XPath10Compatibility) { fs = XPath10Compat.FirstItem(fs); ts = XPath10Compat.FirstItem(ts); } // function conversion rules: first-item rule (spec bug 7424)
         var f = AtomizeOpt(fs);
         var t = AtomizeOpt(ts);
         if (f == null || t == null) return Seq.Empty;
