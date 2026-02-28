@@ -84,8 +84,22 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
         return -1;
     }
 
-    public override bool StartsWith(string s, string prefix) => info.IsPrefix(s, prefix, options);
-    public override bool EndsWith(string s, string suffix) => info.IsSuffix(s, suffix, options);
+    // CompareInfo.IsPrefix/IsSuffix reject CompareOptions.NumericOrdering (ArgumentException); Compare accepts it, so scan lengths.
+    public override bool StartsWith(string s, string prefix)
+    {
+        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsPrefix(s, prefix, options);
+        for (int len = 0; len <= s.Length; len++)
+            if (info.Compare(s.AsSpan(0, len), prefix, options) == 0) return true;
+        return false;
+    }
+
+    public override bool EndsWith(string s, string suffix)
+    {
+        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsSuffix(s, suffix, options);
+        for (int start = s.Length; start >= 0; start--)
+            if (info.Compare(s.AsSpan(start), suffix, options) == 0) return true;
+        return false;
+    }
 
     private static int Norm(int c) => c < 0 ? -1 : c > 0 ? 1 : 0;
 }
@@ -191,8 +205,8 @@ public static class Collations
 
     private static XPathCollation? TryUca(string uri, string query)
     {
-        string? lang = null, strength = null, caseFirst = null, fallback = null;
-        bool numeric = false;
+        string? lang = null, strength = null, caseFirst = null, fallback = null, alternate = null;
+        bool numeric = false, caseLevel = false;
         foreach (var part in query.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             int eq = part.IndexOf('=');
@@ -205,7 +219,9 @@ public static class Collations
                 case "caseFirst": caseFirst = v; break;
                 case "fallback": fallback = v; break;
                 case "numeric": numeric = v == "yes"; break;
-                case "alternate" or "backwards" or "normalization" or "maxVariable" or "reorder": break;
+                case "alternate": alternate = v; break;
+                case "caseLevel": caseLevel = v == "yes"; break;
+                case "backwards" or "normalization" or "maxVariable" or "reorder": break; // accepted, not implemented (.NET has no equivalent)
                 default:
                     if (fallback == "no") return null;
                     break;
@@ -213,8 +229,13 @@ public static class Collations
         }
         if (strength is not (null or "primary" or "secondary" or "tertiary" or "quaternary" or "identical")) return null;
         var options = CompareOptions.None;
-        if (strength == "primary") options |= CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
-        else if (strength == "secondary") options |= CompareOptions.IgnoreCase;
+        // caseLevel=yes adds a case comparison to a primary/secondary comparison, so case is not ignored.
+        if (strength == "primary") options |= CompareOptions.IgnoreNonSpace | (caseLevel ? CompareOptions.None : CompareOptions.IgnoreCase);
+        else if (strength == "secondary") options |= caseLevel ? CompareOptions.None : CompareOptions.IgnoreCase;
+        // alternate=blanked / shifted: variable elements (white space and punctuation) are ignored at the levels up to tertiary
+        // (shifted only keeps them at the quaternary level and above, which .NET cannot express: those strengths compare them).
+        if (alternate == "blanked" || (alternate == "shifted" && strength is null or "primary" or "secondary" or "tertiary"))
+            options |= CompareOptions.IgnoreSymbols;
         if (numeric) options |= CompareOptions.NumericOrdering;
         var culture = CultureOf(lang);
         return new CultureCollation(uri, culture.CompareInfo, options, caseFirst == "upper");

@@ -89,4 +89,32 @@ public class XPathLexerTests
         Assert.Equal("XPST0003", e.ErrorCode);
         Assert.Equal(2, e.Position);
     }
+
+    // XSLT misc/error error-XPST0003o: U+00B5 (micro sign) is a letter for .NET but not an XML 1.0 (5th ed.) name character.
+    [Theory]
+    [InlineData("\u00B5")]
+    [InlineData("a/\u00B5")]
+    [InlineData("\u00D7x")]
+    [InlineData("\u00F7")]
+    [InlineData("\u2190")]
+    [InlineData("\u0300a")]
+    public void Characters_outside_XML_NameStartChar_are_rejected(string name)
+    {
+        var e = Assert.Throws<XPathStaticException>(() => Lex(name));
+        Assert.Equal("XPST0003", e.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData("\u00C0\u00B7x")]       // middle dot is a NameChar
+    [InlineData("\u00F8\u0300\u203F")]  // combining marks and undertie
+    [InlineData("\u0370a")]
+    [InlineData("\u3042-b.c9")]
+    [InlineData("a\uD835\uDC9Cb")]      // U+1D49C, supplementary range
+    [InlineData("p:\u00E9l")]
+    public void Characters_inside_XML_NameChar_are_accepted(string name)
+    {
+        var t = Lex(name);
+        Assert.Single(t);
+        Assert.Equal(TokenKind.Name, t[0].Kind);
+    }
 }

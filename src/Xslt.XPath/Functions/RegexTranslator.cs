@@ -84,8 +84,29 @@ public static class RegexTranslator
 
     private static bool IsWs(char c) => c == ' ' || c == '\t' || c == '\n' || c == '\r';
 
-    private const string NameStart = @"\p{L}_:";
-    private const string NameChar = @"\p{L}\p{N}_:.\-\p{M}";
+    // \i and \c: the XSD / XPath 2.0 definition refers to the initial and subsequent name characters of XML 1.0 up to the Fourth
+    // Edition (Appendix B: Letter | '_' | ':', plus Digit, '.', '-', CombiningChar, Extender). System.Xml implements exactly those
+    // tables (XmlConvert.IsStartNCNameChar / IsNCNameChar), so the class is derived from them once (BMP only: the Fourth Edition
+    // has no supplementary characters). A \p{L}-style approximation accepted every letter of the current Unicode version.
+    private static readonly Lazy<string> NameStartLazy = new(() => BuildNameClass(static c => c == ':' || System.Xml.XmlConvert.IsStartNCNameChar(c)));
+    private static readonly Lazy<string> NameCharLazy = new(() => BuildNameClass(static c => c == ':' || System.Xml.XmlConvert.IsNCNameChar(c)));
+    private static string NameStart => NameStartLazy.Value;
+    private static string NameChar => NameCharLazy.Value;
+
+    private static string BuildNameClass(Func<char, bool> pred)
+    {
+        var sb = new StringBuilder();
+        for (int c = 0; c <= 0xFFFF; c++)
+        {
+            if (c is >= 0xD800 and <= 0xDFFF || !pred((char)c)) continue;
+            int hi = c;
+            while (hi < 0xFFFF && !(hi + 1 is >= 0xD800 and <= 0xDFFF) && pred((char)(hi + 1))) hi++;
+            sb.Append("\\u").Append(c.ToString("X4"));
+            if (hi > c) sb.Append("-\\u").Append(hi.ToString("X4"));
+            c = hi;
+        }
+        return sb.ToString();
+    }
     private const string Space = @"\x20\t\n\r";
     private const string AnyCodePoint = @"(?:[^\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])";
 

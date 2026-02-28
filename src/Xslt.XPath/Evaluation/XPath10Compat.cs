@@ -42,8 +42,9 @@ internal static class XPath10Compat
     //   A  single item or optional single item: only the first item is used
     //   S  xs:string?: first item; a non-string value goes through fn:string
     //   s  xs:string: like S, and the empty sequence becomes ""
-    //   N  numeric?: first item; a non-numeric value goes through fn:number
-    //   D  xs:double: like N, and the empty sequence becomes NaN
+    //   N  numeric?: first item; a non-numeric value goes through fn:number;
+    //      the empty sequence becomes NaN (QT3 xpath-compat-0302, attr/version-021)
+    //   D  xs:double: like N
     private static readonly Dictionary<string, string> FnSignatures = new(StringComparer.Ordinal)
     {
         ["string"] = "A", ["number"] = "A", ["data"] = "-",
@@ -60,7 +61,20 @@ internal static class XPath10Compat
         ["distinct-values"] = "-s",
         ["name"] = "A", ["local-name"] = "A", ["namespace-uri"] = "A", ["node-name"] = "A", ["root"] = "A",
         ["base-uri"] = "A", ["document-uri"] = "A", ["nilled"] = "A", ["lang"] = "SA", ["id"] = "-A", ["idref"] = "-A",
-        ["index-of"] = "-A",
+        ["index-of"] = "-As", ["sum"] = "-A", ["min"] = "-s", ["max"] = "-s", ["deep-equal"] = "--s",
+        ["collection"] = "S", ["trace"] = "-s", ["error"] = "As",
+        // date, time and duration functions: every parameter is xs:...? (single item or optional single item)
+        ["dateTime"] = "AA",
+        ["years-from-duration"] = "A", ["months-from-duration"] = "A", ["days-from-duration"] = "A",
+        ["hours-from-duration"] = "A", ["minutes-from-duration"] = "A", ["seconds-from-duration"] = "A",
+        ["year-from-dateTime"] = "A", ["month-from-dateTime"] = "A", ["day-from-dateTime"] = "A", ["hours-from-dateTime"] = "A",
+        ["minutes-from-dateTime"] = "A", ["seconds-from-dateTime"] = "A", ["timezone-from-dateTime"] = "A",
+        ["year-from-date"] = "A", ["month-from-date"] = "A", ["day-from-date"] = "A", ["timezone-from-date"] = "A",
+        ["hours-from-time"] = "A", ["minutes-from-time"] = "A", ["seconds-from-time"] = "A", ["timezone-from-time"] = "A",
+        ["adjust-dateTime-to-timezone"] = "AA", ["adjust-date-to-timezone"] = "AA", ["adjust-time-to-timezone"] = "AA",
+        // QName and namespace functions
+        ["QName"] = "Ss", ["resolve-QName"] = "SA", ["prefix-from-QName"] = "A", ["local-name-from-QName"] = "A",
+        ["namespace-uri-from-QName"] = "A", ["namespace-uri-for-prefix"] = "SA", ["in-scope-prefixes"] = "A",
     };
 
     /// <summary>Converts the evaluated arguments of a call in place according to the compatibility function-conversion rules.</summary>
@@ -81,6 +95,9 @@ internal static class XPath10Compat
         for (int i = 0; i < args.Length && i < sig.Length; i++) args[i] = ConvertArg(sig[i], args[i]);
     }
 
+    /// <summary>The first-item rule: a sequence of several items is replaced by its first item.</summary>
+    internal static ISequence FirstItem(ISequence s) => s.Count > 1 ? s[0] : s;
+
     private static ISequence ConvertArg(char kind, ISequence arg)
     {
         if (kind == '-') return arg;
@@ -99,7 +116,7 @@ internal static class XPath10Compat
                 }
             default: // 'N' or 'D'
                 {
-                    if (n == 0) return kind == 'D' ? NaN : arg;
+                    if (n == 0) return NaN;
                     var a = Atomics.AtomizeItem(arg[0]);
                     return AtomicTypes.IsNumeric(a) ? a : Number(a);
                 }

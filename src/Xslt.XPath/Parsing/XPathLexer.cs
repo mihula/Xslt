@@ -178,14 +178,23 @@ internal struct XPathLexer
 
     private static bool IsDigit(char c) => c >= '0' && c <= '9';
 
-    internal static bool IsNameStart(char c) => c == '_' || char.IsLetter(c);
+    /// <summary>
+    /// NCName start character (XML 1.0 Fifth Edition NameStartChar without ':'). Surrogates are accepted as the two halves of the
+    /// supplementary range U+10000-U+EFFFF (a lone surrogate is not checked).
+    /// </summary>
+    internal static bool IsNameStart(char c) =>
+        (uint)((c | 0x20) - 'a') <= 'z' - 'a' || c == '_'
+        || (c >= 0xC0 && c <= 0x2FF && c != 0xD7 && c != 0xF7)
+        || (c >= 0x370 && c <= 0x1FFF && c != 0x37E)
+        || c == 0x200C || c == 0x200D
+        || (c >= 0x2070 && c <= 0x218F) || (c >= 0x2C00 && c <= 0x2FEF) || (c >= 0x3001 && c <= 0xD7FF)
+        || (c >= 0xD800 && c <= 0xDFFF)
+        || (c >= 0xF900 && c <= 0xFDCF) || (c >= 0xFDF0 && c <= 0xFFFD);
 
-    internal static bool IsNameChar(char c)
-    {
-        if (c == '_' || c == '-' || c == '.' || c == '·' || char.IsLetterOrDigit(c)) return true;
-        var cat = char.GetUnicodeCategory(c);
-        return cat is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark;
-    }
+    /// <summary>NCName character (XML 1.0 Fifth Edition NameChar without ':').</summary>
+    internal static bool IsNameChar(char c) =>
+        IsNameStart(c) || c == '-' || c == '.' || (c >= '0' && c <= '9') || c == 0xB7
+        || (c >= 0x300 && c <= 0x36F) || c == 0x203F || c == 0x2040;
 
     /// <summary>Resolves doubled quotes in a string-literal token (including its surrounding quotes).</summary>
     internal static string UnescapeString(string source, Token t)
