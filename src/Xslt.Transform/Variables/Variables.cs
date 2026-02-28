@@ -28,6 +28,20 @@ internal sealed class VarDef(QName name, XPathExpression? select, SequenceConstr
         else value = Type != null ? Body.Evaluate(ctx) : Body.BuildTree(ctx).Root;
         return Type == null ? value : Type.Convert(value, errorCode, $"The value of ${Name}");
     }
+
+    /// <summary>
+    /// The default value of a parameter that was not supplied. A default that cannot be converted to the declared type is XTTE0600; an
+    /// absent default (no select, empty content) with a declared type that rejects the empty sequence makes the parameter required (XTDE0610).
+    /// </summary>
+    public ISequence EvaluateParamDefault(ExecContext ctx)
+    {
+        bool absent = Select == null && (Body == null || Body.IsEmpty);
+        try { return Evaluate(ctx, VariableValue.ParameterDefaultError); }
+        catch (XsltDynamicException e) when (absent && Type != null && e.ErrorCode == VariableValue.ParameterDefaultError)
+        {
+            throw new XsltDynamicException("XTDE0610", $"No value was supplied for the parameter ${Name}, and the empty sequence is not a valid default for its type");
+        }
+    }
 }
 
 /// <summary>Computes the value of a variable, parameter default or with-param.</summary>
@@ -35,6 +49,7 @@ internal static class VariableValue
 {
     public const string VariableTypeError = "XTTE0570";
     public const string ParameterTypeError = "XTTE0590";
+    public const string ParameterDefaultError = "XTTE0600";
 
     public static ISequence Evaluate(ExecContext ctx, XPathExpression? select, SequenceConstructor? body)
     {
@@ -116,7 +131,7 @@ internal sealed class ParamDeclaration(VarDef def, bool required, bool tunnel)
     {
         if (supplied != null) return Type == null ? supplied : Type.Convert(supplied, VariableValue.ParameterTypeError, $"The value supplied for parameter ${Name}");
         if (Required) throw new XsltDynamicException("XTDE0700", $"No value supplied for the required parameter ${Name}");
-        return def.Evaluate(ctx, VariableValue.ParameterTypeError);
+        return def.EvaluateParamDefault(ctx);
     }
 }
 
@@ -203,7 +218,7 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
     public int Precedence { get; } = precedence;
 
     /// <summary>The value of the variable (or of a parameter without a supplied value).</summary>
-    public ISequence Evaluate(ExecContext ctx) => def.Evaluate(ctx, IsParam ? VariableValue.ParameterTypeError : VariableValue.VariableTypeError);
+    public ISequence Evaluate(ExecContext ctx) => IsParam ? def.EvaluateParamDefault(ctx) : def.Evaluate(ctx, VariableValue.VariableTypeError);
 
     /// <summary>A value supplied by the host for a global parameter, converted to the declared type.</summary>
     public ISequence Supplied(ISequence value) =>

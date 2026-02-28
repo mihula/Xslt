@@ -74,7 +74,11 @@ internal sealed class RunState
     /// <summary>The tunnel parameters in effect for the template being executed (dynamically scoped, see <c>ParamBinding</c>); null when empty.</summary>
     public Dictionary<QName, ISequence>? Tunnel { get; set; }
 
-    public void Message(string text) => Transformation.MessageHandler?.Invoke(text);
+    public void Message(string text, INode? content = null)
+    {
+        if (content != null) Transformation.MessageNodeHandler?.Invoke(content);
+        Transformation.MessageHandler?.Invoke(text);
+    }
 }
 
 /// <summary>Execution context of an instruction: the XPath dynamic context (focus and variables) plus XSLT state.</summary>

@@ -55,7 +55,8 @@ internal static class NamespaceNodes
     public static INode Create(string prefix, string uri)
     {
         var t = new TreeSink();
-        t.StartElement(new QName("", "scratch"));
+        // A default namespace node cannot be declared on an element in no namespace, so the scratch element takes that namespace.
+        t.StartElement(new QName(prefix.Length == 0 ? uri : "", "scratch"));
         t.Namespace(prefix, uri);
         t.EndElement();
         var doc = t.Complete();

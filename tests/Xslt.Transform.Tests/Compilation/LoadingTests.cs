@@ -232,9 +232,11 @@ public class LoadingTests
     }
 
     [Fact]
-    public void StripSpace_IgnoresXmlSpaceOfTheSource() =>
-        Assert.Equal("0", T.Out(T.Sheet(
-            "<xsl:strip-space elements=\"*\"/><xsl:template match=\"/\"><xsl:value-of select=\"count(/doc/c/text())\"/></xsl:template>"), Spaces));
+    public void StripSpace_HonoursXmlSpacePreserveOfTheSource() =>
+        // W3C strip-space-022: whitespace under xml:space="preserve" is kept; xml:space="default" restores stripping.
+        Assert.Equal("1|0", T.Out(T.Sheet(
+            "<xsl:strip-space elements=\"*\"/><xsl:template match=\"/\"><xsl:value-of select=\"count(/doc/c/text()), count(/doc/c/d/text())\" separator=\"|\"/></xsl:template>"),
+            "<doc><c xml:space=\"preserve\"> <d xml:space=\"default\"> </d></c></doc>"));
 
     [Fact]
     public void StripSpace_InitialContextNodeMapsToTheStrippedCopy() =>

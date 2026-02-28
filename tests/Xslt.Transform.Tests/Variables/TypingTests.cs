@@ -30,7 +30,7 @@ public class TypingTests
 
     [Fact]
     public void Variable_AsWithContentIsASequenceNotATree() =>
-        Assert.Equal("a,b", T.Do("<xsl:variable name=\"v\" as=\"item()*\"><xsl:text>a</xsl:text><xsl:text>b</xsl:text></xsl:variable><xsl:value-of select=\"$v\" separator=\",\"/>"));
+        Assert.Equal("a,b", T.Do("<xsl:variable name=\"v\" as=\"item()*\"><xsl:sequence select=\"'a'\"/><xsl:sequence select=\"'b'\"/></xsl:variable><xsl:value-of select=\"$v\" separator=\",\"/>"));
 
     [Fact]
     public void Variable_ZeroLengthTextNodeSurvivesInASequence() =>
