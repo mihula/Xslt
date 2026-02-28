@@ -591,13 +591,13 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null)
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false)
     {
         var vop = ToValueOp(op);
         int na = a.Count, nb = b.Count;
         if (na == 0 || nb == 0) return false;
         if (op == BinaryOp.GenEq && (na >= AtomIndex.MinLength || nb >= AtomIndex.MinLength)
-            && TryIndexedEquals(a, na, b, nb, collation, out bool eq)) return eq;
+            && TryIndexedEquals(a, na, b, nb, collation, aIsStable, bIsStable, out bool eq)) return eq;
         if (nb == 1)
         {
             var single = AtomizeItem(b[0]);
@@ -628,7 +628,7 @@ public static partial class Atomics
     /// sides are all integers or all string-like (see <see cref="AtomIndex"/>), where no type error can occur and equality is hash
     /// equality; returns false (and the caller scans pairwise) otherwise.
     /// </summary>
-    private static bool TryIndexedEquals(ISequence a, int na, ISequence b, int nb, Evaluation.XPathCollation? collation, out bool result)
+    private static bool TryIndexedEquals(ISequence a, int na, ISequence b, int nb, Evaluation.XPathCollation? collation, bool aIsStable, bool bIsStable, out bool result)
     {
         result = false;
         bool bigIsB = nb >= na;
@@ -647,7 +647,7 @@ public static partial class Atomics
             }
             return true;
         }
-        var idx = AtomIndex.For(big, immediate: nsmall >= AtomIndex.MinLength);
+        var idx = AtomIndex.For(big, bigIsB ? bIsStable : aIsStable, immediate: nsmall >= AtomIndex.MinLength);
         if (idx == null) return false;
         if (idx.IsStrings && collation != null) return false;
         int shape = idx.IsIntegers ? 1 : 2;
@@ -673,6 +673,25 @@ public static partial class Atomics
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
     public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null)
     {
+        // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
+        if (x is XsInteger xi && y is XsInteger yi)
+        {
+            long l = xi.Value, r = yi.Value;
+            switch (valueOp)
+            {
+                case BinaryOp.ValEq: return l == r;
+                case BinaryOp.ValNe: return l != r;
+                case BinaryOp.ValLt: return l < r;
+                case BinaryOp.ValLe: return l <= r;
+                case BinaryOp.ValGt: return l > r;
+                case BinaryOp.ValGe: return l >= r;
+            }
+        }
+        else if (collation == null && x is XsString xs && y is XsString ys)
+        {
+            if (valueOp == BinaryOp.ValEq) return string.Equals(xs.Value, ys.Value, StringComparison.Ordinal);
+            if (valueOp == BinaryOp.ValNe) return !string.Equals(xs.Value, ys.Value, StringComparison.Ordinal);
+        }
         bool ux = x is XsUntypedAtomic, uy = y is XsUntypedAtomic;
         if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y);
         else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x);

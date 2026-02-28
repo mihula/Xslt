@@ -15,6 +15,8 @@ internal sealed class AtomIndex
     private enum Kind { None, Integers, Strings }
 
     public const int MinLength = 32;
+    /// <summary>Operands from anything but a variable reference are remembered in the cache only from this length on.</summary>
+    public const int CacheMinLength = 1024;
 
     private readonly Kind _kind;
     private readonly HashSet<long>? _ints;
@@ -73,10 +75,18 @@ internal sealed class AtomIndex
     /// The cached index for a sequence whose backing array is stable, built on the second probe of the same array
     /// (a one-off comparison is cheaper as a plain scan that can stop early). Null when no index should be used.
     /// </summary>
-    public static AtomIndex? For(ISequence s, bool immediate = false)
+    public static AtomIndex? For(ISequence s, bool stable, bool immediate = false)
     {
         IItem[]? arr = s switch { ArraySequence a => a.Items, XdmSequence x => x.FullArray, _ => null };
         if (arr == null || arr.Length < MinLength) return null;
+        if (!stable && arr.Length < CacheMinLength)
+        {
+            // A fresh, short operand (an inline sequence evaluated per iteration): registering it in the cache would cost more than
+            // the scan it saves, so it is indexed only when it is compared against another large sequence, and not remembered.
+            if (!immediate) return null;
+            var once = Build(arr, 0, arr.Length);
+            return once.Usable ? once : null;
+        }
         var e = Cache.GetValue(arr, static _ => new Entry());
         if (e.Index == null)
         {
