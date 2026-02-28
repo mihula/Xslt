@@ -670,6 +670,7 @@ public static class XPathEvaluator
 internal sealed class RangeSequence(long start, int count) : ISequence
 {
     public int Count => count;
+    public long Start => start;
     public IItem this[int index]
     {
         get

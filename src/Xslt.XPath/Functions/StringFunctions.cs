@@ -139,6 +139,25 @@ internal static class StringFunctions
     private static string Translate(string s, string map, string trans)
     {
         var sb = new StringBuilder(s.Length);
+        if (map.Length > 16 && s.Length > 16)
+        {
+            // Large map and input: one pass over the map builds the lookup (first occurrence wins), then O(1) per input character.
+            var transRunes = new List<Rune>();
+            foreach (var t in trans.EnumerateRunes()) transRunes.Add(t);
+            var lookup = new Dictionary<int, int>();   // rune value -> index into trans, -1 = delete
+            int pos = 0;
+            foreach (var m in map.EnumerateRunes())
+            {
+                lookup.TryAdd(m.Value, pos < transRunes.Count ? pos : -1);
+                pos++;
+            }
+            foreach (var r in s.EnumerateRunes())
+            {
+                if (!lookup.TryGetValue(r.Value, out int ti)) sb.Append(r.ToString());
+                else if (ti >= 0) sb.Append(transRunes[ti].ToString());
+            }
+            return sb.ToString();
+        }
         foreach (var r in s.EnumerateRunes())
         {
             int idx = -1, k = 0;
