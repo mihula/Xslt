@@ -13,6 +13,21 @@ public class EngineBugTests
         Assert.Equal(expected, T.Do($"<xsl:value-of select=\"format-time(xs:time('15:15:00'), '{picture}', 'en', (), ())\"/>",
             attrs: "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""));
 
+    // math-3303: round-half-to-even on a double works on its exact value, not on its 15-digit decimal rendering.
+    [Theory]
+    [InlineData("180.0180e0, 2", "180.02")]
+    [InlineData("150.0150e0, 2", "150.01")]
+    [InlineData("250.0250e0, 2", "250.03")]
+    [InlineData("-250.0250e0, 2", "-250.03")]
+    [InlineData("2.5e0", "2")]
+    [InlineData("3.5e0", "4")]
+    [InlineData("-0.5e0", "-0")]
+    [InlineData("250.0e0, -2", "200")]
+    [InlineData("150.0e0, -2", "200")]
+    [InlineData("1.25e0, 1", "1.2")]
+    public void RoundHalfToEven_OnDoubles(string args, string expected) =>
+        Assert.Equal(expected, T.Do($"<xsl:value-of select=\"round-half-to-even({args})\"/>"));
+
     // choose-0106: untypedAtomic = QName casts the untyped value with the in-scope namespaces of the expression.
     [Fact]
     public void UntypedAtomicComparedWithQName_UsesInScopeNamespacesOfEachExpression() =>
