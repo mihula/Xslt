@@ -19,6 +19,7 @@ public sealed class CliOptions
     public bool Stub { get; set; }
     public string? ExcludeSet { get; set; }
     public int HeavyTimeoutMs { get; set; } = 2000;
+    public int HeavyParallelism { get; set; } = Math.Min(8, Environment.ProcessorCount);
     public string? Baseline { get; set; }
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
@@ -43,6 +44,7 @@ public sealed class CliOptions
                 case "--check-survey": o.CheckSurvey = true; break;
                 case "--stub": o.Stub = true; break;
                 case "--exclude-set": o.ExcludeSet = Next(); break;
+                case "--heavy-parallel": o.HeavyParallelism = int.Parse(Next()); break;
                 case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
                 case "--baseline": o.Baseline = Next(); break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
@@ -57,7 +59,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000]";
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -113,12 +115,14 @@ public static class Program
                 return;
             }
             var counts = new int[5];
-            foreach (var tc in set.Cases)
+            // Tests of one set normally run in sequence; a heavy set (hundreds of independent, multi-second tests)
+            // is spread over the cores instead, otherwise a full run takes the better part of an hour.
+            void RunCase(TestCase tc)
             {
                 var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc));
                 bucketCounts.AddOrUpdate(bucket, 1, (_, n) => n + 1);
-                counts[(int)bucket]++;
-                if (testGlob != null && !testGlob.IsMatch(tc.Name)) continue;
+                Interlocked.Increment(ref counts[(int)bucket]);
+                if (testGlob != null && !testGlob.IsMatch(tc.Name)) return;
                 TestResult r;
                 if (excludeGlob != null && SetMatches(excludeGlob, s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: --exclude-set");
                 else if (o.ExcludeHeavy && IsHeavy(s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: heavy test-set");
@@ -128,6 +132,10 @@ public static class Program
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
+            if (IsHeavy(s) && o.HeavyParallelism > 1)
+                Parallel.ForEach(set.Cases, new ParallelOptions { MaxDegreeOfParallelism = o.HeavyParallelism }, RunCase);
+            else
+                foreach (var tc in set.Cases) RunCase(tc);
             perFile[s.File] = counts;
             int n = Interlocked.Increment(ref done);
             if (!o.Verbose && n % 50 == 0) Console.Error.WriteLine($"  ... {n}/{sets.Count} test-sets");
