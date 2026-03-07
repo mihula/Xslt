@@ -136,6 +136,23 @@ public static partial class Atomics
         throw new XPathException("FONS0004", $"No namespace binding for prefix \"{s.Substring(0, c)}\"");
     }
 
+    /// <summary>Cast of an untyped value to xs:QName with the in-scope namespaces of the expression (general comparison, XPath 2.0 3.5.2).</summary>
+    private static XsQName CastToQName(string s, Parsing.StaticNamespaces ns)
+    {
+        s = Trim(s);
+        int c = s.IndexOf(':');
+        if (c < 0)
+        {
+            if (!IsNCName(s)) throw BadLexical(s, XsType.QName);
+            return new XsQName(new QName(ns.DefaultElementNamespace ?? "", s));
+        }
+        string prefix = s.Substring(0, c);
+        if (!IsNCName(prefix) || !IsNCName(s.Substring(c + 1))) throw BadLexical(s, XsType.QName);
+        if (!ns.TryResolve(prefix, out var uri))
+            throw new XPathException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
+        return new XsQName(new QName(uri, s.Substring(c + 1), prefix));
+    }
+
     private static bool IsNCName(string s)
     {
         if (s.Length == 0) return false;
@@ -591,7 +608,7 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false)
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null)
     {
         var vop = ToValueOp(op);
         int na = a.Count, nb = b.Count;
@@ -602,7 +619,7 @@ public static partial class Atomics
         {
             var single = AtomizeItem(b[0]);
             for (int i = 0; i < na; i++)
-                if (GeneralPair(vop, AtomizeItem(a[i]), single, collation)) return true;
+                if (GeneralPair(vop, AtomizeItem(a[i]), single, collation, namespaces)) return true;
             return false;
         }
         if (na == 1)
@@ -610,7 +627,7 @@ public static partial class Atomics
             // Not materialised: a large right operand is scanned lazily and the scan stops at the first hit.
             var x = AtomizeItem(a[0]);
             for (int j = 0; j < nb; j++)
-                if (GeneralPair(vop, x, AtomizeItem(b[j]), collation)) return true;
+                if (GeneralPair(vop, x, AtomizeItem(b[j]), collation, namespaces)) return true;
             return false;
         }
         var bAtoms = Atomize(b);
@@ -618,7 +635,7 @@ public static partial class Atomics
         {
             var x = AtomizeItem(a[i]);
             for (int j = 0; j < bAtoms.Length; j++)
-                if (GeneralPair(vop, x, bAtoms[j], collation)) return true;
+                if (GeneralPair(vop, x, bAtoms[j], collation, namespaces)) return true;
         }
         return false;
     }
@@ -671,7 +688,7 @@ public static partial class Atomics
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
-    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null)
+    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null)
     {
         // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
         if (x is XsInteger xi && y is XsInteger yi)
@@ -693,18 +710,18 @@ public static partial class Atomics
             if (valueOp == BinaryOp.ValNe) return !string.Equals(xs.Value, ys.Value, StringComparison.Ordinal);
         }
         bool ux = x is XsUntypedAtomic, uy = y is XsUntypedAtomic;
-        if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y);
-        else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x);
+        if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y, namespaces);
+        else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x, namespaces);
         // untyped vs untyped: both compared as strings (ValueCompare treats untyped as string).
         return ValueCompare(valueOp, x, y, collation);
     }
 
-    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
+    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other, Parsing.StaticNamespaces? namespaces = null) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
     {
         Cat.Numeric => Cast(u, XsType.Double),
         Cat.Str => new XsString(u.Value),
         Cat.Bool => Cast(u, XsType.Boolean),
-        Cat.QName => Cast(u, XsType.QName),
+        Cat.QName => namespaces != null ? CastToQName(u.Value, namespaces) : Cast(u, XsType.QName),
         Cat.Date => Cast(u, XsType.Date),
         Cat.Other when IsDateTimeFamily(other.Type) => Cast(u, other.Type),
         _ => throw new XPathException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
