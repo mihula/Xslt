@@ -145,6 +145,35 @@ public class EnvironmentTests : IDisposable
     }
 }
 
+public class SourceLoaderTests
+{
+    private static string Canon(string xml) => XmlCompare.CanonOf(SourceLoader.LoadText(xml, "file:///x.xml").Root, false);
+
+    [Fact]
+    public void WhitespaceInElementOnlyContentIsIgnorableWithADtd() =>
+        Assert.Equal("<t><a></a><a></a></t>", Canon("<!DOCTYPE t [<!ELEMENT t (a*)><!ELEMENT a EMPTY>]>\n<t>\n  <a/>\n  <a/>\n</t>"));
+
+    [Fact]
+    public void WhitespaceInMixedContentIsKeptWithADtd() =>
+        Assert.Equal("<t> <a></a> </t>", Canon("<!DOCTYPE t [<!ELEMENT t (#PCDATA|a)*><!ELEMENT a EMPTY>]>\n<t> <a/> </t>"));
+
+    [Fact]
+    public void WhitespaceIsKeptWithoutADoctype() =>
+        Assert.Equal("<t>\n  <a></a>\n</t>", Canon("<t>\n  <a/>\n</t>"));
+
+    [Fact]
+    public void InvalidDocumentsStillLoad() =>
+        Assert.Equal("<t><b></b></t>", Canon("<!DOCTYPE t [<!ELEMENT t (a*)>]><t><b/></t>"));
+
+    [Fact]
+    public void EntitiesAreExpanded() =>
+        Assert.Equal("<t>x</t>", Canon("<!DOCTYPE t [<!ENTITY e \"x\">]><t>&e;</t>"));
+
+    [Fact]
+    public void ExternalNonFileEntitiesAreRefused() =>
+        Assert.ThrowsAny<System.Xml.XmlException>(() => Canon("<!DOCTYPE t [<!ENTITY e SYSTEM \"http://example.invalid/e.xml\">]><t>&e;</t>"));
+}
+
 public class SupportProfileTests
 {
     private static Dependency D(string type, string? value, bool satisfied = true) => new(type, value, satisfied);

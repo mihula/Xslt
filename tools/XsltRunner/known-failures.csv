@@ -1,0 +1,100 @@
+test,category,reason
+as/as-1303,test-data,Expected result is pretty-printed (indentation inside <out>) that the stylesheet cannot produce.
+as/as-1304,test-data,Expected result is pretty-printed (indentation inside <out>) that the stylesheet cannot produce.
+attribute/attribute-0004,test-data,Expects the processor-generated namespace prefix p_1; the assertion does not use ignore-prefixes.
+attribute/attribute-0601,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+attribute-set/attribute-set-1508,engine-bug,Whitespace text copied by the built-in rules is missing between the constructed elements (not diagnosed yet).
+attribute-set/attribute-set-1509,engine-bug,Whitespace text copied by the built-in rules is missing between the constructed elements (not diagnosed yet).
+attribute-set/attribute-set-1802,engine-bug,An attribute set sees a local variable of the instantiating template; only global variables are visible there.
+avt/avt-1205,engine-bug,Zero-length text nodes in a function result are not discarded when an attribute value template joins the items (extra spaces).
+backwards/backwards-012,engine-bug,XTTE1020 raised for a sort key sequence in backwards-compatible mode; only the first item must be used.
+backwards/backwards-038,engine-bug,xsl:key/key() in backwards-compatible mode finds nothing (conversion of the use expression).
+backwards/backwards-041,engine-bug,Function-call argument conversion in backwards-compatible mode.
+backwards/backwards-046,needs-xslt30,Uses a template named xsl:initial-template (XSLT 3.0 convention; reserved name XTSE0080 in 2.0).
+base-uri/base-uri-024,engine-limit,The base URI of a copied element is not retained (the XDM keeps one base URI per document); documented gap.
+base-uri/base-uri-046,engine-limit,The base URI of a copied element is not retained (the XDM keeps one base URI per document); documented gap.
+bug/bug-1402,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+character-map/character-map-026,needs-xslt30,Output method adaptive.
+choose/choose-0106,engine-bug,A QName cast uses the wrong in-scope namespaces (FONS0004) when the same expression runs in different namespace contexts.
+choose/choose-0202,needs-xslt30,Uses a template named xsl:initial-template (reserved name XTSE0080 in 2.0).
+collations/collations-0128,needs-xslt30,Uses xsl:evaluate.
+collection/collection-005,needs-xslt30,Uses xsl:mode.
+construct-node/construct-node-018,engine-bug,Zero-length text nodes in a sequence must be discarded before the items are joined with a separator.
+construct-node/construct-node-019,engine-bug,Zero-length text nodes in a sequence must be discarded before the items are joined with a separator.
+construct-node/construct-node-020,engine-bug,Zero-length text nodes in a sequence must be discarded before the items are joined with a separator.
+date/date-064,engine-bug,Output of the a.m./p.m. formatting test differs from the expected file (not diagnosed yet).
+disable-output-escaping/doe-0409,needs-xslt30,Uses a template named xsl:initial-template (reserved name XTSE0080 in 2.0).
+docbook/docbook-001,engine-limit,Needs the extension function exsl:node-set (no extension functions are provided); assertion also uses an EQName.
+docbook/docbook-002,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+embedded-stylesheet/embedded-stylesheet-001,engine-bug,xsl:xpath-default-namespace on an ancestor of an embedded stylesheet must have no effect; the engine applies it.
+embedded-stylesheet/embedded-stylesheet-004,engine-bug,xsl:exclude-result-prefixes on an ancestor of an embedded stylesheet must have no effect; the engine applies it.
+embedded-stylesheet/embedded-stylesheet-014,engine-bug,use-when="false()" on the root element of an included module is ignored.
+embedded-stylesheet/embedded-stylesheet-015,engine-bug,use-when="false()" on the root element of an imported module is ignored.
+error/error-0047a,engine-bug,An initial mode and an initial template together must raise XTDE0047.
+error/error-0420a,engine-bug,XTDE0420 (attribute copied into a document node) is not detected.
+error/error-0440a,engine-bug,XTDE0440 (default namespace node on a no-namespace element) is not detected.
+error/error-0440b,engine-bug,XTDE0440 (default namespace node on a no-namespace element) is not detected.
+error/error-0600a,engine-bug,Wrong error code (XTTE0590 instead of XTTE0600) for a parameter default that cannot be converted.
+error/error-0610a,engine-bug,Wrong error code (XTTE0590 instead of XTDE0610).
+error/error-0610c,engine-bug,Wrong error code (XTTE0590 instead of XTDE0610).
+error/error-1160a,engine-bug,XTRE1160 (fragment identifier of document()) is not raised.
+error/error-1270a,engine-bug,key() without a context node must raise XTDE1270 (XPDY0002 is raised).
+error/error-1270c,engine-bug,key() on a tree whose root is not a document node must raise XTDE1270.
+error/error-1370a,engine-bug,unparsed-entity-uri() without a context node must raise XTDE1370 (XPDY0002 is raised).
+error/error-1370b,engine-bug,unparsed-entity-uri() on a tree whose root is not a document node must raise XTDE1370.
+error/error-1380a,engine-bug,unparsed-entity-public-id() without a context node must raise XTDE1380 (XPDY0002 is raised).
+error/error-1380b,engine-bug,unparsed-entity-public-id() on a tree whose root is not a document node must raise XTDE1380.
+for-each-group/for-each-group-068,spec-ambiguity,Non-transitive grouping example of erratum E25; the result depends on how the erratum is read.
+for-each-group/for-each-group-084,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+for-each-group/for-each-group-085,engine-bug,Whitespace text in the result around the groups that the expected result does not have (current-group() in a variable; not diagnosed yet).
+for-each-group/for-each-group-091,needs-xslt30,Uses a template named xsl:initial-template (reserved name XTSE0080 in 2.0).
+format-number/format-number-070,test-data,The test names the initial template main but the stylesheet has no such template.
+function/function-0119a,engine-bug,The attribute required on xsl:param of xsl:function is accepted; XSLT 2.0 must reject it with XTSE0090.
+function/function-0120a,engine-bug,The attribute required on xsl:param of xsl:function is accepted; XSLT 2.0 must reject it with XTSE0090.
+function/function-0302,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
+function/function-1902,needs-xslt30,Uses the attribute expand-text (XSLT 3.0).
+id/id-041,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
+initial-template/initial-template-002a,spec-ambiguity,XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them.
+initial-template/initial-template-003a,spec-ambiguity,XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them.
+match/match-103,engine-bug,Pattern predicates on a parentless attribute node match more nodes than expected.
+match/match-110,engine-bug,Pattern predicates on a parentless attribute node match more nodes than expected.
+match/match-111,engine-bug,Pattern predicates on a parentless attribute node match more nodes than expected.
+match/match-112,engine-bug,Pattern predicates on a parentless attribute node match more nodes than expected.
+match/match-113,engine-bug,Pattern predicates on a parentless attribute node match more nodes than expected.
+match/match-248,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+match/match-254,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+math/math-3303,engine-bug,round-half-to-even on doubles with a precision gives a different value for the sixth row.
+math/math-3303a,engine-bug,round-half-to-even on doubles with a precision gives a different value for the sixth row.
+message/message-0202,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+message/message-0304,engine-bug,Zero-length text nodes in an xsl:message sequence must be discarded before the items are joined.
+message/message-0312,engine-limit,The message handler receives the string value of a message; assert-message needs the document node and its elements.
+message/message-0403,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+namespace/namespace-0912,engine-bug,A variable typed element(p) rejects an element in no namespace constructed under a default namespace (XTTE0570).
+namespace/namespace-3005,spec-ambiguity,Erratum FO.E42 (comparing namespace nodes with deep-equal): the engine raises XTDE0420 for the namespace node with an empty prefix.
+namespace/namespace-3301,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+number/number-1004,engine-bug,xsl:number without a context item must raise XTTE0990 (XTSE0010 is raised).
+output/output-0724,needs-xslt30,Uses the attribute html-version of xsl:output (XSLT 3.0).
+output/output-0725,needs-xslt30,Uses the attribute html-version of xsl:output (XSLT 3.0).
+output/output-0726,needs-xslt30,Uses the attribute html-version of xsl:output (XSLT 3.0).
+regex-classes/*,unicode-version,Expected results come from Unicode 3.1/5.2/6.0 category data; .NET uses newer data.
+regex-syntax-xslt20/regex-syntax-xslt20-0984,unicode-version,Character class \w tested against Unicode 3.1 data; .NET uses newer data.
+regex-syntax-xslt20/regex-syntax-xslt20-0985,unicode-version,Character class tested against Unicode 3.1 data; .NET uses newer data.
+resolve-uri/resolve-uri-021,engine-limit,A processing instruction with its own base URI (external entity) is not supported; documented gap.
+result-document/result-document-0102,engine-bug,Nodes of a secondary result document do not get its URI as base URI.
+select/select-2303,engine-bug,Zero-length text nodes in a sequence must be discarded before the items are joined with a separator.
+sequence/sequence-0132,engine-bug,Failing type check in xsl:sequence must raise XTTE0570 (XTSE0010 is raised).
+strip-space/strip-space-003,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
+strip-space/strip-space-005,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
+strip-space/strip-space-022,engine-bug,Whitespace-only text under xml:space="preserve" is not preserved as the test expects.
+strip-space/strip-space-023,engine-bug,A whitespace-only initial context text node subject to space stripping must leave no context item (XPDY0002).
+system-property/system-property-022,needs-xslt30,Uses xsl:evaluate.
+type/type-0168a,engine-bug,Run-time cast of a string to xs:QName must fail with XPTY0004 in XSLT 2.0.
+unparsed-entity-uri/unparsed-entity-05,engine-limit,Unparsed entities are not carried over by xsl:copy-of of a document node; documented gap.
+unparsed-entity-uri/unparsed-entity-06,engine-limit,Unparsed entities are not carried over by xsl:copy-of of a document node; documented gap.
+unparsed-text/unparsed-text-2003,test-data,Needs live access to www.w3.org (http://www.w3.org/Consortium/mission.html) without declaring available_documents.
+use-when/use-when-0116,engine-bug,use-when="false()" on the root element of an included module is ignored.
+use-when/use-when-0407,engine-bug,function-available('current') must be false in a use-when expression (the engine reports it).
+variable/variable-4802,engine-bug,Pattern that uses a variable and position()=last() is evaluated wrongly.
+version/version-017,engine-limit,The message handler receives the string value of a message; the second assert-message needs the document structure.
+whitespace/whitespace-025,engine-bug,Result of whitespace handling in the test differs from the expected string (not diagnosed yet).
+xpath-default-namespace/xpath-default-namespace-0107,xpath30-assertion,Assertion uses an EQName (Q{uri}local).

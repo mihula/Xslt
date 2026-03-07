@@ -92,8 +92,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         {
             return _docs.GetOrAdd(path, p => new Lazy<XdmDocument>(() =>
             {
-                using var fs = File.OpenRead(p);
-                return XdmTreeBuilder.Load(fs, new Uri(p).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true });
+                return SourceLoader.Load(File.ReadAllBytes(p), new Uri(p).AbsoluteUri);
             })).Value;
         }
         catch (Exception ex) when (ex is IOException or XmlException or UnauthorizedAccessException)
@@ -115,9 +114,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             {
                 return _docs.GetOrAdd(key, _ => new Lazy<XdmDocument>(() =>
                 {
-                    var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
-                    using var reader = XmlReader.Create(new StringReader(s.Content), settings);
-                    return XdmTreeBuilder.Load(reader, DirUri(env.BaseDir) + "inline-source.xml");
+                    return SourceLoader.LoadText(s.Content, DirUri(env.BaseDir) + "inline-source.xml");
                 })).Value.Root;
             }
             catch (XmlException ex) { throw new EnvError("inline source is not well-formed: " + ex.Message); }
