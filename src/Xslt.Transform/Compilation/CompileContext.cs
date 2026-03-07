@@ -62,7 +62,11 @@ internal sealed class CompileContext
     public Scope RootScopeFor(XElement el)
     {
         var s = Scope.Initial(this);
-        foreach (var a in el.Ancestors().Reverse()) s = s.Enter(a);
+        var ancestors = el.Ancestors().Reverse().ToList();
+        // The outermost stylesheet module element: what encloses it (an embedding document) only contributes namespace declarations.
+        int module = ancestors.FindIndex(a => a.Name == XsltNs.Xsl + "stylesheet" || a.Name == XsltNs.Xsl + "transform");
+        if (module < 0 && (el.Name == XsltNs.Xsl + "stylesheet" || el.Name == XsltNs.Xsl + "transform")) module = ancestors.Count;
+        for (int i = 0; i < ancestors.Count; i++) s = s.Enter(ancestors[i], outsideModule: i < module);
         return s.Enter(el);
     }
 

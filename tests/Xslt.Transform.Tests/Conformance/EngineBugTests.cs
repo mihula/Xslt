@@ -28,6 +28,31 @@ public class EngineBugTests
     public void RoundHalfToEven_OnDoubles(string args, string expected) =>
         Assert.Equal(expected, T.Do($"<xsl:value-of select=\"round-half-to-even({args})\"/>"));
 
+    // embedded-stylesheet-001/004: standard attributes on ancestors of an embedded stylesheet module have no effect.
+    private const string Embedding =
+        "<doc xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:foo=\"urn:foo\" xsl:xpath-default-namespace=\"urn:hal\" xsl:exclude-result-prefixes=\"foo\">" +
+        "<xsl:stylesheet version=\"2.0\" id=\"s\"><xsl:template match=\"/\"><out><xsl:copy-of select=\"doc/item\"/></out></xsl:template></xsl:stylesheet>" +
+        "<item/></doc>";
+
+    [Fact]
+    public void EmbeddedStylesheet_AncestorXpathDefaultNamespaceHasNoEffect()
+    {
+        var t = T.Compile(Embedding, baseUri: "file:///test/embed.xml#s").CreateTransformation();
+        t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc><item/></doc>").Root;
+        var r = t.Transform();
+        Assert.Equal("<out xmlns:foo=\"urn:foo\"><item/></out>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+    }
+
+    [Fact]
+    public void EmbeddedStylesheet_AncestorExcludeResultPrefixesHasNoEffect()
+    {
+        string doc = Embedding.Replace("<out>", "<out xmlns:foo=\"urn:foo\">");
+        var t = T.Compile(doc, baseUri: "file:///test/embed.xml#s").CreateTransformation();
+        t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+        var r = t.Transform();
+        Assert.Equal("<out xmlns:foo=\"urn:foo\"/>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+    }
+
     // choose-0106: untypedAtomic = QName casts the untyped value with the in-scope namespaces of the expression.
     [Fact]
     public void UntypedAtomicComparedWithQName_UsesInScopeNamespacesOfEachExpression() =>

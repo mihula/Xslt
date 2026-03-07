@@ -88,22 +88,23 @@ internal sealed class Scope
     }
 
     /// <summary>The scope inside <paramref name="el"/> (same instance when the element changes nothing).</summary>
-    public Scope Enter(XElement el)
+    public Scope Enter(XElement el, bool outsideModule = false)
     {
         bool isXsl = el.Name.Namespace == XsltNs.Xsl;
         // xsl:output and xsl:result-document have their own version attribute (the serialization version): not the standard one.
         bool ownVersion = isXsl && el.Name.LocalName is "output" or "result-document";
-        var verAttr = ownVersion ? null : el.Attribute(isXsl ? "version" : XsltNs.Xsl + "version");
+        var verAttr = ownVersion || outsideModule ? null : el.Attribute(isXsl ? "version" : XsltNs.Xsl + "version");
         XName xpd = isXsl ? "xpath-default-namespace" : XsltNs.Xsl + "xpath-default-namespace";
         XName erp = isXsl ? "exclude-result-prefixes" : XsltNs.Xsl + "exclude-result-prefixes";
         bool hasNsDecl = false;
         foreach (var a in el.Attributes()) if (a.IsNamespaceDeclaration) { hasNsDecl = true; break; }
-        var xpdAttr = el.Attribute(xpd);
+        // Standard attributes on an ancestor of an embedded stylesheet module have no effect (XSLT 2.0 section 3.7); its namespace declarations still count.
+        var xpdAttr = outsideModule ? null : el.Attribute(xpd);
         // extension-element-prefixes excludes the namespaces from the result exactly like exclude-result-prefixes.
-        var erpAttr = el.Attribute(erp);
-        var eepAttr = el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
+        var erpAttr = outsideModule ? null : el.Attribute(erp);
+        var eepAttr = outsideModule ? null : el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
-        var dcAttr = el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
+        var dcAttr = outsideModule ? null : el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
         if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
