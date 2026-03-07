@@ -18,6 +18,8 @@ internal static class ReservedNames
 
     public static void Check(QName name, string what)
     {
+        // xsl:initial-template is the one name in the XSLT namespace a template may have (the default initial template).
+        if (what == "template name" && name.Namespace == "http://www.w3.org/1999/XSL/Transform" && name.Local == "initial-template") return;
         if (Namespaces.Contains(name.Namespace))
             throw new XsltStaticException("XTSE0080", $"The {what} '{name}' is in a reserved namespace");
     }

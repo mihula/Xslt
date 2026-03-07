@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Xslt.XPath.Evaluation;
@@ -43,10 +44,10 @@ internal static partial class XsltFunctionSet
             case NodeKind.Namespace:
                 return null;
             case NodeKind.Document:
-                return (node as XdmNode)?.BaseUri;
+                return RootBaseUri(node);
             case NodeKind.Element:
             {
-                string? parentBase = node.Parent is { } p ? NodeBaseUri(p) : (node as XdmNode)?.BaseUri;
+                string? parentBase = node.Parent is { } p ? NodeBaseUri(p) : RootBaseUri(node);
                 foreach (var attr in node.Attributes)
                 {
                     if (attr.Name.Local == "base" && attr.Name.Namespace == XmlNamespace)
@@ -55,9 +56,26 @@ internal static partial class XsltFunctionSet
                 return parentBase;
             }
             default:
-                return node.Parent is { } parent ? NodeBaseUri(parent) : (node as XdmNode)?.BaseUri;
+                return node.Parent is { } parent ? NodeBaseUri(parent) : RootBaseUri(node);
         }
     }
+
+    /// <summary>
+    /// Base URI overrides of standalone trees made by copying a parentless element: a copy keeps the base URI of the original, while
+    /// the XDM stores one base URI per document. Weak, so trees are collected normally.
+    /// </summary>
+    private static readonly ConditionalWeakTable<XdmDocument, string> BaseUriOverrides = new();
+
+    /// <summary>Gives the standalone tree <paramref name="copy"/> (a copy of <paramref name="original"/> with no parent) the base URI of the original.</summary>
+    /// <param name="deep">A deep copy also copies an <c>xml:base</c> attribute of the element; that attribute then resolves against the base URI of the tree under construction, so no override is needed.</param>
+    internal static void CopyBaseUri(XdmDocument copy, INode original, bool deep)
+    {
+        if (deep && original.Attributes.Any(a => a.Name.Local == "base" && a.Name.Namespace == XmlNamespace)) return;
+        if (NodeBaseUri(original) is { } uri) BaseUriOverrides.AddOrUpdate(copy, uri);
+    }
+
+    private static string? RootBaseUri(INode node) =>
+        node is XdmNode x ? (BaseUriOverrides.TryGetValue(x.Document, out var o) ? o : x.BaseUri) : null;
 
     private static string ResolveAgainst(string relative, string? baseUri) =>
         baseUri == null ? relative : BaseUris.TryResolve(baseUri, relative) ?? relative;

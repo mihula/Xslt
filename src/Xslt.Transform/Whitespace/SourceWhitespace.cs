@@ -81,11 +81,15 @@ internal static class SourceStripper
 {
     /// <summary>
     /// Returns the node of a stripped copy of <paramref name="node"/>'s document that corresponds to <paramref name="node"/>.
-    /// (A whitespace-only text node that is itself removed maps to the node at its position.)
+    /// Null when the node is a whitespace-only text node that is itself stripped.
     /// </summary>
-    public static INode Strip(XdmNode node, SourceWhitespaceRules rules)
+    public static INode? Strip(XdmNode node, SourceWhitespaceRules rules)
     {
         var doc = node.Document;
+        // A whitespace-only text node that is itself stripped no longer exists: there is nothing to map it to.
+        if (node.Kind == NodeKind.Text && IsWhitespace(node.StringValue) && node.Parent is { Kind: NodeKind.Element } owner
+            && rules.ShouldStrip(owner.Name) && !PreservedBySpaceAttribute(owner))
+            return null;
         var tree = new TreeSink(doc.BaseUri);
         NodeCopier.Copy(new StripFilter(tree, rules), doc.Root, true);
         var copy = tree.Complete();
@@ -94,7 +98,7 @@ internal static class SourceStripper
         for (int i = 1; i < node.Index; i++)
         {
             var n = doc.GetNode(i);
-            if (n.Kind == NodeKind.Text && IsWhitespace(n.StringValue) && n.Parent is { Kind: NodeKind.Element } p && rules.ShouldStrip(p.Name))
+            if (n.Kind == NodeKind.Text && IsWhitespace(n.StringValue) && n.Parent is { Kind: NodeKind.Element } p && rules.ShouldStrip(p.Name) && !PreservedBySpaceAttribute(p))
                 removedBefore++;
         }
         return copy.GetNode(node.Index - removedBefore);
@@ -106,17 +110,44 @@ internal static class SourceStripper
         return true;
     }
 
+    private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>True if the nearest <c>xml:space</c> attribute on the element or its ancestors says "preserve" (whitespace is then kept whatever the rules say).</summary>
+    private static bool PreservedBySpaceAttribute(INode element)
+    {
+        for (INode? e = element; e is { Kind: NodeKind.Element }; e = e.Parent)
+            foreach (var a in e.Attributes)
+                if (a.Name.Local == "space" && a.Name.Namespace == XmlNamespace) return a.StringValue.Trim() == "preserve";
+        return false;
+    }
+
     private sealed class StripFilter(IResultSink inner, SourceWhitespaceRules rules) : IResultSink
     {
-        private readonly Stack<bool> _strip = new();
+        // Per open element: whitespace-only text is dropped (the rules say strip and no xml:space="preserve" is in scope).
+        private readonly Stack<(bool Strip, bool Preserve)> _strip = new();
 
-        public void StartElement(QName name) { _strip.Push(rules.ShouldStrip(name)); inner.StartElement(name); }
-        public void Attribute(QName name, string value) => inner.Attribute(name, value);
+        public void StartElement(QName name)
+        {
+            bool inheritedPreserve = _strip.Count > 0 && _strip.Peek().Preserve;
+            _strip.Push((rules.ShouldStrip(name), inheritedPreserve));
+            inner.StartElement(name);
+        }
+
+        public void Attribute(QName name, string value)
+        {
+            if (name.Local == "space" && name.Namespace == XmlNamespace && _strip.Count > 0)
+            {
+                var top = _strip.Pop();
+                _strip.Push((top.Strip, value.Trim() == "preserve"));
+            }
+            inner.Attribute(name, value);
+        }
+
         public void Namespace(string prefix, string uri) => inner.Namespace(prefix, uri);
         public void EndElement() { _strip.Pop(); inner.EndElement(); }
         public void Text(string value)
         {
-            if (_strip.Count > 0 && _strip.Peek() && IsWhitespace(value)) return;
+            if (_strip.Count > 0 && _strip.Peek() is { Strip: true, Preserve: false } && IsWhitespace(value)) return;
             inner.Text(value);
         }
         public void Comment(string value) => inner.Comment(value);

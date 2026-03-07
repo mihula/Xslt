@@ -103,18 +103,42 @@ internal static class Util
     /// <summary>The string value of the atomized first item (empty string for an empty sequence): XSLT 2.0 backwards-compatible behavior.</summary>
     public static string FirstAtomized(ISequence seq) => seq.Count == 0 ? "" : Atomics.AtomizeItem(seq[0]).StringValue;
 
-    /// <summary>Atomizes the sequence and joins the string values with <paramref name="separator"/>.</summary>
+    /// <summary>
+    /// Simple content (XSLT 2.0 section 5.7.2): zero-length text nodes are discarded, adjacent text nodes are merged, the sequence is
+    /// atomized and the string values are joined with <paramref name="separator"/>.
+    /// </summary>
     public static string JoinAtomized(ISequence seq, string separator)
     {
         int n = seq.Count;
         if (n == 0) return "";
         if (n == 1) return Atomics.AtomizeItem(seq[0]).StringValue;
         var sb = new StringBuilder();
+        bool first = true;
+        StringBuilder? text = null;     // the merged run of adjacent text nodes
+        void Emit(string s)
+        {
+            if (!first) sb.Append(separator);
+            sb.Append(s);
+            first = false;
+        }
+        void FlushText()
+        {
+            if (text is { Length: > 0 }) Emit(text.ToString());
+            text = null;
+        }
         for (int i = 0; i < n; i++)
         {
-            if (i > 0) sb.Append(separator);
-            sb.Append(Atomics.AtomizeItem(seq[i]).StringValue);
+            var item = seq[i];
+            if (item is INode { Kind: NodeKind.Text } t)
+            {
+                (text ??= new StringBuilder()).Append(t.StringValue);
+                continue;
+            }
+            FlushText();
+            Emit(Atomics.AtomizeItem(item).StringValue);
         }
+        FlushText();
         return sb.ToString();
     }
 }
+

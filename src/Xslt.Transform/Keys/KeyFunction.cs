@@ -26,16 +26,21 @@ internal static class KeyFunction
         }
         else
         {
-            if (c.ContextItem == null) throw new XPathException("XPDY0002", "key() requires a context item");
+            if (c.ContextItem == null) throw new XsltDynamicException("XTDE1270", "key() with two arguments requires a context item");
             context = c.ContextItem as INode ?? throw new XsltDynamicException("XTDE1270", "The context item for key() must be a node");
         }
         var root = KeyIndexes.RootOf(context);
-        if (args.Length == 2 && root.Kind != NodeKind.Document)
-            throw new XsltDynamicException("XTDE1270", "key() requires the context node to be in a tree whose root is a document node");
+        if (root.Kind != NodeKind.Document)
+            throw new XsltDynamicException("XTDE1270", "key() requires the node to be in a tree whose root is a document node");
         bool wholeTree = top == null || top.IsSameNode(root);
 
         var index = state.Keys.Get(state.Run, set, root);
         var values = Atomics.Atomize(args[1]);
+        if (c.Static.XPath10Compatibility)
+        {
+            // Backwards-compatible behaviour: a numeric lookup value is also looked up as a string (1.0 finds the key value "1").
+            values = values.SelectMany(static v => (Atomics.IsIntegerFamily(v.Type) || v.Type is XsType.Decimal or XsType.Float or XsType.Double) ? new[] { v, XsString.Of(v.StringValue) } : new[] { v }).ToArray();
+        }
 
         List<INode>? merged = null;
         KeyBucket? single = null;

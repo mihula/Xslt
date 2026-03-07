@@ -120,7 +120,7 @@ internal static class XsltSchema
         E("namespace-alias", "stylesheet-prefix! result-prefix!", ContentModel.Empty, declaration: true);
         E("key", "name!:qname match! use collation", ContentModel.SequenceConstructor, declaration: true);
         E("decimal-format", "name:qname decimal-separator:char grouping-separator:char infinity minus-sign:char NaN percent:char per-mille:char zero-digit:char digit:char pattern-separator:char", ContentModel.Empty, declaration: true);
-        E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version", ContentModel.Empty, declaration: true);
+        E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version html-version suppress-indentation", ContentModel.Empty, declaration: true);
         E("character-map", "name!:qname use-character-maps", ContentModel.OutputCharacters, declaration: true);
         E("output-character", "character! string!", ContentModel.Empty);
 

@@ -176,6 +176,7 @@ internal sealed partial class Sorter
         private Attr _lang = null!, _order = null!, _caseOrder = null!, _dataType = null!, _collation = null!;
         private XPathCollation _defaultCollation = null!;
         private string _baseUri = "";
+        private bool _compat;   // backwards-compatible behaviour: only the first item of a sort key value counts
 
         public static SortKey Compile(CompileContext cc, XElement el, Scope scope)
         {
@@ -192,6 +193,7 @@ internal sealed partial class Sorter
             key._collation = Attr.Compile(cc, el, "collation", scope, v => true);
             Attr.Compile(cc, el, "stable", scope, v => v is "yes" or "no");
             key._baseUri = scope.Ns.BaseUri;
+            key._compat = Variables.Compat.IsBackwardsCompatible(el);
             key._defaultCollation = CollationScope.DefaultFor(el, scope);
             return key;
         }
@@ -226,6 +228,7 @@ internal sealed partial class Sorter
         {
             ISequence value = _select != null ? _select.Evaluate(ctx.Dc) : _body != null ? _body.Evaluate(ctx) : ctx.Dc.ContextItem ?? Seq.Empty;
             var atoms = Atomics.Atomize(value);
+            if (atoms.Length > 1 && _compat) atoms = [atoms[0]];
             if (atoms.Length > 1)
                 throw new XsltDynamicException("XTTE1020", "A sort key value is a sequence of more than one item");
             switch (rk.Kind)

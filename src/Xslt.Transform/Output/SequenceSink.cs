@@ -8,11 +8,15 @@ namespace Xslt.Transform.Output;
 /// (node identity is preserved, which is what xsl:sequence needs); nodes constructed by element/text/comment/PI/attribute events
 /// become new nodes. A constructed top-level node is the root of its own standalone tree (no parent, as the XDM requires).
 /// </summary>
-internal sealed class SequenceSink : IResultSink
+internal sealed class SequenceSink(string? baseUri = null) : IResultSink
 {
     private Seq.Builder _items;
     private TreeSink? _tree;
     private int _depth;
+    private readonly string? _baseUri = baseUri;
+
+    /// <summary>The standalone tree finished by the most recent top-level element (reset by the caller); lets xsl:copy and xsl:copy-of tag copied elements.</summary>
+    public XdmDocument? LastCompleted { get; set; }
 
     public ISequence Result()
     {
@@ -28,7 +32,7 @@ internal sealed class SequenceSink : IResultSink
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) _tree = new TreeSink(null, standaloneRoot: true);
+        if (_depth == 0) _tree = new TreeSink(_baseUri, standaloneRoot: true);
         _tree!.StartElement(name);
         _depth++;
     }
@@ -53,7 +57,9 @@ internal sealed class SequenceSink : IResultSink
         _tree!.EndElement();
         if (--_depth == 0)
         {
-            _items.Add(_tree.Complete().Root);
+            var completed = _tree.Complete();
+            LastCompleted = completed;
+            _items.Add(completed.Root);
             _tree = null;
         }
     }

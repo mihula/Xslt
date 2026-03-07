@@ -53,6 +53,8 @@ internal abstract class FixupSink : IResultSink
     public void Namespace(string prefix, string uri)
     {
         if (!_pending) throw NotAllowed("a namespace node");
+        if (prefix.Length == 0 && uri.Length > 0 && _pendingName.Namespace.Length == 0)
+            throw new XsltDynamicException("XTDE0440", "A default namespace node cannot be added to an element in no namespace");
         for (int i = 0; i < _pendingNs.Count; i++)
         {
             if (_pendingNs[i].Prefix != prefix) continue;
@@ -149,7 +151,7 @@ internal abstract class FixupSink : IResultSink
         decls.Add((prefix, uri));
     }
 
-    private string PrefixFor(string ns, string preferred, List<(string Prefix, string Uri)> decls, bool derive = false)
+    private string PrefixFor(string ns, string preferred, List<(string Prefix, string Uri)> decls, bool derive = false, int first = 0)
     {
         if (ns == XmlNs) return "xml";
         if (preferred.Length > 0 && InScope(preferred, decls) == ns) return preferred;
@@ -163,7 +165,7 @@ internal abstract class FixupSink : IResultSink
         if (p.Length == 0 || InScope(p, decls) != null)
         {
             // Generated prefixes are ns0, ns1, ...; a conflicting element prefix p becomes p_0, p_1, ... (the first one not in scope).
-            int n = 0;
+            int n = derive && preferred.Length > 0 ? first : 0;
             string stem = derive && preferred.Length > 0 ? preferred + "_" : "ns";
             do { p = stem + n++; } while (InScope(p, decls) != null);
         }
@@ -202,7 +204,7 @@ internal abstract class FixupSink : IResultSink
                 if (an.Prefix.Length != 0) _pendingAttrs[i] = (new QName("", an.Local), av);
                 continue;
             }
-            string p = PrefixFor(an.Namespace, an.Prefix, decls);
+            string p = PrefixFor(an.Namespace, an.Prefix, decls, true, 1);
             if (p != an.Prefix) _pendingAttrs[i] = (new QName(an.Namespace, an.Local, p), av);
         }
 
