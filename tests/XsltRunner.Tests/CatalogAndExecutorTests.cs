@@ -104,6 +104,15 @@ public class CatalogTests
     }
 
     [Fact]
+    public void HeavyOptions_ParseTimeoutAndParallelism()
+    {
+        var o = CliOptions.Parse(["--heavy-timeout-ms", "60000", "--heavy-parallel", "3"]);
+        Assert.Equal(60000, o.HeavyTimeoutMs);
+        Assert.Equal(3, o.HeavyParallelism);
+        Assert.True(CliOptions.Parse([]).HeavyParallelism >= 1);
+    }
+
+    [Fact]
     public void SkipList_ParsesNamesAndReasons()
     {
         var path = Path.GetTempFileName();
