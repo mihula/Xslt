@@ -213,7 +213,7 @@ internal static class DateFormatter
         }
         else if (full.Length > 3 && max >= 3 && MonthNames.Contains(full)) result = full[..3];
         if (keepCase) return result;
-        return token switch { "n" => result.ToLowerInvariant(), "N" => result.ToUpperInvariant(), _ => result };
+        return token switch { "n" => result.ToLowerInvariant(), "N" => result.ToUpperInvariant(), _ => result.Length == 0 ? result : char.ToUpperInvariant(result[0]) + result[1..] };
     }
 
     private static string Integer(long value, string dflt, string first, char second, int? minW, int? maxW, string lang, string name = "")

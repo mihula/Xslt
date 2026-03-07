@@ -515,8 +515,22 @@ internal static class CoreFunctions
         if (double.IsNaN(x) || double.IsInfinity(x) || x == 0) return x;
         if (prec > 300) return x;
         if (prec < -300) return x < 0 ? -0.0 : 0.0;
-        double scale = Math.Pow(10, Math.Abs(prec));
-        double r = prec >= 0 ? Math.Round(x * scale, MidpointRounding.ToEven) / scale : Math.Round(x / scale, MidpointRounding.ToEven) * scale;
+        // Rounds the exact binary value (as xs:decimal would see it), not its floating-point product with 10^prec.
+        long bits = BitConverter.DoubleToInt64Bits(x);
+        int exp = (int)((bits >> 52) & 0x7FF);
+        long frac = bits & 0xFFFFFFFFFFFFFL;
+        long mant = exp == 0 ? frac : frac | (1L << 52);
+        int e2 = (exp == 0 ? 1 : exp) - 1075;
+        var num = new System.Numerics.BigInteger(mant);
+        var den = System.Numerics.BigInteger.One;
+        if (e2 >= 0) num <<= e2; else den <<= -e2;
+        var ten = System.Numerics.BigInteger.Pow(10, (int)Math.Abs(prec));
+        if (prec >= 0) num *= ten; else den *= ten;
+        var q = System.Numerics.BigInteger.DivRem(num, den, out var rem);
+        int cmp = (rem * 2).CompareTo(den);
+        if (cmp > 0 || (cmp == 0 && !q.IsEven)) q += 1;
+        if (q.IsZero) return x < 0 ? -0.0 : 0.0;
+        double r = double.Parse($"{(x < 0 ? "-" : "")}{q}E{-prec}", System.Globalization.CultureInfo.InvariantCulture);
         if (double.IsInfinity(r) || double.IsNaN(r)) return x;
         return r;
     }
