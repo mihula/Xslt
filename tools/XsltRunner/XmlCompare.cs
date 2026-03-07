@@ -21,12 +21,14 @@ public static class XmlCompare
         {
             case NodeKind.Document:
             {
-                // A parsed document has no whitespace-only text between its top-level nodes (it is insignificant, and the expected
-                // fragment is typically indented), so such text is dropped unless the document consists of nothing else.
+                // The catalog schema compares canonical forms of the parsed expected XML and of the result. A fragment that is a well-formed
+                // document (exactly one top-level element, no other text) is parsed as a document, so whitespace around its element is
+                // not content. A genuine fragment (several top-level elements, or text next to them) is parsed inside a wrapper
+                // element, where every whitespace text node is content and must match exactly.
                 var kids = n.Children.ToList();
-                var drop = kids.Any(c => !IsTopLevelWhitespace(c));
+                var document = kids.Count(c => c.Kind == NodeKind.Element) == 1 && kids.All(c => c.Kind != NodeKind.Text || IsWhitespace(c));
                 foreach (var c in kids)
-                    if (!(drop && IsTopLevelWhitespace(c))) Canon(c, sb, ignorePrefixes, parentNs);
+                    if (!(document && c.Kind == NodeKind.Text)) Canon(c, sb, ignorePrefixes, parentNs);
                 break;
             }
             case NodeKind.Element:
@@ -41,7 +43,8 @@ public static class XmlCompare
                             sb.Append(prefix.Length == 0 ? " xmlns=\"" : " xmlns:" + prefix + "=\"").Append(Escape(uri)).Append('"');
                     if (parentNs.ContainsKey("") && !ns.ContainsKey("")) sb.Append(" xmlns=\"\"");
                 }
-                foreach (var at in n.Attributes.OrderBy(x => Expanded(x.Name), StringComparer.Ordinal))
+                // C14N order: by namespace URI (no namespace first), then local name, both as code point sequences.
+                foreach (var at in n.Attributes.OrderBy(x => x.Name.Namespace, StringComparer.Ordinal).ThenBy(x => x.Name.Local, StringComparer.Ordinal))
                 {
                     sb.Append(' ').Append(Name(at.Name, ignorePrefixes)).Append("=\"");
                     AppendText(sb, at.StringValue);
@@ -59,7 +62,7 @@ public static class XmlCompare
         }
     }
 
-    private static bool IsTopLevelWhitespace(INode c) => c.Kind == NodeKind.Text && c.StringValue.AsSpan().Trim(" \t\r\n").IsEmpty;
+    private static bool IsWhitespace(INode c) => c.StringValue.AsSpan().Trim(" \t\r\n").IsEmpty;
 
     private static Dictionary<string, string> InScope(INode element)
     {
@@ -94,7 +97,7 @@ public static class XmlCompare
     /// <summary>Parses an XML fragment (zero or more top-level nodes, an XML declaration is allowed) into a document node holding them.</summary>
     public static XdmNode ParseFragment(string fragment)
     {
-        var frag = System.Text.RegularExpressions.Regex.Replace(fragment, @"^\s*<\?xml[^>]*\?>", "");
+        var frag = System.Text.RegularExpressions.Regex.Replace(fragment, @"^\s*<\?xml[^>]*\?>\s*", "");
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
         using var sr = new StringReader("<root>" + frag + "</root>");
         using var reader = XmlReader.Create(sr, settings);

@@ -1,0 +1,56 @@
+test,category,reason
+as/as-1303,test-data,Expected result is pretty-printed (indentation inside `<out>`) that the stylesheet cannot produce.
+as/as-1304,test-data,Expected result is pretty-printed (indentation inside `<out>`) that the stylesheet cannot produce.
+attribute/attribute-0601,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+attribute-set/attribute-set-1508,test-data,"Expected result is pretty-printed (spaces between the elements) but the source is `<doc><foo>a</foo></doc>` without whitespace, so no processor can produce it."
+attribute-set/attribute-set-1509,test-data,"Expected result is pretty-printed (spaces between the elements) but the source has no whitespace, so no processor can produce it."
+backwards/backwards-041,engine-bug,Function-call argument conversion in backwards-compatible mode.
+bug/bug-1402,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+character-map/character-map-026,needs-xslt30,Output method adaptive.
+choose/choose-0106,engine-bug,A QName cast uses the wrong in-scope namespaces (FONS0004) when the same expression runs in different namespace contexts.
+collations/collations-0128,needs-xslt30,Uses xsl:evaluate.
+collection/collection-005,needs-xslt30,Uses xsl:mode.
+date/date-064,engine-bug,"A width modifier on the am/pm marker ([P,1-1]) lowers the case of the truncated marker (12a instead of 12A)."
+disable-output-escaping/doe-0409,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
+docbook/docbook-001,engine-limit,Needs the extension function exsl:node-set (no extension functions are provided); assertion also uses an EQName.
+docbook/docbook-002,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+embedded-stylesheet/embedded-stylesheet-001,engine-bug,xsl:xpath-default-namespace on an ancestor of an embedded stylesheet must have no effect; the engine applies it.
+embedded-stylesheet/embedded-stylesheet-004,engine-bug,xsl:exclude-result-prefixes on an ancestor of an embedded stylesheet must have no effect; the engine applies it.
+error/error-0047a,spec-ambiguity,2.0/3.0 policy: XSLT 2.0 forbids an initial mode together with an initial template (XTDE0047); the engine follows 3.0 which allows it (xslt-architecture.md).
+error/error-1160a,engine-bug,XTRE1160 (fragment identifier of document()) is not raised.
+for-each-group/for-each-group-068,spec-ambiguity,Non-transitive grouping example of erratum E25; the result depends on how the erratum is read.
+for-each-group/for-each-group-084,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+for-each-group/for-each-group-085,test-data,Suspected: the expected result is compact but the built-in text rule copies the whitespace of the indented source document (apply-templates over its children).
+format-number/format-number-070,test-data,The test names the initial template main but the stylesheet has no such template.
+function/function-0119a,spec-ambiguity,"2.0/3.0 policy: required=""yes"" on a function parameter is rejected by XSLT 2.0 (XTSE0090) and accepted by the engine as in 3.0 (xslt-architecture.md)."
+function/function-0302,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
+function/function-1902,needs-xslt30,Uses the attribute expand-text (XSLT 3.0); it also expects the F&O 3.0 functions to be unavailable (2.0/3.0 policy; the engine provides them).
+id/id-041,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
+initial-template/initial-template-002a,spec-ambiguity,XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them.
+initial-template/initial-template-003a,spec-ambiguity,XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them.
+match/match-248,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+match/match-254,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
+math/math-3303,engine-bug,round-half-to-even on doubles with a precision gives a different value for the sixth row.
+math/math-3303a,engine-bug,round-half-to-even on doubles with a precision gives a different value for the sixth row.
+message/message-0202,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+message/message-0312,engine-limit,The message handler receives the string value of a message; assert-message needs the document node and its elements.
+message/message-0403,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
+namespace/namespace-0912,engine-bug,A variable typed element(p) rejects an element in no namespace constructed under a default namespace (XTTE0570).
+namespace/namespace-3005,spec-ambiguity,Erratum FO.E42 (deep-equal on namespace nodes): the engine returns false for comparisons of namespace nodes that the erratum makes true.
+namespace/namespace-3301,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
+number/number-1004,spec-ambiguity,2.0/3.0 policy: the test expects XTTE0990; the 3.0 construct it uses is rejected with XTSE0010 (xslt-architecture.md).
+regex-classes/*,unicode-version,Expected results come from Unicode 3.1/5.2/6.0 category data; .NET uses newer data.
+regex-syntax-xslt20/regex-syntax-xslt20-0984,unicode-version,Character class \w tested against Unicode 3.1 data; .NET uses newer data.
+regex-syntax-xslt20/regex-syntax-xslt20-0985,unicode-version,Character class tested against Unicode 3.1 data; .NET uses newer data.
+resolve-uri/resolve-uri-021,engine-limit,A processing instruction with its own base URI (external entity) is not supported; documented gap.
+result-document/result-document-0102,engine-bug,Nodes of a secondary result document do not get its URI as base URI.
+sequence/sequence-0132,spec-ambiguity,2.0/3.0 policy: the test expects XTTE0570; the 3.0 construct it uses is rejected with XTSE0010 (xslt-architecture.md).
+strip-space/strip-space-003,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
+strip-space/strip-space-005,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
+system-property/system-property-022,needs-xslt30,Uses xsl:evaluate.
+type/type-0168a,spec-ambiguity,"2.0/3.0 policy: a run-time cast of a string to xs:QName is an error in 2.0 (XPTY0004) and allowed in 3.0, which the engine follows (xslt-architecture.md)."
+unparsed-text/unparsed-text-2003,test-data,Needs live access to www.w3.org (http://www.w3.org/Consortium/mission.html) without declaring available_documents.
+use-when/use-when-0407,spec-ambiguity,2.0/3.0 policy: generate-id and friends are available in static expressions as in 3.0 (xslt-architecture.md).
+variable/variable-4802,engine-bug,Pattern that uses a variable and position()=last() is evaluated wrongly.
+version/version-017,engine-limit,The message handler receives the string value of a message; the second assert-message needs the document structure.
+xpath-default-namespace/xpath-default-namespace-0107,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
