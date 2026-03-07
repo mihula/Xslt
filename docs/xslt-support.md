@@ -14,7 +14,7 @@ Registered in `InstructionRegistry` (these are what `element-available()` report
 
 `xsl:analyze-string`, `xsl:apply-imports`, `xsl:apply-templates`, `xsl:attribute`, `xsl:call-template`, `xsl:choose`, `xsl:comment`, `xsl:copy`, `xsl:copy-of`, `xsl:document`, `xsl:element`, `xsl:for-each`, `xsl:for-each-group`, `xsl:if`, `xsl:message`, `xsl:namespace`, `xsl:next-match`, `xsl:number`, `xsl:perform-sort`, `xsl:processing-instruction`, `xsl:result-document`, `xsl:sequence`, `xsl:sort`, `xsl:text`, `xsl:value-of`, `xsl:variable`.
 
-Handled by their parent instruction rather than registered: `xsl:when` and `xsl:otherwise` (in `xsl:choose`), `xsl:matching-substring` and `xsl:non-matching-substring` (in `xsl:analyze-string`), `xsl:with-param` (in `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`), `xsl:param` (templates, functions), `xsl:sort` (also in `xsl:for-each`, `xsl:apply-templates`, `xsl:for-each-group`, `xsl:perform-sort`) and `xsl:fallback`. Literal result elements, attribute value templates and text value templates are of course supported.
+Handled by their parent instruction rather than registered: `xsl:when` and `xsl:otherwise` (in `xsl:choose`), `xsl:matching-substring` and `xsl:non-matching-substring` (in `xsl:analyze-string`), `xsl:with-param` (in `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`), `xsl:param` (templates, functions), `xsl:sort` (also in `xsl:for-each`, `xsl:apply-templates`, `xsl:for-each-group`, `xsl:perform-sort`) and `xsl:fallback`. Literal result elements and attribute value templates are of course supported (text value templates are XSLT 3.0 and are not).
 
 `xsl:fallback` is honoured in forwards-compatible mode (`version` above 2.0) and for extension instructions (a namespace in `extension-element-prefixes`: the fallback children, otherwise XTDE1450 at run time).
 
@@ -84,18 +84,19 @@ The runner decides whether an optional dependency of a test is met from `Support
 | --- | --- |
 | `supported_calendars_in_date_formatting_functions` | AD and ISO supported; `CB` is not, so `format-date-en-033` (requires `CB` absent) runs |
 | `default_calendar_in_date_formatting_functions` | AD |
-| `maximum_number_of_decimal_digits` | up to 28 (System.Decimal); tests that need 30, 50, 60 or 101 are not run |
+| `maximum_number_of_decimal_digits` | up to 28 (System.Decimal); tests that need 30, 50, 60 or 101 are not run. Two of them passed before the rule existed (`format-number-048`, `number-0807`: `format-number` works on exact digit strings); they are skipped anyway, because the catalog says they need more digits than the engine's `xs:decimal` has |
 | `unicode-version` | supported when the engine's data (16.0) is at least the requested version; the effect of newer data on the results is documented below (category Unicode data version) instead of hiding the tests |
 | `languages_for_numbering` | `en`, `de`, `it` |
 | `default_language_for_numbering` | `en` |
 | `default_output_encoding` | UTF-8 |
 | `default_html_version` | 4 |
 | `year_component_values` | negative year, year above 9999 and year zero are all supported |
+| `unparsed_text_encoding` | the one exception to "judged by the engine's declared limits": the engine's default is UTF-8 (with byte order mark and XML declaration detection), yet the three bucket A tests that name `iso-8859-1` all pass (`unparsed-text-17` and `-19` give the encoding explicitly, `-2001` reads files that announce theirs), so they stay in |
 | `available_documents` | never (no network) |
 | `package_version_resolution`, `enable_assertions`, `detect_accumulator_cycles`, `extension-function`, `sweep_and_posture` | never |
-| `backwards_compatibility`, `disabling_output_escaping`, `namespace_axis`, `dtd`, `ignore_doc_failure`, `recognize_id_as_uri_fragment`, `additional_normalization_form`, `ordinal_scheme_name`, `combinations_for_numbering`, `unparsed_text_encoding`, `on-multiple-match` | supported (not listed in the profile); tests that require `backwards_compatibility` or `disabling_output_escaping` to be absent are not run |
+| `backwards_compatibility`, `disabling_output_escaping`, `namespace_axis`, `dtd`, `ignore_doc_failure`, `recognize_id_as_uri_fragment`, `additional_normalization_form`, `ordinal_scheme_name`, `combinations_for_numbering`, `on-multiple-match` | supported (not listed in the profile); tests that require `backwards_compatibility` or `disabling_output_escaping` to be absent are not run |
 
-The runner also loads source documents the way SAX-based processors do (a DOCTYPE turns on DTD validation with errors ignored, so whitespace the DTD declares ignorable is dropped), applies the encoding of an expected result file, and removes the CRLF that a `core.autocrlf` checkout adds to test data (the suite is stored with LF). `assert-xml` follows the catalog schema: the canonical forms are compared, attributes in C14N order, whitespace inside elements and between the nodes of a genuine fragment is content, whitespace around the single document element of a document-like fragment is not.
+The runner also loads source documents the way SAX-based processors do (whitespace-only text under elements that the DTD declares with element-only content is dropped; undeclared, mixed and ANY content keep theirs), applies the encoding of an expected result file, and removes the CRLF that a `core.autocrlf` checkout adds to test data (the suite is stored with LF). `assert-xml` follows the catalog schema: the canonical forms are compared, attributes in C14N order, whitespace inside elements and between the nodes of a genuine fragment is content, whitespace around the single document element of a document-like fragment is not.
 
 ## Documented failures
 
@@ -103,7 +104,7 @@ The runner also loads source documents the way SAX-based processors do (a DOCTYP
 
 Generated by `tools/xslt-support-report.py` from `xslt-results/results.csv` and `tools/XsltRunner/known-failures.csv`. Do not edit by hand.
 
-In this measurement 5871 tests pass, 82 bucket A tests fail and 1491 bucket A tests are not run.
+In this measurement 5875 tests pass, 82 bucket A tests fail and 1487 bucket A tests are not run.
 
 ### Failing tests by reason category
 
@@ -111,10 +112,10 @@ In this measurement 5871 tests pass, 82 bucket A tests fail and 1491 bucket A te
 | --- | --: | --- |
 | Engine bug | 11 | The engine deviates from the specification; to be fixed. |
 | Documented engine limit | 7 | A known, documented limitation of the current design (see the sections above). |
-| Needs XSLT 3.0 | 10 | The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet. |
+| Needs XSLT 3.0 | 11 | The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet. |
 | XPath 3.0 syntax in assertions | 6 | The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects. |
 | Unicode data version | 30 | The expected result depends on the category data of an older Unicode version; .NET uses a newer one. |
-| Spec erratum, ambiguity or 2.0/3.0 policy | 11 | The specification text or an erratum leaves room, or the test expects 2.0-only behaviour where the engine deliberately follows XSLT 3.0 (see xslt-architecture.md); the engine chose one reading. |
+| Spec erratum, ambiguity or 2.0/3.0 policy | 10 | The specification text or an erratum leaves room, or the test expects 2.0-only behaviour where the engine deliberately follows XSLT 3.0 (see xslt-architecture.md); the engine chose one reading. |
 | Test data issue | 7 | The expected result cannot be produced by a conformant processor, or the test depends on something outside the suite. |
 | **Total** | **82** | |
 
@@ -123,7 +124,6 @@ In this measurement 5871 tests pass, 82 bucket A tests fail and 1491 bucket A te
 | Reason | Tests | Meaning |
 | --- | --: | --- |
 | Optional dependency not applicable | 24 | The test requires an optional feature the engine lacks, or requires one the engine has to be absent (value-aware rules in `SupportTable`). |
-| Schema import in the environment | 4 | Schema awareness is out of scope. |
 | Packages | 1 | `xsl:package` is XSLT 3.0. |
 | Quarantined (skip list) | 1 | Kills or stalls the worker; see `tools/XsltRunner/skiplist.txt`. |
 | Not run in this measurement | 1460 | Excluded with `--exclude-set` (the heavy `misc/unicode-90` set). |
@@ -131,59 +131,50 @@ In this measurement 5871 tests pass, 82 bucket A tests fail and 1491 bucket A te
 
 **Optional dependency not applicable**
 
-| Test | Detail |
-| --- | --- |
-| `as/as-0106a` | dependency: year_component_values=support negative year (absent required) |
-| `as/as-0110a` | dependency: year_component_values=support year above 9999 (absent required) |
-| `as/as-0111a` | dependency: year_component_values=support year above 9999 (absent required) |
-| `as/as-0112a` | dependency: year_component_values=support year above 9999 (absent required) |
-| `as/as-0501a` | dependency: year_component_values=support negative year (absent required) |
-| `as/as-0801a` | dependency: year_component_values=support negative year (absent required) |
-| `as/as-0802a` | dependency: year_component_values=support negative year (absent required) |
-| `disable-output-escaping/doe-0177` | dependency: disabling_output_escaping (absent required) |
-| `disable-output-escaping/doe-0402` | dependency: disabling_output_escaping (absent required) |
-| `error/error-1620a` | dependency: disabling_output_escaping (absent required) |
-| `error/error-1630a` | dependency: disabling_output_escaping (absent required) |
-| `error/error-FODC0002a` | dependency: ignore_doc_failure (absent required) |
-| `format-number/format-number-047` | dependency: maximum_number_of_decimal_digits=60 |
-| `format-number/format-number-048` | dependency: maximum_number_of_decimal_digits=60 |
-| `initial-template/initial-template-080` | dependency: backwards_compatibility (absent required) |
-| `initial-template/initial-template-081` | dependency: backwards_compatibility (absent required) |
-| `math/math-3311` | dependency: maximum_number_of_decimal_digits=50 |
-| `math/math-3313` | dependency: maximum_number_of_decimal_digits=50 |
-| `math/math-3315` | dependency: maximum_number_of_decimal_digits=50 |
-| `number/number-0807` | dependency: maximum_number_of_decimal_digits=101 |
-| `system-property/system-property-019a` | dependency: backwards_compatibility (absent required) |
-| `system-property/system-property-020` | dependency: backwards_compatibility (absent required) |
-| `unparsed-text/unparsed-text-2002` | dependency: available_documents=https://www.w3.org/Consortium/mission.html |
-| `version/version-031` | dependency: backwards_compatibility (absent required) |
-
-**Schema import in the environment**
-
-| Test | Detail |
-| --- | --- |
-| `import-schema/import-schema-191` | env: environment imports a schema (unsupported) |
-| `type/type-0303` | env: environment imports a schema (unsupported) |
-| `xpath-default-namespace/xpath-default-namespace-0501` | env: environment imports a schema (unsupported) |
-| `xpath-default-namespace/xpath-default-namespace-0502` | env: environment imports a schema (unsupported) |
+| Test | Detail | Needed to run it |
+| --- | --- | --- |
+| `as/as-0106a` | dependency: year_component_values=support negative year (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0110a` | dependency: year_component_values=support year above 9999 (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0111a` | dependency: year_component_values=support year above 9999 (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0112a` | dependency: year_component_values=support year above 9999 (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0501a` | dependency: year_component_values=support negative year (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0801a` | dependency: year_component_values=support negative year (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `as/as-0802a` | dependency: year_component_values=support negative year (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `disable-output-escaping/doe-0177` | dependency: disabling_output_escaping (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `disable-output-escaping/doe-0402` | dependency: disabling_output_escaping (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `error/error-1620a` | dependency: disabling_output_escaping (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `error/error-1630a` | dependency: disabling_output_escaping (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `error/error-FODC0002a` | dependency: ignore_doc_failure (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `format-number/format-number-047` | dependency: maximum_number_of_decimal_digits=60 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `format-number/format-number-048` | dependency: maximum_number_of_decimal_digits=60 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `initial-template/initial-template-080` | dependency: backwards_compatibility (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `initial-template/initial-template-081` | dependency: backwards_compatibility (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `math/math-3311` | dependency: maximum_number_of_decimal_digits=50 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `math/math-3313` | dependency: maximum_number_of_decimal_digits=50 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `math/math-3315` | dependency: maximum_number_of_decimal_digits=50 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `number/number-0807` | dependency: maximum_number_of_decimal_digits=101 | Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5). |
+| `system-property/system-property-019a` | dependency: backwards_compatibility (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `system-property/system-property-020` | dependency: backwards_compatibility (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
+| `unparsed-text/unparsed-text-2002` | dependency: available_documents=https://www.w3.org/Consortium/mission.html | Network access to www.w3.org, or a local mirror of the page the test names. |
+| `version/version-031` | dependency: backwards_compatibility (absent required) | An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply. |
 
 **Packages**
 
-| Test | Detail |
-| --- | --- |
-| `collection/collection-006` | env: packages are not supported |
+| Test | Detail | Needed to run it |
+| --- | --- | --- |
+| `collection/collection-006` | env: packages are not supported | XSLT 3.0 packages (`xsl:package`), roadmap Phase 5. |
 
 **Quarantined (skip list)**
 
-| Test | Detail |
-| --- | --- |
-| `regex-classes/regex-classes-001` | skip-list: exceeds the per-test timeout; slow regex over a huge Unicode class |
+| Test | Detail | Needed to run it |
+| --- | --- | --- |
+| `regex-classes/regex-classes-001` | skip-list: exceeds the per-test timeout; slow regex over a huge Unicode class | A faster translation of huge Unicode character classes; then remove the line from `skiplist.txt`. |
 
 **Environment the runner cannot set up**
 
-| Test | Detail |
-| --- | --- |
-| `id/id-043` | env: environment expression 'parse-xml('<root/>')' failed: XPST0017: XPST0017: Unknown function parse-xml#1 |
+| Test | Detail | Needed to run it |
+| --- | --- | --- |
+| `id/id-043` | env: environment expression 'parse-xml('&lt;root/&gt;')' failed: XPST0017: XPST0017: Unknown function parse-xml#1 | A source `select` that the engine's XPath 2.0 can evaluate (this one uses XPath 3.0, for example `parse-xml`). |
 
 ### Every failing test
 
@@ -195,7 +186,7 @@ The expected assertion and the actual outcome come from the runner; the reason i
 | --- | --- |
 | `backwards/backwards-041` | Function-call argument conversion in backwards-compatible mode. |
 | `choose/choose-0106` | A QName cast uses the wrong in-scope namespaces (FONS0004) when the same expression runs in different namespace contexts. |
-| `date/date-064` | Output of the a.m./p.m. formatting test differs from the expected file (not diagnosed yet). |
+| `date/date-064` | A width modifier on the am/pm marker ([P,1-1]) lowers the case of the truncated marker (12a instead of 12A). |
 | `embedded-stylesheet/embedded-stylesheet-001` | xsl:xpath-default-namespace on an ancestor of an embedded stylesheet must have no effect; the engine applies it. |
 | `embedded-stylesheet/embedded-stylesheet-004` | xsl:exclude-result-prefixes on an ancestor of an embedded stylesheet must have no effect; the engine applies it. |
 | `error/error-1160a` | XTRE1160 (fragment identifier of document()) is not raised. |
@@ -217,7 +208,7 @@ The expected assertion and the actual outcome come from the runner; the reason i
 | `resolve-uri/resolve-uri-021` | A processing instruction with its own base URI (external entity) is not supported; documented gap. |
 | `version/version-017` | The message handler receives the string value of a message; the second assert-message needs the document structure. |
 
-#### Needs XSLT 3.0 (10)
+#### Needs XSLT 3.0 (11)
 
 | Test | Reason |
 | --- | --- |
@@ -227,6 +218,7 @@ The expected assertion and the actual outcome come from the runner; the reason i
 | `disable-output-escaping/doe-0409` | Stylesheet uses the XPath 3.0 string concatenation operator \|\|. |
 | `for-each-group/for-each-group-084` | Stylesheet uses the XPath 3.0 simple map operator !. |
 | `function/function-0302` | Stylesheet uses the XPath 3.0 string concatenation operator \|\|. |
+| `function/function-1902` | Uses the attribute expand-text (XSLT 3.0); it also expects the F&O 3.0 functions to be unavailable (2.0/3.0 policy; the engine provides them). |
 | `id/id-041` | Stylesheet uses the XPath 3.0 string concatenation operator \|\|. |
 | `match/match-248` | Stylesheet uses the XPath 3.0 simple map operator !. |
 | `match/match-254` | Stylesheet uses the XPath 3.0 simple map operator !. |
@@ -249,30 +241,29 @@ The expected assertion and the actual outcome come from the runner; the reason i
 - Character class \w tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0984`
 - Character class tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0985`
 
-#### Spec erratum, ambiguity or 2.0/3.0 policy (11)
+#### Spec erratum, ambiguity or 2.0/3.0 policy (10)
 
 | Test | Reason |
 | --- | --- |
 | `error/error-0047a` | 2.0/3.0 policy: XSLT 2.0 forbids an initial mode together with an initial template (XTDE0047); the engine follows 3.0 which allows it (xslt-architecture.md). |
 | `for-each-group/for-each-group-068` | Non-transitive grouping example of erratum E25; the result depends on how the erratum is read. |
 | `function/function-0119a` | 2.0/3.0 policy: required="yes" on a function parameter is rejected by XSLT 2.0 (XTSE0090) and accepted by the engine as in 3.0 (xslt-architecture.md). |
-| `function/function-1902` | 2.0/3.0 policy: the test expects the F&O 3.0 functions to be unavailable; the engine provides them (xslt-architecture.md). |
 | `initial-template/initial-template-002a` | XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them. |
 | `initial-template/initial-template-003a` | XSLT 2.0 knows no parameters for the initial template (XTDE0060); the engine implements the 3.0 behaviour of accepting them. |
-| `namespace/namespace-3005` | Erratum FO.E42 (comparing namespace nodes with deep-equal): the engine raises XTDE0420 for the namespace node with an empty prefix. |
+| `namespace/namespace-3005` | Erratum FO.E42 (deep-equal on namespace nodes): the engine returns false for comparisons of namespace nodes that the erratum makes true. |
 | `number/number-1004` | 2.0/3.0 policy: the test expects XTTE0990; the 3.0 construct it uses is rejected with XTSE0010 (xslt-architecture.md). |
 | `sequence/sequence-0132` | 2.0/3.0 policy: the test expects XTTE0570; the 3.0 construct it uses is rejected with XTSE0010 (xslt-architecture.md). |
-| `type/type-0168a` | 2.0/3.0 policy: a run-time cast of a string to xs:QName is an error in 2.0 (XPTY0004) and allowed in 3.0 |
+| `type/type-0168a` | 2.0/3.0 policy: a run-time cast of a string to xs:QName is an error in 2.0 (XPTY0004) and allowed in 3.0, which the engine follows (xslt-architecture.md). |
 | `use-when/use-when-0407` | 2.0/3.0 policy: generate-id and friends are available in static expressions as in 3.0 (xslt-architecture.md). |
 
 #### Test data issue (7)
 
 | Test | Reason |
 | --- | --- |
-| `as/as-1303` | Expected result is pretty-printed (indentation inside <out>) that the stylesheet cannot produce. |
-| `as/as-1304` | Expected result is pretty-printed (indentation inside <out>) that the stylesheet cannot produce. |
-| `attribute-set/attribute-set-1508` | Expected result is pretty-printed (spaces between the elements) but the source is <doc><foo>a</foo></doc> without whitespace |
-| `attribute-set/attribute-set-1509` | Expected result is pretty-printed (spaces between the elements) but the source has no whitespace |
+| `as/as-1303` | Expected result is pretty-printed (indentation inside `<out>`) that the stylesheet cannot produce. |
+| `as/as-1304` | Expected result is pretty-printed (indentation inside `<out>`) that the stylesheet cannot produce. |
+| `attribute-set/attribute-set-1508` | Expected result is pretty-printed (spaces between the elements) but the source is `<doc><foo>a</foo></doc>` without whitespace, so no processor can produce it. |
+| `attribute-set/attribute-set-1509` | Expected result is pretty-printed (spaces between the elements) but the source has no whitespace, so no processor can produce it. |
 | `for-each-group/for-each-group-085` | Suspected: the expected result is compact but the built-in text rule copies the whitespace of the indented source document (apply-templates over its children). |
 | `format-number/format-number-070` | The test names the initial template main but the stylesheet has no such template. |
 | `unparsed-text/unparsed-text-2003` | Needs live access to www.w3.org (http://www.w3.org/Consortium/mission.html) without declaring available_documents. |

@@ -156,7 +156,10 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     private TransformRequest BuildRequest(TestSet set, TestCase tc, XsltEnvironment? env, List<string> messages, List<(Uri, OutputDocument)> resultDocs)
     {
         if (tc.HasPackage || env is { HasPackage: true }) throw new EnvError("packages are not supported");
-        if (env is { HasSchema: true }) throw new EnvError("environment imports a schema (unsupported)");
+        // An environment's <schema> is what a schema-aware processor imports. It is not an obstacle here: a test that really needs schema
+        // awareness has the schema_aware dependency (bucket B, never run), the stylesheet of a test that expects a basic processor to
+        // reject xsl:import-schema or @type (schema_aware satisfied="false": import-schema-191, type-0303) must be run, and the others
+        // (xpath-default-namespace-0501/0502) do not use the schema at all.
         if (tc.HasInitialFunction) throw new EnvError("initial-function is not supported");
 
         // ---- stylesheet

@@ -51,10 +51,40 @@ def load_known(path):
     entries = []
     with open(path, encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
+            if None in row:
+                sys.exit("known-failures.csv: more than three fields for %s (quote a reason that contains commas)" % row["test"])
             if row["category"] not in CAT_NAMES:
                 sys.exit("known-failures.csv: unknown category %r for %s" % (row["category"], row["test"]))
             entries.append((row["test"], row["category"], row["reason"]))
     return entries
+
+
+def md(text):
+    """Escapes table pipes and angle brackets outside `code` spans so that raw markup in a reason survives rendering."""
+    parts = text.split("`")
+    for i in range(0, len(parts), 2):
+        parts[i] = parts[i].replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
+    return "`".join(parts)
+
+
+NEEDED = [
+    ("dependency: maximum_number_of_decimal_digits", "Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5)."),
+    ("dependency: available_documents", "Network access to www.w3.org, or a local mirror of the page the test names."),
+    ("(absent required)", "An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply."),
+    ("env: packages", "XSLT 3.0 packages (`xsl:package`), roadmap Phase 5."),
+    ("env: environment imports a schema", "Schema awareness (out of scope)."),
+    ("env: source select did not yield", "A source `select` that yields a document: the XPath 3.0 function `parse-xml`, or a special case in the runner."),
+    ("env: environment expression", "A source `select` that the engine's XPath 2.0 can evaluate (this one uses XPath 3.0, for example `parse-xml`)."),
+    ("skip-list:", "A faster translation of huge Unicode character classes; then remove the line from `skiplist.txt`."),
+    ("unsupported-assert:", "The runner has to implement the assertion kind."),
+]
+
+
+def needed(detail):
+    for marker, text in NEEDED:
+        if marker in detail:
+            return text
+    return ""
 
 
 def lookup(entries, key):
@@ -124,10 +154,10 @@ def build(results_path, known_path):
             continue
         w("**%s**" % name)
         w("")
-        w("| Test | Detail |")
-        w("| --- | --- |")
+        w("| Test | Detail | Needed to run it |")
+        w("| --- | --- | --- |")
         for r in sorted(rs, key=lambda r: (r["set"], r["test"])):
-            w("| `%s/%s` | %s |" % (r["set"], r["test"], r["detail"].replace("|", "\\|")))
+            w("| `%s/%s` | %s | %s |" % (r["set"], r["test"], md(r["detail"]), needed(r["detail"])))
         w("")
     w("### Every failing test")
     w("")
@@ -144,13 +174,13 @@ def build(results_path, known_path):
             for key, reason in items:
                 groups[reason].append(key.split("/", 1)[1])
             for reason, tests in groups.items():
-                w("- %s: %s" % (reason, ", ".join("`%s`" % t for t in tests)))
+                w("- %s: %s" % (md(reason), ", ".join("`%s`" % t for t in tests)))
             w("")
             continue
         w("| Test | Reason |")
         w("| --- | --- |")
         for key, reason in items:
-            w("| `%s` | %s |" % (key, reason.replace("|", "\\|")))
+            w("| `%s` | %s |" % (key, md(reason)))
         w("")
     return "\n".join(out).rstrip() + "\n", unclassified, stale
 

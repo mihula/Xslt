@@ -118,6 +118,17 @@ public class EnvironmentTests : IDisposable
     }
 
     [Fact]
+    public void SchemaOfTheEnvironmentDoesNotPreventTheRun()
+    {
+        File.WriteAllText(Path.Combine(_dir, "s.xsl"), "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'/>");
+        var (set, tc) = Case("<source role=\".\"><content><![CDATA[<doc/>]]></content></source><schema role=\"stylesheet-import\" file=\"x.xsd\" xsd-version=\"1.0\"/>", "<stylesheet file=\"s.xsl\"/>");
+        var ran = false;
+        var r = Run(set, tc, _ => { ran = true; return Out("<a/>"); });
+        Assert.True(ran);
+        Assert.Equal(Status.Pass, r.Status);
+    }
+
+    [Fact]
     public void SourceSelectWithoutFileIsEvaluatedToTheDocument()
     {
         File.WriteAllText(Path.Combine(_dir, "s.xsl"), "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'/>");
@@ -156,6 +167,14 @@ public class SourceLoaderTests
     [Fact]
     public void WhitespaceInMixedContentIsKeptWithADtd() =>
         Assert.Equal("<t> <a></a> </t>", Canon("<!DOCTYPE t [<!ELEMENT t (#PCDATA|a)*><!ELEMENT a EMPTY>]>\n<t> <a/> </t>"));
+
+    [Fact]
+    public void WhitespaceUnderUndeclaredElementsIsKept() =>
+        Assert.Equal("<t>\n <a></a>\n</t>", Canon("<!DOCTYPE t [<!ATTLIST a id ID #IMPLIED>]><t>\n <a/>\n</t>"));
+
+    [Fact]
+    public void WhitespaceUnderAnyContentIsKept() =>
+        Assert.Equal("<t> <a></a> </t>", Canon("<!DOCTYPE t [<!ELEMENT t ANY><!ELEMENT a EMPTY>]><t> <a/> </t>"));
 
     [Fact]
     public void WhitespaceIsKeptWithoutADoctype() =>

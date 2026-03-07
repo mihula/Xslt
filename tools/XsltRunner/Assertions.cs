@@ -218,7 +218,17 @@ public sealed class AssertionEvaluator
             return new(Verdict.Unsupported, a.Kind, "expected XML could not be read: " + ex.Message);
         }
         return actualCanon == expectedCanon ? AssertOutcome.Pass
-            : new(Verdict.Fail, a.Kind, $"expected {Trunc(expectedCanon)}, got {Trunc(actualCanon)}");
+            : new(Verdict.Fail, a.Kind, $"expected {Trunc(expectedCanon)}, got {Trunc(actualCanon)}" + FirstDifference(expectedCanon, actualCanon));
+    }
+
+    /// <summary>For long values the first 100 characters often agree: say where the two canonical forms first differ.</summary>
+    public static string FirstDifference(string expected, string actual)
+    {
+        if (expected.Length <= 100 && actual.Length <= 100) return "";
+        int i = 0;
+        while (i < expected.Length && i < actual.Length && expected[i] == actual[i]) i++;
+        static string Around(string s, int at) => s.Substring(Math.Max(0, at - 20), Math.Min(s.Length, at + 30) - Math.Max(0, at - 20)).Replace("\n", "\\n").Replace("\r", "\\r");
+        return $" [first difference at {i}: expected '{Around(expected, i)}', got '{Around(actual, i)}']";
     }
 
     // ------------------------------------------------------------------ serialization assertions
