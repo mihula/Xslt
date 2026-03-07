@@ -3,6 +3,16 @@ namespace Xslt.Transform.Tests.Conformance;
 /// <summary>Regression tests for engine bugs found by the W3C XSLT suite (named after the suite test).</summary>
 public class EngineBugTests
 {
+    // date-064: a title-case marker cut to one character keeps the capital.
+    [Theory]
+    [InlineData("[h][PNn,1-1]", "3P")]
+    [InlineData("[h][PNn,2-2]", "3Pm")]
+    [InlineData("[h][PN,1-1]", "3P")]
+    [InlineData("[h][Pn,1-1]", "3p")]
+    public void FormatTime_AmPmMarkerWidth(string picture, string expected) =>
+        Assert.Equal(expected, T.Do($"<xsl:value-of select=\"format-time(xs:time('15:15:00'), '{picture}', 'en', (), ())\"/>",
+            attrs: "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""));
+
     // choose-0106: untypedAtomic = QName casts the untyped value with the in-scope namespaces of the expression.
     [Fact]
     public void UntypedAtomicComparedWithQName_UsesInScopeNamespacesOfEachExpression() =>
