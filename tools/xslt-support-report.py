@@ -31,7 +31,7 @@ CATEGORIES = [
     ("needs-xslt30", "Needs XSLT 3.0", "The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet."),
     ("xpath30-assertion", "XPath 3.0 syntax in assertions", "The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects."),
     ("unicode-version", "Unicode data version", "The expected result depends on the category data of an older Unicode version; .NET uses a newer one."),
-    ("spec-ambiguity", "Spec erratum or ambiguity", "The specification text, an erratum or the 2.0/3.0 difference leaves room; the engine chose one reading."),
+    ("spec-ambiguity", "Spec erratum, ambiguity or 2.0/3.0 policy", "The specification text or an erratum leaves room, or the test expects 2.0-only behaviour where the engine deliberately follows XSLT 3.0 (see xslt-architecture.md); the engine chose one reading."),
     ("test-data", "Test data issue", "The expected result cannot be produced by a conformant processor, or the test depends on something outside the suite."),
 ]
 CAT_NAMES = {c: n for c, n, _ in CATEGORIES}
@@ -161,6 +161,7 @@ def main():
     ap.add_argument("--known", default=os.path.join(ROOT, "tools", "XsltRunner", "known-failures.csv"))
     ap.add_argument("--doc", default=os.path.join(ROOT, "docs", "xslt-support.md"))
     ap.add_argument("--check", action="store_true", help="do not write; exit 1 if the document would change")
+    ap.add_argument("--prune", action="store_true", help="remove the entries of known-failures.csv whose tests no longer fail")
     a = ap.parse_args()
 
     text, unclassified, stale = build(a.results, a.known)
@@ -174,8 +175,17 @@ def main():
     _, tail = rest.split(end, 1)
     new = head + begin + "\n\n" + text + "\n" + end + tail
 
+    if a.prune and stale:
+        with open(a.known, encoding="utf-8", newline="") as f:
+            lines = f.read().splitlines(keepends=True)
+        gone = set(stale)
+        kept = [ln for ln in lines if ln.split(",", 1)[0] not in gone]
+        with open(a.known, "w", encoding="utf-8", newline="") as f:
+            f.writelines(kept)
+        print("pruned %d entries from %s" % (len(lines) - len(kept), a.known))
+        stale = []
     for k in stale:
-        print("note: known-failures.csv entry no longer fails: " + k, file=sys.stderr)
+        print("note: known-failures.csv entry no longer fails: " + k + " (run with --prune to remove)", file=sys.stderr)
     if unclassified:
         print("error: failing tests without an entry in known-failures.csv:", file=sys.stderr)
         for k in unclassified:

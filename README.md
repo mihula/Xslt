@@ -12,7 +12,7 @@ The goal is a general-purpose library that passes the W3C XSLT and XPath conform
 - **Limits worth knowing**: `xs:integer` is 64-bit and `xs:decimal` is `System.Decimal` (28 digits); the message handler receives the string value of `xsl:message`, not its markup; there are no extension functions; Unicode category data follows the .NET version. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
 - Not published to NuGet. No license has been chosen yet (see [License](#license)).
 
-The test suites (xunit): 132 runner tests, 1 320 `Xslt.Transform` tests and 2 201 `Xslt.XPath` tests, plus the two W3C conformance runners described in [docs/testing.md](docs/testing.md).
+The test suites (xunit): 132 runner tests, 1 359 `Xslt.Transform` tests and 2 201 `Xslt.XPath` tests, plus the two W3C conformance runners described in [docs/testing.md](docs/testing.md).
 
 ## Quick start
 
