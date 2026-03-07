@@ -72,6 +72,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     /// <summary>Number of items.</summary>
     public int Count => _array != null ? _length : _single != null ? 1 : 0;
+    /// <summary>The backing array when this sequence spans all of it (a stable identity for caches), otherwise null.</summary>
+    internal IItem[]? FullArray => _array != null && _offset == 0 && _length == _array.Length ? _array : null;
     /// <summary>True for the empty sequence.</summary>
     public bool IsEmpty => _array == null && _single == null;
 

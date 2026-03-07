@@ -591,32 +591,107 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null)
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false)
     {
         var vop = ToValueOp(op);
         int na = a.Count, nb = b.Count;
         if (na == 0 || nb == 0) return false;
-        IAtomicValue[]? bAtoms = nb > 1 ? Atomize(b) : null;
-        IAtomicValue single = bAtoms == null ? AtomizeItem(b[0]) : null!;
+        if (op == BinaryOp.GenEq && (na >= AtomIndex.MinLength || nb >= AtomIndex.MinLength)
+            && TryIndexedEquals(a, na, b, nb, collation, aIsStable, bIsStable, out bool eq)) return eq;
+        if (nb == 1)
+        {
+            var single = AtomizeItem(b[0]);
+            for (int i = 0; i < na; i++)
+                if (GeneralPair(vop, AtomizeItem(a[i]), single, collation)) return true;
+            return false;
+        }
+        if (na == 1)
+        {
+            // Not materialised: a large right operand is scanned lazily and the scan stops at the first hit.
+            var x = AtomizeItem(a[0]);
+            for (int j = 0; j < nb; j++)
+                if (GeneralPair(vop, x, AtomizeItem(b[j]), collation)) return true;
+            return false;
+        }
+        var bAtoms = Atomize(b);
         for (int i = 0; i < na; i++)
         {
             var x = AtomizeItem(a[i]);
-            if (bAtoms == null)
-            {
-                if (GeneralPair(vop, x, single, collation)) return true;
-            }
-            else
-            {
-                for (int j = 0; j < bAtoms.Length; j++)
-                    if (GeneralPair(vop, x, bAtoms[j], collation)) return true;
-            }
+            for (int j = 0; j < bAtoms.Length; j++)
+                if (GeneralPair(vop, x, bAtoms[j], collation)) return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// <c>a = b</c> answered from a hash index (or the bounds of a range) instead of pairwise. Applies only when the values on both
+    /// sides are all integers or all string-like (see <see cref="AtomIndex"/>), where no type error can occur and equality is hash
+    /// equality; returns false (and the caller scans pairwise) otherwise.
+    /// </summary>
+    private static bool TryIndexedEquals(ISequence a, int na, ISequence b, int nb, Evaluation.XPathCollation? collation, bool aIsStable, bool bIsStable, out bool result)
+    {
+        result = false;
+        bool bigIsB = nb >= na;
+        var big = bigIsB ? b : a;
+        var small = bigIsB ? a : b;
+        int nsmall = bigIsB ? na : nb;
+        if (big is Evaluation.RangeSequence rs)
+        {
+            for (int i = 0; i < nsmall; i++)
+                if (small[i] is not XsInteger) return false;
+            for (int i = 0; i < nsmall; i++)
+            {
+                long v = ((XsInteger)small[i]).Value;
+                // Unsigned distance from the start: correct even when v - Start would overflow a signed long.
+                if (v >= rs.Start && unchecked((ulong)(v - rs.Start)) < (ulong)rs.Count) { result = true; return true; }
+            }
+            return true;
+        }
+        var idx = AtomIndex.For(big, bigIsB ? bIsStable : aIsStable, immediate: nsmall >= AtomIndex.MinLength);
+        if (idx == null) return false;
+        if (idx.IsStrings && collation != null) return false;
+        int shape = idx.IsIntegers ? 1 : 2;
+        if (nsmall == 1)
+        {
+            var p = AtomizeItem(small[0]);
+            if (AtomIndex.ShapeOf(p) != shape) return false;
+            result = shape == 1 ? idx.Contains(((XsInteger)p).Value) : idx.Contains(p.StringValue);
+            return true;
+        }
+        var probes = new IAtomicValue[nsmall];
+        for (int i = 0; i < nsmall; i++)
+        {
+            var p = AtomizeItem(small[i]);
+            if (AtomIndex.ShapeOf(p) != shape) return false;
+            probes[i] = p;
+        }
+        foreach (var p in probes)
+            if (shape == 1 ? idx.Contains(((XsInteger)p).Value) : idx.Contains(p.StringValue)) { result = true; return true; }
+        return true;
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
     public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null)
     {
+        // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
+        if (x is XsInteger xi && y is XsInteger yi)
+        {
+            long l = xi.Value, r = yi.Value;
+            switch (valueOp)
+            {
+                case BinaryOp.ValEq: return l == r;
+                case BinaryOp.ValNe: return l != r;
+                case BinaryOp.ValLt: return l < r;
+                case BinaryOp.ValLe: return l <= r;
+                case BinaryOp.ValGt: return l > r;
+                case BinaryOp.ValGe: return l >= r;
+            }
+        }
+        else if (collation == null && x is XsString xs && y is XsString ys)
+        {
+            if (valueOp == BinaryOp.ValEq) return string.Equals(xs.Value, ys.Value, StringComparison.Ordinal);
+            if (valueOp == BinaryOp.ValNe) return !string.Equals(xs.Value, ys.Value, StringComparison.Ordinal);
+        }
         bool ux = x is XsUntypedAtomic, uy = y is XsUntypedAtomic;
         if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y);
         else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x);

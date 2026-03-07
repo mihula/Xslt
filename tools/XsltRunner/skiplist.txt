@@ -1,12 +1,3 @@
 # One entry per line: <test-name or set/test-name> <reason>. Quarantines tests that kill the process (e.g. stack overflow).
-# misc/unicode-90: these categories load generated documents of 6 to 54 MB and the stylesheets do quadratic work on them (for example
-# $validrange[not(. = $c)] over 1.1 million code points). Each test runs for many minutes, and a timed-out worker keeps spinning, so they are
-# quarantined instead of being run with a timeout. Revisit with the performance work (plan step 3.5).
-unicode90-C-* input document unicode-C.xml is 54 MB; too slow for the per-test timeout
-unicode90-Cn-* input document unicode-Cn.xml is 46 MB; too slow for the per-test timeout
-unicode90-Co-* input document unicode-Co.xml is 8 MB; too slow for the per-test timeout
-unicode90-L-* input document unicode-L.xml is 6.5 MB; too slow for the per-test timeout
-unicode90-Lo-* input document unicode-Lo.xml is 6.3 MB; too slow for the per-test timeout
-
 # misc/regex-classes-001 exceeds the 10 s timeout (spinning worker, slows the whole run from ~11 s to ~96 s). Quarantined; investigate in step 3.4 (regex translation/matching cost for a huge Unicode class).
 regex-classes-001 exceeds the per-test timeout; slow regex over a huge Unicode class
