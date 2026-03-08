@@ -127,6 +127,10 @@ public sealed class XsltTransformation
         QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
         QName? initialTemplate = InitialTemplate;
+        bool xslt20 = model.ProcessorVersion == XsltProcessorVersion.Xslt20;
+        // XSLT 2.0 (2.3): an initial mode together with an initial named template is an error; XSLT 3.0 allows both.
+        if (xslt20 && initialTemplate != null && InitialMode != null)
+            throw new XsltDynamicException("XTDE0047", "The invocation specifies both an initial mode and an initial template");
         if (initialTemplate == null && InitialMatchSelection == null && contextNode == null)
         {
             var defaultName = new QName(XsltNs.Uri, "initial-template", "xsl");
@@ -141,8 +145,9 @@ public sealed class XsltTransformation
         {
             if (!model.NamedTemplates.TryGetValue(name, out var rule))
                 throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist");
+            // XSLT 2.0: the initial template must not have required parameters (the host cannot supply any); 3.0 accepts supplied ones.
             foreach (var rp in rule.Params)
-                if (rp.Required && (passed == null || !passed.ContainsKey(rp.Name)))
+                if (rp.Required && (xslt20 || passed == null || !passed.ContainsKey(rp.Name)))
                     throw new XsltDynamicException("XTDE0060", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
             run.Current.Value = contextNode;
             rule.Invoke(run, contextNode, 1, 1, mode, passed, sink);

@@ -3,7 +3,7 @@ using Xslt.Transform.Compilation;
 namespace Xslt.Transform;
 
 /// <summary>Options for <see cref="XsltCompiler"/>.</summary>
-public sealed class XsltCompilerOptions
+public sealed partial class XsltCompilerOptions
 {
     /// <summary>
     /// Opens a stylesheet module referenced by <c>xsl:include</c> / <c>xsl:import</c> (absolute URI). Return null when the

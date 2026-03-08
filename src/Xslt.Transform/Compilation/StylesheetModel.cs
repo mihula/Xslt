@@ -24,6 +24,8 @@ internal sealed class StylesheetModel
     public IReadOnlyDictionary<QName, Keys.KeySet> Keys { get; init; } = new Dictionary<QName, Keys.KeySet>();
     /// <summary>Two matching rules of equal precedence and priority are XTRE0540 (otherwise the later one wins).</summary>
     public bool FailOnMultipleMatch { get; init; }
+    /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
+    public XsltProcessorVersion ProcessorVersion { get; init; }
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,

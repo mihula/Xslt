@@ -84,6 +84,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options)
             Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
+            ProcessorVersion = cc.Options.ProcessorVersion,
         };
     }
 

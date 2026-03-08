@@ -223,8 +223,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     ValidateXsl(p, ParamSpec);
                     if (name == "function" && (p.Attribute("select") != null || p.Nodes().Any()))
                         throw Err("XTSE0760", "A parameter of a stylesheet function must not have a default value");
-                    if (name == "function" && p.Attribute("required") is { } req && req.Value.Trim() != "yes")
-                        throw Err("XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
+                    if (name == "function" && p.Attribute("required") is { } req)
+                    {
+                        // XSLT 3.0 allows required="yes" on a function parameter; XSLT 2.0 has no such attribute there.
+                        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 && !Forwards(p))
+                            throw Err("XTSE0090", "A parameter of a stylesheet function must not have a required attribute in XSLT 2.0");
+                        if (req.Value.Trim() != "yes")
+                            throw Err("XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
+                    }
                     if (!seen.Add(ExpandedName(p, p.Attribute("name")!.Value)))
                         throw Err("XTSE0580", $"Duplicate parameter name '{p.Attribute("name")!.Value}'");
                     i++;

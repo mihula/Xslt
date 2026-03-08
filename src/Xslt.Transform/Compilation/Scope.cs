@@ -190,6 +190,7 @@ internal sealed class Scope
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
         b.XPath10Compatibility(Ns.Backwards);
+        b.StrictQNameConstructor(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
         b.AddVariable(Text.RegexGroupHolder.VariableName);

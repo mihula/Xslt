@@ -25,7 +25,8 @@ public sealed class RealEngine : IXsltEngine
     {
         try
         {
-            var options = new XsltCompilerOptions { OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast };
+            // The runner executes the XSLT 2.0 conformance run (bucket A), so where 2.0 and 3.0 differ the 2.0 rules apply.
+            var options = new XsltCompilerOptions { OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = XsltProcessorVersion.Xslt20 };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 

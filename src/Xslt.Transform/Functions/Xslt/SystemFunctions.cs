@@ -17,6 +17,9 @@ internal static partial class XsltFunctionSet
         "integer", "dayTimeDuration", "yearMonthDuration",
     ];
 
+    /// <summary>generate-id() alone, for the static library of XSLT 3.0 <c>use-when</c> expressions.</summary>
+    internal static void RegisterGenerateId(FunctionLibrary l) => l.RegisterFn("generate-id", 0, 1, static (c, a) => GenerateId(c, a));
+
     private static void RegisterSystem(FunctionLibrary l)
     {
         l.RegisterFn("system-property", 1, 1, static (c, a) => SystemProperty(c, a[0]));

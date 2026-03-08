@@ -14,22 +14,26 @@ internal static class XsltFunctions
     public static FunctionLibrary CreateLibrary()
     {
         var library = FunctionLibrary.Default.Clone();
-        Register(library, runtimeFunctions: true);
+        Register(library);
         return library;
     }
 
-    /// <summary>The library of <c>use-when</c> expressions: without the functions that need a running transformation (document, generate-id, unparsed-text, ...).</summary>
-    public static FunctionLibrary CreateStaticLibrary()
+    /// <summary>
+    /// The library of <c>use-when</c> expressions (static evaluation): the core functions only, plus the availability functions that
+    /// <c>StaticFunctions</c> adds. No function that needs a running transformation (current(), key(), document(), unparsed-text(), ...);
+    /// XSLT 3.0 also allows generate-id() in static expressions.
+    /// </summary>
+    public static FunctionLibrary CreateStaticLibrary(XsltProcessorVersion version)
     {
         var library = FunctionLibrary.Default.Clone();
-        Register(library, runtimeFunctions: false);
+        if (version == XsltProcessorVersion.Xslt30) Defined.XsltFunctionSet.RegisterGenerateId(library);
         return library;
     }
 
-    private static void Register(FunctionLibrary l, bool runtimeFunctions)
+    private static void Register(FunctionLibrary l)
     {
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
-        if (runtimeFunctions) Defined.XsltFunctionSet.Register(l);
+        Defined.XsltFunctionSet.Register(l);
         Grouping.GroupFunctions.Register(l);   // WP-B3
         Keys.KeyFunction.Register(l);          // WP-B3
         Serialization.OutputFunctions.Register(l);   // WP-B6: current-output-uri()
