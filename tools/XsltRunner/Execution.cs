@@ -84,6 +84,10 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     // ------------------------------------------------------------------ documents
 
+    /// <summary>Inline <c>content</c> is part of the catalog, so its base URI is that of the test-set file (backwards-041 asserts it).</summary>
+    private static string InlineBaseUri(XsltEnvironment env) =>
+        env.SetFile.Length > 0 ? new Uri(Path.GetFullPath(env.SetFile)).AbsoluteUri : DirUri(env.BaseDir) + "inline-source.xml";
+
     private static string DirUri(string dir) => new Uri(Path.GetFullPath(dir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).AbsoluteUri;
 
     private XdmDocument LoadFile(string path)
@@ -109,12 +113,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     {
         if (s.Content != null)
         {
-            var key = "inline:" + env.BaseDir + "|" + s.Content;
+            var key = "inline:" + env.SetFile + "|" + s.Content;
             try
             {
                 return _docs.GetOrAdd(key, _ => new Lazy<XdmDocument>(() =>
                 {
-                    return SourceLoader.LoadText(s.Content, DirUri(env.BaseDir) + "inline-source.xml");
+                    return SourceLoader.LoadText(s.Content, InlineBaseUri(env));
                 })).Value.Root;
             }
             catch (XmlException ex) { throw new EnvError("inline source is not well-formed: " + ex.Message); }
