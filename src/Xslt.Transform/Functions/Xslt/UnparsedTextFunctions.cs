@@ -63,13 +63,17 @@ internal static partial class XsltFunctionSet
                 using var reader = resolver(uri);
                 text = reader.ReadToEnd();
             }
-            else if (uri.IsFile)
+            else if (uri.IsFile || uri.Scheme is "http" or "https")
             {
-                text = Decode(File.ReadAllBytes(uri.LocalPath), encoding);
+                using var stream = holder.Run.Access.Open(uri) ?? throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}'");
+                var bytes = new MemoryStream();
+                stream.CopyTo(bytes);
+                text = Decode(bytes.ToArray(), encoding);
             }
-            else throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}' (only file URIs are supported without a resolver)");
+            else throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}' (only file, http and https URIs are supported without a resolver)");
         }
         catch (XPathException) { throw; }
+        catch (Security.AccessDeniedException e) { throw new XPathException("XSEC0001", $"{fn}: access denied: {e.Message}"); }
         catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"{fn}: '{uri}' cannot be decoded"); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {

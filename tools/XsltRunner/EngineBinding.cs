@@ -25,11 +25,13 @@ public sealed class RealEngine : IXsltEngine
     {
         try
         {
-            var options = new XsltCompilerOptions { OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast };
+            // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
+            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 
             var t = executable.CreateTransformation();
+            t.Security = XsltSecurityOptions.Permissive;
             t.InitialContextItem = request.InitialContextItem;
             t.InitialMatchSelection = request.InitialMatchSelection;
             t.InitialMode = request.InitialMode;

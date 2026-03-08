@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
+using Xslt.Transform.Security;
 using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
@@ -18,7 +19,10 @@ public sealed class XsltTransformation
 {
     private readonly XsltExecutable _executable;
 
-    internal XsltTransformation(XsltExecutable executable) { _executable = executable; }
+    internal XsltTransformation(XsltExecutable executable) { _executable = executable; Security = executable.Security.Clone(); }
+
+    /// <summary>Security policy of this run (default: a copy of the compiler's). Applies to the built-in loaders only; supplied resolvers and handlers are trusted. See docs/security.md.</summary>
+    public XsltSecurityOptions Security { get; set; }
 
     /// <summary>The initial context item (usually a document node); may be null when <see cref="InitialTemplate"/> is used.</summary>
     public INode? InitialContextItem { get; set; }
@@ -79,26 +83,26 @@ public sealed class XsltTransformation
     {
         var model = _executable.Model;
         var run = new RunState { Model = model, Transformation = this };
+        var security = Security ?? new XsltSecurityOptions();
+        run.Access = new AccessScope(security.Clone(), [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
 
         var rules = model.Whitespace;
         INode? contextNode = InitialContextItem;
         if (rules != null && contextNode is XdmNode xn) contextNode = SourceStripper.Strip(xn, rules);
 
-        // Document resolution: user resolver (with strip-space applied and results cached for stability), else the XPath default.
-        Func<string, INode?>? resolver = DocumentResolver;
-        if (resolver != null)
+        // Document resolution: the user resolver (trusted) with the policy-checked built-in loader as fallback (so the XPath library never
+        // reads files on its own); strip-space is applied and results are cached for stability.
+        var user = DocumentResolver;
+        var access = run.Access;
+        var cache = new Dictionary<string, INode?>();
+        run.DocumentResolver = uri =>
         {
-            var user = resolver;
-            var cache = new Dictionary<string, INode?>();
-            run.DocumentResolver = uri =>
-            {
-                if (cache.TryGetValue(uri, out var cached)) return cached;
-                var n = user(uri);
-                if (n is XdmNode dn && rules != null) n = SourceStripper.Strip(dn, rules);
-                cache[uri] = n;
-                return n;
-            };
-        }
+            if (cache.TryGetValue(uri, out var cached)) return cached;
+            var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
+            if (n is XdmNode dn && rules != null) n = SourceStripper.Strip(dn, rules);
+            cache[uri] = n;
+            return n;
+        };
 
         var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
         _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run

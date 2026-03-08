@@ -109,10 +109,14 @@ internal sealed class ResultDocumentInstruction : Instruction
         var result = sink.Complete(p);
         if (principal) { run.Results.Principal = result; return; }
         if (run.Transformation.ResultDocumentHandler is { } handler) handler(abs, result);
-        else if (abs.IsFile) WriteFile(abs, result);
+        else if (abs.IsFile)
+        {
+            if (run.Access.DenyWrite(abs) is { } reason) throw new XsltDynamicException("XSEC0001", $"Access denied: {reason}");
+            WriteFile(abs, result);
+        }
     }
 
-    private static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
+    internal static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
 
     private static void WriteFile(Uri uri, XdmResult result)
     {

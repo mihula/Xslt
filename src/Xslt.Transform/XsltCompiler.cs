@@ -11,6 +11,9 @@ public sealed class XsltCompilerOptions
     /// </summary>
     public Func<Uri, Stream?>? StylesheetResolver { get; set; }
 
+    /// <summary>Security policy (DTD handling, file and network access); see docs/security.md. The executable keeps a copy as the default of its transformations.</summary>
+    public XsltSecurityOptions Security { get; set; } = new();
+
     /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
     public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
 
@@ -39,7 +42,8 @@ public sealed class XsltCompiler
     {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var model = new StylesheetCompiler(_options).Compile(baseUri, stylesheet);
-        return new XsltExecutable(model);
+        var security = (_options.Security ?? new XsltSecurityOptions()).Clone();
+        var model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet);
+        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null);
     }
 }

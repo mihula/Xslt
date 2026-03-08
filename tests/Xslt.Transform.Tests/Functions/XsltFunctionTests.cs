@@ -222,8 +222,11 @@ public class XsltFunctionTests
             string baseUri = new Uri(dir + Path.DirectorySeparatorChar).AbsoluteUri;
             string xsl = T.Body(
                 "<xsl:value-of select=\"unparsed-entity-uri('inner'), unparsed-entity-public-id('inner'), unparsed-entity-uri('outer'), unparsed-entity-uri('both'), '[', unparsed-entity-uri('none'), ']', unparsed-entity-public-id('outer')\" separator=\"|\"/>");
-            string result = T.Out(xsl, "<doc/>", t => t.InitialContextItem =
-                XdmTreeBuilder.Load(new MemoryStream(File.ReadAllBytes(xmlPath)), new Uri(xmlPath).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true }).Root);
+            string result = T.Out(xsl, "<doc/>", t =>
+            {
+                t.Security.Dtd = DtdMode.ExternalSubset;   // the external DTD subset is only read on request
+                t.InitialContextItem = XdmTreeBuilder.Load(new MemoryStream(File.ReadAllBytes(xmlPath)), new Uri(xmlPath).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true }).Root;
+            });
             string parent = new Uri(new Uri(baseUri), "../up.gif").AbsoluteUri;
             Assert.Equal($"{parent}|-//Pub//Pic//EN|{baseUri}pics/outer.gif|{baseUri}internal.gif|[||]|", result);
         }
@@ -301,9 +304,11 @@ public class XsltFunctionTests
             File.WriteAllBytes(Path.Combine(dir, "u16.txt"), Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("K\u00fcche")).ToArray());
             File.WriteAllBytes(Path.Combine(dir, "u8.txt"), Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes("K\u00fcche")).ToArray());
             string baseUri = new Uri(dir + Path.DirectorySeparatorChar).AbsoluteUri;
-            string abs = T.Out(T.Body($"<xsl:value-of select=\"unparsed-text('{baseUri}latin.txt', 'iso-8859-1'), unparsed-text('{baseUri}u16.txt'), unparsed-text('{baseUri}u8.txt')\"/>"));
+            var options = new XsltCompilerOptions();
+            options.Security.AllowedDirectories.Add(dir);
+            string abs = T.Out(T.Body($"<xsl:value-of select=\"unparsed-text('{baseUri}latin.txt', 'iso-8859-1'), unparsed-text('{baseUri}u16.txt'), unparsed-text('{baseUri}u8.txt')\"/>"), options: options);
             Assert.Equal("K\u00fcche K\u00fcche K\u00fcche", abs);
-            Assert.Equal("FOUT1190", T.CodeOfBody($"<xsl:value-of select=\"unparsed-text('{baseUri}latin.txt')\"/>"));
+            Assert.Equal("FOUT1190", T.Code(T.Body($"<xsl:value-of select=\"unparsed-text('{baseUri}latin.txt')\"/>"), options: options));
         }
         finally { Directory.Delete(dir, true); }
     }

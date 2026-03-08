@@ -1,0 +1,47 @@
+# Security model (Phase D, step 3.5)
+
+The processor is safe by default: it never reads or writes outside the directories it was given and never touches the network
+unless the host opts in. All knobs live in one public class, `XsltSecurityOptions`
+(`XsltCompilerOptions.Security`, copied into the `XsltExecutable`, overridable per run with `XsltTransformation.Security`).
+
+## Threat model
+
+Untrusted stylesheets and/or untrusted source documents. Attacks considered: XXE (external entities / external DTD subset reading
+local files or URLs), entity expansion ("billion laughs"), `document()`/`doc()`/`unparsed-text()`/`xsl:include`/`xsl:import`
+reading arbitrary files or doing SSRF, and `xsl:result-document` overwriting arbitrary files. Out of scope: CPU/memory exhaustion by
+the stylesheet logic itself, symbolic links and junctions inside an allowed directory (paths are compared lexically), and
+resolvers supplied by the host.
+
+## Defaults and options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `Dtd` | `InternalSubset` | `Prohibit`: a DOCTYPE is an error. `InternalSubset`: the internal subset is parsed (entities, ID attributes), no external DTD/entity is ever loaded. `ExternalSubset`: external DTD subset and external entities are loaded through the access policy below (`file:` only unless `AllowNetwork`). |
+| `MaxCharactersFromEntities` | 1 000 000 | Cap on characters produced by entity expansion per document (billion-laughs guard). |
+| `FileAccess` | `BaseRelative` | Read access to `file:` resources for `doc()`, `document()`, `unparsed-text*()`, `xsl:include`/`xsl:import`, external DTDs. `Deny`: no file reads. `BaseRelative`: only files under the stylesheet's directory, the directory of the initial context document and `AllowedDirectories`. `Unrestricted`: any local file. UNC/remote-host file URIs only with `Unrestricted`. |
+| `AllowedDirectories` | empty | Extra read roots for `BaseRelative`. |
+| `AllowNetwork` | `false` | Permit `http:`/`https:` reads (30 s timeout, 50 MB cap) for the same inputs. Other schemes are never loaded by the built-in loaders. |
+| `ResultDocumentAccess` | `BaseRelative` | Where `xsl:result-document` may write when no `ResultDocumentHandler` is set. `Deny`, `BaseRelative` (under the directory of `BaseOutputUri`, or of the working directory when unset, plus `AllowedOutputDirectories`) or `Unrestricted`. |
+| `AllowedOutputDirectories` | empty | Extra write roots. |
+
+`XsltSecurityOptions.Permissive` returns `Dtd = ExternalSubset`, `FileAccess = Unrestricted`, `ResultDocumentAccess = Unrestricted`
+(network stays off); the W3C conformance runner opts in to it.
+
+## Resolvers supplied by the host
+
+`StylesheetResolver`, `DocumentResolver`, `UnparsedTextResolver`, `CollectionResolver` and `ResultDocumentHandler` are trusted: the
+host decides what they return, the policy is not applied to what they load. When `DocumentResolver` returns null the built-in,
+policy-checked loader is used (never an unchecked file read). `collection()` has no built-in loader: without a resolver it fails with
+`FODC0002`.
+
+## Error codes
+
+| Code | When |
+|---|---|
+| `XSEC0001` | The security policy denied an access (file outside the allowed roots, network not enabled, unsupported scheme, result-document path outside the allowed roots). Static error for `xsl:include`/`xsl:import`, dynamic otherwise; never recovered by `document()` (unlike `FODC0002`). |
+| `XTSE0010` | A stylesheet module is not well-formed, including a prohibited DOCTYPE or an exceeded entity limit. |
+| `FODC0002` | `doc()`/`document()`/source resource not found, not well-formed, or DTD prohibited/limit exceeded. |
+
+## Tests
+
+`tests/Xslt.Transform.Tests/Security/` covers each row above.

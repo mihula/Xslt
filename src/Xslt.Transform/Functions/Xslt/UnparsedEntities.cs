@@ -54,11 +54,11 @@ internal static partial class XsltFunctionSet
         if (xn.Root.Kind != NodeKind.Document) throw new XPathException(code, $"{fn}: the root of the tree containing the context node is not a document node");
         var origin = xn.Document;
         while (CopiedFrom.TryGetValue(origin, out var source)) origin = source;
-        var entities = EntityCache.GetValue(origin, static doc => LoadEntities(doc.BaseUri));
+        var entities = EntityCache.GetValue(origin, doc => LoadEntities(doc.BaseUri, Holder(c).Run.Access));
         return entities.TryGetValue(name, out var e) ? e : null;
     }
 
-    private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri)
+    private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri, Security.AccessScope access)
     {
         var result = new Dictionary<string, UnparsedEntity>(StringComparer.Ordinal);
         if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile || !File.Exists(docUri.LocalPath)) return result;
@@ -70,7 +70,7 @@ internal static partial class XsltFunctionSet
             // The first declaration of an entity is binding, and the internal subset is read before the external one.
             Collect(m.Groups["internal"].Value, docUri, result);
             string? dtd = m.Groups["sys"].Success ? m.Groups["sys"].Value : m.Groups["sys2"].Success ? m.Groups["sys2"].Value : null;
-            if (dtd != null && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile && File.Exists(dtdUri.LocalPath))
+            if (dtd != null && access.Options.Dtd == DtdMode.ExternalSubset && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile && access.DenyRead(dtdUri) == null && File.Exists(dtdUri.LocalPath))
                 Collect(File.ReadAllText(dtdUri.LocalPath), dtdUri, result);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* unreadable: no unparsed entities */ }
