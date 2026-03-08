@@ -115,6 +115,11 @@ Conflict policy: B7 is the only package that edits `Xslt.XPath`. If another pack
 4. `misc/unicode-90` and `misc/regex-syntax-xslt20` (2 447 tests) get their own cluster: name characters, case/number Unicode data, the regex translator. They may expose `Xslt.XPath` issues, which go through B7-style ownership (one agent at a time in `Xslt.XPath`).
 5. Write `docs/xslt-support.md`: supported instructions and functions, implementation-defined choices, documented failures. Update README, `roadmap.md`, `testing.md`.
 
+**Status 2026-11-11 (step 3.4 closed):** 5 881 of 7 444 pass, 76 fail, all 76 documented in `xslt-support.md` (no open engine bug); `misc/unicode-90` classified (see `testing.md`). Remaining work for the 98 % exit criterion is mostly in the not-runnable group (1 460 unicode-90 plus 27 skipped), not in failures. Next, in order:
+1. `\p{Cs}` (surrogates) in the regex translator; verdict for `misc/regex-syntax-xslt20` (987 tests, not yet run with a long timeout and `--heavy-parallel`).
+2. Decide on pinned Unicode 9.0 category tables versus tightening the `unicode-version` support rule (affects about 30 + 17 per large category tests).
+3. Phase D / step 3.5 hardening: security defaults, arbitrary-precision numerics, public API review, NuGet packaging, license decision.
+
 ### Phase D: hardening (parallel with the end of C)
 
 - Security-conscious defaults: external entity/DTD handling, document resolvers, `unparsed-text` and `result-document` path policy.
