@@ -1,0 +1,32 @@
+using System.Xml;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.Transform.Security;
+
+/// <summary>The built-in loader behind <c>doc()</c>, <c>document()</c> and <c>collection()</c>-free source loading: policy-checked, never returns null.</summary>
+internal static class DefaultDocumentLoader
+{
+    /// <summary>Loads the document at the absolute URI. Throws <c>XSEC0001</c> when denied and <c>FODC0002</c> when it cannot be retrieved or parsed.</summary>
+    public static INode Load(string absoluteUri, AccessScope access)
+    {
+        if (!Uri.TryCreate(absoluteUri, UriKind.Absolute, out var uri))
+            throw new XPathException("FODC0002", $"The URI '{absoluteUri}' is not absolute and no resolver loaded it");
+        if (access.DenyRead(uri) is { } reason) throw new XPathException("XSEC0001", $"Access denied: {reason}");
+        // The fragment is not part of the resource location.
+        var location = uri.Fragment.Length > 0 ? new Uri(uri.GetLeftPart(UriPartial.Query)) : uri;
+        try
+        {
+            using var stream = access.Open(location) ?? throw new XPathException("FODC0002", $"Cannot retrieve the document '{absoluteUri}'");
+            using var reader = XmlReader.Create(stream, access.ReaderSettings(), location.AbsoluteUri);
+            return XdmTreeBuilder.Load(reader, location.AbsoluteUri).Root;
+        }
+        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", $"Access denied: {e.Message}"); }
+        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
+        {
+            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", $"Access denied: {denied.Message}");
+            throw new XPathException("FODC0002", $"Cannot load the document '{absoluteUri}': {e.Message}");
+        }
+    }
+}

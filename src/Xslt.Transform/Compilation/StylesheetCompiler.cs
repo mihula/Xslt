@@ -8,12 +8,12 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Compilation;
 
 /// <summary>Drives one compilation: load modules, collect declarations, build the immutable model.</summary>
-internal sealed class StylesheetCompiler(XsltCompilerOptions options)
+internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecurityOptions security)
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
         var cc = new CompileContext(options);
-        var loader = new ModuleLoader(cc);
+        var loader = new ModuleLoader(cc, security);
         loader.Load(baseUri, stylesheet);
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
 

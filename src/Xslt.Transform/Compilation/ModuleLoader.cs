@@ -9,8 +9,9 @@ namespace Xslt.Transform.Compilation;
 /// declarations. Handles simplified stylesheets, xml:base, stylesheet whitespace stripping, <c>xsl:include</c> (declarations are
 /// inlined at the position of the include) and <c>xsl:import</c> (imported declarations get a lower import precedence).
 /// </summary>
-internal sealed class ModuleLoader(CompileContext cc)
+internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions security)
 {
+    private Security.AccessScope _access = new(security, []);
     private readonly XsltCompilerOptions options = cc.Options;
     private readonly Static.StylesheetValidator _validator = new(cc);
     private int _nextPrecedence;
@@ -23,6 +24,7 @@ internal sealed class ModuleLoader(CompileContext cc)
         // The principal module may itself be addressed by a fragment identifier (a stylesheet embedded in a source document).
         string? fragment = baseUri.IsAbsoluteUri && baseUri.Fragment.Length > 1 ? Uri.UnescapeDataString(baseUri.Fragment[1..]) : null;
         var moduleUri = WithoutFragment(baseUri);
+        _access = new Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
         var doc = Parse(moduleUri, stream);
         LoadModule(doc, moduleUri, [Key(baseUri) + (fragment == null ? "" : "#" + fragment)], fragment);
     }
@@ -32,9 +34,9 @@ internal sealed class ModuleLoader(CompileContext cc)
     /// <summary>The URI of the resource without its fragment identifier.</summary>
     private static Uri WithoutFragment(Uri u) => u.IsAbsoluteUri && u.Fragment.Length > 0 ? new Uri(u.GetLeftPart(UriPartial.Query)) : u;
 
-    private static XDocument Parse(Uri baseUri, Stream stream)
+    private XDocument Parse(Uri baseUri, Stream stream)
     {
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = LocalFileResolver.Instance };
+        var settings = _access.ReaderSettings();
         try
         {
             string systemId = baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString;
@@ -50,19 +52,12 @@ internal sealed class ModuleLoader(CompileContext cc)
         }
         catch (XmlException e)
         {
+            if (Security.AccessDenial.Find(e) is { } denied) throw new XsltStaticException("XSEC0001", $"Access denied: {denied.Message}");
             throw new XsltStaticException("XTSE0010", $"The stylesheet is not well-formed XML: {e.Message}");
         }
-    }
-
-    /// <summary>Resolves the external DTD subset of a stylesheet module (entities such as <c>&amp;child;</c>) from the local file system only.</summary>
-    private sealed class LocalFileResolver : XmlResolver
-    {
-        public static readonly LocalFileResolver Instance = new();
-
-        public override object? GetEntity(Uri absoluteUri, string? role, Type? ofObjectToReturn)
+        catch (Security.AccessDeniedException e)
         {
-            if (!absoluteUri.IsFile) throw new XmlException($"External resource '{absoluteUri}' is not a local file and is not loaded");
-            return File.OpenRead(absoluteUri.LocalPath);
+            throw new XsltStaticException("XSEC0001", $"Access denied: {e.Message}");
         }
     }
 
@@ -72,8 +67,9 @@ internal sealed class ModuleLoader(CompileContext cc)
         try
         {
             s = options.StylesheetResolver?.Invoke(target);
-            if (s == null && target.IsAbsoluteUri && target.IsFile && File.Exists(target.LocalPath)) s = File.OpenRead(target.LocalPath);
+            if (s == null && target.IsAbsoluteUri) s = _access.Open(target);
         }
+        catch (Security.AccessDeniedException e) { throw new XsltStaticException("XSEC0001", $"Access denied to the stylesheet module '{target}': {e.Message}"); }
         catch (IOException) { s = null; }
         catch (UnauthorizedAccessException) { s = null; }
         return s ?? throw new XsltStaticException(code, $"Cannot retrieve the stylesheet module '{target}'");
