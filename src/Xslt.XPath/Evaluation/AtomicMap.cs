@@ -15,12 +15,18 @@ public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
     private readonly Dictionary<object, T> _exact = [];
     private readonly Dictionary<object, List<(IAtomicValue Value, T Item)>> _inexact = [];
 
+    // An xs:float equals a decimal, integer or double when the other value converted to float (or the float converted to double) is equal,
+    // so no hash of the double value can find all its equals (the comparison is not transitive: erratum E25). xs:float keys are
+    // therefore kept in a list that is scanned, and a float is looked up by scanning the other numeric keys. Floats are rare as keys.
+    private readonly List<(IAtomicValue Value, T Item)> _floats = [];
+
     private sealed record Tag(string Name);
 
-    public int Count => _exact.Count + _inexact.Values.Sum(l => l.Count);
+    public int Count => _exact.Count + _inexact.Values.Sum(l => l.Count) + _floats.Count;
 
     public bool TryGetValue(IAtomicValue v, out T item)
     {
+        if (v is XsFloat) return TryFindFloat(v, out item);
         var key = HashKey(v, out bool exact);
         if (exact) return _exact.TryGetValue(key, out item!);
         if (_inexact.TryGetValue(key, out var list))
@@ -28,6 +34,20 @@ public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
             foreach (var e in list)
                 if (Equal(e.Value, v)) { item = e.Item; return true; }
         }
+        if (_floats.Count > 0 && IsNumeric(v, out _))
+            foreach (var e in _floats)
+                if (Equal(e.Value, v)) { item = e.Item; return true; }
+        item = default!;
+        return false;
+    }
+
+    private bool TryFindFloat(IAtomicValue v, out T item)
+    {
+        foreach (var e in _floats)
+            if (Equal(e.Value, v)) { item = e.Item; return true; }
+        foreach (var list in _inexact.Values)
+            foreach (var e in list)
+                if (IsNumeric(e.Value, out _) && Equal(e.Value, v)) { item = e.Item; return true; }
         item = default!;
         return false;
     }
@@ -35,6 +55,15 @@ public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
     /// <summary>Returns the item for the key, creating it with <paramref name="create"/> when absent; <paramref name="added"/> tells which.</summary>
     public T GetOrAdd(IAtomicValue v, Func<T> create, out bool added)
     {
+        if (v is XsFloat || (_floats.Count > 0 && IsNumeric(v, out _)))
+        {
+            if (TryGetValue(v, out var existing)) { added = false; return existing; }
+            var created = create();
+            if (v is XsFloat) _floats.Add((v, created));
+            else AddInexact(v, created);
+            added = true;
+            return created;
+        }
         var key = HashKey(v, out bool exact);
         if (exact)
         {
@@ -51,6 +80,13 @@ public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
         list.Add((v, item));
         added = true;
         return item;
+    }
+
+    private void AddInexact(IAtomicValue v, T item)
+    {
+        var key = HashKey(v, out _);
+        if (!_inexact.TryGetValue(key, out var list)) _inexact[key] = list = [];
+        list.Add((v, item));
     }
 
     /// <summary>True when the two values are the same key (what <see cref="TryGetValue"/> would find).</summary>
