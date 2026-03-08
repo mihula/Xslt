@@ -4,7 +4,6 @@ as/as-1304,test-data,Expected result is pretty-printed (indentation inside `<out
 attribute/attribute-0601,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
 attribute-set/attribute-set-1508,test-data,"Expected result is pretty-printed (spaces between the elements) but the source is `<doc><foo>a</foo></doc>` without whitespace, so no processor can produce it."
 attribute-set/attribute-set-1509,test-data,"Expected result is pretty-printed (spaces between the elements) but the source has no whitespace, so no processor can produce it."
-backwards/backwards-041,test-data,"Runner issue: the source is inline content of the catalog, so base-uri(//item) is expected to be the catalog URI; the runner gives the document another base URI."
 bug/bug-1402,engine-limit,The message handler receives the string value of a message; assert-message needs its markup.
 character-map/character-map-026,needs-xslt30,Output method adaptive.
 collations/collations-0128,needs-xslt30,Uses xsl:evaluate.
@@ -17,7 +16,7 @@ error/error-1160a,spec-ambiguity,"XTRE1160 is a recoverable error: the engine ta
 for-each-group/for-each-group-068,spec-ambiguity,Non-transitive grouping example of erratum E25; the result depends on how the erratum is read.
 for-each-group/for-each-group-084,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !.
 for-each-group/for-each-group-085,test-data,Suspected: the expected result is compact but the built-in text rule copies the whitespace of the indented source document (apply-templates over its children).
-format-number/format-number-070,test-data,The test names the initial template main but the stylesheet has no such template.
+format-number/format-number-070,test-data,"The test names the initial template main but the stylesheet (match=""root"" only, no named template) has none, so XTDE0040 is the correct answer; the runner does not drop the instruction."
 function/function-0119a,spec-ambiguity,"2.0/3.0 policy: required=""yes"" on a function parameter is rejected by XSLT 2.0 (XTSE0090) and accepted by the engine as in 3.0 (xslt-architecture.md)."
 function/function-0302,needs-xslt30,Stylesheet uses the XPath 3.0 string concatenation operator ||.
 function/function-1902,needs-xslt30,Uses the attribute expand-text (XSLT 3.0); it also expects the F&O 3.0 functions to be unavailable (2.0/3.0 policy; the engine provides them).
@@ -37,7 +36,6 @@ regex-classes/*,unicode-version,Expected results come from Unicode 3.1/5.2/6.0 c
 regex-syntax-xslt20/regex-syntax-xslt20-0984,unicode-version,Character class \w tested against Unicode 3.1 data; .NET uses newer data.
 regex-syntax-xslt20/regex-syntax-xslt20-0985,unicode-version,Character class tested against Unicode 3.1 data; .NET uses newer data.
 resolve-uri/resolve-uri-021,engine-limit,A processing instruction with its own base URI (external entity) is not supported; documented gap.
-result-document/result-document-0102,engine-limit,"The runner evaluates assertions with the plain XPath fn:base-uri, which knows only the document base URI; the XSLT fn:base-uri applies xml:base."
 sequence/sequence-0132,spec-ambiguity,2.0/3.0 policy: the test expects XTTE0570; the 3.0 construct it uses is rejected with XTSE0010 (xslt-architecture.md).
 strip-space/strip-space-003,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
 strip-space/strip-space-005,xpath30-assertion,Assertion uses the XPath 3.0 simple map operator !.
