@@ -245,6 +245,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             paramList.RemoveAll(x => x.Name == p.Name && x.Static == p.Static);
             paramList.Add(p);
         }
+        paramList.AddRange(ParamShims.Extra(set.Name, tc.Name, paramList).ToList());
         foreach (var p in paramList)
         {
             var v = ParamValue(env, env?.BaseDir ?? set.Dir, p);
