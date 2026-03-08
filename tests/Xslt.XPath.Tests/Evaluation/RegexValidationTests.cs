@@ -93,4 +93,42 @@ public class RegexValidationTests
         Assert.Equal("false", X.S("matches(codepoints-to-string((97, 10, 98)), 'a.b')"));
         Assert.Equal("true", X.S("matches(codepoints-to-string((97, 10, 98)), 'a.b', 's')"));
     }
+
+    [Theory]
+    [InlineData("matches('a', '\\p{Cs}')", "false")]
+    [InlineData("matches('a', '\\P{Cs}')", "true")]
+    [InlineData("matches('a', '[\\p{Cs}]')", "false")]
+    [InlineData("matches('a', '[\\P{Cs}]')", "true")]
+    [InlineData("matches('a', '[\\p{Cs}a]')", "true")]
+    [InlineData("matches(codepoints-to-string(119127), '^\\P{Cs}$')", "true")]
+    [InlineData("matches(codepoints-to-string(119127), '^\\p{Cs}$')", "false")]
+    [InlineData("matches('a', '\\p{C}')", "false")]
+    public void SurrogateCategory_IsValidAndMatchesNothingInAString(string expr, string expected) => Assert.Equal(expected, X.S(expr));
+
+    [Theory]
+    [InlineData("L"), InlineData("Lu"), InlineData("Ll"), InlineData("Lt"), InlineData("Lm"), InlineData("Lo"),
+     InlineData("M"), InlineData("Mn"), InlineData("Mc"), InlineData("Me"), InlineData("N"), InlineData("Nd"), InlineData("Nl"), InlineData("No"),
+     InlineData("P"), InlineData("Pc"), InlineData("Pd"), InlineData("Ps"), InlineData("Pe"), InlineData("Pi"), InlineData("Pf"), InlineData("Po"),
+     InlineData("Z"), InlineData("Zs"), InlineData("Zl"), InlineData("Zp"), InlineData("S"), InlineData("Sm"), InlineData("Sc"), InlineData("Sk"), InlineData("So"),
+     InlineData("C"), InlineData("Cc"), InlineData("Cf"), InlineData("Cs"), InlineData("Co"), InlineData("Cn")]
+    public void EveryXsdCategory_IsAccepted(string cat)
+    {
+        Assert.Equal("boolean", X.S($"if (matches('a', '\\p{{{cat}}}') or true()) then 'boolean' else ''"));
+        Assert.NotEqual("FORX0002", X.Code($"matches('a', '\\P{{{cat}}}')"));
+        Assert.NotEqual("FORX0002", X.Code($"matches('a', '[\\p{{{cat}}}]')"));
+    }
+
+    [Theory]
+    [InlineData(0x0870, "Cn")]      // Arabic letter added in Unicode 14: unassigned in the pinned Unicode 9.0 tables
+    [InlineData(0x1FA70, "Cn")]     // Unicode 12
+    [InlineData(0x00DF, "Ll")]
+    [InlineData(0x1D7CE, "Nd")]
+    [InlineData(0x1F600, "So")]
+    public void Categories_FollowUnicode9(int cp, string cat)
+    {
+        string s = $"codepoints-to-string({cp})";
+        Assert.Equal("true", X.S($"matches({s}, '^\\p{{{cat}}}$')"));
+        Assert.Equal("false", X.S($"matches({s}, '^\\P{{{cat}}}$')"));
+        Assert.Equal("true", X.S($"matches({s}, '^[\\p{{{cat}}}]$')"));
+    }
 }
