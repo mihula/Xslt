@@ -113,7 +113,18 @@ Not supported (documented, not silently wrong): XML 1.1 (`undeclare-prefixes` na
 
 ## XSLT 2.0 versus 3.0 behaviour (decision)
 
-The engine targets XSLT 2.0 but follows XSLT 3.0 wherever the two differ and the 3.0 behaviour is a superset of working 2.0 stylesheets. A handful of bucket A tests are marked `<spec value="XSLT20"/>` (2.0 only) and expect the 2.0 behaviour; they stay failing on purpose and are listed here so nobody retries them:
+The engine targets XSLT 2.0 but, by default, follows XSLT 3.0 wherever the two differ and the 3.0 behaviour is a superset of working 2.0 stylesheets. `XsltCompilerOptions.ProcessorVersion` (`XsltProcessorVersion.Xslt30`, the default, or `Xslt20`) selects the norm: the XSLT 2.0 conformance run (`tools/XsltRunner/EngineBinding.cs`) uses `Xslt20`, every other host keeps the 3.0 behaviour unless it opts in. The option only restricts behaviour that 3.0 added; it does not switch off XSLT 3.0 syntax the engine parses (`xsl:mode`, XPath 3.0 expressions are neither accepted nor rejected differently). It is copied to `StylesheetModel.ProcessorVersion` for the run-time checks.
 
-- `misc/initial-template` 002a/003a (XTDE0060 when parameters are supplied to the initial template: 3.0 allows them), `misc/error` error-0047a (XTDE0047, both an initial mode and an initial template: allowed in 3.0), `decl/function` function-0119a (`required="yes"` on a function parameter is accepted as in 3.0; `required="no"` is XTSE0090 in both), function-1902 (all FO 3.0 functions are available), `attr/use-when` use-when-0407 (`generate-id` is available in static expressions), `type/type` type-0168a (run-time `cast` of a string to `xs:QName` is allowed in 3.0), `insn/sequence` sequence-0132 and `insn/number` number-1004 (3.0 constructs `xsl:sequence` with content and `xsl:iterate` are rejected with XTSE0010, the 2.0 outcome, but the tests expect type errors).
-- Accepted 3.0 additions: the `xsl:initial-template` name, `html-version` and `suppress-indentation` on `xsl:output` (parsed, HTML5 serialization rules are not implemented), `required="yes"` on function parameters.
+| Behaviour | `Xslt30` (default) | `Xslt20` |
+| --- | --- | --- |
+| Initial template with parameters (`misc/initial-template` 002a/003a) | Supplied parameters are passed; only a required parameter without a value is XTDE0060. | An initial template that declares a required parameter is XTDE0060 (the host cannot supply any). |
+| Initial mode together with an initial template (error-0047a) | Allowed. | XTDE0047 (not for the implicit `xsl:initial-template`). |
+| `required` on a function parameter (function-0119a) | `required="yes"` accepted; `required="no"` is XTSE0090. | Any `required` attribute is XTSE0090 (unless forwards-compatible mode applies). |
+| `xs:QName($string)` on a run-time string (type-0168a) | Accepted. | XPTY0004: the constructor is `cast as xs:QName?`, which needs a string literal (`StaticContext.StrictQNameConstructor`). |
+| `generate-id()` in `use-when` (use-when-0407) | Available. | Not available. |
+| `document()` with a fragment identifier that is no NCName (error-1160a) | XTRE1160 recovery: the fragment is ignored. | XTRE1160 is signalled. |
+
+Independent of the version, `use-when` expressions see no `current()`, `key()`, `current-group()`, `unparsed-entity-*` or other function that needs a running transformation (use-when-0407 expects this in both versions); `function-available` at run time still answers true for them.
+
+Left as they are in both modes: function-1902 (all FO 3.0 functions are available; it also needs `expand-text`), and `insn/sequence` sequence-0132 and `insn/number` number-1004: these are marked XSLT20+ but use the 3.0 constructs `xsl:sequence` with content and `xsl:iterate`, which XSLT 2.0 rejects with XTSE0010 (the correct 2.0 outcome) while the tests expect type errors; they are classified as needs-xslt30.
+- Accepted 3.0 additions: the `xsl:initial-template` name, `html-version` and `suppress-indentation` on `xsl:output` (parsed, HTML5 serialization rules are not implemented), `required="yes"` on function parameters (default mode only).
