@@ -58,6 +58,8 @@ public sealed class XsltEnvironment
 {
     public string? Name { get; init; }
     public string BaseDir { get; init; } = "";
+    /// <summary>The test-set file the environment is written in: the base URI of its inline <c>content</c> sources.</summary>
+    public string SetFile { get; init; } = "";
     public List<EnvSource> Sources { get; } = [];
     public List<EnvResource> Resources { get; } = [];
     public List<EnvParam> Params { get; } = [];
@@ -193,7 +195,7 @@ public static class Catalog
         set.Dependencies.AddRange(ParseDependencies(root.Element(C + "dependencies")));
         foreach (var env in root.Elements(C + "environment"))
         {
-            var e = ParseEnvironment(env, dir);
+            var e = ParseEnvironment(env, dir, path);
             if (e.Name != null) set.Environments[e.Name] = e;
         }
         foreach (var tc in root.Descendants(C + "test-case"))
@@ -238,9 +240,9 @@ public static class Catalog
         return new QName(ns.TryGetValue(prefix, out var uri) ? uri : prefix == "xsl" ? XsltNs : "", text[(c + 1)..], prefix);
     }
 
-    private static XsltEnvironment ParseEnvironment(XElement env, string dir)
+    private static XsltEnvironment ParseEnvironment(XElement env, string dir, string setFile)
     {
-        var e = new XsltEnvironment { Name = (string?)env.Attribute("name"), BaseDir = dir };
+        var e = new XsltEnvironment { Name = (string?)env.Attribute("name"), BaseDir = dir, SetFile = setFile };
         foreach (var c in env.Elements())
         {
             switch (c.Name.LocalName)
@@ -302,7 +304,7 @@ public static class Catalog
         if (envEl != null)
         {
             envRef = (string?)envEl.Attribute("ref");
-            if (envRef == null) inline = ParseEnvironment(envEl, set.Dir);
+            if (envRef == null) inline = ParseEnvironment(envEl, set.Dir, set.File);
         }
         var resultEl = tc.Element(C + "result");
         var firstAssert = resultEl?.Elements().FirstOrDefault();

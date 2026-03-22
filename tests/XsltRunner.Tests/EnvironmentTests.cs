@@ -64,6 +64,17 @@ public class EnvironmentTests : IDisposable
         new TestExecutor(new FakeEngine(engine), SupportTable.ForXsltTransform(), 5000).Run(set, tc);
 
     [Fact]
+    public void InlineContentSourceHasTheTestSetFileAsBaseUri()
+    {
+        File.WriteAllText(Path.Combine(_dir, "s.xsl"), "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'/>");
+        var (set, tc) = Case("<source role=\".\"><content><![CDATA[<d><i/></d>]]></content></source>", "<stylesheet file=\"s.xsl\"/>");
+        TransformRequest? seen = null;
+        var r = Run(set, tc, req => { seen = req; return Out("<a/>"); });
+        Assert.Equal(Status.Pass, r.Status);
+        Assert.EndsWith("/_s.xml", ((Xslt.XPath.Xdm.Nodes.XdmNode)seen!.InitialContextItem!).BaseUri);
+    }
+
+    [Fact]
     public void SourceThatDefinesTheStylesheetIsThePrincipalModuleWithItsFragment()
     {
         File.WriteAllText(Path.Combine(_dir, "embed.xml"),
