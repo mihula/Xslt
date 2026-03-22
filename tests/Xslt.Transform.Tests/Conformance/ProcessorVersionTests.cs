@@ -103,6 +103,21 @@ public class ProcessorVersionTests
     public void SystemPropertyIsAvailableInUseWhen() =>
         Assert.Equal("<a/>true", T.Out(UseWhenProbe("system-property")));
 
+    private static string DocumentWithFragment(string fragment) =>
+        T.Body("<out><xsl:copy-of select=\"document('doc.xml#" + fragment + "')\"/></out>");
+
+    [Fact]
+    public void DocumentFragmentThatIsNoNCName_Default_RecoversWithAnEmptyResult() =>
+        Assert.Equal("<out/>", T.Out(DocumentWithFragment("123"), setup: t => t.DocumentResolver = _ => null));
+
+    [Fact]
+    public void DocumentFragmentThatIsNoNCName_Xslt20_IsXTRE1160() =>
+        Assert.Equal("XTRE1160", T.Code(DocumentWithFragment("123"), setup: t => t.DocumentResolver = _ => null, options: V20));
+
+    [Fact]
+    public void DocumentFragmentThatIsAnNCName_Xslt20_StillRecovers() =>
+        Assert.Equal("<out/>", T.Out(DocumentWithFragment("abc"), setup: t => t.DocumentResolver = _ => null, options: V20));
+
     [Fact]
     public void DeepEqualComparesNamespaceNodesByNameAndValue()
     {
