@@ -85,7 +85,7 @@ public static partial class Atomics
             case XsInteger i: big = i.Value; break;
             case XsBigInteger b: big = b.Value; break;
             case XsBoolean b: big = b.Value ? 1 : 0; break;
-            case XsDecimal d: big = new BigInteger(decimal.Truncate(d.Value)); break;
+            case XsDecimal d: big = DecimalMath.Truncate(d); break;
             case XsDouble or XsFloat:
                 double dv = v is XsDouble xd ? xd.Value : ((XsFloat)v).Value;
                 if (double.IsNaN(dv) || double.IsInfinity(dv)) throw new XPathException("FOCA0002", $"Cannot cast NaN or INF to {DerivedName(target)}");
@@ -109,8 +109,7 @@ public static partial class Atomics
             case BinaryOp.Mul: return MakeInteger(x * y, XsType.Integer);
             case BinaryOp.Div:
                 if (y.IsZero) throw DivZero();
-                try { return new XsDecimal((decimal)x / (decimal)y); }
-                catch (OverflowException) { throw Overflow(); }
+                return DecimalMath.Div(XsDecimal.FromScaled(x, 0), XsDecimal.FromScaled(y, 0));
             case BinaryOp.IDiv:
                 if (y.IsZero) throw DivZero();
                 return MakeInteger(BigInteger.Divide(x, y), XsType.Integer);
@@ -138,7 +137,7 @@ public static partial class Atomics
         {
             switch (target)
             {
-                case XsType.Decimal: return new XsDecimal((decimal)b2.Value);
+                case XsType.Decimal: return XsDecimal.FromScaled(b2.Value, 0);
                 case XsType.Double: return new XsDouble((double)b2.Value);
                 case XsType.Float: return new XsFloat((float)b2.Value);
                 case XsType.Boolean: return XsBoolean.Of(!b2.Value.IsZero);

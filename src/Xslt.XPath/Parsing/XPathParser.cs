@@ -652,16 +652,7 @@ internal sealed class ParserCore
             {
                 Advance();
                 var s = _src.AsSpan(t.Start, t.Length);
-                if (decimal.TryParse(s, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d))
-                    return new Literal(Literals.Decimal(d));
-                // xs:decimal here is System.Decimal (28-29 digits). A literal beyond that is syntactically valid, so it is not a
-                // static error; F&O 4.1 lets an implementation raise FOAR0002 for values beyond its limits, which we do when the
-                // literal is evaluated (K2-Literals-6 accepts it).
-                return new FunctionCall(new QName(StaticNamespaces.XPathFunctionsNamespace, "error", "fn"),
-                [
-                    new Literal(new XsQName(new QName("http://www.w3.org/2005/xqt-errors", "FOAR0002", "err"))),
-                    new Literal(Literals.String("xs:decimal literal exceeds the implementation limit")),
-                ]);
+                return new Literal(DecimalMath.Parse(s.ToString()));
             }
             case TokenKind.Double:
             {

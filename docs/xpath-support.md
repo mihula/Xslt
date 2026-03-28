@@ -9,7 +9,7 @@ Scope is **XPath 2.0 only**. XPath 3.x/3.1 syntax is not parsed: `let`, `!` (sim
 | Feature | Status | Notes |
 | --- | --- | --- |
 | Literals: integer, decimal, double, string | Supported | A string uses doubled quotes (`'it''s'`). There are no entity or character references (`'&amp;'` is the five characters `&amp;`), as in XPath 2.0. |
-| Integer literal beyond `long` | Deviation | Becomes `xs:decimal` (and `xs:double` beyond decimal range) instead of an arbitrary-precision `xs:integer`. |
+| Integer literal beyond `long` | Supported | An arbitrary-precision `xs:integer` (`XsBigInteger`). |
 | Comments `(: ... :)` | Supported | Nested comments work. |
 | Variable references `$name` | Supported | Prefixed names are resolved through the static namespaces. |
 | Parenthesised expressions, empty sequence `()`, comma operator | Supported | |
@@ -51,7 +51,7 @@ Reverse axes deliver nodes in reverse document order; the evaluator re-sorts pat
 
 | Operator | Supported operand types | Notes |
 | --- | --- | --- |
-| `+ - * div idiv mod` | integer, decimal, float, double, untypedAtomic (cast to double) | Numeric type promotion integer -> decimal -> float -> double. `integer div integer` yields `xs:decimal`. Integer overflow raises FOAR0002; division by zero raises FOAR0001 except for float/double `div` (INF/NaN). No date/duration arithmetic. |
+| `+ - * div idiv mod` | integer, decimal, float, double, untypedAtomic (cast to double) | Numeric type promotion integer -> decimal -> float -> double. `integer div integer` yields `xs:decimal`. `xs:integer` and `xs:decimal` are unbounded (no overflow; see Types); division by zero raises FOAR0001 except for float/double `div` (INF/NaN). No date/duration arithmetic. |
 | `= != < <= > >=` (general) | any atomics | Existential over both sequences; untypedAtomic is converted to the other operand's type (double for numerics). `'10' = 10.0` raises XPTY0004. |
 | `eq ne lt le gt ge` (value) | numerics, strings/anyURI/untypedAtomic (as strings), booleans, dates (data model only), QName (`eq`/`ne` only) | Empty operand yields the empty sequence; more than one item raises XPTY0004. NaN is unordered. |
 | `is << >>` | nodes | `is` uses node identity; ordering uses document order (trees ordered by creation id). |
@@ -69,8 +69,8 @@ Supported atomic type names in `instance of`, `cast`, `castable` and constructor
 | Other unsupported type names | `7 instance of xs:nosuch` is XPST0051 at compile time (`XPathExpression.Compile`), or at evaluation time through `XPathEvaluator.Evaluate(string, ...)`, which skips the checker. |
 | `xs:date` | Data model only. `XsDate` exists and `Atomics.Cast`/`Compare` handle `XsType.Date`, but `AtomicTypes` does not resolve the name and no `xs:date` constructor is registered. `'2024-01-01' cast as xs:date` raises XPST0051; `xs:date('2024-01-01')` raises XPST0017. Build values with `XsDate.Parse` / `new XsDate(...)`. |
 | User-defined and schema types | Not supported. |
-| `xs:integer` range | 64-bit (`long`). `xs:integer('12345678901234567890')` raises FORG0001, although the same digits as a literal give an `xs:decimal`. |
-| `xs:decimal` range | .NET `decimal`: 28-29 significant digits. Exceeding it raises FOAR0002 / FOCA0001. |
+| `xs:integer` range | Unbounded: `long` on the fast path, `XsBigInteger` beyond 64 bits. |
+| `xs:decimal` range | Unbounded and exact for literals, casts, `+ - * mod idiv`, comparison, `abs`, `floor`, `ceiling`, `round`, `round-half-to-even`; held as `System.Decimal` when it fits (28 digits), otherwise as `BigInteger` and scale. `div` keeps 28 significant digits. Casts from `xs:double`/`xs:float` still stop at the `System.Decimal` range (FOCA0001). |
 | `xs:float` | .NET `float`. |
 | xs:QName casts | A prefixed name is resolved through the dynamic context's namespaces (FONS0004 if unbound). An unprefixed name takes the default element namespace. |
 | Kind tests in `instance of` | `element()`, `element(name)`, `attribute()`, `attribute(name)`, `text()`, `comment()`, `processing-instruction()`, `document-node()`, `node()`, `item()`, `empty-sequence()`. |
@@ -231,10 +231,10 @@ QT3 gate: the catalogue has no XP10-tagged tests (no `spec` value mentions XP10;
 | Case mapping vs Unicode 7.0 | `fn-lower-case-19` / `fn-upper-case-19` (dependency `unicode-version 7.0`, skipped by the runner) differ from the engine only at U+037F / U+03F3, a pair added in Unicode 7.0: the catalog data predates it, the engine follows the runtime's Unicode (`CaseMappingTests`). |
 | Namespace axis | Supported only for `XdmNode` trees; the in-scope namespaces are not stored as nodes but materialised by the axis. |
 | Static typing | The static check covers function existence/arity, prefix resolution, atomic type names in `cast`/`castable`/`instance of`/`treat` (XPST0051, XPST0080) and, when the static context declares its variables, variable names (XPST0008). XPST0008 for an undeclared variable cannot be detected when the host declares no variable set (the host may bind it at evaluation time): it is then raised at evaluation. There is no static type inference, so XPTY errors are always dynamic. |
-| `xs:integer` / `xs:decimal` precision | 64-bit and .NET `decimal` (see Types). |
+| `xs:integer` / `xs:decimal` precision | Unbounded (see Types). |
 | Implicit timezone | `Atomics.ImplicitTimezoneMinutes` is a process-wide static (default 0), used only for `XsDate` comparison. `DynamicContext` has no override despite the member's comment. |
 | Case mapping | `upper-case`/`lower-case` apply the unconditional one-to-many SpecialCasing mappings (`ß` to `SS`, `ﬃ` to `FFI`, `İ` to `i` + U+0307, Greek and Armenian ligatures; table in `Functions/FullCaseMapping.cs`, generated from SpecialCasing.txt) and the .NET invariant simple mapping for everything else. Locale-specific (az, tr, lt) and context-sensitive (Final_Sigma) rules are not applied. |
-| Huge decimal literals | A decimal literal beyond `System.Decimal` is not a syntax error; the parser emits a call to `fn:error` with FOAR0002 (F&O 4.1 implementation limit), so it fails only if evaluated. |
+| Huge decimal literals | Exact (arbitrary precision). |
 | `XPathEvaluator.Evaluate(string, ...)` | Parses only; it skips the static checker, so unknown functions surface at evaluation time. Use `XPathExpression.Compile`. |
 
 ## Error codes used
@@ -256,7 +256,7 @@ xs:untypedAtomic('10') = 10.0           true
 1 div 3                                 0.3333333333333333333333333333 (xs:decimal)
 5 div 0                                 FOAR0001
 5e0 div 0                               INF
-9223372036854775807 + 1                 FOAR0002
+9223372036854775807 + 1                 9223372036854775808
 99999999999999999999                    xs:decimal
 distinct-values((1, 1.0, '1', 1e0))     1, '1'
 round(2.5)                              3

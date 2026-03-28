@@ -17,6 +17,18 @@ internal static class XsFormat
         return s == "-0" ? "0" : s;
     }
 
+    /// <summary>Canonical form of the exact decimal <c>u / 10^scale</c> (no exponent, no trailing zeros).</summary>
+    public static string Decimal(System.Numerics.BigInteger u, int scale)
+    {
+        if (u.IsZero) return "0";
+        string digits = System.Numerics.BigInteger.Abs(u).ToString(CultureInfo.InvariantCulture);
+        string sign = u.Sign < 0 ? "-" : "";
+        if (scale <= 0) return sign + digits + new string('0', -scale);
+        if (digits.Length <= scale) digits = new string('0', scale - digits.Length + 1) + digits;
+        string ip = digits[..^scale], fp = digits[^scale..].TrimEnd('0');
+        return fp.Length == 0 ? sign + ip : sign + ip + "." + fp;
+    }
+
     public static string Double(double d)
     {
         if (double.IsNaN(d)) return "NaN";

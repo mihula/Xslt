@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Xslt.XPath.Ast;
 
 namespace Xslt.XPath.Xdm;
@@ -59,7 +60,7 @@ public static partial class Atomics
             case XsAnyUri u: return u.Value.Length > 0;
             case XsInteger i: return i.Value != 0;
             case XsBigInteger: return true;
-            case XsDecimal d: return d.Value != 0m;
+            case XsDecimal d: return d.Sign != 0;
             case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
             case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
             default: throw new XPathException("FORG0006", "Effective boolean value not defined for this item type");
@@ -170,7 +171,7 @@ public static partial class Atomics
                 if (s == "false" || s == "0") return XsBoolean.False;
                 throw BadLexical(s, XsType.Boolean);
             case XsInteger i: return XsBoolean.Of(i.Value != 0);
-            case XsDecimal d: return XsBoolean.Of(d.Value != 0m);
+            case XsDecimal d: return XsBoolean.Of(d.Sign != 0);
             case XsDouble d: return XsBoolean.Of(!(d.Value == 0 || double.IsNaN(d.Value)));
             case XsFloat f: return XsBoolean.Of(!(f.Value == 0 || float.IsNaN(f.Value)));
             default: throw BadCast(v, XsType.Boolean);
@@ -183,15 +184,20 @@ public static partial class Atomics
         {
             case XsString or XsUntypedAtomic:
                 var s = Trim(v.StringValue);
-                if (IsIntegerLexical(s) && long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long l))
-                    return XsInteger.Of(l);
+                if (IsIntegerLexical(s))
+                    return long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long l)
+                        ? XsInteger.Of(l)
+                        : MakeInteger(BigInteger.Parse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture), XsType.Integer);
                 throw BadLexical(s, XsType.Integer);
             case XsBoolean b: return XsInteger.Of(b.Value ? 1 : 0);
             case XsDecimal d:
                 {
-                    var t = decimal.Truncate(d.Value);
-                    if (t < long.MinValue || t > long.MaxValue) throw new XPathException("FOCA0003", "Value out of range for xs:integer");
-                    return XsInteger.Of((long)t);
+                    if (!d.IsBig)
+                    {
+                        var t = decimal.Truncate(d.Value);
+                        if (t >= long.MinValue && t <= long.MaxValue) return XsInteger.Of((long)t);
+                    }
+                    return MakeInteger(DecimalMath.Truncate(d), XsType.Integer);
                 }
             case XsDouble d: return DoubleToInteger(d.Value);
             case XsFloat f: return DoubleToInteger(f.Value);
@@ -222,11 +228,11 @@ public static partial class Atomics
         {
             case XsString or XsUntypedAtomic:
                 var s = Trim(v.StringValue);
-                if (IsDecimalLexical(s) && decimal.TryParse(s, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d))
-                    return new XsDecimal(d);
+                if (IsDecimalLexical(s)) return DecimalMath.Parse(s);
                 throw BadLexical(s, XsType.Decimal);
             case XsBoolean b: return new XsDecimal(b.Value ? 1m : 0m);
             case XsInteger i: return new XsDecimal(i.Value);
+            case XsBigInteger bi: return XsDecimal.FromScaled(bi.Value, 0);
             case XsDouble x: return DoubleToDecimal(x.Value, x.StringValue);
             case XsFloat f: return DoubleToDecimal(f.Value, f.StringValue);
             default: throw BadCast(v, XsType.Decimal);
@@ -302,7 +308,7 @@ public static partial class Atomics
                 throw BadLexical(v.StringValue, XsType.Double);
             case XsBoolean b: return new XsDouble(b.Value ? 1 : 0);
             case XsInteger i: return new XsDouble(i.Value);
-            case XsDecimal m: return new XsDouble((double)m.Value);
+            case XsDecimal m: return new XsDouble(m.ToDouble());
             case XsFloat f: return new XsDouble(f.Value);
             default: throw BadCast(v, XsType.Double);
         }
@@ -321,7 +327,7 @@ public static partial class Atomics
                 throw BadLexical(v.StringValue, XsType.Float);
             case XsBoolean b: return new XsFloat(b.Value ? 1 : 0);
             case XsInteger i: return new XsFloat(i.Value);
-            case XsDecimal m: return new XsFloat((float)m.Value);
+            case XsDecimal m: return new XsFloat((float)m.ToDouble());
             case XsDouble x: return new XsFloat((float)x.Value);
             default: throw BadCast(v, XsType.Float);
         }
@@ -338,18 +344,21 @@ public static partial class Atomics
         _ => -1,
     };
 
-    private static decimal ToDecimal(IAtomicValue v) => v switch
+    /// <summary>The value as System.Decimal when it is an integer or a decimal that fits (the fast path of decimal arithmetic).</summary>
+    private static bool TryGetSmall(IAtomicValue v, out decimal d)
     {
-        XsInteger i => i.Value,
-        XsDecimal d => d.Value,
-        XsBigInteger b => b.Value > new System.Numerics.BigInteger(decimal.MaxValue) ? decimal.MaxValue : b.Value < new System.Numerics.BigInteger(decimal.MinValue) ? decimal.MinValue : (decimal)b.Value,
-        _ => throw new InvalidOperationException(),
-    };
+        switch (v)
+        {
+            case XsInteger i: d = i.Value; return true;
+            case XsDecimal { IsBig: false } x: d = x.Value; return true;
+            default: d = 0; return false;
+        }
+    }
 
     private static double ToDouble(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
-        XsDecimal d => (double)d.Value,
+        XsDecimal d => d.ToDouble(),
         XsFloat f => f.Value,
         XsDouble d => d.Value,
         XsBigInteger b => (double)b.Value,
@@ -359,7 +368,7 @@ public static partial class Atomics
     private static float ToFloat(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
-        XsDecimal d => (float)d.Value,
+        XsDecimal d => (float)d.ToDouble(),
         XsFloat f => f.Value,
         XsBigInteger b => (float)b.Value,
         _ => throw new InvalidOperationException(),
@@ -384,10 +393,10 @@ public static partial class Atomics
         switch (a)
         {
             case XsInteger i:
-                if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow");
+                if (i.Value == long.MinValue) return MakeInteger(-(BigInteger)i.Value, XsType.Integer);
                 return XsInteger.Of(-i.Value);
             case XsBigInteger bi: return MakeInteger(-bi.Value, XsType.Integer);
-            case XsDecimal d: return new XsDecimal(-d.Value);
+            case XsDecimal d: return DecimalMath.Negate(d);
             case XsFloat f: return new XsFloat(-f.Value);
             default: return new XsDouble(-((XsDouble)a).Value);
         }
@@ -407,7 +416,10 @@ public static partial class Atomics
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return IntegerOp(op, ((XsInteger)a).Value, ((XsInteger)b).Value);
-            case 1: return DecimalOp(op, ToDecimal(a), ToDecimal(b));
+            case 1:
+                return TryGetSmall(a, out var dx) && TryGetSmall(b, out var dy)
+                    ? DecimalOp(op, dx, dy)
+                    : DecimalMath.Op(op, DecimalMath.FromInteger(a), DecimalMath.FromInteger(b));
             case 2: return FloatOp(op, ToFloat(a), ToFloat(b));
             default: return DoubleOp(op, ToDouble(a), ToDouble(b));
         }
@@ -430,7 +442,7 @@ public static partial class Atomics
                     return new XsDecimal((decimal)x / y);
                 case BinaryOp.IDiv:
                     if (y == 0) throw DivZero();
-                    if (x == long.MinValue && y == -1) throw Overflow();
+                    if (x == long.MinValue && y == -1) return BigIntegerOp(op, x, y);
                     return XsInteger.Of(x / y);
                 default:
                     if (y == 0) throw DivZero();
@@ -438,34 +450,52 @@ public static partial class Atomics
                     return XsInteger.Of(x % y);
             }
         }
-        catch (OverflowException) { throw Overflow(); }
+        catch (OverflowException) { return BigIntegerOp(op, x, y); }
     }
 
+    /// <summary>
+    /// Decimal arithmetic on operands that fit System.Decimal. System.Decimal rounds silently when a result needs more than 28 digits,
+    /// so +, - and * stay on the fast path only where the result is provably exact; everything else is computed exactly (and may
+    /// leave the System.Decimal range, see <see cref="DecimalMath"/>).
+    /// </summary>
     private static IAtomicValue DecimalOp(BinaryOp op, decimal x, decimal y)
     {
-        try
+        switch (op)
         {
-            switch (op)
-            {
-                case BinaryOp.Add: return new XsDecimal(x + y);
-                case BinaryOp.Sub: return new XsDecimal(x - y);
-                case BinaryOp.Mul: return new XsDecimal(x * y);
-                case BinaryOp.Div:
-                    if (y == 0) throw DivZero();
-                    return new XsDecimal(x / y);
-                case BinaryOp.IDiv:
-                    {
-                        if (y == 0) throw DivZero();
-                        var q = decimal.Truncate(x / y);
-                        if (q < long.MinValue || q > long.MaxValue) throw Overflow();
-                        return XsInteger.Of((long)q);
-                    }
-                default:
-                    if (y == 0) throw DivZero();
-                    return new XsDecimal(x % y);
-            }
+            case BinaryOp.Add when ExactAddSub(x, y): return new XsDecimal(x + y);
+            case BinaryOp.Sub when ExactAddSub(x, y): return new XsDecimal(x - y);
+            case BinaryOp.Mul when ExactMul(x, y): return new XsDecimal(x * y);
+            case BinaryOp.Div:
+                if (y == 0) throw DivZero();
+                try { return new XsDecimal(x / y); }
+                catch (OverflowException) { break; }
+            case BinaryOp.Mod:
+                if (y == 0) throw DivZero();
+                return new XsDecimal(x % y);
         }
-        catch (OverflowException) { throw Overflow(); }
+        return DecimalMath.Op(op, new XsDecimal(x), new XsDecimal(y));
+    }
+
+    private static int Scale(Span<int> bits) => (bits[3] >> 16) & 0xFF;
+
+    // Both mantissas below 2^64 and scales within 9 of each other: the aligned sum is below 2^95, so System.Decimal adds exactly.
+    private static bool ExactAddSub(decimal x, decimal y)
+    {
+        Span<int> a = stackalloc int[4], b = stackalloc int[4];
+        decimal.GetBits(x, a);
+        decimal.GetBits(y, b);
+        return a[2] == 0 && b[2] == 0 && Math.Abs(Scale(a) - Scale(b)) <= 9;
+    }
+
+    // Both mantissas below 2^64 (the product fits 128 bits), the product below 2^96 and the scale at most 28: exact.
+    private static bool ExactMul(decimal x, decimal y)
+    {
+        Span<int> a = stackalloc int[4], b = stackalloc int[4];
+        decimal.GetBits(x, a);
+        decimal.GetBits(y, b);
+        if (a[2] != 0 || b[2] != 0 || Scale(a) + Scale(b) > 28) return false;
+        UInt128 ma = ((ulong)(uint)a[1] << 32) | (uint)a[0], mb = ((ulong)(uint)b[1] << 32) | (uint)b[0];
+        return ma * mb < (UInt128.One << 96);
     }
 
     private static IAtomicValue DoubleOp(BinaryOp op, double x, double y) => op switch
@@ -535,7 +565,10 @@ public static partial class Atomics
         switch (Math.Max(Rank(a), Rank(b)))
         {
             case 0: return ((XsInteger)a).Value.CompareTo(((XsInteger)b).Value);
-            case 1: return ToDecimal(a).CompareTo(ToDecimal(b));
+            case 1:
+                return TryGetSmall(a, out var dx) && TryGetSmall(b, out var dy)
+                    ? dx.CompareTo(dy)
+                    : DecimalMath.Compare(DecimalMath.FromInteger(a), DecimalMath.FromInteger(b));
             case 2:
                 {
                     float x = ToFloat(a), y = ToFloat(b);

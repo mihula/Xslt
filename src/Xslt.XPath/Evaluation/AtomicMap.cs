@@ -127,7 +127,7 @@ public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
         {
             case XsInteger i: d = i.Value; return true;
             case XsBigInteger b: d = (double)b.Value; return true;
-            case XsDecimal m: d = (double)m.Value; return true;
+            case XsDecimal m: d = m.ToDouble(); return true;
             case XsDouble x: d = x.Value; return true;
             case XsFloat f: d = f.Value; return true;
             default: d = 0; return false;

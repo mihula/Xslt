@@ -15,13 +15,13 @@ Every test falls into exactly one class:
 
 | Class | Tests | Share of all |
 | --- | --: | --: |
-| passing | 5897 | 40.4 % |
+| passing | 5903 | 40.4 % |
 | failing | 60 | 0.4 % |
-| not runnable | 1487 | 10.2 % |
+| not runnable | 1481 | 10.1 % |
 | out of scope | 7157 | 49.0 % |
 | **all** | **14601** | |
 
-XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5897** pass (79.2 %), **60** fail, **1487** are not runnable. Of the tests the engine can actually run, 99.0 % pass.
+XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5903** pass (79.3 %), **60** fail, **1481** are not runnable. Of the tests the engine can actually run, 99.0 % pass.
 
 ## By area
 
@@ -31,12 +31,12 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 | --- | --: | --: | --: | --: | --: |
 | misc | 1765 | 33 | 1466 | 1389 | 4653 |
 | strm | 0 | 0 | 0 | 2542 | 2542 |
-| insn | 988 | 5 | 1 | 711 | 1705 |
+| insn | 989 | 5 | 0 | 711 | 1705 |
 | attr | 630 | 6 | 10 | 871 | 1517 |
 | decl | 495 | 8 | 0 | 855 | 1358 |
-| fn | 804 | 6 | 7 | 427 | 1244 |
+| fn | 806 | 6 | 5 | 427 | 1244 |
 | type | 637 | 2 | 0 | 217 | 856 |
-| expr | 578 | 0 | 3 | 145 | 726 |
+| expr | 581 | 0 | 0 | 145 | 726 |
 
 ## Failing tests (run, but wrong result)
 
@@ -108,12 +108,9 @@ Up to 12 test names per group; the complete list is in `results.csv`.
 | 4 | `dependency: year_component_values=support negative year (absent required)` | attr/as (4) |
 | 4 | `dependency: disabling_output_escaping (absent required)` | attr/disable-output-escaping (2), misc/error (2) |
 | 3 | `dependency: year_component_values=support year above 9999 (absent required)` | attr/as (3) |
-| 3 | `dependency: maximum_number_of_decimal_digits=50` | expr/math (3) |
-| 2 | `dependency: maximum_number_of_decimal_digits=60` | fn/format-number (2) |
 | 1 | `env: packages are not supported` | fn/collection (1) |
 | 1 | `dependency: ignore_doc_failure (absent required)` | misc/error (1) |
 | 1 | `env: environment expression 'parse-xml('<root/>')' failed: XPST0017: XPST0017: Unknown function pars` | fn/id (1) |
-| 1 | `dependency: maximum_number_of_decimal_digits=101` | insn/number (1) |
 | 1 | `skip-list: exceeds the per-test timeout; slow regex over a huge Unicode` | misc/regex-classes (1) |
 | 1 | `dependency: available_documents=https://www.w3.org/Consortium/mission.html` | fn/unparsed-text (1) |
 
@@ -140,8 +137,6 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | attr/as | 102 | 2 | 7 | 93 | 91.9 % |
 | attr/disable-output-escaping | 6 | 1 | 2 | 23 | 66.7 % |
 | misc/error | 393 | 0 | 3 | 183 | 99.2 % |
-| fn/format-number | 67 | 1 | 2 | 4 | 95.7 % |
-| expr/math | 150 | 0 | 3 | 6 | 98.0 % |
 | fn/system-property | 13 | 1 | 2 | 11 | 81.2 % |
 | decl/attribute-set | 44 | 2 | 0 | 4 | 95.7 % |
 | fn/collection | 4 | 1 | 1 | 0 | 66.7 % |
@@ -152,13 +147,14 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | misc/initial-template | 5 | 0 | 2 | 4 | 71.4 % |
 | attr/match | 108 | 2 | 0 | 184 | 98.2 % |
 | type/namespace | 203 | 2 | 0 | 19 | 99.0 % |
-| insn/number | 258 | 1 | 1 | 11 | 99.2 % |
 | misc/regex-syntax-xslt20 | 985 | 2 | 0 | 0 | 99.8 % |
 | decl/strip-space | 20 | 2 | 0 | 8 | 90.9 % |
 | fn/unparsed-text | 4 | 1 | 1 | 0 | 66.7 % |
 | insn/attribute | 22 | 1 | 0 | 7 | 95.7 % |
 | decl/character-map | 28 | 1 | 0 | 0 | 96.6 % |
 | misc/collations | 41 | 1 | 0 | 1 | 97.6 % |
+| fn/format-number | 69 | 1 | 0 | 4 | 98.6 % |
+| insn/number | 259 | 1 | 0 | 11 | 99.6 % |
 | fn/resolve-uri | 20 | 1 | 0 | 3 | 95.2 % |
 | insn/sequence | 87 | 1 | 0 | 4 | 98.9 % |
 | decl/variable | 101 | 1 | 0 | 6 | 99.0 % |
@@ -200,6 +196,7 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | misc/initial-mode | 4 | 0 | 0 | 1 | 100.0 % |
 | fn/key | 89 | 0 | 0 | 10 | 100.0 % |
 | insn/lre | 26 | 0 | 0 | 9 | 100.0 % |
+| expr/math | 153 | 0 | 0 | 6 | 100.0 % |
 | insn/message | 26 | 0 | 0 | 19 | 100.0 % |
 | attr/mode | 33 | 0 | 0 | 136 | 100.0 % |
 | decl/namespace-alias | 26 | 0 | 0 | 0 | 100.0 % |

@@ -43,8 +43,7 @@ public class ExpressionTests
     [InlineData("(1,2) + 1", "XPTY0004")]
     [InlineData("-'a'", "XPTY0004")]
     [InlineData("xs:untypedAtomic('abc') + 1", "FORG0001")]
-    [InlineData("9223372036854775807 + 1", "FOAR0002")]
-    public void ArithmeticErrors(string xpath, string code) => Assert.Equal(code, X.Code(xpath));
+        public void ArithmeticErrors(string xpath, string code) => Assert.Equal(code, X.Code(xpath));
 
     // ------------------------------------------------------------ ranges and sequences
 
@@ -68,11 +67,11 @@ public class ExpressionTests
     public void RangeRejectsNonInteger() => Assert.Equal("XPTY0004", X.Code("'a' to 3"));
 
     [Fact]
-    public void HugeDecimalLiteral_IsNotAStaticError_RaisesFOAR0002WhenEvaluated()
+    public void HugeDecimalLiteral_IsExact()
     {
         const string lit = "999999999999999999999999999999999999999999999999999999999999.1";
         Assert.Null(Record.Exception(() => XPathParser.Parse(lit)));
-        Assert.Equal("FOAR0002", X.Code(lit));
+        Assert.Equal(lit, X.S(lit));
         // never evaluated: no error
         Assert.Equal("1", X.S("if (true()) then 1 else " + lit));
         // the largest literal that fits stays an exact decimal

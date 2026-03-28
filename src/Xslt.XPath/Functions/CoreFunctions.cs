@@ -438,7 +438,8 @@ internal static class CoreFunctions
             case XsInteger i:
                 if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow in fn:abs");
                 return i.Value >= 0 ? i : XsInteger.Of(-i.Value);
-            case XsDecimal d: return d.Value >= 0 ? d : new XsDecimal(-d.Value);
+            case XsBigInteger bi: return bi.Value.Sign >= 0 ? bi : Atomics.MakeInteger(-bi.Value, XsType.Integer);
+            case XsDecimal d: return d.Sign >= 0 ? d : DecimalMath.Negate(d);
             case XsFloat f: return new XsFloat(Math.Abs(f.Value));
             default: return new XsDouble(Math.Abs(((XsDouble)v).Value));
         }
@@ -450,8 +451,8 @@ internal static class CoreFunctions
         return v switch
         {
             null => Seq.Empty,
-            XsInteger => v,
-            XsDecimal d => new XsDecimal(Math.Ceiling(d.Value)),
+            XsInteger or XsBigInteger => v,
+            XsDecimal d => d.IsBig ? DecimalMath.Round(d, 0, DecimalMath.Mode.Ceiling) : new XsDecimal(Math.Ceiling(d.Value)),
             XsFloat f => new XsFloat(MathF.Ceiling(f.Value)),
             _ => new XsDouble(Math.Ceiling(((XsDouble)v).Value)),
         };
@@ -463,8 +464,8 @@ internal static class CoreFunctions
         return v switch
         {
             null => Seq.Empty,
-            XsInteger => v,
-            XsDecimal d => new XsDecimal(Math.Floor(d.Value)),
+            XsInteger or XsBigInteger => v,
+            XsDecimal d => d.IsBig ? DecimalMath.Round(d, 0, DecimalMath.Mode.Floor) : new XsDecimal(Math.Floor(d.Value)),
             XsFloat f => new XsFloat(MathF.Floor(f.Value)),
             _ => new XsDouble(Math.Floor(((XsDouble)v).Value)),
         };
@@ -476,7 +477,8 @@ internal static class CoreFunctions
         switch (v)
         {
             case null: return Seq.Empty;
-            case XsInteger: return v;
+            case XsInteger or XsBigInteger: return v;
+            case XsDecimal { IsBig: true } big: return DecimalMath.Round(big, 0, DecimalMath.Mode.HalfUp);
             case XsDecimal d:
                 {
                     decimal r = Math.Floor(d.Value);
@@ -497,7 +499,12 @@ internal static class CoreFunctions
             case XsInteger i:
                 if (prec >= 0) return v;
                 return XsInteger.Of((long)EvenDecimal(i.Value, prec));
-            case XsDecimal d: return new XsDecimal(EvenDecimal(d.Value, prec));
+            case XsBigInteger bi:
+                if (prec >= 0) return v;
+                return Atomics.MakeInteger(DecimalMath.Truncate(DecimalMath.Round(XsDecimal.FromScaled(bi.Value, 0), (int)Math.Clamp(prec, -100000, 0), DecimalMath.Mode.HalfEven)), XsType.Integer);
+            case XsDecimal d:
+                if (d.IsBig) return DecimalMath.Round(d, (int)Math.Clamp(prec, -100000, 100000), DecimalMath.Mode.HalfEven);
+                return prec is >= -28 and <= 28 ? new XsDecimal(EvenDecimal(d.Value, prec)) : DecimalMath.Round(d, (int)Math.Clamp(prec, -100000, 100000), DecimalMath.Mode.HalfEven);
             case XsFloat f: return new XsFloat((float)EvenDouble(f.Value, prec));
             default: return new XsDouble(EvenDouble(((XsDouble)v).Value, prec));
         }
