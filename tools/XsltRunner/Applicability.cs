@@ -3,8 +3,11 @@ namespace XsltRunner;
 /// <summary>
 /// The buckets of the XSLT 2.0 plan. A is what a plain XSLT 2.0 engine can run; B needs an excluded optional feature; C allows only XSLT 3.0+;
 /// D allows only XSLT 1.0; E has contradictory spec dependencies.
+/// At level 30 (<c>--xslt 30</c>) the buckets are: F = XSLT 3.0, non-streaming, runnable (the old A plus the 3.0 tests); G = needs streaming
+/// (Phase 6); B = needs schema awareness, XML 1.1, XSD 1.1 or XQuery (stays out); D = the spec dependency excludes XSLT 3.0; E = contradictory.
+/// C is not used at level 30. A and F are the runnable bucket of their level.
 /// </summary>
-public enum Bucket { A, B, C, D, E }
+public enum Bucket { A, B, C, D, E, F, G }
 
 public static class Applicability
 {
@@ -21,6 +24,9 @@ public static class Applicability
         ["XSLT30+"] = V30,
     };
 
+    /// <summary>The run levels: 20 is the XSLT 2.0 run (the default and the gate), 30 the XSLT 3.0 measurement.</summary>
+    public const int Level20 = 20, Level30 = 30;
+
     /// <summary>Features that make a test non-applicable to a plain XSLT 2.0 processor when the test requires them (satisfied=true).</summary>
     public static readonly IReadOnlySet<string> ExcludedFeatures = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -29,12 +35,41 @@ public static class Applicability
     };
 
     /// <summary>
+    /// Features that exclude a test at level 30: schema awareness, XML 1.1, XSD 1.1 and XQuery stay out of scope, streaming is Phase 6.
+    /// <c>higher_order_functions</c>, <c>dynamic_evaluation</c>, <c>XPath_3.1</c> and <c>HTML5</c> are no longer excluded (HTML5 is listed in
+    /// <see cref="SupportTable.Unsupported"/> until S7).
+    /// </summary>
+    public static readonly IReadOnlySet<string> ExcludedFeatures30 = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "schema_aware", "streaming", "streaming-fallback", "xquery_invocation", "XSD_1.1", "XML_1.1",
+    };
+
+    /// <summary>The features excluded at <paramref name="level"/>.</summary>
+    public static IReadOnlySet<string> ExcludedFor(int level) => level >= Level30 ? ExcludedFeatures30 : ExcludedFeatures;
+
+    /// <summary>The bucket whose tests are run at <paramref name="level"/> (A at 20, F at 30).</summary>
+    public static Bucket RunnableBucket(int level) => level >= Level30 ? Bucket.F : Bucket.A;
+
+    /// <summary>The buckets that exist at <paramref name="level"/>, in report order.</summary>
+    public static IReadOnlyList<Bucket> BucketsFor(int level) =>
+        level >= Level30 ? [Bucket.F, Bucket.G, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E];
+
+    private static readonly HashSet<string> Streaming = new(StringComparer.Ordinal) { "streaming", "streaming-fallback" };
+
+    /// <summary>
     /// Classifies a test from its merged dependencies (test-set level followed by test-case level; both must hold, so the spec sets are
     /// intersected). A spec with satisfied="false" contributes the complement; unknown spec values are ignored.
     /// </summary>
-    public static (Bucket Bucket, IReadOnlyList<string> ExcludedBy) Classify(IEnumerable<Dependency> merged)
+    public static (Bucket Bucket, IReadOnlyList<string> ExcludedBy) Classify(IEnumerable<Dependency> merged) => Classify(merged, Level20);
+
+    /// <summary>
+    /// Level 20 is the XSLT 2.0 classification (A to E). At level 30 a test whose spec dependency admits XSLT 3.0 is F (runnable), G if it needs
+    /// streaming, B if it needs a feature that stays out; a test that does not admit 3.0 is D (or E if contradictory).
+    /// </summary>
+    public static (Bucket Bucket, IReadOnlyList<string> ExcludedBy) Classify(IEnumerable<Dependency> merged, int level)
     {
         int allowed = All;
+        var excluded = ExcludedFor(level);
         var excl = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var d in merged)
         {
@@ -42,9 +77,15 @@ public static class Applicability
             {
                 if (d.Value != null && Spec.TryGetValue(d.Value, out var s)) allowed &= d.Satisfied ? s : All & ~s;
             }
-            else if (d.Satisfied && ExcludedFeatures.Contains(d.Name)) excl.Add(d.Name);
+            else if (d.Satisfied && excluded.Contains(d.Name)) excl.Add(d.Name);
         }
         var list = excl.ToList();
+        if (level >= Level30)
+        {
+            if ((allowed & V30) == 0) return (allowed == 0 ? Bucket.E : Bucket.D, list);
+            if (list.Count == 0) return (Bucket.F, list);
+            return (list.All(Streaming.Contains) ? Bucket.G : Bucket.B, list);
+        }
         if ((allowed & V20) != 0) return (list.Count == 0 ? Bucket.A : Bucket.B, list);
         if ((allowed & V30) != 0) return (Bucket.C, list);
         if ((allowed & V10) != 0) return (Bucket.D, list);
@@ -55,9 +96,10 @@ public static class Applicability
 
     public static string BucketReason(Bucket b, IReadOnlyList<string> excl) => b switch
     {
+        Bucket.G => "bucket G: needs " + string.Join('+', excl),
         Bucket.B => "bucket B: needs " + string.Join('+', excl),
         Bucket.C => "bucket C: XSLT 3.0 only",
-        Bucket.D => "bucket D: XSLT 1.0 only",
+        Bucket.D => "bucket D: XSLT 1.0 only (at level 30: not XSLT 3.0)",
         Bucket.E => "bucket E: contradictory spec dependencies",
         _ => "",
     };
@@ -76,11 +118,14 @@ public static class Applicability
 
 /// <summary>
 /// The optional features and values the engine under test supports. Anything not listed in <see cref="Unsupported"/> is assumed supported,
-/// except the features of <see cref="Applicability.ExcludedFeatures"/>, which a plain XSLT 2.0 engine never has. A test with
+/// except the features of <see cref="Applicability.ExcludedFor"/> (for the table's <see cref="Level"/>), which the engine never has. A test with
 /// satisfied="true" runs only if the engine supports the dependency, a test with satisfied="false" only if it does not.
 /// </summary>
 public sealed class SupportTable
 {
+    /// <summary>The run level this table describes (<see cref="Applicability.Level20"/> or <see cref="Applicability.Level30"/>).</summary>
+    public int Level { get; init; } = Applicability.Level20;
+
     /// <summary>Dependency names ("feature" values or element names such as "unicode-version") the engine lacks, whatever the value.</summary>
     public HashSet<string> Unsupported { get; } = new(StringComparer.Ordinal);
 
@@ -93,7 +138,7 @@ public sealed class SupportTable
 
     public bool IsSupported(Dependency d)
     {
-        if (d.Type == "feature" && Applicability.ExcludedFeatures.Contains(d.Name)) return false;
+        if (d.Type == "feature" && Applicability.ExcludedFor(Level).Contains(d.Name)) return false;
         if (ValueRules.TryGetValue(d.Name, out var rule)) return rule(d.Value);
         return !Unsupported.Contains(d.Name);
     }
@@ -105,9 +150,33 @@ public sealed class SupportTable
     /// The support profile of <c>src/Xslt.Transform</c>. Every line states what the engine really does (see docs/xslt-architecture.md and
     /// docs/xslt-support.md); dependencies that are not listed are assumed to be supported, which is what the passing tests confirm.
     /// </summary>
-    public static SupportTable ForXsltTransform()
+    public static SupportTable ForXsltTransform() => ForXsltTransform(Applicability.Level20);
+
+    /// <summary>
+    /// What the engine lacks and who will supply it. A work package that implements one of these deletes its line (and only its line) in the
+    /// commit that claims the capability; <see cref="ForXsltTransform(int)"/> adds the entries that apply at the run level to
+    /// <see cref="Unsupported"/>. <paramref name="Level30Only"/> entries are listed only at level 30 (where the feature is not excluded wholesale).
+    /// </summary>
+    /// <param name="Name">The dependency name (feature or element name).</param>
+    /// <param name="Owner">The work package that implements it, or the reason it stays out.</param>
+    public readonly record struct UnsupportedEntry(string Name, string Owner, bool Level30Only = false);
+
+    public static readonly IReadOnlyList<UnsupportedEntry> UnsupportedEntries =
+    [
+        // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators, no extension functions.
+        new("available_documents", "never: the runner has no network"),
+        new("package_version_resolution", "S6"),
+        new("enable_assertions", "S1 (xsl:assert)"),
+        new("detect_accumulator_cycles", "S5a"),
+        new("extension-function", "S8 if decided"),
+        new("sweep_and_posture", "Phase 6 (streaming)"),
+        // XSLT 3.0 level only: HTML5 output is no longer excluded wholesale, it simply is not there yet.
+        new("HTML5", "S7", Level30Only: true),
+    ];
+
+    public static SupportTable ForXsltTransform(int level)
     {
-        var t = new SupportTable();
+        var t = new SupportTable { Level = level };
 
         // Date and time formatting: the calendars are AD and ISO (an unknown designator falls back to AD with a [Calendar: AD] prefix),
         // the default calendar is AD. A test that requires another calendar (satisfied=true) is skipped; one that requires its absence
@@ -134,10 +203,9 @@ public sealed class SupportTable
         // Dates: negative years, years above 9999 and year zero (XML Schema 1.1 semantics: 0000 is 1 BCE) all work.
         t.ValueRules["year_component_values"] = v => v is "support negative year" or "support year above 9999" or "support year zero";
 
-        // Environment: the runner has no network, so the two W3C web pages are never available; there are no packages, no assertions
-        // (xsl:assert is XSLT 3.0), no accumulators and no extension functions.
-        foreach (var name in new[] { "available_documents", "package_version_resolution", "enable_assertions", "detect_accumulator_cycles", "extension-function", "sweep_and_posture" })
-            t.Unsupported.Add(name);
+        // Environment and not-yet-implemented features: see UnsupportedEntries.
+        foreach (var e in UnsupportedEntries)
+            if (!e.Level30Only || level >= Applicability.Level30) t.Unsupported.Add(e.Name);
 
         // Deliberately not listed (assumed supported): additional_normalization_form (all of NFD, NFKC, NFKD are .NET's), ordinal_scheme_name
         // (both "inflection" and "CLDR" names are accepted), combinations_for_numbering, namespace_axis, recognize_id_as_uri_fragment,

@@ -149,7 +149,9 @@ internal static partial class XsltSchema
         b.E("namespace-alias", "stylesheet-prefix! result-prefix!", ContentModel.Empty, declaration: true);
         b.E("key", "name!:qname match! use collation", ContentModel.SequenceConstructor, declaration: true);
         b.E("decimal-format", "name:qname decimal-separator:char grouping-separator:char infinity minus-sign:char NaN percent:char per-mille:char zero-digit:char digit:char pattern-separator:char", ContentModel.Empty, declaration: true);
-        b.E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version ^html-version ^suppress-indentation", ContentModel.Empty, declaration: true);
+        // html-version is an XSLT 3.0 attribute but stays untagged: the W3C tests output-0724 to output-0726 carry spec XSLT20+ and use it (and suppress-indentation), and the
+        // A20 gate must not regress. S7 (xsl:output 3.0) decides; build-tree and item-separator are the 3.0-only attributes tagged now.
+        b.E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version html-version suppress-indentation ^build-tree:yn ^item-separator", ContentModel.Empty, declaration: true);
         b.E("character-map", "name!:qname use-character-maps", ContentModel.OutputCharacters, declaration: true);
         b.E("output-character", "character! string!", ContentModel.Empty);
 
@@ -186,7 +188,7 @@ internal static partial class XsltSchema
         b.E("non-matching-substring", "", ContentModel.SequenceConstructor);
         b.E("message", "select terminate:yn~", ContentModel.SequenceConstructor, instruction: true);
         b.E("fallback", "", ContentModel.SequenceConstructor, instruction: true);
-        b.E("result-document", "format:~ href:~ validation:validation type method:~ byte-order-mark:yn~ cdata-section-elements:~ doctype-public:~ doctype-system:~ encoding:~ escape-uri-attributes:yn~ include-content-type:yn~ indent:yn~ media-type:~ normalization-form:~ omit-xml-declaration:yn~ standalone:yes|no|omit~ undeclare-prefixes:yn~ use-character-maps ^output-version:~", ContentModel.SequenceConstructor, instruction: true);
+        b.E("result-document", "format:~ href:~ validation:validation type method:~ byte-order-mark:yn~ cdata-section-elements:~ doctype-public:~ doctype-system:~ encoding:~ escape-uri-attributes:yn~ include-content-type:yn~ indent:yn~ media-type:~ normalization-form:~ omit-xml-declaration:yn~ standalone:yes|no|omit~ undeclare-prefixes:yn~ use-character-maps output-version:~", ContentModel.SequenceConstructor, instruction: true);
 
     }
 }

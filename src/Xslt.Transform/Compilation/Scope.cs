@@ -191,6 +191,10 @@ internal sealed class Scope
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
         b.XPath10Compatibility(Ns.Backwards);
         b.StrictQNameConstructor(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20);
+        // HOOK (work package X0, docs/xpath31-plan.md decision 1): the XPath language level of every expression of the stylesheet is
+        // chosen here from the processor mode, XPath 2.0 for Xslt20 and XPath 3.1 for Xslt30, e.g.
+        //   b.LanguageVersion(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 ? XPathLanguageVersion.XPath20 : XPathLanguageVersion.XPath31);
+        // Until X0 lands (StaticContext.WithLanguageVersion does not exist yet) every mode parses with the one XPath parser.
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         b.AddVariable(Runtime.CurrentHolder.VariableName);
         b.AddVariable(Text.RegexGroupHolder.VariableName);

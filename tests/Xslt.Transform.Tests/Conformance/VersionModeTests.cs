@@ -30,15 +30,18 @@ public class VersionModeTests
     public void ThreeOnlyAttributeOnKnownElement_Xslt20_IsXTSE0090() =>
         Assert.Equal("XTSE0090", T.Code(T.Sheet("<xsl:template match=\"/\"><xsl:value-of select=\"1\" expand-text=\"yes\"/></xsl:template>"), options: V20));
 
-    [Theory]
-    [InlineData("<xsl:output html-version=\"5\"/>")]
-    [InlineData("<xsl:output suppress-indentation=\"p\"/>")]
-    public void ThreeOnlyOutputAttribute_Xslt20_IsXTSE0090(string decl) =>
-        Assert.Equal("XTSE0090", T.Code(T.Sheet(decl + "<xsl:template match=\"/\">x</xsl:template>"), options: V20));
+    [Fact]
+    public void ThreeOnlyOutputAttribute_Xslt20_IsXTSE0090() =>
+        Assert.Equal("XTSE0090", T.Code(T.Sheet("<xsl:output item-separator=\" \"/><xsl:template match=\"/\">x</xsl:template>"), options: V20));
+
+    [Fact]
+    public void HtmlVersion_Xslt20_StaysAccepted() =>
+        // Deliberate: W3C tests output-0724 to output-0726 (spec XSLT20+) use it, see XsltSchema.
+        Assert.Null(T.Code(T.Sheet("<xsl:output html-version=\"5\"/><xsl:template match=\"/\">x</xsl:template>"), options: V20));
 
     [Theory]
     [InlineData("<xsl:output html-version=\"5\"/>")]
-    [InlineData("<xsl:output suppress-indentation=\"p\"/>")]
+    [InlineData("<xsl:output item-separator=\" \"/>")]
     public void ThreeOnlyOutputAttribute_Xslt30_IsAccepted(string decl) =>
         Assert.Null(T.Code(T.Sheet(decl + "<xsl:template match=\"/\">x</xsl:template>"), options: V30));
 

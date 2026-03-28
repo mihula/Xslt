@@ -14,17 +14,17 @@ public static class Reporting
 
     public static bool IsBucketSkip(TestResult r) => r.Status == Status.Skip && r.Detail.StartsWith("bucket ", StringComparison.Ordinal);
 
-    public static string SummaryLine(IReadOnlyCollection<TestResult> rs)
+    public static string SummaryLine(IReadOnlyCollection<TestResult> rs, int level = Applicability.Level20)
     {
         var c = Count(rs);
         int failed = c[Status.Fail] + c[Status.Crash] + c[Status.Timeout];
         int bucketSkips = rs.Count(IsBucketSkip);
         return $"total={rs.Count} passed={c[Status.Pass]} failed={failed} (assert-fail={c[Status.Fail]} engine-crash={c[Status.Crash]} timeout={c[Status.Timeout]}) " +
-               $"skipped={c[Status.Skip]} (outside bucket A={bucketSkips}, bucket A not run={c[Status.Skip] - bucketSkips})";
+               $"skipped={c[Status.Skip]} (outside bucket {Applicability.RunnableBucket(level)}={bucketSkips}, bucket {Applicability.RunnableBucket(level)} not run={c[Status.Skip] - bucketSkips})";
     }
 
-    public static string BucketLine(IReadOnlyDictionary<Bucket, int> counts) =>
-        "buckets: " + string.Join(' ', Enum.GetValues<Bucket>().Select(b => $"{b}={counts.GetValueOrDefault(b)}")) + $" total={counts.Values.Sum()}";
+    public static string BucketLine(IReadOnlyDictionary<Bucket, int> counts, int level = Applicability.Level20) =>
+        "buckets: " + string.Join(' ', Applicability.BucketsFor(level).Select(b => $"{b}={counts.GetValueOrDefault(b)}")) + $" total={counts.Values.Sum()}";
 
     public static string SetTable(IReadOnlyCollection<TestResult> rs)
     {
@@ -40,7 +40,7 @@ public static class Reporting
         return sb.ToString();
     }
 
-    public static void WriteOutputs(string dir, IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets)
+    public static void WriteOutputs(string dir, IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20)
     {
         Directory.CreateDirectory(dir);
         var ordered = rs.OrderBy(r => r.Set, StringComparer.Ordinal).ThenBy(r => r.Test, StringComparer.Ordinal).ToList();
@@ -69,17 +69,17 @@ public static class Reporting
                 w.WriteLine(string.Join(',', Csv(r.Set), Csv(r.Test), r.Status.ToString().ToLowerInvariant(), Csv(r.Expected), Csv(r.Actual), Csv(r.Detail.Split('\n')[0])));
         }
 
-        File.WriteAllText(Path.Combine(dir, "failures-summary.md"), FailuresMarkdown(ordered, buckets), new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(dir, "failures-summary.md"), FailuresMarkdown(ordered, buckets, level),new UTF8Encoding(false));
     }
 
     private static string Csv(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
-    public static string FailuresMarkdown(IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets)
+    public static string FailuresMarkdown(IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# XSLT failures summary").AppendLine();
-        sb.AppendLine("`" + BucketLine(buckets) + "`").AppendLine();
-        sb.AppendLine("`" + SummaryLine(rs) + "`").AppendLine();
+        sb.AppendLine("`" + BucketLine(buckets, level) + "`").AppendLine();
+        sb.AppendLine("`" + SummaryLine(rs, level) + "`").AppendLine();
 
         var failures = rs.Where(r => r.Status is Status.Fail or Status.Crash or Status.Timeout).ToList();
         sb.AppendLine("## Top 50 failure buckets (expected -> actual)").AppendLine();

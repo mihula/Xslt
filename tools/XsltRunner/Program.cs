@@ -23,6 +23,8 @@ public sealed class CliOptions
     public string? Baseline { get; set; }
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
+    /// <summary>The run level: 20 (default, the A20 gate) or 30 (XSLT 3.0 measurement with buckets F and G).</summary>
+    public int Level { get; set; } = Applicability.Level20;
 
     public static CliOptions Parse(string[] args)
     {
@@ -49,6 +51,9 @@ public sealed class CliOptions
                 case "--baseline": o.Baseline = Next(); break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
+                case "--xslt":
+                    o.Level = Next() switch { "20" => Applicability.Level20, "30" => Applicability.Level30, var v => throw new ArgumentException($"--xslt takes 20 or 30, not {v}") };
+                    break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
             }
         }
@@ -59,7 +64,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8]";
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -95,11 +100,11 @@ public static class Program
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
-        var engine = EngineBinding.Create(o.Stub);
-        Console.WriteLine($"engine: {engine.Name}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(), o.TimeoutMs);
+        var engine = EngineBinding.Create(o.Stub, o.Level);
+        Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs);
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
@@ -114,12 +119,12 @@ public static class Program
                 results.Add(new TestResult(s.Name, "(test-set)", Status.Crash, "cannot load test-set: " + ex.Message, "", "crash: test-set load"));
                 return;
             }
-            var counts = new int[5];
+            var counts = new int[Enum.GetValues<Bucket>().Length];
             // Tests of one set normally run in sequence; a heavy set (hundreds of independent, multi-second tests)
             // is spread over the cores instead, otherwise a full run takes the better part of an hour.
             void RunCase(TestCase tc)
             {
-                var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc));
+                var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc), o.Level);
                 bucketCounts.AddOrUpdate(bucket, 1, (_, n) => n + 1);
                 Interlocked.Increment(ref counts[(int)bucket]);
                 if (testGlob != null && !testGlob.IsMatch(tc.Name)) return;
@@ -146,13 +151,19 @@ public static class Program
         Console.WriteLine();
         Console.Write(Reporting.SetTable(all));
         Console.WriteLine();
-        Console.WriteLine(Reporting.BucketLine(buckets));
-        Console.WriteLine(Reporting.SummaryLine(all));
+        Console.WriteLine(Reporting.BucketLine(buckets, o.Level));
+        Console.WriteLine(Reporting.SummaryLine(all, o.Level));
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads + heavyExecutor.AbandonedThreads}");
-        Reporting.WriteOutputs(o.Out, all, buckets);
+        Reporting.WriteOutputs(o.Out, all, buckets, o.Level);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
         int exit = 0;
+        // The survey CSV and baseline.json describe the XSLT 2.0 run; the 3.0 measurement has no gate yet (the orchestrator adds one).
+        if (o.Level != Applicability.Level20 && (o.CheckSurvey || o.CheckBaseline || o.UpdateBaseline))
+        {
+            Console.Error.WriteLine("--check-survey, --check-baseline and --update-baseline apply to the default level (--xslt 20) only");
+            return 2;
+        }
         if (o.CheckSurvey)
         {
             var csv = Path.Combine(ToolDir(), "applicable-sets.csv");
@@ -226,7 +237,7 @@ public static class Survey
             var file = f[3];
             if (!perFile.TryGetValue(file, out var c)) continue; // set not selected in this run
             var expected = f[5..10].Select(int.Parse).ToArray();
-            if (!expected.SequenceEqual(c)) diffs.Add($"{file}: survey A/B/C/D/E {string.Join('/', expected)}, runner {string.Join('/', c)}");
+            if (!expected.SequenceEqual(c.Take(5))) diffs.Add($"{file}: survey A/B/C/D/E {string.Join('/', expected)}, runner {string.Join('/', c.Take(5))}");
         }
         return diffs;
     }
