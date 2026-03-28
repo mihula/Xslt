@@ -115,8 +115,8 @@ public sealed class SupportTable
         t.ValueRules["supported_calendars_in_date_formatting_functions"] = v => v is "AD" or "ISO";
         t.ValueRules["default_calendar_in_date_formatting_functions"] = v => v == "AD";
 
-        // xs:decimal is System.Decimal: 28 significant digits (the specification demands at least 18).
-        t.ValueRules["maximum_number_of_decimal_digits"] = v => int.TryParse(v, out var n) && n <= 28;
+        // xs:decimal is exact and unbounded (System.Decimal up to 28 digits, BigInteger beyond), so any digit count is met.
+        t.ValueRules["maximum_number_of_decimal_digits"] = v => int.TryParse(v, out _);
 
         // Category data comes from .NET, not from the Unicode version the test was written for. The test is run when the engine's data is
         // the same or newer; where the newer data changes the expected result (misc/regex-classes, 28 tests), the failure is documented

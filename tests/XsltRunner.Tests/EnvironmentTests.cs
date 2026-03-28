@@ -224,15 +224,15 @@ public class SupportProfileTests
     }
 
     [Fact]
-    public void DecimalDigitsAreLimitedToSystemDecimal()
+    public void DecimalDigitsAreUnlimited()
     {
         Assert.True(Supported("maximum_number_of_decimal_digits", "18"));
         Assert.True(Supported("maximum_number_of_decimal_digits", "28"));
-        Assert.False(Supported("maximum_number_of_decimal_digits", "30"));
-        Assert.False(Supported("maximum_number_of_decimal_digits", "60"));
+        Assert.True(Supported("maximum_number_of_decimal_digits", "30"));
+        Assert.True(Supported("maximum_number_of_decimal_digits", "60"));
+        Assert.True(Supported("maximum_number_of_decimal_digits", "101"));
         Assert.False(Supported("maximum_number_of_decimal_digits", null));
-        Assert.Equal("dependency: maximum_number_of_decimal_digits=60",
-            Applicability.RuntimeSkipReason([D("maximum_number_of_decimal_digits", "60")], SupportTable.ForXsltTransform()));
+        Assert.Null(Applicability.RuntimeSkipReason([D("maximum_number_of_decimal_digits", "60")], SupportTable.ForXsltTransform()));
     }
 
     [Fact]

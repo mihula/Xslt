@@ -153,7 +153,7 @@ internal sealed class NumberInstruction : Instruction
     private static double ToDouble(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
-        XsDecimal d => (double)d.Value,
+        XsDecimal d => d.ToDouble(),
         XsDouble d => d.Value,
         XsFloat f => f.Value,
         XsBoolean b => b.Value ? 1 : 0,

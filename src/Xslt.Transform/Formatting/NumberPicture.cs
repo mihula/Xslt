@@ -51,7 +51,7 @@ internal static class NumberPicture
             {
                 case XsDouble d: isNaN = double.IsNaN(d.Value); isInf = double.IsInfinity(d.Value); negativeValue = double.IsNegative(d.Value); break;
                 case XsFloat f: isNaN = float.IsNaN(f.Value); isInf = float.IsInfinity(f.Value); negativeValue = float.IsNegative(f.Value); break;
-                case XsDecimal dec: negativeValue = dec.Value < 0; break;
+                case XsDecimal dec: negativeValue = dec.Sign < 0; break;
                 case XsInteger i: negativeValue = i.Value < 0; break;
                 case XsBigInteger bi: negativeValue = bi.Value.Sign < 0; break;
             }
@@ -240,7 +240,7 @@ internal static class NumberPicture
         {
             XsDouble d => Math.Abs(d.Value).ToString("R", CultureInfo.InvariantCulture),
             XsFloat f => Math.Abs(f.Value).ToString("R", CultureInfo.InvariantCulture),
-            XsDecimal dec => Math.Abs(dec.Value).ToString(CultureInfo.InvariantCulture),
+            XsDecimal dec => dec.StringValue.TrimStart('-'),
             XsInteger i => i.Value == long.MinValue ? "9223372036854775808" : Math.Abs(i.Value).ToString(CultureInfo.InvariantCulture),
             XsBigInteger bi => System.Numerics.BigInteger.Abs(bi.Value).ToString(CultureInfo.InvariantCulture),
             _ => throw new XPathException("XPTY0004", "format-number requires a numeric value"),
