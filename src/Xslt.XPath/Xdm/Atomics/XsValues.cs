@@ -62,12 +62,81 @@ public sealed class XsInteger : ItemBase, IAtomicValue
     public override string ToString() => StringValue;
 }
 
+/// <summary>
+/// xs:decimal. Values that fit System.Decimal (28 digits) are held as a plain decimal (the fast path, no extra allocation);
+/// anything larger or finer is held as an exact BigInteger unscaled value and a decimal scale (value = Unscaled / 10^Scale), so
+/// xs:decimal has no digit limit. The two forms never overlap: <see cref="FromScaled"/> always picks the decimal form when it fits.
+/// </summary>
 public sealed class XsDecimal : ItemBase, IAtomicValue
 {
-    public decimal Value { get; }
-    public XsDecimal(decimal value) { Value = value; }
+    private sealed class Big
+    {
+        public readonly System.Numerics.BigInteger U;
+        public readonly int S;
+        public Big(System.Numerics.BigInteger u, int s) { U = u; S = s; }
+    }
+
+    private readonly decimal _small;
+    private readonly Big? _big;
+    public XsDecimal(decimal value) { _small = value; }
+    private XsDecimal(System.Numerics.BigInteger u, int s) { _big = new Big(u, s); }
     public static XsDecimal Of(decimal v) => new(v);
-    public override string StringValue => XsFormat.Decimal(Value);
+
+    /// <summary>True when the value does not fit System.Decimal; <see cref="Value"/> then throws.</summary>
+    public bool IsBig => _big != null;
+
+    /// <summary>The value as System.Decimal. Throws <see cref="OverflowException"/> when <see cref="IsBig"/>.</summary>
+    public decimal Value => _big == null ? _small : throw new OverflowException("xs:decimal value exceeds System.Decimal");
+
+    /// <summary>The value as System.Decimal, saturated (and rounded to 28 digits) when it does not fit.</summary>
+    public decimal ToDecimalLossy()
+    {
+        if (_big == null) return _small;
+        decimal r = (decimal)ToDouble();
+        return r;
+    }
+
+    public int Sign => _big == null ? Math.Sign(_small) : _big.U.Sign;
+
+    public double ToDouble() => _big == null ? (double)_small : double.Parse(StringValue, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    /// <summary>The exact value as <c>Unscaled / 10^Scale</c> (Scale is never negative).</summary>
+    public (System.Numerics.BigInteger Unscaled, int Scale) Parts()
+    {
+        if (_big != null) return (_big.U, _big.S);
+        Span<int> bits = stackalloc int[4];
+        decimal.GetBits(_small, bits);
+        var m = ((System.Numerics.BigInteger)(uint)bits[2] << 64) | ((System.Numerics.BigInteger)(uint)bits[1] << 32) | (uint)bits[0];
+        if (bits[3] < 0) m = -m;
+        return (m, (bits[3] >> 16) & 0xFF);
+    }
+
+    private static readonly System.Numerics.BigInteger MaxMantissa = System.Numerics.BigInteger.Parse("79228162514264337593543950335", CultureInfo.InvariantCulture);
+
+    /// <summary>The decimal <c>unscaled / 10^scale</c> (scale may be negative), in the decimal form when it fits.</summary>
+    public static XsDecimal FromScaled(System.Numerics.BigInteger unscaled, int scale)
+    {
+        if (scale < 0) { unscaled *= System.Numerics.BigInteger.Pow(10, -scale); scale = 0; }
+        while (scale > 0 && !unscaled.IsZero)
+        {
+            var q = System.Numerics.BigInteger.DivRem(unscaled, 10, out var r);
+            if (!r.IsZero) break;
+            unscaled = q; scale--;
+        }
+        if (unscaled.IsZero) return new XsDecimal(0m);
+        if (scale <= 28)
+        {
+            var abs = System.Numerics.BigInteger.Abs(unscaled);
+            if (abs <= MaxMantissa)
+            {
+                uint lo = (uint)(abs & uint.MaxValue), mid = (uint)((abs >> 32) & uint.MaxValue), hi = (uint)(abs >> 64);
+                return new XsDecimal(new decimal((int)lo, (int)mid, (int)hi, unscaled.Sign < 0, (byte)scale));
+            }
+        }
+        return new XsDecimal(unscaled, scale);
+    }
+
+    public override string StringValue => _big == null ? XsFormat.Decimal(_small) : XsFormat.Decimal(_big.U, _big.S);
     public XsType Type => XsType.Decimal;
     public override string ToString() => StringValue;
 }

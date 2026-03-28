@@ -85,7 +85,6 @@ public class AtomicsTests
     [InlineData("+INF", XsType.Double)]
     [InlineData("1.5", XsType.Integer)]
     [InlineData("", XsType.Integer)]
-    [InlineData("9223372036854775808", XsType.Integer)]
     [InlineData("1e3", XsType.Decimal)]
     [InlineData(".", XsType.Decimal)]
     [InlineData("yes", XsType.Boolean)]
@@ -166,14 +165,15 @@ public class AtomicsTests
     [Fact]
     public void IntegerOverflowAndDivZero()
     {
-        Assert.Equal("FOAR0002", Code(() => Atomics.Arithmetic(BinaryOp.Add, I(long.MaxValue), I(1))));
-        Assert.Equal("FOAR0002", Code(() => Atomics.Arithmetic(BinaryOp.Mul, I(long.MaxValue), I(2))));
-        Assert.Equal("FOAR0002", Code(() => Atomics.Arithmetic(BinaryOp.IDiv, I(long.MinValue), I(-1))));
+        // xs:integer is unbounded: leaving 64 bits is not an overflow.
+        Assert.Equal("9223372036854775808", Atomics.Arithmetic(BinaryOp.Add, I(long.MaxValue), I(1)).StringValue);
+        Assert.Equal("18446744073709551614", Atomics.Arithmetic(BinaryOp.Mul, I(long.MaxValue), I(2)).StringValue);
+        Assert.Equal("9223372036854775808", Atomics.Arithmetic(BinaryOp.IDiv, I(long.MinValue), I(-1)).StringValue);
         Assert.Equal(0L, ((XsInteger)Atomics.Arithmetic(BinaryOp.Mod, I(long.MinValue), I(-1))).Value);
         Assert.Equal("FOAR0001", Code(() => Atomics.Arithmetic(BinaryOp.Div, I(1), I(0))));
         Assert.Equal("FOAR0001", Code(() => Atomics.Arithmetic(BinaryOp.IDiv, I(1), I(0))));
         Assert.Equal("FOAR0001", Code(() => Atomics.Arithmetic(BinaryOp.Mod, I(1), I(0))));
-        Assert.Equal("FOAR0002", Code(() => Atomics.Negate(I(long.MinValue))));
+        Assert.Equal("9223372036854775808", Atomics.Negate(I(long.MinValue)).StringValue);
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class AtomicsTests
         Assert.Equal("3.5", Atomics.Arithmetic(BinaryOp.Add, new XsDecimal(1.5m), I(2)).StringValue);
         Assert.Equal("1.5", Atomics.Arithmetic(BinaryOp.Mod, new XsDecimal(5.5m), I(2)).StringValue);
         Assert.Equal("FOAR0001", Code(() => Atomics.Arithmetic(BinaryOp.Div, new XsDecimal(1m), new XsDecimal(0m))));
-        Assert.Equal("FOAR0002", Code(() => Atomics.Arithmetic(BinaryOp.Mul, new XsDecimal(decimal.MaxValue), I(2))));
+        Assert.Equal("158456325028528675187087900670", Atomics.Arithmetic(BinaryOp.Mul, new XsDecimal(decimal.MaxValue), I(2)).StringValue);
     }
 
     [Fact]

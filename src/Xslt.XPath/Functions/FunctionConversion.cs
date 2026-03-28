@@ -47,7 +47,7 @@ internal static class Conv
     public static double ToDouble(IAtomicValue v) => v switch
     {
         XsInteger i => i.Value,
-        XsDecimal d => (double)d.Value,
+        XsDecimal d => d.ToDouble(),
         XsFloat f => f.Value,
         XsDouble d => d.Value,
         _ => throw new InvalidOperationException(),

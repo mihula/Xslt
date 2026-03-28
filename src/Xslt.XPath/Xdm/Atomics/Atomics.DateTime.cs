@@ -292,7 +292,7 @@ public static partial class Atomics
             }
             factor = (decimal)f;
         }
-        else factor = n is XsInteger i ? i.Value : ((XsDecimal)n).Value;
+        else factor = n is XsInteger i ? i.Value : ((XsDecimal)n).ToDecimalLossy();
         if (divide && factor == 0) throw DurOverflow();
         if (ym)
         {

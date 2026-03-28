@@ -391,7 +391,7 @@ public static class XPathEvaluator
     private static bool PositionMatches(IAtomicValue a, int pos) => a switch
     {
         XsInteger i => i.Value == pos,
-        XsDecimal d => d.Value == pos,
+        XsDecimal d => !d.IsBig && d.Value == pos,
         XsDouble d => d.Value == pos,
         XsFloat f => f.Value == pos,
         _ => false,
