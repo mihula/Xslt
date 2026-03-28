@@ -70,6 +70,10 @@ def md(text):
 NEEDED = [
     ("dependency: maximum_number_of_decimal_digits", "Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5)."),
     ("dependency: available_documents", "Network access to www.w3.org, or a local mirror of the page the test names."),
+    ("dependency: disabling_output_escaping (absent required)", "Optional in XSLT 2.0 (section 20.2): these tests check the recoverable error XTRE1620/XTRE1630 of a processor that does not support `disable-output-escaping`. The engine supports it (and passes the tests that need it), so they do not apply."),
+    ("dependency: backwards_compatibility (absent required)", "Backwards-compatible mode (`version=\"1.0\"`) is required by XSLT 2.0 and implemented; `system-property('xsl:supports-backwards-compatibility')` answers `yes`. The test targets a processor without it, so it does not apply."),
+    ("dependency: ignore_doc_failure (absent required)", "The engine recovers from an unreadable document (the `ignore_doc_failure` test passes), so the test that expects the error does not apply."),
+    ("dependency: year_component_values", "The engine supports negative years and years above 9999; the test targets a processor that does not, so it does not apply."),
     ("(absent required)", "An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply."),
     ("env: packages", "XSLT 3.0 packages (`xsl:package`), roadmap Phase 5."),
     ("env: environment imports a schema", "Schema awareness (out of scope)."),
