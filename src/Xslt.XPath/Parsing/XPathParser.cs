@@ -9,10 +9,10 @@ namespace Xslt.XPath.Parsing;
 public static class XPathParser
 {
     /// <summary>Parses an XPath 2.0 expression. Throws <see cref="XPathStaticException"/> on static errors.</summary>
-    public static Expr Parse(string expression, StaticNamespaces? ns = null)
+    public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        return new ParserCore(expression, ns ?? new StaticNamespaces()).ParseTop();
+        return new ParserCore(expression, ns ?? new StaticNamespaces()) { StrictQNameConstructor = strictQNameConstructor }.ParseTop();
     }
 }
 
@@ -24,6 +24,9 @@ internal sealed class ParserCore
     private Token _cur;
 
     private static readonly Expr[] NoPreds = [];
+
+    /// <summary>XPath 2.0: <c>xs:QName(x)</c> is <c>x cast as xs:QName?</c> (a string operand must be a literal).</summary>
+    public bool StrictQNameConstructor { get; init; }
 
     public ParserCore(string src, StaticNamespaces ns)
     {
@@ -714,6 +717,8 @@ internal sealed class ParserCore
             args.Add(ParseExprSingle());
         }
         Expect(TokenKind.RParen, "')'");
+        if (StrictQNameConstructor && args.Count == 1 && name.Namespace == "http://www.w3.org/2001/XMLSchema" && name.Local == "QName")
+            return new Cast(args[0], name, true);
         return new FunctionCall(name, args.ToArray());
     }
 }

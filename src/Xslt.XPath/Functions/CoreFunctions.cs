@@ -326,6 +326,9 @@ internal static class CoreFunctions
                     }
                     return DeepEqualChildren(x, y);
                 }
+            case NodeKind.Namespace:
+                // Erratum FO.E42: namespace nodes are deep-equal when prefix (the node name) and URI (the string value) are equal.
+                return x.Name.Local == y.Name.Local && x.StringValue == y.StringValue;
             default:
                 return x.IsSameNode(y);
         }

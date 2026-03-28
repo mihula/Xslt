@@ -25,7 +25,7 @@ internal sealed class CompileContext
     public XsltCompilerOptions Options { get; }
     public FunctionLibrary Functions { get; }
     /// <summary>The function library for <c>use-when</c> (static evaluation): no document(), generate-id(), unparsed-text(), ...</summary>
-    public FunctionLibrary StaticFunctions { get; } = XsltFunctions.CreateStaticLibrary();
+    public FunctionLibrary StaticFunctions { get; }
     public HashSet<QName> GlobalVariableNames { get; } = [];
 
     // Builders filled by declaration handlers.
@@ -55,6 +55,7 @@ internal sealed class CompileContext
     public CompileContext(XsltCompilerOptions options)
     {
         Options = options;
+        StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary();
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
     }

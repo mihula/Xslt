@@ -25,8 +25,9 @@ public sealed class RealEngine : IXsltEngine
     {
         try
         {
+            // The runner executes the XSLT 2.0 conformance run (bucket A), so where 2.0 and 3.0 differ the 2.0 rules apply.
             // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
-            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast };
+            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = XsltProcessorVersion.Xslt20 };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 
@@ -44,7 +45,9 @@ public sealed class RealEngine : IXsltEngine
             t.UnparsedTextResolver = request.UnparsedTextResolver;
             t.CollectionResolver = request.CollectionResolver;
             t.BaseOutputUri = request.BaseOutputUri;
-            t.MessageHandler = request.MessageHandler;
+            // The message is handed over as the serialized markup of its document node, so assert-message can inspect elements, not only the string value.
+            if (request.MessageHandler is { } messages)
+                t.MessageNodeHandler = node => messages(Xslt.Transform.Serialization.NodeSerialization.ToXmlFragment(node));
             if (request.ResultDocumentHandler is { } handler)
                 t.ResultDocumentHandler = (uri, result) => handler(uri, Wrap(result));
 
