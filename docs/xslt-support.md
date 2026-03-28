@@ -224,9 +224,9 @@ The expected assertion and the actual outcome come from the runner; the reason i
 
 #### Unicode data version (30)
 
-- Expected results come from Unicode 3.1/5.2/6.0 category data; .NET uses newer data.: `regex-classes-003`, `regex-classes-004`, `regex-classes-006`, `regex-classes-007`, `regex-classes-008`, `regex-classes-009`, `regex-classes-011`, `regex-classes-012`, `regex-classes-013`, `regex-classes-014`, `regex-classes-015`, `regex-classes-016`, `regex-classes-017`, `regex-classes-018`, `regex-classes-019`, `regex-classes-020`, `regex-classes-022`, `regex-classes-023`, `regex-classes-024`, `regex-classes-026`, `regex-classes-027`, `regex-classes-028`, `regex-classes-029`, `regex-classes-030`, `regex-classes-031`, `regex-classes-032`, `regex-classes-033`, `regex-classes-036`
-- Character class \w tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0984`
-- Character class tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0985`
+- Expected results come from Unicode 3.1/5.2/6.0 category data; the engine pins Unicode 9.0 (the data of misc/unicode-90).: `regex-classes-003`, `regex-classes-004`, `regex-classes-006`, `regex-classes-007`, `regex-classes-008`, `regex-classes-009`, `regex-classes-011`, `regex-classes-012`, `regex-classes-013`, `regex-classes-014`, `regex-classes-015`, `regex-classes-016`, `regex-classes-017`, `regex-classes-018`, `regex-classes-019`, `regex-classes-020`, `regex-classes-022`, `regex-classes-023`, `regex-classes-024`, `regex-classes-026`, `regex-classes-027`, `regex-classes-028`, `regex-classes-029`, `regex-classes-030`, `regex-classes-031`, `regex-classes-032`, `regex-classes-033`, `regex-classes-036`
+- Character class \w tested against Unicode 3.1 data; the engine pins Unicode 9.0.: `regex-syntax-xslt20-0984`
+- Character class tested against Unicode 3.1 data; the engine pins Unicode 9.0.: `regex-syntax-xslt20-0985`
 
 #### Spec erratum, ambiguity or 2.0/3.0 policy (11)
 
