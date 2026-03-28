@@ -114,7 +114,7 @@ In this measurement 5897 tests pass, 60 bucket A tests fail and 1487 bucket A te
 | Documented engine limit | 2 | A known, documented limitation of the current design (see the sections above). |
 | Needs XSLT 3.0 | 15 | The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet. |
 | XPath 3.0 syntax in assertions | 6 | The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects. |
-| Unicode data version | 30 | The expected result depends on the category data of an older Unicode version; .NET uses a newer one. |
+| Unicode data version | 30 | The expected result depends on the category data of an older Unicode version than the pinned Unicode 9.0 (a processor has one Unicode version). |
 | Spec erratum, ambiguity or 2.0/3.0 policy | 0 | The specification text or an erratum leaves room, or the test expects 2.0-only behaviour where the engine deliberately follows XSLT 3.0 (see xslt-architecture.md); the engine chose one reading. |
 | Test data issue | 7 | The expected result cannot be produced by a conformant processor, or the test depends on something outside the suite. |
 | **Total** | **60** | |
@@ -220,9 +220,9 @@ The expected assertion and the actual outcome come from the runner; the reason i
 
 #### Unicode data version (30)
 
-- Expected results come from Unicode 3.1/5.2/6.0 category data; .NET uses newer data.: `regex-classes-003`, `regex-classes-004`, `regex-classes-006`, `regex-classes-007`, `regex-classes-008`, `regex-classes-009`, `regex-classes-011`, `regex-classes-012`, `regex-classes-013`, `regex-classes-014`, `regex-classes-015`, `regex-classes-016`, `regex-classes-017`, `regex-classes-018`, `regex-classes-019`, `regex-classes-020`, `regex-classes-022`, `regex-classes-023`, `regex-classes-024`, `regex-classes-026`, `regex-classes-027`, `regex-classes-028`, `regex-classes-029`, `regex-classes-030`, `regex-classes-031`, `regex-classes-032`, `regex-classes-033`, `regex-classes-036`
-- Character class \w tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0984`
-- Character class tested against Unicode 3.1 data; .NET uses newer data.: `regex-syntax-xslt20-0985`
+- Expected results come from Unicode 3.1/5.2/6.0 category data; the engine pins Unicode 9.0 (the data of misc/unicode-90).: `regex-classes-003`, `regex-classes-004`, `regex-classes-006`, `regex-classes-007`, `regex-classes-008`, `regex-classes-009`, `regex-classes-011`, `regex-classes-012`, `regex-classes-013`, `regex-classes-014`, `regex-classes-015`, `regex-classes-016`, `regex-classes-017`, `regex-classes-018`, `regex-classes-019`, `regex-classes-020`, `regex-classes-022`, `regex-classes-023`, `regex-classes-024`, `regex-classes-026`, `regex-classes-027`, `regex-classes-028`, `regex-classes-029`, `regex-classes-030`, `regex-classes-031`, `regex-classes-032`, `regex-classes-033`, `regex-classes-036`
+- Character class \w tested against Unicode 3.1 data; the engine pins Unicode 9.0.: `regex-syntax-xslt20-0984`
+- Character class tested against Unicode 3.1 data; the engine pins Unicode 9.0.: `regex-syntax-xslt20-0985`
 
 #### Test data issue (7)
 

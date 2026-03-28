@@ -149,7 +149,56 @@ public static class RegexTranslator
 
         public static List<(int Lo, int Hi)> AstralBlock(string name) => Blocks.TryGetValue(name, out var r) ? [.. r] : [];
 
-        public static List<(int Lo, int Hi)> AstralCategory(string name) => [.. CategoryCache.GetOrAdd(name, Scan)];
+        public static List<(int Lo, int Hi)> AstralCategory(string name) =>
+            [.. CategoryRanges(name).Where(r => r.Hi >= AstralStart).Select(r => (Math.Max(r.Lo, AstralStart), r.Hi))];
+
+        /// <summary>The BMP part of a category as the body of a .NET character class (surrogate code units left out); empty when there is none.</summary>
+        public static string BmpFragment(string name) => BmpCache.GetOrAdd(name, static n =>
+        {
+            var sb = new StringBuilder();
+            foreach (var (lo, hi) in CategoryRanges(n))
+            {
+                if (lo > 0xFFFF) break;
+                int h = Math.Min(hi, 0xFFFF);
+                if (lo < 0xD800) Append(sb, lo, Math.Min(h, 0xD7FF));
+                if (h >= 0xE000) Append(sb, Math.Max(lo, 0xE000), h);
+            }
+            return sb.ToString();
+        });
+
+        private static void Append(StringBuilder sb, int lo, int hi)
+        {
+            sb.Append("\\u").Append(lo.ToString("X4"));
+            if (hi > lo) sb.Append("-\\u").Append(hi.ToString("X4"));
+        }
+
+        private static readonly ConcurrentDictionary<string, string> BmpCache = new();
+
+        /// <summary>
+        /// The code point ranges of a general category (one- or two-letter name) from the pinned Unicode 9.0 tables
+        /// (<see cref="UnicodeCategoryData"/>), not from the runtime, whose Unicode version is newer than the one the XSLT
+        /// test suites assume. One-letter names are the union of their subcategories.
+        /// </summary>
+        public static List<(int Lo, int Hi)> CategoryRanges(string name) => CategoryCache.GetOrAdd(name, static n =>
+        {
+            var all = new List<(int Lo, int Hi)>();
+            foreach (var (k, v) in UnicodeCategoryData.Ranges)
+            {
+                if (n.Length == 1 ? k[0] != n[0] : k != n) continue;
+                foreach (var part in v.Split(','))
+                {
+                    int dash = part.IndexOf('-');
+                    all.Add(dash < 0 ? (Convert.ToInt32(part, 16), Convert.ToInt32(part, 16))
+                                     : (Convert.ToInt32(part[..dash], 16), Convert.ToInt32(part[(dash + 1)..], 16)));
+                }
+            }
+            all.Sort();
+            var merged = new List<(int Lo, int Hi)>();
+            foreach (var r in all)
+                if (merged.Count > 0 && r.Lo <= merged[^1].Hi + 1) merged[^1] = (merged[^1].Lo, Math.Max(merged[^1].Hi, r.Hi));
+                else merged.Add(r);
+            return merged;
+        });
 
         public static List<(int Lo, int Hi)> ComplementAstral(List<(int Lo, int Hi)> ranges)
         {
@@ -165,42 +214,6 @@ public static class RegexTranslator
             return result;
         }
 
-        private static List<(int Lo, int Hi)> Scan(string name)
-        {
-            var list = new List<(int, int)>();
-            int start = -1;
-            for (int cp = AstralStart; cp <= AstralEnd; cp++)
-            {
-                bool inside = Matches(name, CharUnicodeInfo.GetUnicodeCategory(cp));
-                if (inside) { if (start < 0) start = cp; }
-                else if (start >= 0) { list.Add((start, cp - 1)); start = -1; }
-            }
-            if (start >= 0) list.Add((start, AstralEnd));
-            return list;
-        }
-
-        private static bool Matches(string name, UnicodeCategory c)
-        {
-            string code = Code(c);
-            return name.Length == 1 ? code[0] == name[0] : code == name;
-        }
-
-        private static string Code(UnicodeCategory c) => c switch
-        {
-            UnicodeCategory.UppercaseLetter => "Lu", UnicodeCategory.LowercaseLetter => "Ll", UnicodeCategory.TitlecaseLetter => "Lt",
-            UnicodeCategory.ModifierLetter => "Lm", UnicodeCategory.OtherLetter => "Lo",
-            UnicodeCategory.NonSpacingMark => "Mn", UnicodeCategory.SpacingCombiningMark => "Mc", UnicodeCategory.EnclosingMark => "Me",
-            UnicodeCategory.DecimalDigitNumber => "Nd", UnicodeCategory.LetterNumber => "Nl", UnicodeCategory.OtherNumber => "No",
-            UnicodeCategory.SpaceSeparator => "Zs", UnicodeCategory.LineSeparator => "Zl", UnicodeCategory.ParagraphSeparator => "Zp",
-            UnicodeCategory.Control => "Cc", UnicodeCategory.Format => "Cf", UnicodeCategory.Surrogate => "Cs",
-            UnicodeCategory.PrivateUse => "Co", UnicodeCategory.OtherNotAssigned => "Cn",
-            UnicodeCategory.ConnectorPunctuation => "Pc", UnicodeCategory.DashPunctuation => "Pd", UnicodeCategory.OpenPunctuation => "Ps",
-            UnicodeCategory.ClosePunctuation => "Pe", UnicodeCategory.InitialQuotePunctuation => "Pi",
-            UnicodeCategory.FinalQuotePunctuation => "Pf", UnicodeCategory.OtherPunctuation => "Po",
-            UnicodeCategory.MathSymbol => "Sm", UnicodeCategory.CurrencySymbol => "Sc", UnicodeCategory.ModifierSymbol => "Sk",
-            UnicodeCategory.OtherSymbol => "So",
-            _ => "Cn",
-        };
     }
 
     private sealed class CharClass
@@ -603,14 +616,13 @@ public static class RegexTranslator
         {
             bool block = name.StartsWith("Is", StringComparison.Ordinal) && name.Length > 2;
             List<(int Lo, int Hi)> astral = block ? UnicodeData.AstralBlock(name) : UnicodeData.AstralCategory(name);
-            string? bmp = block && UnicodeData.IsAstralOnlyBlock(name) ? null : $"\\p{{{name}}}";
+            // Blocks use the .NET property inside the class; categories use the explicit Unicode 9.0 ranges.
+            string? bmp = block ? (UnicodeData.IsAstralOnlyBlock(name) ? null : $"\\p{{{name}}}") : UnicodeData.BmpFragment(name);
+            if (bmp is { Length: 0 }) bmp = null;
             if (!negate)
             {
-                if (bmp != null)
-                {
-                    if (name == "C") cls.Alts.Add(@"[\p{C}-[\uD800-\uDFFF]]"); // .NET counts surrogates (Cs) as C
-                    else cls.Frags.Add(bmp);
-                }
+                if (bmp != null) cls.Frags.Add(bmp);
+                else if (astral.Count == 0) cls.Alts.Add("(?!)"); // matches nothing a string can contain (e.g. \p{Cs})
                 cls.Astral.AddRange(astral);
             }
             else

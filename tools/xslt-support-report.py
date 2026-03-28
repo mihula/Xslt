@@ -30,7 +30,7 @@ CATEGORIES = [
     ("engine-limit", "Documented engine limit", "A known, documented limitation of the current design (see the sections above)."),
     ("needs-xslt30", "Needs XSLT 3.0", "The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet."),
     ("xpath30-assertion", "XPath 3.0 syntax in assertions", "The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects."),
-    ("unicode-version", "Unicode data version", "The expected result depends on the category data of an older Unicode version; .NET uses a newer one."),
+    ("unicode-version", "Unicode data version", "The expected result depends on the category data of an older Unicode version than the pinned Unicode 9.0 (a processor has one Unicode version)."),
     ("spec-ambiguity", "Spec erratum, ambiguity or 2.0/3.0 policy", "The specification text or an erratum leaves room, or the test expects 2.0-only behaviour where the engine deliberately follows XSLT 3.0 (see xslt-architecture.md); the engine chose one reading."),
     ("test-data", "Test data issue", "The expected result cannot be produced by a conformant processor, or the test depends on something outside the suite."),
 ]

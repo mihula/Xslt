@@ -15,13 +15,13 @@ Every test falls into exactly one class:
 
 | Class | Tests | Share of all |
 | --- | --: | --: |
-| passing | 5881 | 40.3 % |
-| failing | 76 | 0.5 % |
+| passing | 5897 | 40.4 % |
+| failing | 60 | 0.4 % |
 | not runnable | 1487 | 10.2 % |
 | out of scope | 7157 | 49.0 % |
 | **all** | **14601** | |
 
-XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5881** pass (79.0 %), **76** fail, **1487** are not runnable. Of the tests the engine can actually run, 98.7 % pass.
+XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5897** pass (79.2 %), **60** fail, **1487** are not runnable. Of the tests the engine can actually run, 99.0 % pass.
 
 ## By area
 
@@ -29,18 +29,18 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 
 | Area | Passing | Failing | Not runnable | Out of scope | All |
 | --- | --: | --: | --: | --: | --: |
-| misc | 1759 | 39 | 1466 | 1389 | 4653 |
+| misc | 1765 | 33 | 1466 | 1389 | 4653 |
 | strm | 0 | 0 | 0 | 2542 | 2542 |
-| insn | 983 | 10 | 1 | 711 | 1705 |
-| attr | 628 | 8 | 10 | 871 | 1517 |
-| decl | 494 | 9 | 0 | 855 | 1358 |
+| insn | 988 | 5 | 1 | 711 | 1705 |
+| attr | 630 | 6 | 10 | 871 | 1517 |
+| decl | 495 | 8 | 0 | 855 | 1358 |
 | fn | 804 | 6 | 7 | 427 | 1244 |
-| type | 635 | 4 | 0 | 217 | 856 |
+| type | 637 | 2 | 0 | 217 | 856 |
 | expr | 578 | 0 | 3 | 145 | 726 |
 
 ## Failing tests (run, but wrong result)
 
-76 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
+60 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
 
 ### Failure buckets by expected versus actual outcome
 
@@ -48,27 +48,21 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 
 | # | Tests | Expected | Actual | Examples |
 | --: | --: | --- | --- | --- |
-| 1 | 40 | assert | value | `attribute/attribute-0601`, `docbook/docbook-002`, `message/message-0312` |
-| 2 | 13 | assert-xml | value | `as/as-1303`, `as/as-1304`, `attribute-set/attribute-set-1508` |
+| 1 | 37 | assert | value | `attribute/attribute-0601`, `docbook/docbook-002`, `namespace/namespace-3301` |
+| 2 | 7 | assert-xml | value | `as/as-1303`, `as/as-1304`, `attribute-set/attribute-set-1508` |
 | 3 | 4 | assert | error:XPST0003 | `for-each-group/for-each-group-084`, `function/function-0302`, `match/match-248` |
-| 4 | 2 | error:XTDE0060 | value | `initial-template/initial-template-002a`, `initial-template/initial-template-003a` |
-| 5 | 1 | assert | error:XTDE0040 | `format-number/format-number-070` |
-| 6 | 1 | assert | error:XTDE1425 | `docbook/docbook-001` |
-| 7 | 1 | assert | error:XTSE0010 | `collection/collection-005` |
-| 8 | 1 | assert-string-value | value | `version/version-017` |
-| 9 | 1 | assert-xml | error:XPST0003 | `id/id-041` |
-| 10 | 1 | assert-xml | error:XTSE0010 | `collations/collations-0128` |
-| 11 | 1 | assert-xml | error:XTSE0090 | `function/function-1902` |
-| 12 | 1 | assert-xml | error:XTTE0570 | `namespace/namespace-0912` |
-| 13 | 1 | error:XPTY0004 | value | `type/type-0168a` |
-| 14 | 1 | error:XTDE0047 | value | `error/error-0047a` |
-| 15 | 1 | error:XTDE3160 | error:XTSE0010 | `system-property/system-property-022` |
-| 16 | 1 | error:XTRE1160 | value | `error/error-1160a` |
-| 17 | 1 | error:XTSE0090 | value | `function/function-0119a` |
-| 18 | 1 | error:XTTE0570 | error:XTSE0010 | `sequence/sequence-0132` |
-| 19 | 1 | error:XTTE0990 | error:XTSE0010 | `number/number-1004` |
-| 20 | 1 | serialization-matches | error:XPST0003 | `disable-output-escaping/doe-0409` |
-| 21 | 1 | serialization-matches | error:XTSE1570 | `character-map/character-map-026` |
+| 4 | 1 | assert | error:XTDE0040 | `format-number/format-number-070` |
+| 5 | 1 | assert | error:XTDE1425 | `docbook/docbook-001` |
+| 6 | 1 | assert | error:XTSE0010 | `collection/collection-005` |
+| 7 | 1 | assert-xml | error:XPST0003 | `id/id-041` |
+| 8 | 1 | assert-xml | error:XTSE0010 | `collations/collations-0128` |
+| 9 | 1 | assert-xml | error:XTSE0090 | `function/function-1902` |
+| 10 | 1 | assert-xml | error:XTTE0570 | `namespace/namespace-0912` |
+| 11 | 1 | error:XTDE3160 | error:XTSE0010 | `system-property/system-property-022` |
+| 12 | 1 | error:XTTE0570 | error:XTSE0010 | `sequence/sequence-0132` |
+| 13 | 1 | error:XTTE0990 | error:XTSE0010 | `number/number-1004` |
+| 14 | 1 | serialization-matches | error:XPST0003 | `disable-output-escaping/doe-0409` |
+| 15 | 1 | serialization-matches | error:XTSE1570 | `character-map/character-map-026` |
 
 ### Failure buckets by first unimplemented construct
 
@@ -76,33 +70,27 @@ The engine rejects constructs it does not implement yet (`XTSE0010 ... not imple
 
 | # | Tests | Cause | Main test sets |
 | --: | --: | --- | --- |
-| 1 | 40 | expected assert, actual value | misc/regex-classes (28), misc/regex-syntax-xslt20 (2), decl/strip-space (2), insn/attribute (1) |
-| 2 | 13 | expected assert-xml, actual value | attr/as (2), decl/attribute-set (2), insn/for-each-group (2), insn/message (2) |
+| 1 | 37 | expected assert, actual value | misc/regex-classes (28), misc/regex-syntax-xslt20 (2), decl/strip-space (2), insn/attribute (1) |
+| 2 | 7 | expected assert-xml, actual value | attr/as (2), decl/attribute-set (2), insn/for-each-group (1), fn/resolve-uri (1) |
 | 3 | 4 | expected assert, actual error:XPST0003 | attr/match (2), insn/for-each-group (1), decl/function (1) |
-| 4 | 2 | expected error:XTDE0060, actual value | misc/initial-template (2) |
-| 5 | 1 | expected assert, actual error:XTDE0040 | fn/format-number (1) |
-| 6 | 1 | expected assert, actual error:XTDE1425 | misc/docbook (1) |
-| 7 | 1 | expected assert, actual error:XTSE0010 | fn/collection (1) |
-| 8 | 1 | expected assert-string-value, actual value | attr/version (1) |
-| 9 | 1 | expected assert-xml, actual error:XPST0003 | fn/id (1) |
-| 10 | 1 | expected assert-xml, actual error:XTSE0010 | misc/collations (1) |
-| 11 | 1 | expected assert-xml, actual error:XTSE0090 | decl/function (1) |
-| 12 | 1 | expected assert-xml, actual error:XTTE0570 | type/namespace (1) |
-| 13 | 1 | expected error:XPTY0004, actual value | type/type (1) |
-| 14 | 1 | expected error:XTDE0047, actual value | misc/error (1) |
-| 15 | 1 | expected error:XTDE3160, actual error:XTSE0010 | fn/system-property (1) |
-| 16 | 1 | expected error:XTRE1160, actual value | misc/error (1) |
-| 17 | 1 | expected error:XTSE0090, actual value | decl/function (1) |
-| 18 | 1 | expected error:XTTE0570, actual error:XTSE0010 | insn/sequence (1) |
-| 19 | 1 | expected error:XTTE0990, actual error:XTSE0010 | insn/number (1) |
-| 20 | 1 | expected serialization-matches, actual error:XPST0003 | attr/disable-output-escaping (1) |
-| 21 | 1 | expected serialization-matches, actual error:XTSE1570 | decl/character-map (1) |
+| 4 | 1 | expected assert, actual error:XTDE0040 | fn/format-number (1) |
+| 5 | 1 | expected assert, actual error:XTDE1425 | misc/docbook (1) |
+| 6 | 1 | expected assert, actual error:XTSE0010 | fn/collection (1) |
+| 7 | 1 | expected assert-xml, actual error:XPST0003 | fn/id (1) |
+| 8 | 1 | expected assert-xml, actual error:XTSE0010 | misc/collations (1) |
+| 9 | 1 | expected assert-xml, actual error:XTSE0090 | decl/function (1) |
+| 10 | 1 | expected assert-xml, actual error:XTTE0570 | type/namespace (1) |
+| 11 | 1 | expected error:XTDE3160, actual error:XTSE0010 | fn/system-property (1) |
+| 12 | 1 | expected error:XTTE0570, actual error:XTSE0010 | insn/sequence (1) |
+| 13 | 1 | expected error:XTTE0990, actual error:XTSE0010 | insn/number (1) |
+| 14 | 1 | expected serialization-matches, actual error:XPST0003 | attr/disable-output-escaping (1) |
+| 15 | 1 | expected serialization-matches, actual error:XTSE1570 | decl/character-map (1) |
 
 ### Failing tests grouped by actual error
 
 Up to 12 test names per group; the complete list is in `results.csv`.
 
-- **value** (60): `as/as-1303`, `as/as-1304`, `attribute/attribute-0601`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `backwards/backwards-041`, `bug/bug-1402`, `docbook/docbook-002`, `error/error-0047a`, `error/error-1160a`, `for-each-group/for-each-group-068`, `for-each-group/for-each-group-085`, and 48 more
+- **value** (44): `as/as-1303`, `as/as-1304`, `attribute/attribute-0601`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `docbook/docbook-002`, `for-each-group/for-each-group-085`, `namespace/namespace-3301`, `regex-classes/regex-classes-003`, `regex-classes/regex-classes-004`, `regex-classes/regex-classes-006`, `regex-classes/regex-classes-007`, and 32 more
 - **error:XPST0003** (6): `disable-output-escaping/doe-0409`, `for-each-group/for-each-group-084`, `function/function-0302`, `id/id-041`, `match/match-248`, `match/match-254`
 - **error:XTSE0010** (5): `collations/collations-0128`, `collection/collection-005`, `number/number-1004`, `sequence/sequence-0132`, `system-property/system-property-022`
 - **error:XTDE0040** (1): `format-number/format-number-070`
@@ -150,45 +138,41 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | misc/unicode-90 | 0 | 0 | 1460 | 0 | 0.0 % |
 | misc/regex-classes | 91 | 28 | 1 | 0 | 75.8 % |
 | attr/as | 102 | 2 | 7 | 93 | 91.9 % |
-| misc/error | 391 | 2 | 3 | 183 | 98.7 % |
-| misc/initial-template | 3 | 2 | 2 | 4 | 42.9 % |
 | attr/disable-output-escaping | 6 | 1 | 2 | 23 | 66.7 % |
-| insn/for-each-group | 53 | 3 | 0 | 29 | 94.6 % |
+| misc/error | 393 | 0 | 3 | 183 | 99.2 % |
 | fn/format-number | 67 | 1 | 2 | 4 | 95.7 % |
-| decl/function | 47 | 3 | 0 | 60 | 94.0 % |
 | expr/math | 150 | 0 | 3 | 6 | 98.0 % |
-| insn/message | 23 | 3 | 0 | 19 | 88.5 % |
-| type/namespace | 202 | 3 | 0 | 19 | 98.5 % |
 | fn/system-property | 13 | 1 | 2 | 11 | 81.2 % |
 | decl/attribute-set | 44 | 2 | 0 | 4 | 95.7 % |
 | fn/collection | 4 | 1 | 1 | 0 | 66.7 % |
 | misc/docbook | 0 | 2 | 0 | 2 | 0.0 % |
+| insn/for-each-group | 54 | 2 | 0 | 29 | 96.4 % |
+| decl/function | 48 | 2 | 0 | 60 | 96.0 % |
 | fn/id | 41 | 1 | 1 | 0 | 95.3 % |
+| misc/initial-template | 5 | 0 | 2 | 4 | 71.4 % |
 | attr/match | 108 | 2 | 0 | 184 | 98.2 % |
+| type/namespace | 203 | 2 | 0 | 19 | 99.0 % |
 | insn/number | 258 | 1 | 1 | 11 | 99.2 % |
 | misc/regex-syntax-xslt20 | 985 | 2 | 0 | 0 | 99.8 % |
 | decl/strip-space | 20 | 2 | 0 | 8 | 90.9 % |
 | fn/unparsed-text | 4 | 1 | 1 | 0 | 66.7 % |
-| attr/version | 32 | 1 | 1 | 1 | 94.1 % |
 | insn/attribute | 22 | 1 | 0 | 7 | 95.7 % |
-| misc/backwards | 45 | 1 | 0 | 1 | 97.8 % |
-| misc/bug | 85 | 1 | 0 | 0 | 98.8 % |
 | decl/character-map | 28 | 1 | 0 | 0 | 96.6 % |
 | misc/collations | 41 | 1 | 0 | 1 | 97.6 % |
 | fn/resolve-uri | 20 | 1 | 0 | 3 | 95.2 % |
-| insn/result-document | 79 | 1 | 0 | 74 | 98.8 % |
 | insn/sequence | 87 | 1 | 0 | 4 | 98.9 % |
-| type/type | 58 | 1 | 0 | 20 | 98.3 % |
-| attr/use-when | 79 | 1 | 0 | 22 | 98.8 % |
 | decl/variable | 101 | 1 | 0 | 6 | 99.0 % |
+| attr/version | 33 | 0 | 1 | 1 | 97.1 % |
 | attr/xpath-default-namespace | 20 | 1 | 0 | 5 | 95.2 % |
 | fn/accessor | 37 | 0 | 0 | 16 | 100.0 % |
 | insn/analyze-string | 45 | 0 | 0 | 13 | 100.0 % |
 | insn/apply-templates | 42 | 0 | 0 | 8 | 100.0 % |
 | attr/avt | 32 | 0 | 0 | 3 | 100.0 % |
 | expr/axes | 202 | 0 | 0 | 0 | 100.0 % |
+| misc/backwards | 46 | 0 | 0 | 1 | 100.0 % |
 | fn/base-uri | 48 | 0 | 0 | 7 | 100.0 % |
 | type/boolean | 112 | 0 | 0 | 0 | 100.0 % |
+| misc/bug | 86 | 0 | 0 | 0 | 100.0 % |
 | misc/built-in-templates | 4 | 0 | 0 | 2 | 100.0 % |
 | insn/call-template | 35 | 0 | 0 | 7 | 100.0 % |
 | expr/castable | 4 | 0 | 0 | 5 | 100.0 % |
@@ -216,6 +200,7 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | misc/initial-mode | 4 | 0 | 0 | 1 | 100.0 % |
 | fn/key | 89 | 0 | 0 | 10 | 100.0 % |
 | insn/lre | 26 | 0 | 0 | 9 | 100.0 % |
+| insn/message | 26 | 0 | 0 | 19 | 100.0 % |
 | attr/mode | 33 | 0 | 0 | 136 | 100.0 % |
 | decl/namespace-alias | 26 | 0 | 0 | 0 | 100.0 % |
 | insn/next-match | 28 | 0 | 0 | 12 | 100.0 % |
@@ -228,6 +213,7 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | fn/position | 209 | 0 | 0 | 2 | 100.0 % |
 | expr/predicate | 55 | 0 | 0 | 2 | 100.0 % |
 | misc/regex | 49 | 0 | 0 | 16 | 100.0 % |
+| insn/result-document | 80 | 0 | 0 | 74 | 100.0 % |
 | fn/root | 10 | 0 | 0 | 0 | 100.0 % |
 | attr/select | 153 | 0 | 0 | 5 | 100.0 % |
 | insn/sort | 74 | 0 | 0 | 6 | 100.0 % |
@@ -236,8 +222,10 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | decl/template | 6 | 0 | 0 | 0 | 100.0 % |
 | insn/try | 5 | 0 | 0 | 37 | 100.0 % |
 | attr/tunnel | 54 | 0 | 0 | 4 | 100.0 % |
+| type/type | 59 | 0 | 0 | 20 | 100.0 % |
 | fn/type-available | 2 | 0 | 0 | 5 | 100.0 % |
 | fn/unparsed-entity-uri | 6 | 0 | 0 | 6 | 100.0 % |
+| attr/use-when | 80 | 0 | 0 | 22 | 100.0 % |
 | attr/validation | 6 | 0 | 0 | 61 | 100.0 % |
 | misc/whitespace | 28 | 0 | 0 | 0 | 100.0 % |
 | expr/xpath-compat | 18 | 0 | 0 | 0 | 100.0 % |
