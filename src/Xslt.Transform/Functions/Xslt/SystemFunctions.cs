@@ -89,7 +89,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "element-available") ?? throw TypeError("element-available", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1440", $"element-available: '{lexical}' is not a valid QName with a declared prefix");
-        return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.HasInstruction(name.Local));
+        return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.HasInstruction(name.Local, Holder(c).Run.Model.ProcessorVersion));
     }
 
     private static ISequence FunctionAvailable(DynamicContext c, ISequence[] a)

@@ -81,7 +81,7 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "element-available"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1440", defaultNamespaceApplies: true);
-            return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.IsInstructionAvailable(name.Local));
+            return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.HasInstruction(name.Local, cc.Options.ProcessorVersion));
         });
         // Resources cannot be accessed while the stylesheet is being compiled (XSLT 2.0 section 3.12): the availability functions say no.
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "doc-available"), 1, 1, static (_, _) => XsBoolean.False);

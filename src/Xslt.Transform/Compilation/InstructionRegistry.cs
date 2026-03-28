@@ -17,9 +17,11 @@ internal delegate void DeclarationHandler(CompileContext cc, Declaration declara
 
 /// <summary>
 /// The one place where XSLT elements are mapped to their compilers. Work packages register their instructions and declarations
-/// by appending lines to the two static constructors' blocks below; nothing else in the compiler needs to change.
+/// by adding lines to the Register method of their own partial file (InstructionRegistry.S1.cs ... S7.cs), so that no two packages edit
+/// the same lines; nothing else in the compiler needs to change. Instructions and declarations that exist only in XSLT 3.0 are
+/// declared in the version-tagged <see cref="Static.XsltSchema"/>; in XSLT 2.0 mode the registry treats them as unknown.
 /// </summary>
-internal static class InstructionRegistry
+internal static partial class InstructionRegistry
 {
     private static readonly Dictionary<string, InstructionFactory> Instructions = [];
     private static readonly Dictionary<string, DeclarationHandler> Declarations = [];
@@ -67,6 +69,9 @@ internal static class InstructionRegistry
         Declaration("template", TemplateDeclaration.Compile);
         Declaration("variable", GlobalVariable.CompileDeclaration);
         Declaration("key", KeyDefinition.Compile);                        // WP-B3
+
+        // ---- XSLT 3.0 packages: one call per package, each in its own partial file ----
+        RegisterS1(); RegisterS2(); RegisterS3(); RegisterS4(); RegisterS5a(); RegisterS5b(); RegisterS6(); RegisterS7();
     }
 
     // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.
@@ -75,7 +80,10 @@ internal static class InstructionRegistry
     private static void Declaration(string name, DeclarationHandler handler) => Declarations[name] = handler;
 
     /// <summary>True if an XSLT instruction with this local name is implemented (what <c>element-available()</c> reports).</summary>
-    public static bool HasInstruction(string local) => Instructions.ContainsKey(local);
+    public static bool HasInstruction(string local, XsltProcessorVersion mode) => Instructions.ContainsKey(local) && Exists(local, mode);
+
+    /// <summary>False if the schema says the element is newer than the processor mode (an XSLT 3.0 element in XSLT 2.0 mode is unknown).</summary>
+    private static bool Exists(string local, XsltProcessorVersion mode) => !Static.XsltSchema.TryGet(local, out var spec) || Static.XsltSchema.Known(spec.Since, mode);
 
     // XSLT 2.0 elements that exist but are not implemented yet: reported as such instead of as unknown elements.
     private static readonly HashSet<string> KnownInstructions =
@@ -89,13 +97,10 @@ internal static class InstructionRegistry
         "decimal-format", "function", "import-schema", "key", "namespace-alias",
     ];
 
-    /// <summary>True if the XSLT instruction <c>xsl:<paramref name="local"/></c> is implemented (what <c>element-available</c> reports).</summary>
-    public static bool IsInstructionAvailable(string local) => Instructions.ContainsKey(local);
-
     public static Instruction CompileInstruction(CompileContext cc, XElement element, Scope scope)
     {
         string local = element.Name.LocalName;
-        if (Instructions.TryGetValue(local, out var factory)) return factory(cc, element, scope);
+        if (Instructions.TryGetValue(local, out var factory) && Exists(local, cc.Options.ProcessorVersion)) return factory(cc, element, scope);
         if (KnownInstructions.Contains(local))
             throw new XsltStaticException("XTSE0010", $"xsl:{local} is not implemented yet");
         throw new XsltStaticException("XTSE0010", $"Unknown XSLT element xsl:{local}");
@@ -107,7 +112,7 @@ internal static class InstructionRegistry
         if (el.Name.Namespace == XsltNs.Xsl)
         {
             string local = el.Name.LocalName;
-            if (Declarations.TryGetValue(local, out var handler)) { handler(cc, declaration, scope); return; }
+            if (Declarations.TryGetValue(local, out var handler) && Exists(local, cc.Options.ProcessorVersion)) { handler(cc, declaration, scope); return; }
             if (KnownDeclarations.Contains(local))
                 throw new XsltStaticException("XTSE0010", $"xsl:{local} is not implemented yet");
             throw new XsltStaticException("XTSE0010", $"xsl:{local} is not allowed as a top-level element");
