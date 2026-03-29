@@ -1,9 +1,53 @@
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+
 namespace Xslt.XPath.Functions.Misc31;
 
-/// <summary>Work package X5 (3.0/3.1 additions to existing functions and the small new ones). Empty stub created by X0; the package fills in <see cref="Register"/> and adds its files in this directory only.</summary>
+/// <summary>
+/// Work package X5: 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
+/// XPath 2.0 mode never sees them. Not here (they need function items, maps or arrays): fn:random-number-generator (map result)
+/// and the 3.1 map/array-aware changes to existing functions.
+/// </summary>
 public sealed class Misc31FunctionsModule : IFunctionModule
 {
-    public void Register(FunctionRegistry registry)
+    public void Register(FunctionRegistry r)
     {
+        const XPathLanguageVersion V30 = XPathLanguageVersion.XPath30;
+        const XPathLanguageVersion V31 = XPathLanguageVersion.XPath31;
+
+        // ---- numeric
+        r.RegisterFn("round", 2, 2, static (_, a) => RoundFunction.Round(a), V30);
+
+        // ---- strings
+        r.RegisterFn("contains-token", 2, 3, static (c, a) => StringFunctions31.ContainsToken(c, a), V31);
+        r.RegisterFn("collation-key", 1, 2, static (c, a) => StringFunctions31.CollationKey(c, a), V31);
+        r.RegisterFn("tokenize", 1, 1, static (_, a) => StringFunctions31.Tokenize1(a), V30);
+        r.RegisterFn("string-join", 1, 2, static (c, a) => StringFunctions31.StringJoin(c, a), V30);
+        r.RegisterFn("default-language", 0, 0, static (_, _) => StringFunctions31.DefaultLanguage(), V30);
+        r.RegisterFn("generate-id", 0, 1, static (c, a) => StringFunctions31.GenerateId(c, a), V30);
+        r.RegisterFn("analyze-string", 2, 3, static (_, a) => AnalyzeString.Run(a), V30);
+
+        // ---- zero-argument forms (context item)
+        r.RegisterFn("data", 0, 0, static (c, _) => Atomics.AtomizeItem(Conv.ContextItem(c)), V30);
+        r.RegisterFn("nilled", 0, 0, static (c, _) =>
+            Conv.ContextItem(c) is INode { Kind: NodeKind.Element } ? XsBoolean.False : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:nilled", "the context item is not a node"), V30);
+        r.RegisterFn("document-uri", 0, 0, static (c, _) =>
+            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u ? XsAnyUri.Of(u)
+            : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:document-uri", "the context item is not a node"), V30);
+        r.RegisterFn("trace", 1, 1, static (c, a) =>
+        {
+            c.TraceHandler?.Invoke("", a[0]);
+            return a[0];
+        }, V30);
+
+        // ---- resources (through the hooks of DynamicContext)
+        r.RegisterFn("parse-xml", 1, 1, static (c, a) => ResourceFunctions.ParseXml(c, a, fragment: false), V30);
+        r.RegisterFn("parse-xml-fragment", 1, 1, static (c, a) => ResourceFunctions.ParseXml(c, a, fragment: true), V30);
+        r.RegisterFn("unparsed-text", 1, 2, static (c, a) => ResourceFunctions.UnparsedText(c, a), V30);
+        r.RegisterFn("unparsed-text-lines", 1, 2, static (c, a) => ResourceFunctions.UnparsedTextLines(c, a), V30);
+        r.RegisterFn("unparsed-text-available", 1, 2, static (c, a) => ResourceFunctions.UnparsedTextAvailable(c, a), V30);
+        r.RegisterFn("environment-variable", 1, 1, static (c, a) => ResourceFunctions.EnvironmentVariable(c, a), V30);
+        r.RegisterFn("available-environment-variables", 0, 0, static (c, _) => ResourceFunctions.AvailableEnvironmentVariables(c), V30);
+        r.RegisterFn("uri-collection", 0, 1, static (c, a) => ResourceFunctions.UriCollection(c, a), V30);
     }
 }

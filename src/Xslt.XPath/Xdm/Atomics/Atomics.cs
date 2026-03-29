@@ -599,11 +599,11 @@ public static partial class Atomics
     /// Value comparison (<c>eq ne lt le gt ge</c>). Strings (and anyURI/untypedAtomic compared as strings) are compared with
     /// <paramref name="collation"/>, the codepoint collation when null.
     /// </summary>
-    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null)
+    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null, bool binaryOrdering = false)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
-        if (a is XsBinary || b is XsBinary) return BinaryCompare(op, a, b);
+        if (a is XsBinary || b is XsBinary) return BinaryCompare(op, a, b, binaryOrdering);
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other)
