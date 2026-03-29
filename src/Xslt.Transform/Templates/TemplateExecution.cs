@@ -80,7 +80,7 @@ internal static class TemplateExecution
             {
                 if (e.Precedence != best.Precedence || e.Priority != best.Priority) break;
                 if (!ReferenceEquals(e.Rule, best.Rule) && e.Pattern.Matches(node, gc))
-                    throw new XsltDynamicException("XTRE0540", "Ambiguous rule match: two template rules of equal import precedence and priority match the same node");
+                    throw new XsltDynamicException(run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE0540" : "XTRE0540", "Ambiguous rule match: two template rules of equal import precedence and priority match the same node");
                 continue;
             }
             if (e.Precedence < minPrecedence || e.Precedence >= maxPrecedence) continue;

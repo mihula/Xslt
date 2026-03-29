@@ -87,7 +87,7 @@ internal static class ModeDeclarations
                 WarnOnMultipleMatch = (bool?)Effective("warning-on-multiple-match") ?? true,
                 TypedStrict = (bool?)Effective("typed") ?? false,
                 Streamable = (bool?)Effective("streamable") ?? false,
-                Visibility = (string?)Effective("visibility") ?? "private",
+                Visibility = (string?)Effective("visibility"),
                 UseAllAccumulators = accumulators == "#all",
                 UseAccumulators = accumulators is "" or "#all" ? [] : accumulators.Split(' ').Select(ParseExpanded).ToList(),
             };

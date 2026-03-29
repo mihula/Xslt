@@ -26,6 +26,7 @@ internal sealed partial class Pattern
     /// <summary>True when only the item itself (not an ancestor) can be in the result: <c>.</c> and <c>.[predicate]</c> patterns.</summary>
     private bool _selfOnly;
 
+
     private static Pattern[] Compile30(CompileContext cc, string text, Scope scope, XElement el)
     {
         XPathExpression expr;
@@ -34,10 +35,10 @@ internal sealed partial class Pattern
         {
             throw new XsltStaticException("XTSE0340", $"'{text.Trim()}' is not a valid pattern: {e.Message}");
         }
+        if (!IsPattern30(expr.Ast, top: !IsParenthesized(text))) throw Invalid(text.Trim(), "this expression is not a pattern");
+        // A union (also a parenthesized one) is one rule per alternative, each with its own default priority.
         var alternatives = new List<Expr>();
-        // A parenthesized union is one pattern with the priority of a general pattern, not several rules.
-        if (IsParenthesized(text)) alternatives.Add(expr.Ast);
-        else FlattenUnion(expr.Ast, alternatives);
+        FlattenUnion(expr.Ast, alternatives);
         var result = new Pattern[alternatives.Count];
         for (int i = 0; i < result.Length; i++) result[i] = FromAst30(alternatives[i], expr.StaticContext, text.Trim());
         return result;
@@ -49,7 +50,7 @@ internal sealed partial class Pattern
         else into.Add(e);
     }
 
-    /// <summary>True when the whole text is one parenthesized expression, as in <c>( a | b )</c>.</summary>
+    /// <summary>True when the whole text is one parenthesized expression, as in <c>( a | b )</c> or <c>(.[. gt 1])</c>.</summary>
     private static bool IsParenthesized(string text)
     {
         string t = text.Trim();
@@ -62,54 +63,94 @@ internal sealed partial class Pattern
             if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
             if (c is '\'' or '"') quote = c;
             else if (c == '(' && !(i + 1 < t.Length && t[i + 1] == ':')) depth++;
-            else if (c == ')')
-            {
-                depth--;
-                if (depth == 0 && i < t.Length - 1) return false;
-            }
+            else if (c == ')' && --depth == 0 && i < t.Length - 1) return false;
         }
         return depth == 0;
     }
 
     private static Pattern FromAst30(Expr ast, StaticContext sc, string text)
     {
-        if (!IsPattern30(ast)) throw Invalid(text, "this expression is not a pattern");
         try { return FromAst(ast, sc, text); }
         catch (XsltStaticException e) when (e.ErrorCode == "XTSE0340") { /* a 3.0-only pattern shape: matched by its definition */ }
         bool selfOnly = ast is ContextItem or Filter { Primary: ContextItem };
-        return new Pattern([], PatternHead.None, null, false, sc, 0.5, ast) { _selfOnly = selfOnly };
+        // Default priority (section 6.5): a predicate pattern .[P] is 1, the pattern . alone is -0.5 like node(), the others are 0.5.
+        double priority = ast is ContextItem ? -0.5 : selfOnly ? 1 : 0.5;
+        return new Pattern([], PatternHead.None, null, false, sc, priority, selfOnly ? ast : ChildOrTop(ast)) { _selfOnly = selfOnly };
     }
 
     private static readonly HashSet<string> PatternFunctions = ["id", "element-with-id", "doc", "key", "root"];
 
-    private static bool IsPatternFunction(FunctionCall f) => IsFn(f.Name) && PatternFunctions.Contains(f.Name.Local);
+    /// <summary>A call of id, element-with-id, doc, key or root whose arguments are literals or variable references (root also takes <c>.</c>).</summary>
+    private static bool IsPatternFunction(FunctionCall f) =>
+        IsFn(f.Name) && PatternFunctions.Contains(f.Name.Local) && f.Args.All(a => a is Literal or VarRef || (f.Name.Local == "root" && a is ContextItem));
 
-    /// <summary>The grammar of XSLT 3.0 patterns (section 5.5.1), a little more liberal where an expression has no other meaning.</summary>
-    private static bool IsPattern30(Expr e) => e switch
+    /// <summary>
+    /// The grammar of XSLT 3.0 patterns (section 5.5.1). A predicate pattern (<c>.</c> or <c>.[...]</c>) stands alone: it is neither an operand of
+    /// <c>|</c>, <c>intersect</c> or <c>except</c> nor parenthesized (<paramref name="top"/> is false inside those).
+    /// </summary>
+    private static bool IsPattern30(Expr e, bool top = true) => e switch
     {
-        Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } b => IsPattern30(b.Left) && IsPattern30(b.Right),
+        Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } b => IsPattern30(b.Left, false) && IsPattern30(b.Right, false),
         Path p => (p.Start == null || IsPatternRoot(p.Start)) && p.Steps.All(IsPatternStep),
-        Filter f => (f.Primary is ContextItem || IsPatternRoot(f.Primary)),
-        ContextItem or VarRef => true,
+        Filter f => (top && f.Primary is ContextItem) || IsPatternRoot(f.Primary),
+        ContextItem => top,
+        VarRef => true,
         FunctionCall f => IsPatternFunction(f),
-        Sequence { Items.Length: 1 } s => IsPattern30(s.Items[0]),
+        Sequence { Items.Length: 1 } s => IsPattern30(s.Items[0], top),
         _ => false,
     };
 
+    /// <summary>What may start a path or carry predicates: a variable, a pattern function call or a parenthesized pattern.</summary>
     private static bool IsPatternRoot(Expr e) => e switch
     {
         VarRef => true,
         FunctionCall f => IsPatternFunction(f),
         Filter f => IsPatternRoot(f.Primary),
-        Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } => IsPattern30(e),
         Sequence { Items.Length: 1 } s => IsPatternRoot(s.Items[0]),
-        _ => false,
+        _ => IsPattern30(e, false),
     };
 
-    private static bool IsPatternStep(PathStep s)
+    /// <summary>An axis step (child, attribute, descendant, self, namespace) or a parenthesized pattern, as in <c>x/(a|b)</c>; a function call or variable cannot follow a <c>/</c>.</summary>
+    private static bool IsPatternStep(PathStep s) =>
+        s.AxisStep is { } a
+            ? a.Axis is Axis.Child or Axis.Attribute or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self or Axis.Namespace
+            : s.Expression is Binary or Sequence or Path or Filter && IsPattern30(s.Expression, false);
+
+    private const string FnNs = "http://www.w3.org/2005/xpath-functions";
+
+    private static Path RelativeStep(Step step) => new(null, false, [new PathStep(step, null)]);
+
+    /// <summary>
+    /// A leading <c>child::T</c> step of a relative pattern is the "child-or-top" axis of the specification: the children of the context node, and the context
+    /// node itself when it is the parentless root of a tree that is not a document (so <c>x/a</c> matches an <c>a</c> in a tree whose root is an <c>x</c>).
+    /// The step becomes <c>(child::T | self::T[not(parent::node())][not(self::document-node())])</c> with its predicates applied to the union.
+    /// </summary>
+    private static Expr ChildOrTop(Expr e)
     {
-        if (s.AxisStep is not { } a) return s.Expression != null && IsPatternRoot(s.Expression);
-        return a.Axis is Axis.Child or Axis.Attribute or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self or Axis.Namespace;
+        switch (e)
+        {
+            case Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } b:
+                return b with { Left = ChildOrTop(b.Left), Right = ChildOrTop(b.Right) };
+            case Sequence { Items.Length: 1 } sq:
+                return ChildOrTop(sq.Items[0]);
+            case Filter f:
+                return f with { Primary = ChildOrTop(f.Primary) };
+            case Path { Start: null, Rooted: false, Steps.Length: > 0 } p:
+                var steps = (PathStep[])p.Steps.Clone();
+                if (steps[0].AxisStep is { Axis: Axis.Child } first)
+                {
+                    var parentless = new FunctionCall(new QName(FnNs, "not"), [RelativeStep(new Step(Axis.Parent, new NodeTest(NodeTestKind.AnyNode), []))]);
+                    var notDocument = new FunctionCall(new QName(FnNs, "not"), [RelativeStep(new Step(Axis.Self, new NodeTest(NodeTestKind.Document), []))]);
+                    var top = RelativeStep(new Step(Axis.Self, first.Test, [parentless, notDocument]));
+                    var children = RelativeStep(new Step(Axis.Child, first.Test, []));
+                    Expr union = new Binary(BinaryOp.Union, children, top);
+                    steps[0] = new PathStep(null, first.Predicates.Length == 0 ? union : new Filter(union, first.Predicates));
+                }
+                else if (steps[0].Expression is { } lead) steps[0] = new PathStep(null, ChildOrTop(lead));
+                return p with { Steps = steps };
+            default:
+                return e;
+        }
     }
 
     private bool MatchesGeneral(IItem item, DynamicContext context)
@@ -121,8 +162,9 @@ internal sealed partial class Pattern
         {
             var d = context.WithFocus(item, 1, 1);
             d.Static = _static;
-            if (_selfOnly || item is not INode node)
-                return ContainsItem(XPathEvaluator.Evaluate(_general!, d), item);
+            if (item is not INode node)
+                return _selfOnly && ContainsItem(XPathEvaluator.Evaluate(_general!, d), item);   // only a predicate pattern can match a non-node
+            if (_selfOnly) return ContainsItem(XPathEvaluator.Evaluate(_general!, d), item);
             for (INode? a = node; a != null; a = a.Parent)
             {
                 d.ContextItem = a; d.Position = 1; d.Size = 1;

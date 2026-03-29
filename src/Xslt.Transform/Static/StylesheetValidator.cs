@@ -606,7 +606,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 throw Err("XTSE0550", $"Invalid mode list '{mode.Value}'");
             foreach (var t in tokens)
             {
-                if (t is "#all" or "#default") continue;
+                if (t is "#all" or "#default" or "#unnamed" || t.StartsWith("Q{", StringComparison.Ordinal)) continue; // 3.0 spellings: refused later in 2.0 mode
                 int colon = t.IndexOf(':');
                 string local = colon < 0 ? t : t[(colon + 1)..];
                 if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(t[..colon])))

@@ -10,6 +10,7 @@ public class TemplateRuleTests
     private static string Run(string declarations, string xml = Doc, Dictionary<string, string>? files = null, MultipleMatchPolicy policy = MultipleMatchPolicy.UseLast)
     {
         var options = files == null ? new XsltCompilerOptions() : T.Resolver(files);
+        options.ProcessorVersion = XsltProcessorVersion.Xslt20;   // XTRE0540 is the XSLT 2.0 code; 3.0 raises XTDE0540
         options.OnMultipleMatch = policy;
         return T.Out(T.Sheet(declarations), xml, options: options);
     }
@@ -17,6 +18,7 @@ public class TemplateRuleTests
     private static string? Err(string declarations, string xml = Doc, Dictionary<string, string>? files = null, MultipleMatchPolicy policy = MultipleMatchPolicy.UseLast)
     {
         var options = files == null ? new XsltCompilerOptions() : T.Resolver(files);
+        options.ProcessorVersion = XsltProcessorVersion.Xslt20;
         options.OnMultipleMatch = policy;
         return T.Code(T.Sheet(declarations), xml, options: options);
     }

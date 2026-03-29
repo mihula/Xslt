@@ -17,7 +17,8 @@ internal sealed class ModeInfo
     public bool WarnOnMultipleMatch { get; init; } = true;
     /// <summary><c>typed="yes"</c> or <c>"strict"</c>: every node must be typed, which no node of this processor is (XTTE3100).</summary>
     public bool TypedStrict { get; init; }
-    public string Visibility { get; init; } = "private";
+    /// <summary>The declared visibility, or null when none was declared (a mode that was declared <c>private</c> cannot be the initial mode).</summary>
+    public string? Visibility { get; init; }
     public bool Streamable { get; init; }
     /// <summary>The accumulators the mode applies to its nodes (registration only until work package S5a); <c>#all</c> is <see cref="UseAllAccumulators"/>.</summary>
     public IReadOnlyList<QName> UseAccumulators { get; init; } = [];

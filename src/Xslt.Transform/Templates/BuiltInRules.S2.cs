@@ -22,8 +22,7 @@ internal static class BuiltInRules
             switch (info.OnNoMatch)
             {
                 case OnNoMatch.ShallowCopy or OnNoMatch.DeepCopy: output.Item(item); break;
-                case OnNoMatch.TextOnlyCopy:
-                    throw new XsltDynamicException("XTTE0520", "xsl:apply-templates selected an item that is not a node and no template rule matches it");
+                case OnNoMatch.TextOnlyCopy: output.Text(item.StringValue); break;   // like a text node: the value as text, adjacent values are not separated
             }
             return;
         }

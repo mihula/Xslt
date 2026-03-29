@@ -38,7 +38,7 @@ internal sealed class StylesheetModel
     }
 
     /// <summary>True when at least one template names <paramref name="mode"/> explicitly (or it is the default mode); rules for <c>#all</c> alone do not declare a mode.</summary>
-    public bool HasMode(QName mode) => _modes.ContainsKey(mode) || ModeTable.Declares(mode);
+    public bool HasMode(QName mode) => (_modes.ContainsKey(mode) || ModeTable.Declares(mode)) && !(mode != Templates.ModeNames.Default && ModeTable.Get(mode).Visibility == "private");
 
     /// <summary>The template rules of a mode, best match first. A mode without declared rules only has the rules declared for #all.</summary>
     public RuleSet RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;
