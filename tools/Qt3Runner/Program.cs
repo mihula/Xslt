@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
 
 namespace Qt3Runner;
 
@@ -18,6 +19,9 @@ public sealed class CliOptions
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
     public Xp10Mode Xp10 { get; set; }
+    /// <summary>XPath level to run (20, 30 or 31). 20 reproduces the frozen XPath 2.0 gate.</summary>
+    public XPathLanguageVersion LanguageVersion { get; set; } = XPathLanguageVersion.XPath20;
+    private bool _outGiven;
 
     public static CliOptions Parse(string[] args)
     {
@@ -30,7 +34,7 @@ public sealed class CliOptions
                 case "--suite": o.Suite = Next(); break;
                 case "--set": o.Set = Next(); break;
                 case "--test": o.Test = Next(); break;
-                case "--out": o.Out = Next(); break;
+                case "--out": o.Out = Next(); o._outGiven = true; break;
                 case "--timeout-ms": o.TimeoutMs = int.Parse(Next()); break;
                 case "--verbose": o.Verbose = true; break;
                 case "--update-baseline": o.UpdateBaseline = true; break;
@@ -38,11 +42,22 @@ public sealed class CliOptions
                 case "--baseline": o.Baseline = Next(); break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
+                case "--xpath":
+                    o.LanguageVersion = Next() switch
+                    {
+                        "20" => XPathLanguageVersion.XPath20,
+                        "30" => XPathLanguageVersion.XPath30,
+                        "31" => XPathLanguageVersion.XPath31,
+                        var bad => throw new ArgumentException($"--xpath expects 20, 30 or 31, not {bad}"),
+                    };
+                    break;
                 case "--xp10-compat": o.Xp10 = Xp10Mode.Tagged; break;
                 case "--xp10-compat-all": o.Xp10 = Xp10Mode.All; break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
             }
         }
+        // one results directory per level: qt3-results (2.0), qt3-results-30, qt3-results-31
+        if (!o._outGiven && o.LanguageVersion != XPathLanguageVersion.XPath20) o.Out = "qt3-results-" + (int)o.LanguageVersion;
         return o;
     }
 }
@@ -50,20 +65,22 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all]";
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31]";
 
     public static Regex Glob(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
 
-    private static string DefaultBaselinePath()
+    /// <summary>baseline.json for the 2.0 gate, baseline-30.json / baseline-31.json for the other levels (a 3.x run never touches the 2.0 gate file).</summary>
+    private static string DefaultBaselinePath(XPathLanguageVersion level = XPathLanguageVersion.XPath20)
     {
+        var file = level == XPathLanguageVersion.XPath20 ? "baseline.json" : $"baseline-{(int)level}.json";
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
             {
-                var p = Path.Combine(d.FullName, "tools", "Qt3Runner", "baseline.json");
+                var p = Path.Combine(d.FullName, "tools", "Qt3Runner", file);
                 if (Directory.Exists(Path.GetDirectoryName(p))) return p;
             }
-        return Path.GetFullPath("baseline.json");
+        return Path.GetFullPath(file);
     }
 
     public static int Main(string[] args)
@@ -75,7 +92,7 @@ public static class Program
         if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
         var sw = Stopwatch.StartNew();
         var catalog = Catalog.Load(o.Suite);
-        var support = new SupportTable { Xp10 = o.Xp10 };
+        var support = new SupportTable { Xp10 = o.Xp10, LanguageVersion = o.LanguageVersion };
 
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
@@ -116,7 +133,7 @@ public static class Program
         Reporting.WriteOutputs(o.Out, all);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
-        var baselinePath = o.Baseline ?? DefaultBaselinePath();
+        var baselinePath = o.Baseline ?? DefaultBaselinePath(o.LanguageVersion);
         int exit = 0;
         if (o.UpdateBaseline)
         {

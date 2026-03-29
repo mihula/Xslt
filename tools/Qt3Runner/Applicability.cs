@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
 
 namespace Qt3Runner;
 
@@ -10,6 +11,20 @@ public sealed class SupportTable
 {
     /// <summary>Spec families and the (single) version we implement: "XP" -> 20 means XPath 2.0. Token "XP20" = exactly 2.0, "XP20+" = 2.0 or later, "XP10+" matches too.</summary>
     public Dictionary<string, int> SpecVersions { get; } = new() { ["XP"] = 20 };
+
+    private XPathLanguageVersion _languageVersion = XPathLanguageVersion.XPath20;
+
+    /// <summary>
+    /// The XPath level the run targets (<c>--xpath 20|30|31</c>, default 20). It sets the "XP" spec level, so a test is applicable at level L
+    /// when one of its XP alternatives is satisfied by L ("XP20+" at 20, 30 and 31; "XP30+" at 30 and 31; "XP31" only at 31; "XP20" only at 20);
+    /// alternatives for the other families (XQ, XT) are ignored, so a test with XQ dependencies only stays out. The engine binding compiles every
+    /// expression with <c>StaticContext.LanguageVersion</c> set to this level. Level 20 is the frozen 2.0 gate.
+    /// </summary>
+    public XPathLanguageVersion LanguageVersion
+    {
+        get => _languageVersion;
+        set { _languageVersion = value; SpecVersions["XP"] = (int)value; }
+    }
 
     /// <summary>type -> supported values. Types not listed here are unsupported. An empty set means "nothing of that type is supported".</summary>
     public Dictionary<string, HashSet<string>> Supported { get; } = new(StringComparer.Ordinal)

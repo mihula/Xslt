@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Qt3Runner;
+using Xslt.XPath.Evaluation;
 
 namespace Xslt.XPath.Tests.Qt3;
 
@@ -33,6 +34,69 @@ public class Qt3RunnerTests
     [InlineData("XP31", false)]
     public void SpecDependency(string value, bool expected) =>
         Assert.Equal(expected, new SupportTable().IsSupported(new Dependency("spec", value)));
+
+    [Theory]
+    // value, supported at 20, at 30, at 31
+    [InlineData("XP20", true, false, false)]
+    [InlineData("XP20+", true, true, true)]
+    [InlineData("XP20+ XQ10+", true, true, true)]
+    [InlineData("XP30", false, true, false)]
+    [InlineData("XP30+", false, true, true)]
+    [InlineData("XP30+ XQ30+", false, true, true)]
+    [InlineData("XP31", false, false, true)]
+    [InlineData("XP31+ XQ31+ XT30+", false, false, true)]
+    [InlineData("XQ31+ XP31+", false, false, true)]
+    [InlineData("XQ10+", false, false, false)]
+    [InlineData("XQ30+ XT30+", false, false, false)]
+    public void SpecDependencyPerXPathLevel(string value, bool at20, bool at30, bool at31)
+    {
+        var d = new Dependency("spec", value);
+        Assert.Equal(at20, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath20 }.IsSupported(d));
+        Assert.Equal(at30, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath30 }.IsSupported(d));
+        Assert.Equal(at31, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 }.IsSupported(d));
+    }
+
+    [Fact]
+    public void LanguageVersionDefaultsToTheFrozen20Gate() =>
+        Assert.Equal(XPathLanguageVersion.XPath20, new SupportTable().LanguageVersion);
+
+    [Theory]
+    [InlineData("20", XPathLanguageVersion.XPath20, "qt3-results")]
+    [InlineData("30", XPathLanguageVersion.XPath30, "qt3-results-30")]
+    [InlineData("31", XPathLanguageVersion.XPath31, "qt3-results-31")]
+    public void XpathOptionSelectsTheLevelAndItsResultsDirectory(string arg, XPathLanguageVersion expected, string outDir)
+    {
+        var o = CliOptions.Parse(["--xpath", arg]);
+        Assert.Equal(expected, o.LanguageVersion);
+        Assert.Equal(outDir, o.Out);
+        Assert.Equal("custom", CliOptions.Parse(["--xpath", arg, "--out", "custom"]).Out);
+        Assert.Equal("custom", CliOptions.Parse(["--out", "custom", "--xpath", arg]).Out);
+    }
+
+    [Fact]
+    public void XpathOptionRejectsOtherLevels()
+    {
+        Assert.Throws<ArgumentException>(() => CliOptions.Parse(["--xpath", "10"]));
+        Assert.Equal(XPathLanguageVersion.XPath20, CliOptions.Parse([]).LanguageVersion);
+    }
+
+    [Fact]
+    public void ExecutorCompilesUnderTheRunLevel()
+    {
+        const string xml = """
+            <test-set xmlns="http://www.w3.org/2010/09/qt-fots-catalog" name="lv">
+              <test-case name="concat"><dependency type="spec" value="XP30+"/><test>'a' || 'b'</test><result><assert-eq>"ab"</assert-eq></result></test-case>
+              <test-case name="legacy"><test>1 + 1</test><result><assert-eq>2</assert-eq></result></test-case>
+            </test-set>
+            """;
+        var set = Catalog.ParseSet(XDocument.Parse(xml), Path.Combine(Path.GetTempPath(), "lv.xml"));
+        Status Run(XPathLanguageVersion v, string n) =>
+            new TestExecutor(new Catalog(), new SupportTable { LanguageVersion = v }, 5000).Run(set, set.Cases.Single(c => c.Name == n)).Status;
+        Assert.Equal(Status.Skip, Run(XPathLanguageVersion.XPath20, "concat"));
+        Assert.Equal(Status.Pass, Run(XPathLanguageVersion.XPath30, "concat"));
+        Assert.Equal(Status.Pass, Run(XPathLanguageVersion.XPath31, "concat"));
+        Assert.Equal(Status.Pass, Run(XPathLanguageVersion.XPath31, "legacy"));
+    }
 
     [Fact]
     public void SatisfiedFalseInvertsSemantics()
