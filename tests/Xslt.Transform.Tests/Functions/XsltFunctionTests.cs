@@ -9,7 +9,7 @@ public class XsltFunctionTests
     private const string XsAttrs = "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" exclude-result-prefixes=\"xs\"";
 
     private static string Value(string select, string xml = "<doc/>", string attrs = "", Action<XsltTransformation>? setup = null) =>
-        T.Out(T.Body($"<xsl:value-of select=\"{select}\"/>", attrs), xml, setup);
+        T.Out(T.Body($"<xsl:value-of select=\"{select}\"/>", attrs), xml, setup, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 });
 
     // ---------------------------------------------------------------- base-uri / static-base-uri / document-uri
 

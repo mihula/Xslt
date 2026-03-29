@@ -11,10 +11,11 @@ namespace Xslt.Transform.Functions;
 /// </summary>
 internal static class XsltFunctions
 {
-    public static FunctionLibrary CreateLibrary()
+    public static FunctionLibrary CreateLibrary(XsltProcessorVersion version = XsltProcessorVersion.Xslt20)
     {
         var library = FunctionLibrary.Default.Clone();
         Register(library);
+        if (version == XsltProcessorVersion.Xslt30) Register30(library);
         return library;
     }
 
@@ -28,6 +29,12 @@ internal static class XsltFunctions
         var library = FunctionLibrary.Default.Clone();
         if (version == XsltProcessorVersion.Xslt30) Defined.XsltFunctionSet.RegisterGenerateId(library);
         return library;
+    }
+
+    /// <summary>The functions that exist only in an XSLT 3.0 processor; one line per work package.</summary>
+    private static void Register30(FunctionLibrary l)
+    {
+        Defined.XsltFunctionSet.RegisterS1(l);
     }
 
     private static void Register(FunctionLibrary l)

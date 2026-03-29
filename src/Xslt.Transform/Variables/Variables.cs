@@ -217,8 +217,11 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
     public SeqType? Type { get; } = def.Type;
     public int Precedence { get; } = precedence;
 
+    /// <summary>The value of a static variable or parameter (XSLT 3.0), computed when the stylesheet was loaded; null for an ordinary global.</summary>
+    public ISequence? StaticValue { get; init; }
+
     /// <summary>The value of the variable (or of a parameter without a supplied value).</summary>
-    public ISequence Evaluate(ExecContext ctx) => IsParam ? def.EvaluateParamDefault(ctx) : def.Evaluate(ctx, VariableValue.VariableTypeError);
+    public ISequence Evaluate(ExecContext ctx) => StaticValue ?? (IsParam ? def.EvaluateParamDefault(ctx) : def.Evaluate(ctx, VariableValue.VariableTypeError));
 
     /// <summary>A value supplied by the host for a global parameter, converted to the declared type.</summary>
     public ISequence Supplied(ISequence value) =>
@@ -229,6 +232,12 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
     {
         var el = d.Element;
         bool isParam = el.Name.LocalName == "param";
+        if (cc.StaticDecls.ByElement.TryGetValue(el, out var staticValue))
+        {
+            // XSLT 3.0 static declaration: its value was computed while the module loaded; it is an ordinary (constant) global at run time.
+            cc.Globals.Add(new GlobalVariable(new VarDef(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el), null, null, null), false, false, d.Precedence) { StaticValue = staticValue });
+            return;
+        }
         var def = VariableValue.Compile(cc, el, scope);
         if (isParam && CompileContext.YesNo(el, "tunnel", false))
             throw new XsltStaticException("XTSE0020", "Tunnel parameters are not allowed on global parameters");

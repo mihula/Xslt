@@ -10,5 +10,8 @@ internal static partial class XsltSchema
 
     private static void RegisterS1(Builder b)
     {
+        // static="yes": XSLT 3.0 static parameters and variables (the value is checked by StaticDeclarations, it also takes true/false/1/0).
+        b.E("variable", "name!:qname select as ^static", ContentModel.SequenceConstructor, instruction: true, declaration: true);
+        b.E("param", "name!:qname select as required:yn tunnel:yn ^static", ContentModel.SequenceConstructor, declaration: true);
     }
 }

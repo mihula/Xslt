@@ -78,6 +78,9 @@ internal sealed class Scope
     public static XName StdAttr(XElement el, string local) =>
         el.Name.Namespace == XsltNs.Xsl ? local : XsltNs.Xsl + local;
 
+    /// <summary>The highest <c>version</c> a processor in the given mode processes without forwards-compatible behavior (2.0 or 3.0).</summary>
+    public static decimal ForwardsThreshold(XsltProcessorVersion mode) => mode == XsltProcessorVersion.Xslt30 ? 3.0m : 2.0m;
+
     /// <summary>Parses the value of a <c>version</c> attribute (an xs:decimal) or raises XTSE0110.</summary>
     public static decimal ParseVersion(string value)
     {
@@ -160,7 +163,7 @@ internal sealed class Scope
         {
             version = ParseVersion(verAttr.Value);
             backwards = version < 2.0m;
-            forwards = version > 2.0m;
+            forwards = version > ForwardsThreshold(_cc.Options.ProcessorVersion);
         }
         string baseUri = Ns.BaseUri;
         if (baseAttr != null)

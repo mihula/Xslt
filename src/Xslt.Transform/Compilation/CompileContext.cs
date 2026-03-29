@@ -27,6 +27,8 @@ internal sealed class CompileContext
     /// <summary>The function library for <c>use-when</c> (static evaluation): no document(), generate-id(), unparsed-text(), ...</summary>
     public FunctionLibrary StaticFunctions { get; }
     public HashSet<QName> GlobalVariableNames { get; } = [];
+    /// <summary>XSLT 3.0 static parameters and variables declared so far (S1): evaluated while the modules load.</summary>
+    public Static.StaticDeclarations StaticDecls { get; } = new();
 
     // Builders filled by declaration handlers.
     public Dictionary<QName, List<RuleEntry>> ModeRules { get; } = [];
@@ -56,7 +58,7 @@ internal sealed class CompileContext
     {
         Options = options;
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
-        Functions = XsltFunctions.CreateLibrary();
+        Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
     }
 

@@ -33,6 +33,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     public void ProcessModule(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
+        StaticDeclarations.ResolveShadowAttributes(cc, root);
         XsltSchema.TryGet(root.Name.LocalName, cc.Options.ProcessorVersion, out var spec);
         CheckAttributes(root, spec);
         if (root.Attribute("default-validation") is { } dv)
@@ -73,20 +74,28 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ApplyUseWhen(XElement parent)
     {
         foreach (var child in parent.Elements().ToList())
+        {
+            StaticDeclarations.ResolveShadowAttributes(cc, child);
             if (!UseWhen.IsIncluded(cc, child)) child.Remove();
+            else if (parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(child))
+            {
+                ApplyUseWhen(child); // the body of a static declaration must be empty once its excluded elements are gone
+                cc.StaticDecls.Declare(cc, child);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ compatibility flags and extension namespaces
 
     /// <summary>True if forwards-compatible behavior is in force for the element (the nearest [xsl:]version is above 2.0).</summary>
-    private static bool Forwards(XElement el)
+    private bool Forwards(XElement el)
     {
         for (var e = el; e != null; e = e.Parent)
         {
             bool xsl = e.Name.Namespace == XsltNs.Xsl;
             if (xsl && e.Name.LocalName is "output" or "result-document") continue;
             var v = e.Attribute(xsl ? "version" : XsltNs.Xsl + "version");
-            if (v != null) return Scope.ParseVersion(v.Value) > 2.0m;
+            if (v != null) return Scope.ParseVersion(v.Value) > Scope.ForwardsThreshold(cc.Options.ProcessorVersion);
         }
         return false;
     }
