@@ -14,7 +14,9 @@ internal sealed class TextInstruction(string text) : Instruction
     public static Instruction CompileXslText(CompileContext cc, XElement el, Scope scope)
     {
         if (el.Elements().Any()) throw new XsltStaticException("XTSE0010", "xsl:text must contain only text");
-        return new TextInstruction(el.Value, CompileContext.YesNo(el, "disable-output-escaping", false));
+        bool escaping = CompileContext.YesNo(el, "disable-output-escaping", false);
+        if (scope.Ns.ExpandText) return TextValueTemplate.Compile(cc, el.Value, scope, el, escaping);
+        return new TextInstruction(el.Value, escaping);
     }
 
     private readonly bool _disableEscaping;

@@ -43,6 +43,8 @@ internal sealed class NsInfo
     public decimal Version { get; init; }
     /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (WP-B3: selects the collation-aware function library).</summary>
     public string DefaultCollation { get; init; } = "";
+    /// <summary>XSLT 3.0: the in-scope <c>[xsl:]expand-text</c> value; text nodes are text value templates when true.</summary>
+    public bool ExpandText { get; init; }
 }
 
 internal sealed record VarChain(QName Name, VarChain? Next);
@@ -87,6 +89,14 @@ internal sealed class Scope
         return d;
     }
 
+    /// <summary>Parses <c>expand-text</c>: yes, no, true, false, 1 or 0 (whitespace around the value is ignored); anything else is XTSE0020.</summary>
+    public static bool ParseExpandText(string value) => value.Trim() switch
+    {
+        "yes" or "true" or "1" => true,
+        "no" or "false" or "0" => false,
+        _ => throw new XsltStaticException("XTSE0020", $"The value '{value}' of expand-text is not yes, no, true, false, 1 or 0"),
+    };
+
     /// <summary>The scope inside <paramref name="el"/> (same instance when the element changes nothing).</summary>
     public Scope Enter(XElement el, bool outsideModule = false)
     {
@@ -105,7 +115,8 @@ internal sealed class Scope
         var eepAttr = outsideModule ? null : el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
         var dcAttr = outsideModule ? null : el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
-        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null) return this;
+        var etAttr = outsideModule || _cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 ? null : el.Attribute(isXsl ? "expand-text" : XsltNs.Xsl + "expand-text");
+        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null && etAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
         if (hasNsDecl)
@@ -168,6 +179,7 @@ internal sealed class Scope
             Backwards = backwards,
             Forwards = forwards,
             DefaultCollation = dcAttr?.Value.Trim() ?? Ns.DefaultCollation,
+            ExpandText = etAttr == null ? Ns.ExpandText : ParseExpandText(etAttr.Value),
         }, Vars);
     }
 

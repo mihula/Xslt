@@ -128,7 +128,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     if (info.Kind == AttrKind.Char && a.Value.EnumerateRunes().Count() != 1)
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} must be a single character");
                 }
-                else if (!XsltSchema.StandardAttributes.Contains(name))
+                else if (!XsltSchema.StandardAttributes.Contains(name) && !XsltSchema.IsStandardAttribute30(name, cc.Options.ProcessorVersion))
                 {
                     if (!forwards) throw Err("XTSE0090", $"The attribute '{name}' is not allowed on xsl:{el.Name.LocalName}");
                 }
@@ -416,7 +416,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XsltNs.Xsl) continue;
-            if (!LreAttributes.Contains(a.Name.LocalName) && !forwards)
+            if (!LreAttributes.Contains(a.Name.LocalName) && !XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion) && !forwards)
                 throw Err("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
         }
         CheckStandardAttributes(el);

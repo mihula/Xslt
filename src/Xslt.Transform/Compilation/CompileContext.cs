@@ -136,7 +136,7 @@ internal sealed class CompileContext
             switch (node)
             {
                 case XText t:
-                    list.Add(new Instructions.TextInstruction(t.Value));
+                    list.Add(scope.Ns.ExpandText ? TextValueTemplate.Compile(this, t.Value, scope, t.Parent!, false) : new Instructions.TextInstruction(t.Value));
                     break;
                 case XElement e:
                 {
