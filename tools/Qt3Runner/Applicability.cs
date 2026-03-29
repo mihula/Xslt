@@ -66,7 +66,6 @@ public sealed class SupportTable
             "op-base64Binary-greater-than", "op-base64Binary-less-than", "op-hexBinary-greater-than", "op-hexBinary-less-than"),
         new("X6", "JSON and serialization", "fn-parse-json", "fn-json-doc", "fn-json-to-xml", "fn-xml-to-json", "fn-serialize", "method-*", "app-UseCaseJSON"),
         new("X7", "formatting functions", "fn-format-number", "fn-format-date", "fn-format-dateTime", "fn-format-time", "fn-format-integer", "fn-parse-ietf-date"),
-        new("X8", "regex 3.1", "fn-matches.re"),
         new("X9", "residual and application sets", "app-spec-examples", "fn-transform", "fn-load-xquery-module"),
     ];
 
