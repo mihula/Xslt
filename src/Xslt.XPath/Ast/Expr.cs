@@ -29,6 +29,9 @@ public sealed record Binary(BinaryOp Op, Expr Left, Expr Right) : Expr;
 /// <summary>Unary plus/minus.</summary>
 public sealed record Unary(bool Negate, Expr Operand) : Expr;
 
+/// <summary>XPath 3.0 simple map <c>Left ! Right</c>: <c>Right</c> is evaluated once per item of <c>Left</c> (that item as focus); results are concatenated in order, without de-duplication or sorting.</summary>
+public sealed record SimpleMap(Expr Left, Expr Right) : Expr;
+
 public sealed record If(Expr Cond, Expr Then, Expr Else) : Expr;
 public readonly record struct ForBinding(QName Var, Expr In);
 public sealed record For(ForBinding[] Bindings, Expr Return) : Expr;

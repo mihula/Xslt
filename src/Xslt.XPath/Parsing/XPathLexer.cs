@@ -27,7 +27,9 @@ internal struct XPathLexer
             case ',': return Single(TokenKind.Comma);
             case '@': return Single(TokenKind.At);
             case '$': return Single(TokenKind.Dollar);
-            case '|': return Single(TokenKind.Pipe);
+            case '|':
+                if (Peek(1) == '|') return Make(TokenKind.DoublePipe, 2);
+                return Single(TokenKind.Pipe);
             case '+': return Single(TokenKind.Plus);
             case '-': return Single(TokenKind.Minus);
             case '=': return Single(TokenKind.Eq);
@@ -37,7 +39,7 @@ internal struct XPathLexer
                 return Single(TokenKind.Slash);
             case '!':
                 if (Peek(1) == '=') return Make(TokenKind.Ne, 2);
-                throw Error("unexpected character '!'", start);
+                return Single(TokenKind.Bang);
             case '<':
                 if (Peek(1) == '=') return Make(TokenKind.Le, 2);
                 if (Peek(1) == '<') return Make(TokenKind.ShiftLt, 2);

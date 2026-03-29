@@ -12,6 +12,10 @@ internal enum TokenKind : byte
     Star, LParen, RParen, LBracket, RBracket, Comma, Dot, DotDot, At,
     Slash, SlashSlash, Pipe, Plus, Minus, Eq, Ne, Lt, Le, Gt, Ge, ShiftLt, ShiftGt,
     ColonColon, Dollar, Question,
+    /// <summary>|| (XPath 3.0 string concatenation; only the parser's language features decide whether it is accepted).</summary>
+    DoublePipe,
+    /// <summary>! not followed by = (XPath 3.0 simple map operator).</summary>
+    Bang,
 }
 
 /// <summary>Lexical token: kind plus a span into the source. Text is materialized lazily by the consumer.</summary>
