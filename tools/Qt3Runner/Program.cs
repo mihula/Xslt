@@ -22,6 +22,8 @@ public sealed class CliOptions
     /// <summary>XPath level to run (20, 30 or 31). 20 reproduces the frozen XPath 2.0 gate.</summary>
     public XPathLanguageVersion LanguageVersion { get; set; } = XPathLanguageVersion.XPath20;
     private bool _outGiven;
+    /// <summary>Run test sets of work packages that have not landed too (raw state at levels 30 and 31).</summary>
+    public bool IncludeUnlanded { get; set; }
 
     public static CliOptions Parse(string[] args)
     {
@@ -51,6 +53,7 @@ public sealed class CliOptions
                         var bad => throw new ArgumentException($"--xpath expects 20, 30 or 31, not {bad}"),
                     };
                     break;
+                case "--include-unlanded": o.IncludeUnlanded = true; break;
                 case "--xp10-compat": o.Xp10 = Xp10Mode.Tagged; break;
                 case "--xp10-compat-all": o.Xp10 = Xp10Mode.All; break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
@@ -65,7 +68,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31]";
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded]]";
 
     public static Regex Glob(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
@@ -92,7 +95,7 @@ public static class Program
         if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
         var sw = Stopwatch.StartNew();
         var catalog = Catalog.Load(o.Suite);
-        var support = new SupportTable { Xp10 = o.Xp10, LanguageVersion = o.LanguageVersion };
+        var support = new SupportTable { Xp10 = o.Xp10, LanguageVersion = o.LanguageVersion, IncludeUnlanded = o.IncludeUnlanded };
 
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
