@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions;
@@ -22,24 +23,46 @@ namespace Xslt.XPath.Functions;
 /// </summary>
 public static class RegexTranslator
 {
-    private static readonly ConcurrentDictionary<(string, string, bool), Regex> Cache = new();
+    private static readonly ConcurrentDictionary<(string, string, bool, bool, bool), Regex> Cache = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Regex, int[]> GroupParentTable = new();
 
     /// <summary>
     /// Translates and compiles <paramref name="pattern"/> (cached). <paramref name="allowNonCapturingGroups"/> enables the
     /// XPath 3.0 <c>(?:...)</c> group, which is a syntax error (FORX0002) in XPath 2.0 and XSLT 2.0.
     /// </summary>
-    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false)
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false) => Get(pattern, flags, allowNonCapturingGroups, false);
+
+    /// <summary>The XPath 3.0/3.1 syntax: non-capturing groups and the <c>q</c> flag (literal pattern) are accepted.</summary>
+    public static Regex Get(string pattern, string flags, XPathLanguageVersion version) =>
+        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30);
+
+    /// <summary>As <see cref="Get(string,string,bool)"/>; <paramref name="allowQFlag"/> accepts the XPath 3.0 <c>q</c> flag.</summary>
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag) =>
+        Get(pattern, flags, allowNonCapturingGroups, allowQFlag, false);
+
+    /// <summary>
+    /// As above; <paramref name="strictXsd10"/> applies the XSD 1.0 character class grammar strictly (the 3.x level: F&amp;O 3.1 names XSD 1.0 as
+    /// the base syntax), so a <c>-</c> inside a class is only literal when first or last (<c>[a-d-b-c]</c> is an error). The 2.0 level keeps
+    /// the established lenient reading of a hyphen directly before another range (<c>[a-c-1-4]</c>), which XSD 1.1 permits.
+    /// </summary>
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10)
     {
-        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups), out var rx)) return rx;
-        rx = Build(pattern, flags, allowNonCapturingGroups);
+        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10), out var rx)) return rx;
+        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10);
         if (Cache.Count > 512) Cache.Clear();
-        Cache[(pattern, flags, allowNonCapturingGroups)] = rx;
+        Cache[(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10)] = rx;
         return rx;
     }
 
-    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups)
+    /// <summary>
+    /// For a regex built by this class: element g is the number of the capturing group that directly encloses group g (0 = top level);
+    /// null when the regex is a literal (<c>q</c> flag) or was not built here. Used by fn:analyze-string to nest fn:group elements.
+    /// </summary>
+    public static int[]? GroupParents(Regex rx) => GroupParentTable.TryGetValue(rx, out var g) ? g : null;
+
+    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10)
     {
-        bool dotAll = false, multi = false, ignoreWs = false, ci = false;
+        bool dotAll = false, multi = false, ignoreWs = false, ci = false, literal = false;
         foreach (char f in flags)
         {
             switch (f)
@@ -48,12 +71,22 @@ public static class RegexTranslator
                 case 'm': multi = true; break;
                 case 'i': ci = true; break;
                 case 'x': ignoreWs = true; break;
+                case 'q' when allowQFlag: literal = true; break;
                 default: throw new XPathException("FORX0001", $"Invalid regular expression flag '{f}'");
             }
         }
+        // XPath 3.0 flag q: the pattern is a literal string; s, m and x have no effect, i still applies.
+        if (literal)
+            return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant);
         if (ignoreWs) pattern = StripWhitespace(pattern);
-        string translated = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups).Run();
-        try { return new Regex(translated, RegexOptions.CultureInvariant); }
+        var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10);
+        string translated = parser.Run();
+        try
+        {
+            var rx = new Regex(translated, RegexOptions.CultureInvariant);
+            GroupParentTable.AddOrUpdate(rx, parser.GroupParents());
+            return rx;
+        }
         catch (ArgumentException ex) { throw new XPathException("FORX0002", $"Invalid regular expression \"{pattern}\": {ex.Message}"); }
     }
 
@@ -139,11 +172,14 @@ public static class RegexTranslator
             ["IsCJKCompatibilityIdeographsSupplement"] = [(0x2F800, 0x2FA1F)],
             ["IsTags"] = [(0xE0000, 0xE007F)],
             ["IsPrivateUse"] = [(0xF0000, 0xFFFFD), (0x100000, 0x10FFFD)],
+            // Unicode block names of the F&O 3.x level (XSD 1.1 block list); the 2.0 level rejects them (see ParseEscape).
+            ["IsSupplementaryPrivateUseArea-A"] = [(0xF0000, 0xFFFFD)],
+            ["IsSupplementaryPrivateUseArea-B"] = [(0x100000, 0x10FFFD)],
         };
 
         private static readonly HashSet<string> AstralOnly = ["IsOldItalic", "IsGothic", "IsDeseret", "IsByzantineMusicalSymbols",
             "IsMusicalSymbols", "IsMathematicalAlphanumericSymbols", "IsCJKUnifiedIdeographsExtensionB",
-            "IsCJKCompatibilityIdeographsSupplement", "IsTags"];
+            "IsCJKCompatibilityIdeographsSupplement", "IsTags", "IsSupplementaryPrivateUseArea-A", "IsSupplementaryPrivateUseArea-B"];
 
         public static bool IsAstralOnlyBlock(string name) => AstralOnly.Contains(name);
 
@@ -237,11 +273,15 @@ public static class RegexTranslator
         }
     }
 
-    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing)
+    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing, bool strictXsd10)
     {
         private int _i;
         private int _groupsOpened;
         private readonly HashSet<int> _closed = [];
+        private readonly List<int> _parents = [0];
+        private readonly Stack<int> _open = new();
+
+        public int[] GroupParents() => [.. _parents];
         private readonly StringBuilder _sb = new(p.Length + 16);
 
         private static XPathException Fail(string msg) => new("FORX0002", "Invalid regular expression: " + msg);
@@ -319,12 +359,13 @@ public static class RegexTranslator
                         if (allowNonCapturing && _i + 1 < p.Length && p[_i + 1] == ':') { _sb.Append("(?:"); _i += 2; }
                         else throw Fail("unsupported (? construct (non-capturing groups are an XPath 3.0 feature)");
                     }
-                    else { number = ++_groupsOpened; _sb.Append('('); }
+                    else { number = ++_groupsOpened; _sb.Append('('); _parents.Add(_open.Count > 0 ? _open.Peek() : 0); }
+                    if (number > 0) _open.Push(number);
                     ParseRegExp();
                     if (_i >= p.Length || p[_i] != ')') throw Fail("unmatched '('");
                     _i++;
                     _sb.Append(')');
-                    if (number > 0) _closed.Add(number);
+                    if (number > 0) { _closed.Add(number); _open.Pop(); }
                     return;
                 }
                 case '[':
@@ -422,6 +463,7 @@ public static class RegexTranslator
                     string name = p.Substring(_i + 1, close - _i - 1);
                     if (!Categories.Contains(name) && !(name.StartsWith("Is", StringComparison.Ordinal) && name.Length > 2 && IsBlockName(name)))
                         throw Fail($"unknown category or block '{name}'");
+                    if (!strictXsd10 && name.StartsWith("IsSupplementaryPrivateUseArea-", StringComparison.Ordinal)) throw Fail($"unknown category or block '{name}'");
                     AddProperty(cls, name, e == 'P');
                     _i = close + 1;
                     return null;
@@ -491,7 +533,7 @@ public static class RegexTranslator
                         return cls;
                     }
                     // A '-' in the middle of a group is a literal only when a range follows it ("[a-c-1-4]"); "[0-9-.]" stays an error.
-                    if (!first && next != ']' && !(_i + 3 < p.Length && p[_i + 2] == '-' && p[_i + 3] != ']'))
+                    if (!first && next != ']' && !(!strictXsd10 && _i + 3 < p.Length && p[_i + 2] == '-' && p[_i + 3] != ']'))
                         throw Fail("'-' must be escaped unless first or last in a character class");
                     _i++;
                     cls.AddRange('-', '-');

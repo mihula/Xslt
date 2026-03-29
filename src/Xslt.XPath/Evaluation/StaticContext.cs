@@ -49,6 +49,14 @@ public sealed class StaticContext
     /// </summary>
     public bool StrictQNameConstructor { get; private set; }
 
+    /// <summary>
+    /// The XPath language level (default <see cref="XPathLanguageVersion.XPath20"/>). It is part of the compiled expression: the parser and the
+    /// static checker read <see cref="Features"/>, so a 2.0 expression rejects every 3.x construct (XPST0003, unknown functions XPST0017).
+    /// </summary>
+    public XPathLanguageVersion LanguageVersion { get; private set; } = XPathLanguageVersion.XPath20;
+    /// <summary>The syntax and semantics switches of <see cref="LanguageVersion"/> (see <see cref="LanguageFeatureTable"/>).</summary>
+    public LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
+
     private StaticContext(StaticNamespaces ns, FunctionLibrary fns) { Namespaces = ns; Functions = fns; }
 
     private StaticContext With(Action<StaticContext> change)
@@ -88,6 +96,16 @@ public sealed class StaticContext
     /// <summary>Adds one function to a private copy of the current library.</summary>
     public StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
         With(c => c.Functions = Functions.Clone().Register(name, minArgs, maxArgs, fn));
+
+    /// <summary>
+    /// Returns a copy compiled at another language level. A standard function library (or a clone of one carrying host functions, such as
+    /// the XSLT library) follows the version; a library installed with <see cref="WithFunctions"/> from scratch is left as is.
+    /// </summary>
+    public StaticContext WithLanguageVersion(XPathLanguageVersion version)
+    {
+        LanguageFeatureTable.For(version); // validates
+        return With(c => { c.LanguageVersion = version; c.Functions = Functions.WithVersion(version); });
+    }
 
     /// <summary>Returns a copy with XPath 1.0 compatibility mode switched on (default) or off.</summary>
     public StaticContext WithXPath10Compatibility(bool enabled = true) => With(c => c.XPath10Compatibility = enabled);
@@ -143,6 +161,7 @@ public sealed class StaticContext
         private bool _fnsOwned;
         private string? _baseUri;
         private bool _xp10;
+        private XPathLanguageVersion _version = XPathLanguageVersion.XPath20;
         private bool _strictQName;
         private HashSet<QName>? _vars;
         private CollationRegistry _collations = CollationRegistry.Default;
@@ -162,6 +181,8 @@ public sealed class StaticContext
         /// <summary>Sets XPath 1.0 compatibility mode (see <see cref="StaticContext.XPath10Compatibility"/>).</summary>
         public Builder XPath10Compatibility(bool enabled = true) { _xp10 = enabled; return this; }
         /// <summary>Sets the XPath 2.0 rule for <c>xs:QName()</c> (see <see cref="StaticContext.StrictQNameConstructor"/>).</summary>
+        /// <summary>Sets the XPath language level (see <see cref="StaticContext.LanguageVersion"/>); standard function libraries follow it.</summary>
+        public Builder LanguageVersion(XPathLanguageVersion version) { LanguageFeatureTable.For(version); _version = version; return this; }
         public Builder StrictQNameConstructor(bool enabled = true) { _strictQName = enabled; return this; }
         public Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
         public Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
@@ -184,8 +205,9 @@ public sealed class StaticContext
 
         public StaticContext Build()
         {
-            var sc = new StaticContext(_ns.Clone(), _fnsOwned ? _fns.Clone() : _fns)
+            var sc = new StaticContext(_ns.Clone(), (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version))
             {
+                LanguageVersion = _version,
                 BaseUri = _baseUri,
                 VariableNames = _vars == null ? null : new HashSet<QName>(_vars),
                 XPath10Compatibility = _xp10,

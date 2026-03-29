@@ -58,6 +58,7 @@ public static class XPathEvaluator
             case Sequence s: return EvalSequence(s, c);
             case Filter f: return EvalFilter(f, c);
             case If i: return Atomics.EffectiveBooleanValue(Eval(i.Cond, c)) ? Eval(i.Then, c) : Eval(i.Else, c);
+            case SimpleMap m: return EvalSimpleMap(m, c);
             case Unary u: return EvalUnary(u, c);
             case Range r: return EvalRange(r, c);
             case For f:
@@ -421,6 +422,25 @@ public static class XPathEvaluator
             if (keep) items[w++] = item;
         }
         if (w < size) items.RemoveRange(w, size - w);
+    }
+
+    private static ISequence EvalSimpleMap(SimpleMap m, DynamicContext c)
+    {
+        var left = Eval(m.Left, c);
+        int n = left.Count;
+        if (n == 0) return Seq.Empty;
+        var item = c.ContextItem; int pos = c.Position, size = c.Size;
+        var b = new Seq.Builder();
+        try
+        {
+            for (int i = 0; i < n; i++)
+            {
+                c.ContextItem = left[i]; c.Position = i + 1; c.Size = n;
+                AddAll(ref b, Eval(m.Right, c));
+            }
+        }
+        finally { c.ContextItem = item; c.Position = pos; c.Size = size; }
+        return b.ToSequence();
     }
 
     private static ISequence EvalFilter(Filter f, DynamicContext c)

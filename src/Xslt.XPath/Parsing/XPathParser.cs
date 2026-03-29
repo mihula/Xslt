@@ -1,5 +1,6 @@
 using System.Globalization;
 using Xslt.XPath.Ast;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Path = Xslt.XPath.Ast.Path;
 using Range = Xslt.XPath.Ast.Range;
@@ -8,11 +9,19 @@ namespace Xslt.XPath.Parsing;
 
 public static class XPathParser
 {
-    /// <summary>Parses an XPath 2.0 expression. Throws <see cref="XPathStaticException"/> on static errors.</summary>
-    public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false)
+    /// <summary>
+    /// Parses an expression at the given language level (default XPath 2.0, which rejects every 3.x construct with XPST0003).
+    /// Throws <see cref="XPathStaticException"/> on static errors.
+    /// </summary>
+    public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
+        XPathLanguageVersion version = XPathLanguageVersion.XPath20)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        return new ParserCore(expression, ns ?? new StaticNamespaces()) { StrictQNameConstructor = strictQNameConstructor }.ParseTop();
+        return new ParserCore(expression, ns ?? new StaticNamespaces())
+        {
+            StrictQNameConstructor = strictQNameConstructor,
+            Features = LanguageFeatureTable.For(version),
+        }.ParseTop();
     }
 }
 
@@ -27,6 +36,9 @@ internal sealed class ParserCore
 
     /// <summary>XPath 2.0: <c>xs:QName(x)</c> is <c>x cast as xs:QName?</c> (a string operand must be a literal).</summary>
     public bool StrictQNameConstructor { get; init; }
+
+    /// <summary>The syntax switches of the language level; read from the caller's static context, never from ambient state.</summary>
+    public LanguageFeatures Features { get; init; }
 
     public ParserCore(string src, StaticNamespaces ns)
     {
@@ -205,11 +217,25 @@ internal sealed class ParserCore
 
     private Expr ParseComparison()
     {
-        var l = ParseRange();
+        var l = ParseConcat();
         var op = CompOp();
         if (op is null) return l;
         Advance();
-        return new Binary(op.Value, l, ParseRange());
+        return new Binary(op.Value, l, ParseConcat());
+    }
+
+    private static readonly QName FnConcat = new(Functions.FunctionLibrary.FnNamespace, "concat");
+
+    /// <summary>XPath 3.0 StringConcatExpr: <c>a || b</c> is <c>fn:concat(a, b)</c>.</summary>
+    private Expr ParseConcat()
+    {
+        var l = ParseRange();
+        while (_cur.Kind == TokenKind.DoublePipe && (Features & LanguageFeatures.StringConcat) != 0)
+        {
+            Advance();
+            l = new FunctionCall(FnConcat, [l, ParseRange()]);
+        }
+        return l;
     }
 
     private Expr ParseRange()
@@ -330,7 +356,19 @@ internal sealed class ParserCore
             Advance();
             return new Unary(neg, ParseUnary());
         }
-        return ParsePath();
+        return ParseSimpleMap();
+    }
+
+    /// <summary>XPath 3.0 SimpleMapExpr: <c>a ! b ! c</c>, left associative, binding tighter than unary operators.</summary>
+    private Expr ParseSimpleMap()
+    {
+        var l = ParsePath();
+        while (_cur.Kind == TokenKind.Bang && (Features & LanguageFeatures.SimpleMap) != 0)
+        {
+            Advance();
+            l = new SimpleMap(l, ParsePath());
+        }
+        return l;
     }
 
     // ---------- sequence types ----------
