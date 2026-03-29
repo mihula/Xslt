@@ -15,6 +15,9 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     private int _depth;
     private readonly string? _baseUri = baseUri;
 
+    /// <summary>The base URI given to trees constructed by this sink.</summary>
+    public string? BaseUri => _baseUri;
+
     /// <summary>The standalone tree finished by the most recent top-level element (reset by the caller); lets xsl:copy and xsl:copy-of tag copied elements.</summary>
     public XdmDocument? LastCompleted { get; set; }
 

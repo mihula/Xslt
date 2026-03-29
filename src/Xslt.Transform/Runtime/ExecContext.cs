@@ -45,6 +45,7 @@ internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequenc
             if (_running) throw new XsltDynamicException("XTDE0640", $"Circular reference in the definition of global variable ${name}");
             _running = true;
             try { _value = compute(); }
+            catch (XPathErrorException e) { Instructions.ErrorCodes.MarkUncatchable(e); throw; } // an error in a global variable is not caught by xsl:try
             finally { _running = false; }
             return _value;
         }

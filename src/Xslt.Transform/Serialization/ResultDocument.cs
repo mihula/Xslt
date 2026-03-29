@@ -56,7 +56,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        if (output is not FinalResultSink)
+        if (output is not FinalResultSink && output is not BufferingSink { FinalOutputState: true }) // a try or conditional-content buffer keeps the state of the sink it stands for
             throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
         var run = ctx.Run;
         var defs = run.Model.Outputs;

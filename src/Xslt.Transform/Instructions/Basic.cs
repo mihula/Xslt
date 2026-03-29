@@ -238,22 +238,3 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
         }
     }
 }
-
-/// <summary><c>xsl:message</c>: the message is the string value of the constructed content; terminate="yes" ends the run with XTMM9000.</summary>
-internal sealed class MessageInstruction(XPathExpression? select, SequenceConstructor body, Avt? terminate) : Instruction
-{
-    public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new MessageInstruction(cc.OptionalXPath(el, "select", scope), cc.Body(el, scope), cc.OptionalAvt(el, "terminate", scope));
-
-    public override void Execute(ExecContext ctx, IResultSink output)
-    {
-        var sink = new TreeSink();
-        if (select != null) foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item);
-        body.Execute(ctx, sink);
-        var content = sink.Complete().Root;
-        string text = content.StringValue;
-        ctx.Run.Message(text, content);
-        if (terminate != null && terminate.EvaluateYesNo(ctx))
-            throw new XsltDynamicException("XTMM9000", text);
-    }
-}

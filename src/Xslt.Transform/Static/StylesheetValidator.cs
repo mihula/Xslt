@@ -451,7 +451,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     throw Err("XTSE0620", $"xsl:{name} has both a select attribute and content");
                 break;
             case "value-of":
-                if (el.Attribute("select") != null ? hasContent : !hasContent)
+                // XSLT 3.0 allows an empty xsl:value-of (no select, no content).
+                if (el.Attribute("select") != null ? hasContent : !hasContent && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20)
                     throw Err("XTSE0870", "xsl:value-of requires exactly one of select and content");
                 break;
             case "attribute":

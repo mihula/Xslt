@@ -161,6 +161,7 @@ internal sealed class CompileContext
                 }
             }
         }
+        list = Populated.ConditionalContent.Group(list); // S3: xsl:on-empty / xsl:on-non-empty need the whole constructor
         string baseUri = initialBaseUri;
         return list.Count == 0 && baseUri.Length == 0 ? SequenceConstructor.Empty : new SequenceConstructor(list.ToArray(), declaresVariables) { BaseUri = baseUri.Length == 0 ? null : baseUri };
     }
