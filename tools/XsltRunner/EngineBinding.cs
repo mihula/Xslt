@@ -10,11 +10,13 @@ namespace XsltRunner;
 /// </summary>
 public static class EngineBinding
 {
-    public static IXsltEngine Create(bool stub = false) => stub ? new StubEngine() : new RealEngine();
+    /// <param name="stub">The stub engine instead of the real one.</param>
+    /// <param name="level">The run level: 20 (XSLT 2.0 processor mode, the default) or 30 (XSLT 3.0 processor mode).</param>
+    public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20) => stub ? new StubEngine() : new RealEngine(level);
 }
 
 /// <summary>Adapter from <see cref="TransformRequest"/> onto the <c>Xslt.Transform</c> public API, mapping its exceptions to the runner's error model.</summary>
-public sealed class RealEngine : IXsltEngine
+public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
 {
     public string Name => "Xslt.Transform";
 
@@ -25,9 +27,10 @@ public sealed class RealEngine : IXsltEngine
     {
         try
         {
-            // The runner executes the XSLT 2.0 conformance run (bucket A), so where 2.0 and 3.0 differ the 2.0 rules apply.
+            // At level 20 the runner executes the XSLT 2.0 conformance run (bucket A), so where 2.0 and 3.0 differ the 2.0 rules apply;
+            // at level 30 (--xslt 30) the processor is in XSLT 3.0 mode.
             // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
-            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = XsltProcessorVersion.Xslt20 };
+            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 

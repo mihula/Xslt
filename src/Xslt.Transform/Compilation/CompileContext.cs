@@ -146,7 +146,7 @@ internal sealed class CompileContext
                     {
                         string local = e.Name.LocalName;
                         if (local == "fallback") ins = Static.FallbackInstructions.Ignored;
-                        else if (!Static.XsltSchema.IsInstruction(local)) ins = Static.FallbackInstructions.Compile(this, e, inner, false);
+                        else if (!Static.XsltSchema.IsInstruction(local, Options.ProcessorVersion)) ins = Static.FallbackInstructions.Compile(this, e, inner, false);
                         else ins = InstructionRegistry.CompileInstruction(this, e, inner);
                     }
                     else if (inner.Ns.ExtensionUris.Contains(e.Name.NamespaceName)) ins = Static.FallbackInstructions.Compile(this, e, inner, true);

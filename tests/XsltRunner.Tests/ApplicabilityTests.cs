@@ -72,6 +72,67 @@ public class ApplicabilityTests
         Assert.NotNull(Applicability.RuntimeSkipReason([Feature("dtd", false)], new SupportTable()));
     }
 
+    // ---- level 30 (--xslt 30)
+
+    [Theory]
+    [InlineData("XSLT20", Bucket.D)]
+    [InlineData("XSLT20+", Bucket.F)]
+    [InlineData("XSLT10+", Bucket.F)]
+    [InlineData("XSLT30+", Bucket.F)]
+    [InlineData("XSLT10", Bucket.D)]
+    public void Level30_SpecDependencyDecidesBucket(string spec, Bucket expected) =>
+        Assert.Equal(expected, Applicability.Classify([Spec(spec)], Applicability.Level30).Bucket);
+
+    [Fact]
+    public void Level30_ContradictorySpecIsE() =>
+        Assert.Equal(Bucket.E, Applicability.Classify([Spec("XSLT10"), Spec("XSLT20")], Applicability.Level30).Bucket);
+
+    [Theory]
+    [InlineData("streaming", Bucket.G)]
+    [InlineData("streaming-fallback", Bucket.G)]
+    [InlineData("schema_aware", Bucket.B)]
+    [InlineData("XSD_1.1", Bucket.B)]
+    [InlineData("XML_1.1", Bucket.B)]
+    [InlineData("xquery_invocation", Bucket.B)]
+    [InlineData("higher_order_functions", Bucket.F)]
+    [InlineData("dynamic_evaluation", Bucket.F)]
+    [InlineData("XPath_3.1", Bucket.F)]
+    [InlineData("HTML5", Bucket.F)]
+    public void Level30_FeatureDecidesBucket(string feature, Bucket expected) =>
+        Assert.Equal(expected, Applicability.Classify([Spec("XSLT30+"), Feature(feature)], Applicability.Level30).Bucket);
+
+    [Fact]
+    public void Level30_StreamingTogetherWithSchemaIsB() =>
+        Assert.Equal(Bucket.B, Applicability.Classify([Spec("XSLT30+"), Feature("streaming"), Feature("schema_aware")], Applicability.Level30).Bucket);
+
+    [Fact]
+    public void Level20_IsTheDefaultAndNeverProducesFOrG()
+    {
+        Assert.Equal(Bucket.B, Applicability.Classify([Spec("XSLT20+"), Feature("HTML5")]).Bucket);
+        Assert.Equal(Bucket.C, Applicability.Classify([Spec("XSLT30+")], Applicability.Level20).Bucket);
+        Assert.Equal([Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E], Applicability.BucketsFor(Applicability.Level20));
+    }
+
+    [Fact]
+    public void SupportTable_Level20_KeepsTheSixEnvironmentEntries()
+    {
+        var t = SupportTable.ForXsltTransform();
+        Assert.Equal(Applicability.Level20, t.Level);
+        Assert.Equal(["available_documents", "detect_accumulator_cycles", "enable_assertions", "extension-function", "package_version_resolution", "sweep_and_posture"],
+            t.Unsupported.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void SupportTable_Level30_ListsHtml5AndNoLongerExcludesHigherOrderFunctions()
+    {
+        var t = SupportTable.ForXsltTransform(Applicability.Level30);
+        Assert.Contains("HTML5", t.Unsupported);
+        Assert.False(t.IsSupported(Feature("HTML5")));
+        Assert.True(t.IsSupported(Feature("higher_order_functions")));
+        Assert.False(t.IsSupported(Feature("streaming")));
+        Assert.False(SupportTable.ForXsltTransform().IsSupported(Feature("higher_order_functions")));
+    }
+
     [Fact]
     public void BucketReasonsAreRecorded()
     {

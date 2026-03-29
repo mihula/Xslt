@@ -47,12 +47,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         return result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result");
     }
 
-    /// <summary>The reason a test is not run (bucket B/C/D/E, optional dependency, no assertion), or null.</summary>
+    /// <summary>The reason a test is not run (a bucket other than the runnable one, optional dependency, no assertion), or null.</summary>
     public string? SkipReason(TestSet set, TestCase tc)
     {
         var merged = Applicability.Merge(set, tc).ToList();
-        var (bucket, excl) = Applicability.Classify(merged);
-        if (bucket != Bucket.A) return Applicability.BucketReason(bucket, excl);
+        var (bucket, excl) = Applicability.Classify(merged, support.Level);
+        if (bucket != Applicability.RunnableBucket(support.Level)) return Applicability.BucketReason(bucket, excl);
         var dep = Applicability.RuntimeSkipReason(merged, support);
         if (dep != null) return dep;
         if (tc.Result == null) return "no result assertion";

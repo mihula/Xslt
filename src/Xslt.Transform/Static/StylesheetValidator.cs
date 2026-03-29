@@ -33,7 +33,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     public void ProcessModule(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
-        XsltSchema.TryGet(root.Name.LocalName, out var spec);
+        XsltSchema.TryGet(root.Name.LocalName, cc.Options.ProcessorVersion, out var spec);
         CheckAttributes(root, spec);
         if (root.Attribute("default-validation") is { } dv)
         {
@@ -59,7 +59,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 throw Err("XTSE0130", $"The top-level element '{child.Name.LocalName}' is not in a namespace");
             if (child.Name.Namespace != XsltNs.Xsl) continue; // user-defined data element
             string local = child.Name.LocalName;
-            if (XsltSchema.TryGet(local, out var cs) && cs.IsDeclaration) ValidateXsl(child, cs);
+            if (XsltSchema.TryGet(local, cc.Options.ProcessorVersion, out var cs) && cs.IsDeclaration) ValidateXsl(child, cs);
             else if (Forwards(child)) child.Remove();
             else throw Err("XTSE0010", $"xsl:{local} is not allowed as a top-level element");
         }
@@ -119,7 +119,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             if (ns == XNamespace.None)
             {
                 string name = a.Name.LocalName;
-                if (spec != null && spec.Attributes.TryGetValue(name, out var info))
+                if (spec != null && spec.Attributes.TryGetValue(name, out var info) && XsltSchema.Known(info.Since, cc.Options.ProcessorVersion))
                 {
                     if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
@@ -395,7 +395,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ValidateInstruction(XElement c)
     {
         string local = c.Name.LocalName;
-        if (XsltSchema.TryGet(local, out var spec) && spec.IsInstruction) { ValidateXsl(c, spec); return; }
+        if (XsltSchema.TryGet(local, cc.Options.ProcessorVersion, out var spec) && spec.IsInstruction) { ValidateXsl(c, spec); return; }
         if (local == "include") throw Err("XTSE0170", "xsl:include must be a top-level element");
         if (local == "import") throw Err("XTSE0190", "xsl:import must be a top-level element");
         // Not an instruction of XSLT 2.0: forwards-compatible behavior evaluates the xsl:fallback children instead.
@@ -429,6 +429,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
 
     private void ExtraChecks(XElement el, ElementSpec spec)
     {
+        // Per-package static checks (Validator.S<n>.cs); each is a no-op until its package fills it.
+        CheckS1(el, spec); CheckS2(el, spec); CheckS3(el, spec); CheckS4(el, spec); CheckS5a(el, spec); CheckS5b(el, spec); CheckS6(el, spec); CheckS7(el, spec);
         string name = el.Name.LocalName;
         bool hasContent = el.Nodes().Any();
         foreach (var patternAttribute in PatternAttributes(name))
