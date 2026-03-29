@@ -88,6 +88,14 @@ internal sealed partial class Pattern
         return result;
     }
 
+    /// <summary>An XSLT 2.0 restriction that XSLT 3.0 lifts: the pattern is invalid in 2.0 mode, but in 3.0 mode it is matched by the general matcher (Pattern.S2.cs).</summary>
+    private static XsltStaticException Shape(string text, string why)
+    {
+        var e = Invalid(text, why);
+        e.Data["pattern-shape"] = true;
+        return e;
+    }
+
     private static XsltStaticException Invalid(string text, string why) =>
         new("XTSE0340", $"'{text}' is not a valid pattern: {why}");
 
@@ -112,7 +120,7 @@ internal sealed partial class Pattern
                 head = PatternHead.IdKey; headExpr = f; raw = p.Steps;
                 break;
             default:
-                throw Invalid(text, "a pattern must be a path of child and attribute steps, optionally starting with id() or key()");
+                throw Shape(text, "a pattern must be a path of child and attribute steps, optionally starting with id() or key()");
         }
 
         var steps = new List<PStep>();
@@ -122,7 +130,7 @@ internal sealed partial class Pattern
         for (int i = 0; i < raw.Length; i++)
         {
             if (raw[i].AxisStep is not { } s)
-                throw Invalid(text, "only axis steps are allowed in a pattern");
+                throw Shape(text, "only axis steps are allowed in a pattern");
             if (s.Axis == Axis.DescendantOrSelf && s.Test.Kind == NodeTestKind.AnyNode && s.Predicates.Length == 0)
             {
                 // The parser's expansion of '//'; it must be followed by a step.
@@ -133,7 +141,7 @@ internal sealed partial class Pattern
             if (s.Test.Kind == NodeTestKind.PI && s.Test.Name.Local != null && s.Test.Name.Local.Contains(':'))
                 throw Invalid(text, "the name in processing-instruction() must be an NCName");
             if (s.Axis is not (Axis.Child or Axis.Attribute))
-                throw Invalid(text, $"the axis {s.Axis} is not allowed in a pattern (only child and attribute)");
+                throw Shape(text, $"the axis {s.Axis} is not allowed in a pattern (only child and attribute)");
             if (first) { headViaDescendant = viaDescendant; first = false; }
             steps.Add(new PStep(s.Axis, s.Test, s.Predicates, viaDescendant)
             {
@@ -162,7 +170,7 @@ internal sealed partial class Pattern
             "key" => f.Args.Length == 2 && f.Args[0] is Literal && LiteralOrVar(f.Args[1]),
             _ => false,
         };
-        if (!ok) throw Invalid(text, $"the function call {f.Name}() is not allowed in a pattern");
+        if (!ok) throw Shape(text, $"the function call {f.Name}() is not allowed in a pattern");
     }
 
     /// <summary>Splits at top-level <c>|</c>, ignoring brackets, string literals and comments.</summary>

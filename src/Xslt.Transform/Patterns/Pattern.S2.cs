@@ -71,7 +71,7 @@ internal sealed partial class Pattern
     private static Pattern FromAst30(Expr ast, StaticContext sc, string text)
     {
         try { return FromAst(ast, sc, text); }
-        catch (XsltStaticException e) when (e.ErrorCode == "XTSE0340") { /* a 3.0-only pattern shape: matched by its definition */ }
+        catch (XsltStaticException e) when (e.Data.Contains("pattern-shape")) { /* a 3.0-only pattern shape: matched by its definition */ }
         bool selfOnly = ast is ContextItem or Filter { Primary: ContextItem };
         // Default priority (section 6.5): a predicate pattern .[P] is 1, the pattern . alone is -0.5 like node(), the others are 0.5.
         double priority = ast is ContextItem ? -0.5 : selfOnly ? 1 : 0.5;
