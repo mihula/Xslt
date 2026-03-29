@@ -20,6 +20,12 @@ public sealed class XdmResult
     public XdmSequence Items => XdmSequence.Of(Root);
     public SerializationParameters Serialization { get; }
 
+    /// <summary>
+    /// The items the invocation delivered before they were wrapped in <see cref="Document"/>: the result of the initial function
+    /// (<see cref="XsltTransformation.InitialFunction"/>); null for the other entry points.
+    /// </summary>
+    public ISequence? ResultSequence { get; internal set; }
+
     /// <summary>The recorded events of the tree (kept for results built by a final result sink: they carry disable-output-escaping); null otherwise.</summary>
     internal IReadOnlyList<SerEvent>? Events { get; init; }
 

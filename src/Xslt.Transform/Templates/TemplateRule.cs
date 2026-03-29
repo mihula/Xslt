@@ -26,9 +26,13 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     /// <summary>The declared result type (<c>as</c> on xsl:template), or null.</summary>
     public SeqType? ResultType { get; init; }
 
+    /// <summary>XSLT 3.0 <c>xsl:context-item</c> (S1): the required type of the context item and whether one is required; null when absent.</summary>
+    public Static.ContextItemDeclaration? ContextItem { get; init; }
+
     /// <summary>Runs the body with the given focus. Parameters not passed take their defaults; a missing required parameter is XTDE0700.</summary>
     public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output, RuleEntry? matched = null)
     {
+        if (ContextItem != null) focus = ContextItem.Apply(focus, "the template");
         var dc = run.GlobalContext.WithFocus(focus, position, size);
         var ctx = new ExecContext(run, dc, mode, this, matched);
         var savedTunnel = ParamBinding.Enter(run, passed);

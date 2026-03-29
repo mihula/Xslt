@@ -123,6 +123,21 @@ public sealed class AssertionEvaluator
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
                 return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
             }
+            case "assert-count" or "assert-type" or "assert-deep-eq" or "assert-empty" or "assert-eq" when subject.Items != null:
+            {
+                // A sequence result (the initial function): the assertion is evaluated over the items, with $result bound to them.
+                string expression = a.Kind switch
+                {
+                    "assert-count" => "count($result) = " + a.Text,
+                    "assert-type" => "$result instance of " + a.Text,
+                    "assert-deep-eq" => "deep-equal($result, (" + a.Text + "))",
+                    "assert-empty" => "empty($result)",
+                    _ => "$result eq (" + a.Text + ")",
+                };
+                var sc = StaticFor(a, [ResultVar]);
+                var ctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
+                return Atomics.EffectiveBooleanValue(XPathExpression.Compile(expression, sc).Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"{a.Kind} is false: " + Trunc(a.Text.Trim()));
+            }
             case "assert-eq":
             {
                 // The result (a tree, or a message body) is atomized, so for text-only content this compares its string value

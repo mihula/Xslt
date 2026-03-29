@@ -225,6 +225,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             {
                 int i = 0;
                 var seen = new HashSet<string>();
+                nodes = LeadingContextItem(el, nodes);
                 nodes = DropBlankTextBefore(nodes, "param");
                 while (i < nodes.Count && IsXsl(nodes[i], "param"))
                 {

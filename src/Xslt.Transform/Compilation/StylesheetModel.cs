@@ -26,6 +26,10 @@ internal sealed class StylesheetModel
     public bool FailOnMultipleMatch { get; init; }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
+    /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
+    public Static.ContextItemDeclaration? GlobalContextItem { get; init; }
+    /// <summary>The stylesheet functions by name and arity (S1: the initial function is looked up here).</summary>
+    public IReadOnlyDictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; init; } = new Dictionary<(QName, int), Functions.User.FunctionSlot>();
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,

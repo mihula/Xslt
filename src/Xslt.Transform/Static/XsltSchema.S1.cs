@@ -13,5 +13,11 @@ internal static partial class XsltSchema
         // static="yes": XSLT 3.0 static parameters and variables (the value is checked by StaticDeclarations, it also takes true/false/1/0).
         b.E("variable", "name!:qname select as ^static", ContentModel.SequenceConstructor, instruction: true, declaration: true);
         b.E("param", "name!:qname select as required:yn tunnel:yn ^static", ContentModel.SequenceConstructor, declaration: true);
+        // xsl:function, declaration side only (S1): the 3.0 attributes are accepted and checked for their values, S4 gives them meaning (cache, new-each-time), S6 visibility in packages.
+        b.E("function", "name!:qname as override:yn ^visibility:public|private|final|abstract ^streamability ^override-extension-function:yn ^new-each-time:yes|no|maybe|true|false|1|0 ^cache:yn", ContentModel.ParamsThenSequence, declaration: true);
+        b.E("assert","test! select error-code:~", ContentModel.SequenceConstructor, instruction: true, since30: true);
+        // xsl:context-item (first child of xsl:template) and xsl:global-context-item: the required type of the context item and whether there is one.
+        b.E("context-item", "as use:required|optional|absent", ContentModel.Empty, since30: true);
+        b.E("global-context-item", "as use:required|optional|absent", ContentModel.Empty, declaration: true, since30: true);
     }
 }

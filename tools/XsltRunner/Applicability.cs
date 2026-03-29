@@ -166,7 +166,6 @@ public sealed class SupportTable
         // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators, no extension functions.
         new("available_documents", "never: the runner has no network"),
         new("package_version_resolution", "S6"),
-        new("enable_assertions", "S1 (xsl:assert)"),
         new("detect_accumulator_cycles", "S5a"),
         new("extension-function", "S8 if decided"),
         new("sweep_and_posture", "Phase 6 (streaming)"),

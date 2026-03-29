@@ -14,4 +14,15 @@ internal sealed partial class StylesheetValidator
             && !(el.Parent is { } owner && owner.Name.Namespace == XsltNs.Xsl && owner.Name.LocalName is "stylesheet" or "transform"))
             throw Err("XTSE0020", $"static=\"yes\" is allowed only on a top-level xsl:{el.Name.LocalName}");
     }
+
+    /// <summary>XSLT 3.0: an xsl:context-item may be the first child of an xsl:template; it is checked here and left out of the rest of the content.</summary>
+    private List<XNode> LeadingContextItem(XElement owner, List<XNode> nodes)
+    {
+        if (cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || owner.Name != XsltNs.Xsl + "template") return nodes;
+        int i = 0;
+        while (i < nodes.Count && nodes[i] is XText t && string.IsNullOrWhiteSpace(t.Value)) i++;
+        if (i >= nodes.Count || !IsXsl(nodes[i], "context-item")) return nodes;
+        ValidateXsl((XElement)nodes[i], SpecOf("context-item"));
+        return nodes.Skip(i + 1).ToList();
+    }
 }

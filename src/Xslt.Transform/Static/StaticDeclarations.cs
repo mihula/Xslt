@@ -20,6 +20,9 @@ internal sealed class StaticDeclarations
     /// <summary>The value of each static declaration element, so that the declaration handler can bind the same value at run time.</summary>
     public Dictionary<XElement, ISequence> ByElement { get; } = [];
 
+    /// <summary>The <c>xsl:global-context-item</c> declaration, or null.</summary>
+    public ContextItemDeclaration? GlobalContextItem { get; set; }
+
     /// <summary>True for an <c>xsl:param</c> or <c>xsl:variable</c> whose <c>static</c> attribute is true; an invalid value is XTSE0020.</summary>
     public static bool IsStatic(XElement el)
     {
