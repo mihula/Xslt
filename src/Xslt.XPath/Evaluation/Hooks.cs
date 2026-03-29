@@ -1,0 +1,91 @@
+using Xslt.XPath.Xdm;
+
+namespace Xslt.XPath.Evaluation;
+
+// Seams the library cannot fulfil alone (docs/xpath31-plan.md, decision 3). They hang off DynamicContext, each with a default
+// implementation that raises the error the function would raise without the capability. Xslt.XPath never depends on
+// Xslt.Transform: the host (the XSLT engine, a test runner) installs implementations.
+
+/// <summary>Serializes an XDM sequence to text for <c>fn:serialize</c> (work package X6).</summary>
+public interface ISerializerHook
+{
+    /// <param name="items">The sequence to serialize.</param>
+    /// <param name="parameters">The serialization parameters (a map item or an <c>output:serialization-parameters</c> element), or null.</param>
+    string Serialize(ISequence items, IItem? parameters, DynamicContext context);
+}
+
+/// <summary>Reads text resources for <c>fn:unparsed-text</c>, <c>unparsed-text-lines</c>, <c>unparsed-text-available</c> and <c>fn:json-doc</c>.</summary>
+public interface IUnparsedTextResolver
+{
+    /// <summary>Returns the decoded text of the absolute <paramref name="uri"/>; throws <see cref="XPathException"/> (FOUT1170 and friends) when it cannot be retrieved.</summary>
+    string Retrieve(string uri, string? encoding, DynamicContext context);
+}
+
+/// <summary>Supplies environment variables for <c>fn:environment-variable</c> and <c>fn:available-environment-variables</c>.</summary>
+public interface IEnvironmentProvider
+{
+    /// <summary>The value of the variable, or null when it does not exist.</summary>
+    string? GetVariable(string name);
+    /// <summary>The names of all available variables.</summary>
+    IReadOnlyList<string> VariableNames { get; }
+}
+
+/// <summary>Parses XML text for <c>fn:parse-xml</c> and <c>fn:parse-xml-fragment</c> (and the XML half of <c>fn:json-doc</c> helpers).</summary>
+public interface IXmlParserHook
+{
+    /// <summary>Parses a complete document; throws <see cref="XPathException"/> FODC0006 when it is not well-formed.</summary>
+    INode ParseXml(string text, string? baseUri, DynamicContext context);
+    /// <summary>Parses an XML fragment (document node with the parsed content); throws FODC0006 when it is not well-formed.</summary>
+    INode ParseXmlFragment(string text, string? baseUri, DynamicContext context);
+}
+
+/// <summary>
+/// Resolves a named function reference (<c>f#n</c>, <c>fn:function-lookup</c>) to a user or host function: XSLT <c>xsl:function</c>,
+/// stylesheet-visible host functions. Returns a function item (a type introduced by work package X1) or null when there is none,
+/// in which case the caller raises XPST0017 / returns the empty sequence.
+/// </summary>
+public interface IFunctionItemResolver
+{
+    IItem? Resolve(QName name, int arity, DynamicContext context);
+}
+
+/// <summary>The defaults installed on every <see cref="DynamicContext"/> that has no explicit hook.</summary>
+internal static class DefaultHooks
+{
+    public static readonly ISerializerHook Serializer = new NoSerializer();
+    public static readonly IUnparsedTextResolver UnparsedText = new NoUnparsedText();
+    public static readonly IEnvironmentProvider Environment = new NoEnvironment();
+    public static readonly IXmlParserHook XmlParser = new NoXmlParser();
+    public static readonly IFunctionItemResolver FunctionItems = new NoFunctionItems();
+
+    private sealed class NoSerializer : ISerializerHook
+    {
+        public string Serialize(ISequence items, IItem? parameters, DynamicContext context) =>
+            throw new XPathException("SEPM0016", "No serializer is available in this context");
+    }
+
+    private sealed class NoUnparsedText : IUnparsedTextResolver
+    {
+        public string Retrieve(string uri, string? encoding, DynamicContext context) =>
+            throw new XPathException("FOUT1170", $"The resource '{uri}' cannot be retrieved: no text resolver is available in this context");
+    }
+
+    private sealed class NoEnvironment : IEnvironmentProvider
+    {
+        public string? GetVariable(string name) => null;
+        public IReadOnlyList<string> VariableNames => [];
+    }
+
+    private sealed class NoXmlParser : IXmlParserHook
+    {
+        public INode ParseXml(string text, string? baseUri, DynamicContext context) =>
+            throw new XPathException("FODC0006", "No XML parser is available in this context");
+        public INode ParseXmlFragment(string text, string? baseUri, DynamicContext context) =>
+            throw new XPathException("FODC0006", "No XML parser is available in this context");
+    }
+
+    private sealed class NoFunctionItems : IFunctionItemResolver
+    {
+        public IItem? Resolve(QName name, int arity, DynamicContext context) => null;
+    }
+}

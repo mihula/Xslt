@@ -79,6 +79,8 @@ Output (in `--out`): `results.csv` and `results.json` (per test: set, test, stat
 
 XPath 1.0 compatibility probes: `--xp10-compat` runs tests tagged with the feature `xpath-1.0-compatibility` in compatibility mode; `--xp10-compat-all` compiles every test in that mode (informational, errors that XPath 2.0 expects legitimately differ). See [xpath-support.md](xpath-support.md).
 
+XPath levels: `--xpath 20|30|31` (default 20, the frozen 2.0 gate) selects the language level. The run compiles every expression with `StaticContext.LanguageVersion` set to the level and counts a test as applicable when one of its `XP` spec alternatives is satisfied by it (`XP30+` at 30 and 31, `XP31` only at 31, `XP20` only at 20; XQ-only tests stay out). Results go to `qt3-results-30` / `qt3-results-31` and the baseline is `baseline-30.json` / `baseline-31.json` unless `--out` / `--baseline` say otherwise. At levels 30 and 31 the sets of work packages that have not landed (`SupportTable.Unsupported`, one row per package X1 to X9) are skipped as `unsupported:Xn`; `--include-unlanded` runs them too (raw state). A package deletes its own row when it merges.
+
 Regression gate: `--update-baseline` rewrites `tools/Qt3Runner/baseline.json` (commit it); `--check-baseline` exits non-zero if a test that passed in the baseline now fails.
 
 Caveat: assertions such as `assert-eq`, `assert-deep-eq`, `assert` and `assert-type` are evaluated by this same engine, so an engine bug can change a verdict. Error-code, count, string-value and boolean checks are done by the runner itself. A test that kills the process (for example a stack overflow) can be excluded in `tools/Qt3Runner/skiplist.txt`.

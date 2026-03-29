@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
 
 namespace Qt3Runner;
 
@@ -10,6 +11,20 @@ public sealed class SupportTable
 {
     /// <summary>Spec families and the (single) version we implement: "XP" -> 20 means XPath 2.0. Token "XP20" = exactly 2.0, "XP20+" = 2.0 or later, "XP10+" matches too.</summary>
     public Dictionary<string, int> SpecVersions { get; } = new() { ["XP"] = 20 };
+
+    private XPathLanguageVersion _languageVersion = XPathLanguageVersion.XPath20;
+
+    /// <summary>
+    /// The XPath level the run targets (<c>--xpath 20|30|31</c>, default 20). It sets the "XP" spec level, so a test is applicable at level L
+    /// when one of its XP alternatives is satisfied by L ("XP20+" at 20, 30 and 31; "XP30+" at 30 and 31; "XP31" only at 31; "XP20" only at 20);
+    /// alternatives for the other families (XQ, XT) are ignored, so a test with XQ dependencies only stays out. The engine binding compiles every
+    /// expression with <c>StaticContext.LanguageVersion</c> set to this level. Level 20 is the frozen 2.0 gate.
+    /// </summary>
+    public XPathLanguageVersion LanguageVersion
+    {
+        get => _languageVersion;
+        set { _languageVersion = value; SpecVersions["XP"] = (int)value; }
+    }
 
     /// <summary>type -> supported values. Types not listed here are unsupported. An empty set means "nothing of that type is supported".</summary>
     public Dictionary<string, HashSet<string>> Supported { get; } = new(StringComparer.Ordinal)
@@ -29,6 +44,38 @@ public sealed class SupportTable
         ["format-integer-sequence"] = [],
         ["limits"] = [],
     };
+
+    /// <summary>
+    /// Test sets whose work package (docs/xpath31-plan.md) has not landed yet. At levels 30 and 31 every test of a listed set is skipped
+    /// with reason <c>unsupported:Xn</c>; a package deletes its own rows here when it merges (the sets then run). Level 20 ignores the list
+    /// (those sets are out of scope there anyway), and <see cref="IncludeUnlanded"/> (<c>--include-unlanded</c>) ignores it to measure the raw state.
+    /// Only sets that are wholly new territory are listed; mixed sets (<c>fn-round</c>, <c>prod-CastExpr</c>, ...) always run so their failures stay visible.
+    /// </summary>
+    public List<UnsupportedSets> Unsupported { get; } =
+    [
+        new("X1", "grammar and function items", "prod-InlineFunctionExpr", "prod-NamedFunctionRef", "prod-ArrowPostfix", "prod-LetClause", "prod-EQName",
+            "prod-FunctionCall", "misc-HigherOrderFunctions", "fn-function-name", "fn-function-arity"),
+        new("X2", "maps, arrays and the type model", "prod-MapConstructor", "prod-SquareArrayConstructor", "prod-CurlyArrayConstructor", "prod-Lookup",
+            "prod-UnaryLookup", "prod-MapTest", "prod-ArrayTest", "op-same-key", "xs-numeric"),
+        new("X3", "map and array functions", "map-*", "array-*"),
+        new("X4", "higher-order and sequence functions", "fn-function-lookup", "fn-for-each", "fn-for-each-pair", "fn-filter", "fn-fold-left", "fn-fold-right",
+            "fn-sort", "fn-apply", "fn-innermost", "fn-outermost", "fn-head", "fn-tail", "fn-has-children", "fn-path"),
+        new("X5", "math and miscellaneous 3.x functions", "math-*", "fn-contains-token", "fn-default-language", "fn-random-number-generator",
+            "fn-environment-variable", "fn-available-environment-variables", "fn-generate-id", "fn-collation-key", "fn-analyze-string", "fn-parse-xml",
+            "fn-parse-xml-fragment", "fn-unparsed-text", "fn-unparsed-text-lines", "fn-unparsed-text-available", "fn-uri-collection",
+            "op-base64Binary-greater-than", "op-base64Binary-less-than", "op-hexBinary-greater-than", "op-hexBinary-less-than"),
+        new("X6", "JSON and serialization", "fn-parse-json", "fn-json-doc", "fn-json-to-xml", "fn-xml-to-json", "fn-serialize", "method-*", "app-UseCaseJSON"),
+        new("X7", "formatting functions", "fn-format-number", "fn-format-date", "fn-format-dateTime", "fn-format-time", "fn-format-integer", "fn-parse-ietf-date"),
+        new("X8", "regex 3.1", "fn-matches.re"),
+        new("X9", "residual and application sets", "app-spec-examples", "fn-transform", "fn-load-xquery-module"),
+    ];
+
+    /// <summary>Ignore <see cref="Unsupported"/> (<c>--include-unlanded</c>): run every set the spec level admits.</summary>
+    public bool IncludeUnlanded { get; set; }
+
+    /// <summary>The package row that excludes <paramref name="setName"/> at the current level, or null.</summary>
+    public UnsupportedSets? UnlandedPackage(string setName) =>
+        LanguageVersion == XPathLanguageVersion.XPath20 || IncludeUnlanded ? null : Unsupported.FirstOrDefault(u => u.Matches(setName));
 
     /// <summary>
     /// XPath 1.0 compatibility mode switch (<c>--xp10-compat</c> / <c>--xp10-compat-all</c>). Off by default.
@@ -74,6 +121,16 @@ public sealed class SupportTable
 
 public enum Xp10Mode { Off, Tagged, All }
 
+/// <summary>One work package's test sets (names or globs with <c>*</c>) that are skipped until the package lands.</summary>
+public sealed class UnsupportedSets(string package, string description, params string[] sets)
+{
+    private readonly Regex[] _patterns = sets.Select(Program.Glob).ToArray();
+    public string Package { get; } = package;
+    public string Description { get; } = description;
+    public IReadOnlyList<string> Sets { get; } = sets;
+    public bool Matches(string setName) => _patterns.Any(p => p.IsMatch(setName));
+}
+
 public static class Applicability
 {
     /// <summary>Returns null when all dependencies hold, else a short skip reason.</summary>
@@ -89,6 +146,7 @@ public static class Applicability
     {
         var r = FirstUnsatisfied(set.Dependencies, table) ?? FirstUnsatisfied(tc.Dependencies, table);
         if (r != null) return r;
+        if (table.UnlandedPackage(set.Name) is { } pkg) return $"unsupported:{pkg.Package} ({pkg.Description})";
         if (tc.HasModule) return "dep:module (XQuery library module)";
         if (tc.Result == null) return "no-result-element";
         if (tc.Test != null && table.XQueryProlog.IsMatch(tc.Test)) return "xquery-prolog";

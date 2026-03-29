@@ -4,6 +4,12 @@ Everything here was checked against the code in `src/Xslt.XPath` and by evaluati
 
 Scope is **XPath 2.0 only**. XPath 3.x/3.1 syntax is not parsed: `let`, `!` (simple map), `||`, inline functions, maps/arrays, `typeswitch` and direct element constructors all fail with XPST0003.
 
+## Version modes
+
+`StaticContext.LanguageVersion` (`XPathLanguageVersion.XPath20` default, `XPath30`, `XPath31`; `WithLanguageVersion`, `Builder.LanguageVersion`) selects the language level of an expression. It is baked into the compiled `XPathExpression` at compile time, so 2.0 and 3.x expressions coexist in one process. The parser reads only the `LanguageFeatures` flags of the context it is given (`LanguageFeatureTable.For(version)`, one row per version); it never consults ambient state. The standard function library follows the version (`FunctionLibrary.ForVersion`, `Default20` is the 2.0 table, `Default31` adds the later modules); host functions registered on a clone of a standard library survive `WithLanguageVersion`. Modules (`IFunctionModule`, `FunctionModules`) register functions with a minimum version.
+
+Everything in the rest of this document describes XPath 2.0 mode, which stays strictly 2.0: every construct below under "Not implemented" and every 3.x construct is XPST0003 (syntax) or XPST0017 (function) at level 20. `tests/Xslt.XPath.Tests/VersionModeTests.cs` holds one negative test per row. Implemented behind the flags so far: `||` (`StringConcat`, parsed to `fn:concat`) and the simple map operator `!` (`SimpleMap`), both at 3.0 and 3.1. The `DynamicContext` hook seams for later packages (`Serializer`, `UnparsedTextResolver`, `EnvironmentProvider`, `XmlParser`, `FunctionItemResolver`) default to the error the function would raise. The XSLT compiler opts in per stylesheet by building its `StaticContext` with `LanguageVersion` (wiring belongs to the XSLT side). A full version matrix replaces this section in package X9.
+
 ## Grammar
 
 | Feature | Status | Notes |

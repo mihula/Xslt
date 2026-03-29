@@ -30,7 +30,7 @@ public sealed class XPathExpression
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
-        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor);
+        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion);
         new Checker(sc).Check(ast, sc.VariableNames);
         return new XPathExpression(xpath, ast, sc);
     }
@@ -68,6 +68,7 @@ public sealed class XPathExpression
                 case Sequence s: foreach (var i in s.Items) Check(i, vars); break;
                 case Ast.Range r: Check(r.From, vars); Check(r.To, vars); break;
                 case Binary b: Check(b.Left, vars); Check(b.Right, vars); break;
+                case SimpleMap m: Check(m.Left, vars); Check(m.Right, vars); break;
                 case Unary u: Check(u.Operand, vars); break;
                 case If i: Check(i.Cond, vars); Check(i.Then, vars); Check(i.Else, vars); break;
                 case For f: CheckBindings(f.Bindings, f.Return, vars); break;
