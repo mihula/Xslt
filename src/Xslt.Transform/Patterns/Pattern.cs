@@ -28,7 +28,7 @@ internal enum PatternHead
 /// This is equivalent to the specification's "evaluate with some ancestor-or-self as context" definition, without evaluating
 /// the whole path for every candidate node. Nodes can be pre-selected through <see cref="IndexKinds"/> / <see cref="IndexName"/>.
 /// </summary>
-internal sealed class Pattern
+internal sealed partial class Pattern
 {
     private sealed class PStep(Axis axis, NodeTest test, Expr[] predicates, bool viaDescendant)
     {
@@ -58,10 +58,11 @@ internal sealed class Pattern
     /// <summary>The exact node name a matching node must have, or null when any name of the kinds is possible.</summary>
     public QName? IndexName { get; }
 
-    private Pattern(PStep[] steps, PatternHead head, Expr? headExpr, bool headViaDescendant, StaticContext sc, double priority)
+    private Pattern(PStep[] steps, PatternHead head, Expr? headExpr, bool headViaDescendant, StaticContext sc, double priority, Expr? general = null)
     {
+        _general = general;
         _steps = steps; _head = head; _headExpr = headExpr; _headViaDescendant = headViaDescendant; _static = sc; DefaultPriority = priority;
-        (IndexKinds, IndexName) = ComputeIndex(steps, head);
+        (IndexKinds, IndexName) = general != null ? (GeneralKinds, null) : ComputeIndex(steps, head);
     }
 
     // ------------------------------------------------------------------ compilation
@@ -69,6 +70,7 @@ internal sealed class Pattern
     /// <summary>Compiles a (possibly union) pattern into its alternatives. Invalid patterns are XTSE0340.</summary>
     public static Pattern[] Compile(CompileContext cc, string text, Scope scope, XElement el)
     {
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) return Compile30(cc, text, scope, el);
         var parts = SplitUnion(text);
         var result = new Pattern[parts.Count];
         for (int i = 0; i < parts.Count; i++)
@@ -282,8 +284,13 @@ internal sealed class Pattern
     /// True if <paramref name="node"/> matches. <paramref name="context"/> supplies the global variable bindings and run-wide settings
     /// (predicates are evaluated in a copy of it, with the candidate node as focus; the caller's focus is not touched).
     /// </summary>
-    public bool Matches(INode node, DynamicContext context)
+    public bool Matches(INode node, DynamicContext context) => Matches((IItem)node, context);
+
+    /// <summary>As <see cref="Matches(INode, DynamicContext)"/> for any item (XSLT 3.0 patterns such as <c>.[. instance of xs:integer]</c> can match atomic values).</summary>
+    public bool Matches(IItem item, DynamicContext context)
     {
+        if (_general != null) return MatchesGeneral(item, context);
+        if (item is not INode node) return false;
         // The current captured substrings (regex-group()) are empty while a pattern is evaluated (XSLT 2.0 section 15.2).
         var groups = Text.RegexGroupHolder.Active;
         var savedMatch = groups?.Match;

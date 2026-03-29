@@ -62,7 +62,7 @@ internal static class TemplateDeclaration
         }
 
         if (match == null) return;
-        var modes = ParseModes(modeAttr, scope, el);
+        var modes = ParseModes(cc, modeAttr, scope, el);
         int alt = 0;
         foreach (var pattern in Pattern.Compile(cc, match, scope, el))
         {
@@ -83,18 +83,21 @@ internal static class TemplateDeclaration
 
     private static readonly QName AllModes = new("", "#all");
 
-    private static List<QName> ParseModes(string? attr, Scope scope, XElement el)
+    private static List<QName> ParseModes(CompileContext cc, string? attr, Scope scope, XElement el)
     {
         var result = new List<QName>();
-        if (attr == null) { result.Add(ModeNames.Default); return result; }
+        bool v30 = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        if (attr == null) { result.Add(v30 ? Modes.ModeSyntax.DefaultModeOf(el) : ModeNames.Default); return result; }
         foreach (var tok in attr.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
-            if (tok == "#default") result.Add(ModeNames.Default);
+            if (v30 && tok == "#default") result.Add(Modes.ModeSyntax.DefaultModeOf(el));
+            else if (v30 && tok == "#unnamed") result.Add(ModeNames.Default);
+            else if (tok == "#default") result.Add(ModeNames.Default);
             else if (tok == "#all") result.Add(AllModes);
             else if (tok == "#current") throw new XsltStaticException("XTSE0550", "#current is not allowed in the mode attribute of xsl:template");
             else
             {
-                var q = scope.ResolveQName(tok, false, el, "XTSE0550");
+                var q = v30 ? Modes.ModeSyntax.ResolveEQName(tok, scope, "XTSE0550") : scope.ResolveQName(tok, false, el, "XTSE0550");
                 ReservedNames.Check(q, "mode name");
                 result.Add(q);
             }
