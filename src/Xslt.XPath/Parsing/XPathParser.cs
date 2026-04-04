@@ -88,6 +88,7 @@ internal sealed class ParserCore
         if (text.Length > 2 && text[0] == 'Q' && text[1] == '{')
         {
             var (braced, local) = XPathLexer.SplitBraced(text);
+            if (braced == "http://www.w3.org/2000/xmlns/") throw new XPathStaticException("XQST0070", "The namespace URI http://www.w3.org/2000/xmlns/ cannot be used in an EQName", pos);
             return new QName(braced, local!);
         }
         int i = text.IndexOf(':');
@@ -884,6 +885,9 @@ internal sealed class ParserCore
     /// <summary><c>name#arity</c>; the current token is the name.</summary>
     private Expr ParseNamedFunctionRef()
     {
+        var nameText = Text(_cur);
+        if (nameText.IndexOf(':') < 0 && (IsReservedFunctionName(nameText) || IsKindTestName(nameText)))
+            throw Fail($"'{nameText}' is a reserved function name and cannot be used in a named function reference", _cur.Start);
         var name = Resolve(Text(_cur), _ns.DefaultFunctionNamespace, _cur.Start);
         Advance(); // name
         Advance(); // #

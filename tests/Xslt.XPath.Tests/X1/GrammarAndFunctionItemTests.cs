@@ -95,6 +95,10 @@ public class GrammarAndFunctionItemTests
         Assert.Equal("XPST0017", Code("nofn#1"));
         Assert.Equal("XPST0017", Code("abs#3"));
         Assert.Equal("XPST0017", Code("ex:nofn#0"));
+        Assert.Equal("XPST0003", Code("exists(attribute#0)"));
+        Assert.Equal("XPST0003", Code("exists(if#1)"));
+        Assert.Equal("XPST0003", Code("exists(function#1)"));
+        Assert.Equal("XQST0070", Code("/Q{ http://www.w3.org/2000/xmlns/}a"));
         Assert.Equal("FOAR0002", Code("abs#340282366920938463463374607431768211456"));
     }
 
