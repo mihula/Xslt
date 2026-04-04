@@ -109,6 +109,74 @@ public class StaticDeclarationTests
     public void AvailableSystemProperties_IsNotAvailableInXslt20() =>
         Assert.Equal("XPST0017", T.Code(T.Body("<xsl:value-of select=\"available-system-properties()\"/>"), options: V20));
 
+    // ------------------------------------------------------------------ modules: static declarations in document order
+
+    private static string ModuleSheet(string decls) => $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\">{decls}</xsl:stylesheet>";
+
+    private static string RunModules(string main, params (string Name, string Text)[] modules)
+    {
+        var files = modules.ToDictionary(m => "file:///test/" + m.Name, m => m.Text);
+        return T.Out(main, options: new XsltCompilerOptions
+        {
+            ProcessorVersion = XsltProcessorVersion.Xslt30,
+            StylesheetResolver = uri => files.TryGetValue(uri.AbsoluteUri, out var s) ? new MemoryStream(System.Text.Encoding.UTF8.GetBytes(s)) : null,
+        });
+    }
+
+    private static string? CodeModules(string main, params (string Name, string Text)[] modules)
+    {
+        try { RunModules(main, modules); return null; }
+        catch (Xslt.XPath.Xdm.XPathErrorException e) { return e.ErrorCode; }
+    }
+
+    private const string StaticOne = "<xsl:variable name=\"p\" static=\"yes\" select=\"1\"/>";
+
+    [Fact]
+    public void IncludedStaticVariable_IsVisibleToUseWhenAfterTheInclude() =>
+        Assert.Equal("<r>ok</r>", RunModules(
+            ModuleSheet("<xsl:include href=\"a.xsl\"/><xsl:template match=\"/\" use-when=\"$p = 1\"><r>ok</r></xsl:template>"),
+            ("a.xsl", ModuleSheet(StaticOne))));
+
+    [Fact]
+    public void StaticVariable_IsVisibleInAnImportedModuleDeclaredAfterIt() =>
+        Assert.Equal("<r>ok</r>", RunModules(
+            ModuleSheet("<xsl:variable name=\"q\" static=\"yes\" select=\"true()\"/><xsl:import href=\"a.xsl\"/><xsl:template match=\"/\" use-when=\"$q\"><r>ok</r></xsl:template>"),
+            ("a.xsl", ModuleSheet("<xsl:template name=\"x\" use-when=\"$q\"/>"))));
+
+    [Fact]
+    public void ImportMayFollowOtherDeclarations_InXslt30() =>
+        Assert.Equal("<r/>", RunModules(ModuleSheet("<xsl:template match=\"/\"><r/></xsl:template><xsl:import href=\"a.xsl\"/>"), ("a.xsl", ModuleSheet(""))));
+
+    [Fact]
+    public void StaticDeclaredAgainAtLowerPrecedenceAfterwards_KeepsTheHigherOne() =>
+        Assert.Equal("<r>3</r>", RunModules(
+            ModuleSheet("<xsl:variable name=\"p\" static=\"yes\" select=\"3\"/><xsl:import href=\"a.xsl\"/><xsl:template match=\"/\"><r><xsl:value-of select=\"$p\"/></r></xsl:template>"),
+            ("a.xsl", ModuleSheet(StaticOne))));
+
+    [Fact]
+    public void StaticDeclaredAgainAtHigherPrecedence_WithAnotherValue_IsXTSE3450() =>
+        Assert.Equal("XTSE3450", CodeModules(
+            ModuleSheet("<xsl:import href=\"a.xsl\"/><xsl:variable name=\"p\" static=\"yes\" select=\"3\"/><xsl:template match=\"/\"/>"),
+            ("a.xsl", ModuleSheet(StaticOne))));
+
+    [Fact]
+    public void StaticDeclaredAgainAtHigherPrecedence_WithTheSameValue_IsAccepted() =>
+        Assert.Equal("<r>1</r>", RunModules(
+            ModuleSheet("<xsl:import href=\"a.xsl\"/><xsl:variable name=\"p\" static=\"yes\" select=\"1\"/><xsl:template match=\"/\"><r><xsl:value-of select=\"$p\"/></r></xsl:template>"),
+            ("a.xsl", ModuleSheet(StaticOne))));
+
+    [Fact]
+    public void ShadowAttributeOnInclude_Href() =>
+        Assert.Equal("<r>from a</r>", RunModules(
+            ModuleSheet("<xsl:variable name=\"n\" static=\"yes\" select=\"'a'\"/><xsl:include _href=\"{$n}.xsl\"/>"),
+            ("a.xsl", ModuleSheet("<xsl:template match=\"/\"><r>from a</r></xsl:template>"))));
+
+    [Fact]
+    public void StaticVariable_StaticBaseUri_FollowsXmlBase() =>
+        Assert.Equal("<r>http://www.example.com/sub</r>", T.Out(
+            $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xml:base=\"http://www.example.com/dir/\"><xsl:variable name=\"b\" static=\"yes\" select=\"static-base-uri()\" xml:base=\"../sub\"/>" +
+            "<xsl:template match=\"/\"><r><xsl:value-of select=\"$b\"/></r></xsl:template></xsl:stylesheet>", options: V30()));
+
     [Fact]
     public void ForwardsCompatibility_ThresholdIs30() =>
         // version 3.1 is forwards-compatible in a 3.0 processor, version 3.0 is not (an unknown attribute is an error).

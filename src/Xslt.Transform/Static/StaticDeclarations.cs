@@ -7,6 +7,19 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Static;
 
+/// <summary>One import level of the module tree: a module and the modules it includes share a level; an imported module has a level whose parent is the importer's.</summary>
+internal sealed class ModuleLevel(ModuleLevel? parent)
+{
+    public ModuleLevel? Parent { get; } = parent;
+
+    /// <summary>True if this level is an ancestor (an importing level) of <paramref name="other"/>, not <paramref name="other"/> itself.</summary>
+    public bool IsStrictAncestorOf(ModuleLevel other)
+    {
+        for (var l = other.Parent; l != null; l = l.Parent) if (ReferenceEquals(l, this)) return true;
+        return false;
+    }
+}
+
 /// <summary>
 /// XSLT 3.0 static parameters and static variables (<c>static="yes"</c> on a top-level <c>xsl:param</c> or <c>xsl:variable</c>), and the
 /// shadow attributes (<c>_name</c>) that are evaluated with them (XSLT 3.0 sections 9.5 and 3.14). Both are evaluated while the stylesheet
@@ -19,6 +32,11 @@ internal sealed class StaticDeclarations
 
     /// <summary>The value of each static declaration element, so that the declaration handler can bind the same value at run time.</summary>
     public Dictionary<XElement, ISequence> ByElement { get; } = [];
+
+    /// <summary>The import level of the module being loaded (set by the module loader): static declarations of an importing module have a higher import precedence than those of the modules it imports.</summary>
+    public ModuleLevel Level { get; set; } = new(null);
+
+    private readonly Dictionary<QName, (bool IsParam, ModuleLevel Level)> _declared = [];
 
     /// <summary>The <c>xsl:global-context-item</c> declaration, or null.</summary>
     public ContextItemDeclaration? GlobalContextItem { get; set; }
@@ -52,7 +70,6 @@ internal sealed class StaticDeclarations
         bool required = isParam && el.Attribute("required") is { } r && YesNo(r);
         if (required && select != null) throw new XsltStaticException("XTSE0010", $"The required static parameter ${name} must not have a select attribute");
         if (el.Attribute("visibility") != null) throw new XsltStaticException("XTSE0090", $"The static {(isParam ? "parameter" : "variable")} ${name} must not have a visibility attribute");
-        if (Values.ContainsKey(name)) throw new XsltStaticException("XTSE3450", $"The static variable ${name} is declared twice");
         var type = el.Attribute("as") is { } asAttr ? SeqType.Compile(cc, asAttr.Value, scope, scope.Backwards) : null;
 
         ISequence value;
@@ -71,8 +88,29 @@ internal sealed class StaticDeclarations
                 catch (XsltDynamicException e) { throw new XsltStaticException(isParam ? "XTDE0050" : e.ErrorCode, e.Message); }
             }
         }
+        // A name may be declared again at another import precedence (XSLT 3.0 section 9.5): a declaration of a module that imports the
+        // earlier one's module has the higher precedence and the earlier (lower-precedence) one must agree with it (XTSE3450); a declaration
+        // that comes after a higher-precedence one is overridden and keeps that one's value.
+        if (_declared.TryGetValue(name, out var earlier))
+        {
+            if (earlier.Level.IsStrictAncestorOf(Level)) value = Values[name];   // the earlier declaration has the higher precedence
+            else if (earlier.IsParam != isParam || !SameValue(Values[name], value))
+                throw new XsltStaticException("XTSE3450", $"The static {(isParam ? "parameter" : "variable")} ${name} is declared again with a different value or kind");
+        }
+        else _declared[name] = (isParam, Level);
         Values[name] = value;
         ByElement[el] = value;
+    }
+
+    private static bool SameValue(ISequence a, ISequence b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            var x = a[i]; var y = b[i];
+            if (x.GetType() != y.GetType() || !(x is IAtomicValue ax && y is IAtomicValue ay ? ax.StringValue == ay.StringValue : ReferenceEquals(x, y))) return false;
+        }
+        return true;
     }
 
     private static bool YesNo(XAttribute a) => a.Value.Trim() switch

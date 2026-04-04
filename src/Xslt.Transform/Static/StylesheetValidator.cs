@@ -30,7 +30,18 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private readonly HashSet<string> _inputTypeAnnotations = [];
 
     /// <summary>Validates the module whose <c>xsl:stylesheet</c> / <c>xsl:transform</c> element is <paramref name="root"/> and applies <c>use-when</c>.</summary>
-    public void ProcessModule(XElement root)
+    public void ProcessModule(XElement root, Action<XElement>? onReference = null)
+    {
+        var savedReference = _onReference;
+        _onReference = onReference;
+        try { ProcessModuleCore(root); }
+        finally { _onReference = savedReference; }
+    }
+
+    /// <summary>XSLT 3.0: called for each top-level xsl:include and xsl:import that survives use-when, so that the module can be loaded at that position.</summary>
+    private Action<XElement>? _onReference;
+
+    private void ProcessModuleCore(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
         StaticDeclarations.ResolveShadowAttributes(cc, root);
@@ -76,7 +87,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         foreach (var child in parent.Elements().ToList())
         {
             StaticDeclarations.ResolveShadowAttributes(cc, child);
+            // An unknown top-level element is ignored in forwards-compatible mode, so its use-when is not even evaluated (forwards-008).
+            if (child.Name.Namespace == XsltNs.Xsl && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+                && !(XsltSchema.TryGet(child.Name.LocalName, cc.Options.ProcessorVersion, out var known) && known.IsDeclaration) && Forwards(child))
+                continue;
             if (!UseWhen.IsIncluded(cc, child)) child.Remove();
+            else if (_onReference != null && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+                && child.Name.Namespace == XsltNs.Xsl && child.Name.LocalName is "include" or "import")
+                _onReference(child);
             else if (parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(child))
             {
                 ApplyUseWhen(child); // the body of a static declaration must be empty once its excluded elements are gone

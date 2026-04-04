@@ -164,7 +164,8 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XNamespace.None) continue;
-            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation"))
+            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation") && !scope.Forwards
+                && !Static.XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion))
                 throw new XsltStaticException("XTSE0090", $"Unknown attribute '{a.Name.LocalName}' on xsl:copy-of");
         }
         if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))
