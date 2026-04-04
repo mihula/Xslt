@@ -16,6 +16,16 @@ internal enum TokenKind : byte
     DoublePipe,
     /// <summary>! not followed by = (XPath 3.0 simple map operator).</summary>
     Bang,
+    /// <summary>{ and } (inline function bodies; only the parser's language features decide whether they are accepted).</summary>
+    LBrace, RBrace,
+    /// <summary># (named function references).</summary>
+    Hash,
+    /// <summary>:= (let bindings).</summary>
+    ColonEq,
+    /// <summary>=> (arrow operator).</summary>
+    Arrow,
+    /// <summary>Q{uri}* (wildcard in a braced namespace).</summary>
+    BracedUriStar,
 }
 
 /// <summary>Lexical token: kind plus a span into the source. Text is materialized lazily by the consumer.</summary>

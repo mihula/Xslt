@@ -287,6 +287,7 @@ internal static class CoreFunctions
         if (x is INode nx)
             return y is INode ny && DeepEqualNode(nx, ny);
         if (y is INode) return false;
+        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
         return AtomicEq((IAtomicValue)x, (IAtomicValue)y, true);
     }
 

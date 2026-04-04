@@ -20,6 +20,7 @@ public static partial class Atomics
     {
         IAtomicValue a => a,
         INode n => n.TypedValue,
+        XdmFunctionItem => throw new XPathException("FOTY0013", "A function item cannot be atomized"),
         _ => throw new XPathException("XPTY0004", "Item cannot be atomized"),
     };
 

@@ -23,7 +23,14 @@ public sealed class SupportTable
     public XPathLanguageVersion LanguageVersion
     {
         get => _languageVersion;
-        set { _languageVersion = value; SpecVersions["XP"] = (int)value; }
+        set
+        {
+            _languageVersion = value;
+            SpecVersions["XP"] = (int)value;
+            // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on (work package X1).
+            if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("higherOrderFunctions");
+            else Supported["feature"].Remove("higherOrderFunctions");
+        }
     }
 
     /// <summary>type -> supported values. Types not listed here are unsupported. An empty set means "nothing of that type is supported".</summary>
@@ -53,8 +60,6 @@ public sealed class SupportTable
     /// </summary>
     public List<UnsupportedSets> Unsupported { get; } =
     [
-        new("X1", "grammar and function items", "prod-InlineFunctionExpr", "prod-NamedFunctionRef", "prod-ArrowPostfix", "prod-LetClause", "prod-EQName",
-            "prod-FunctionCall", "misc-HigherOrderFunctions", "fn-function-name", "fn-function-arity"),
         new("X2", "maps, arrays and the type model", "prod-MapConstructor", "prod-SquareArrayConstructor", "prod-CurlyArrayConstructor", "prod-Lookup",
             "prod-UnaryLookup", "prod-MapTest", "prod-ArrayTest", "op-same-key", "xs-numeric"),
         new("X3", "map and array functions", "map-*", "array-*"),

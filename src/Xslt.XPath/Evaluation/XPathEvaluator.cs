@@ -77,6 +77,12 @@ public static class XPathEvaluator
                 }
             case Cast cs: return EvalCast(cs, c);
             case Castable ca: return XsBoolean.Of(EvalCastable(ca, c));
+            case Let l: return EvalLet(l, c);
+            case NamedFunctionRef nf: return EvalNamedRef(nf, c);
+            case InlineFunction inl: return new InlineFunctionItem(inl.Params, inl.ReturnType, inl.Body, c.Scope);
+            case DynamicCall dc: return EvalDynamicCall(dc, c);
+            case PartialCall pc: return EvalPartialCall(pc, c);
+            case Switch sw: return EvalSwitch(sw, c);
             default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
         }
     }
@@ -117,6 +123,74 @@ public static class XPathEvaluator
         for (int i = 0; i < n; i++) args[i] = Eval(f.Args[i], c);
         if (c.XPath10Compatibility) XPath10Compat.ConvertArguments(f.Name, args);
         return fn(c, args);
+    }
+
+    // ------------------------------------------------------------------ XPath 3.0: let, function items, switch
+
+    private static ISequence EvalLet(Let l, DynamicContext c)
+    {
+        var saved = c.Scope;
+        try
+        {
+            foreach (var b in l.Bindings) c.Scope = new VarScope(b.Var, Eval(b.In, c), c.Scope);
+            return Eval(l.Return, c);
+        }
+        finally { c.Scope = saved; }
+    }
+
+    private static ISequence EvalNamedRef(NamedFunctionRef nf, DynamicContext c) =>
+        FunctionItemFactory.Lookup(nf.Name, nf.Arity, c) as ISequence
+        ?? throw new XPathException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
+
+    private static XdmFunctionItem FunctionOperand(ISequence target)
+    {
+        if (target.Count == 1 && target[0] is XdmFunctionItem f) return f;
+        throw new XPathException("XPTY0004", target.Count == 0
+            ? "The operand of a dynamic function call is the empty sequence"
+            : target.Count > 1 ? "The operand of a dynamic function call is a sequence of more than one item" : "The operand of a dynamic function call is not a function item");
+    }
+
+    private static ISequence EvalDynamicCall(DynamicCall dc, DynamicContext c)
+    {
+        var f = FunctionOperand(Eval(dc.Target, c));
+        int n = dc.Args.Length;
+        if (f.Arity != n) throw new XPathException("XPTY0004", $"A function of arity {f.Arity} was called with {n} arguments");
+        var args = new ISequence[n];
+        for (int i = 0; i < n; i++) args[i] = Eval(dc.Args[i], c);
+        return f.Call(args, c);
+    }
+
+    private static ISequence EvalPartialCall(PartialCall pc, DynamicContext c)
+    {
+        var f = FunctionOperand(Eval(pc.Target, c));
+        int n = pc.Args.Length;
+        if (f.Arity != n) throw new XPathException("XPTY0004", $"A function of arity {f.Arity} was given {n} arguments in a partial application");
+        var bound = new ISequence?[n];
+        for (int i = 0; i < n; i++) bound[i] = pc.Args[i] is ArgumentPlaceholder ? null : Eval(pc.Args[i], c);
+        return new PartialFunctionItem(f, bound);
+    }
+
+    private static ISequence EvalSwitch(Switch sw, DynamicContext c)
+    {
+        var operand = Atomics.AtomizeToSequence(Eval(sw.Operand, c));
+        foreach (var cs in sw.Cases)
+            foreach (var v in cs.Values)
+                if (SwitchEqual(operand, Atomics.AtomizeToSequence(Eval(v, c)))) return Eval(cs.Return, c);
+        return Eval(sw.Default, c);
+    }
+
+    /// <summary>Case matching of <c>switch</c>: the atomized sequences are deep-equal (NaN equals NaN, values of unrelated types are not equal).</summary>
+    private static bool SwitchEqual(ISequence a, ISequence b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+        {
+            var x = (IAtomicValue)a[i]; var y = (IAtomicValue)b[i];
+            if (x is XsDouble { Value: double dx } && double.IsNaN(dx) && y is XsDouble { Value: double dy } && double.IsNaN(dy)) continue;
+            try { if (!Atomics.ValueCompare(BinaryOp.ValEq, x, y, null)) return false; }
+            catch (XPathException) { return false; }
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ ranges / unary
@@ -599,6 +673,7 @@ public static class XPathEvaluator
     private static bool ItemMatches(IItem item, SequenceType t)
     {
         if (t.IsAnyItem) return true;
+        if (t.Function is { } fn) return item is XdmFunctionItem f && Coercion.FunctionMatches(f, fn);
         if (t.KindTest != null)
         {
             if (item is not INode node) return false;

@@ -93,6 +93,18 @@ public class VersionModeTests
     [InlineData("1 instance of function(*)")]
     [InlineData("1 instance of map(*)")]
     [InlineData("1 instance of array(*)")]
+    [InlineData("1 instance of function(xs:integer) as item()")]
+    [InlineData("1 instance of (xs:integer)")]
+    [InlineData("(abs#1)(1)")]
+    [InlineData("(1)(2)")]
+    [InlineData("function($x) { $x }(1)")]
+    [InlineData("function() as item()* { 1 }")]
+    [InlineData("Q{urn:x}*")]
+    [InlineData("/Q{urn:x}a")]
+    [InlineData("let $x := 1, $y := 2 return $x + $y")]
+    [InlineData("concat(?, 'a')")]
+    [InlineData("'a' => upper-case()")]
+    [InlineData("a#1")]
     public void XPath20RejectsXPath3Syntax(string expr) => Assert.Equal("XPST0003", Code(expr, XPathLanguageVersion.XPath20));
 
     [Theory]

@@ -1,4 +1,5 @@
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions.FunctionItems;
 using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Functions.HigherOrder;
 using Xslt.XPath.Functions.Json;
@@ -37,6 +38,13 @@ public sealed class FunctionRegistry(FunctionLibrary library, XPathLanguageVersi
         return this;
     }
 
+    /// <summary>Declares the signature of a function (see <see cref="FunctionLibrary.RegisterSignature"/>) when <paramref name="since"/> is not newer than <see cref="Version"/>.</summary>
+    public FunctionRegistry RegisterSignature(QName name, int arity, FunctionSignature signature, XPathLanguageVersion since = XPathLanguageVersion.XPath20)
+    {
+        if (since <= Version) Library.RegisterSignature(name, arity, signature);
+        return this;
+    }
+
     /// <summary>Registers an fn: function.</summary>
     public FunctionRegistry RegisterFn(string local, int minArgs, int maxArgs, XPathFunction fn, XPathLanguageVersion since = XPathLanguageVersion.XPath20) =>
         Register(new QName(FunctionLibrary.FnNamespace, local), minArgs, maxArgs, fn, since);
@@ -54,6 +62,7 @@ public static class FunctionModules
     /// <summary>Modules of the later work packages (X3 to X8). Empty stubs until a package fills them.</summary>
     public static IReadOnlyList<IFunctionModule> Additional { get; } =
     [
+        new FunctionItemFunctionsModule(),   // X1: fn:function-name, fn:function-arity, fn:function-lookup
         new MapFunctionsModule(),            // X3
         new ArrayFunctionsModule(),          // X3
         new HigherOrderFunctionsModule(),    // X4

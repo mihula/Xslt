@@ -6,9 +6,12 @@ namespace Xslt.XPath.Parsing;
 internal struct XPathLexer
 {
     private readonly string _s;
+    private readonly bool _bracedUri;
     private int _pos;
 
-    public XPathLexer(string source) { _s = source; _pos = 0; }
+    /// <param name="source">The expression text.</param>
+    /// <param name="bracedUri">True when <c>Q{uri}local</c> is a name (XPath 3.0 and later); at level 2.0 a <c>Q</c> is an ordinary name and <c>{</c> a syntax error.</param>
+    public XPathLexer(string source, bool bracedUri = false) { _s = source; _bracedUri = bracedUri; _pos = 0; }
 
     public readonly string Source => _s;
 
@@ -27,12 +30,17 @@ internal struct XPathLexer
             case ',': return Single(TokenKind.Comma);
             case '@': return Single(TokenKind.At);
             case '$': return Single(TokenKind.Dollar);
+            case '{': return Single(TokenKind.LBrace);
+            case '}': return Single(TokenKind.RBrace);
+            case '#': return Single(TokenKind.Hash);
             case '|':
                 if (Peek(1) == '|') return Make(TokenKind.DoublePipe, 2);
                 return Single(TokenKind.Pipe);
             case '+': return Single(TokenKind.Plus);
             case '-': return Single(TokenKind.Minus);
-            case '=': return Single(TokenKind.Eq);
+            case '=':
+                if (Peek(1) == '>') return Make(TokenKind.Arrow, 2);
+                return Single(TokenKind.Eq);
             case '?': return Single(TokenKind.Question);
             case '/':
                 if (Peek(1) == '/') return Make(TokenKind.SlashSlash, 2);
@@ -50,6 +58,7 @@ internal struct XPathLexer
                 return Single(TokenKind.Gt);
             case ':':
                 if (Peek(1) == ':') return Make(TokenKind.ColonColon, 2);
+                if (Peek(1) == '=') return Make(TokenKind.ColonEq, 2);
                 throw Error("unexpected character ':'", start);
             case '*':
                 if (Peek(1) == ':' && IsNameStart(Peek(2)))
@@ -161,6 +170,7 @@ internal struct XPathLexer
     {
         int start = _pos;
         ScanNCName();
+        if (_bracedUri && _pos == start + 1 && _s[start] == 'Q' && Peek(0) == '{') return ScanBracedName(start);
         if (Peek(0) == ':')
         {
             char n = Peek(1);
@@ -176,6 +186,40 @@ internal struct XPathLexer
             }
         }
         return new Token(TokenKind.Name, start, _pos - start);
+    }
+
+    /// <summary><c>Q{uri}local</c> (a <see cref="TokenKind.Name"/> whose text starts with <c>Q{</c>) or <c>Q{uri}*</c> (<see cref="TokenKind.BracedUriStar"/>). The cursor is on the '{'.</summary>
+    private Token ScanBracedName(int start)
+    {
+        int open = _pos;
+        int close = _s.IndexOf('}', open + 1);
+        int inner = _s.IndexOf('{', open + 1);
+        if (close < 0 || (inner >= 0 && inner < close)) throw Error("malformed braced URI literal", start);
+        _pos = close + 1;
+        if (Peek(0) == '*')
+        {
+            _pos++;
+            return new Token(TokenKind.BracedUriStar, start, _pos - start);
+        }
+        if (!IsNameStart(Peek(0))) throw Error("expected a local name after the braced URI literal", _pos);
+        ScanNCName();
+        return new Token(TokenKind.Name, start, _pos - start);
+    }
+
+    /// <summary>The URI and local name of a braced name token text (<c>Q{uri}local</c>, local null for <c>Q{uri}*</c>); the URI has its whitespace normalized.</summary>
+    internal static (string Uri, string? Local) SplitBraced(ReadOnlySpan<char> text)
+    {
+        int close = text.IndexOf('}');
+        var uri = text[2..close].ToString();
+        var rest = text[(close + 1)..];
+        return (CollapseSpace(uri), rest is "*" ? null : rest.ToString());
+    }
+
+    private static string CollapseSpace(string s)
+    {
+        char[] ws = [' ', '\t', '\r', '\n'];
+        if (s.IndexOfAny(ws) < 0) return s;
+        return string.Join(' ', s.Split(ws, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static bool IsDigit(char c) => c >= '0' && c <= '9';

@@ -73,6 +73,40 @@ public sealed class XPathExpression
                 case If i: Check(i.Cond, vars); Check(i.Then, vars); Check(i.Else, vars); break;
                 case For f: CheckBindings(f.Bindings, f.Return, vars); break;
                 case Quantified q: CheckBindings(q.Bindings, q.Satisfies, vars); break;
+                case Let l: CheckBindings(l.Bindings, l.Return, vars); break;
+                case NamedFunctionRef nf:
+                    if (!sc.Functions.TryGet(nf.Name, nf.Arity, out _))
+                        throw new XPathStaticException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
+                    break;
+                case InlineFunction inl:
+                {
+                    var inner = vars;
+                    foreach (var p in inl.Params)
+                    {
+                        if (p.Type != null) CheckItemType(p.Type);
+                        if (inner != null) inner = new HashSet<QName>(inner) { p.Name };
+                    }
+                    if (inl.ReturnType != null) CheckItemType(inl.ReturnType);
+                    Check(inl.Body, inner);
+                    break;
+                }
+                case DynamicCall dc:
+                    Check(dc.Target, vars);
+                    foreach (var a in dc.Args) Check(a, vars);
+                    break;
+                case PartialCall pc:
+                    Check(pc.Target, vars);
+                    foreach (var a in pc.Args) Check(a, vars);
+                    break;
+                case Switch sw:
+                    Check(sw.Operand, vars);
+                    foreach (var cs in sw.Cases)
+                    {
+                        foreach (var v in cs.Values) Check(v, vars);
+                        Check(cs.Return, vars);
+                    }
+                    Check(sw.Default, vars);
+                    break;
                 case Filter f:
                     Check(f.Primary, vars);
                     foreach (var p in f.Predicates) Check(p, vars);
@@ -97,6 +131,11 @@ public sealed class XPathExpression
         {
             if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name))
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
+            if (t.Function is { } fn)
+            {
+                if (fn.Params != null) foreach (var p in fn.Params) CheckItemType(p);
+                if (fn.Return != null) CheckItemType(fn.Return);
+            }
         }
 
         private static void CheckCastTarget(QName target)

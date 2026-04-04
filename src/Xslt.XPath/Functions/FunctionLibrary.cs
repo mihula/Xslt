@@ -15,6 +15,7 @@ public sealed class FunctionLibrary
 
     private readonly Dictionary<(QName, int), XPathFunction> _fixed = [];
     private readonly Dictionary<QName, (int Min, XPathFunction Fn)> _variadic = [];
+    private Dictionary<(QName, int), FunctionSignature>? _signatures;
 
     // Registrations made on a clone of a standard library (host functions such as XSLT's key()). They are replayed on top of
     // another version's standard library by WithVersion. Null on the standard libraries and on libraries built from scratch.
@@ -94,6 +95,24 @@ public sealed class FunctionLibrary
     public FunctionLibrary RegisterFn(string local, int minArgs, int maxArgs, XPathFunction fn) =>
         Register(new QName(FnNamespace, local), minArgs, maxArgs, fn);
 
+    /// <summary>
+    /// Declares the parameter and result types of a registered function so that a function item made from it (<c>f#n</c>, <c>function-lookup</c>)
+    /// answers type tests and coerces its arguments (work package X4 registers the F&amp;O signature table here).
+    /// </summary>
+    public FunctionLibrary RegisterSignature(QName name, int arity, FunctionSignature signature)
+    {
+        (_signatures ??= [])[(name, arity)] = signature;
+        return this;
+    }
+
+    /// <summary>The declared signature of a function, or false when none was registered (the function item is then untyped).</summary>
+    public bool TryGetSignature(QName name, int arity, out FunctionSignature signature)
+    {
+        if (_signatures != null && _signatures.TryGetValue((name, arity), out signature!)) return true;
+        signature = null!;
+        return false;
+    }
+
     /// <summary>Independent copy of this registry (registrations on the copy do not affect the original).</summary>
     public FunctionLibrary Clone()
     {
@@ -102,6 +121,7 @@ public sealed class FunctionLibrary
         else if (_derivedFromStandard) { c._derivedFromStandard = true; c._baseVersion = _baseVersion; c._custom = [.. _custom!]; }
         foreach (var kv in _fixed) c._fixed[kv.Key] = kv.Value;
         foreach (var kv in _variadic) c._variadic[kv.Key] = kv.Value;
+        if (_signatures != null) c._signatures = new(_signatures);
         return c;
     }
 

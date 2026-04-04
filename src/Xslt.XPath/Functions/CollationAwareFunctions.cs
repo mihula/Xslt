@@ -133,6 +133,7 @@ internal static class CollationAwareFunctions
     {
         if (x is IAtomicValue ax) return y is IAtomicValue ay && map.SameKey(ax, ay);
         if (y is IAtomicValue) return false;
+        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
         return NodeEqual((INode)x, (INode)y, k, map);
     }
 

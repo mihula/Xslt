@@ -17,10 +17,9 @@ public static class XPathParser
         XPathLanguageVersion version = XPathLanguageVersion.XPath20)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        return new ParserCore(expression, ns ?? new StaticNamespaces())
+        return new ParserCore(expression, ns ?? new StaticNamespaces(), LanguageFeatureTable.For(version))
         {
             StrictQNameConstructor = strictQNameConstructor,
-            Features = LanguageFeatureTable.For(version),
         }.ParseTop();
     }
 }
@@ -38,13 +37,16 @@ internal sealed class ParserCore
     public bool StrictQNameConstructor { get; init; }
 
     /// <summary>The syntax switches of the language level; read from the caller's static context, never from ambient state.</summary>
-    public LanguageFeatures Features { get; init; }
+    public LanguageFeatures Features { get; }
 
-    public ParserCore(string src, StaticNamespaces ns)
+    private bool Has(LanguageFeatures f) => (Features & f) != 0;
+
+    public ParserCore(string src, StaticNamespaces ns, LanguageFeatures features = LanguageFeatures.None)
     {
         _src = src;
         _ns = ns;
-        _lex = new XPathLexer(src);
+        Features = features;
+        _lex = new XPathLexer(src, (features & LanguageFeatures.BracedUriLiteral) != 0);
         _cur = _lex.Next();
     }
 
@@ -83,6 +85,12 @@ internal sealed class ParserCore
 
     private QName Resolve(string text, string unprefixedNs, int pos)
     {
+        if (text.Length > 2 && text[0] == 'Q' && text[1] == '{')
+        {
+            var (braced, local) = XPathLexer.SplitBraced(text);
+            if (braced == "http://www.w3.org/2000/xmlns/") throw new XPathStaticException("XQST0070", "The namespace URI http://www.w3.org/2000/xmlns/ cannot be used in an EQName", pos);
+            return new QName(braced, local!);
+        }
         int i = text.IndexOf(':');
         if (i < 0) return new QName(unprefixedNs, text);
         string prefix = text[..i];
@@ -123,8 +131,13 @@ internal sealed class ParserCore
                 if (IsKw("for")) return ParseFor();
                 if (IsKw("some")) return ParseQuantified(false);
                 if (IsKw("every")) return ParseQuantified(true);
+                if (IsKw("let") && Has(LanguageFeatures.LetExpression)) return ParseLet();
             }
-            else if (next.Kind == TokenKind.LParen && IsKw("if")) return ParseIf();
+            else if (next.Kind == TokenKind.LParen)
+            {
+                if (IsKw("if")) return ParseIf();
+                if (IsKw("switch") && Has(LanguageFeatures.SwitchExpression)) return ParseSwitch();
+            }
         }
         return ParseOr();
     }
@@ -150,6 +163,45 @@ internal sealed class ParserCore
         var b = ParseBindings();
         ExpectKw("return");
         return new For(b, ParseExprSingle());
+    }
+
+    /// <summary>XPath 3.0 <c>let $a := e, $b := e return r</c>.</summary>
+    private Expr ParseLet()
+    {
+        var list = new List<ForBinding>();
+        do
+        {
+            Advance(); // 'let' / ','
+            Expect(TokenKind.Dollar, "'$'");
+            if (_cur.Kind != TokenKind.Name) throw Fail("expected variable name", _cur.Start);
+            var name = Resolve(Text(_cur), "", _cur.Start);
+            Advance();
+            Expect(TokenKind.ColonEq, "':='");
+            list.Add(new ForBinding(name, ParseExprSingle()));
+        } while (_cur.Kind == TokenKind.Comma);
+        ExpectKw("return");
+        return new Let(list.ToArray(), ParseExprSingle());
+    }
+
+    /// <summary><c>switch (e) (case v+ return r)+ default return r</c>.</summary>
+    private Expr ParseSwitch()
+    {
+        Advance(); // switch
+        Expect(TokenKind.LParen, "'('");
+        var operand = ParseExpr();
+        Expect(TokenKind.RParen, "')'");
+        var cases = new List<SwitchCase>();
+        if (!IsKw("case")) throw Fail($"expected 'case' but found {Describe(_cur)}", _cur.Start);
+        while (IsKw("case"))
+        {
+            var values = new List<Expr>();
+            while (IsKw("case")) { Advance(); values.Add(ParseExprSingle()); }
+            ExpectKw("return");
+            cases.Add(new SwitchCase(values.ToArray(), ParseExprSingle()));
+        }
+        ExpectKw("default");
+        ExpectKw("return");
+        return new Switch(operand, cases.ToArray(), ParseExprSingle());
     }
 
     private Expr ParseQuantified(bool every)
@@ -337,13 +389,51 @@ internal sealed class ParserCore
 
     private Expr ParseCast()
     {
-        var e = ParseUnary();
+        var e = ParseArrow();
         if (IsKw("cast"))
         {
             Advance();
             ExpectKw("as");
             var (t, opt) = ParseSingleType();
             return new Cast(e, t, opt);
+        }
+        return e;
+    }
+
+    /// <summary>XPath 3.1 ArrowExpr: <c>e =&gt; f(args)</c> is <c>f(e, args)</c>; <c>e =&gt; $f(args)</c> and <c>e =&gt; (expr)(args)</c> are dynamic calls.</summary>
+    private Expr ParseArrow()
+    {
+        var e = ParseUnary();
+        while (_cur.Kind == TokenKind.Arrow && Has(LanguageFeatures.ArrowOperator))
+        {
+            Advance();
+            QName? name = null;
+            Expr? target = null;
+            if (_cur.Kind == TokenKind.Name)
+            {
+                if (Peek().Kind != TokenKind.LParen) throw Fail($"expected '(' after the arrow function name {Describe(_cur)}", _cur.Start);
+                name = Resolve(Text(_cur), _ns.DefaultFunctionNamespace, _cur.Start);
+                Advance();
+            }
+            else if (_cur.Kind == TokenKind.Dollar)
+            {
+                Advance();
+                if (_cur.Kind != TokenKind.Name) throw Fail("expected variable name after '$'", _cur.Start);
+                target = new VarRef(Resolve(Text(_cur), "", _cur.Start));
+                Advance();
+            }
+            else if (_cur.Kind == TokenKind.LParen)
+            {
+                Advance();
+                target = ParseExpr();
+                Expect(TokenKind.RParen, "')'");
+            }
+            else throw Fail($"expected an arrow function specifier but found {Describe(_cur)}", _cur.Start);
+            Expect(TokenKind.LParen, "'('");
+            var args = ParseArguments(out bool partial, e);
+            e = name is { } n
+                ? (partial ? new PartialCall(new NamedFunctionRef(n, args.Length), args) : new FunctionCall(n, args))
+                : (partial ? new PartialCall(target!, args) : new DynamicCall(target!, args));
         }
         return e;
     }
@@ -385,6 +475,16 @@ internal sealed class ParserCore
 
     private SequenceType ParseSequenceType()
     {
+        if (_cur.Kind == TokenKind.LParen && Has(LanguageFeatures.InlineFunction))
+        {
+            // ParenthesizedItemType (XPath 3.0): '(' ItemType ')' followed by an occurrence indicator.
+            Advance();
+            int ipos = _cur.Start;
+            var inner = ParseSequenceType();
+            if (inner.Occurrence != ' ' || inner.IsEmptySequence) throw Fail("an occurrence indicator is not allowed inside a parenthesized item type", ipos);
+            Expect(TokenKind.RParen, "')'");
+            return inner with { Occurrence = ParseOccurrence() };
+        }
         if (_cur.Kind != TokenKind.Name) throw Fail($"expected sequence type but found {Describe(_cur)}", _cur.Start);
         var nextIsParen = Peek().Kind == TokenKind.LParen;
         if (nextIsParen && IsKw("empty-sequence"))
@@ -399,6 +499,8 @@ internal sealed class ParserCore
             Expect(TokenKind.RParen, "')'");
             return new SequenceType(null, null, ParseOccurrence(), IsAnyItem: true);
         }
+        if (nextIsParen && IsKw("function") && Has(LanguageFeatures.InlineFunction))
+            return ParseFunctionTest();
         if (nextIsParen && IsKindTestName(NameSpan()))
         {
             var test = ParseKindTest();
@@ -407,6 +509,29 @@ internal sealed class ParserCore
         var q = Resolve(Text(_cur), _ns.DefaultElementNamespace, _cur.Start);
         Advance();
         return new SequenceType(q, null, ParseOccurrence());
+    }
+
+    /// <summary><c>function(*)</c> or <c>function(T1, ..., Tn) as R</c>; the current token is <c>function</c>.</summary>
+    private SequenceType ParseFunctionTest()
+    {
+        Advance(); Advance(); // function (
+        if (_cur.Kind == TokenKind.Star)
+        {
+            Advance();
+            Expect(TokenKind.RParen, "')'");
+            return new SequenceType(null, null, ParseOccurrence(), Function: new FunctionTypeSpec(null, null));
+        }
+        var ps = new List<SequenceType>();
+        if (_cur.Kind != TokenKind.RParen)
+        {
+            ps.Add(ParseSequenceType());
+            while (_cur.Kind == TokenKind.Comma) { Advance(); ps.Add(ParseSequenceType()); }
+        }
+        Expect(TokenKind.RParen, "')'");
+        ExpectKw("as");
+        var ret = ParseSequenceType();
+        // The occurrence indicator after the return type belongs to the return type (SequenceType is greedy).
+        return new SequenceType(null, null, ' ', Function: new FunctionTypeSpec(ps.ToArray(), ret));
     }
 
     private char ParseOccurrence()
@@ -430,7 +555,7 @@ internal sealed class ParserCore
 
     private bool StartsStep() => _cur.Kind is TokenKind.Name or TokenKind.Star or TokenKind.StarColonName
         or TokenKind.NameColonStar or TokenKind.At or TokenKind.DotDot or TokenKind.Dot or TokenKind.Dollar
-        or TokenKind.LParen or TokenKind.Integer or TokenKind.Decimal or TokenKind.Double or TokenKind.String;
+        or TokenKind.LParen or TokenKind.Integer or TokenKind.Decimal or TokenKind.Double or TokenKind.String or TokenKind.BracedUriStar;
 
     private Expr ParsePath()
     {
@@ -496,11 +621,13 @@ internal sealed class ParserCore
                 var next = Peek();
                 if (next.Kind == TokenKind.ColonColon) return ParseExplicitAxisStep();
                 if (next.Kind == TokenKind.LParen && !IsKindTestName(NameSpan())) return ParsePrimaryWithPredicates();
+                if (next.Kind == TokenKind.Hash && Has(LanguageFeatures.NamedFunctionRef)) return ParsePrimaryWithPredicates();
                 return ParseAbbreviatedStep();
             }
             case TokenKind.Star:
             case TokenKind.StarColonName:
             case TokenKind.NameColonStar:
+            case TokenKind.BracedUriStar:
                 return ParseAbbreviatedStep();
             case TokenKind.At:
             {
@@ -551,9 +678,22 @@ internal sealed class ParserCore
 
     private PathStep ParsePrimaryWithPredicates()
     {
-        var primary = ParsePrimary();
-        var preds = ParsePredicates();
-        return new PathStep(null, preds.Length == 0 ? primary : new Filter(primary, preds));
+        var e = ParsePrimary();
+        while (true)
+        {
+            if (_cur.Kind == TokenKind.LBracket)
+            {
+                e = new Filter(e, ParsePredicates());
+            }
+            else if (_cur.Kind == TokenKind.LParen && Has(LanguageFeatures.DynamicFunctionCall))
+            {
+                Advance();
+                var args = ParseArguments(out bool partial);
+                e = partial ? new PartialCall(e, args) : new DynamicCall(e, args);
+            }
+            else break;
+        }
+        return new PathStep(null, e);
     }
 
     // ---------- node tests ----------
@@ -579,6 +719,9 @@ internal sealed class ParserCore
                 var q = Resolve(_src.Substring(t.Start, t.Length - 2) + ":x", "", t.Start);
                 return new NodeTest(NodeTestKind.PrefixWildcard, Namespace: q.Namespace);
             }
+            case TokenKind.BracedUriStar:
+                Advance();
+                return new NodeTest(NodeTestKind.PrefixWildcard, Namespace: XPathLexer.SplitBraced(_src.AsSpan(t.Start, t.Length)).Uri);
             case TokenKind.Name:
             {
                 if (Peek().Kind == TokenKind.LParen)
@@ -672,6 +815,10 @@ internal sealed class ParserCore
     private static readonly string[] ReservedFunctionNames =
         ["if", "item", "empty-sequence", "typeswitch", "schema-element", "schema-attribute"];
 
+    private bool IsReservedFunctionName(string text) =>
+        Array.IndexOf(ReservedFunctionNames, text) >= 0
+        || (Has(LanguageFeatures.InlineFunction) && text is "function" or "switch" or "map" or "array" or "namespace-node");
+
     private Expr ParsePrimary()
     {
         var t = _cur;
@@ -724,13 +871,89 @@ internal sealed class ParserCore
                 if (Peek().Kind == TokenKind.LParen)
                 {
                     var text = Text(t);
-                    if (Array.IndexOf(ReservedFunctionNames, text) >= 0)
+                    if (text == "function" && Has(LanguageFeatures.InlineFunction)) return ParseInlineFunction();
+                    if (IsReservedFunctionName(text))
                         throw Fail($"'{text}' is not a valid function name here", t.Start);
                     return ParseFunctionCall();
                 }
+                if (Peek().Kind == TokenKind.Hash && Has(LanguageFeatures.NamedFunctionRef)) return ParseNamedFunctionRef();
                 break;
         }
         throw Fail($"unexpected {Describe(t)}", t.Start);
+    }
+
+    /// <summary><c>name#arity</c>; the current token is the name.</summary>
+    private Expr ParseNamedFunctionRef()
+    {
+        var nameText = Text(_cur);
+        if (nameText.IndexOf(':') < 0 && (IsReservedFunctionName(nameText) || IsKindTestName(nameText)))
+            throw Fail($"'{nameText}' is a reserved function name and cannot be used in a named function reference", _cur.Start);
+        var name = Resolve(Text(_cur), _ns.DefaultFunctionNamespace, _cur.Start);
+        Advance(); // name
+        Advance(); // #
+        if (_cur.Kind != TokenKind.Integer) throw Fail($"expected an integer arity after '#' but found {Describe(_cur)}", _cur.Start);
+        if (!int.TryParse(_src.AsSpan(_cur.Start, _cur.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var arity))
+            throw new XPathStaticException("FOAR0002", "The arity of a named function reference exceeds the implementation limit", _cur.Start);
+        Advance();
+        return new NamedFunctionRef(name, arity);
+    }
+
+    /// <summary>
+    /// Argument list after the opening parenthesis (consumes the closing one). <c>?</c> followed by ',' or ')' is an argument placeholder
+    /// (partial application, XPath 3.0). <paramref name="first"/> is an extra leading argument (the left operand of an arrow).
+    /// </summary>
+    private Expr[] ParseArguments(out bool partial, Expr? first = null)
+    {
+        partial = false;
+        var args = new List<Expr>();
+        if (first != null) args.Add(first);
+        if (_cur.Kind == TokenKind.RParen) { Advance(); return args.ToArray(); }
+        while (true)
+        {
+            if (_cur.Kind == TokenKind.Question && Has(LanguageFeatures.PartialApplication) && Peek().Kind is TokenKind.Comma or TokenKind.RParen)
+            {
+                Advance();
+                args.Add(new ArgumentPlaceholder());
+                partial = true;
+            }
+            else args.Add(ParseExprSingle());
+            if (_cur.Kind != TokenKind.Comma) break;
+            Advance();
+        }
+        Expect(TokenKind.RParen, "')'");
+        return args.ToArray();
+    }
+
+    /// <summary><c>function($p as T, ...) as R { body }</c>; the current token is <c>function</c>.</summary>
+    private Expr ParseInlineFunction()
+    {
+        Advance(); Advance(); // function (
+        var ps = new List<FunctionParam>();
+        if (_cur.Kind != TokenKind.RParen)
+        {
+            while (true)
+            {
+                Expect(TokenKind.Dollar, "'$'");
+                if (_cur.Kind != TokenKind.Name) throw Fail("expected parameter name", _cur.Start);
+                int npos = _cur.Start;
+                var name = Resolve(Text(_cur), "", _cur.Start);
+                Advance();
+                foreach (var prev in ps)
+                    if (prev.Name == name) throw new XPathStaticException("XQST0039", $"Duplicate parameter name ${name} in an inline function", npos);
+                SequenceType? type = null;
+                if (IsKw("as")) { Advance(); type = ParseSequenceType(); }
+                ps.Add(new FunctionParam(name, type));
+                if (_cur.Kind != TokenKind.Comma) break;
+                Advance();
+            }
+        }
+        Expect(TokenKind.RParen, "')'");
+        SequenceType? ret = null;
+        if (IsKw("as")) { Advance(); ret = ParseSequenceType(); }
+        Expect(TokenKind.LBrace, "'{'");
+        Expr body = _cur.Kind == TokenKind.RBrace ? new Sequence([]) : ParseExpr();
+        Expect(TokenKind.RBrace, "'}'");
+        return new InlineFunction(ps.ToArray(), ret, body);
     }
 
     private Expr ParseFunctionCall()
@@ -738,16 +961,10 @@ internal sealed class ParserCore
         var name = Resolve(Text(_cur), _ns.DefaultFunctionNamespace, _cur.Start);
         Advance(); // name
         Advance(); // (
-        if (_cur.Kind == TokenKind.RParen) { Advance(); return new FunctionCall(name, []); }
-        var args = new List<Expr> { ParseExprSingle() };
-        while (_cur.Kind == TokenKind.Comma)
-        {
-            Advance();
-            args.Add(ParseExprSingle());
-        }
-        Expect(TokenKind.RParen, "')'");
-        if (StrictQNameConstructor && args.Count == 1 && name.Namespace == "http://www.w3.org/2001/XMLSchema" && name.Local == "QName")
+        var args = ParseArguments(out bool partial);
+        if (partial) return new PartialCall(new NamedFunctionRef(name, args.Length), args);
+        if (StrictQNameConstructor && args.Length == 1 && name.Namespace == "http://www.w3.org/2001/XMLSchema" && name.Local == "QName")
             return new Cast(args[0], name, true);
-        return new FunctionCall(name, args.ToArray());
+        return new FunctionCall(name, args);
     }
 }
