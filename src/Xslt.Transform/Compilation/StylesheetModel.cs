@@ -26,6 +26,8 @@ internal sealed class StylesheetModel
     public bool FailOnMultipleMatch { get; init; }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
+    /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>
+    public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,
@@ -36,7 +38,7 @@ internal sealed class StylesheetModel
     }
 
     /// <summary>True when at least one template names <paramref name="mode"/> explicitly (or it is the default mode); rules for <c>#all</c> alone do not declare a mode.</summary>
-    public bool HasMode(QName mode) => _modes.ContainsKey(mode);
+    public bool HasMode(QName mode) => (_modes.ContainsKey(mode) || ModeTable.Declares(mode)) && !(mode != Templates.ModeNames.Default && ModeTable.Get(mode).Visibility == "private");
 
     /// <summary>The template rules of a mode, best match first. A mode without declared rules only has the rules declared for #all.</summary>
     public RuleSet RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;

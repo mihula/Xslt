@@ -240,7 +240,7 @@ public class InstructionTests
 
     [Fact]
     public void ApplyTemplates_NonNodeItem_IsXTTE0520() =>
-        Assert.Equal("XTTE0520", T.CodeOfBody("<xsl:apply-templates select=\"1\"/>"));
+        Assert.Equal("XTTE0520", T.Code(T.Body("<xsl:apply-templates select=\"1\"/>"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
 
     [Fact]
     public void ApplyTemplates_Params_ArePassedToTemplates() =>

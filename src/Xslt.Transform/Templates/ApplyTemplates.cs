@@ -25,16 +25,18 @@ internal sealed class ApplyTemplatesInstruction : Instruction
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var select = cc.OptionalXPath(el, "select", scope);
-        QName? mode = ModeNames.Default;
+        bool v30 = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        QName? mode = v30 ? Modes.ModeSyntax.DefaultModeOf(el) : ModeNames.Default;
         string? modeAttr = CompileContext.Attr(el, "mode");
         if (modeAttr != null)
         {
             string m = modeAttr.Trim();
             mode = m switch
             {
-                "#default" => ModeNames.Default,
+                "#default" => v30 ? Modes.ModeSyntax.DefaultModeOf(el) : ModeNames.Default,
+                "#unnamed" when v30 => ModeNames.Default,
                 "#current" => null,
-                _ => ModeQName(scope, m, el),
+                _ => ModeQName(scope, m, el, v30),
             };
         }
         var sorter = Sorter.Compile(cc, el, scope);
@@ -49,9 +51,9 @@ internal sealed class ApplyTemplatesInstruction : Instruction
         return new ApplyTemplatesInstruction(select, mode, ps.ToArray(), sorter);
     }
 
-    private static QName ModeQName(Scope scope, string lexical, XElement el)
+    private static QName ModeQName(Scope scope, string lexical, XElement el, bool v30)
     {
-        var q = scope.ResolveQName(lexical, false, el);
+        var q = v30 ? Modes.ModeSyntax.ResolveEQName(lexical, scope, "XTSE0020") : scope.ResolveQName(lexical, false, el);
         ReservedNames.Check(q, "mode name");
         return q;
     }

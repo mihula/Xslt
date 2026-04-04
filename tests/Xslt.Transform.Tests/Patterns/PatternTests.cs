@@ -9,7 +9,10 @@ public class PatternTests
                       "<xsl:template match=\"text()\"/>" + templates), xml);
 
     private static string Code(string match) =>
-        T.Code(T.Sheet("<xsl:template match=\"" + match + "\">x</xsl:template>")) ?? "none";
+        T.Code(T.Sheet("<xsl:template match=\"" + match + "\">x</xsl:template>"), options: V20) ?? "none";
+
+    /// <summary>The XSLT 2.0 pattern grammar; the XSLT 3.0 grammar is tested in <c>Pattern30Tests</c>.</summary>
+    private static readonly XsltCompilerOptions V20 = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 };
 
     // ---------------------------------------------------------------- kind tests kept in the AST
 
@@ -300,7 +303,7 @@ public class PatternTests
 
     [Fact]
     public void VariableReferenceAsFirstStep_IsXTSE0340InXslt20() =>
-        Assert.Equal("XTSE0340", T.Code(T.Sheet("<xsl:variable name='x' select='/'/><xsl:template match='$x//a'>x</xsl:template>")));
+        Assert.Equal("XTSE0340", T.Code(T.Sheet("<xsl:variable name='x' select='/'/><xsl:template match='$x//a'>x</xsl:template>"), options: V20));
 
     [Fact]
     public void UndeclaredVariableInPredicate_KeepsItsXPathCode() =>

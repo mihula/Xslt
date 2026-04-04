@@ -28,7 +28,7 @@ internal enum PatternHead
 /// This is equivalent to the specification's "evaluate with some ancestor-or-self as context" definition, without evaluating
 /// the whole path for every candidate node. Nodes can be pre-selected through <see cref="IndexKinds"/> / <see cref="IndexName"/>.
 /// </summary>
-internal sealed class Pattern
+internal sealed partial class Pattern
 {
     private sealed class PStep(Axis axis, NodeTest test, Expr[] predicates, bool viaDescendant)
     {
@@ -58,10 +58,11 @@ internal sealed class Pattern
     /// <summary>The exact node name a matching node must have, or null when any name of the kinds is possible.</summary>
     public QName? IndexName { get; }
 
-    private Pattern(PStep[] steps, PatternHead head, Expr? headExpr, bool headViaDescendant, StaticContext sc, double priority)
+    private Pattern(PStep[] steps, PatternHead head, Expr? headExpr, bool headViaDescendant, StaticContext sc, double priority, Expr? general = null)
     {
+        _general = general;
         _steps = steps; _head = head; _headExpr = headExpr; _headViaDescendant = headViaDescendant; _static = sc; DefaultPriority = priority;
-        (IndexKinds, IndexName) = ComputeIndex(steps, head);
+        (IndexKinds, IndexName) = general != null ? (GeneralKinds, null) : ComputeIndex(steps, head);
     }
 
     // ------------------------------------------------------------------ compilation
@@ -69,6 +70,7 @@ internal sealed class Pattern
     /// <summary>Compiles a (possibly union) pattern into its alternatives. Invalid patterns are XTSE0340.</summary>
     public static Pattern[] Compile(CompileContext cc, string text, Scope scope, XElement el)
     {
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) return Compile30(cc, text, scope, el);
         var parts = SplitUnion(text);
         var result = new Pattern[parts.Count];
         for (int i = 0; i < parts.Count; i++)
@@ -84,6 +86,14 @@ internal sealed class Pattern
             result[i] = FromAst(expr.Ast, expr.StaticContext, parts[i].Trim());
         }
         return result;
+    }
+
+    /// <summary>An XSLT 2.0 restriction that XSLT 3.0 lifts: the pattern is invalid in 2.0 mode, but in 3.0 mode it is matched by the general matcher (Pattern.S2.cs).</summary>
+    private static XsltStaticException Shape(string text, string why)
+    {
+        var e = Invalid(text, why);
+        e.Data["pattern-shape"] = true;
+        return e;
     }
 
     private static XsltStaticException Invalid(string text, string why) =>
@@ -110,7 +120,7 @@ internal sealed class Pattern
                 head = PatternHead.IdKey; headExpr = f; raw = p.Steps;
                 break;
             default:
-                throw Invalid(text, "a pattern must be a path of child and attribute steps, optionally starting with id() or key()");
+                throw Shape(text, "a pattern must be a path of child and attribute steps, optionally starting with id() or key()");
         }
 
         var steps = new List<PStep>();
@@ -120,7 +130,7 @@ internal sealed class Pattern
         for (int i = 0; i < raw.Length; i++)
         {
             if (raw[i].AxisStep is not { } s)
-                throw Invalid(text, "only axis steps are allowed in a pattern");
+                throw Shape(text, "only axis steps are allowed in a pattern");
             if (s.Axis == Axis.DescendantOrSelf && s.Test.Kind == NodeTestKind.AnyNode && s.Predicates.Length == 0)
             {
                 // The parser's expansion of '//'; it must be followed by a step.
@@ -131,7 +141,7 @@ internal sealed class Pattern
             if (s.Test.Kind == NodeTestKind.PI && s.Test.Name.Local != null && s.Test.Name.Local.Contains(':'))
                 throw Invalid(text, "the name in processing-instruction() must be an NCName");
             if (s.Axis is not (Axis.Child or Axis.Attribute))
-                throw Invalid(text, $"the axis {s.Axis} is not allowed in a pattern (only child and attribute)");
+                throw Shape(text, $"the axis {s.Axis} is not allowed in a pattern (only child and attribute)");
             if (first) { headViaDescendant = viaDescendant; first = false; }
             steps.Add(new PStep(s.Axis, s.Test, s.Predicates, viaDescendant)
             {
@@ -160,7 +170,7 @@ internal sealed class Pattern
             "key" => f.Args.Length == 2 && f.Args[0] is Literal && LiteralOrVar(f.Args[1]),
             _ => false,
         };
-        if (!ok) throw Invalid(text, $"the function call {f.Name}() is not allowed in a pattern");
+        if (!ok) throw Shape(text, $"the function call {f.Name}() is not allowed in a pattern");
     }
 
     /// <summary>Splits at top-level <c>|</c>, ignoring brackets, string literals and comments.</summary>
@@ -282,8 +292,13 @@ internal sealed class Pattern
     /// True if <paramref name="node"/> matches. <paramref name="context"/> supplies the global variable bindings and run-wide settings
     /// (predicates are evaluated in a copy of it, with the candidate node as focus; the caller's focus is not touched).
     /// </summary>
-    public bool Matches(INode node, DynamicContext context)
+    public bool Matches(INode node, DynamicContext context) => Matches((IItem)node, context);
+
+    /// <summary>As <see cref="Matches(INode, DynamicContext)"/> for any item (XSLT 3.0 patterns such as <c>.[. instance of xs:integer]</c> can match atomic values).</summary>
+    public bool Matches(IItem item, DynamicContext context)
     {
+        if (_general != null) return MatchesGeneral(item, context);
+        if (item is not INode node) return false;
         // The current captured substrings (regex-group()) are empty while a pattern is evaluated (XSLT 2.0 section 15.2).
         var groups = Text.RegexGroupHolder.Active;
         var savedMatch = groups?.Match;

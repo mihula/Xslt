@@ -10,7 +10,7 @@ namespace Xslt.Transform.Templates;
 internal sealed class RuleSet
 {
     private readonly RuleEntry[] _all;
-    private readonly RuleEntry[][] _byKind = new RuleEntry[7][];
+    private readonly RuleEntry[][] _byKind = new RuleEntry[8][];
     private readonly Dictionary<(NodeKind, QName), RuleEntry[]> _byName = [];
 
     public RuleSet(RuleEntry[] sortedBestFirst)
@@ -32,6 +32,9 @@ internal sealed class RuleSet
     private static bool Applies(RuleEntry e, NodeKind k) => (e.Pattern.IndexKinds & (1 << (int)k)) != 0;
 
     public RuleEntry[] All => _all;
+
+    /// <summary>The rules that can match <paramref name="node"/>, best first.</summary>
+    public RuleEntry[] Candidates(IItem item) => item is INode n ? Candidates(n) : _byKind[7];
 
     /// <summary>The rules that can match <paramref name="node"/>, best first.</summary>
     public RuleEntry[] Candidates(INode node)

@@ -71,7 +71,7 @@ public class LoadingTests
     [InlineData("a|")]
     public void Template_InvalidPattern(string pattern)
     {
-        string? code = T.Code(T.Sheet($"<xsl:template match=\"{pattern}\"/>"));
+        string? code = T.Code(T.Sheet($"<xsl:template match=\"{pattern}\"/>"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 });
         Assert.True(code is "XTSE0340" or "XPST0003", code);
     }
 

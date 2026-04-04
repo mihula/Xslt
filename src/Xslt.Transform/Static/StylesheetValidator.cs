@@ -128,7 +128,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     if (info.Kind == AttrKind.Char && a.Value.EnumerateRunes().Count() != 1)
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} must be a single character");
                 }
-                else if (!XsltSchema.StandardAttributes.Contains(name))
+                else if (!XsltSchema.StandardAttributes.Contains(name) && !XsltSchema.IsS2StandardAttribute(name, cc.Options.ProcessorVersion))
                 {
                     if (!forwards) throw Err("XTSE0090", $"The attribute '{name}' is not allowed on xsl:{el.Name.LocalName}");
                 }
@@ -416,7 +416,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XsltNs.Xsl) continue;
-            if (!LreAttributes.Contains(a.Name.LocalName) && !forwards)
+            if (!LreAttributes.Contains(a.Name.LocalName) && !XsltSchema.IsS2StandardAttribute(a.Name.LocalName, cc.Options.ProcessorVersion) && !forwards)
                 throw Err("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
         }
         CheckStandardAttributes(el);
@@ -507,7 +507,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 CheckTemplate(el);
                 break;
             case "apply-templates":
-                if (el.Attribute("mode") is { } m && !IsModeToken(m.Value.Trim()))
+                if (el.Attribute("mode") is { } m && !IsModeToken(m.Value.Trim()) && !IsS2ModeToken(m.Value.Trim()))
                     throw Err("XTSE0020", $"'{m.Value}' is not a valid mode");
                 break;
             case "decimal-format":
@@ -607,7 +607,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 throw Err("XTSE0550", $"Invalid mode list '{mode.Value}'");
             foreach (var t in tokens)
             {
-                if (t is "#all" or "#default") continue;
+                if (t is "#all" or "#default" or "#unnamed" || t.StartsWith("Q{", StringComparison.Ordinal)) continue; // 3.0 spellings: refused later in 2.0 mode
                 int colon = t.IndexOf(':');
                 string local = colon < 0 ? t : t[(colon + 1)..];
                 if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(t[..colon])))
