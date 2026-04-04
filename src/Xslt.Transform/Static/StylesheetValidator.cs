@@ -148,7 +148,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 string name = a.Name.LocalName;
                 if (spec != null && spec.Attributes.TryGetValue(name, out var info) && XsltSchema.Known(info.Since, cc.Options.ProcessorVersion))
                 {
-                    if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim()))
+                    if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim())
+                        && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
                     if (info.Kind == AttrKind.QName && !IsLexicalQName(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not a QName");
@@ -257,7 +258,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                         if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 && !Forwards(p))
                             throw Err("XTSE0090", "A parameter of a stylesheet function must not have a required attribute in XSLT 2.0");
                         if (req.Value.Trim() != "yes")
-                            throw Err("XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
+                            throw Err(cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTSE0020" : "XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
                     }
                     if (!seen.Add(ExpandedName(p, p.Attribute("name")!.Value)))
                         throw Err("XTSE0580", $"Duplicate parameter name '{p.Attribute("name")!.Value}'");

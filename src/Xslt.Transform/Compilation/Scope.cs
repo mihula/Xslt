@@ -223,6 +223,14 @@ internal sealed class Scope
     public QName ResolveQName(string lexical, bool useDefaultNamespace, XElement el, string errorCode = "XTSE0020")
     {
         string s = lexical.Trim();
+        // XSLT 3.0: an EQName Q{uri}local names a QName without a prefix (the empty URI is no namespace).
+        if (_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && s.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = s.IndexOf('}');
+            if (close < 0 || !XsltNs.IsNCName(s[(close + 1)..]) || s.IndexOf('{', 2) >= 0)
+                throw new XsltStaticException(errorCode, $"'{lexical}' is not a valid EQName");
+            return new QName(s[2..close].Trim(), s[(close + 1)..]);
+        }
         int colon = s.IndexOf(':');
         string prefix = colon < 0 ? "" : s[..colon];
         string local = colon < 0 ? s : s[(colon + 1)..];

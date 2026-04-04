@@ -8,6 +8,10 @@ internal static partial class XsltSchema
     public static bool IsStandardAttribute30(string name, XsltProcessorVersion mode) =>
         mode == XsltProcessorVersion.Xslt30 && name is "expand-text";
 
+    /// <summary>XSLT 3.0 yes-or-no attributes also take <c>true</c>, <c>false</c>, <c>1</c> and <c>0</c> (the value is trimmed first).</summary>
+    public static bool IsBoolean30(string value, XsltProcessorVersion mode) =>
+        mode == XsltProcessorVersion.Xslt30 && value.Trim() is "true" or "false" or "1" or "0";
+
     private static void RegisterS1(Builder b)
     {
         // static="yes": XSLT 3.0 static parameters and variables (the value is checked by StaticDeclarations, it also takes true/false/1/0).

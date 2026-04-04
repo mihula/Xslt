@@ -381,6 +381,10 @@ public class TemplateRuleTests
                                    "<xsl:template match='a' name='n'>[<xsl:value-of select='name()'/>]</xsl:template>"));
 
     [Fact]
-    public void InitialTemplate_WithRequiredParameterAndNoValue_IsXTDE0060() =>
-        Assert.Equal("XTDE0060", T.Code(T.Sheet("<xsl:template name='main'><xsl:param name='p' required='yes'/>x</xsl:template>"), setup: t => t.InitialTemplate = new QName("", "main")));
+    public void InitialTemplate_WithRequiredParameterAndNoValue_IsXTDE0060In20AndXTDE0700In30()
+    {
+        string sheet = T.Sheet("<xsl:template name='main'><xsl:param name='p' required='yes'/>x</xsl:template>");
+        Assert.Equal("XTDE0060", T.Code(sheet, setup: t => t.InitialTemplate = new QName("", "main"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
+        Assert.Equal("XTDE0700", T.Code(sheet, setup: t => t.InitialTemplate = new QName("", "main"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 }));
+    }
 }

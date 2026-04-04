@@ -31,6 +31,8 @@ internal sealed class Avt
                 if (i + 1 < text.Length && text[i + 1] == '{') { lit.Append('{'); i += 2; continue; }
                 int end = FindClose(text, i + 1, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30);
                 if (end < 0) throw new XsltStaticException("XTSE0350", $"Unclosed '{{' in attribute value template '{text}'");
+                // XSLT 3.0: an absent expression (nothing or only comments between the curly brackets) is the empty string.
+                if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && IsBlank(text[(i + 1)..end])) { i = end + 1; continue; }
                 if (lit.Length > 0) { parts.Add(lit.ToString()); lit.Clear(); }
                 parts.Add(cc.XPath(text[(i + 1)..end], scope, el));
                 i = end + 1;
@@ -102,6 +104,8 @@ internal sealed class Avt
         {
             "yes" => true,
             "no" => false,
+            "true" or "1" when ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 => true,
+            "false" or "0" when ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 => false,
             _ => throw new XsltDynamicException("XTDE0030", $"The value '{v}' is not one of the permitted values (yes, no)"),
         };
     }

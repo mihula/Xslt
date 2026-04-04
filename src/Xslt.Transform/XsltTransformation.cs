@@ -165,7 +165,7 @@ public sealed class XsltTransformation
             // XSLT 2.0: the initial template must not have required parameters (the host cannot supply any); 3.0 accepts supplied ones.
             foreach (var rp in rule.Params)
                 if (rp.Required && (xslt20 || passed == null || !passed.ContainsKey(rp.Name)))
-                    throw new XsltDynamicException("XTDE0060", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
+                    throw new XsltDynamicException(xslt20 ? "XTDE0060" : "XTDE0700", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
             run.Current.Value = contextNode;
             rule.Invoke(run, contextNode, 1, 1, mode, passed, sink);
         }

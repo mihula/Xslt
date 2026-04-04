@@ -9,11 +9,18 @@ internal sealed partial class StylesheetValidator
 {
     private void CheckS1(XElement el, ElementSpec spec)
     {
+        // xsl:function: the 3.0 override-extension-function replaces the deprecated override; giving both with different values is XTSE0020.
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && el.Name == XsltNs.Xsl + "function"
+            && el.Attribute("override") is { } oldName && el.Attribute("override-extension-function") is { } newName
+            && IsTrue(oldName.Value) != IsTrue(newName.Value))
+            throw Err("XTSE0020", "xsl:function has the conflicting attributes override and override-extension-function");
         // static="yes" is only for the top-level xsl:param and xsl:variable (XTSE0010 on a local one).
         if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(el)
             && !(el.Parent is { } owner && owner.Name.Namespace == XsltNs.Xsl && owner.Name.LocalName is "stylesheet" or "transform"))
             throw Err("XTSE0020", $"static=\"yes\" is allowed only on a top-level xsl:{el.Name.LocalName}");
     }
+
+    private static bool IsTrue(string yesNo) => yesNo.Trim() is "yes" or "true" or "1";
 
     /// <summary>XSLT 3.0: an xsl:context-item may be the first child of an xsl:template; it is checked here and left out of the rest of the content.</summary>
     private List<XNode> LeadingContextItem(XElement owner, List<XNode> nodes)
