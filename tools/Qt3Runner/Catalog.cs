@@ -42,6 +42,7 @@ public sealed class QtEnvironment
     public string? ContextItemSelect { get; set; }
     public bool HasSchema { get; set; }
     public bool HasResources { get; set; }
+    public List<(string Uri, string File, string? Encoding)> Resources { get; } = [];
     public List<EnvCollection> Collections { get; } = [];
 }
 
@@ -180,7 +181,10 @@ public sealed class Catalog
                     env.ContextItemSelect = (string?)c.Attribute("select");
                     break;
                 case "schema": env.HasSchema = true; break;
-                case "resource": env.HasResources = true; break;
+                case "resource":
+                    env.HasResources = true;
+                    if ((string?)c.Attribute("uri") is { } ru && (string?)c.Attribute("file") is { } rf) env.Resources.Add((ru, rf, (string?)c.Attribute("encoding")));
+                    break;
                 case "collection":
                 {
                     env.HasResources = true;

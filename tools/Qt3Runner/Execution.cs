@@ -143,6 +143,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         if (support.UsesCompatibilityMode(set, tc)) sc = sc.WithXPath10Compatibility();
 
         var dyn = new DynamicContext(contextItem);
+        RunnerHooks.Install(dyn, env);
         if (env != null && env.Sources.Any(x => x.Uri != null))
         {
             // fn:doc/fn:doc-available: documents declared with a uri attribute (absolute, or relative to the static base URI)

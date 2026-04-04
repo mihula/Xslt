@@ -80,12 +80,24 @@ public static partial class Atomics
         catch (FormatException) { throw BadLexical(raw, XsType.Base64Binary); }
     }
 
-    /// <summary>eq / ne on binary values (F&amp;O op:hexBinary-equal / op:base64Binary-equal); other operators are not defined.</summary>
-    private static bool BinaryCompare(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    /// <summary>
+    /// eq / ne on binary values (F&amp;O op:hexBinary-equal / op:base64Binary-equal). The ordering operators (op:hexBinary-less-than,
+    /// op:hexBinary-greater-than and the base64Binary ones, XPath 3.1) compare the octets lexicographically and are only defined
+    /// when <paramref name="ordering"/> is set (the caller passes it for language version 3.1); otherwise they are XPTY0004.
+    /// </summary>
+    private static bool BinaryCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, bool ordering = false)
     {
         if (a is not XsBinary x || b is not XsBinary y || x.Type != y.Type)
             throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
-        if (op != BinaryOp.ValEq && op != BinaryOp.ValNe) throw new XPathException("XPTY0004", $"{a.Type} supports only eq and ne");
-        return x.ValueEquals(y) == (op == BinaryOp.ValEq);
+        if (op == BinaryOp.ValEq || op == BinaryOp.ValNe) return x.ValueEquals(y) == (op == BinaryOp.ValEq);
+        if (!ordering) throw new XPathException("XPTY0004", $"{a.Type} supports only eq and ne");
+        int c = x.Bytes.SequenceCompareTo(y.Bytes);
+        return op switch
+        {
+            BinaryOp.ValLt => c < 0,
+            BinaryOp.ValLe => c <= 0,
+            BinaryOp.ValGt => c > 0,
+            _ => c >= 0,
+        };
     }
 }
