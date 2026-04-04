@@ -35,7 +35,7 @@ internal static class ResourceFunctions
     private static string Retrieve(DynamicContext c, ISequence[] a, string fn)
     {
         string href = Conv.StringReq(a[0], fn);
-        string? enc = a.Length > 1 ? Conv.StringOpt(a[1], fn) : null;
+        string? enc = a.Length > 1 ? Conv.StringReq(a[1], fn) : null;
         return c.UnparsedTextResolver.Retrieve(Absolute(c, href, fn), enc, c);
     }
 

@@ -8,10 +8,10 @@ namespace Qt3Runner;
 /// <summary>Host hooks the runner installs on every test's dynamic context (environment variables, text resources, XML parsing).</summary>
 internal static class RunnerHooks
 {
-    public static void Install(DynamicContext dyn)
+    public static void Install(DynamicContext dyn, QtEnvironment? env)
     {
         dyn.EnvironmentProvider = new ProcessEnvironment();
-        dyn.UnparsedTextResolver = new FileTextResolver();
+        dyn.UnparsedTextResolver = new FileTextResolver(env);
         dyn.XmlParser = new XmlHook();
     }
 
@@ -22,12 +22,19 @@ internal static class RunnerHooks
             Environment.GetEnvironmentVariables().Keys.Cast<string>().OrderBy(k => k, StringComparer.Ordinal).ToList();
     }
 
-    private sealed class FileTextResolver : IUnparsedTextResolver
+    private sealed class FileTextResolver(QtEnvironment? env) : IUnparsedTextResolver
     {
         public string Retrieve(string uri, string? encoding, DynamicContext context)
         {
-            if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || !u.IsFile)
-                throw new XPathException("FOUT1170", $"cannot retrieve '{uri}'");
+            string? localPath = null;
+            if (env != null && env.Resources.FirstOrDefault(r => r.Uri == uri) is { File: not null } res)
+            {
+                localPath = Path.GetFullPath(Path.Combine(env.BaseDir, res.File.Replace('/', Path.DirectorySeparatorChar)));
+                encoding ??= res.Encoding;
+            }
+            else if (Uri.TryCreate(uri, UriKind.Absolute, out var fu) && fu.IsFile) localPath = fu.LocalPath;
+            if (localPath == null) throw new XPathException("FOUT1170", $"cannot retrieve '{uri}'");
+            var u = new Uri(localPath);
             Encoding enc;
             if (encoding == null) enc = new UTF8Encoding(false, true);
             else
@@ -60,7 +67,7 @@ internal static class RunnerHooks
     {
         public INode ParseXml(string text, string? baseUri, DynamicContext context)
         {
-            try { return XdmTreeBuilder.Parse(text).Root; }
+            try { return XdmTreeBuilder.Parse(text, new XdmTreeBuilderOptions { AllowDtd = true }).Root; }
             catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
         }
 
@@ -68,6 +75,8 @@ internal static class RunnerHooks
         {
             try
             {
+                // a text declaration at the start of the fragment is allowed and ignored
+                text = System.Text.RegularExpressions.Regex.Replace(text, @"^<\?xml\s[^>]*\?>", "");
                 var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>").Root;
                 var b = new XdmTreeBuilder(baseUri);
                 Copy(b, wrapped.Children.First());
