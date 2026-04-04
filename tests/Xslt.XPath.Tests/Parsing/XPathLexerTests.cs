@@ -85,7 +85,7 @@ public class XPathLexerTests
     [Fact]
     public void Unknown_character_throws()
     {
-        var e = Assert.Throws<XPathStaticException>(() => Lex("a # b"));
+        var e = Assert.Throws<XPathStaticException>(() => Lex("a ^ b"));
         Assert.Equal("XPST0003", e.ErrorCode);
         Assert.Equal(2, e.Position);
     }

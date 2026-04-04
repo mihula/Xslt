@@ -69,7 +69,41 @@ public sealed record Path(Expr? Start, bool Rooted, PathStep[] Steps) : Expr;
 public sealed record Filter(Expr Primary, Expr[] Predicates) : Expr;
 
 /// <summary>ItemType (atomic type name) or KindTest; Occurrence is ' ', '?', '*' or '+'.</summary>
-public sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, char Occurrence, bool IsEmptySequence = false, bool IsAnyItem = false, NodeTest? KindNodeTest = null);
+public sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, char Occurrence, bool IsEmptySequence = false, bool IsAnyItem = false, NodeTest? KindNodeTest = null,
+    FunctionTypeSpec? Function = null);
+
+/// <summary>
+/// The item type <c>function(*)</c> (<see cref="Params"/> null) or <c>function(P1, ..., Pn) as R</c> (XPath 3.0). Maps and arrays (3.1) are
+/// function items too, so <c>function(*)</c> matches them; their own item types belong to the type model of work package X2.
+/// </summary>
+public sealed record FunctionTypeSpec(SequenceType[]? Params, SequenceType? Return);
+
+/// <summary>XPath 3.0 <c>let $a := e1, $b := e2 return r</c>: the bindings are sequential, each sees the ones before it.</summary>
+public sealed record Let(ForBinding[] Bindings, Expr Return) : Expr;
+
+/// <summary>Named function reference <c>name#arity</c>.</summary>
+public sealed record NamedFunctionRef(QName Name, int Arity) : Expr;
+
+/// <summary>One parameter of an inline function; <c>Type</c> is null when undeclared (item()*).</summary>
+public readonly record struct FunctionParam(QName Name, SequenceType? Type);
+
+/// <summary><c>function($p as T, ...) as R { body }</c>; evaluates to a function item that closes over the variables in scope.</summary>
+public sealed record InlineFunction(FunctionParam[] Params, SequenceType? ReturnType, Expr Body) : Expr;
+
+/// <summary>Dynamic function call <c>target(args)</c>.</summary>
+public sealed record DynamicCall(Expr Target, Expr[] Args) : Expr;
+
+/// <summary>The <c>?</c> of a partial function application; only occurs in <see cref="PartialCall.Args"/>.</summary>
+public sealed record ArgumentPlaceholder : Expr;
+
+/// <summary>Partial function application <c>f(?, 1)</c> / <c>$f(?, 1)</c> (a static call is desugared to a <see cref="NamedFunctionRef"/> target); at least one argument is an <see cref="ArgumentPlaceholder"/>.</summary>
+public sealed record PartialCall(Expr Target, Expr[] Args) : Expr;
+
+/// <summary><c>case v1 case v2 return r</c> of a <see cref="Switch"/>.</summary>
+public readonly record struct SwitchCase(Expr[] Values, Expr Return);
+
+/// <summary><c>switch (operand) case ... return ... default return ...</c> (behind <c>LanguageFeatures.SwitchExpression</c>).</summary>
+public sealed record Switch(Expr Operand, SwitchCase[] Cases, Expr Default) : Expr;
 public sealed record InstanceOf(Expr Operand, SequenceType Type) : Expr;
 public sealed record Cast(Expr Operand, QName Target, bool AllowEmpty) : Expr;
 public sealed record Castable(Expr Operand, QName Target, bool AllowEmpty) : Expr;
