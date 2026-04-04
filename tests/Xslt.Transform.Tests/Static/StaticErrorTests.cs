@@ -118,7 +118,6 @@ public class StaticErrorTests
 
     [Theory]
     [InlineData("<xsl:value-of select=\"1\">x</xsl:value-of>", "XTSE0870")]
-    [InlineData("<xsl:value-of/>", "XTSE0870")]
     [InlineData("<xsl:attribute name=\"a\" select=\"1\">x</xsl:attribute>", "XTSE0840")]
     [InlineData("<xsl:processing-instruction name=\"p\" select=\"1\">x</xsl:processing-instruction>", "XTSE0880")]
     [InlineData("<xsl:comment select=\"1\">x</xsl:comment>", "XTSE0940")]
@@ -132,6 +131,10 @@ public class StaticErrorTests
     [InlineData("<xsl:for-each select=\"1\"><xsl:sort select=\".\">x</xsl:sort></xsl:for-each>", "XTSE1015")]
     [InlineData("<xsl:for-each select=\"1\"><xsl:sort select=\".\"/><xsl:sort select=\".\" stable=\"yes\"/></xsl:for-each>", "XTSE1017")]
     public void InstructionConstraint(string body, string expected) => Assert.Equal(expected, Body(body));
+
+    // XSLT 3.0 allows an empty xsl:value-of (2.0 rejection is covered in ControlFlowTests).
+    [Fact]
+    public void EmptyValueOf_IsAllowedInXslt30() => Assert.Null(Body("<xsl:value-of/>"));
 
     [Fact]
     public void KeyNeedsExactlyOneOfUseAndContent()
