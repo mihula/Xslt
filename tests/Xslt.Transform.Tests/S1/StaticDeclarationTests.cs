@@ -178,6 +178,22 @@ public class StaticDeclarationTests
             "<xsl:template match=\"/\"><r><xsl:value-of select=\"$b\"/></r></xsl:template></xsl:stylesheet>", options: V30()));
 
     [Fact]
+    public void BooleanSpellings_TrueFalse10_AreReadByXslOutput()
+    {
+        // omit-xml-declaration="true" must act as "yes" for the serializer, indent="0" as "no".
+        var r = T.Run(Sheet("<xsl:output omit-xml-declaration=\"true\" indent=\"0\"/><xsl:template match=\"/\"><r><a/></r></xsl:template>"), options: V30());
+        Assert.Equal("<r><a/></r>", r.Serialize());
+    }
+
+    [Fact]
+    public void BooleanSpellings_InXslt20Mode_AreXTSE0020() =>
+        Assert.Equal("XTSE0020", T.Code(T.Sheet("<xsl:output omit-xml-declaration=\"true\"/><xsl:template match=\"/\"><r/></xsl:template>"), options: V20));
+
+    [Fact]
+    public void BooleanSpellings_OnSortStable_AreAccepted() =>
+        Assert.Equal("<r>123</r>", Out("<xsl:template match=\"/\"><r><xsl:for-each select=\"(3,1,2)\"><xsl:sort select=\".\" stable=\"true\"/><xsl:value-of select=\".\"/></xsl:for-each></r></xsl:template>"));
+
+    [Fact]
     public void ForwardsCompatibility_ThresholdIs30() =>
         // version 3.1 is forwards-compatible in a 3.0 processor, version 3.0 is not (an unknown attribute is an error).
         Assert.Equal("XTSE0090", Code("<xsl:template match=\"/\" bogus=\"1\"/>"));

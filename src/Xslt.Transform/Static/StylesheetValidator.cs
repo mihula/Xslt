@@ -151,6 +151,9 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                     if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim())
                         && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
+                    // XSLT 3.0 spellings of a boolean are normalised to yes/no here, so that every reader of the attribute (output parameters, sort, ...) sees one form.
+                    if (info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
+                        a.Value = a.Value.Trim() is "true" or "1" ? "yes" : "no";
                     if (info.Kind == AttrKind.QName && !IsLexicalQName(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not a QName");
                     if (info.Kind == AttrKind.Char && a.Value.EnumerateRunes().Count() != 1)
