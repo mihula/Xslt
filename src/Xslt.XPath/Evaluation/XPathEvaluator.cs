@@ -312,7 +312,7 @@ public static class XPathEvaluator
                     var l = AtomizeOpt(ls);
                     var r = AtomizeOpt(rs);
                     if (l == null || r == null) return Seq.Empty;
-                    return XsBoolean.Of(Atomics.ValueCompare(op, l, r, c.Static.NonCodepointDefaultCollation));
+                    return XsBoolean.Of(Atomics.ValueCompare(op, l, r, c.Static.NonCodepointDefaultCollation, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
                 }
             case BinaryOp.Is or BinaryOp.NodeBefore or BinaryOp.NodeAfter:
                 {
