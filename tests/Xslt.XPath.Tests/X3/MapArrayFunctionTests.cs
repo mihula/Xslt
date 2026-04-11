@@ -76,4 +76,16 @@ public class MapArrayFunctionTests
         Assert.False(lib.TryGet(new QName("http://www.w3.org/2005/xpath-functions/map", "size"), 1, out _));
         Assert.True(Xslt.XPath.Functions.FunctionLibrary.ForVersion(XPathLanguageVersion.XPath31).TryGet(new QName("http://www.w3.org/2005/xpath-functions/map", "size"), 1, out _));
     }
+
+    [Theory]
+    [InlineData("map:size(1)")]
+    [InlineData("array:size(1)")]
+    public void Reports_XPST0017_In_20_Mode_With_Declared_Prefix(string expr)
+    {
+        var ctx = StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath20)
+            .WithNamespace("map", "http://www.w3.org/2005/xpath-functions/map")
+            .WithNamespace("array", "http://www.w3.org/2005/xpath-functions/array");
+        var ex = Record.Exception(() => XPathExpression.Compile(expr, ctx).Evaluate((IItem?)null));
+        Assert.Equal("XPST0017", ex is XPathException e ? e.ErrorCode : ex is XPathStaticException s ? s.ErrorCode : "none");
+    }
 }

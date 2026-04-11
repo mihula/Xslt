@@ -102,17 +102,17 @@ public class Qt3RunnerTests
     public void UnlandedPackageSetsAreSkippedAtLevels30And31Only()
     {
         const string xml = """
-            <test-set xmlns="http://www.w3.org/2010/09/qt-fots-catalog" name="map-get">
+            <test-set xmlns="http://www.w3.org/2010/09/qt-fots-catalog" name="fn-transform">
               <test-case name="m"><dependency type="spec" value="XP31+"/><test>1</test><result><assert-eq>1</assert-eq></result></test-case>
             </test-set>
             """;
-        var set = Catalog.ParseSet(XDocument.Parse(xml), Path.Combine(Path.GetTempPath(), "map-get.xml"));
+        var set = Catalog.ParseSet(XDocument.Parse(xml), Path.Combine(Path.GetTempPath(), "fn-transform.xml"));
         var tc = set.Cases.Single();
         Assert.Equal("dep:spec=XP31+", Applicability.SkipReason(set, tc, new SupportTable()));
-        Assert.StartsWith("unsupported:X3", Applicability.SkipReason(set, tc, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 }));
+        Assert.StartsWith("unsupported:X9", Applicability.SkipReason(set, tc, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 }));
         Assert.Null(Applicability.SkipReason(set, tc, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31, IncludeUnlanded = true }));
         var landed = new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 };
-        landed.Unsupported.RemoveAll(u => u.Package == "X3");
+        landed.Unsupported.RemoveAll(u => u.Package == "X9");
         Assert.Null(Applicability.SkipReason(set, tc, landed));
         Assert.True(CliOptions.Parse(["--xpath", "31", "--include-unlanded"]).IncludeUnlanded);
     }
