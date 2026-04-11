@@ -65,7 +65,6 @@ public sealed class SupportTable
             "fn-sort", "fn-apply", "fn-innermost", "fn-outermost", "fn-head", "fn-tail", "fn-has-children", "fn-path"),
         new("X5", "math and miscellaneous 3.x functions", "fn-random-number-generator"),
         new("X6", "JSON and serialization", "fn-parse-json", "fn-json-doc", "fn-json-to-xml", "fn-xml-to-json", "fn-serialize", "method-*", "app-UseCaseJSON"),
-        new("X7", "formatting functions", "fn-format-number", "fn-format-date", "fn-format-dateTime", "fn-format-time", "fn-format-integer", "fn-parse-ietf-date"),
         new("X9", "residual and application sets", "app-spec-examples", "fn-transform", "fn-load-xquery-module"),
     ];
 
