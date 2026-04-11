@@ -23,7 +23,7 @@ internal static class MapFunctions
             foreach (var k in Keys(a[1])) m = m.Remove(k);
             return m;
         }, Since);
-        r.Register(N("merge"), 1, 2, static (_, a) => Merge(a[0], a.Length > 1 ? a[1] : Seq.Empty), Since);
+        r.Register(N("merge"), 1, 2, static (_, a) => Merge(a[0], a.Length > 1 ? a[1] : null), Since);
         r.Register(N("for-each"), 2, 2, static (c, a) =>
         {
             var m = MapArg(a[0], "map:for-each");
@@ -55,10 +55,10 @@ internal static class MapFunctions
         }
     }
 
-    private static XdmMap Merge(ISequence maps, ISequence options)
+    private static XdmMap Merge(ISequence maps, ISequence? options)
     {
         string duplicates = "use-first";
-        if (options.Count > 0)
+        if (options != null)
         {
             var o = MapArg(options, "map:merge");
             if (o.TryGet(XsString.Of("duplicates"), out var d))
@@ -76,18 +76,26 @@ internal static class MapFunctions
             list.Add(item as XdmMap ?? throw TypeErr("map:merge", "the first argument must be a sequence of maps"));
         if (list.Count == 0) return XdmMap.Empty;
 
-        var result = list[0];
-        for (int i = 1; i < list.Count; i++)
-            foreach (var e in list[i].Entries)
+        if (list.Count == 1) return list[0];
+
+        var result = new XdmMap.Builder();
+        Dictionary<IAtomicValue, List<ISequence>>? combined = duplicates == "combine" ? new(MapKeyComparer.Instance) : null;
+        foreach (var m in list)
+            foreach (var e in m.Entries)
             {
-                if (!result.TryGet(e.Key, out var old)) { result = result.Put(e.Key, e.Value); continue; }
-                switch (duplicates)
+                if (combined != null)
                 {
-                    case "reject": throw new XPathException("FOJS0003", "map:merge: duplicate key " + e.Key.StringValue);
-                    case "use-last": result = result.Put(e.Key, e.Value); break;
-                    case "combine": result = result.Put(e.Key, Seq.Concat(old, e.Value)); break;
+                    if (combined.TryGetValue(e.Key, out var parts)) parts.Add(e.Value);
+                    else { combined[e.Key] = [e.Value]; result.TryAdd(e.Key, e.Value); }
+                    continue;
                 }
+                if (result.TryAdd(e.Key, e.Value)) continue;
+                if (duplicates == "reject") throw new XPathException("FOJS0003", "map:merge: duplicate key " + e.Key.StringValue);
+                if (duplicates == "use-last") result.Set(e.Key, e.Value);
             }
-        return result;
+        if (combined != null)
+            foreach (var (k, parts) in combined)
+                if (parts.Count > 1) result.Set(k, Concat(parts));
+        return result.ToMap();
     }
 }
