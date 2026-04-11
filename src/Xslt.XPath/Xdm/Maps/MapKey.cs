@@ -120,6 +120,7 @@ public sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
             return d == 0 ? 0 : d.GetHashCode();
         }
         if (v is XsBoolean b) return b.Value ? 1 : 2;
+        if (IsDuration(v.Type)) return (int)XsType.Duration;   // xs:duration, yearMonthDuration and dayTimeDuration keys compare equal across types
         return (int)v.Type;                       // dates, durations, QNames, binary: bucket by type, resolved by eq
     }
 }
