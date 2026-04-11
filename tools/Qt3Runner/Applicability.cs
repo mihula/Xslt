@@ -61,8 +61,6 @@ public sealed class SupportTable
     public List<UnsupportedSets> Unsupported { get; } =
     [
         new("X3", "map and array functions", "map-*", "array-*"),
-        new("X4", "higher-order and sequence functions", "fn-function-lookup", "fn-for-each", "fn-for-each-pair", "fn-filter", "fn-fold-left", "fn-fold-right",
-            "fn-sort", "fn-apply", "fn-innermost", "fn-outermost", "fn-head", "fn-tail", "fn-has-children", "fn-path"),
         new("X5", "math and miscellaneous 3.x functions", "fn-random-number-generator"),
         new("X6", "JSON and serialization", "fn-parse-json", "fn-json-doc", "fn-json-to-xml", "fn-xml-to-json", "fn-serialize", "method-*", "app-UseCaseJSON"),
         new("X7", "formatting functions", "fn-format-number", "fn-format-date", "fn-format-dateTime", "fn-format-time", "fn-format-integer", "fn-parse-ietf-date"),
