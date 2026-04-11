@@ -54,7 +54,8 @@ internal static partial class AtomicTypes
     public static (string Code, string Message)? CastTargetError(QName name)
     {
         if (TryResolve(name, out _)) return null;
-        if (IsAnyAtomic(name) || IsNotation(name) || IsNumericUnion(name)) return ("XPST0080", $"Cannot cast to {name}");
+        if (IsNumericUnion(name)) return null;   // XPath 3.1 only; the static checker rejects it at lower levels
+        if (IsAnyAtomic(name) || IsNotation(name)) return ("XPST0080", $"Cannot cast to {name}");
         return ("XPST0051", $"Unknown or unsupported atomic type {name}");
     }
 

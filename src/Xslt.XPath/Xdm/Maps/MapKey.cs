@@ -1,3 +1,4 @@
+using System.Numerics;
 using Xslt.XPath.Ast;
 
 namespace Xslt.XPath.Xdm;
@@ -48,6 +49,7 @@ public sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
             // NaN is the same key as NaN; every other pair is decided by eq (which promotes to the common type).
             bool nanA = a is XsDouble or XsFloat && double.IsNaN(x), nanB = b is XsDouble or XsFloat && double.IsNaN(y);
             if (nanA || nanB) return nanA && nanB;
+            return NumericSame(a, b, x, y);
         }
         else if (a.Type != b.Type && !(IsDuration(a.Type) && IsDuration(b.Type)))
             return false;
@@ -56,14 +58,66 @@ public sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
         catch (XPathException) { return false; }
     }
 
+    /// <summary>Numeric keys are the same when their exact mathematical values are equal (xs:decimal 1.1 is not the same key as xs:double 1.1E0).</summary>
+    private static bool NumericSame(IAtomicValue a, IAtomicValue b, double x, double y)
+    {
+        bool fa = a is XsDouble or XsFloat, fb = b is XsDouble or XsFloat;
+        if (fa && fb) return x == y;
+        if (fa) return !double.IsInfinity(x) && ExactEqual(ExactOf(x), ExactOf(b));
+        if (fb) return !double.IsInfinity(y) && ExactEqual(ExactOf(a), ExactOf(y));
+        return ExactEqual(ExactOf(a), ExactOf(b));
+    }
+
+    private static (BigInteger Unscaled, int Scale) ExactOf(IAtomicValue v) => v switch
+    {
+        XsInteger i => (i.Value, 0),
+        XsBigInteger bi => (bi.Value, 0),
+        XsDecimal d => d.Parts(),
+        _ => (0, 0),
+    };
+
+    /// <summary>The exact value of a finite double as <c>unscaled / 10^scale</c>.</summary>
+    private static (BigInteger Unscaled, int Scale) ExactOf(double d)
+    {
+        if (d == 0) return (0, 0);
+        long bits = BitConverter.DoubleToInt64Bits(d);
+        bool neg = bits < 0;
+        int exp = (int)((bits >> 52) & 0x7FF);
+        long mant = bits & 0xFFFFFFFFFFFFFL;
+        if (exp == 0) exp++; else mant |= 1L << 52;
+        exp -= 1075;                              // value = mant * 2^exp
+        BigInteger m = neg ? -mant : mant;
+        if (exp >= 0) return (m << exp, 0);
+        return (m * BigInteger.Pow(5, -exp), -exp);   // mant / 2^k = mant * 5^k / 10^k
+    }
+
+    private static bool ExactEqual((BigInteger Unscaled, int Scale) a, (BigInteger Unscaled, int Scale) b)
+    {
+        var (ua, sa) = Normalize(a);
+        var (ub, sb) = Normalize(b);
+        return sa == sb && ua == ub;
+    }
+
+    private static (BigInteger, int) Normalize((BigInteger Unscaled, int Scale) v)
+    {
+        var (u, s) = v;
+        if (u.IsZero) return (0, 0);
+        while (s > 0)
+        {
+            var q = BigInteger.DivRem(u, 10, out var r);
+            if (!r.IsZero) break;
+            u = q; s--;
+        }
+        return (u, s);
+    }
+
     public int GetHashCode(IAtomicValue v)
     {
         if (IsStringLike(v)) return string.GetHashCode(v.StringValue, StringComparison.Ordinal);
         if (IsNumeric(v, out double d))
         {
             if (double.IsNaN(d)) return 0x7ff8;
-            float f = (float)d;                  // eq may compare as float (xs:float with xs:decimal), so hash at float precision
-            return f == 0 ? 0 : f.GetHashCode();
+            return d == 0 ? 0 : d.GetHashCode();
         }
         if (v is XsBoolean b) return b.Value ? 1 : 2;
         return (int)v.Type;                       // dates, durations, QNames, binary: bucket by type, resolved by eq

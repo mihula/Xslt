@@ -83,6 +83,19 @@ internal sealed class ParserCore
         Advance();
     }
 
+    /// <summary>The prefixes XPath 3.x predeclares beyond the 2.0 set: <c>math</c> (3.0), <c>map</c> and <c>array</c> (3.1).</summary>
+    private bool TryPredeclared(string prefix, out string uri)
+    {
+        switch (prefix)
+        {
+            case "math" when Has(LanguageFeatures.Library30): uri = "http://www.w3.org/2005/xpath-functions/math"; return true;
+            case "map" when Has(LanguageFeatures.MapConstructor): uri = "http://www.w3.org/2005/xpath-functions/map"; return true;
+            case "array" when Has(LanguageFeatures.ArrayConstructor): uri = "http://www.w3.org/2005/xpath-functions/array"; return true;
+        }
+        uri = "";
+        return false;
+    }
+
     private QName Resolve(string text, string unprefixedNs, int pos)
     {
         if (text.Length > 2 && text[0] == 'Q' && text[1] == '{')
@@ -94,7 +107,7 @@ internal sealed class ParserCore
         int i = text.IndexOf(':');
         if (i < 0) return new QName(unprefixedNs, text);
         string prefix = text[..i];
-        if (!_ns.TryResolve(prefix, out var uri))
+        if (!_ns.TryResolve(prefix, out var uri) && !TryPredeclared(prefix, out uri))
             throw new XPathStaticException("XPST0081", $"namespace prefix '{prefix}' is not declared", pos);
         return new QName(uri, text[(i + 1)..], prefix);
     }

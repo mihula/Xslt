@@ -744,7 +744,8 @@ public static class XPathEvaluator
 
     private static ISequence EvalCast(Cast cs, DynamicContext c)
     {
-        var target = ResolveCastTarget(cs.Target);
+        bool numeric = AtomicTypes.IsNumericUnion(cs.Target);
+        var target = numeric ? XsType.Double : ResolveCastTarget(cs.Target);
         var v = Eval(cs.Operand, c);
         var a = AtomizeOpt(v);
         if (a == null)
@@ -752,13 +753,15 @@ public static class XPathEvaluator
             if (cs.AllowEmpty) return Seq.Empty;
             throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
         }
-        CheckQNameCastSource(cs.Operand, a, target);
+        if (numeric && AtomicTypes.IsNumeric(a)) return a;   // xs:numeric: a member of the union stays as it is, anything else becomes xs:double
+        if (c.Static.LanguageVersion < XPathLanguageVersion.XPath30) CheckQNameCastSource(cs.Operand, a, target);
         return CastAtomic(a, target, c);
     }
 
     private static bool EvalCastable(Castable ca, DynamicContext c)
     {
-        var target = ResolveCastTarget(ca.Target);
+        bool numeric = AtomicTypes.IsNumericUnion(ca.Target);
+        var target = numeric ? XsType.Double : ResolveCastTarget(ca.Target);
         var v = Eval(ca.Operand, c);
         if (Atomics.ContainsArray(v)) v = Atomics.AtomizeToSequence(v);
         if (v.Count == 0) return ca.AllowEmpty;
@@ -766,7 +769,8 @@ public static class XPathEvaluator
         try
         {
             var a = Atomics.AtomizeItem(v[0]);
-            CheckQNameCastSource(ca.Operand, a, target);
+            if (numeric && AtomicTypes.IsNumeric(a)) return true;
+            if (c.Static.LanguageVersion < XPathLanguageVersion.XPath30) CheckQNameCastSource(ca.Operand, a, target);
             CastAtomic(a, target, c);
             return true;
         }

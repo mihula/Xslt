@@ -84,7 +84,7 @@ internal static class SequenceTypeModel
         {
             // map(K, V) is a subtype of function(xs:anyAtomicType) as V? : the parameter must be an atomic type, and every value (or none) must fit the result.
             if (!IsSubtype(spec.Params[0], AnyAtomicType)) return false;
-            if (!(ret.IsAnyItem || ret.Occurrence is '?' or '*')) return false;
+            if (!(ret.IsEmptySequence || ret.Occurrence is '?' or '*')) return false;
             foreach (var e in m.Entries)
                 if (!Matches(e.Value, ret with { Occurrence = ret.Occurrence is '+' ? '*' : ret.Occurrence is ' ' ? '?' : ret.Occurrence })) return false;
             return true;
