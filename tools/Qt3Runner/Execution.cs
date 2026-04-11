@@ -183,6 +183,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
 
         // ---- compile + evaluate
         ActualResult actual;
+        using var decimalFormats = Xslt.XPath.Functions.Formatting.DecimalFormatScope.Use(env?.DecimalFormats ?? []);
         try
         {
             var expr = XPathExpression.Compile(text, sc);

@@ -22,7 +22,7 @@ public static class DateFormatter
 
     private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz);
 
-    private static XPathException Syntax(string message) => new("FODF1340", message);
+    private static XPathException Syntax(string message) => new("FOFD1340", message);
 
     public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces)
     {
@@ -80,6 +80,13 @@ public static class DateFormatter
     {
         if (string.IsNullOrWhiteSpace(calendar)) return "AD";
         string s = calendar.Trim();
+        if (s.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = s.IndexOf('}');
+            if (close < 0 || !DecimalFormat.IsNCName(s[(close + 1)..])) throw Syntax($"'{calendar}' is not a valid calendar name");
+            if (close > 2) { prefix += "[Calendar: AD]"; return "AD"; }
+            s = s[(close + 1)..];
+        }
         int colon = s.IndexOf(':');
         string local = colon < 0 ? s : s[(colon + 1)..];
         if (!DecimalFormat.IsNCName(local) || (colon >= 0 && !DecimalFormat.IsNCName(s[..colon])))
@@ -150,7 +157,7 @@ public static class DateFormatter
 
     private static void Need(bool available, char spec)
     {
-        if (!available) throw new XPathException("FODF1350", $"The component '{spec}' is not available in the supplied value");
+        if (!available) throw new XPathException("FOFD1350", $"The component '{spec}' is not available in the supplied value");
     }
 
     /// <summary>A token such as "w", "Ww" or "a" that is itself a format token and not a token plus a modifier.</summary>
@@ -230,13 +237,10 @@ public static class DateFormatter
     /// <summary>Formats a non-negative integer with a numeric presentation modifier; null when the token is not supported.</summary>
     private static string? Numeric(long value, string token, char second, int? minW, int? maxW, string lang)
     {
-        if (TryDecimalPattern(token, out int zero, out int digits))
+        if (DigitPattern.TryParse(token, Syntax) is { } pattern)
         {
-            int min = minW ?? (digits > 1 ? digits : 1);
-            string s = value.ToString(CultureInfo.InvariantCulture);
-            if (s.Length < min) s = new string('0', min - s.Length) + s;
-            s = MapDigits(s, zero);
-            if (second == 'o' && lang == "en" && zero == '0') s += NumberWords.EnglishOrdinalSuffix(value);
+            string s = pattern.Render(value.ToString(CultureInfo.InvariantCulture), minW ?? (pattern.Mandatory > 1 ? pattern.Mandatory : 1));
+            if (second == 'o' && lang == "en" && pattern.Zero == '0') s += NumberWords.EnglishOrdinalSuffix(value);
             return s;
         }
         if (token is "a" or "A" or "i" or "I" or "w" or "W" or "Ww")
@@ -284,7 +288,7 @@ public static class DateFormatter
         long abs = Math.Abs(year);
         if (first.Length == 0) first = "1";
         int? modulo = maxW;
-        if (modulo == null && TryDecimalPattern(first, out _, out int d) && d >= 2) modulo = d;
+        if (modulo == null && DigitPattern.TryParse(first, Syntax) is { Total: >= 2 } yp) modulo = yp.Total;
         if (modulo is { } n && n < 18)
         {
             long p = 1;
@@ -366,7 +370,9 @@ public static class DateFormatter
     private static string Fraction(decimal seconds, string first, int? minW, int? maxW)
     {
         if (first.Length == 0) first = "1";
-        if (!TryDecimalPattern(first, out int zero, out int digits)) { first = "1"; zero = '0'; digits = 1; }
+        var pattern = DigitPattern.TryParse(first, Syntax) ?? DigitPattern.TryParse("1", Syntax)!;
+        if (pattern.Total != pattern.Mandatory) throw Syntax("Optional digit signs are not allowed in the presentation modifier of the fractional seconds");
+        int digits = pattern.Mandatory;
         decimal fraction = seconds - Math.Floor(seconds);
         int min, max;
         if (minW == null && maxW == null)
@@ -379,12 +385,12 @@ public static class DateFormatter
             min = minW ?? (digits > 1 ? digits : 1);
             max = maxW ?? (digits > 1 ? Math.Max(digits, min) : int.MaxValue);
         }
-        // Rounded (round-half-to-even) to the maximum number of digits.
-        if (max < 28) fraction = Math.Round(fraction, max, MidpointRounding.ToEven);
+        // Truncated (not rounded) to the maximum number of digits.
+        if (max < 28) { decimal scale = 1m; for (int i = 0; i < max; i++) scale *= 10; fraction = Math.Truncate(fraction * scale) / scale; }
         string all = fraction.ToString("0.#############################", CultureInfo.InvariantCulture);
         string frac = all.StartsWith("0.") ? all[2..].TrimEnd('0') : "";
         if (frac.Length < min) frac = frac.PadRight(min, '0');
-        return MapDigits(frac, zero);
+        return pattern.Render(frac, frac.Length);
     }
 
     // ---------------------------------------------------------------- timezones
@@ -429,15 +435,12 @@ public static class DateFormatter
 
     private static bool IsNumericPattern(string p)
     {
-        if (p.Length == 0) return false;
-        bool anyDigit = false;
-        foreach (char c in p)
-        {
-            if (char.IsDigit(c)) anyDigit = true;
-            else if (!(c is ':' or '.' or ',' or ';' or '-' or '\'' or ' ' or '_')) return false;
-        }
-        return anyDigit;
+        foreach (var r in p.EnumerateRunes())
+            if (IsNd(r.Value)) return true;
+        return false;
     }
+
+    private static bool IsNd(int cp) => CharUnicodeInfo.GetUnicodeCategory(cp) == UnicodeCategory.DecimalDigitNumber;
 
     private static string? Military(int minutes)
     {
@@ -454,23 +457,24 @@ public static class DateFormatter
     private static string Offset(int minutes, string pattern, bool zeroAsZ)
     {
         if (minutes == 0 && zeroAsZ) return "Z";
-        char sign = minutes < 0 ? '-' : '+';
+        // With a separator the digits before it give the minimum width of the hours and the minutes follow with two digits ("01:01",
+        // "00~00"); without one the last two digits of a pattern of three or more are the minutes ("0000", "999"), and a pattern of one
+        // or two digits gives the hours, followed by ":mm" only when the minutes are not zero.
+        string sign = minutes < 0 ? "-" : "+";
         int abs = Math.Abs(minutes);
-        int h = abs / 60, m = abs % 60;
-        // Separator: the first non-digit character of the pattern.
-        int sepIdx = pattern.ToList().FindIndex(c => !char.IsDigit(c));
-        int digits = pattern.Count(char.IsDigit);
+        string h = (abs / 60).ToString(CultureInfo.InvariantCulture), m = (abs % 60).ToString("00", CultureInfo.InvariantCulture);
+        var runes = pattern.EnumerateRunes().Select(r => r.Value).ToList();
+        int d0 = runes.First(IsNd);
+        int zero = d0 - CharUnicodeInfo.GetDecimalDigitValue(char.ConvertFromUtf32(d0), 0);
+        string Map(string ascii) => string.Concat(ascii.Select(c => char.ConvertFromUtf32(zero + (c - '0'))));
+        int sepIdx = runes.FindIndex(c => !IsNd(c));
+        int count = runes.Count(IsNd);
         if (sepIdx < 0)
         {
-            if (digits <= 2)
-            {
-                string hh = digits == 2 ? h.ToString("00") : h.ToString();
-                return sign + hh + (m != 0 ? ":" + m.ToString("00") : "");
-            }
-            return sign + h.ToString("00") + m.ToString("00");
+            if (count <= 2) return sign + Map(h.PadLeft(count, '0')) + (abs % 60 != 0 ? ":" + Map(m) : "");
+            return sign + Map(h.PadLeft(count - 2, '0')) + Map(m);
         }
-        int hourDigits = pattern[..sepIdx].Count(char.IsDigit);
-        string hours = hourDigits >= 2 ? h.ToString("00") : h.ToString();
-        return sign + hours + pattern[sepIdx] + m.ToString("00");
+        int hourDigits = runes.Take(sepIdx).Count(IsNd);
+        return sign + Map(h.PadLeft(hourDigits, '0')) + char.ConvertFromUtf32(runes[sepIdx]) + Map(m);
     }
 }

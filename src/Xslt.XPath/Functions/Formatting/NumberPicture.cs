@@ -66,9 +66,15 @@ public static class NumberPicture
         if (negativeValue && negative == null) prefix = DecimalFormat.Str(fmt.MinusSign) + positive.Prefix;
         if (isInf) return prefix + fmt.Infinity + suffix;
 
-        (intDigits, fracDigits) = Digits(value!);
         int scale = sub.HasPercent ? 2 : sub.HasPerMille ? 3 : 0;
-        if (scale > 0) (intDigits, fracDigits) = Shift(intDigits, fracDigits, scale);
+        // A double or float that overflows when scaled by 100 or 1000 is infinite.
+        if (scale > 0 && (value is XsDouble { Value: var dv } && double.IsInfinity(dv * (scale == 2 ? 100 : 1000)) || value is XsFloat { Value: var fv } && float.IsInfinity(fv * (scale == 2 ? 100f : 1000f))))
+            return prefix + fmt.Infinity + suffix;
+        // Doubles and floats are scaled by the arithmetic of their own type (as the multiplication of the specification), decimals exactly.
+        if (scale > 0 && value is XsDouble sd) value = new XsDouble(sd.Value * (scale == 2 ? 100 : 1000));
+        else if (scale > 0 && value is XsFloat sf) value = new XsFloat(sf.Value * (scale == 2 ? 100f : 1000f));
+        (intDigits, fracDigits) = Digits(value!);
+        if (scale > 0 && value is not (XsDouble or XsFloat)) (intDigits, fracDigits) = Shift(intDigits, fracDigits, scale);
         int exponent = 0;
         int maxFrac = sub.MaxFrac, minFrac = sub.MinFrac;
         if (sub.HasExponent)
@@ -82,19 +88,14 @@ public static class NumberPicture
             }
             if (sub.MinInt == 0 && maxFrac == 0) maxFrac = 1;
             (intDigits, fracDigits) = RoundHalfEven(intDigits, fracDigits, maxFrac);
-            if (intDigits.Length > sub.MinInt && (intDigits.Length > 0))
-            {
-                // Rounding carried into a further integer digit (9.99 to 10.0): renormalise.
-                exponent++;
-                (intDigits, fracDigits) = Shift(intDigits, fracDigits, -1);
-                (intDigits, fracDigits) = RoundHalfEven(intDigits, fracDigits, maxFrac);
-            }
         }
         else (intDigits, fracDigits) = RoundHalfEven(intDigits, fracDigits, maxFrac);
 
         // Pad.
         if (intDigits.Length < sub.MinInt) intDigits = new string('0', sub.MinInt - intDigits.Length) + intDigits;
         if (sub.HasExponent && intDigits.Length == 0 && sub.MaxInt > 0) intDigits = "0";
+        if (!sub.HasExponent && intDigits.Length == 0 && fracDigits.Length == 0 && sub.HasDecimalSeparator && maxFrac > 0) fracDigits = "0";
+        if (sub.HasExponent && intDigits.Length > sub.MaxInt && fracDigits.Length == 0) fracDigits = "0";
         if (fracDigits.Length < minFrac) fracDigits += new string('0', minFrac - fracDigits.Length);
 
         var sb = new StringBuilder();
@@ -195,6 +196,7 @@ public static class NumberPicture
         sp.Prefix = prefix.ToString();
         sp.Suffix = suffix.ToString();
         if (sp.HasPercent && sp.HasPerMille) throw Error("A sub-picture may not contain both a percent and a per-mille sign");
+        if (sp.HasExponent && (sp.HasPercent || sp.HasPerMille)) throw Error("A sub-picture with an exponent may not contain a percent or per-mille sign");
 
         // Active part.
         int decimalAt = -1;
@@ -219,7 +221,8 @@ public static class NumberPicture
             if (c == fmt.GroupingSeparator)
             {
                 if (i + 1 == intEnd && decimalAt >= 0 || i == firstActive && false) throw Error("A grouping separator may not be adjacent to the decimal separator");
-                if (i == intEnd - 1 && decimalAt >= 0) throw Error("A grouping separator may not be adjacent to the decimal separator");
+                if (i == intEnd - 1) throw Error("The integer part may not end with a grouping separator");
+                if (i > firstActive && cps[i - 1] == fmt.GroupingSeparator) throw Error("Grouping separators may not be adjacent");
                 sp.IntGrouping.Add(digitsInInt - seen);
             }
             else
@@ -242,6 +245,7 @@ public static class NumberPicture
             int n = sorted[0];
             bool regular = n > 0;
             for (int i = 0; i < sorted.Count && regular; i++) if (sorted[i] != n * (i + 1)) regular = false;
+            if (regular && digitsInInt - sorted.Count * n > n) regular = false;   // the leftmost group may not exceed the grouping size
             if (regular) sp.RegularIntGroup = n;
         }
 
@@ -253,7 +257,11 @@ public static class NumberPicture
             for (int i = decimalAt + 1; i <= lastActive; i++)
             {
                 int c = cps[i];
-                if (c == fmt.GroupingSeparator) sp.FracGrouping.Add(digitsLeft);
+                if (c == fmt.GroupingSeparator)
+                {
+                    if (i > decimalAt + 1 && cps[i - 1] == fmt.GroupingSeparator) throw Error("Grouping separators may not be adjacent");
+                    sp.FracGrouping.Add(digitsLeft);
+                }
                 else
                 {
                     digitsLeft++;
@@ -268,7 +276,7 @@ public static class NumberPicture
             }
         }
         // Minimum integer size: one when there is no zero digit sign and no decimal separator.
-        if (sp.MinInt == 0 && decimalAt < 0) sp.MinInt = 1;
+        if (sp.MinInt == 0 && decimalAt < 0 && !sp.HasExponent) sp.MinInt = 1;
         // Rule of the specification (also used by Saxon): with no digits at all in the integer part but a fraction, no integer digit is printed.
         return sp;
     }

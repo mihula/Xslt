@@ -73,35 +73,29 @@ public sealed class FormattingFunctionsModule : IFunctionModule
         if (v != null && v is not (XsInteger or XsDecimal or XsFloat or XsDouble or XsBigInteger))
             throw TypeError("format-number", $"expected a number but found {v.Type}");
         string picture = StringArg(a[1], "format-number") ?? throw TypeError("format-number", "the picture must not be the empty sequence");
-        var fmt = DecimalFormat.Default;
+        var fmt = DecimalFormatScope.Unnamed;
         if (a.Length > 2 && a[2].Count > 0)
         {
             if (a[2].Count > 1) throw TypeError("format-number", "the third argument must be a single item");
             switch (a[2][0])
             {
-                case XdmMap map: fmt = DecimalFormat.FromMap(map); break;
+                case XdmMap map:
+                    {
+                        var baseFormat = fmt;
+                        if (map.TryGet(XsString.Of("format-name"), out var fnv))
+                            baseFormat = DecimalFormatScope.Find(Conv.StringReq(fnv, "fn:format-number"), c.Namespaces);
+                        fmt = DecimalFormat.FromMap(map, baseFormat);
+                        break;
+                    }
                 case IItem item:
                     string name = Atomics.AtomizeItem(item) is { } at && (at is XsString or XsUntypedAtomic || at.Type == XsType.AnyUri)
                         ? at.StringValue
                         : throw TypeError("format-number", "the third argument must be a string or a map");
-                    fmt = NamedFormat(name, c);
+                    fmt = DecimalFormatScope.Find(name, c.Namespaces);
                     break;
             }
         }
         return XsString.Of(NumberPicture.Format(v, picture, fmt));
-    }
-
-    private static DecimalFormat NamedFormat(string name, DynamicContext c)
-    {
-        string s = name.Trim();
-        bool valid;
-        if (s.StartsWith("Q{")) { int close = s.IndexOf('}'); valid = close > 0 && DecimalFormat.IsNCName(s[(close + 1)..]); }
-        else
-        {
-            int colon = s.IndexOf(':');
-            valid = colon < 0 ? DecimalFormat.IsNCName(s) : DecimalFormat.IsNCName(s[..colon]) && DecimalFormat.IsNCName(s[(colon + 1)..]);
-        }
-        throw new XPathException("FODF1280", valid ? $"No decimal format named '{name}' is available" : $"'{name}' is not a valid decimal format name");
     }
 
     private static ISequence FormatDate(DynamicContext c, ISequence[] a, string name, XsType expected)

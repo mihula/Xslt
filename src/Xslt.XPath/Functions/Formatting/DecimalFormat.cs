@@ -28,12 +28,12 @@ public sealed record DecimalFormat(
     /// Builds a decimal format from the options map of fn:format-number (properties not present take the default). FODF1280 for an unknown
     /// property, a value of the wrong kind or an invalid combination.
     /// </summary>
-    public static DecimalFormat FromMap(XdmMap map)
+    public static DecimalFormat FromMap(XdmMap map, DecimalFormat? baseFormat = null)
     {
-        var d = Default;
+        var d = baseFormat ?? Default;
         foreach (var k in map.Keys)
         {
-            if (k is not XsString ks || (Array.IndexOf(CharKeys, ks.Value) < 0 && ks.Value is not ("infinity" or "NaN")))
+            if (k is not XsString ks || (Array.IndexOf(CharKeys, ks.Value) < 0 && ks.Value is not ("infinity" or "NaN" or "format-name")))
                 throw new XPathException("FODF1280", $"'{k.StringValue}' is not a decimal format property");
         }
         int Cp(string key, int dflt)
