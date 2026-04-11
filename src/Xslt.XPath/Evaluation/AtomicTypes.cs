@@ -43,14 +43,18 @@ internal static partial class AtomicTypes
 
     public static bool IsNotation(QName name) => name.Namespace == XsNamespace && name.Local == "NOTATION";
 
-    /// <summary>True when <paramref name="name"/> is usable as an atomic type in <c>instance of</c> / <c>treat as</c> (XPST0051 otherwise).</summary>
-    public static bool IsKnownItemType(QName name) => IsAnyAtomic(name) || IsNotation(name) || TryResolve(name, out _);
+    /// <summary>The union type <c>xs:numeric</c> (XPath 3.1): an item type only, never a cast target.</summary>
+    public static bool IsNumericUnion(QName name) => name.Namespace == XsNamespace && name.Local == "numeric";
+
+    /// <summary>True when <paramref name="name"/> is usable as an atomic type in <c>instance of</c> / <c>treat as</c> (XPST0051 otherwise); <c>xs:numeric</c> only when <paramref name="allowNumeric"/> (XPath 3.1).</summary>
+    public static bool IsKnownItemType(QName name, bool allowNumeric = false) =>
+        IsAnyAtomic(name) || IsNotation(name) || TryResolve(name, out _) || (allowNumeric && IsNumericUnion(name));
 
     /// <summary>Null when <paramref name="name"/> is a valid <c>cast</c>/<c>castable</c> target; otherwise the static error (XPST0080 for abstract types, XPST0051 for unknown ones).</summary>
     public static (string Code, string Message)? CastTargetError(QName name)
     {
         if (TryResolve(name, out _)) return null;
-        if (IsAnyAtomic(name) || IsNotation(name)) return ("XPST0080", $"Cannot cast to {name}");
+        if (IsAnyAtomic(name) || IsNotation(name) || IsNumericUnion(name)) return ("XPST0080", $"Cannot cast to {name}");
         return ("XPST0051", $"Unknown or unsupported atomic type {name}");
     }
 

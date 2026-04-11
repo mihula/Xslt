@@ -282,11 +282,32 @@ internal static class CoreFunctions
         return true;
     }
 
+    /// <summary>fn:deep-equal on two maps: the same keys (op:same-key) and deep-equal values.</summary>
+    internal static bool MapsEqual(XdmMap a, XdmMap b, Func<ISequence, ISequence, bool> valuesEqual)
+    {
+        if (a.Size != b.Size) return false;
+        foreach (var e in a.Entries)
+            if (!b.TryGet(e.Key, out var other) || !valuesEqual(e.Value, other)) return false;
+        return true;
+    }
+
+    /// <summary>fn:deep-equal on two arrays: the same size and deep-equal members in order.</summary>
+    internal static bool ArraysEqual(XdmArray a, XdmArray b, Func<ISequence, ISequence, bool> membersEqual)
+    {
+        if (a.Size != b.Size) return false;
+        for (int i = 0; i < a.Size; i++)
+            if (!membersEqual(a.Members[i], b.Members[i])) return false;
+        return true;
+    }
+
     private static bool DeepEqualItem(IItem x, IItem y)
     {
         if (x is INode nx)
             return y is INode ny && DeepEqualNode(nx, ny);
         if (y is INode) return false;
+        if (x is XdmMap mx) return y is XdmMap my && MapsEqual(mx, my, DeepEqualSeq);
+        if (x is XdmArray ax) return y is XdmArray ay && ArraysEqual(ax, ay, DeepEqualSeq);
+        if (y is XdmMap or XdmArray) return false;
         if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
         return AtomicEq((IAtomicValue)x, (IAtomicValue)y, true);
     }

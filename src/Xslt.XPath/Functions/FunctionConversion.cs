@@ -13,6 +13,7 @@ internal static class Conv
 
     private static IAtomicValue? SingleAtom(ISequence arg, string fn)
     {
+        if (Atomics.ContainsArray(arg)) arg = Atomics.AtomizeToSequence(arg);
         int n = arg.Count;
         if (n == 0) return null;
         if (n > 1) throw TypeError(fn, "a sequence of more than one item is not allowed as the argument");

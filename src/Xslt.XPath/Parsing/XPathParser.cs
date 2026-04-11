@@ -501,6 +501,10 @@ internal sealed class ParserCore
         }
         if (nextIsParen && IsKw("function") && Has(LanguageFeatures.InlineFunction))
             return ParseFunctionTest();
+        if (nextIsParen && IsKw("map") && Has(LanguageFeatures.MapConstructor))
+            return ParseMapTest();
+        if (nextIsParen && IsKw("array") && Has(LanguageFeatures.ArrayConstructor))
+            return ParseArrayTest();
         if (nextIsParen && IsKindTestName(NameSpan()))
         {
             var test = ParseKindTest();
@@ -509,6 +513,40 @@ internal sealed class ParserCore
         var q = Resolve(Text(_cur), _ns.DefaultElementNamespace, _cur.Start);
         Advance();
         return new SequenceType(q, null, ParseOccurrence());
+    }
+
+    /// <summary><c>map(*)</c> or <c>map(K, V)</c> (K an atomic type name); the current token is <c>map</c>.</summary>
+    private SequenceType ParseMapTest()
+    {
+        Advance(); Advance(); // map (
+        if (_cur.Kind == TokenKind.Star)
+        {
+            Advance();
+            Expect(TokenKind.RParen, "')'");
+            return new SequenceType(null, null, ParseOccurrence(), Map: new MapTypeSpec(null, null));
+        }
+        if (_cur.Kind != TokenKind.Name || Peek().Kind == TokenKind.LParen) throw Fail($"expected an atomic type name as the key type of map(...) but found {Describe(_cur)}", _cur.Start);
+        var key = new SequenceType(Resolve(Text(_cur), _ns.DefaultElementNamespace, _cur.Start), null, ' ');
+        Advance();
+        Expect(TokenKind.Comma, "','");
+        var value = ParseSequenceType();
+        Expect(TokenKind.RParen, "')'");
+        return new SequenceType(null, null, ParseOccurrence(), Map: new MapTypeSpec(key, value));
+    }
+
+    /// <summary><c>array(*)</c> or <c>array(T)</c>; the current token is <c>array</c>.</summary>
+    private SequenceType ParseArrayTest()
+    {
+        Advance(); Advance(); // array (
+        if (_cur.Kind == TokenKind.Star)
+        {
+            Advance();
+            Expect(TokenKind.RParen, "')'");
+            return new SequenceType(null, null, ParseOccurrence(), Array: new ArrayTypeSpec(null));
+        }
+        var member = ParseSequenceType();
+        Expect(TokenKind.RParen, "')'");
+        return new SequenceType(null, null, ParseOccurrence(), Array: new ArrayTypeSpec(member));
     }
 
     /// <summary><c>function(*)</c> or <c>function(T1, ..., Tn) as R</c>; the current token is <c>function</c>.</summary>
@@ -622,6 +660,7 @@ internal sealed class ParserCore
                 if (next.Kind == TokenKind.ColonColon) return ParseExplicitAxisStep();
                 if (next.Kind == TokenKind.LParen && !IsKindTestName(NameSpan())) return ParsePrimaryWithPredicates();
                 if (next.Kind == TokenKind.Hash && Has(LanguageFeatures.NamedFunctionRef)) return ParsePrimaryWithPredicates();
+                if (next.Kind == TokenKind.LBrace && IsCurlyConstructorName()) return ParsePrimaryWithPredicates();
                 return ParseAbbreviatedStep();
             }
             case TokenKind.Star:
@@ -691,9 +730,100 @@ internal sealed class ParserCore
                 var args = ParseArguments(out bool partial);
                 e = partial ? new PartialCall(e, args) : new DynamicCall(e, args);
             }
+            else if (_cur.Kind == TokenKind.Question && Has(LanguageFeatures.Lookup))
+            {
+                Advance();
+                e = new Lookup(e, ParseLookupKey());
+            }
             else break;
         }
         return new PathStep(null, e);
+    }
+
+    /// <summary>The current name token is <c>map</c> or <c>array</c> and the language level has that constructor (the next token is known to be '{').</summary>
+    private bool IsCurlyConstructorName() =>
+        (IsKw("map") && Has(LanguageFeatures.MapConstructor)) || (IsKw("array") && Has(LanguageFeatures.ArrayConstructor));
+
+    /// <summary>The key specifier after a '?': NCName, integer literal, parenthesized expression or '*'.</summary>
+    private LookupKey ParseLookupKey()
+    {
+        switch (_cur.Kind)
+        {
+            case TokenKind.Star:
+                Advance();
+                return new LookupKey(null);
+            case TokenKind.Integer:
+            {
+                var s = _src.AsSpan(_cur.Start, _cur.Length);
+                Advance();
+                if (long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var l)) return new LookupKey(new Literal(Literals.Integer(l)));
+                return new LookupKey(new Literal(Literals.BigInteger(System.Numerics.BigInteger.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture))));
+            }
+            case TokenKind.Name:
+            {
+                var text = Text(_cur);
+                if (text.Contains(':') || text.Contains('{')) throw Fail($"a lookup key must be an NCName, an integer, '*' or a parenthesized expression, not '{text}'", _cur.Start);
+                Advance();
+                return new LookupKey(new Literal(Literals.String(text)));
+            }
+            case TokenKind.LParen:
+            {
+                Advance();
+                Expr inner;
+                if (_cur.Kind == TokenKind.RParen) inner = new Sequence([]);
+                else inner = ParseExpr();
+                Expect(TokenKind.RParen, "')'");
+                return new LookupKey(inner);
+            }
+        }
+        throw Fail($"expected a lookup key specifier but found {Describe(_cur)}", _cur.Start);
+    }
+
+    /// <summary><c>map { k : v, ... }</c>; the current token is <c>map</c>.</summary>
+    private Expr ParseMapConstructor()
+    {
+        Advance(); Advance(); // map {
+        var entries = new List<MapEntryExpr>();
+        if (_cur.Kind != TokenKind.RBrace)
+        {
+            while (true)
+            {
+                var key = ParseExprSingle();
+                Expect(TokenKind.Colon, "':'");
+                entries.Add(new MapEntryExpr(key, ParseExprSingle()));
+                if (_cur.Kind != TokenKind.Comma) break;
+                Advance();
+            }
+        }
+        Expect(TokenKind.RBrace, "'}'");
+        return new MapConstructor(entries.ToArray());
+    }
+
+    /// <summary><c>array { e }</c>; the current token is <c>array</c>.</summary>
+    private Expr ParseCurlyArray()
+    {
+        Advance(); Advance(); // array {
+        Expr? body = _cur.Kind == TokenKind.RBrace ? null : ParseExpr();
+        Expect(TokenKind.RBrace, "'}'");
+        return new CurlyArrayConstructor(body);
+    }
+
+    /// <summary><c>[ e1, e2 ]</c>; the current token is '['.</summary>
+    private Expr ParseSquareArray()
+    {
+        Advance(); // [
+        var members = new List<Expr>();
+        if (_cur.Kind != TokenKind.RBracket)
+        {
+            while (true)
+            {
+                members.Add(ParseExprSingle());
+                if (_cur.Kind != TokenKind.Comma) break;
+                Advance();
+            }
+        }
+        Expect(TokenKind.RBracket, "']'");
+        return new SquareArrayConstructor(members.ToArray());
     }
 
     // ---------- node tests ----------
@@ -867,7 +997,14 @@ internal sealed class ParserCore
             case TokenKind.Dot:
                 Advance();
                 return new ContextItem();
+            case TokenKind.LBracket when Has(LanguageFeatures.ArrayConstructor):
+                return ParseSquareArray();
+            case TokenKind.Question when Has(LanguageFeatures.Lookup):
+                Advance();
+                return new UnaryLookup(ParseLookupKey());
             case TokenKind.Name:
+                if (Peek().Kind == TokenKind.LBrace && IsCurlyConstructorName())
+                    return IsKw("map") ? ParseMapConstructor() : ParseCurlyArray();
                 if (Peek().Kind == TokenKind.LParen)
                 {
                     var text = Text(t);

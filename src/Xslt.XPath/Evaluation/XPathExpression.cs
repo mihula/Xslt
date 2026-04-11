@@ -119,6 +119,16 @@ public sealed class XPathExpression
                         if (st.AxisStep is { } ax) foreach (var pr in ax.Predicates) Check(pr, vars);
                     }
                     break;
+                case MapConstructor mc:
+                    foreach (var en in mc.Entries) { Check(en.Key, vars); Check(en.Value, vars); }
+                    break;
+                case SquareArrayConstructor sa: foreach (var m in sa.Members) Check(m, vars); break;
+                case CurlyArrayConstructor ca2: if (ca2.Body != null) Check(ca2.Body, vars); break;
+                case Lookup lk:
+                    Check(lk.Input, vars);
+                    if (lk.Key.Key != null) Check(lk.Key.Key, vars);
+                    break;
+                case UnaryLookup ul: if (ul.Key.Key != null) Check(ul.Key.Key, vars); break;
                 case InstanceOf io: CheckItemType(io.Type); Check(io.Operand, vars); break;
                 case Treat t: CheckItemType(t.Type); Check(t.Operand, vars); break;
                 case Cast c: CheckCastTarget(c.Target); Check(c.Operand, vars); break;
@@ -127,19 +137,27 @@ public sealed class XPathExpression
         }
 
         // Type names are always statically known: an unknown atomic type is XPST0051 (XPST0080 for a cast to an abstract type).
-        private static void CheckItemType(SequenceType t)
+        private void CheckItemType(SequenceType t)
         {
-            if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name))
+            if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31))
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
             if (t.Function is { } fn)
             {
                 if (fn.Params != null) foreach (var p in fn.Params) CheckItemType(p);
                 if (fn.Return != null) CheckItemType(fn.Return);
             }
+            if (t.Map is { } mt)
+            {
+                if (mt.Key != null) CheckItemType(mt.Key);
+                if (mt.Value != null) CheckItemType(mt.Value);
+            }
+            if (t.Array is { Member: { } member }) CheckItemType(member);
         }
 
-        private static void CheckCastTarget(QName target)
+        private void CheckCastTarget(QName target)
         {
+            if (AtomicTypes.IsNumericUnion(target) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
+                throw new XPathStaticException("XPST0051", $"Unknown atomic type {target}");
             if (AtomicTypes.CastTargetError(target) is var (code, message)) throw new XPathStaticException(code, message);
         }
 

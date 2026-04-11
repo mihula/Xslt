@@ -70,13 +70,40 @@ public sealed record Filter(Expr Primary, Expr[] Predicates) : Expr;
 
 /// <summary>ItemType (atomic type name) or KindTest; Occurrence is ' ', '?', '*' or '+'.</summary>
 public sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, char Occurrence, bool IsEmptySequence = false, bool IsAnyItem = false, NodeTest? KindNodeTest = null,
-    FunctionTypeSpec? Function = null);
+    FunctionTypeSpec? Function = null, MapTypeSpec? Map = null, ArrayTypeSpec? Array = null);
 
 /// <summary>
 /// The item type <c>function(*)</c> (<see cref="Params"/> null) or <c>function(P1, ..., Pn) as R</c> (XPath 3.0). Maps and arrays (3.1) are
 /// function items too, so <c>function(*)</c> matches them; their own item types belong to the type model of work package X2.
 /// </summary>
 public sealed record FunctionTypeSpec(SequenceType[]? Params, SequenceType? Return);
+
+/// <summary>The item type <c>map(*)</c> (<see cref="Key"/> and <see cref="Value"/> null) or <c>map(K, V)</c> (XPath 3.1); <c>K</c> is an atomic type.</summary>
+public sealed record MapTypeSpec(SequenceType? Key, SequenceType? Value);
+
+/// <summary>The item type <c>array(*)</c> (<see cref="Member"/> null) or <c>array(T)</c> (XPath 3.1).</summary>
+public sealed record ArrayTypeSpec(SequenceType? Member);
+
+/// <summary>One <c>key : value</c> entry of a <see cref="MapConstructor"/>.</summary>
+public readonly record struct MapEntryExpr(Expr Key, Expr Value);
+
+/// <summary><c>map { k1 : v1, k2 : v2 }</c> (XPath 3.1).</summary>
+public sealed record MapConstructor(MapEntryExpr[] Entries) : Expr;
+
+/// <summary><c>[ e1, e2 ]</c>: an array with one member per expression (XPath 3.1).</summary>
+public sealed record SquareArrayConstructor(Expr[] Members) : Expr;
+
+/// <summary><c>array { e }</c>: an array with one member per item of the value of <c>e</c> (XPath 3.1); Body null for <c>array { }</c>.</summary>
+public sealed record CurlyArrayConstructor(Expr? Body) : Expr;
+
+/// <summary>The key specifier of a lookup: <c>?name</c>, <c>?3</c> (a literal), <c>?(expr)</c>, or <c>?*</c> (Key null, wildcard).</summary>
+public sealed record LookupKey(Expr? Key);
+
+/// <summary><c>input ? key</c> (XPath 3.1 postfix lookup).</summary>
+public sealed record Lookup(Expr Input, LookupKey Key) : Expr;
+
+/// <summary>Unary lookup <c>? key</c>: the lookup is applied to the context item.</summary>
+public sealed record UnaryLookup(LookupKey Key) : Expr;
 
 /// <summary>XPath 3.0 <c>let $a := e1, $b := e2 return r</c>: the bindings are sequential, each sees the ones before it.</summary>
 public sealed record Let(ForBinding[] Bindings, Expr Return) : Expr;

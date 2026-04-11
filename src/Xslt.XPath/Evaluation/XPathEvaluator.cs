@@ -83,6 +83,11 @@ public static class XPathEvaluator
             case DynamicCall dc: return EvalDynamicCall(dc, c);
             case PartialCall pc: return EvalPartialCall(pc, c);
             case Switch sw: return EvalSwitch(sw, c);
+            case MapConstructor mc: return EvalMapConstructor(mc, c);
+            case SquareArrayConstructor sa: return EvalSquareArray(sa, c);
+            case CurlyArrayConstructor ca: return EvalCurlyArray(ca, c);
+            case Lookup lk: return EvalLookup(lk, c);
+            case UnaryLookup ul: return EvalUnaryLookup(ul, c);
             default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
         }
     }
@@ -197,6 +202,7 @@ public static class XPathEvaluator
 
     private static IAtomicValue? AtomizeOpt(ISequence s)
     {
+        if (Atomics.ContainsArray(s)) s = Atomics.AtomizeToSequence(s);
         int n = s.Count;
         if (n == 0) return null;
         if (n > 1) throw new XPathException("XPTY0004", "A sequence of more than one item is not allowed here");
@@ -655,36 +661,76 @@ public static class XPathEvaluator
 
     // ------------------------------------------------------------------ sequence types
 
-    internal static bool Matches(ISequence v, SequenceType t)
+    internal static bool Matches(ISequence v, SequenceType t) => SequenceTypeModel.Matches(v, t);
+
+    // ------------------------------------------------------------------ XPath 3.1: maps, arrays, lookup
+
+    private static ISequence EvalMapConstructor(MapConstructor mc, DynamicContext c)
     {
-        int n = v.Count;
-        if (t.IsEmptySequence) return n == 0;
-        switch (t.Occurrence)
+        var b = new XdmMap.Builder();
+        foreach (var entry in mc.Entries)
         {
-            case ' ': if (n != 1) return false; break;
-            case '?': if (n > 1) return false; break;
-            case '+': if (n < 1) return false; break;
+            var k = Atomics.AtomizeToSequence(Eval(entry.Key, c));
+            if (k.Count != 1) throw new XPathException("XPTY0004", $"A map key must be a single atomic value, found a sequence of {k.Count} items");
+            var key = (IAtomicValue)k[0];
+            if (!b.TryAdd(key, Eval(entry.Value, c)))
+                throw new XPathException("XQDY0137", $"Duplicate key {key.StringValue} in a map constructor");
         }
-        for (int i = 0; i < n; i++)
-            if (!ItemMatches(v[i], t)) return false;
-        return true;
+        return b.ToMap();
     }
 
-    private static bool ItemMatches(IItem item, SequenceType t)
+    private static ISequence EvalSquareArray(SquareArrayConstructor sa, DynamicContext c)
     {
-        if (t.IsAnyItem) return true;
-        if (t.Function is { } fn) return item is XdmFunctionItem f && Coercion.FunctionMatches(f, fn);
-        if (t.KindTest != null)
+        if (sa.Members.Length == 0) return XdmArray.Empty;
+        var members = new ISequence[sa.Members.Length];
+        for (int i = 0; i < members.Length; i++) members[i] = Eval(sa.Members[i], c);
+        return XdmArray.Of(members);
+    }
+
+    private static ISequence EvalCurlyArray(CurlyArrayConstructor ca, DynamicContext c)
+    {
+        if (ca.Body == null) return XdmArray.Empty;
+        var s = Eval(ca.Body, c);
+        var members = new ISequence[s.Count];
+        for (int i = 0; i < members.Length; i++) members[i] = s[i];
+        return XdmArray.Of(members);
+    }
+
+    private static ISequence EvalLookup(Lookup l, DynamicContext c) => ApplyLookup(Eval(l.Input, c), l.Key, c);
+
+    private static ISequence EvalUnaryLookup(UnaryLookup l, DynamicContext c) =>
+        ApplyLookup(c.ContextItem ?? throw NoContext(), l.Key, c);
+
+    /// <summary>The lookup operator (XPath 3.1 section 3.11.3): for each map or array in the input, the value or member for each key, concatenated.</summary>
+    private static ISequence ApplyLookup(ISequence input, LookupKey key, DynamicContext c)
+    {
+        IAtomicValue[]? keys = key.Key == null ? null : Atomics.Atomize(Eval(key.Key, c));
+        var b = new Seq.Builder();
+        for (int i = 0; i < input.Count; i++)
         {
-            if (item is not INode node) return false;
-            return AtomicTypes.MatchesKind(node, t.KindNodeTest ?? new NodeTest(t.KindTest.Value));
+            switch (input[i])
+            {
+                case XdmMap m:
+                    if (keys == null) foreach (var e in m.Entries) AddAll(ref b, e.Value);
+                    else foreach (var k in keys) AddAll(ref b, m.Get(k));
+                    break;
+                case XdmArray a:
+                    if (keys == null) foreach (var member in a.Members) AddAll(ref b, member);
+                    else foreach (var k in keys) AddAll(ref b, a.Get(ArrayIndex(k)));
+                    break;
+                default:
+                    throw new XPathException("XPTY0004", "The operand of a lookup is not a map or an array");
+            }
         }
-        if (item is not IAtomicValue a) return false;
-        var name = t.AtomicType!.Value;
-        if (AtomicTypes.IsAnyAtomic(name)) return true;
-        if (AtomicTypes.TryResolve(name, out var xt)) return AtomicTypes.IsInstance(a, xt);
-        if (name.Namespace == AtomicTypes.XsNamespace && name.Local == "NOTATION") return false; // abstract: no value is an instance
-        throw new XPathException("XPST0051", $"Unknown atomic type {name}");
+        return b.ToSequence();
+    }
+
+    private static long ArrayIndex(IAtomicValue k)
+    {
+        if (k is XsUntypedAtomic) k = Atomics.Cast(k, XsType.Integer);
+        if (k is XsInteger i) return i.Value;
+        if (k is XsBigInteger) return long.MaxValue; // beyond any array: FOAY0001
+        throw new XPathException("XPTY0004", $"An array lookup key must be an xs:integer, found {k.Type}");
     }
 
     // ------------------------------------------------------------------ cast / castable
@@ -714,6 +760,7 @@ public static class XPathEvaluator
     {
         var target = ResolveCastTarget(ca.Target);
         var v = Eval(ca.Operand, c);
+        if (Atomics.ContainsArray(v)) v = Atomics.AtomizeToSequence(v);
         if (v.Count == 0) return ca.AllowEmpty;
         if (v.Count > 1) return false;
         try
