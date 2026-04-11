@@ -59,7 +59,7 @@ internal struct XPathLexer
             case ':':
                 if (Peek(1) == ':') return Make(TokenKind.ColonColon, 2);
                 if (Peek(1) == '=') return Make(TokenKind.ColonEq, 2);
-                throw Error("unexpected character ':'", start);
+                return Single(TokenKind.Colon);
             case '*':
                 if (Peek(1) == ':' && IsNameStart(Peek(2)))
                 {

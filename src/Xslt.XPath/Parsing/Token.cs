@@ -22,6 +22,8 @@ internal enum TokenKind : byte
     Hash,
     /// <summary>:= (let bindings).</summary>
     ColonEq,
+    /// <summary>: (map constructor entries; only the parser's language features decide whether it is accepted).</summary>
+    Colon,
     /// <summary>=> (arrow operator).</summary>
     Arrow,
     /// <summary>Q{uri}* (wildcard in a braced namespace).</summary>

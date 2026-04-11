@@ -63,6 +63,7 @@ public static class FunctionModules
     public static IReadOnlyList<IFunctionModule> Additional { get; } =
     [
         new FunctionItemFunctionsModule(),   // X1: fn:function-name, fn:function-arity, fn:function-lookup
+        new NumericConstructorModule(),      // X2: xs:numeric($arg)
         new MapFunctionsModule(),            // X3
         new ArrayFunctionsModule(),          // X3
         new HigherOrderFunctionsModule(),    // X4

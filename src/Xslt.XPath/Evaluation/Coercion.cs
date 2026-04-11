@@ -35,9 +35,17 @@ public static class Coercion
             }
             if (replaced != null) result = Seq.Of(replaced);
         }
+        else if (t.Map != null || t.Array != null)
+        {
+            // map(K, V) and array(T) are matched as they are: the members are not coerced (XPath 3.1 section 3.4.3).
+            for (int i = 0; i < n; i++)
+                if (!SequenceTypeModel.ItemMatches(v[i], t)) throw TypeError(what, "the value does not match the required map or array type");
+        }
         else if (t.AtomicType is { } name)
         {
-            result = AtomicTypes.IsAnyAtomic(name) ? Atomics.AtomizeToSequence(v) : CoerceAtomic(v, name, ctx, what);
+            result = AtomicTypes.IsAnyAtomic(name) ? Atomics.AtomizeToSequence(v)
+                : AtomicTypes.IsNumericUnion(name) ? CoerceNumeric(v, what)
+                : CoerceAtomic(v, name, ctx, what);
         }
         else if (t.KindTest != null)
         {
@@ -65,6 +73,28 @@ public static class Coercion
     }
 
     // ---------------------------------------------------------------- atomic types
+
+    /// <summary>The union type <c>xs:numeric</c>: numeric values are kept, <c>xs:untypedAtomic</c> becomes <c>xs:double</c>, anything else is a type error.</summary>
+    private static ISequence CoerceNumeric(ISequence v, string what)
+    {
+        var atoms = Atomics.AtomizeToSequence(v);
+        int n = atoms.Count;
+        IItem[]? converted = null;
+        for (int i = 0; i < n; i++)
+        {
+            var a = (IAtomicValue)atoms[i];
+            IAtomicValue c = a;
+            if (a is XsUntypedAtomic)
+            {
+                try { c = Atomics.Cast(a, XsType.Double); }
+                catch (XPathException e) { throw TypeError(what, e.Message); }
+            }
+            else if (!AtomicTypes.IsNumeric(a)) throw TypeError(what, $"{a.Type} is not an instance of xs:numeric");
+            if (!ReferenceEquals(c, a)) converted ??= ToArray(atoms);
+            if (converted != null) converted[i] = c;
+        }
+        return converted != null ? Seq.Of(converted) : atoms;
+    }
 
     private static ISequence CoerceAtomic(ISequence v, QName typeName, DynamicContext ctx, string what)
     {
@@ -115,58 +145,7 @@ public static class Coercion
         return new CoercedFunctionItem(f, new FunctionSignature(spec.Params, spec.Return ?? FunctionSignature.Any));
     }
 
-    /// <summary>The item-type test <c>function(*)</c> / <c>function(P...) as R</c> (function subtyping, XPath 3.1 section 2.5.6.2).</summary>
-    internal static bool FunctionMatches(XdmFunctionItem f, FunctionTypeSpec spec)
-    {
-        if (spec.Params == null) return true;
-        if (f.Arity != spec.Params.Length) return false;
-        var sig = f.Signature;
-        for (int i = 0; i < spec.Params.Length; i++)
-            if (!IsSubtype(spec.Params[i], sig.ParamTypes[i])) return false;
-        return IsSubtype(sig.ReturnType, spec.Return ?? FunctionSignature.Any);
-    }
+    internal static bool FunctionMatches(XdmFunctionItem f, FunctionTypeSpec spec) => SequenceTypeModel.FunctionMatches(f, spec);
 
-    /// <summary>Is every value of type <paramref name="a"/> also a value of type <paramref name="b"/>?</summary>
-    internal static bool IsSubtype(SequenceType a, SequenceType b)
-    {
-        if (a.IsEmptySequence) return b.IsEmptySequence || b.Occurrence is '?' or '*';
-        if (b.IsEmptySequence) return false;
-        if (!OccurrenceSubsumed(a.Occurrence, b.Occurrence)) return false;
-        return ItemSubtype(a, b);
-    }
-
-    private static bool OccurrenceSubsumed(char a, char b) => b == '*' || a == b || (b == '?' && a == ' ') || (b == '+' && a == ' ');
-
-    private static bool ItemSubtype(SequenceType a, SequenceType b)
-    {
-        if (b.IsAnyItem) return true;
-        if (a.IsAnyItem) return false;
-        if (b.Function is { } bf)
-        {
-            if (a.Function is not { } af) return false;
-            if (bf.Params == null) return true;
-            if (af.Params == null || af.Params.Length != bf.Params.Length) return false;
-            for (int i = 0; i < bf.Params.Length; i++)
-                if (!IsSubtype(bf.Params[i], af.Params[i])) return false;
-            return IsSubtype(af.Return ?? FunctionSignature.Any, bf.Return ?? FunctionSignature.Any);
-        }
-        if (a.Function != null) return false;
-        if (b.KindTest != null)
-        {
-            if (a.KindTest == null) return false;
-            var ta = a.KindNodeTest ?? new NodeTest(a.KindTest.Value);
-            var tb = b.KindNodeTest ?? new NodeTest(b.KindTest.Value);
-            if (tb.Kind == NodeTestKind.AnyNode) return true;
-            if (ta.Kind != tb.Kind) return false;
-            if (tb.Name.Local == null) return true;
-            return ta.Name == tb.Name;
-        }
-        if (a.KindTest != null) return false;
-        var an = a.AtomicType!.Value; var bn = b.AtomicType!.Value;
-        if (an == bn || AtomicTypes.IsAnyAtomic(bn)) return true;
-        if (AtomicTypes.IsAnyAtomic(an)) return false;
-        return AtomicTypes.TryResolve(an, out var ta2) && AtomicTypes.TryResolve(bn, out var tb2)
-            && (ta2 == tb2 || (tb2 == XsType.Decimal && Atomics.IsIntegerFamily(ta2)) || Atomics.IsDerivedFrom(ta2, tb2)
-                || (tb2 == XsType.Duration && ta2 is XsType.YearMonthDuration or XsType.DayTimeDuration));
-    }
+    internal static bool IsSubtype(SequenceType a, SequenceType b) => SequenceTypeModel.IsSubtype(a, b);
 }

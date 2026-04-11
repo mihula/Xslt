@@ -60,8 +60,6 @@ public sealed class SupportTable
     /// </summary>
     public List<UnsupportedSets> Unsupported { get; } =
     [
-        new("X2", "maps, arrays and the type model", "prod-MapConstructor", "prod-SquareArrayConstructor", "prod-CurlyArrayConstructor", "prod-Lookup",
-            "prod-UnaryLookup", "prod-MapTest", "prod-ArrayTest", "op-same-key", "xs-numeric"),
         new("X3", "map and array functions", "map-*", "array-*"),
         new("X4", "higher-order and sequence functions", "fn-function-lookup", "fn-for-each", "fn-for-each-pair", "fn-filter", "fn-fold-left", "fn-fold-right",
             "fn-sort", "fn-apply", "fn-innermost", "fn-outermost", "fn-head", "fn-tail", "fn-has-children", "fn-path"),

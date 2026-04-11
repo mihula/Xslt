@@ -1,0 +1,64 @@
+using System.Collections.Immutable;
+using Xslt.XPath.Ast;
+using Xslt.XPath.Evaluation;
+
+namespace Xslt.XPath.Xdm;
+
+/// <summary>
+/// An XDM array (XPath 3.1 section 2.1.2): an immutable list of members, each a sequence (possibly empty or of several items).
+/// An array is a function item of arity 1 (position to member). Atomizing an array atomizes its members in order.
+/// </summary>
+public sealed class XdmArray : XdmFunctionItem
+{
+    private static readonly SequenceType IntegerParam = new(new QName(AtomicTypes.XsNamespace, "integer"), null, ' ');
+    private static readonly FunctionSignature ArraySignature = new([IntegerParam], FunctionSignature.Any);
+
+    private readonly ImmutableArray<ISequence> _members;
+
+    /// <summary>The array without members.</summary>
+    public static readonly XdmArray Empty = new(ImmutableArray<ISequence>.Empty);
+
+    private XdmArray(ImmutableArray<ISequence> members) => _members = members;
+
+    public static XdmArray Of(IEnumerable<ISequence> members)
+    {
+        var a = members.ToImmutableArray();
+        return a.IsEmpty ? Empty : new XdmArray(a);
+    }
+
+    /// <summary>The number of members.</summary>
+    public int Size => _members.Length;
+
+    public IReadOnlyList<ISequence> Members => _members;
+
+    /// <summary>The member at the 1-based <paramref name="position"/>; FOAY0001 when out of bounds.</summary>
+    public ISequence Get(long position)
+    {
+        if (position < 1 || position > _members.Length)
+            throw new XPathException("FOAY0001", $"Array index {position} is out of bounds (the array has {_members.Length} members)");
+        return _members[(int)position - 1];
+    }
+
+    public override int Arity => 1;
+    public override FunctionSignature Signature => ArraySignature;
+
+    public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
+    {
+        var atoms = Atomics.AtomizeToSequence(args[0]);
+        if (atoms.Count != 1 || atoms[0] is not XsInteger i)
+            throw new XPathException("XPTY0004", "The position of an array lookup must be a single xs:integer");
+        return Get(i.Value);
+    }
+
+    /// <summary>Adds the atomized members, flattened, to <paramref name="b"/> (FOTY0013 for a member holding a function item).</summary>
+    public void AtomizeInto(ref Seq.Builder b)
+    {
+        foreach (var m in _members)
+            for (int i = 0; i < m.Count; i++)
+            {
+                var item = m[i];
+                if (item is XdmArray inner) inner.AtomizeInto(ref b);
+                else b.Add(Atomics.AtomizeItem(item));
+            }
+    }
+}

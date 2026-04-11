@@ -20,17 +20,51 @@ public static partial class Atomics
     {
         IAtomicValue a => a,
         INode n => n.TypedValue,
+        XdmArray arr => AtomizeSingleArray(arr),
         XdmFunctionItem => throw new XPathException("FOTY0013", "A function item cannot be atomized"),
         _ => throw new XPathException("XPTY0004", "Item cannot be atomized"),
     };
+
+    /// <summary>An array that atomizes to exactly one value (a caller that needs one atomic value per item); other arrays are XPTY0004.</summary>
+    private static IAtomicValue AtomizeSingleArray(XdmArray arr)
+    {
+        var b = new Seq.Builder();
+        arr.AtomizeInto(ref b);
+        var s = b.ToSequence();
+        if (s.Count != 1) throw new XPathException("XPTY0004", "An array that atomizes to " + s.Count + " values was found where a single atomic value is required");
+        return (IAtomicValue)s[0];
+    }
 
     public static IAtomicValue[] Atomize(ISequence seq)
     {
         int n = seq.Count;
         if (n == 0) return [];
+        for (int i = 0; i < n; i++)
+            if (seq[i] is XdmArray) return AtomizeWithArrays(seq);
         var r = new IAtomicValue[n];
         for (int i = 0; i < n; i++) r[i] = AtomizeItem(seq[i]);
         return r;
+    }
+
+    private static IAtomicValue[] AtomizeWithArrays(ISequence seq)
+    {
+        var b = new Seq.Builder();
+        for (int i = 0; i < seq.Count; i++)
+        {
+            if (seq[i] is XdmArray arr) arr.AtomizeInto(ref b);
+            else b.Add(AtomizeItem(seq[i]));
+        }
+        var s = b.ToSequence();
+        var r = new IAtomicValue[s.Count];
+        for (int i = 0; i < r.Length; i++) r[i] = (IAtomicValue)s[i];
+        return r;
+    }
+
+    /// <summary>True when the sequence holds an array (which atomizes to zero or more values).</summary>
+    public static bool ContainsArray(ISequence s)
+    {
+        for (int i = 0; i < s.Count; i++) if (s[i] is XdmArray) return true;
+        return false;
     }
 
     /// <summary>Atomizes to a sequence; returns the input unchanged (no allocation) when it already holds only atomics.</summary>
@@ -645,6 +679,8 @@ public static partial class Atomics
     public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null)
     {
         var vop = ToValueOp(op);
+        if (ContainsArray(a)) { a = AtomizeToSequence(a); aIsStable = false; }
+        if (ContainsArray(b)) { b = AtomizeToSequence(b); bIsStable = false; }
         int na = a.Count, nb = b.Count;
         if (na == 0 || nb == 0) return false;
         if (op == BinaryOp.GenEq && (na >= AtomIndex.MinLength || nb >= AtomIndex.MinLength)
