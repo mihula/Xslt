@@ -29,8 +29,10 @@ internal sealed class Avt
             if (c == '{')
             {
                 if (i + 1 < text.Length && text[i + 1] == '{') { lit.Append('{'); i += 2; continue; }
-                int end = FindClose(text, i + 1);
+                int end = FindClose(text, i + 1, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30);
                 if (end < 0) throw new XsltStaticException("XTSE0350", $"Unclosed '{{' in attribute value template '{text}'");
+                // XSLT 3.0: an absent expression (nothing or only comments between the curly brackets) is the empty string.
+                if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && IsBlank(text[(i + 1)..end])) { i = end + 1; continue; }
                 if (lit.Length > 0) { parts.Add(lit.ToString()); lit.Clear(); }
                 parts.Add(cc.XPath(text[(i + 1)..end], scope, el));
                 i = end + 1;
@@ -47,9 +49,10 @@ internal sealed class Avt
     }
 
     /// <summary>Finds the '}' that closes an expression starting at <paramref name="start"/>, skipping string literals.</summary>
-    private static int FindClose(string s, int start)
+    internal static int FindClose(string s, int start, bool nested = false)
     {
         char quote = '\0';
+        int depth = 0; // XSLT 3.0: curly brackets nest inside the expression (map constructors, inline function bodies)
         int comments = 0; // XPath comments (: ... :) nest and may contain curly brackets
         for (int i = start; i < s.Length; i++)
         {
@@ -63,9 +66,34 @@ internal sealed class Avt
             if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
             if (c is '\'' or '"') quote = c;
             else if (c == '(' && i + 1 < s.Length && s[i + 1] == ':') { comments++; i++; }
-            else if (c == '}') return i;
+            else if (nested && c == '{') depth++;
+            else if (c == '}') { if (depth == 0) return i; depth--; }
         }
         return -1;
+    }
+
+    /// <summary>True if an expression text is empty or only XPath comments and whitespace (an empty expression in a 3.0 value template).</summary>
+    internal static bool IsBlank(string expr)
+    {
+        int i = 0;
+        while (i < expr.Length)
+        {
+            if (char.IsWhiteSpace(expr[i])) { i++; continue; }
+            if (expr[i] == '(' && i + 1 < expr.Length && expr[i + 1] == ':')
+            {
+                int depth = 1; i += 2;
+                while (i < expr.Length && depth > 0)
+                {
+                    if (expr[i] == '(' && i + 1 < expr.Length && expr[i + 1] == ':') { depth++; i += 2; }
+                    else if (expr[i] == ':' && i + 1 < expr.Length && expr[i + 1] == ')') { depth--; i += 2; }
+                    else i++;
+                }
+                if (depth > 0) return false;
+                continue;
+            }
+            return false;
+        }
+        return true;
     }
 
     /// <summary>Evaluates an attribute value template whose value must be yes or no; anything else is XTDE0030.</summary>
@@ -76,6 +104,8 @@ internal sealed class Avt
         {
             "yes" => true,
             "no" => false,
+            "true" or "1" when ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 => true,
+            "false" or "0" when ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 => false,
             _ => throw new XsltDynamicException("XTDE0030", $"The value '{v}' is not one of the permitted values (yes, no)"),
         };
     }

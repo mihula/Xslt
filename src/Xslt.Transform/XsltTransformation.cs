@@ -24,8 +24,8 @@ public sealed class XsltTransformation
     /// <summary>Security policy of this run (default: a copy of the compiler's). Applies to the built-in loaders only; supplied resolvers and handlers are trusted. See docs/security.md.</summary>
     public XsltSecurityOptions Security { get; set; }
 
-    /// <summary>The initial context item (usually a document node); may be null when <see cref="InitialTemplate"/> is used.</summary>
-    public INode? InitialContextItem { get; set; }
+    /// <summary>The initial context item (usually a document node, but any item); may be null when <see cref="InitialTemplate"/> is used.</summary>
+    public IItem? InitialContextItem { get; set; }
     /// <summary>The initial mode; null selects the default mode.</summary>
     public QName? InitialMode { get; set; }
     /// <summary>When set, the run starts by calling this named template instead of applying templates to the context item.</summary>
@@ -35,6 +35,14 @@ public sealed class XsltTransformation
     /// (XSLT 3.0 "initial match selection"). The global context item is unaffected.
     /// </summary>
     public ISequence? InitialMatchSelection { get; set; }
+    /// <summary>
+    /// XSLT 3.0 "call function" entry point: the stylesheet function (public, with this name and as many parameters as
+    /// <see cref="InitialFunctionArguments"/> has items) that is called instead of applying templates. A missing, private or wrong-arity
+    /// function is XTDE0041. The result is <see cref="XdmResult.ResultSequence"/>, and wrapped as a document in the usual way. Only in XSLT 3.0 mode.
+    /// </summary>
+    public QName? InitialFunction { get; set; }
+    /// <summary>The arguments of <see cref="InitialFunction"/>, in order; each is converted to the declared parameter type (XPTY0004 when that fails).</summary>
+    public IList<ISequence> InitialFunctionArguments { get; } = new List<ISequence>();
     /// <summary>Non-tunnel parameters passed to the initial template or to the initial apply-templates.</summary>
     public IDictionary<QName, ISequence> TemplateParameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Tunnel parameters supplied at the initial boundary; visible to tunnel parameters of the initial template rules (consumed once tunnel parameters exist, WP-B2).</summary>
@@ -87,8 +95,10 @@ public sealed class XsltTransformation
         run.Access = new AccessScope(security.Clone(), [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
 
         var rules = model.Whitespace;
-        INode? contextNode = InitialContextItem;
+        IItem? contextNode = InitialContextItem;
         if (rules != null && contextNode is XdmNode xn) contextNode = SourceStripper.Strip(xn, rules);
+        // xsl:global-context-item (S1): a required item that is missing is XTDE3086, one of the wrong type XTTE0590; use="absent" drops the supplied item.
+        if (model.GlobalContextItem is { } globalContext) contextNode = globalContext.Apply(contextNode, "the stylesheet", "XTDE3086");
 
         // Document resolution: the user resolver (trusted) with the policy-checked built-in loader as fallback (so the XPath library never
         // reads files on its own); strip-space is applied and results are cached for stability.
@@ -127,6 +137,9 @@ public sealed class XsltTransformation
             gc.SetVariable(g.Name, value);
         }
 
+        if (InitialFunction is { } initialFunction && model.ProcessorVersion == XsltProcessorVersion.Xslt30)
+            return CallInitialFunction(run, model, initialFunction);
+
         var sink = new FinalResultSink();
         QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
@@ -152,7 +165,7 @@ public sealed class XsltTransformation
             // XSLT 2.0: the initial template must not have required parameters (the host cannot supply any); 3.0 accepts supplied ones.
             foreach (var rp in rule.Params)
                 if (rp.Required && (xslt20 || passed == null || !passed.ContainsKey(rp.Name)))
-                    throw new XsltDynamicException("XTDE0060", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
+                    throw new XsltDynamicException(xslt20 ? "XTDE0060" : "XTDE0700", $"The initial template '{name}' has the required parameter ${rp.Name}, for which no value was supplied");
             run.Current.Value = contextNode;
             rule.Invoke(run, contextNode, 1, 1, mode, passed, sink);
         }
@@ -176,7 +189,21 @@ public sealed class XsltTransformation
         return sink.Complete(model.Output);
     }
 
-    private static ISequence EvaluateGlobal(RunState run, GlobalVariable g, INode? contextNode)
+    /// <summary>The call-function entry point (S1): calls the public stylesheet function and wraps its result like a sequence constructor result.</summary>
+    private XdmResult CallInitialFunction(RunState run, StylesheetModel model, QName name)
+    {
+        var args = InitialFunctionArguments.ToArray();
+        if (!model.UserFunctions.TryGetValue((name, args.Length), out var slot) || slot.Winner is not { IsPublic: true } function)
+            throw new XsltDynamicException("XTDE0041", $"The initial function {name}#{args.Length} does not exist or is not public");
+        var result = function.Call(run, args, "XPTY0004");
+        var sink = new FinalResultSink();
+        foreach (var item in result) sink.Item(item);
+        var wrapped = sink.Complete(model.Output);
+        wrapped.ResultSequence = result;
+        return wrapped;
+    }
+
+    private static ISequence EvaluateGlobal(RunState run, GlobalVariable g, IItem? contextNode)
     {
         var holder = run.Current;
         var saved = holder.Value;

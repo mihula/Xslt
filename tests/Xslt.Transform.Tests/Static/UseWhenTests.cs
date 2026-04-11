@@ -6,7 +6,7 @@ namespace Xslt.Transform.Tests.Static;
 public class UseWhenTests
 {
     private static string Out(string declarations, string xml = "<doc/>", XsltCompilerOptions? options = null) =>
-        T.Out(T.Sheet(declarations), xml, options: options);
+        T.Out(T.Sheet(declarations), xml, options: options ?? new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 });
 
     [Fact]
     public void FalseExcludesTheElement_TrueKeepsIt()
@@ -69,7 +69,7 @@ public class UseWhenTests
     {
         string sheet = $"<xsl:stylesheet version=\"2.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">" +
             $"<xsl:template match=\"/\">[<xsl:value-of select=\"'x'\" use-when=\"{condition}\"/>]</xsl:template></xsl:stylesheet>";
-        Assert.Equal(included ? "[x]" : "[]", T.Out(sheet));
+        Assert.Equal(included ? "[x]" : "[]", T.Out(sheet, options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public class UseWhenTests
     [Fact]
     public void StaticParametersAreVariables()
     {
-        var options = new XsltCompilerOptions();
+        var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 };
         options.StaticParameters[new QName("", "mode")] = XsString.Of("fast");
         string body = "<xsl:template match=\"/\"><xsl:value-of select=\"'F'\" use-when=\"$mode = 'fast'\"/><xsl:value-of select=\"'S'\" use-when=\"$mode = 'slow'\"/></xsl:template>";
         Assert.Equal("F", Out(body, options: options));

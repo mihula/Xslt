@@ -164,7 +164,6 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         // awareness has the schema_aware dependency (bucket B, never run), the stylesheet of a test that expects a basic processor to
         // reject xsl:import-schema or @type (schema_aware satisfied="false": import-schema-191, type-0303) must be run, and the others
         // (xpath-default-namespace-0501/0502) do not use the schema at all.
-        if (tc.HasInitialFunction) throw new EnvError("initial-function is not supported");
 
         // ---- stylesheet
         // A source with defines-stylesheet="true" is itself the principal stylesheet module: its xml-stylesheet processing instruction
@@ -226,8 +225,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             if (env.ContextItemSelect != null)
             {
                 var v = EvalSelect(env.ContextItemSelect, env.ContextItemNamespaces);
-                if (v.Count == 1 && v[0] is INode cn) req.InitialContextItem = cn;
-                else if (v.Count == 1) throw new EnvError("atomic context item (unsupported)");
+                if (v.Count == 1) req.InitialContextItem = v[0];   // a node, or (XSLT 3.0) any other item
             }
             foreach (var r in env.Resources.Where(r => r.Uri != null && r.File != null)) resourcesByUri[new Uri(baseUri, r.Uri!).AbsoluteUri] = r;
             if (env.Collections.Count > 0)
@@ -261,6 +259,11 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         {
             req.InitialTemplate = tc.InitialTemplate.Name ?? new QName(Catalog.XsltNs, "initial-template", "xsl");
             AddInitialParams(req, tc.InitialTemplate.Params, set.Dir);
+        }
+        if (tc.InitialFunction != null)
+        {
+            req.InitialFunction = tc.InitialFunction.Name;
+            foreach (var p in tc.InitialFunction.Params) req.InitialFunctionArguments.Add(ParamValue(null, set.Dir, p));
         }
         if (tc.InitialMode != null)
         {

@@ -100,7 +100,7 @@ public class CompatibilityTests
 
     [Fact]
     public void UnknownTopLevelElementIsIgnored() =>
-        Assert.Equal("ok", T.Out(Stylesheet("3.0", "<xsl:future-declaration a=\"1\"><xsl:template/></xsl:future-declaration><xsl:template match=\"/\">ok</xsl:template>")));
+        Assert.Equal("ok", T.Out(Stylesheet("4.0", "<xsl:future-declaration a=\"1\"><xsl:template/></xsl:future-declaration><xsl:template match=\"/\">ok</xsl:template>")));
 
     [Fact]
     public void UnknownTopLevelElement_In20Mode_IsXTSE0010() =>
@@ -108,11 +108,11 @@ public class CompatibilityTests
 
     [Fact]
     public void KnownInstructionAtTopLevelIsIgnored_InForwardsMode() =>
-        Assert.Equal("ok", T.Out(Stylesheet("3.0", "<xsl:value-of select=\"1\"/><xsl:template match=\"/\">ok</xsl:template>")));
+        Assert.Equal("ok", T.Out(Stylesheet("4.0", "<xsl:value-of select=\"1\"/><xsl:template match=\"/\">ok</xsl:template>")));
 
     [Fact]
     public void UnknownAttributeIsIgnored() =>
-        Assert.Equal("ok", T.Out(Stylesheet("3.0", "<xsl:template match=\"/\" future=\"x\" xsl:another=\"y\"><xsl:value-of select=\"'ok'\" bogus=\"1\"/></xsl:template>")));
+        Assert.Equal("ok", T.Out(Stylesheet("4.0", "<xsl:template match=\"/\" future=\"x\" xsl:another=\"y\"><xsl:value-of select=\"'ok'\" bogus=\"1\"/></xsl:template>")));
 
     [Fact]
     public void UnknownAttribute_In20Mode_IsXTSE0090() =>
@@ -120,17 +120,17 @@ public class CompatibilityTests
 
     [Fact]
     public void UnknownInstructionWithFallback_EvaluatesTheFallbackOnly() =>
-        Assert.Equal("<r>one</r>", T.Out(Stylesheet("3.0",
+        Assert.Equal("<r>one</r>", T.Out(Stylesheet("4.0",
             "<xsl:template match=\"/\"><r><xsl:future-instruction a=\"1\"><sibling/><xsl:fallback>one</xsl:fallback></xsl:future-instruction></r></xsl:template>")));
 
     [Fact]
     public void UnknownInstructionWithSeveralFallbacks_ConcatenatesThem() =>
-        Assert.Equal("<r>onetwo</r>", T.Out(Stylesheet("3.0",
+        Assert.Equal("<r>onetwo</r>", T.Out(Stylesheet("4.0",
             "<xsl:template match=\"/\"><r><xsl:future><xsl:fallback>one</xsl:fallback><xsl:fallback>two</xsl:fallback></xsl:future></r></xsl:template>")));
 
     [Fact]
     public void UnknownInstructionWithoutFallback_IsXTSE0010_EvenInForwardsMode() =>
-        Assert.Equal("XTSE0010", T.Code(Stylesheet("3.0", "<xsl:template match=\"/\"><xsl:future/></xsl:template>")));
+        Assert.Equal("XTSE0010", T.Code(Stylesheet("4.0", "<xsl:template match=\"/\"><xsl:future/></xsl:template>")));
 
     [Fact]
     public void UnknownInstruction_In20Mode_IsXTSE0010_EvenWithFallback() =>
@@ -140,13 +140,13 @@ public class CompatibilityTests
     public void ForwardsMode_DoesNotEnableXPathCompatibilityMode()
     {
         string test = "<xsl:template match=\"/\"><xsl:value-of select=\"'1.0' = 1\"/></xsl:template>";
-        Assert.Equal("XPTY0004", T.Code(Stylesheet("3.0", test)));
+        Assert.Equal("XPTY0004", T.Code(Stylesheet("4.0", test)));
     }
 
     [Fact]
     public void BackwardsAndForwardsFlagsAreIndependent() =>
         // Inside a 3.0 stylesheet a version="1.0" element is backwards-compatible and no longer forwards-compatible.
-        Assert.Equal("XTSE0090", T.Code(Stylesheet("3.0", "<xsl:template match=\"/\"><xsl:value-of select=\"1\" version=\"1.0\" bogus=\"x\"/></xsl:template>")));
+        Assert.Equal("XTSE0090", T.Code(Stylesheet("4.0", "<xsl:template match=\"/\"><xsl:value-of select=\"1\" version=\"1.0\" bogus=\"x\"/></xsl:template>")));
 
     [Fact]
     public void XslFallbackEvaluatedAsAnOrdinaryInstructionDoesNothing() =>

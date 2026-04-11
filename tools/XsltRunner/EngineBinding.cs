@@ -32,6 +32,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
             var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
+            options.EnableAssertions = level >= Applicability.Level30; // xsl:assert exists (and is enabled) at XSLT 3.0 level only
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 
             var t = executable.CreateTransformation();
@@ -40,6 +41,8 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             t.InitialMatchSelection = request.InitialMatchSelection;
             t.InitialMode = request.InitialMode;
             t.InitialTemplate = request.InitialTemplate;
+            t.InitialFunction = request.InitialFunction;
+            foreach (var a in request.InitialFunctionArguments) t.InitialFunctionArguments.Add(a);
             foreach (var (name, value) in request.StaticParameters) t.Parameters[name] = value;
             foreach (var (name, value) in request.Parameters) t.Parameters[name] = value;
             foreach (var (name, value) in request.TemplateParameters) t.TemplateParameters[name] = value;
@@ -69,5 +72,5 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
     {
         try { return result.Serialize(); }
         catch (XPathErrorException ex) { throw new EngineErrorException(ex.ErrorCode, ex.Message); }
-    });
+    }, result.ResultSequence);
 }

@@ -6,5 +6,7 @@ internal static partial class InstructionRegistry
 {
     private static void RegisterS1()
     {
+        Instruction("assert", Xslt.Transform.Instructions.AssertInstruction.Compile);
+        Declaration("global-context-item", Static.ContextItemDeclaration.CompileGlobal);
     }
 }

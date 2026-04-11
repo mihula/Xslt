@@ -35,6 +35,7 @@ internal static class TemplateDeclaration
 
         // Leading xsl:param children are the template's parameters; each default may refer to the earlier ones.
         var children = el.Nodes().ToList();
+        var contextItem = Static.ContextItemDeclaration.CompileLeading(cc, el, scope, children, name != null, match != null);   // S1
         var parameters = new List<ParamDeclaration>();
         int idx = 0;
         var bodyScope = scope;
@@ -48,7 +49,7 @@ internal static class TemplateDeclaration
             idx++;
         }
         var body = cc.Body(children.Skip(idx), bodyScope);
-        var rule = new TemplateRule(name, parameters.ToArray(), body) { ResultType = VariableValue.CompileType(cc, el, bodyScope) };
+        var rule = new TemplateRule(name, parameters.ToArray(), body) { ResultType = VariableValue.CompileType(cc, el, bodyScope), ContextItem = contextItem };
 
         if (name != null)
         {

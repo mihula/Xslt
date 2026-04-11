@@ -14,7 +14,9 @@ internal sealed class TextInstruction(string text) : Instruction
     public static Instruction CompileXslText(CompileContext cc, XElement el, Scope scope)
     {
         if (el.Elements().Any()) throw new XsltStaticException("XTSE0010", "xsl:text must contain only text");
-        return new TextInstruction(el.Value, CompileContext.YesNo(el, "disable-output-escaping", false));
+        bool escaping = CompileContext.YesNo(el, "disable-output-escaping", false);
+        if (scope.Ns.ExpandText) return TextValueTemplate.Compile(cc, el.Value, scope, el, escaping);
+        return new TextInstruction(el.Value, escaping);
     }
 
     private readonly bool _disableEscaping;
@@ -162,7 +164,8 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XNamespace.None) continue;
-            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation"))
+            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation") && !scope.Forwards
+                && !Static.XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion))
                 throw new XsltStaticException("XTSE0090", $"Unknown attribute '{a.Name.LocalName}' on xsl:copy-of");
         }
         if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))

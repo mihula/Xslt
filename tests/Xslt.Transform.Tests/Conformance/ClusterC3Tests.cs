@@ -233,7 +233,8 @@ public class ClusterC3Tests
     [Fact]
     public void FunctionParameterWithRequiredNoIsXTSE0090() =>
         Assert.Equal("XTSE0090", T.Code(T.Sheet(
-            "<xsl:function name=\"f:g\" xmlns:f=\"urn:f\"><xsl:param name=\"p\" required=\"no\"/><xsl:sequence select=\"1\"/></xsl:function><xsl:template match=\"/\"/>")));
+            "<xsl:function name=\"f:g\" xmlns:f=\"urn:f\"><xsl:param name=\"p\" required=\"no\"/><xsl:sequence select=\"1\"/></xsl:function><xsl:template match=\"/\"/>"),
+            options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
 
     // ---------------------------------------------------------------- parameter defaults
 

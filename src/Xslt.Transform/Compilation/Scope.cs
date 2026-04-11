@@ -43,6 +43,8 @@ internal sealed class NsInfo
     public decimal Version { get; init; }
     /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (WP-B3: selects the collation-aware function library).</summary>
     public string DefaultCollation { get; init; } = "";
+    /// <summary>XSLT 3.0: the in-scope <c>[xsl:]expand-text</c> value; text nodes are text value templates when true.</summary>
+    public bool ExpandText { get; init; }
 }
 
 internal sealed record VarChain(QName Name, VarChain? Next);
@@ -76,6 +78,9 @@ internal sealed class Scope
     public static XName StdAttr(XElement el, string local) =>
         el.Name.Namespace == XsltNs.Xsl ? local : XsltNs.Xsl + local;
 
+    /// <summary>The highest <c>version</c> a processor in the given mode processes without forwards-compatible behavior (2.0 or 3.0).</summary>
+    public static decimal ForwardsThreshold(XsltProcessorVersion mode) => mode == XsltProcessorVersion.Xslt30 ? 3.0m : 2.0m;
+
     /// <summary>Parses the value of a <c>version</c> attribute (an xs:decimal) or raises XTSE0110.</summary>
     public static decimal ParseVersion(string value)
     {
@@ -86,6 +91,14 @@ internal sealed class Scope
             throw new XsltStaticException("XTSE0110", $"The value '{value}' of the version attribute is not a decimal number");
         return d;
     }
+
+    /// <summary>Parses <c>expand-text</c>: yes, no, true, false, 1 or 0 (whitespace around the value is ignored); anything else is XTSE0020.</summary>
+    public static bool ParseExpandText(string value) => value.Trim() switch
+    {
+        "yes" or "true" or "1" => true,
+        "no" or "false" or "0" => false,
+        _ => throw new XsltStaticException("XTSE0020", $"The value '{value}' of expand-text is not yes, no, true, false, 1 or 0"),
+    };
 
     /// <summary>The scope inside <paramref name="el"/> (same instance when the element changes nothing).</summary>
     public Scope Enter(XElement el, bool outsideModule = false)
@@ -105,7 +118,8 @@ internal sealed class Scope
         var eepAttr = outsideModule ? null : el.Attribute(isXsl ? "extension-element-prefixes" : XsltNs.Xsl + "extension-element-prefixes");
         var baseAttr = el.Attribute(XsltNs.XmlBase);
         var dcAttr = outsideModule ? null : el.Attribute(isXsl ? "default-collation" : XsltNs.Xsl + "default-collation");
-        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null) return this;
+        var etAttr = outsideModule || _cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 ? null : el.Attribute(isXsl ? "expand-text" : XsltNs.Xsl + "expand-text");
+        if (!hasNsDecl && xpdAttr == null && erpAttr == null && eepAttr == null && baseAttr == null && dcAttr == null && verAttr == null && etAttr == null) return this;
 
         var ns = hasNsDecl ? new Dictionary<string, string>(Ns.Namespaces) : Ns.Namespaces;
         if (hasNsDecl)
@@ -149,7 +163,7 @@ internal sealed class Scope
         {
             version = ParseVersion(verAttr.Value);
             backwards = version < 2.0m;
-            forwards = version > 2.0m;
+            forwards = version > ForwardsThreshold(_cc.Options.ProcessorVersion);
         }
         string baseUri = Ns.BaseUri;
         if (baseAttr != null)
@@ -168,6 +182,7 @@ internal sealed class Scope
             Backwards = backwards,
             Forwards = forwards,
             DefaultCollation = dcAttr?.Value.Trim() ?? Ns.DefaultCollation,
+            ExpandText = etAttr == null ? Ns.ExpandText : ParseExpandText(etAttr.Value),
         }, Vars);
     }
 
@@ -206,6 +221,14 @@ internal sealed class Scope
     public QName ResolveQName(string lexical, bool useDefaultNamespace, XElement el, string errorCode = "XTSE0020")
     {
         string s = lexical.Trim();
+        // XSLT 3.0: an EQName Q{uri}local names a QName without a prefix (the empty URI is no namespace).
+        if (_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && s.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = s.IndexOf('}');
+            if (close < 0 || !XsltNs.IsNCName(s[(close + 1)..]) || s.IndexOf('{', 2) >= 0)
+                throw new XsltStaticException(errorCode, $"'{lexical}' is not a valid EQName");
+            return new QName(s[2..close].Trim(), s[(close + 1)..]);
+        }
         int colon = s.IndexOf(':');
         string prefix = colon < 0 ? "" : s[..colon];
         string local = colon < 0 ? s : s[(colon + 1)..];

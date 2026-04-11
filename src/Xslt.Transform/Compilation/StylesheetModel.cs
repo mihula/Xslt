@@ -28,6 +28,10 @@ internal sealed class StylesheetModel
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>
     public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
+    /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
+    public Static.ContextItemDeclaration? GlobalContextItem { get; init; }
+    /// <summary>The stylesheet functions by name and arity (S1: the initial function is looked up here).</summary>
+    public IReadOnlyDictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; init; } = new Dictionary<(QName, int), Functions.User.FunctionSlot>();
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,

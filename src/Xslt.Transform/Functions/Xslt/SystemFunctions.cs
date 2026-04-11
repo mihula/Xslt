@@ -35,27 +35,58 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "system-property") ?? throw TypeError("system-property", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
-        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local) : "");
+        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions) : "");
     }
 
-    /// <summary>The value of an <c>xsl:</c> system property ("" when the processor does not define it).</summary>
-    internal static string XsltProperty(string local) => local switch
+    /// <summary>The <c>xsl:</c> system properties by local name, in the order <c>available-system-properties()</c> reports them.</summary>
+    private static readonly string[] XsltPropertyNames =
+    [
+        "version", "vendor", "vendor-url", "product-name", "product-version", "is-schema-aware", "supports-serialization",
+        "supports-backwards-compatibility", "supports-namespace-axis", "supports-streaming", "supports-dynamic-evaluation",
+        "supports-higher-order-functions", "xpath-version", "xsd-version",
+    ];
+
+    /// <summary>
+    /// The value of an <c>xsl:</c> system property ("" when the processor does not define it). XSLT 3.0 mode reports version 3.0 and XPath
+    /// 3.1; <c>supports-higher-order-functions</c> is "yes" exactly when the function library has <c>fn:filter#2</c>, so it follows the XPath
+    /// implementation by itself.
+    /// </summary>
+    internal static string XsltProperty(string local, XsltProcessorVersion mode, FunctionLibrary? library = null)
     {
-        "version" => "2.0",
-        "vendor" => "Xslt.Transform",
-        "vendor-url" => "",
-        "product-name" => "Xslt.Transform",
-        "product-version" => "0.1",
-        "is-schema-aware" => "no",
-        "supports-serialization" => "yes",
-        "supports-backwards-compatibility" => "yes",
-        "supports-namespace-axis" => "yes",
-        "supports-streaming" => "no",
-        "supports-dynamic-evaluation" => "no",
-        "xpath-version" => "2.0",
-        "xsd-version" => "1.0",
-        _ => "",
-    };
+        bool v30 = mode == XsltProcessorVersion.Xslt30;
+        return local switch
+        {
+            "version" => v30 ? "3.0" : "2.0",
+            "vendor" => "Xslt.Transform",
+            "vendor-url" => "https://example.org/xslt-transform",
+            "product-name" => "Xslt.Transform",
+            "product-version" => "0.1",
+            "is-schema-aware" => "no",
+            "supports-serialization" => "yes",
+            "supports-backwards-compatibility" => "yes",
+            "supports-namespace-axis" => "yes",
+            "supports-streaming" => "no",
+            "supports-dynamic-evaluation" => "no",
+            "supports-higher-order-functions" when v30 => library != null && library.TryGet(new QName(FunctionLibrary.FnNamespace, "filter"), 2, out _) ? "yes" : "no",
+            "xpath-version" => v30 ? "3.1" : "2.0",
+            "xsd-version" => "1.0",
+            _ => "",
+        };
+    }
+
+    /// <summary>The names of the system properties of the <c>xsl:</c> namespace the processor defines (<c>available-system-properties()</c>).</summary>
+    internal static IEnumerable<QName> AvailableSystemProperties(XsltProcessorVersion mode, FunctionLibrary? library)
+    {
+        foreach (var n in XsltPropertyNames)
+            if (XsltProperty(n, mode, library).Length > 0) yield return new QName(XsltNs.Uri, n, "xsl");
+    }
+
+    /// <summary>XSLT 3.0 functions of the S1 package, registered only for a processor in XSLT 3.0 mode.</summary>
+    internal static void RegisterS1(FunctionLibrary l)
+    {
+        l.RegisterFn("available-system-properties", 0, 0, static (c, _) =>
+            new ArraySequence(AvailableSystemProperties(Holder(c).Run.Model.ProcessorVersion, c.Functions).Select(q => (IItem)XsQName.Of(q)).ToArray()));
+    }
 
     // ---------------------------------------------------------------- generate-id
 

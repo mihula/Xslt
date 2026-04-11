@@ -58,10 +58,11 @@ public class ProcessorVersionTests
     public void RequiredYesOnFunctionParameter_Xslt20_IsXTSE0090() => Assert.Equal("XTSE0090", T.Code(T.Sheet(FunctionRequired), options: V20));
 
     [Fact]
-    public void RequiredNoOnFunctionParameter_IsXTSE0090InBothVersions()
+    public void RequiredNoOnFunctionParameter_IsXTSE0090In20AndXTSE0020In30()
     {
+        // The attribute does not exist in 2.0 (XTSE0090); in 3.0 it exists and only "yes" is allowed (W3C test function-0120b: XTSE0020).
         string sheet = FunctionRequired.Replace("required=\"yes\"", "required=\"no\"");
-        Assert.Equal("XTSE0090", T.Code(T.Sheet(sheet)));
+        Assert.Equal("XTSE0020", T.Code(T.Sheet(sheet)));
         Assert.Equal("XTSE0090", T.Code(T.Sheet(sheet), options: V20));
     }
 

@@ -86,6 +86,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = Modes.ModeDeclarations.Build(cc),
+            GlobalContextItem = cc.StaticDecls.GlobalContextItem,
+            UserFunctions = cc.UserFunctions,
         };
     }
 

@@ -45,8 +45,7 @@ internal sealed class LiteralResultElement : Instruction
             if (a.IsNamespaceDeclaration) continue;
             if (a.Name.Namespace == XsltNs.Xsl)
             {
-                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets" && !scope.Forwards
-                    && !Static.XsltSchema.IsS2StandardAttribute(a.Name.LocalName, cc.Options.ProcessorVersion))
+                if (!IgnoredXslAttributes.Contains(a.Name.LocalName) && a.Name.LocalName != "use-attribute-sets" && !Xslt.Transform.Static.XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion) && !Xslt.Transform.Static.XsltSchema.IsS2StandardAttribute(a.Name.LocalName, cc.Options.ProcessorVersion) && !scope.Forwards)
                     throw new XsltStaticException("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
                 continue;
             }

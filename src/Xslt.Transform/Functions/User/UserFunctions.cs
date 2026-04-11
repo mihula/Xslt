@@ -16,18 +16,22 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     public int Precedence { get; } = precedence;
     public SequenceConstructor Body { get; set; } = SequenceConstructor.Empty;
 
+    /// <summary>XSLT 3.0 (S1, declaration side): the function is <c>public</c> or <c>final</c> and so may be the initial function of a transformation.</summary>
+    public bool IsPublic { get; init; }
+
     /// <summary>
     /// Calls the function: the arguments are converted to the declared parameter types (function conversion rules, XTTE0790), the body
     /// runs without a focus and without tunnel parameters, and the result is converted to the declared result type (XTTE0780).
+    /// <paramref name="argumentError"/> replaces XTTE0790 for the initial function, whose arguments come from the host (XPTY0004).
     /// </summary>
-    public ISequence Call(RunState run, ISequence[] args)
+    public ISequence Call(RunState run, ISequence[] args, string argumentError = "XTTE0790")
     {
         var dc = run.GlobalContext.WithFocus(null, 0, 0);
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
         for (int i = 0; i < parameterNames.Length; i++)
         {
             var t = parameterTypes[i];
-            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], "XTTE0790", $"Argument {i + 1} of {Name}()"));
+            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError, $"Argument {i + 1} of {Name}()"));
         }
         var holder = run.Current;
         var savedCurrent = holder.Value;
@@ -112,7 +116,8 @@ internal static class UserFunctions
             bodyScope = bodyScope.WithVariable(names[i]);
         }
         var resultType = VariableValue.CompileType(cc, el, bodyScope);
-        var function = new UserFunction(name, names, types, resultType, d.Precedence);
+        bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // S1: the declaration side; S6 gives it its package meaning
+        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic };
         function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
 
         var slot = cc.UserFunctions[(name, names.Length)];

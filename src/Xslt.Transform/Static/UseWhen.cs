@@ -21,17 +21,30 @@ internal static class UseWhen
     {
         var attr = el.Attribute(Scope.StdAttr(el, "use-when"));
         if (attr == null) return true;
-        var scope = cc.RootScopeFor(el);
+        return Atomics.EffectiveBooleanValue(EvaluateStatic(cc, attr.Value, cc.RootScopeFor(el), el));
+    }
+
+    /// <summary>
+    /// Evaluates an expression at compile time (no focus, the static variables declared so far): <c>use-when</c>, shadow attributes and
+    /// static variables. In XSLT 2.0 mode the variables are the supplied static parameters, in XSLT 3.0 mode the static
+    /// <c>xsl:param</c> and <c>xsl:variable</c> declarations that precede the expression.
+    /// </summary>
+    internal static ISequence EvaluateStatic(CompileContext cc, string text, Scope scope, XElement el)
+    {
         try
         {
-            var expression = Compile(cc, attr.Value, scope, el.BaseUri);
+            // The static base URI: xml:base of the element or its ancestors when that is absolute, else the module URI.
+            var expression = Compile(cc, text, scope, Functions.Defined.BaseUris.IsAbsolute(scope.Ns.BaseUri) ? scope.Ns.BaseUri : el.BaseUri);
             var dc = new DynamicContext();
-            foreach (var (name, value) in cc.Options.StaticParameters) dc.SetVariable(name, value);
-            return Atomics.EffectiveBooleanValue(expression.Evaluate(dc));
+            foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
+            return expression.Evaluate(dc);
         }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
         catch (XPathErrorException e) { throw XsltStaticException.FromXPath(e); }
     }
+
+    private static IEnumerable<KeyValuePair<QName, ISequence>> StaticVariables(CompileContext cc) =>
+        cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? cc.StaticDecls.Values : cc.Options.StaticParameters;
 
     private static XPathExpression Compile(CompileContext cc, string text, Scope scope, string baseUri)
     {
@@ -41,7 +54,7 @@ internal static class UseWhen
         b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);
         b.BaseUri(baseUri.Length > 0 ? baseUri : (scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null));
         b.XPath10Compatibility(scope.Backwards);
-        foreach (var name in cc.Options.StaticParameters.Keys) b.AddVariable(name);
+        foreach (var (name, _) in StaticVariables(cc)) b.AddVariable(name);
         StaticFunctions.AddTo(b, cc, scope);
         var sc = b.Build();
         for (int attempt = 0; ; attempt++)
@@ -60,7 +73,7 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "system-property"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1390");
-            return XsString.Of(name.Namespace == XsltNs.Uri ? SystemProperty(name.Local) : "");
+            return XsString.Of(name.Namespace == XsltNs.Uri ? Functions.Defined.XsltFunctionSet.XsltProperty(name.Local, cc.Options.ProcessorVersion, cc.Functions) : "");
         });
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "function-available"), 1, 2, (c, a) =>
         {
@@ -98,22 +111,6 @@ internal static class StaticFunctions
         if (s.Count != 1) throw new XPathException("XPTY0004", "A single string argument is required");
         return Atomics.AtomizeItem(s[0]).StringValue;
     }
-
-    private static string SystemProperty(string local) => local switch
-    {
-        "version" => "2.0",
-        "vendor" => "Xslt.Transform",
-        "vendor-url" => "https://example.org/xslt-transform",
-        "product-name" => "Xslt.Transform",
-        "product-version" => "1.0",
-        "is-schema-aware" => "no",
-        "supports-serialization" => "yes",
-        "supports-backwards-compatibility" => "yes",
-        "supports-namespace-axis" => "yes",
-        "supports-streaming" => "no",
-        "supports-dynamic-evaluation" => "no",
-        _ => "",
-    };
 
     private static bool IsKnownType(QName name)
     {

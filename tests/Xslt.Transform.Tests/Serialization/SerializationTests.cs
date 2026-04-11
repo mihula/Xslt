@@ -60,8 +60,12 @@ public class SerializationTests
     [InlineData("byte-order-mark", "Yes")]
     [InlineData("escape-uri-attributes", "true")]
     [InlineData("include-content-type", "true")]
-    public void Output_NonYesNoValuesAreXTSE0020(string attribute, string value) =>
-        Assert.Equal("XTSE0020", SerCode($"<xsl:output {attribute}=\"{value}\"/>", "<a/>"));
+    public void Output_NonYesNoValuesAreXTSE0020(string attribute, string value)
+    {
+        // XSLT 2.0 rule: only yes and no. (XSLT 3.0 mode also accepts true, false, 1 and 0, except for standalone and byte-order-mark's case.)
+        var v20 = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 };
+        Assert.Equal("XTSE0020", T.Code(T.Body("<a/>").Replace("<xsl:template", $"<xsl:output {attribute}=\"{value}\"/><xsl:template"), options: v20));
+    }
 
     [Fact]
     public void Output_InvalidPublicIdentifierIsXTSE0020() =>

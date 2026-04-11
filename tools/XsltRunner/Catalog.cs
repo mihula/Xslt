@@ -87,6 +87,13 @@ public sealed class InitialTemplate
     public List<EnvParam> Params { get; } = [];
 }
 
+public sealed class InitialFunction
+{
+    public QName Name { get; init; }
+    /// <summary>The arguments, in order (<c>select</c> evaluated in the namespaces of the element; they have no names).</summary>
+    public List<EnvParam> Params { get; } = [];
+}
+
 public sealed class OutputSpec
 {
     public string? File { get; init; }
@@ -108,6 +115,7 @@ public sealed class TestCase
     public InitialTemplate? InitialTemplate { get; set; }
     public InitialMode? InitialMode { get; set; }
     public bool HasInitialFunction { get; set; }
+    public InitialFunction? InitialFunction { get; set; }
     public OutputSpec? Output { get; set; }
     public Assertion? Result { get; init; }
 }
@@ -351,7 +359,15 @@ public static class Catalog
                         t.InitialMode = im;
                         break;
                     }
-                    case "initial-function": t.HasInitialFunction = true; break;
+                    case "initial-function":
+                    {
+                        var ns = InScopeNamespaces(c);
+                        var f = new InitialFunction { Name = ResolveQName((string?)c.Attribute("name") ?? "", ns) };
+                        foreach (var p in c.Elements(C + "param")) f.Params.Add(ParseParam(p));
+                        t.InitialFunction = f;
+                        t.HasInitialFunction = true;
+                        break;
+                    }
                     case "output":
                         t.Output = new OutputSpec
                         {

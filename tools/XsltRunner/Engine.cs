@@ -22,7 +22,8 @@ public interface IXsltEngine
 /// <summary>A result tree plus the means to serialize it with the serialization parameters the stylesheet declared.</summary>
 /// <param name="Tree">The result as a document node, or null if the engine only produced serialized text.</param>
 /// <param name="Serializer">Produces the serialized form (may throw <see cref="EngineErrorException"/> with an SE* code); null if unavailable.</param>
-public sealed record OutputDocument(INode? Tree, Func<string>? Serializer);
+/// <param name="Items">The items the invocation delivered, when it delivers a sequence rather than a tree (the initial function); null otherwise.</param>
+public sealed record OutputDocument(INode? Tree, Func<string>? Serializer, ISequence? Items = null);
 
 /// <summary>Everything one transformation needs, in the shape of the public API contract of the plan (WP-A0).</summary>
 public sealed class TransformRequest
@@ -33,13 +34,17 @@ public sealed class TransformRequest
     public required byte[] Stylesheet { get; init; }
 
     /// <summary>Global context item (source role="."), null if absent.</summary>
-    public INode? InitialContextItem { get; set; }
+    public IItem? InitialContextItem { get; set; }
     /// <summary>Initial match selection from initial-mode/@select (evaluated), null if absent.</summary>
     public ISequence? InitialMatchSelection { get; set; }
     /// <summary>Initial mode; the special names are QName("", "#default") and QName("", "#unnamed"). Null = not requested.</summary>
     public QName? InitialMode { get; set; }
     /// <summary>Initial named template (xsl:initial-template when the test names none), null = not requested.</summary>
     public QName? InitialTemplate { get; set; }
+
+    /// <summary>Initial function (the call-function entry point) and its arguments; null = not requested.</summary>
+    public QName? InitialFunction { get; set; }
+    public List<ISequence> InitialFunctionArguments { get; } = [];
 
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }

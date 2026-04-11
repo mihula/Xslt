@@ -30,9 +30,21 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private readonly HashSet<string> _inputTypeAnnotations = [];
 
     /// <summary>Validates the module whose <c>xsl:stylesheet</c> / <c>xsl:transform</c> element is <paramref name="root"/> and applies <c>use-when</c>.</summary>
-    public void ProcessModule(XElement root)
+    public void ProcessModule(XElement root, Action<XElement>? onReference = null)
+    {
+        var savedReference = _onReference;
+        _onReference = onReference;
+        try { ProcessModuleCore(root); }
+        finally { _onReference = savedReference; }
+    }
+
+    /// <summary>XSLT 3.0: called for each top-level xsl:include and xsl:import that survives use-when, so that the module can be loaded at that position.</summary>
+    private Action<XElement>? _onReference;
+
+    private void ProcessModuleCore(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
+        StaticDeclarations.ResolveShadowAttributes(cc, root);
         XsltSchema.TryGet(root.Name.LocalName, cc.Options.ProcessorVersion, out var spec);
         CheckAttributes(root, spec);
         if (root.Attribute("default-validation") is { } dv)
@@ -73,20 +85,35 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ApplyUseWhen(XElement parent)
     {
         foreach (var child in parent.Elements().ToList())
+        {
+            StaticDeclarations.ResolveShadowAttributes(cc, child);
+            // An unknown top-level element is ignored in forwards-compatible mode, so its use-when is not even evaluated (forwards-008).
+            if (child.Name.Namespace == XsltNs.Xsl && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+                && !(XsltSchema.TryGet(child.Name.LocalName, cc.Options.ProcessorVersion, out var known) && known.IsDeclaration) && Forwards(child))
+                continue;
             if (!UseWhen.IsIncluded(cc, child)) child.Remove();
+            else if (_onReference != null && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+                && child.Name.Namespace == XsltNs.Xsl && child.Name.LocalName is "include" or "import")
+                _onReference(child);
+            else if (parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(child))
+            {
+                ApplyUseWhen(child); // the body of a static declaration must be empty once its excluded elements are gone
+                cc.StaticDecls.Declare(cc, child);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ compatibility flags and extension namespaces
 
     /// <summary>True if forwards-compatible behavior is in force for the element (the nearest [xsl:]version is above 2.0).</summary>
-    private static bool Forwards(XElement el)
+    private bool Forwards(XElement el)
     {
         for (var e = el; e != null; e = e.Parent)
         {
             bool xsl = e.Name.Namespace == XsltNs.Xsl;
             if (xsl && e.Name.LocalName is "output" or "result-document") continue;
             var v = e.Attribute(xsl ? "version" : XsltNs.Xsl + "version");
-            if (v != null) return Scope.ParseVersion(v.Value) > 2.0m;
+            if (v != null) return Scope.ParseVersion(v.Value) > Scope.ForwardsThreshold(cc.Options.ProcessorVersion);
         }
         return false;
     }
@@ -121,14 +148,18 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 string name = a.Name.LocalName;
                 if (spec != null && spec.Attributes.TryGetValue(name, out var info) && XsltSchema.Known(info.Since, cc.Options.ProcessorVersion))
                 {
-                    if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim()))
+                    if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim())
+                        && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
+                    // XSLT 3.0 spellings of a boolean are normalised to yes/no here, so that every reader of the attribute (output parameters, sort, ...) sees one form.
+                    if (info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
+                        a.Value = a.Value.Trim() is "true" or "1" ? "yes" : "no";
                     if (info.Kind == AttrKind.QName && !IsLexicalQName(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not a QName");
                     if (info.Kind == AttrKind.Char && a.Value.EnumerateRunes().Count() != 1)
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} must be a single character");
                 }
-                else if (!XsltSchema.StandardAttributes.Contains(name) && !XsltSchema.IsS2StandardAttribute(name, cc.Options.ProcessorVersion))
+                else if (!XsltSchema.StandardAttributes.Contains(name) && !XsltSchema.IsStandardAttribute30(name, cc.Options.ProcessorVersion) && !XsltSchema.IsS2StandardAttribute(name, cc.Options.ProcessorVersion))
                 {
                     if (!forwards) throw Err("XTSE0090", $"The attribute '{name}' is not allowed on xsl:{el.Name.LocalName}");
                 }
@@ -216,6 +247,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             {
                 int i = 0;
                 var seen = new HashSet<string>();
+                nodes = LeadingContextItem(el, nodes);
                 nodes = DropBlankTextBefore(nodes, "param");
                 while (i < nodes.Count && IsXsl(nodes[i], "param"))
                 {
@@ -229,7 +261,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                         if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 && !Forwards(p))
                             throw Err("XTSE0090", "A parameter of a stylesheet function must not have a required attribute in XSLT 2.0");
                         if (req.Value.Trim() != "yes")
-                            throw Err("XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
+                            throw Err(cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTSE0020" : "XTSE0090", "A parameter of a stylesheet function may only have required=\"yes\"");
                     }
                     if (!seen.Add(ExpandedName(p, p.Attribute("name")!.Value)))
                         throw Err("XTSE0580", $"Duplicate parameter name '{p.Attribute("name")!.Value}'");
@@ -416,7 +448,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XsltNs.Xsl) continue;
-            if (!LreAttributes.Contains(a.Name.LocalName) && !XsltSchema.IsS2StandardAttribute(a.Name.LocalName, cc.Options.ProcessorVersion) && !forwards)
+            if (!LreAttributes.Contains(a.Name.LocalName) && !XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion) && !XsltSchema.IsS2StandardAttribute(a.Name.LocalName, cc.Options.ProcessorVersion) && !forwards)
                 throw Err("XTSE0805", $"Unknown XSLT attribute xsl:{a.Name.LocalName} on a literal result element");
         }
         CheckStandardAttributes(el);

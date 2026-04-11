@@ -148,9 +148,37 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         return current;
     }
 
-    private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null)
+    // ---- XSLT 3.0 (S1): static variables and use-when see the declarations in document order, across xsl:include and xsl:import ----
+
+    private sealed record Preloaded(XDocument Doc, XElement Root, Uri Target, string? Fragment, string Key);
+
+    /// <summary>The modules named by an xsl:include / xsl:import, loaded (and their use-when and static declarations evaluated) at the position of the directive.</summary>
+    private readonly Dictionary<XElement, Preloaded> _preloaded = [];
+
+    /// <summary>The callback that loads a referenced module when the validator reaches the directive; null in XSLT 2.0 mode, where modules load after the including module.</summary>
+    private Action<XElement>? Hook(Uri moduleUri, List<string> path) =>
+        options.ProcessorVersion != XsltProcessorVersion.Xslt30 ? null : directive => Preload(directive, moduleUri, path);
+
+    private void Preload(XElement directive, Uri moduleUri, List<string> path)
     {
-        var root = StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri));
+        bool isImport = directive.Name.LocalName == "import";
+        var target = Resolve(directive, moduleUri, out var fragment);
+        string key = Key(target) + (fragment == null ? "" : "#" + fragment);
+        if (path.Contains(key)) throw new XsltStaticException(isImport ? "XTSE0210" : "XTSE0180", $"Circular xsl:{directive.Name.LocalName} of '{target}'");
+        XDocument idoc;
+        using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
+        path.Add(key);
+        var savedLevel = cc.StaticDecls.Level;
+        if (isImport) cc.StaticDecls.Level = new Static.ModuleLevel(savedLevel);   // an imported module has a lower import precedence than its importer
+        XElement root;
+        try { root = StylesheetElement(idoc, fragment == null ? null : FindById(idoc, fragment, target), Hook(target, path)); }
+        finally { cc.StaticDecls.Level = savedLevel; path.RemoveAt(path.Count - 1); }
+        _preloaded[directive] = new Preloaded(idoc, root, target, fragment, key);
+    }
+
+    private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null, XElement? preloadedRoot = null)
+    {
+        var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path));
         var own = new List<XElement>();
         var imports = new List<(XElement Element, Uri ModuleUri)>();
         int importFloor = _nextPrecedence;   // the modules imported by this stylesheet level get precedences [importFloor, own precedence)
@@ -158,6 +186,13 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
 
         foreach (var (imp, impModuleUri) in imports)
         {
+            if (_preloaded.Remove(imp, out var pre))
+            {
+                path.Add(pre.Key);
+                LoadModule(pre.Doc, pre.Target, path, pre.Fragment, pre.Root);
+                path.RemoveAt(path.Count - 1);
+                continue;
+            }
             var target = Resolve(imp, impModuleUri, out var importFragment);
             string key = Key(target) + (importFragment == null ? "" : "#" + importFragment);
             if (path.Contains(key)) throw new XsltStaticException("XTSE0210", $"Circular xsl:import of '{target}'");
@@ -182,12 +217,17 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         {
             if (child.Name == XsltNs.Xsl + "include")
             {
-                var target = Resolve(child, moduleUri, out var fragment);
-                string key = Key(target) + (fragment == null ? "" : "#" + fragment);
-                if (path.Contains(key)) throw new XsltStaticException("XTSE0180", $"Circular xsl:include of '{target}'");
-                XDocument idoc;
-                using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
-                var iroot = StylesheetElement(idoc, fragment == null ? null : FindById(idoc, fragment, target));
+                Uri target; string key; XElement iroot;
+                if (_preloaded.Remove(child, out var pre)) { target = pre.Target; key = pre.Key; iroot = pre.Root; }
+                else
+                {
+                    target = Resolve(child, moduleUri, out var fragment);
+                    key = Key(target) + (fragment == null ? "" : "#" + fragment);
+                    if (path.Contains(key)) throw new XsltStaticException("XTSE0180", $"Circular xsl:include of '{target}'");
+                    XDocument idoc;
+                    using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
+                    iroot = StylesheetElement(idoc, fragment == null ? null : FindById(idoc, fragment, target));
+                }
                 path.Add(key);
                 Flatten(iroot, target, path, own, imports);
                 path.RemoveAt(path.Count - 1);
@@ -195,7 +235,8 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             }
             else if (child.Name == XsltNs.Xsl + "import")
             {
-                if (seenDeclaration) throw new XsltStaticException("XTSE0200", "xsl:import must precede all other top-level elements");
+                // XSLT 3.0 lets xsl:import appear among the other declarations (the W3C tests static-021 and use-when-0137 do so).
+                if (seenDeclaration && options.ProcessorVersion != XsltProcessorVersion.Xslt30) throw new XsltStaticException("XTSE0200", "xsl:import must precede all other top-level elements");
                 imports.Add((child, moduleUri));
             }
             else
@@ -211,7 +252,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
     }
 
     /// <summary>Returns the xsl:stylesheet / xsl:transform element of a module (synthesizing it for a simplified stylesheet), after whitespace stripping.</summary>
-    private XElement StylesheetElement(XDocument doc, XElement? embedded = null)
+    private XElement StylesheetElement(XDocument doc, XElement? embedded = null, Action<XElement>? onReference = null)
     {
         var root = embedded ?? doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
         StripStylesheetWhitespace(root);
@@ -219,7 +260,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         {
             if (root.Attribute("version") == null)
                 throw new XsltStaticException("XTSE0010", $"xsl:{root.Name.LocalName} requires the attribute 'version'");
-            _validator.ProcessModule(root);
+            _validator.ProcessModule(root, onReference);
             return root;
         }
         if (root.Name.Namespace == XsltNs.Xsl)
