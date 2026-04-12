@@ -676,7 +676,7 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null)
+    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
     {
         var vop = ToValueOp(op);
         if (ContainsArray(a)) { a = AtomizeToSequence(a); aIsStable = false; }
@@ -689,7 +689,7 @@ public static partial class Atomics
         {
             var single = AtomizeItem(b[0]);
             for (int i = 0; i < na; i++)
-                if (GeneralPair(vop, AtomizeItem(a[i]), single, collation, namespaces)) return true;
+                if (GeneralPair(vop, AtomizeItem(a[i]), single, collation, namespaces, binaryOrdering)) return true;
             return false;
         }
         if (na == 1)
@@ -697,7 +697,7 @@ public static partial class Atomics
             // Not materialised: a large right operand is scanned lazily and the scan stops at the first hit.
             var x = AtomizeItem(a[0]);
             for (int j = 0; j < nb; j++)
-                if (GeneralPair(vop, x, AtomizeItem(b[j]), collation, namespaces)) return true;
+                if (GeneralPair(vop, x, AtomizeItem(b[j]), collation, namespaces, binaryOrdering)) return true;
             return false;
         }
         var bAtoms = Atomize(b);
@@ -705,7 +705,7 @@ public static partial class Atomics
         {
             var x = AtomizeItem(a[i]);
             for (int j = 0; j < bAtoms.Length; j++)
-                if (GeneralPair(vop, x, bAtoms[j], collation, namespaces)) return true;
+                if (GeneralPair(vop, x, bAtoms[j], collation, namespaces, binaryOrdering)) return true;
         }
         return false;
     }
@@ -758,7 +758,7 @@ public static partial class Atomics
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
-    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null)
+    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
     {
         // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
         if (x is XsInteger xi && y is XsInteger yi)
@@ -783,7 +783,7 @@ public static partial class Atomics
         if (ux && !uy) x = ConvertUntyped((XsUntypedAtomic)x, y, namespaces);
         else if (uy && !ux) y = ConvertUntyped((XsUntypedAtomic)y, x, namespaces);
         // untyped vs untyped: both compared as strings (ValueCompare treats untyped as string).
-        return ValueCompare(valueOp, x, y, collation);
+        return ValueCompare(valueOp, x, y, collation, binaryOrdering);
     }
 
     private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other, Parsing.StaticNamespaces? namespaces = null) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
@@ -801,6 +801,7 @@ public static partial class Atomics
     public static int Compare(IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null)
     {
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtCompare(a, b);
+        if (a is XsBinary ba && b is XsBinary bb && ba.Type == bb.Type) return Math.Sign(ba.Bytes.SequenceCompareTo(bb.Bytes));
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other || ca == Cat.QName)

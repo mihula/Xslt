@@ -56,8 +56,8 @@ internal static class CoreFunctions
         // ---- aggregates
         l.RegisterFn("sum", 1, 2, static (_, a) => Sum(a));
         l.RegisterFn("avg", 1, 1, static (_, a) => Avg(a[0]));
-        l.RegisterFn("min", 1, 2, static (_, a) => MinMax(a[0], false));
-        l.RegisterFn("max", 1, 2, static (_, a) => MinMax(a[0], true));
+        l.RegisterFn("min", 1, 2, static (c, a) => MinMax(a[0], false, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
+        l.RegisterFn("max", 1, 2, static (c, a) => MinMax(a[0], true, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
 
         // ---- numeric
         l.RegisterFn("abs", 1, 1, static (_, a) => Abs(a[0]));
@@ -97,7 +97,7 @@ internal static class CoreFunctions
         l.RegisterFn("base-uri", 0, 1, static (c, a) =>
         {
             var n = Conv.NodeOrContext(c, a, "fn:base-uri");
-            string? uri = n is XdmNode x ? x.BaseUri : null;
+            string? uri = n == null ? null : EffectiveBaseUri(n);
             return uri == null ? Seq.Empty : XsAnyUri.Of(uri);
         });
         l.RegisterFn("id", 1, 2, static (c, a) => Id(c, a));
@@ -121,6 +121,27 @@ internal static class CoreFunctions
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>The base URI of a node: the document's, adjusted by <c>xml:base</c> attributes on the element and its ancestors (RFC 3986 resolution).</summary>
+    internal static string? EffectiveBaseUri(INode n)
+    {
+        if (n.Kind is not (NodeKind.Element or NodeKind.Document))
+        {
+            if (n.Parent is { } p) return EffectiveBaseUri(p);
+            return n is XdmNode xn ? xn.BaseUri : null;
+        }
+        string? parentBase = n.Parent is { } pp ? EffectiveBaseUri(pp) : (n as XdmNode)?.BaseUri;
+        if (n.Kind != NodeKind.Element) return parentBase;
+        foreach (var a in n.Attributes)
+        {
+            if (a.Name.Local != "base" || a.Name.Namespace != "http://www.w3.org/XML/1998/namespace") continue;
+            string v = a.StringValue.Trim();
+            if (Uri.TryCreate(v, UriKind.Absolute, out _)) return v;
+            if (parentBase != null && Uri.TryCreate(parentBase, UriKind.Absolute, out var b) && Uri.TryCreate(b, v, out var r)) return r.OriginalString;
+            return v;
+        }
+        return parentBase;
+    }
 
     internal static string NodeName(INode n) => n.Kind == NodeKind.ProcessingInstruction ? n.Name.Local : n.Name.ToString();
 
@@ -411,7 +432,7 @@ internal static class CoreFunctions
         XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
     };
 
-    private static ISequence MinMax(ISequence arg, bool max)
+    private static ISequence MinMax(ISequence arg, bool max, bool binaryOrdering)
     {
         string fn = max ? "fn:max" : "fn:min";
         var atoms = Atomics.Atomize(arg);
@@ -421,7 +442,7 @@ internal static class CoreFunctions
         foreach (var t in atoms)
             if (Atomics.IsDateTimeFamily(t.Type) && t.Type is not (XsType.Date or XsType.DateTime or XsType.Time or XsType.YearMonthDuration or XsType.DayTimeDuration))
                 throw new XPathException("FORG0006", $"{fn}: {t.Type} values are not ordered");
-        if (atoms[0] is XsQName or XsBinary) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
+        if (atoms[0] is XsQName || (atoms[0] is XsBinary && !binaryOrdering)) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
         var commonInt = atoms[0].Type;

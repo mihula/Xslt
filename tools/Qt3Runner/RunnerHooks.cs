@@ -15,11 +15,19 @@ internal static class RunnerHooks
         dyn.XmlParser = new XmlHook();
     }
 
+    /// <summary>
+    /// The environment the QT3 catalog assumes (fn-environment-variable, fn-available-environment-variables): a processor either exposes no variables or
+    /// exactly the test-driver convention QTTEST=42, QTTEST2=other, QTTESTEMPTY="". The runner exposes those three and nothing from the host process,
+    /// so results do not depend on the machine the suite runs on.
+    /// </summary>
     private sealed class ProcessEnvironment : IEnvironmentProvider
     {
-        public string? GetVariable(string name) => Environment.GetEnvironmentVariable(name);
-        public IReadOnlyList<string> VariableNames =>
-            Environment.GetEnvironmentVariables().Keys.Cast<string>().OrderBy(k => k, StringComparer.Ordinal).ToList();
+        private static readonly Dictionary<string, string> Vars = new(StringComparer.Ordinal)
+        {
+            ["QTTEST"] = "42", ["QTTEST2"] = "other", ["QTTESTEMPTY"] = "",
+        };
+        public string? GetVariable(string name) => Vars.TryGetValue(name, out var v) ? v : null;
+        public IReadOnlyList<string> VariableNames => Vars.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
     }
 
     private sealed class FileTextResolver(QtEnvironment? env) : IUnparsedTextResolver
