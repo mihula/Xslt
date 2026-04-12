@@ -34,7 +34,7 @@ public sealed class DigitPattern
     /// Null when the token is no digit pattern. Throws the exception of <paramref name="error"/> when it is one but malformed (digits of
     /// different families, an optional digit sign after a mandatory one, a misplaced grouping separator, digits mixed with letters).
     /// </summary>
-    public static DigitPattern? TryParse(string token, Func<string, XPathException> error)
+    public static DigitPattern? TryParse(string token, Func<string, XPathException> error, bool fractional = false)
     {
         bool hash = false, nd = false, otherAlnum = false;
         foreach (int cp in CodePoints(token))
@@ -47,19 +47,21 @@ public sealed class DigitPattern
         if (!(nd || (hash && !otherAlnum))) return null;
 
         int zero = -1, mandatory = 0, total = 0;
-        bool sawMandatory = false, lastWasSep = true;
+        bool sawMandatory = false, sawHash = false, lastWasSep = true;
         var kinds = new List<(bool Sep, int Cp)>();
         foreach (int cp in CodePoints(token))
         {
             if (cp == '#')
             {
-                if (sawMandatory) throw error("An optional digit sign may not follow a mandatory digit sign");
+                if (sawMandatory && !fractional) throw error("An optional digit sign may not follow a mandatory digit sign");
+                sawHash = true;
                 kinds.Add((false, cp)); lastWasSep = false; total++;
             }
             else if (CharUnicodeInfo.GetUnicodeCategory(cp) == UnicodeCategory.DecimalDigitNumber)
             {
                 int z = cp - CharUnicodeInfo.GetDecimalDigitValue(char.ConvertFromUtf32(cp), 0);
                 if (zero >= 0 && z != zero) throw error("The digits of the token belong to different digit families");
+                if (sawHash && fractional) throw error("A mandatory digit sign may not follow an optional digit sign in the fractional seconds");
                 zero = z; sawMandatory = true; mandatory++; total++;
                 kinds.Add((false, cp)); lastWasSep = false;
             }

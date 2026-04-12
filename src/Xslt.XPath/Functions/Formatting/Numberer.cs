@@ -162,11 +162,37 @@ public static class Numberer
                         if (n >= from && n <= to) return char.ConvertFromUtf32(ch + (int)(n - from));
                     return Decimal(n, '0', 1, o);
                 }
+                if (last == 0x4E00) return Kanji(n);
                 var alphabet = Alphabets.Find(last, o.LetterValue);
                 if (alphabet != null) return small ? alphabet.Format((long)n, Decimal(n, '0', 1, o)) : Decimal(n, '0', 1, o);
             }
         }
         return Decimal(n, '0', 1, o);
+    }
+
+    private const string KanjiDigits = "〇一二三四五六七八九";
+    private static readonly string[] KanjiGroupUnits = ["", "万", "億", "兆", "京"];
+
+    /// <summary>Japanese numerals (kanji): zero is 〇, the units 十 百 千 omit a coefficient of one, zeros are skipped, groups of four digits take 万 億 兆 京.</summary>
+    private static string Kanji(BigInteger n)
+    {
+        if (n.IsZero) return KanjiDigits[0].ToString();
+        var groups = new List<int>();
+        for (var rest = n; !rest.IsZero; rest /= 10000) groups.Add((int)(rest % 10000));
+        if (groups.Count > KanjiGroupUnits.Length) return Decimal(n, '0', 1, NumberingOptions.Default);
+        var sb = new StringBuilder();
+        for (int g = groups.Count - 1; g >= 0; g--)
+        {
+            int v = groups[g];
+            if (v == 0) continue;
+            int th = v / 1000, h = v / 100 % 10, t = v / 10 % 10, u = v % 10;
+            if (th > 0) { if (th > 1) sb.Append(KanjiDigits[th]); sb.Append('千'); }
+            if (h > 0) { if (h > 1) sb.Append(KanjiDigits[h]); sb.Append('百'); }
+            if (t > 0) { if (t > 1) sb.Append(KanjiDigits[t]); sb.Append('十'); }
+            if (u > 0) sb.Append(KanjiDigits[u]);
+            sb.Append(KanjiGroupUnits[g]);
+        }
+        return sb.ToString();
     }
 
     private static string Words(long n, string token, NumberingOptions o)

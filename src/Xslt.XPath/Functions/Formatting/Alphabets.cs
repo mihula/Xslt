@@ -14,7 +14,9 @@ public sealed class Alphabets
         // Greek: the 25 consecutive letters alpha to omega (including final sigma), used for letter-value alphabetic and traditional
         // alike (traditional Greek numeral signs are not provided, which the specification allows for unsupported sequences).
         var greek = new Alphabets(Enumerable.Range(0x03B1, 25).ToArray());
-        return new Dictionary<int, Alphabets> { [0x03B1] = greek };
+        // Uppercase Greek: alpha to omega without the unassigned code point 0x03A2 (24 letters, no final sigma).
+        var greekUpper = new Alphabets(Enumerable.Range(0x0391, 25).Where(c => c != 0x03A2).ToArray());
+        return new Dictionary<int, Alphabets> { [0x03B1] = greek, [0x0391] = greekUpper };
     }
 
     public static Alphabets? Find(int firstLetter, string? letterValue) => ByFirstLetter.GetValueOrDefault(firstLetter);

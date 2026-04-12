@@ -18,7 +18,7 @@ public sealed record DecimalFormat(
     /// <summary>True for a lexical NCName.</summary>
     public static bool IsNCName(string s)
     {
-        try { System.Xml.XmlConvert.VerifyNCName(s); return true; } catch (System.Xml.XmlException) { return false; }
+        try { System.Xml.XmlConvert.VerifyNCName(s); return true; } catch (Exception e) when (e is System.Xml.XmlException or ArgumentException) { return false; }
     }
 
     private static readonly string[] CharKeys =

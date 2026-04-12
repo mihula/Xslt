@@ -18,6 +18,11 @@ public static class DateFormatter
 
     private static readonly string[] DayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+    private static readonly string[] MonthNamesDe =
+        ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+    private static readonly string[] DayNamesDe = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+
     private enum Kind { DateTime, Date, Time }
 
     private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz);
@@ -72,6 +77,7 @@ public static class DateFormatter
         int dash = primary.IndexOf('-');
         if (dash >= 0) primary = primary[..dash];
         if (primary.Equals("en", StringComparison.OrdinalIgnoreCase)) return "en";
+        if (primary.Equals("de", StringComparison.OrdinalIgnoreCase)) return "de";
         prefix += "[Language: en]";
         return "en";
     }
@@ -135,7 +141,7 @@ public static class DateFormatter
         switch (spec)
         {
             case 'Y': Need(dateOk, spec); return Year(f, first, second, minW, maxW, lang, cal);
-            case 'M': Need(dateOk, spec); return Integer(f.Month, "1", first, second, minW, maxW, lang, name: MonthName(f.Month, first));
+            case 'M': Need(dateOk, spec); return Integer(f.Month, "1", first, second, minW, maxW, lang, name: MonthName(f.Month, first, lang));
             case 'D': Need(dateOk, spec); return Integer(f.Day, "1", first, second, minW, maxW, lang);
             case 'd': Need(dateOk, spec); return Integer(DayOfYear(f), "1", first, second, minW, maxW, lang);
             case 'F': Need(dateOk, spec); return DayOfWeekComponent(f, first, second, minW, maxW, lang);
@@ -182,7 +188,7 @@ public static class DateFormatter
 
     // ---------------------------------------------------------------- numbers and names
 
-    private static string MonthName(int month, string first) => first is "n" or "N" or "Nn" ? MonthNames[month - 1] : "";
+    private static string MonthName(int month, string first, string lang) => first is "n" or "N" or "Nn" ? (lang == "de" ? MonthNamesDe : MonthNames)[month - 1] : "";
 
     private static string Case(string name, string token) => token switch
     {
@@ -253,34 +259,6 @@ public static class DateFormatter
         return null;
     }
 
-    private static string MapDigits(string ascii, int zero)
-    {
-        if (zero == '0') return ascii;
-        var sb = new StringBuilder();
-        foreach (char c in ascii) sb.Append(char.ConvertFromUtf32(zero + (c - '0')));
-        return sb.ToString();
-    }
-
-    /// <summary>A decimal digit pattern: digits of one family only (grouping separators are not supported and make the token invalid).</summary>
-    private static bool TryDecimalPattern(string token, out int zero, out int digits)
-    {
-        zero = '0'; digits = 0;
-        if (token.Length == 0) return false;
-        int family = -1;
-        for (int i = 0; i < token.Length;)
-        {
-            int cp = char.ConvertToUtf32(token, i);
-            i += char.IsHighSurrogate(token[i]) && i + 1 < token.Length ? 2 : 1;
-            if (CharUnicodeInfo.GetUnicodeCategory(cp) != UnicodeCategory.DecimalDigitNumber) return false;
-            int z = cp - CharUnicodeInfo.GetDecimalDigitValue(char.ConvertFromUtf32(cp), 0);
-            if (family >= 0 && z != family) return false;
-            family = z;
-            digits++;
-        }
-        zero = family;
-        return true;
-    }
-
     private static string Year(Fields f, string first, char second, int? minW, int? maxW, string lang, string cal)
     {
         long year = f.Year;
@@ -310,7 +288,7 @@ public static class DateFormatter
     {
         int dow = IsoDayOfWeek(f);
         if (first.Length == 0) first = "n";
-        if (first is "n" or "N" or "Nn") return Named(DayNames[dow - 1], first, minW, maxW, lang);
+        if (first is "n" or "N" or "Nn") return Named((lang == "de" ? DayNamesDe : DayNames)[dow - 1], first, minW, maxW, lang);
         return Integer(dow, "1", first, second, minW, maxW, lang);
     }
 
@@ -370,21 +348,11 @@ public static class DateFormatter
     private static string Fraction(decimal seconds, string first, int? minW, int? maxW)
     {
         if (first.Length == 0) first = "1";
-        var pattern = DigitPattern.TryParse(first, Syntax) ?? DigitPattern.TryParse("1", Syntax)!;
-        if (pattern.Total != pattern.Mandatory) throw Syntax("Optional digit signs are not allowed in the presentation modifier of the fractional seconds");
-        int digits = pattern.Mandatory;
+        var pattern = DigitPattern.TryParse(first, Syntax, fractional: true) ?? DigitPattern.TryParse("1", Syntax)!;
+        int digits = pattern.Mandatory, total = pattern.Total;
         decimal fraction = seconds - Math.Floor(seconds);
-        int min, max;
-        if (minW == null && maxW == null)
-        {
-            if (digits == 1) { min = 1; max = int.MaxValue; }
-            else { min = digits; max = digits; }
-        }
-        else
-        {
-            min = minW ?? (digits > 1 ? digits : 1);
-            max = maxW ?? (digits > 1 ? Math.Max(digits, min) : int.MaxValue);
-        }
+        int min = Math.Max(Math.Max(digits, 1), minW ?? 1);
+        int max = maxW is { } mw ? Math.Max(mw, min) : total > 1 ? Math.Max(total, min) : int.MaxValue;
         // Truncated (not rounded) to the maximum number of digits.
         if (max < 28) { decimal scale = 1m; for (int i = 0; i < max; i++) scale *= 10; fraction = Math.Truncate(fraction * scale) / scale; }
         string all = fraction.ToString("0.#############################", CultureInfo.InvariantCulture);
