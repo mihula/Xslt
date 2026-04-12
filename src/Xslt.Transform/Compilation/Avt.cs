@@ -139,6 +139,7 @@ internal static class Util
     /// </summary>
     public static string JoinAtomized(ISequence seq, string separator)
     {
+        seq = Maps.ItemRules.ExpandArrays(seq);   // XSLT 3.0: arrays atomize to their members (never happens in 2.0 mode)
         int n = seq.Count;
         if (n == 0) return "";
         if (n == 1) return Atomics.AtomizeItem(seq[0]).StringValue;
