@@ -5,8 +5,7 @@ namespace Xslt.XPath.Functions.Misc31;
 
 /// <summary>
 /// Work package X5: 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
-/// XPath 2.0 mode never sees them. Not here (they need function items, maps or arrays): fn:random-number-generator (map result)
-/// and the 3.1 map/array-aware changes to existing functions.
+/// XPath 2.0 mode never sees them. fn:random-number-generator is in RandomNumberGenerator.cs.
 /// </summary>
 public sealed class Misc31FunctionsModule : IFunctionModule
 {
@@ -49,5 +48,6 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("environment-variable", 1, 1, static (c, a) => ResourceFunctions.EnvironmentVariable(c, a), V30);
         r.RegisterFn("available-environment-variables", 0, 0, static (c, _) => ResourceFunctions.AvailableEnvironmentVariables(c), V30);
         r.RegisterFn("uri-collection", 0, 1, static (c, a) => ResourceFunctions.UriCollection(c, a), V30);
+        r.RegisterFn("random-number-generator", 0, 1, static (c, a) => RandomNumberGenerator.Run(c, a), V31);
     }
 }
