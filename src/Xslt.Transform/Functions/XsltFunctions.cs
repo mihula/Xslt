@@ -35,6 +35,7 @@ internal static class XsltFunctions
     private static void Register30(FunctionLibrary l)
     {
         Defined.XsltFunctionSet.RegisterS1(l);
+        Defined.XsltFunctionSet.RegisterS5a(l);
     }
 
     private static void Register(FunctionLibrary l)

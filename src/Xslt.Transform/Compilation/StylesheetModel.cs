@@ -30,6 +30,8 @@ internal sealed class StylesheetModel
     public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
     /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
     public Static.ContextItemDeclaration? GlobalContextItem { get; init; }
+    /// <summary>The XSLT 3.0 accumulators by name (S5a).</summary>
+    public Xslt.Transform.Accumulators.AccumulatorSet Accumulators { get; init; } = Xslt.Transform.Accumulators.AccumulatorSet.Empty;
     /// <summary>The stylesheet functions by name and arity (S1: the initial function is looked up here).</summary>
     public IReadOnlyDictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; init; } = new Dictionary<(QName, int), Functions.User.FunctionSlot>();
 
