@@ -128,5 +128,6 @@ internal static class UserFunctions
             if (existing.Precedence > d.Precedence) return;
         }
         slot.Winner = function;
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) Maps.FunctionSignatures.Register(cc, name, types, resultType);
     }
 }

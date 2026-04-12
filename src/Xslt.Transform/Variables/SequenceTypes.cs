@@ -21,9 +21,13 @@ internal sealed class SeqType
     private readonly XPathExpression? _cast;
     private readonly SequenceType _type;
     private readonly bool _compat;
+    private bool _v30;   // XSLT 3.0 mode: the coercion rules of XPath 3.1 apply to function types and arrays (S4, Maps/SeqTypeCoercion.cs)
 
     /// <summary>The declared type as written.</summary>
     public string Text => _text;
+
+    /// <summary>The parsed XPath sequence type (S4: the signature of a stylesheet function item).</summary>
+    internal SequenceType Parsed => _type;
 
     private SeqType(string text, XPathExpression matcher, XPathExpression? itemMatcher, XPathExpression? cast, SequenceType type, bool compat)
     {
@@ -52,7 +56,7 @@ internal sealed class SeqType
                 catch (XPathStaticException) { cast = null; } // abstract or non-castable target: no conversion possible
             }
         }
-        return new SeqType(t, matcher, itemMatcher, cast, type, compat);
+        return new SeqType(t, matcher, itemMatcher, cast, type, compat) { _v30 = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 };
     }
 
     // The expression text uses the variable name "v" in no namespace; bind that name instead of the reserved one.
@@ -79,6 +83,12 @@ internal sealed class SeqType
     {
         if (IsTrivial) return value;
         if (Test(_matcher, value)) return value;
+        if (_v30)
+        {
+            if (_type.Function != null) return Maps.SeqTypeCoercion.CoerceFunctions(_type, value, errorCode, what);
+            value = Maps.SeqTypeCoercion.AtomizeArrays(_type, value);
+            if (Test(_matcher, value)) return value;
+        }
         var converted = value;
         if (_itemMatcher != null) converted = ConvertAtomic(value, errorCode, what);
         if (!Test(_matcher, converted))

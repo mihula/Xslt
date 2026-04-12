@@ -54,6 +54,7 @@ internal static class UseWhen
         b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);
         b.BaseUri(baseUri.Length > 0 ? baseUri : (scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null));
         b.XPath10Compatibility(scope.Backwards);
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) b.LanguageVersion(XPathLanguageVersion.XPath31);   // S4: maps and arrays in use-when and static variables
         foreach (var (name, _) in StaticVariables(cc)) b.AddVariable(name);
         StaticFunctions.AddTo(b, cc, scope);
         var sc = b.Build();

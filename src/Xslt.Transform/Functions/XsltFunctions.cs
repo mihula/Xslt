@@ -13,7 +13,8 @@ internal static class XsltFunctions
 {
     public static FunctionLibrary CreateLibrary(XsltProcessorVersion version = XsltProcessorVersion.Xslt20)
     {
-        var library = FunctionLibrary.Default.Clone();
+        // XSLT 3.0 starts from the 3.1 library, so signatures registered on it later (stylesheet functions as function items, S4) are shared by every static context.
+        var library = (version == XsltProcessorVersion.Xslt30 ? FunctionLibrary.Default31 : FunctionLibrary.Default).Clone();
         Register(library);
         if (version == XsltProcessorVersion.Xslt30) Register30(library);
         return library;
@@ -35,6 +36,7 @@ internal static class XsltFunctions
     private static void Register30(FunctionLibrary l)
     {
         Defined.XsltFunctionSet.RegisterS1(l);
+        Maps.CopyFunctions.Register(l);   // S4: copy-of, snapshot
     }
 
     private static void Register(FunctionLibrary l)

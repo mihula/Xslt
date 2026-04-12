@@ -8,5 +8,6 @@ internal static partial class InstructionRegistry
     {
         Instruction("map", Maps.MapInstruction.Compile);
         Instruction("map-entry", Maps.MapEntryInstruction.Compile);
+        Instruction("copy", Maps.CopySelectInstruction.Compile);
     }
 }
