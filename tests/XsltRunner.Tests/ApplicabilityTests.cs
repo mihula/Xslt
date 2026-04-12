@@ -114,11 +114,11 @@ public class ApplicabilityTests
     }
 
     [Fact]
-    public void SupportTable_Level20_KeepsTheSixEnvironmentEntries()
+    public void SupportTable_Level20_KeepsTheFiveEnvironmentEntries()
     {
         var t = SupportTable.ForXsltTransform();
         Assert.Equal(Applicability.Level20, t.Level);
-        Assert.Equal(["available_documents", "detect_accumulator_cycles", "enable_assertions", "extension-function", "package_version_resolution", "sweep_and_posture"],
+        Assert.Equal(["available_documents", "enable_assertions", "extension-function", "package_version_resolution", "sweep_and_posture"],
             t.Unsupported.Order(StringComparer.Ordinal));
     }
 

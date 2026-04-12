@@ -79,13 +79,15 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         cc.DecimalFormats.Resolve();
         var outputs = cc.Outputs.Build();
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
+        var modeTable = Modes.ModeDeclarations.Build(cc);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
         {
             Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
             ProcessorVersion = cc.Options.ProcessorVersion,
-            ModeTable = Modes.ModeDeclarations.Build(cc),
+            ModeTable = modeTable,
+            Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),
             GlobalContextItem = cc.StaticDecls.GlobalContextItem,
             UserFunctions = cc.UserFunctions,
         };

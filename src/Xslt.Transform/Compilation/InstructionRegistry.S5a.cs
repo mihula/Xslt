@@ -1,10 +1,11 @@
 namespace Xslt.Transform.Compilation;
 
-// Work package S5a: registers its instructions and declarations here (Instruction("name", Factory.Compile); Declaration("name", Handler)),
-// and adds the matching version-tagged rows to Static/XsltSchema.S5a.cs. Empty until the package fills it; see docs/xslt3-plan.md, decision 4.
+// Work package S5a: accumulators. xsl:accumulator is a declaration (its xsl:accumulator-rule children are read by the handler, so the rule is not an
+// instruction). See docs/xslt3-plan.md, decision 4.
 internal static partial class InstructionRegistry
 {
     private static void RegisterS5a()
     {
+        Declaration("accumulator", Accumulators.AccumulatorDefinition.Compile);
     }
 }

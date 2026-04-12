@@ -157,20 +157,21 @@ internal sealed class SequenceInstruction(XPathExpression select) : Instruction
 }
 
 /// <summary><c>xsl:copy-of</c>: copies the selected items (atomic values as they are, nodes as new nodes).</summary>
-internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespaces) : Instruction
+internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespaces, bool copyAccumulators = false) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         foreach (var a in el.Attributes())
         {
             if (a.IsNamespaceDeclaration || a.Name.Namespace != XNamespace.None) continue;
-            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation") && !scope.Forwards
+            if (a.Name.LocalName is not ("select" or "copy-namespaces" or "type" or "validation" or "copy-accumulators") && !scope.Forwards
                 && !Static.XsltSchema.IsStandardAttribute30(a.Name.LocalName, cc.Options.ProcessorVersion))
                 throw new XsltStaticException("XTSE0090", $"Unknown attribute '{a.Name.LocalName}' on xsl:copy-of");
         }
         if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))
             throw new XsltStaticException("XTSE0260", "xsl:copy-of must be empty");
-        return new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true));
+        return new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
+            cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "copy-accumulators", false));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -184,6 +185,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
                 NodeCopier.Copy(tree, doc, copyNamespaces);
                 var copy = tree.Complete();
                 Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, doc);
+                if (copyAccumulators) Accumulators.AccumulatorState.For(ctx.Run).NoteCopy(copy, doc);
                 output.Item(copy.Root);
             }
             else if (item is INode node)
@@ -192,7 +194,11 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
                 {
                     seq.LastCompleted = null;
                     NodeCopier.Copy(output, node, copyNamespaces);
-                    if (seq.LastCompleted != null) Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
+                    if (seq.LastCompleted != null)
+                    {
+                        Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
+                        if (copyAccumulators) Accumulators.AccumulatorState.For(ctx.Run).NoteCopy(seq.LastCompleted, node);
+                    }
                 }
                 else NodeCopier.Copy(output, node, copyNamespaces);
             }
