@@ -100,6 +100,17 @@ internal static partial class XsltSchema
         // Attribute list syntax: "name" (optional), "name!" (required), "name:yn" (yes or no), "name:a|b|c" (enumeration);
         // a trailing "~" after the kind marks an attribute value template (checked only when no curly brackets occur);
         // a leading "^" marks an attribute that exists only in XSLT 3.0 (XTSE0090 in 2.0 mode). since30: the element itself is 3.0 only.
+        /// <summary>Adds XSLT 3.0 attributes (names without a kind, optionally with a leading '^') to a row that an earlier registration made, without replacing the row.</summary>
+        public void AddAttributes(string name, string attrs)
+        {
+            var spec = d[name];
+            foreach (var tok in attrs.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                bool v30 = tok[0] == '^';
+                spec.Attributes[v30 ? tok[1..] : tok] = new(AttrKind.Any, null, false, v30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20);
+            }
+        }
+
         public void E(string name, string attrs, ContentModel content, bool instruction = false, bool declaration = false, bool since30 = false)
         {
             var map = new Dictionary<string, AttrInfo>();

@@ -9,8 +9,8 @@ internal static partial class XsltSchema
         // The children of xsl:accumulator are checked by StylesheetValidator.CheckS5a (ContentModel.Any: no generic check).
         b.E("accumulator", "name!:qname initial-value! as streamable:yn", ContentModel.Any, declaration: true, since30: true);
         b.E("accumulator-rule", "match! phase:start|end select", ContentModel.SequenceConstructor, since30: true);
-        // xsl:copy and xsl:copy-of 3.0: copy-accumulators (a boolean, checked by CheckS5a). These re-register the 2.0 rows of RegisterCore plus the new attribute.
-        b.E("copy", "copy-namespaces:yn inherit-namespaces:yn use-attribute-sets type validation:validation ^copy-accumulators", ContentModel.SequenceConstructor, instruction: true);
-        b.E("copy-of", "select! copy-namespaces:yn type validation:validation ^copy-accumulators", ContentModel.Empty, instruction: true);
+        // xsl:copy and xsl:copy-of 3.0: copy-accumulators (a boolean, checked by CheckS5a); added to the rows that exist, so that a package that replaces them keeps this.
+        b.AddAttributes("copy", "^copy-accumulators");
+        b.AddAttributes("copy-of", "^copy-accumulators");
     }
 }

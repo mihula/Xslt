@@ -28,6 +28,35 @@ internal sealed class AccumulatorState
         public HashSet<QName>? Applicable;
         /// <summary>The computed tables; a null value marks a table that is being computed.</summary>
         public readonly Dictionary<QName, Table?> Tables = [];
+        /// <summary>For a copy made with copy-accumulators="yes": the tree it was copied from and, per node of the copy, the node number of its original (-1 for none).</summary>
+        public XdmDocument? OriginDoc;
+        public int[]? Origin;
+    }
+
+    /// <summary>
+    /// Records that <paramref name="copy"/> is a copy of <paramref name="source"/> made with <c>copy-accumulators="yes"</c>: the nodes of the copy
+    /// report the accumulator values of the nodes they were copied from, and the same accumulators are applicable.
+    /// </summary>
+    public void NoteCopy(XdmDocument copy, INode source)
+    {
+        if (source is not XdmNode s) return;
+        var origin = new int[copy.NodeCount];
+        Array.Fill(origin, -1);
+        var pairs = new Stack<(XdmNode Copy, XdmNode Source)>();
+        pairs.Push((copy.Root, s));
+        while (pairs.Count > 0)
+        {
+            var (c, o) = pairs.Pop();
+            origin[c.Index] = o.Index;
+            var cc = c.Children.OfType<XdmNode>().ToList();
+            var oc = o.Children.OfType<XdmNode>().ToList();
+            if (cc.Count != oc.Count) continue;   // the copy is not a faithful image of this subtree: its nodes get their own values
+            for (int i = 0; i < cc.Count; i++) pairs.Push((cc[i], oc[i]));
+        }
+        var data = Data(copy);
+        data.Applicable = Data(s.Document).Applicable;
+        data.OriginDoc = s.Document;
+        data.Origin = origin;
     }
 
     private readonly RunState _run;
@@ -72,6 +101,7 @@ internal sealed class AccumulatorState
         var data = Data(x.Document);
         if (data.Applicable != null && !data.Applicable.Contains(def.Name))
             throw new XsltDynamicException("XTDE3362", $"The accumulator '{def.Name}' is not applicable to the tree that contains the context node");
+        if (data.Origin != null && data.Origin[x.Index] >= 0) return Get(def, data.OriginDoc!.GetNode(data.Origin[x.Index]), after);
         var table = TableFor(def, x.Document, data);
         return after ? table.After[x.Index] : table.Before[x.Index];
     }

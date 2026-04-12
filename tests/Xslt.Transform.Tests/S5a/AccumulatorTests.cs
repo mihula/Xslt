@@ -176,6 +176,30 @@ public class AccumulatorTests
     public void XsltTwoPointZeroMode_DoesNotKnowAccumulators() =>
         Assert.Equal("XTSE0010", T.Code(T.Sheet(FigNr.Replace("as=\"xs:integer\" ", "")), Figures, options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
 
+    private const string ElementNr =
+        "<xsl:accumulator name=\"n\" as=\"xs:integer\" initial-value=\"0\"><xsl:accumulator-rule match=\"*\" select=\"$value + 1\"/></xsl:accumulator><xsl:mode use-accumulators=\"n\"/>";
+
+    [Theory]
+    [InlineData("yes", "3 3")]   // the copy of fig b keeps the values of the original: before 3 (doc, a, b), after 3
+    [InlineData("no", "1 1")]    // a fresh temporary tree counts from its own root
+    public void CopyOf_CopyAccumulators(string copy, string expected) =>
+        Assert.Equal($"<r>{expected}</r>", Out(ElementNr +
+            $"<xsl:template match=\"/\"><xsl:variable name=\"c\" as=\"element()\"><xsl:copy-of select=\"//b\" copy-accumulators=\"{copy}\"/></xsl:variable>" +
+            "<r><xsl:value-of select=\"$c/accumulator-before('n'), $c/accumulator-after('n')\"/></r></xsl:template>", "<doc><a/><b/><c/></doc>"));
+
+    [Fact]
+    public void CopyOf_CopyAccumulators_CopiesDescendantValuesAndApplicability() =>
+        Assert.Equal("<r>3 4</r>", Out(ElementNr +
+            "<xsl:template match=\"/\"><xsl:variable name=\"c\" as=\"element()\"><xsl:copy-of select=\"//b\" copy-accumulators=\"yes\"/></xsl:variable>" +
+            "<r><xsl:value-of select=\"$c/accumulator-before('n'), $c/x/accumulator-before('n')\"/></r></xsl:template>", "<doc><a/><b><x/></b></doc>"));
+
+    [Fact]
+    public void CopyOf_CopyAccumulators_FromATreeWithoutTheAccumulator_IsXTDE3362() =>
+        Assert.Equal("XTDE3362", Code(
+            "<xsl:accumulator name=\"n\" initial-value=\"0\"><xsl:accumulator-rule match=\"*\" select=\"$value + 1\"/></xsl:accumulator>" +
+            "<xsl:template match=\"/\"><xsl:variable name=\"c\" as=\"element()\"><xsl:copy-of select=\"//b\" copy-accumulators=\"yes\"/></xsl:variable>" +
+            "<xsl:value-of select=\"$c/accumulator-before('n')\"/></xsl:template>", "<doc><a/><b/></doc>"));
+
     [Fact]
     public void CopyAccumulators_MustBeABoolean() =>
         Assert.Equal("XTSE0020", Code("<xsl:template match=\"/\"><xsl:copy-of select=\".\" copy-accumulators=\"maybe\"/></xsl:template>"));
