@@ -243,7 +243,10 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
             var doc = XdmTreeBuilder.Parse("<root>" + frag + "</root>", new() { AllowDtd = true });
             var sb = new StringBuilder();
             INode top = doc.Root.Children.First(); // the wrapper <root>
-            foreach (var c in top.Children) Canon(c, sb);
+            // Whitespace around the top-level nodes of the expected fragment (CDATA formatting) is not significant.
+            bool hasNonText = top.Children.Any(c => c.Kind != NodeKind.Text);
+            foreach (var c in top.Children)
+                if (!(hasNonText && c.Kind == NodeKind.Text && string.IsNullOrWhiteSpace(c.StringValue))) Canon(c, sb);
             expectedCanon = sb.ToString();
         }
         catch (Exception ex) when (ex is System.Xml.XmlException or IOException or NotSupportedException)

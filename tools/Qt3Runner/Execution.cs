@@ -119,6 +119,9 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
                 else if (s.Role.StartsWith('$')) vars.Add((new QName("", s.Role[1..]), doc));
             }
         }
+        // At 3.x levels a test without a static base URI resolves relative URIs against its test-set file (fn:unparsed-text, fn:json-doc, ...).
+        if (support.LanguageVersion != XPathLanguageVersion.XPath20 && env?.StaticBaseUri == null && !string.IsNullOrEmpty(set.FilePath))
+            sb.BaseUri(new Uri(set.FilePath).AbsoluteUri);
         foreach (var (q, _) in vars) { varNames.Add(q); sb.AddVariable(q); }
 
         // params and context-item select are evaluated with the environment's namespaces but no variables/focus
