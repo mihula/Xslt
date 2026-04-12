@@ -44,6 +44,8 @@ public sealed class QtEnvironment
     public bool HasResources { get; set; }
     public List<(string Uri, string File, string? Encoding)> Resources { get; } = [];
     public List<EnvCollection> Collections { get; } = [];
+    /// <summary>The environment's decimal-format elements (key "" = unnamed, else "Q{uri}local").</summary>
+    public Dictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> DecimalFormats { get; } = [];
 }
 
 public sealed class TestCase
@@ -194,7 +196,26 @@ public sealed class Catalog
                     env.Collections.Add(col);
                     break;
                 }
-                // decimal-format, function-library etc.: ignored.
+                case "decimal-format":
+                {
+                    var d = Xslt.XPath.Functions.Formatting.DecimalFormat.Default;
+                    int Cp(string attr, int dflt) => (string?)c.Attribute(attr) is { Length: > 0 } v ? char.ConvertToUtf32(v, 0) : dflt;
+                    var fmt = new Xslt.XPath.Functions.Formatting.DecimalFormat(
+                        Cp("decimal-separator", d.DecimalSeparator), Cp("grouping-separator", d.GroupingSeparator),
+                        (string?)c.Attribute("infinity") ?? d.Infinity, Cp("minus-sign", d.MinusSign), (string?)c.Attribute("NaN") ?? d.NaN,
+                        Cp("percent", d.Percent), Cp("per-mille", d.PerMille), Cp("zero-digit", d.ZeroDigit), Cp("digit", d.Digit),
+                        Cp("pattern-separator", d.PatternSeparator), Cp("exponent-separator", d.ExponentSeparator));
+                    string key = "";
+                    if ((string?)c.Attribute("name") is { } dn)
+                    {
+                        int colon = dn.IndexOf(':');
+                        string uri = colon < 0 ? "" : c.GetNamespaceOfPrefix(dn[..colon])?.NamespaceName ?? "";
+                        key = "Q{" + uri + "}" + (colon < 0 ? dn : dn[(colon + 1)..]);
+                    }
+                    env.DecimalFormats[key] = fmt;
+                    break;
+                }
+                // function-library etc.: ignored.
             }
         }
         return env;
