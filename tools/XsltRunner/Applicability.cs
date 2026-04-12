@@ -168,7 +168,6 @@ public sealed class SupportTable
         new("package_version_resolution", "S6"),
         // xsl:assert exists from XSLT 3.0 on (S1): enabled at level 30, there is no xsl:assert to enable at level 20.
         new("enable_assertions", "S1 (xsl:assert), XSLT 3.0 only", Level20Only: true),
-        new("detect_accumulator_cycles", "S5a"),
         new("extension-function", "S8 if decided"),
         new("sweep_and_posture", "Phase 6 (streaming)"),
         // XSLT 3.0 level only: HTML5 output is no longer excluded wholesale, it simply is not there yet.
