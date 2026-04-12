@@ -24,10 +24,18 @@ internal static class RunnerHooks
 
     private sealed class FileTextResolver(QtEnvironment? env) : IUnparsedTextResolver
     {
+        /// <summary>True when the (possibly relative) resource URI, resolved against the test-set directory, is <paramref name="uri"/>.</summary>
+        private static bool ResolvesTo(QtEnvironment env, string? resourceUri, string uri)
+        {
+            if (resourceUri == null || Uri.TryCreate(resourceUri, UriKind.Absolute, out _)) return false;
+            string dir = env.BaseDir.EndsWith(Path.DirectorySeparatorChar) ? env.BaseDir : env.BaseDir + Path.DirectorySeparatorChar;
+            return Uri.TryCreate(new Uri(dir), resourceUri, out var r) && r.AbsoluteUri == uri;
+        }
+
         public string Retrieve(string uri, string? encoding, DynamicContext context)
         {
             string? localPath = null;
-            if (env != null && env.Resources.FirstOrDefault(r => r.Uri == uri) is { File: not null } res)
+            if (env != null && env.Resources.FirstOrDefault(r => r.Uri == uri || ResolvesTo(env, r.Uri, uri)) is { File: not null } res)
             {
                 localPath = Path.GetFullPath(Path.Combine(env.BaseDir, res.File.Replace('/', Path.DirectorySeparatorChar)));
                 encoding ??= res.Encoding;

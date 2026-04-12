@@ -30,6 +30,9 @@ public sealed class SupportTable
             // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on (work package X1).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("higherOrderFunctions");
             else Supported["feature"].Remove("higherOrderFunctions");
+            // fn:serialize and the serialization methods exist from 3.0 on (work package X6, plan step 4.4).
+            if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("serialization");
+            else Supported["feature"].Remove("serialization");
         }
     }
 
@@ -64,7 +67,6 @@ public sealed class SupportTable
         new("X4", "higher-order and sequence functions", "fn-function-lookup", "fn-for-each", "fn-for-each-pair", "fn-filter", "fn-fold-left", "fn-fold-right",
             "fn-sort", "fn-apply", "fn-innermost", "fn-outermost", "fn-head", "fn-tail", "fn-has-children", "fn-path"),
         new("X5", "math and miscellaneous 3.x functions", "fn-random-number-generator"),
-        new("X6", "JSON and serialization", "fn-parse-json", "fn-json-doc", "fn-json-to-xml", "fn-xml-to-json", "fn-serialize", "method-*", "app-UseCaseJSON"),
         new("X7", "formatting functions", "fn-format-number", "fn-format-date", "fn-format-dateTime", "fn-format-time", "fn-format-integer", "fn-parse-ietf-date"),
         new("X9", "residual and application sets", "app-spec-examples", "fn-transform", "fn-load-xquery-module"),
     ];
