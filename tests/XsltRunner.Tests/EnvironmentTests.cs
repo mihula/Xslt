@@ -289,10 +289,10 @@ public class SupportProfileTests
     [Fact]
     public void EnvironmentDependenciesTheRunnerCannotProvide()
     {
-        foreach (var name in new[] { "available_documents", "package_version_resolution", "enable_assertions", "detect_accumulator_cycles", "extension-function", "sweep_and_posture" })
+        foreach (var name in new[] { "available_documents", "package_version_resolution", "enable_assertions", "extension-function", "sweep_and_posture" })
             Assert.False(Supported(name, "x"), name);
         // ... and the ones that are assumed supported
-        foreach (var name in new[] { "additional_normalization_form", "ordinal_scheme_name", "combinations_for_numbering", "namespace_axis", "recognize_id_as_uri_fragment", "ignore_doc_failure" })
+        foreach (var name in new[] { "additional_normalization_form", "ordinal_scheme_name", "combinations_for_numbering", "detect_accumulator_cycles", "namespace_axis", "recognize_id_as_uri_fragment", "ignore_doc_failure" })
             Assert.True(Supported(name, "x"), name);
         Assert.False(SupportTable.ForXsltTransform().IsSupported(D("feature", "schema_aware")));
     }

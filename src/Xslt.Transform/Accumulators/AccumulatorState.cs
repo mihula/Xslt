@@ -87,6 +87,9 @@ internal sealed class AccumulatorState
     private HashSet<QName>? DefaultApplicable(XdmDocument doc)
     {
         if (_run.GlobalContext.ContextItem is not XdmNode principal || !ReferenceEquals(principal.Document, doc)) return null;
+        // Started at a named template or function there is no initial mode to ask: every accumulator applies (W3C mode-1511 to mode-1514).
+        var t = _run.Transformation;
+        if ((t.InitialTemplate != null || t.InitialFunction != null) && t.InitialMode == null && t.InitialMatchSelection == null) return null;
         var mode = _run.Transformation.InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
         var info = _run.Model.ModeTable.Get(mode);
         return info.UseAllAccumulators ? null : [.. info.UseAccumulators];

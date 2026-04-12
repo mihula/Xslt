@@ -96,6 +96,11 @@ public class AccumulatorTests
         Assert.Equal("XTDE3362", Code(FigNr + "<xsl:template match=\"/\"><xsl:value-of select=\"accumulator-after('figNr')\"/></xsl:template>"));
 
     [Fact]
+    public void StartedAtANamedTemplate_AllAccumulatorsApplyToTheSourceTree() =>
+        Assert.Equal("<r>1</r>", T.Out(Sheet(FigNr + "<xsl:template name=\"main\"><r><xsl:value-of select=\"(//fig)[last()]/accumulator-after('figNr')\"/></r></xsl:template>"), Figures,
+            t => t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "main"), V30));
+
+    [Fact]
     public void ModeUsingNoAccumulators_DoesNotMakeThemApplicable() =>
         Assert.Equal("XTDE3362", Code(FigNr + "<xsl:mode use-accumulators=\"\"/><xsl:template match=\"/\"><xsl:value-of select=\"accumulator-after('figNr')\"/></xsl:template>"));
 
