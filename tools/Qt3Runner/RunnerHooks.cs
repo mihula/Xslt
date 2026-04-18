@@ -89,7 +89,9 @@ internal static class RunnerHooks
                 var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Parse, XmlResolver = new System.Xml.XmlUrlResolver() };
                 using var sr = new StringReader(text);
                 using var reader = System.Xml.XmlReader.Create(sr, settings, baseUri ?? "");
-                return XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = true }).Root;
+                var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = true });
+                doc.NoDocumentUri = true;
+                return doc.Root;
             }
             catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
             catch (IOException ex) { throw new XPathException("FODC0006", ex.Message); }
@@ -111,7 +113,9 @@ internal static class RunnerHooks
                 var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>").Root;
                 var b = new XdmTreeBuilder(baseUri);
                 Copy(b, wrapped.Children.First());
-                return b.Complete().Root;
+                var fragment = b.Complete();
+                fragment.NoDocumentUri = true;
+                return fragment.Root;
             }
             catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
         }

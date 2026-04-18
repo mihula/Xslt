@@ -85,9 +85,14 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
     public override int IndexOf(string s, string sub, out int matchLength)
     {
         // Linguistic matching: try every substring length at each start (matches may differ in length, e.g. ligatures).
+        // With ignorable characters (alternate=blanked/shifted) a match starts at a character that counts: leading ignorables stay outside it.
+        bool skipIgnorable = (options & CompareOptions.IgnoreSymbols) != 0 && info.Compare(sub, "", options) != 0;
         for (int i = 0; i <= s.Length; i++)
+        {
+            if (skipIgnorable && i < s.Length && info.Compare(s.AsSpan(i, 1), "", options) == 0) continue;
             for (int len = 0; i + len <= s.Length; len++)
                 if (info.Compare(s.AsSpan(i, len), sub, options) == 0) { matchLength = len; return i; }
+        }
         matchLength = 0;
         return -1;
     }
@@ -95,7 +100,7 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
     // CompareInfo.IsPrefix/IsSuffix reject CompareOptions.NumericOrdering (ArgumentException); Compare accepts it, so scan lengths.
     public override bool StartsWith(string s, string prefix)
     {
-        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsPrefix(s, prefix, options);
+        if ((options & (CompareOptions.NumericOrdering | CompareOptions.IgnoreSymbols)) == 0) return info.IsPrefix(s, prefix, options);
         for (int len = 0; len <= s.Length; len++)
             if (info.Compare(s.AsSpan(0, len), prefix, options) == 0) return true;
         return false;
@@ -103,7 +108,7 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
 
     public override bool EndsWith(string s, string suffix)
     {
-        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsSuffix(s, suffix, options);
+        if ((options & (CompareOptions.NumericOrdering | CompareOptions.IgnoreSymbols)) == 0) return info.IsSuffix(s, suffix, options);
         for (int start = s.Length; start >= 0; start--)
             if (info.Compare(s.AsSpan(start), suffix, options) == 0) return true;
         return false;

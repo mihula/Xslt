@@ -130,7 +130,7 @@ internal static class QNameUriFunctions
         l.RegisterFn("document-uri", 1, 1, static (_, a) =>
         {
             var n = a[0].Count == 0 ? null : a[0].Count == 1 ? a[0][0] as INode ?? throw Conv.TypeError("fn:document-uri", "expected a node") : throw Conv.TypeError("fn:document-uri", "more than one item");
-            return n is XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u ? XsAnyUri.Of(u) : Seq.Empty;
+            return n is XdmNode { Kind: NodeKind.Document } d && !d.Document.NoDocumentUri && d.BaseUri is { } u ? XsAnyUri.Of(u) : Seq.Empty;
         });
         l.RegisterFn("collection", 0, 1, static (c, a) =>
         {

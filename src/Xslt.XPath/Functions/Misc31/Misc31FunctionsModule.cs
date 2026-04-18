@@ -31,7 +31,7 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("nilled", 0, 0, static (c, _) =>
             Conv.ContextItem(c) is INode { Kind: NodeKind.Element } ? XsBoolean.False : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:nilled", "the context item is not a node"), V30);
         r.RegisterFn("document-uri", 0, 0, static (c, _) =>
-            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u ? XsAnyUri.Of(u)
+            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && !d.Document.NoDocumentUri && d.BaseUri is { } u ? XsAnyUri.Of(u)
             : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:document-uri", "the context item is not a node"), V30);
         r.RegisterFn("trace", 1, 1, static (c, a) =>
         {
