@@ -80,7 +80,9 @@ internal sealed class NumberInstruction : Instruction
         string formatText = _format?.Evaluate(ctx) ?? "1";
         var options = Options(ctx);
         var numbers = _value != null ? FromValue(ctx) : FromPosition(ctx);
-        output.Text(NumberFormat.Parse(formatText).Format(numbers, options));
+        output.Text(ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30
+            ? FormattingAdapter.FormatNumbers(formatText, numbers, options)   // S4a: the shared numberer of Xslt.XPath
+            : NumberFormat.Parse(formatText).Format(numbers, options));
     }
 
     private NumberingOptions Options(ExecContext ctx)

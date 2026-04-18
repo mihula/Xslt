@@ -9,7 +9,7 @@ namespace Xslt.Transform.Formatting;
 /// <summary>The symbols of one decimal format (XSLT 2.0 section 16.4.1). Characters are Unicode code points.</summary>
 internal sealed record DecimalFormat(
     int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN,
-    int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator)
+    int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 'e')   // ExponentSeparator: XSLT 3.0 only (S4a)
 {
     public static readonly DecimalFormat Default = new('.', ',', "Infinity", '-', "NaN", '%', 0x2030, '0', '#', ';');
 
@@ -32,6 +32,7 @@ internal sealed class DecimalFormats
     private static readonly QName UnnamedKey = new("urn:xslt-transform:internal", "unnamed-decimal-format");
 
     private readonly List<Declared> _declared = [];
+    private bool _v30;   // XSLT 3.0 mode: exponent-separator exists and takes part in the distinctness check (S4a)
     private Dictionary<QName, DecimalFormat> _resolved = new() { [UnnamedKey] = DecimalFormat.Default };
 
     // ---------------------------------------------------------------- declaration
@@ -46,6 +47,7 @@ internal sealed class DecimalFormats
             // The standard attributes of XSLT 2.0 section 3.5 are allowed on every XSLT element.
             if (local is not ("name" or "infinity" or "NaN" or "version" or "exclude-result-prefixes" or "extension-element-prefixes"
                     or "xpath-default-namespace" or "default-collation" or "use-when") && Array.IndexOf(CharAttributes, local) < 0
+                && !(local == "exponent-separator" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
                 && !scope.Forwards && !Static.XsltSchema.IsStandardAttribute30(local, cc.Options.ProcessorVersion))
                 throw new XsltStaticException("XTSE0090", $"Unknown attribute '{local}' on xsl:decimal-format");
         }
@@ -57,6 +59,15 @@ internal sealed class DecimalFormats
             if (CountCodePoints(a.Value) != 1)
                 throw new XsltStaticException("XTSE0020", $"The decimal-format attribute '{attr}' must be a single character, found '{a.Value}'");
             values[attr] = a.Value;
+        }
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
+        {
+            cc.DecimalFormats._v30 = true;
+            if (el.Attribute("exponent-separator") is { } ex)
+            {
+                if (CountCodePoints(ex.Value) != 1) throw new XsltStaticException("XTSE0020", $"The decimal-format attribute 'exponent-separator' must be a single character, found '{ex.Value}'");
+                values["exponent-separator"] = ex.Value;
+            }
         }
         foreach (string attr in new[] { "infinity", "NaN" })
             if (el.Attribute(attr) is { } a) values[attr] = a.Value;
@@ -85,7 +96,7 @@ internal sealed class DecimalFormats
         foreach (var group in _declared.GroupBy(x => x.Name))
         {
             var merged = new Dictionary<string, string>();
-            foreach (string attr in CharAttributes.Concat(["infinity", "NaN"]))
+            foreach (string attr in CharAttributes.Concat(["infinity", "NaN", "exponent-separator"]))
             {
                 var specs = group.Where(g => g.Values.ContainsKey(attr)).ToList();
                 if (specs.Count == 0) continue;
@@ -101,8 +112,9 @@ internal sealed class DecimalFormats
                 Cp("decimal-separator", def.DecimalSeparator), Cp("grouping-separator", def.GroupingSeparator),
                 merged.GetValueOrDefault("infinity", def.Infinity), Cp("minus-sign", def.MinusSign), merged.GetValueOrDefault("NaN", def.NaN),
                 Cp("percent", def.Percent), Cp("per-mille", def.PerMille), Cp("zero-digit", def.ZeroDigit),
-                Cp("digit", def.Digit), Cp("pattern-separator", def.PatternSeparator));
+                Cp("digit", def.Digit), Cp("pattern-separator", def.PatternSeparator), Cp("exponent-separator", def.ExponentSeparator));
             var signs = new[] { fmt.DecimalSeparator, fmt.GroupingSeparator, fmt.Percent, fmt.PerMille, fmt.ZeroDigit, fmt.Digit, fmt.PatternSeparator };
+            if (_v30) signs = [.. signs, fmt.ExponentSeparator];
             if (signs.Distinct().Count() != signs.Length)
                 throw new XsltStaticException("XTSE1300", $"The characters of the decimal format '{(group.Key == UnnamedKey ? "(unnamed)" : group.Key.Local)}' are not distinct");
             resolved[group.Key] = fmt;

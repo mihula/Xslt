@@ -11,5 +11,6 @@ internal static partial class XsltSchema
         b.E("map-entry", "key! select", ContentModel.SequenceConstructor, instruction: true, since30: true);
         // xsl:copy/@select (3.0, S4b); copy-accumulators belongs to S5a. A: add to the existing row, so no package overwrites another's attributes.
         b.A("copy", "^select");
+        b.A("decimal-format", "^exponent-separator:char");
     }
 }
