@@ -174,6 +174,12 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
                 cols[col.Uri] = items;
             }
             dyn.CollectionResolver = uri => cols.TryGetValue(uri ?? "", out var s) ? s : null;
+            // the documents of a collection are also reachable through fn:doc(document-uri($doc)): same instance, so node identity holds
+            var byFile = new Dictionary<string, INode>(StringComparer.Ordinal);
+            foreach (var src in env.Collections.SelectMany(cl => cl.Sources).Where(x => x.File != null))
+                byFile[new Uri(Path.GetFullPath(Path.Combine(env.BaseDir, src.File!.Replace('/', Path.DirectorySeparatorChar)))).AbsoluteUri] = LoadDoc(env, src).Root;
+            var previous = dyn.DocumentResolver;
+            dyn.DocumentResolver = abs => previous?.Invoke(abs) ?? (byFile.TryGetValue(abs, out var d) ? d : null);
         }
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
