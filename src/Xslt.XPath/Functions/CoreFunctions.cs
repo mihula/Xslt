@@ -117,7 +117,7 @@ internal static class CoreFunctions
             c.TraceHandler?.Invoke(Conv.StringOrEmpty(a[1], "fn:trace"), a[0]);
             return a[0];
         });
-        l.RegisterFn("error", 0, 3, static (_, a) => throw RaiseError(a));
+        l.RegisterFn("error", 0, 3, static (c, a) => throw RaiseError(a, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -465,6 +465,8 @@ internal static class CoreFunctions
             if (max ? cmp > 0 : cmp < 0) best = v;
         }
         if (!numeric) return best is XsAnyUri u && atoms.Any(x => x is not XsAnyUri) ? XsString.Of(u.Value) : best;
+        // 3.1: when every value is an xs:integer (or a subtype) the selected item keeps its own type
+        if (topRank == 0 && !nan && binaryOrdering) return best;
         var target = topRank switch { 0 => commonInt, 1 => XsType.Decimal, 2 => XsType.Float, _ => XsType.Double };
         if (nan) return target == XsType.Float ? new XsFloat(float.NaN) : new XsDouble(double.NaN);
         return Atomics.Cast(best, target);
@@ -679,11 +681,11 @@ internal static class CoreFunctions
 
     // ---- fn:error
 
-    private static XPathException RaiseError(ISequence[] a)
+    private static XPathException RaiseError(ISequence[] a, bool optionalCode)
     {
         string code = "FOER0000";
-        // fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?
-        if (a.Length == 1 && a[0].Count == 0) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
+        // 2.0: fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?. From 3.1 the code is optional in every arity.
+        if (a.Length == 1 && a[0].Count == 0 && !optionalCode) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
         if (a.Length > 0 && a[0].Count > 0)
         {
             var v = Atomics.AtomizeItem(a[0][0]);

@@ -61,6 +61,7 @@ public readonly struct NameMatcher
             case NodeTestKind.AnyNode: return true;
             case NodeTestKind.Text: return kind == NodeKind.Text;
             case NodeTestKind.Comment: return kind == NodeKind.Comment;
+            case NodeTestKind.NamespaceNode: return kind == NodeKind.Namespace;
             case NodeTestKind.PI: return kind == NodeKind.ProcessingInstruction && (_local == null || Eq(_local, local));
             case NodeTestKind.Document: return kind == NodeKind.Document;
             case NodeTestKind.Element: return kind == NodeKind.Element && (_local == null || Eq(_local, local) && Eq(_ns, ns));

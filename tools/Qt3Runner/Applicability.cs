@@ -63,7 +63,6 @@ public sealed class SupportTable
     /// </summary>
     public List<UnsupportedSets> Unsupported { get; } =
     [
-        new("X9", "residual and application sets", "fn-transform", "fn-load-xquery-module"),
     ];
 
     /// <summary>Ignore <see cref="Unsupported"/> (<c>--include-unlanded</c>): run every set the spec level admits.</summary>

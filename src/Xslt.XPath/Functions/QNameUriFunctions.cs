@@ -39,19 +39,19 @@ internal static class QNameUriFunctions
             }
             return new XsQName(ParseLexical(lex, uri ?? "", fn));
         });
-        l.RegisterFn("prefix-from-QName", 1, 1, static (_, a) =>
+        l.RegisterFn("prefix-from-QName", 1, 1, static (c, a) =>
         {
-            var q = QNameOpt(a[0], "fn:prefix-from-QName");
+            var q = QNameOpt(a[0], "fn:prefix-from-QName", c);
             return q == null || q.Value.Prefix.Length == 0 ? Seq.Empty : XsString.Of(q.Value.Prefix);
         });
-        l.RegisterFn("local-name-from-QName", 1, 1, static (_, a) =>
+        l.RegisterFn("local-name-from-QName", 1, 1, static (c, a) =>
         {
-            var q = QNameOpt(a[0], "fn:local-name-from-QName");
+            var q = QNameOpt(a[0], "fn:local-name-from-QName", c);
             return q == null ? Seq.Empty : XsString.Of(q.Value.Local);
         });
-        l.RegisterFn("namespace-uri-from-QName", 1, 1, static (_, a) =>
+        l.RegisterFn("namespace-uri-from-QName", 1, 1, static (c, a) =>
         {
-            var q = QNameOpt(a[0], "fn:namespace-uri-from-QName");
+            var q = QNameOpt(a[0], "fn:namespace-uri-from-QName", c);
             return q == null ? Seq.Empty : XsAnyUri.Of(q.Value.Namespace);
         });
         l.RegisterFn("namespace-uri-for-prefix", 2, 2, static (_, a) =>
@@ -172,11 +172,15 @@ internal static class QNameUriFunctions
         return new QName(uri, local, prefix);
     }
 
-    private static XsQName? QNameOpt(ISequence arg, string fn)
+    private static XsQName? QNameOpt(ISequence arg, string fn, DynamicContext c)
     {
         if (arg.Count == 0) return null;
         if (arg.Count > 1) throw Conv.TypeError(fn, "a sequence of more than one item is not allowed as the argument");
-        return Atomics.AtomizeItem(arg[0]) as XsQName ?? throw Conv.TypeError(fn, "expected xs:QName");
+        var atom = Atomics.AtomizeItem(arg[0]);
+        // from 3.0 on an untypedAtomic argument (a node, say) cannot be coerced to xs:QName: XPTY0117
+        if (atom is XsUntypedAtomic && c.Static.LanguageVersion >= XPathLanguageVersion.XPath30)
+            throw new XPathException("XPTY0117", $"{fn}: an untyped value cannot be converted to xs:QName");
+        return atom as XsQName ?? throw Conv.TypeError(fn, "expected xs:QName");
     }
 
     private static XdmNode ElementArg(ISequence arg, string fn)

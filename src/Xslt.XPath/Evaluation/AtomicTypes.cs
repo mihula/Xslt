@@ -114,6 +114,7 @@ internal static partial class AtomicTypes
             case NodeTestKind.AnyNode: return true;
             case NodeTestKind.Text: return n.Kind == NodeKind.Text;
             case NodeTestKind.Comment: return n.Kind == NodeKind.Comment;
+            case NodeTestKind.NamespaceNode: return n.Kind == NodeKind.Namespace;
             case NodeTestKind.PI: return n.Kind == NodeKind.ProcessingInstruction && (t.Name.Local == null || n.Name.Local == t.Name.Local);
             case NodeTestKind.Document: return n.Kind == NodeKind.Document && (t.ContentTest is not { } inner || DocumentContentMatches(n, inner));
             case NodeTestKind.Element: return n.Kind == NodeKind.Element && (t.Name.Local == null || n.Name == t.Name) && TypeAllows(t, false);

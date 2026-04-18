@@ -49,5 +49,10 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("available-environment-variables", 0, 0, static (c, _) => ResourceFunctions.AvailableEnvironmentVariables(c), V30);
         r.RegisterFn("uri-collection", 0, 1, static (c, a) => ResourceFunctions.UriCollection(c, a), V30);
         r.RegisterFn("random-number-generator", 0, 1, static (c, a) => RandomNumberGenerator.Run(c, a), V31);
+
+        // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
+        // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
+        r.RegisterFn("load-xquery-module", 1, 2, static (_, _) => throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor"), V31);
+        r.RegisterFn("transform", 1, 1, static (_, _) => throw new XPathException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine"), V31);
     }
 }

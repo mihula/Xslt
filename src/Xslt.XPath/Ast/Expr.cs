@@ -42,7 +42,7 @@ public enum Axis { Child, Descendant, Attribute, Self, DescendantOrSelf, Followi
 public enum NodeTestKind
 {
     Name, Wildcard, NsWildcard /* *:local */, PrefixWildcard /* ns:* */,
-    AnyNode, Text, Comment, PI, Document, Element, Attribute
+    AnyNode, Text, Comment, PI, Document, Element, Attribute, NamespaceNode
 }
 
 /// <summary>Name tests carry resolved expanded names (parser resolves prefixes via the static context).
