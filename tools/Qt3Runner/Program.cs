@@ -105,6 +105,7 @@ public static class Program
         var executor = new TestExecutor(catalog, support, o.TimeoutMs);
         var results = new ConcurrentBag<TestResult>();
         int done = 0;
+        var timedOut = new ConcurrentBag<(TestSet Set, TestCase Case)>();
         Parallel.ForEach(sets, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, o.Parallelism) }, s =>
         {
             TestSet set;
@@ -120,12 +121,26 @@ public static class Program
                 var r = skipList.TryGetValue(tc.Name, out var why)
                     ? new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why)
                     : executor.Run(set, tc);
+                if (r.Status == Status.Timeout) { timedOut.Add((set, tc)); continue; }
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
             int n = Interlocked.Increment(ref done);
             if (!o.Verbose && n % 50 == 0) Console.Error.WriteLine($"  ... {n}/{sets.Count} test-sets");
         });
+
+        // A test that timed out while the machine was busy with the parallel pass gets one more try on its own, with six times the budget.
+        // A test that is really too slow (or loops) still times out, so nothing is excused; only CPU contention is factored out.
+        if (!timedOut.IsEmpty)
+        {
+            var patient = new TestExecutor(catalog, support, o.TimeoutMs * 6);
+            foreach (var (set, tc) in timedOut.OrderBy(t => t.Set.Name).ThenBy(t => t.Case.Name))
+            {
+                var r = patient.Run(set, tc);
+                results.Add(r);
+                if (o.Verbose) Console.WriteLine($"RETRY   {r.Status.ToString().ToUpperInvariant(),-7} {r.Key}");
+            }
+        }
 
         var all = results.ToList();
         Console.WriteLine();
