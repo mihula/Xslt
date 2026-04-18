@@ -73,19 +73,22 @@ internal sealed class AnalyzeStringInstruction(
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         var sel = select.Evaluate(ctx.Dc);
+        bool v30 = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;   // S4a: XSLT 3.0 accepts an empty input and a regex that matches the empty string
+        if (v30 && sel.Count == 0) return;
         if (sel.Count != 1) throw new XsltDynamicException("XPTY0004", "The select expression of xsl:analyze-string must be a single xs:string");
         var atom = Atomics.AtomizeItem(sel[0]);
         if (atom is not (XsString or XsUntypedAtomic or XsAnyUri))
             throw new XsltDynamicException("XPTY0004", "The select expression of xsl:analyze-string must be a single xs:string");
         string input = atom.StringValue;
+        if (v30 && input.Length == 0) return;   // F&O analyze-string: the empty input has no matches
 
         string pattern = regex.Evaluate(ctx);
         string flagText = flags?.Evaluate(ctx) ?? "";
         Regex rx;
-        try { rx = RegexTranslator.Get(pattern, flagText); }
+        try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31) : RegexTranslator.Get(pattern, flagText); }   // S4a: 3.0 regex syntax in 3.0 mode
         catch (XPathException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
         catch (XPathException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
-        if (rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
+        if (!v30 && rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
 
         // Split the input into the sequence of matching and non-matching substrings.
         var parts = new List<(string Text, Match? Match)>();
