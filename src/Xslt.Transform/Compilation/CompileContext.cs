@@ -60,6 +60,7 @@ internal sealed class CompileContext
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
+        if (options.ProcessorVersion == XsltProcessorVersion.Xslt30) Formatting.FormattingAdapter.Register30(Functions, DecimalFormats);   // S4a
     }
 
     public Scope RootScopeFor(XElement el)

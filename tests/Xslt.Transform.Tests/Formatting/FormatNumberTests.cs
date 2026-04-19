@@ -4,11 +4,12 @@ public class FormatNumberTests
 {
     private const string Xs = "xmlns:xs='http://www.w3.org/2001/XMLSchema'";
 
+    private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };   // S4a: these tests pin the XSLT 2.0 formatting path
     private static string Fmt(string call, string declarations = "") =>
-        T.Out(T.Sheet($"{declarations}<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs));
+        T.Out(T.Sheet($"{declarations}<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs), options: V20);
 
     private static string? FmtCode(string call, string declarations = "") =>
-        T.Code(T.Sheet($"{declarations}<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs));
+        T.Code(T.Sheet($"{declarations}<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs), options: V20);
 
     // ---------------------------------------------------------------- pictures
 

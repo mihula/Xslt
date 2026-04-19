@@ -40,7 +40,7 @@ internal static class FormattingFunctions
         });
     }
 
-    private static XPathException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
+    internal static XPathException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
 
     private static IAtomicValue? Single(ISequence arg, string fn)
     {
@@ -49,7 +49,7 @@ internal static class FormattingFunctions
         return Atomics.AtomizeItem(arg[0]);
     }
 
-    private static string? StringArg(ISequence arg, string fn)
+    internal static string? StringArg(ISequence arg, string fn)
     {
         var v = Single(arg, fn);
         if (v == null) return null;
@@ -57,7 +57,7 @@ internal static class FormattingFunctions
         throw TypeError(fn, $"expected a string but found {v.Type}");
     }
 
-    private static IAtomicValue? Typed(ISequence arg, string fn, XsType expected)
+    internal static IAtomicValue? Typed(ISequence arg, string fn, XsType expected)
     {
         var v = Single(arg, fn);
         if (v == null) return null;
@@ -66,7 +66,7 @@ internal static class FormattingFunctions
         return v;
     }
 
-    private static IAtomicValue? NumericOrNull(ISequence arg, string fn, bool compatibility)
+    internal static IAtomicValue? NumericOrNull(ISequence arg, string fn, bool compatibility)
     {
         // XPath 1.0 compatibility mode: only the first item counts and any value converts as number() does (NaN when it is not a number).
         var v = compatibility && arg.Count > 1 ? Atomics.AtomizeItem(arg[0]) : Single(arg, fn);

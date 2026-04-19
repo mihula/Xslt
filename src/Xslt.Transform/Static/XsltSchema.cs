@@ -111,6 +111,14 @@ internal static partial class XsltSchema
             }
         }
 
+        /// <summary>Adds optional attributes (same syntax as <see cref="E"/>) to an element that an earlier row defined, without redefining the row.</summary>
+        public void A(string element, string attrs)
+        {
+            var scratch = new Dictionary<string, ElementSpec>();
+            new Builder(scratch).E(element, attrs, ContentModel.Any);
+            foreach (var kv in scratch[element].Attributes) d[element].Attributes[kv.Key] = kv.Value;
+        }
+
         public void E(string name, string attrs, ContentModel content, bool instruction = false, bool declaration = false, bool since30 = false)
         {
             var map = new Dictionary<string, AttrInfo>();

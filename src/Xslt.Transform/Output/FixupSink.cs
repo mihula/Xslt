@@ -112,6 +112,11 @@ internal abstract class FixupSink : IResultSink
 
     public void Item(IItem item)
     {
+        if (item is XdmFunctionItem)
+        {
+            foreach (var x in Maps.ItemRules.Flatten(item)) { if (x is XdmFunctionItem) throw Maps.ItemRules.NotInTree(x); Item(x); }
+            return;
+        }
         if (item is INode node)
         {
             switch (node.Kind)

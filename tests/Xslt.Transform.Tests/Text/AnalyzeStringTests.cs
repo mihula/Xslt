@@ -2,6 +2,7 @@ namespace Xslt.Transform.Tests.Text;
 
 public class AnalyzeStringTests
 {
+    private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };   // S4a: 3.0 mode accepts empty input, empty matches and (?:...) groups
     private static string Analyze(string select, string regex, string content, string flags = "") =>
         T.Do($"<out><xsl:analyze-string select=\"{select}\" regex=\"{regex}\"{(flags.Length > 0 ? $" flags=\"{flags}\"" : "")}>{content}</xsl:analyze-string></out>");
 
@@ -147,15 +148,15 @@ public class AnalyzeStringTests
 
     [Fact]
     public void NonCapturingGroupIsInvalidInXslt2() =>
-        Assert.Equal("XTDE1140", T.CodeOfBody("<xsl:analyze-string select=\"'a'\" regex=\"(?:a)\"><xsl:matching-substring/></xsl:analyze-string>"));
+        Assert.Equal("XTDE1140", T.Code(T.Body("<xsl:analyze-string select=\"'a'\" regex=\"(?:a)\"><xsl:matching-substring/></xsl:analyze-string>"), options: V20));
 
     [Fact]
     public void InvalidFlagsIsXTDE1145() =>
-        Assert.Equal("XTDE1145", T.CodeOfBody("<xsl:analyze-string select=\"'a'\" regex=\"a\" flags=\"q\"><xsl:matching-substring/></xsl:analyze-string>"));
+        Assert.Equal("XTDE1145", T.Code(T.Body("<xsl:analyze-string select=\"'a'\" regex=\"a\" flags=\"q\"><xsl:matching-substring/></xsl:analyze-string>"), options: V20));
 
     [Fact]
     public void RegexMatchingTheEmptyStringIsXTDE1150() =>
-        Assert.Equal("XTDE1150", T.CodeOfBody("<xsl:analyze-string select=\"'a'\" regex=\"a*\"><xsl:matching-substring/></xsl:analyze-string>"));
+        Assert.Equal("XTDE1150", T.Code(T.Body("<xsl:analyze-string select=\"'a'\" regex=\"a*\"><xsl:matching-substring/></xsl:analyze-string>"), options: V20));
 
     [Fact]
     public void NumberSelectIsATypeError() =>
@@ -163,7 +164,7 @@ public class AnalyzeStringTests
 
     [Fact]
     public void EmptySelectIsATypeError() =>
-        Assert.Equal("XPTY0004", T.CodeOfBody("<xsl:analyze-string select=\"()\" regex=\"a\"><xsl:matching-substring/></xsl:analyze-string>"));
+        Assert.Equal("XPTY0004", T.Code(T.Body("<xsl:analyze-string select=\"()\" regex=\"a\"><xsl:matching-substring/></xsl:analyze-string>"), options: V20));
 
     [Fact]
     public void SequenceSelectIsATypeError() =>

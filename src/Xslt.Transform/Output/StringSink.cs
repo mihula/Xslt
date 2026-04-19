@@ -60,6 +60,11 @@ internal sealed class StringSink(string separator) : IResultSink
 
     public void Item(IItem item)
     {
+        if (item is XdmFunctionItem)
+        {
+            foreach (var x in Maps.ItemRules.Flatten(item)) { if (x is XdmFunctionItem) throw Maps.ItemRules.NotAtomizable(x); Item(x); }
+            return;
+        }
         if (_depth > 0) { _element!.Append(item.StringValue); return; }
         Add(item.StringValue);
     }

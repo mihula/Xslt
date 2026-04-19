@@ -80,7 +80,8 @@ internal static partial class InstructionRegistry
     private static void Declaration(string name, DeclarationHandler handler) => Declarations[name] = handler;
 
     /// <summary>True if an XSLT instruction with this local name is implemented (what <c>element-available()</c> reports).</summary>
-    public static bool HasInstruction(string local, XsltProcessorVersion mode) => Instructions.ContainsKey(local) && Exists(local, mode);
+    public static bool HasInstruction(string local, XsltProcessorVersion mode) =>
+        (Instructions.ContainsKey(local) || (mode == XsltProcessorVersion.Xslt30 && Declarations.ContainsKey(local))) && Exists(local, mode);   // 3.0: element-available is true for declarations such as xsl:key (S4)
 
     /// <summary>False if the schema says the element is newer than the processor mode (an XSLT 3.0 element in XSLT 2.0 mode is unknown).</summary>
     private static bool Exists(string local, XsltProcessorVersion mode) => !Static.XsltSchema.TryGet(local, out var spec) || Static.XsltSchema.Known(spec.Since, mode);

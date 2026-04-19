@@ -24,7 +24,13 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     /// runs without a focus and without tunnel parameters, and the result is converted to the declared result type (XTTE0780).
     /// <paramref name="argumentError"/> replaces XTTE0790 for the initial function, whose arguments come from the host (XPTY0004).
     /// </summary>
-    public ISequence Call(RunState run, ISequence[] args, string argumentError = "XTTE0790")
+    public ISequence Call(RunState run, ISequence[] args, string argumentError = "XTTE0790") =>
+        Memoize ? Maps.FunctionMemo.Call(this, run, args, () => Invoke(run, args, argumentError)) : Invoke(run, args, argumentError);
+
+    /// <summary>XSLT 3.0 (S4): cache="yes" or new-each-time="no": equal arguments give the same result within one transformation.</summary>
+    public bool Memoize { get; init; }
+
+    private ISequence Invoke(RunState run, ISequence[] args, string argumentError)
     {
         var dc = run.GlobalContext.WithFocus(null, 0, 0);
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
@@ -117,7 +123,7 @@ internal static class UserFunctions
         }
         var resultType = VariableValue.CompileType(cc, el, bodyScope);
         bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // S1: the declaration side; S6 gives it its package meaning
-        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic };
+        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, Memoize = Maps.FunctionMemo.IsRequested(cc, el) };
         function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
 
         var slot = cc.UserFunctions[(name, names.Length)];
@@ -128,5 +134,6 @@ internal static class UserFunctions
             if (existing.Precedence > d.Precedence) return;
         }
         slot.Winner = function;
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) Maps.FunctionSignatures.Register(cc, name, types, resultType);
     }
 }
