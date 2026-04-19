@@ -150,18 +150,19 @@ internal sealed class PackageInfo
 
     private void ResolveVisibilities(bool isExplicit)
     {
-        // XTSE3020: a token of xsl:expose that is not a wildcard has to match a component of the package.
+        foreach (var c in Components.Values) c.Effective = Compute(c, Expose, isExplicit);
+        // XTSE3020: a token of xsl:expose that is not a wildcard has to match a component of the package (a function name needs its arity).
         foreach (var rule in Expose)
         {
             foreach (var t in rule.Tokens)
             {
+                if (t.MissingArity) throw new XsltStaticException("XTSE3020", $"The function name {t.Local} in the names attribute of xsl:expose needs an arity");
                 if (t.IsWildcard) continue;
                 // A global parameter is not a variable for xsl:expose (its visibility is declared on the xsl:param).
                 if (!Components.Values.Any(c => (rule.Kind == null || c.Id.Kind == rule.Kind) && t.Matches(c.Id) && c.Element?.Name != XsltNs.Xsl + "param"))
                     throw new XsltStaticException("XTSE3020", $"The names attribute of xsl:expose names a {rule.Kind} that the package does not declare");
             }
         }
-        foreach (var c in Components.Values) c.Effective = Compute(c, Expose, isExplicit);
     }
 
     /// <summary>The visibility of a component in its declaring package: explicit expose, else declared, else wildcard expose, else private.</summary>
@@ -177,12 +178,11 @@ internal sealed class PackageInfo
                 case VisibilityRule.MatchClass.All: all = r; break;
             }
         }
-        // Exposing a component as abstract is possible only when the component is declared abstract (XTSE3025).
-        var chosen = explicitRule ?? (c.Declared == null ? partial ?? all : null);
-        if (chosen is { Visibility: Visibility.Abstract } && c.Declared != Visibility.Abstract)
-            throw new XsltStaticException("XTSE3025", $"{c.Id} is not declared abstract, so xsl:expose cannot make it abstract");
         if (explicitRule != null)
         {
+            // Exposing a component as abstract is possible only when the component is declared abstract (XTSE3025).
+            if (c.Declared == null && explicitRule.Visibility == Visibility.Abstract)
+                throw new XsltStaticException("XTSE3025", $"{c.Id} is not declared abstract, so xsl:expose cannot make it abstract");
             if (c.Declared is { } declared)
             {
                 // The table of 3.6.3.1: the result is the exposed visibility; only some combinations are allowed.
@@ -200,8 +200,10 @@ internal sealed class PackageInfo
             return explicitRule.Visibility;
         }
         if (c.Declared is { } d) return d;
-        if (partial != null) return partial.Visibility;
-        if (all != null) return all.Visibility;
+        var wildcard = partial ?? all;
+        if (wildcard is { Visibility: Visibility.Abstract })
+            throw new XsltStaticException("XTSE3025", $"{c.Id} is not declared abstract, so xsl:expose cannot make it abstract");
+        if (wildcard != null) return wildcard.Visibility;
         // A mode that is only used (no xsl:mode) is nonetheless an eligible initial mode unless a xsl:expose gave it another visibility (package-001f, package-001j).
         return c.Id.Kind == ComponentKind.Mode && c.Element == null ? Visibility.Public : Visibility.Private;
     }

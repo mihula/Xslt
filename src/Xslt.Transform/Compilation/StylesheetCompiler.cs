@@ -126,7 +126,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
                 return;
             }
             state[n] = 1;
-            foreach (var part in sets[n].Parts) foreach (var u in part.Uses) Visit(u);
+            if (!sets.TryGetValue(n, out var set)) { state[n] = 2; return; }   // S6: a set that an acquired attribute set uses may be hidden in this package
+            foreach (var part in set.Parts) foreach (var u in part.Uses) Visit(u);
             state[n] = 2;
         }
         foreach (var n in sets.Keys) Visit(n);

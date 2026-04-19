@@ -43,11 +43,19 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         Link(inst);
 
         var own = loader.Declarations.Where(d => d.Element.Name != XsltNs.Xsl + "use-package" && d.Element.Name != XsltNs.Xsl + "expose").ToList();
-        StylesheetCompiler.DeclareNames(cc, own);
-        StylesheetCompiler.CompileDeclarations(cc, own);
-        inst.OverridePrecedence = 1_000_000 + ++_precedenceCounter;
-        MarkAbstract(inst);
-        CompileOverrides(inst);
+        try
+        {
+            StylesheetCompiler.DeclareNames(cc, own);
+            StylesheetCompiler.CompileDeclarations(cc, own);
+            inst.OverridePrecedence = 1_000_000 + ++_precedenceCounter;
+            MarkAbstract(inst);
+            CompileOverrides(inst);
+        }
+        catch (XsltStaticException e) when (inst.Ambiguous.Count > 0 && e.ErrorCode is "XPST0017" or "XPST0008" or "XTSE0650" or "XTSE0710"
+            && inst.Ambiguous.FirstOrDefault(a => e.Message.Contains(a.Name.Local)) is { Name.Local: not null } ambiguous)
+        {
+            throw new XsltStaticException("XTSE3050", $"The {ambiguous} is accepted from more than one used package");
+        }
         info.CheckDeclaredModes(loader.Declarations.Select(d => d.Element),
             mode => inst.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null && b.Visibility is Visibility.Public or Visibility.Final);
         return inst;
@@ -127,6 +135,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
     /// <summary>The visibility of a component acquired from a used package: that of the best matching xsl:accept, else the one it has in the used package.</summary>
     private static Visibility AcceptVisibility(UseLink use, ComponentId id, Visibility used)
     {
+        // An abstract component of a used package is hidden unless xsl:accept says otherwise.
         // Explicit tokens beat partial wildcards beat *; the last element in document order wins within a class.
         for (var cls = VisibilityRule.MatchClass.Explicit; cls > VisibilityRule.MatchClass.None; cls--)
         {
@@ -138,7 +147,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             if (cls == VisibilityRule.MatchClass.Explicit)
                 throw new XsltStaticException("XTSE3040", $"xsl:accept gives {id} the visibility {rule.Visibility}, which is incompatible with its visibility {used} in the used package");
         }
-        return used;
+        return used == Visibility.Abstract ? Visibility.Hidden : used;
     }
 
     private void Link(PackageInstance u)
@@ -156,14 +165,18 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             {
                 if (lb.Visibility is Visibility.Private or Visibility.Hidden or Visibility.Absent) continue;   // hidden in the using package
                 var vis = AcceptVisibility(use, id, lb.Visibility);
-                if (vis is Visibility.Hidden or Visibility.Absent or Visibility.Private) continue;
+                if (vis is Visibility.Hidden or Visibility.Absent) continue;
                 if (u.Table.TryGetValue(id, out var existing) && existing.Use == null && id.Kind == ComponentKind.Mode && u.Info.Components[id].Element == null)
                     existing = null;   // a mode that the package only uses (no xsl:mode) is the accepted one
                 if (existing != null)
                 {
-                    // The same declaration reached through two uses is no conflict only when it is not the same component twice over a diamond (that is XTSE3050 too).
-                    throw new XsltStaticException("XTSE3050", $"The {id} is declared or accepted more than once in the package{(existing.Use == null ? "" : " (accepted from two used packages)")}");
+                    // Two components of the same identity (XTSE3050): a conflict with a declaration of the package is an error at once; between two used packages
+                    // it is an error only when the name is used (use-package-176 has two versions of one package arriving by different routes and never uses the name).
+                    if (existing.Use == null) throw new XsltStaticException("XTSE3050", $"The {id} is declared and accepted from a used package");
+                    u.Ambiguous.Add(id);
+                    continue;
                 }
+                if (u.Ambiguous.Contains(id)) continue;
                 u.Table[id] = new Binding(id, vis, lb.Declaring) { Use = use };
             }
         }
@@ -181,6 +194,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                     continue;
                 }
                 var cid = id.Value;
+                if (use.Accept.Any(r => r.Match(cid) == VisibilityRule.MatchClass.Explicit))
+                    throw new XsltStaticException("XTSE3051", $"The {cid} is named by both xsl:accept and xsl:override");
                 if ((u.Info.Components.TryGetValue(cid, out var own) && own.Element != null) || !seen.Add(cid))
                     throw new XsltStaticException("XTSE3055", $"The overriding declaration of the {cid} is homonymous with another declaration of the package");
                 if (!use.Library.Table.TryGetValue(cid, out var lb) || lb.Visibility is Visibility.Private or Visibility.Hidden)

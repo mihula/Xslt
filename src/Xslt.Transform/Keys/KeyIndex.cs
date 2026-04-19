@@ -33,7 +33,7 @@ internal sealed class KeyIndex
 /// <summary>Key indexes of one run, per tree and key name. Indexes are built lazily on first use, so unused keys cost nothing.</summary>
 internal sealed class KeyIndexes
 {
-    private readonly Dictionary<object, Dictionary<QName, KeyIndex?>> _byTree = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, Dictionary<KeySet, KeyIndex?>> _byTree = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The root of the tree containing <paramref name="node"/> (the tree identity is the owning XdmDocument where available).</summary>
     public static INode RootOf(INode node)
@@ -49,19 +49,19 @@ internal sealed class KeyIndexes
     public KeyIndex Get(RunState run, KeySet set, INode root)
     {
         object id = TreeId(root);
-        if (!_byTree.TryGetValue(id, out var perTree)) _byTree[id] = perTree = [];
-        if (perTree.TryGetValue(set.Name, out var index))
+        if (!_byTree.TryGetValue(id, out var perTree)) _byTree[id] = perTree = new(ReferenceEqualityComparer.Instance);   // S6: two packages may declare keys of the same name, so the index belongs to the key set
+        if (perTree.TryGetValue(set, out var index))
             return index ?? throw new XsltDynamicException("XTDE0640", $"Circular reference: the key '{set.Name}' is used in its own definition");
-        perTree[set.Name] = null;   // marks "being built"
+        perTree[set] = null;   // marks "being built"
         try
         {
             index = Build(run, set, root);
-            perTree[set.Name] = index;
+            perTree[set] = index;
             return index;
         }
         catch
         {
-            perTree.Remove(set.Name);
+            perTree.Remove(set);
             throw;
         }
     }

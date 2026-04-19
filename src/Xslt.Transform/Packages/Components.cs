@@ -57,6 +57,8 @@ internal sealed class NameToken
     public string? Namespace { get; init; }
     public string? Local { get; init; }
     public int Arity { get; init; } = -1;
+    /// <summary>A function name without arity in xsl:expose (erratum E36): XTSE3020, reported after the other checks of the package.</summary>
+    public bool MissingArity { get; init; }
 
     /// <summary>A wildcard of the form <c>*</c>, <c>p:*</c>, <c>*:local</c> or <c>Q{uri}*</c>.</summary>
     public bool IsWildcard => AnyName || Namespace == null || Local == null;
@@ -93,9 +95,9 @@ internal sealed class NameToken
             name = tok[..hash];
         }
         var token = ParseName(tok, name, el);
-        // Erratum E36: the name of a stylesheet function in names must be followed by its arity.
-        if (kind == ComponentKind.Function && arity < 0 && token.IsExplicit)
-            throw new XsltStaticException(noMatch, $"The function name '{tok}' in the names attribute needs an arity");
+        // Erratum E36: the name of a stylesheet function in names must be followed by its arity (xsl:expose; xsl:accept lets the name stand for every arity).
+        if (kind == ComponentKind.Function && arity < 0 && token.IsExplicit && !accept)
+            return new NameToken { Namespace = token.Namespace, Local = token.Local, MissingArity = true };
         return arity < 0 ? token : new NameToken { AnyName = token.AnyName, Namespace = token.Namespace, Local = token.Local, Arity = arity };
     }
 
