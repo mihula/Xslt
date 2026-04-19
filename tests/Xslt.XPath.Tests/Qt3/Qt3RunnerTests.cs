@@ -108,10 +108,17 @@ public class Qt3RunnerTests
             """;
         var set = Catalog.ParseSet(XDocument.Parse(xml), Path.Combine(Path.GetTempPath(), "fn-transform.xml"));
         var tc = set.Cases.Single();
-        Assert.Equal("dep:spec=XP31+", Applicability.SkipReason(set, tc, new SupportTable()));
-        Assert.StartsWith("unsupported:X9", Applicability.SkipReason(set, tc, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 }));
-        Assert.Null(Applicability.SkipReason(set, tc, new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31, IncludeUnlanded = true }));
-        var landed = new SupportTable { LanguageVersion = XPathLanguageVersion.XPath31 };
+        // the table is empty once every package has landed; the mechanism is exercised with a row added here
+        SupportTable Table(XPathLanguageVersion v, bool include = false)
+        {
+            var t = new SupportTable { LanguageVersion = v, IncludeUnlanded = include };
+            t.Unsupported.Add(new UnsupportedSets("X9", "test row", "fn-transform"));
+            return t;
+        }
+        Assert.Equal("dep:spec=XP31+", Applicability.SkipReason(set, tc, Table(XPathLanguageVersion.XPath20)));
+        Assert.StartsWith("unsupported:X9", Applicability.SkipReason(set, tc, Table(XPathLanguageVersion.XPath31)));
+        Assert.Null(Applicability.SkipReason(set, tc, Table(XPathLanguageVersion.XPath31, true)));
+        var landed = Table(XPathLanguageVersion.XPath31);
         landed.Unsupported.RemoveAll(u => u.Package == "X9");
         Assert.Null(Applicability.SkipReason(set, tc, landed));
         Assert.True(CliOptions.Parse(["--xpath", "31", "--include-unlanded"]).IncludeUnlanded);
