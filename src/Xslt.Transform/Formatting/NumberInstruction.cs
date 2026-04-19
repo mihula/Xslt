@@ -53,6 +53,37 @@ internal sealed class NumberInstruction : Instruction
         _ordinal = cc.OptionalAvt(el, "ordinal", scope);
         _groupingSeparator = cc.OptionalAvt(el, "grouping-separator", scope);
         _groupingSize = cc.OptionalAvt(el, "grouping-size", scope);
+        // XSLT 3.0 (S5b): start-at, a list of integers added to the place markers (the schema accepts the attribute only in 3.0 mode).
+        _startAt = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? cc.OptionalAvt(el, "start-at", scope) : null;   // a 3.0 stylesheet in 2.0 mode (forwards-compatible) ignores it
+        if (_startAt is { IsConstant: true } constant && ParseStartAt(constant.Constant) == null)
+            throw new XsltStaticException("XTSE0020", $"Invalid start-at '{constant.Constant}' on xsl:number");
+    }
+
+    private readonly Avt? _startAt;
+
+    /// <summary>The integers of a start-at value (whitespace separated, signed); null when the value is not such a list.</summary>
+    private static BigInteger[]? ParseStartAt(string text)
+    {
+        var tokens = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0) return null;
+        var values = new BigInteger[tokens.Length];
+        for (int i = 0; i < tokens.Length; i++)
+            if (!BigInteger.TryParse(tokens[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out values[i])) return null;
+        return values;
+    }
+
+    /// <summary>
+    /// start-at: place marker i becomes <c>n + start-at[i] - 1</c>; when there are more place markers than integers the last integer is used for the rest.
+    /// </summary>
+    private List<BigInteger?> ApplyStartAt(ExecContext ctx, List<BigInteger?> numbers)
+    {
+        if (_startAt == null) return numbers;
+        string text = _startAt.Evaluate(ctx);
+        var starts = ParseStartAt(text) ?? throw new XsltDynamicException("XTDE0030", $"Invalid start-at '{text}' on xsl:number");
+        var shifted = new List<BigInteger?>(numbers.Count);
+        for (int i = 0; i < numbers.Count; i++)
+            shifted.Add(numbers[i] is { } n ? n + starts[Math.Min(i, starts.Length - 1)] - 1 : null);
+        return shifted;
     }
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new NumberInstruction(el, cc, scope);
@@ -79,7 +110,7 @@ internal sealed class NumberInstruction : Instruction
         // The attribute value templates are evaluated (and validated) before the place marker is computed.
         string formatText = _format?.Evaluate(ctx) ?? "1";
         var options = Options(ctx);
-        var numbers = _value != null ? FromValue(ctx) : FromPosition(ctx);
+        var numbers = ApplyStartAt(ctx, _value != null ? FromValue(ctx) : FromPosition(ctx));
         output.Text(ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30
             ? FormattingAdapter.FormatNumbers(formatText, numbers, options)   // S4a: the shared numberer of Xslt.XPath
             : NumberFormat.Parse(formatText).Format(numbers, options));
