@@ -19,6 +19,14 @@ internal static class BuiltInRules
             throw new XsltDynamicException("XTDE0555", "No template rule matches the item and the mode has on-no-match=\"fail\"");
         if (item is not INode node)
         {
+            // XSLT 3.0 section 6.7: for an array, text-only-copy and shallow-skip apply the templates to its members (S4)
+            if (item is XdmArray array && info.OnNoMatch is OnNoMatch.TextOnlyCopy or OnNoMatch.ShallowSkip)
+            {
+                var members = new Seq.Builder();
+                foreach (var member in array.Members) foreach (var m in member) members.Add(m);
+                TemplateExecution.ApplyTo(ctx, members.ToSequence(), mode, passed, output);
+                return;
+            }
             switch (info.OnNoMatch)
             {
                 case OnNoMatch.ShallowCopy or OnNoMatch.DeepCopy: output.Item(item); break;
