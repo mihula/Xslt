@@ -267,7 +267,7 @@ public static class Collations
                     break;
             }
         }
-        if (strength is not (null or "primary" or "secondary" or "tertiary" or "quaternary" or "identical")) return null;
+        if (strength is not (null or "primary" or "secondary" or "tertiary" or "quaternary" or "identical")) { if (strict) return null; strength = null; }
         var options = CompareOptions.None;
         // caseLevel=yes adds a case comparison to a primary/secondary comparison, so case is not ignored.
         if (strength == "primary") options |= CompareOptions.IgnoreNonSpace | (caseLevel ? CompareOptions.None : CompareOptions.IgnoreCase);

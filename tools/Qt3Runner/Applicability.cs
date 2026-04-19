@@ -30,6 +30,13 @@ public sealed class SupportTable
             // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on (work package X1).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("higherOrderFunctions");
             else Supported["feature"].Remove("higherOrderFunctions");
+            // Formatting functions (X7) and collation fallback (X8/X9) exist from 3.0 on; level 20 keeps its frozen table.
+            bool v3 = value >= XPathLanguageVersion.XPath30;
+            Supported["language"] = v3 ? ["en", "de", "it"] : ["en"];
+            Supported["default-language"] = v3 ? ["en"] : [];
+            Supported["format-integer-sequence"] = v3 ? ["١", "①", "⑴", "⒈", "Α", "α", "一"] : [];
+            foreach (var f in new[] { "simple-uca-fallback", "non_empty_sequence_collection" })
+                if (v3) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
             // fn:serialize and the serialization methods exist from 3.0 on (work package X6, plan step 4.4).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("serialization");
             else Supported["feature"].Remove("serialization");
