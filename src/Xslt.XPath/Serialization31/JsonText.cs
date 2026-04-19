@@ -8,7 +8,7 @@ namespace Xslt.XPath.Serialization31;
 internal static class JsonEscape
 {
     /// <summary>Escapes a string for use between double quotes; characters the encoding cannot represent become <c>\uXXXX</c>.</summary>
-    public static string String(string s, Func<int, bool>? canEncode = null)
+    public static string String(string s, Func<int, bool>? canEncode = null, IReadOnlyDictionary<int, string>? characterMap = null)
     {
         var sb = new StringBuilder(s.Length + 8);
         for (int i = 0; i < s.Length; i++)
@@ -16,7 +16,8 @@ internal static class JsonEscape
             char c = s[i];
             int cp = c;
             if (char.IsHighSurrogate(c) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) cp = char.ConvertToUtf32(c, s[i + 1]);
-            AppendCodePoint(sb, cp, canEncode);
+            if (characterMap != null && characterMap.TryGetValue(cp, out var mapped)) sb.Append(mapped);   // a character map entry replaces the character and is not escaped
+            else AppendCodePoint(sb, cp, canEncode);
             if (cp > 0xFFFF) i++;
         }
         return sb.ToString();

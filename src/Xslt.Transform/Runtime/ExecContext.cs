@@ -69,6 +69,12 @@ internal sealed class RunState
     public Text.RegexGroupHolder RegexGroups { get; } = new();
     /// <summary>Final result trees written so far (xsl:result-document bookkeeping, WP-B6).</summary>
     public Serialization.ResultDocumentState Results { get; } = new();
+    /// <summary>
+    /// fn:current-output-uri (S7): the URI of the final result tree being written by the xsl:result-document body that is executing (null: the base output URI).
+    /// While a sequence constructor is evaluated into a temporary tree or sequence (<see cref="TemporaryDepth"/> above zero) the function returns the empty sequence.
+    /// </summary>
+    public string? ResultUri { get; set; }
+    public int TemporaryDepth { get; set; }
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }

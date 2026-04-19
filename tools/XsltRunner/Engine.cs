@@ -66,7 +66,7 @@ public sealed class TransformRequest
     public Func<string?, ISequence?>? CollectionResolver { get; set; }
 
     /// <summary>Base output URI against which xsl:result-document/@href is resolved.</summary>
-    public required Uri BaseOutputUri { get; init; }
+    public Uri? BaseOutputUri { get; init; }
     /// <summary>xsl:result-document capture (absolute URI of each secondary result).</summary>
     public Action<Uri, OutputDocument>? ResultDocumentHandler { get; set; }
     /// <summary>xsl:message capture (the message body serialized as an XML fragment / text).</summary>

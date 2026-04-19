@@ -140,7 +140,8 @@ public sealed class XsltTransformation
         if (InitialFunction is { } initialFunction && model.ProcessorVersion == XsltProcessorVersion.Xslt30)
             return CallInitialFunction(run, model, initialFunction);
 
-        var sink = new FinalResultSink();
+        var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
+        var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
         QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
         QName? initialTemplate = InitialTemplate;
@@ -186,7 +187,7 @@ public sealed class XsltTransformation
             if (sink.HasContent) throw new XsltDynamicException("XTDE1490", "A final result tree is written to the principal result URI both implicitly and by xsl:result-document");
             return principal;
         }
-        return sink.Complete(model.Output);
+        return sink.Complete(output);
     }
 
     /// <summary>The call-function entry point (S1): calls the public stylesheet function and wraps its result like a sequence constructor result.</summary>
@@ -196,9 +197,10 @@ public sealed class XsltTransformation
         if (!model.UserFunctions.TryGetValue((name, args.Length), out var slot) || slot.Winner is not { IsPublic: true } function)
             throw new XsltDynamicException("XTDE0041", $"The initial function {name}#{args.Length} does not exist or is not public");
         var result = function.Call(run, args, "XPTY0004");
-        var sink = new FinalResultSink();
+        var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
+        var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
         foreach (var item in result) sink.Item(item);
-        var wrapped = sink.Complete(model.Output);
+        var wrapped = sink.Complete(output);
         wrapped.ResultSequence = result;
         return wrapped;
     }

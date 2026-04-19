@@ -40,6 +40,12 @@ public sealed class SerializationParameters
     public Dictionary<int, string> CharacterMaps { get; } = [];
     public string Version { get; set; } = "1.0";
     public decimal HtmlVersion { get; set; } = 5.0m;
+    /// <summary>
+    /// A host's serializer for the nodes inside JSON and adaptive output (arguments: the node, the output method, and whether the text goes into a JSON string).
+    /// When null the markup writer of this namespace is used. The XSLT processor installs its own event serializer here so that nodes inside a JSON
+    /// or adaptive result are written exactly as the markup methods of <c>xsl:output</c> write them.
+    /// </summary>
+    public Func<INode, string, bool, string>? NodeSerializer { get; set; }
 
     // ------------------------------------------------------------------ from a map
 

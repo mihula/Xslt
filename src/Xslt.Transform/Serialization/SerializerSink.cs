@@ -58,7 +58,7 @@ internal static class SerRecorder
 /// parallel, records the events so that the serializer sees properties the tree cannot carry (disable-output-escaping). Being
 /// an instance of this class is what puts an instruction in "final output state" (XTDE1480).
 /// </summary>
-internal sealed class FinalResultSink : TreeSink
+internal sealed class FinalResultSink : TreeSink, IFinalResultSink
 {
     private readonly List<SerEvent> _events = [];
 

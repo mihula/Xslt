@@ -187,7 +187,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
 
         var outFile = tc.Output?.File;
-        var baseOut = new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
+        // file="#absent": the transformation has no base output URI (fn:current-output-uri() is empty).
+        Uri? baseOut = outFile == "#absent" ? null : new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
         var req = new TransformRequest { StylesheetUri = sheetUri, Stylesheet = bytes, BaseOutputUri = baseOut };
         req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 

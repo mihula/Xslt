@@ -24,6 +24,16 @@ internal sealed class ResultDocumentInstruction : Instruction
         "indent", "media-type", "normalization-form", "omit-xml-declaration", "standalone", "undeclare-prefixes",
     ];
 
+    /// <summary>XSLT 3.0 attribute value templates (S7): the names are the keys of the output parameters.</summary>
+    private static readonly (string Attribute, string Key)[] Avt30Attributes =
+    [
+        ("html-version", "html-version"), ("item-separator", "item-separator"), ("json-node-output-method", "json-node-output-method"),
+        ("allow-duplicate-names", "allow-duplicate-names"), ("build-tree", "build-tree"), ("parameter-document", "parameter-document"),
+    ];
+
+    private readonly bool _v30;
+    private readonly Avt? _suppress;
+
     private readonly Avt? _format, _href, _cdata;
     private readonly (string Name, Avt Value)[] _overrides;
     private readonly QName[] _charMaps;
@@ -31,8 +41,9 @@ internal sealed class ResultDocumentInstruction : Instruction
     private readonly Scope _scope;
     private readonly XElement _element;
 
-    private ResultDocumentInstruction(Avt? format, Avt? href, Avt? cdata, (string, Avt)[] overrides, QName[] charMaps, SequenceConstructor body, Scope scope, XElement element)
+    private ResultDocumentInstruction(Avt? format, Avt? href, Avt? cdata, (string, Avt)[] overrides, QName[] charMaps, SequenceConstructor body, Scope scope, XElement element, bool v30, Avt? suppress)
     {
+        _v30 = v30; _suppress = suppress;
         _format = format; _href = href; _cdata = cdata; _overrides = overrides; _charMaps = charMaps; _body = body; _scope = scope; _element = element;
     }
 
@@ -44,6 +55,15 @@ internal sealed class ResultDocumentInstruction : Instruction
         foreach (var a in AvtAttributes)
             if (el.Attribute(a) is { } at) overrides.Add((a, Avt.Compile(cc, at.Value, scope, el)));
         if (el.Attribute("output-version") is { } ov) overrides.Add(("version", Avt.Compile(cc, ov.Value, scope, el)));
+        bool v30 = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        if (v30)
+            foreach (var (attribute, key) in Avt30Attributes)
+                if (el.Attribute(attribute) is { } at30)
+                {
+                    var avt30 = Avt.Compile(cc, at30.Value, scope, el);
+                    if (avt30 is { IsConstant: true } && key != "parameter-document") OutputAttributes.Normalize(key, avt30.Constant, el, scope, "XTSE0020", "XTSE1570", true);
+                    overrides.Add((key, avt30));
+                }
         var maps = new List<QName>();
         if (el.Attribute("use-character-maps") is { } uc)
             foreach (var tok in uc.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) maps.Add(QNames.Resolve(scope, tok, false, el, "XTSE1590"));
@@ -51,12 +71,12 @@ internal sealed class ResultDocumentInstruction : Instruction
         var format = cc.OptionalAvt(el, "format", scope);
         if (format is { IsConstant: true }) QNames.Resolve(scope, format.Constant, false, el, "XTDE1460");
         return new ResultDocumentInstruction(format, cc.OptionalAvt(el, "href", scope), cc.OptionalAvt(el, "cdata-section-elements", scope),
-            overrides.ToArray(), maps.ToArray(), cc.Body(el, scope), scope, el);
+            overrides.ToArray(), maps.ToArray(), cc.Body(el, scope), scope, el, v30, v30 ? cc.OptionalAvt(el, "suppress-indentation", scope) : null);
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        if (output is not FinalResultSink && output is not BufferingSink { FinalOutputState: true }) // a try or conditional-content buffer keeps the state of the sink it stands for
+        if (output is not IFinalResultSink && output is not BufferingSink { FinalOutputState: true }) // a try or conditional-content buffer keeps the state of the sink it stands for
             throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
         var run = ctx.Run;
         var defs = run.Model.Outputs;
@@ -77,10 +97,10 @@ internal sealed class ResultDocumentInstruction : Instruction
         foreach (var (name, avt) in _overrides)
         {
             // An invalid value is a serialization error (SEPM0016): it surfaces when the result is serialized.
-            try { attrs[name] = OutputAttributes.Normalize(name, avt.Evaluate(ctx), _element, _scope, "XTDE0030", "XTDE1570"); }
+            try { attrs[name] = OutputAttributes.Normalize(name, avt.Evaluate(ctx), _element, _scope, "XTDE0030", "XTDE1570", _v30); }
             catch (XsltStaticException e) { invalid ??= e.Message; }
         }
-        var over = OutputAttributes.Parse(attrs, "XTDE0030") with { InvalidValue = invalid };
+        var over = OutputAttributes.Parse(attrs, "XTDE0030", _v30) with { InvalidValue = invalid };
         if (_cdata != null)
         {
             var list = new List<QName>();
@@ -91,8 +111,19 @@ internal sealed class ResultDocumentInstruction : Instruction
             }
             over = over with { CdataSectionElements = list };
         }
+        if (_suppress != null)
+        {
+            var list = new List<QName>();
+            foreach (var tok in _suppress.Evaluate(ctx).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                try { list.Add(_scope.ResolveQName(tok, true, _element)); }
+                catch (XsltStaticException e) { throw new XsltDynamicException("XTDE0030", e.Message); }
+            }
+            over = over with { SuppressIndentation = list };
+        }
         if (_charMaps.Length > 0) over = over with { CharacterMap = defs.Combine(_charMaps) };
         p = p.Overlay(over);
+        if (_v30) p = ParameterDocuments.Apply(p, run);
 
         // The URI of the result tree.
         string href = _href?.Evaluate(ctx) ?? "";
@@ -104,8 +135,13 @@ internal sealed class ResultDocumentInstruction : Instruction
         if (!run.Results.Uris.Add(abs.AbsoluteUri))
             throw new XsltDynamicException("XTDE1490", $"Two final result trees are written to the URI {abs}");
 
-        var sink = new FinalResultSink(abs.AbsoluteUri);
-        _body.Execute(ctx, sink);
+        var sink = FinalSinks.Create(p, abs.AbsoluteUri, _v30);
+        string? outerUri = run.ResultUri;
+        int outerTemporary = run.TemporaryDepth;
+        run.ResultUri = abs.AbsoluteUri;
+        run.TemporaryDepth = 0;
+        try { _body.Execute(ctx, sink); }
+        finally { run.ResultUri = outerUri; run.TemporaryDepth = outerTemporary; }
         var result = sink.Complete(p);
         if (principal) { run.Results.Principal = result; return; }
         if (run.Transformation.ResultDocumentHandler is { } handler) handler(abs, result);

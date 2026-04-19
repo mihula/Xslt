@@ -10,7 +10,7 @@ namespace Xslt.Transform.Serialization;
 /// </summary>
 internal sealed class OutputCollector
 {
-    private sealed record OutDecl(QName? Name, Dictionary<string, string> Attrs, QName[] Cdata, QName[] CharMaps, int Precedence, int Order);
+    private sealed record OutDecl(QName? Name, Dictionary<string, string> Attrs, QName[] Cdata, QName[] CharMaps, int Precedence, int Order, QName[] Suppress);
 
     private sealed record MapDecl(QName Name, QName[] Uses, (int Code, string Text)[] Mappings, int Precedence);
 
@@ -25,27 +25,40 @@ internal sealed class OutputCollector
         "indent", "media-type", "normalization-form", "omit-xml-declaration", "standalone", "undeclare-prefixes", "version",
     ];
 
+    /// <summary>The single-valued attributes that exist only in XSLT 3.0 mode (S7).</summary>
+    internal static readonly string[] SingleValued30 = ["html-version", "item-separator", "json-node-output-method", "allow-duplicate-names", "build-tree", "parameter-document"];
+
+    private static IEnumerable<string> Names(bool v30) => v30 ? SingleValued.Concat(SingleValued30) : SingleValued;
+
+    /// <summary>True when the stylesheet is compiled in XSLT 3.0 mode (set by the first xsl:output declaration; json, adaptive, the boolean spellings and the 3.0 attributes depend on it).</summary>
+    private bool _v30;
+
     /// <summary>Handler for <c>xsl:output</c>.</summary>
-    public static void CompileOutput(CompileContext cc, Declaration d, Scope scope) => cc.Outputs.AddOutput(d, scope);
+    public static void CompileOutput(CompileContext cc, Declaration d, Scope scope) => cc.Outputs.AddOutput(cc, d, scope);
 
     /// <summary>Handler for <c>xsl:character-map</c>.</summary>
     public static void CompileCharacterMap(CompileContext cc, Declaration d, Scope scope) => cc.Outputs.AddMap(d, scope);
 
-    private void AddOutput(Declaration d, Scope scope)
+    private void AddOutput(CompileContext cc, Declaration d, Scope scope)
     {
         var el = d.Element;
         QName? name = el.Attribute("name") is { } n ? QNames.Resolve(scope, n.Value, false, el) : null;
         var attrs = new Dictionary<string, string>();
-        foreach (var a in SingleValued)
+        bool v30 = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        _v30 = v30;
+        foreach (var a in Names(v30))
         {
-            if (el.Attribute(a) is { } at) attrs[a] = OutputAttributes.Normalize(a, at.Value, el, scope, "XTSE0020", "XTSE1570");
+            if (el.Attribute(a) is { } at) attrs[a] = OutputAttributes.Normalize(a, at.Value, el, scope, "XTSE0020", "XTSE1570", v30);
         }
         // Validate the whole declaration now so that an invalid value is a static error even when a higher precedence declaration overrides it.
-        OutputAttributes.Parse(attrs, "XTSE0020");
+        OutputAttributes.Parse(attrs, "XTSE0020", v30);
         var cdata = new List<QName>();
         if (el.Attribute("cdata-section-elements") is { } cd)
             foreach (var tok in cd.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) cdata.Add(scope.ResolveQName(tok, true, el));
-        _outputs.Add(new OutDecl(name, attrs, cdata.ToArray(), ParseMapNames(el, scope), d.Precedence, _order++));
+        var suppress = new List<QName>();
+        if (v30 && el.Attribute("suppress-indentation") is { } si)
+            foreach (var tok in si.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) suppress.Add(scope.ResolveQName(tok, true, el));
+        _outputs.Add(new OutDecl(name, attrs, cdata.ToArray(), ParseMapNames(el, scope), d.Precedence, _order++, suppress.ToArray()));
     }
 
     private static QName[] ParseMapNames(XElement el, Scope scope)
@@ -107,7 +120,7 @@ internal sealed class OutputCollector
     private SerializationParameters Merge(List<OutDecl> group, Dictionary<QName, Dictionary<int, string>> maps)
     {
         var merged = new Dictionary<string, string>();
-        foreach (var attr in SingleValued)
+        foreach (var attr in Names(_v30))
         {
             var specified = group.Where(g => g.Attrs.ContainsKey(attr)).ToList();
             if (specified.Count == 0) continue;
@@ -118,14 +131,16 @@ internal sealed class OutputCollector
             merged[attr] = top[^1].Attrs[attr];
         }
         var cdata = new List<QName>();
+        var suppressed = new List<QName>();
         var chain = new List<QName>();
         foreach (var g in group.OrderBy(g => g.Precedence).ThenBy(g => g.Order))
         {
             foreach (var q in g.Cdata) if (!cdata.Contains(q)) cdata.Add(q);
+            foreach (var q in g.Suppress) if (!suppressed.Contains(q)) suppressed.Add(q);
             chain.AddRange(g.CharMaps);
         }
-        var p = OutputAttributes.Parse(merged, "XTSE0020");
-        p = p with { CdataSectionElements = cdata };
+        var p = OutputAttributes.Parse(merged, "XTSE0020", _v30);
+        p = p with { CdataSectionElements = cdata, SuppressIndentation = suppressed };
         if (chain.Count > 0) p = p with { CharacterMap = Combine(chain, maps) };
         return p;
     }
@@ -199,20 +214,23 @@ internal sealed class OutputDefinitions(SerializationParameters unnamed, Diction
 internal static class OutputAttributes
 {
     /// <summary>Canonical text of an attribute value; validates the enumerations.</summary>
-    public static string Normalize(string attr, string value, XElement? el, Scope? scope, string code, string methodCode)
+    public static string Normalize(string attr, string value, XElement? el, Scope? scope, string code, string methodCode, bool v30 = false)
     {
         string v = value.Trim();
+        // XSLT 3.0: every yes-or-no value (and standalone) also takes true, false, 1 and 0.
+        if (v30 && v is "true" or "1" && attr is "indent" or "omit-xml-declaration" or "escape-uri-attributes" or "include-content-type" or "undeclare-prefixes" or "byte-order-mark" or "standalone" or "allow-duplicate-names" or "build-tree") v = "yes";
+        else if (v30 && v is "false" or "0" && attr is "indent" or "omit-xml-declaration" or "escape-uri-attributes" or "include-content-type" or "undeclare-prefixes" or "byte-order-mark" or "standalone" or "allow-duplicate-names" or "build-tree") v = "no";
         switch (attr)
         {
             case "method":
             {
-                if (v is "xml" or "html" or "xhtml" or "text") return v;
+                if (v is "xml" or "html" or "xhtml" or "text" || v30 && v is "json" or "adaptive") return v;
                 int colon = v.IndexOf(':');
                 if (colon < 0 || scope == null || el == null) throw new XsltStaticException(methodCode, $"Unknown output method '{value}'");
                 var q = scope.ResolveQName(v, false, el, methodCode);
                 return "{" + q.Namespace + "}" + q.Local;
             }
-            case "indent" or "omit-xml-declaration" or "escape-uri-attributes" or "include-content-type" or "undeclare-prefixes" or "byte-order-mark":
+            case "indent" or "omit-xml-declaration" or "escape-uri-attributes" or "include-content-type" or "undeclare-prefixes" or "byte-order-mark" or "allow-duplicate-names" or "build-tree":
                 if (v is "yes" or "no") return v;
                 throw new XsltStaticException(code, $"The attribute {attr} must be yes or no, found '{value}'");
             case "standalone":
@@ -221,6 +239,21 @@ internal static class OutputAttributes
             case "version" or "normalization-form":
                 if (v.Length > 0 && v.All(IsNmtokenChar)) return v;
                 throw new XsltStaticException(code, $"The attribute {attr} must be an NMTOKEN, found '{value}'");
+            case "html-version":
+                if (decimal.TryParse(v, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out _)) return v;
+                throw new XsltStaticException(code, $"The attribute html-version must be a decimal, found '{value}'");
+            case "item-separator":
+                return value;
+            case "parameter-document":
+                return ParameterDocuments.Resolve(value, scope?.Ns.BaseUri);
+            case "json-node-output-method":
+            {
+                if (v is "xml" or "html" or "xhtml" or "text") return v;
+                if (v.IndexOf(':') < 0 && !v.StartsWith("Q{", StringComparison.Ordinal) || scope == null || el == null)
+                    throw new XsltStaticException(methodCode, $"Unknown json-node-output-method '{value}'");
+                var q = scope.ResolveQName(v, false, el, methodCode);
+                return "{" + q.Namespace + "}" + q.Local;
+            }
             case "encoding":
                 return v;
             case "doctype-public":
@@ -237,7 +270,7 @@ internal static class OutputAttributes
     private static bool IsNmtokenChar(char c) => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' or ':';
 
     /// <summary>Builds the parameters from the (already normalized) attribute texts.</summary>
-    public static SerializationParameters Parse(Dictionary<string, string> a, string code)
+    public static SerializationParameters Parse(Dictionary<string, string> a, string code, bool v30 = false)
     {
         bool? Flag(string n) => a.TryGetValue(n, out var v) ? v == "yes" : null;
         a.TryGetValue("method", out var method);
@@ -257,6 +290,12 @@ internal static class OutputAttributes
             UndeclarePrefixesRaw = Flag("undeclare-prefixes"),
             ByteOrderMarkRaw = Flag("byte-order-mark"),
             NormalizationFormRaw = a.GetValueOrDefault("normalization-form"),
+            ItemSeparatorRaw = v30 ? a.GetValueOrDefault("item-separator") : null,
+            JsonNodeOutputMethodRaw = v30 ? a.GetValueOrDefault("json-node-output-method") : null,
+            AllowDuplicateNamesRaw = v30 ? Flag("allow-duplicate-names") : null,
+            BuildTreeRaw = v30 ? Flag("build-tree") : null,
+            HtmlVersionRaw = v30 ? a.GetValueOrDefault("html-version") : null,
+            ParameterDocumentUri = v30 ? a.GetValueOrDefault("parameter-document") : null,
         };
     }
 }

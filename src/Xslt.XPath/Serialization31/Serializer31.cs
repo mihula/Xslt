@@ -113,7 +113,7 @@ public static class Serializer31
                     {
                         string key = e.Key.StringValue;
                         if (!seen.Add(key) && !p.AllowDuplicateNames) throw new XPathException("SERE0022", $"Duplicate key \"{key}\" in a JSON object");
-                        w.Key(JsonEscape.String(key, canEncode));
+                        w.Key(JsonEscape.String(key, canEncode, Maps(p)));
                         JsonSequence(e.Value, w, p, canEncode);
                     }
                     w.Close('}');
@@ -134,18 +134,21 @@ public static class Serializer31
                     w.Raw(atom.StringValue);
                     break;
                 }
-            case IAtomicValue atomic: w.QuotedString(JsonEscape.String(atomic.StringValue, canEncode)); break;
+            case IAtomicValue atomic: w.QuotedString(JsonEscape.String(atomic.StringValue, canEncode, Maps(p))); break;
             case INode { Kind: NodeKind.Attribute or NodeKind.Namespace } bad:
                 throw new XPathException("SENR0001", $"A {bad.Kind} node cannot be serialized");
             case INode node:
-                w.QuotedString(JsonEscape.String(SerializeNode(node, p, p.JsonNodeOutputMethod), canEncode));
+                w.QuotedString(JsonEscape.String(SerializeNode(node, p, p.JsonNodeOutputMethod), canEncode, Maps(p)));
                 break;
             default: throw new XPathException("SERE0021", "Unsupported item in JSON output");
         }
     }
 
+    private static IReadOnlyDictionary<int, string>? Maps(SerializationParameters p) => p.CharacterMaps.Count > 0 ? p.CharacterMaps : null;
+
     private static string SerializeNode(INode node, SerializationParameters p, string method)
     {
+        if (p.NodeSerializer != null) return p.NodeSerializer(node, method, true);
         var inner = p.With(method, indent: false, omitDeclaration: true);
         return Serialize(node, inner);
     }
@@ -195,7 +198,7 @@ public static class Serializer31
             case XdmFunctionItem f:
                 sb.Append(f.Name is { } n ? (n.Namespace == "http://www.w3.org/2005/xpath-functions" ? "fn:" : "") + n.Local + "#" + f.Arity : "(anonymous-function)#" + f.Arity);
                 break;
-            case XsString s: sb.Append('"').Append(s.Value.Replace("\"", "\"\"")).Append('"'); break;
+            case XsString s: sb.Append('"').Append(Mapped(s.Value.Replace("\"", "\"\""), p)).Append('"'); break;
             case XsBoolean b: sb.Append(b.Value ? "true()" : "false()"); break;
             case XsInteger or XsBigInteger or XsDecimal: sb.Append(item.StringValue); break;
             case XsDouble { Value: var dv }:
@@ -209,7 +212,7 @@ public static class Serializer31
                 sb.Append(ns.Name.Local.Length == 0 ? "xmlns" : "xmlns:" + ns.Name.Local).Append("=\"").Append(ns.StringValue).Append('"');
                 break;
             case INode node:
-                sb.Append(Serialize(node, p.With("xml", omitDeclaration: true)));
+                sb.Append(p.NodeSerializer != null ? p.NodeSerializer(node, "xml", false) : Serialize(node, p.With("xml")));
                 break;
         }
     }
@@ -224,6 +227,21 @@ public static class Serializer31
             AdaptiveItem(s[i], sb, p);
         }
         sb.Append(')');
+    }
+
+    /// <summary>Applies the character maps (use-character-maps) to the text of an adaptive string.</summary>
+    private static string Mapped(string s, SerializationParameters p)
+    {
+        if (p.CharacterMaps.Count == 0) return s;
+        var sb = new StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++)
+        {
+            bool pair = char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]);
+            int cp = pair ? char.ConvertToUtf32(s[i], s[i + 1]) : s[i];
+            if (p.CharacterMaps.TryGetValue(cp, out var mapped)) sb.Append(mapped); else sb.Append(s, i, pair ? 2 : 1);
+            if (pair) i++;
+        }
+        return sb.ToString();
     }
 
     private static string AtomicConstructor(IAtomicValue a)

@@ -149,10 +149,11 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 if (spec != null && spec.Attributes.TryGetValue(name, out var info) && XsltSchema.Known(info.Since, cc.Options.ProcessorVersion))
                 {
                     if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim())
-                        && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))
+                        && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
+                        && !(name == "standalone" && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))  // S7: standalone takes the 3.0 boolean spellings too
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
                     // XSLT 3.0 spellings of a boolean are normalised to yes/no here, so that every reader of the attribute (output parameters, sort, ...) sees one form.
-                    if (info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
+                    if ((info.Kind == AttrKind.YesNo || name == "standalone") && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
                         a.Value = a.Value.Trim() is "true" or "1" ? "yes" : "no";
                     if (info.Kind == AttrKind.QName && !IsLexicalQName(a.Value.Trim()))
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not a QName");

@@ -38,7 +38,9 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     public ISequence Evaluate(ExecContext ctx)
     {
         var sink = new SequenceSink(BaseUri);
-        Execute(ctx, sink);
+        ctx.Run.TemporaryDepth++;
+        try { Execute(ctx, sink); }
+        finally { ctx.Run.TemporaryDepth--; }
         return sink.Result();
     }
 
@@ -46,7 +48,9 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     public XdmDocument BuildTree(ExecContext ctx)
     {
         var sink = new TreeSink(BaseUri);
-        Execute(ctx, sink);
+        ctx.Run.TemporaryDepth++;
+        try { Execute(ctx, sink); }
+        finally { ctx.Run.TemporaryDepth--; }
         var tree = sink.Complete();
         if (BaseUri != null) Functions.Defined.ConstructedTrees.Mark(tree); // has a base URI but no document URI
         return tree;
@@ -56,7 +60,9 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     public string EvaluateString(ExecContext ctx, string separator)
     {
         var sink = new StringSink(separator);
-        Execute(ctx, sink);
+        ctx.Run.TemporaryDepth++;
+        try { Execute(ctx, sink); }
+        finally { ctx.Run.TemporaryDepth--; }
         return sink.Result();
     }
 }

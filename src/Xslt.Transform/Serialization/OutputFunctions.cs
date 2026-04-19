@@ -11,6 +11,14 @@ internal static class OutputFunctions
     {
         // current-output-uri(): the base output URI of the transformation (empty when the host supplied none).
         l.RegisterFn("current-output-uri", 0, 0, static (c, _) =>
-            DynamicState.From(c).Run.Transformation.BaseOutputUri is { } uri ? XsAnyUri.Of(uri.AbsoluteUri) : XdmSequence.Empty);
+            CurrentOutputUri(DynamicState.From(c).Run));
+    }
+
+    /// <summary>The URI of the current final result tree: empty in temporary output state, or when the host supplied no base output URI.</summary>
+    private static ISequence CurrentOutputUri(Runtime.RunState run)
+    {
+        if (run.TemporaryDepth > 0) return XdmSequence.Empty;
+        if (run.ResultUri is { } uri) return XsAnyUri.Of(uri);
+        return run.Transformation.BaseOutputUri is { } b ? XsAnyUri.Of(b.AbsoluteUri) : XdmSequence.Empty;
     }
 }

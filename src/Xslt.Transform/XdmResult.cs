@@ -29,6 +29,9 @@ public sealed class XdmResult
     /// <summary>The recorded events of the tree (kept for results built by a final result sink: they carry disable-output-escaping); null otherwise.</summary>
     internal IReadOnlyList<SerEvent>? Events { get; init; }
 
+    /// <summary>True for a result that was not built as a tree (<c>build-tree="no"</c>, the json and adaptive methods): <see cref="ResultSequence"/> holds the items and <see cref="Document"/> only a wrapper.</summary>
+    internal bool ItemMode { get; init; }
+
     /// <summary>Serializes with the stylesheet's xsl:output parameters.</summary>
     public string Serialize()
     {
@@ -41,7 +44,9 @@ public sealed class XdmResult
 
     private void Write(SerializationParameters parameters, TextWriter writer)
     {
-        if (Events != null) Serializer.Write(Events, parameters, writer);
+        if (ItemMode && ResultSequence != null) ItemSerialization.Write(ResultSequence, parameters, writer);
+        else if (parameters.IsItemMethod) ItemSerialization.Write(XdmSequence.Of(Root), parameters, writer);
+        else if (Events != null) Serializer.Write(Events, parameters, writer);
         else SerializerSink.Serialize(Root, parameters, writer);
     }
 

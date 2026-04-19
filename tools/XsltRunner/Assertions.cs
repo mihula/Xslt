@@ -86,6 +86,16 @@ public sealed class AssertionEvaluator
             case "error":
             {
                 var expected = a.Attr("code") ?? "*";
+                // A serialization error (SE..xxxx) surfaces when the result is serialized: the serializer runs lazily, so run it here.
+                if (!actual.IsError && expected.StartsWith("SE", StringComparison.Ordinal) && actual.Output?.Serializer is { } lazy)
+                {
+                    try { lazy(); }
+                    catch (EngineErrorException ex)
+                    {
+                        return expected == "*" || NormalizeCode(expected) == NormalizeCode(ex.Code) ? AssertOutcome.Pass
+                            : new(Verdict.Fail, "error:" + expected, $"expected error {expected}, got {ex.Code}");
+                    }
+                }
                 if (!actual.IsError) return new(Verdict.Fail, "error:" + expected, "expected an error but got a result");
                 if (expected == "*" || NormalizeCode(expected) == NormalizeCode(actual.ErrorCode!)) return AssertOutcome.Pass;
                 return new(Verdict.Fail, "error:" + expected, $"expected error {expected}, got {actual.ErrorCode}");

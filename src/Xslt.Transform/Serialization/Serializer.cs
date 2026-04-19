@@ -26,6 +26,18 @@ internal sealed class Serializer
 
     private static readonly HashSet<string> XhtmlVoid = HtmlVoid;
 
+    private const string SvgNs = "http://www.w3.org/2000/svg";
+    private const string MathMlNs = "http://www.w3.org/1998/Math/MathML";
+
+    /// <summary>The namespaces whose prefixes HTML5 and XHTML5 serialization normalizes away (XHTML, SVG, MathML).</summary>
+    private static bool IsNormalizedNs(string ns) => ns is XhtmlNs or SvgNs or MathMlNs;
+
+    /// <summary>The elements with an empty content model in HTML 5 / XHTML 5 (S7).</summary>
+    private static readonly HashSet<string> Html5Void = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
+    };
+
     private static readonly HashSet<string> BooleanAttributes = new(StringComparer.OrdinalIgnoreCase)
     {
         "checked", "compact", "declare", "defer", "disabled", "ismap", "multiple", "nohref", "noresize", "noshade", "nowrap", "readonly", "selected",
@@ -51,6 +63,9 @@ internal sealed class Serializer
     private readonly HashSet<QName> _cdata;
     private readonly IReadOnlyDictionary<int, string>? _map;
     private readonly string _charset;
+    /// <summary>html-version 5 (XSLT 3.0 <c>html-version</c>, or <c>version="5.0"</c> of the html method): HTML5 / XHTML5 rules.</summary>
+    private readonly bool _html5;
+    private readonly HashSet<QName>? _suppressIndentation;
 
     private Serializer(TextWriter w, SerializationParameters p, string method)
     {
@@ -58,6 +73,8 @@ internal sealed class Serializer
         _html = method == "html"; _xhtml = method == "xhtml"; _text = method == "text";
         _xmlLike = !_html && !_text;
         _indent = p.IndentRaw ?? false;
+        _html5 = (_html && (p.IsHtml5 || p.Version is "5.0" or "5")) || (_xhtml && p.IsHtml5);
+        if (p.SuppressIndentation.Count > 0) _suppressIndentation = new HashSet<QName>(p.SuppressIndentation);
         _xml11 = _xmlLike && p.Version == "1.1";
         _cdata = new HashSet<QName>(p.CdataSectionElements);
         _map = p.CharacterMap is { Count: > 0 } ? p.CharacterMap : null;
@@ -113,7 +130,7 @@ internal sealed class Serializer
         string v = _p.Version;
         if (_html)
         {
-            if (_p.VersionRaw != null && v is not ("4.0" or "4.01" or "5.0" or "5"))
+            if (_p.VersionRaw != null && v is not ("4.0" or "4.01" or "5.0" or "5") && !_html5)
                 throw new XsltDynamicException("SESU0013", $"Unsupported HTML version '{v}'");
         }
         else if (_xmlLike && _p.VersionRaw != null && v is not ("1.0" or "1.1"))
@@ -139,6 +156,10 @@ internal sealed class Serializer
         public bool Cdata, Raw;
         public bool Void;
         public bool Empty;         // written in the short form (no content at all)
+        public string OutName = "";    // the element name as written (an XHTML5 element loses its prefix)
+        public string DefaultNs = "";  // the default namespace in scope in the output (XHTML5 prefix normalization)
+        public bool XhtmlLike;         // an XHTML element of the xhtml method
+        public bool Suppressed;        // inside an element named by suppress-indentation
     }
 
     private void Run(IReadOnlyList<SerEvent> src)
@@ -172,6 +193,7 @@ internal sealed class Serializer
         bool needsWellFormed = _xmlLike && (_p.Standalone != null || _p.DoctypeSystem != null);
         bool wroteTop = false; // something was written at top level (for indentation between top-level nodes)
         int skipDepth = 0;     // inside a head/meta element that is replaced by the generated one
+        var pendingWhitespace = new StringBuilder(); // HTML5: whitespace before the first element is written after the DOCTYPE
 
         for (int i = 0; i < events.Count; i++)
         {
@@ -195,9 +217,12 @@ internal sealed class Serializer
                     {
                         rootSeen = true;
                         WriteDoctype(e.Name);
+                        if (pendingWhitespace.Length > 0) { _w.Write(pendingWhitespace.ToString()); pendingWhitespace.Clear(); }
                     }
                     BeforeMarkup(parent, open.Count, ref wroteTop);
-                    var o = StartElement(e, events, i, hasText[i]);
+                    bool suppressed = (parent?.Suppressed ?? false) || (_suppressIndentation != null && _suppressIndentation.Contains(new QName(e.Name.Namespace, e.Name.Local)));
+                    var o = StartElement(e, events, i, hasText[i] || suppressed, parent);
+                    o.Suppressed = suppressed;
                     open.Add(o);
                     if (parent != null) parent.HasMarkup = true;
                     // Content type meta element (html and xhtml).
@@ -224,6 +249,7 @@ internal sealed class Serializer
                     {
                         if (needsWellFormed && !string.IsNullOrWhiteSpace(e.Value)) throw new XsltDynamicException("SEPM0004", "The result has text at the top level");
                         wroteTop = true;
+                        if (_html5 && !rootSeen && string.IsNullOrWhiteSpace(e.Value) && e.Kind == SerKind.Text) { pendingWhitespace.Append(e.Value); break; }
                     }
                     WriteText(e, parent);
                     break;
@@ -244,6 +270,7 @@ internal sealed class Serializer
                     break;
             }
         }
+        if (pendingWhitespace.Length > 0) _w.Write(pendingWhitespace.ToString());
         if (_indent && _xmlLike && wroteTop) { /* no trailing newline */ }
         _ = declared;
     }
@@ -316,7 +343,7 @@ internal sealed class Serializer
         {
             if (sys == null && pub == null)
             {
-                if (_p.Version is "5.0" or "5") _w.Write("<!DOCTYPE html>");
+                if (_html5) _w.Write("<!DOCTYPE html>");
                 return;
             }
             _w.Write("<!DOCTYPE HTML");
@@ -328,6 +355,16 @@ internal sealed class Serializer
             else { _w.Write(" SYSTEM "); WriteLiteral(sys!); }
             _w.Write('>');
             if (_indent) _w.Write('\n');
+            return;
+        }
+        if (_xhtml && _html5 && sys == null)
+        {
+            // XHTML5: <!DOCTYPE html> before an html element (the name keeps the case it was written in), also when only a public identifier was given.
+            if (root.Local.Equals("html", StringComparison.OrdinalIgnoreCase) && (root.Namespace.Length == 0 || root.Namespace == XhtmlNs))
+            {
+                _w.Write("<!DOCTYPE " + root.Local + ">");
+                if (_indent) _w.Write('\n');
+            }
             return;
         }
         if (sys == null) return; // xml and xhtml: doctype-public alone is ignored
@@ -373,7 +410,7 @@ internal sealed class Serializer
     private static string Qualified(QName n) => n.Prefix.Length > 0 ? n.Prefix + ":" + n.Local : n.Local;
 
     private bool IsHtmlName(QName n, string name) =>
-        n.Local.Equals(name, StringComparison.OrdinalIgnoreCase) && (n.Namespace.Length == 0 || (n.Namespace == XhtmlNs && (_xhtml || (_html && _p.Version is "5.0" or "5"))));
+        n.Local.Equals(name, StringComparison.OrdinalIgnoreCase) && (n.Namespace.Length == 0 || (n.Namespace == XhtmlNs && (_xhtml || (_html && (_html5 || _p.TreatXhtmlNamespaceAsHtml)))));
 
     private bool IsHead(QName n) => IsHtmlName(n, "head");
 
@@ -382,12 +419,22 @@ internal sealed class Serializer
         if (!(_html || _xhtml) || !_p.IncludeContentType || !IsHead(parent) || !IsHtmlName(e.Name, "meta")) return false;
         if (e.Attributes == null) return false;
         foreach (var (n, v) in e.Attributes)
+        {
             if (n.Local.Equals("http-equiv", StringComparison.OrdinalIgnoreCase) && v.Equals("content-type", StringComparison.OrdinalIgnoreCase)) return true;
+            if (_html5 && n.Namespace.Length == 0 && n.Local.Equals("charset", StringComparison.OrdinalIgnoreCase)) return true;
+        }
         return false;
     }
 
     private void WriteMeta()
     {
+        if (_html5)
+        {
+            _w.Write("<meta charset=\"");
+            WriteAttributeValue(_charset, false);
+            _w.Write(_xhtml ? "\" />" : "\">");
+            return;
+        }
         string media = _p.MediaType ?? "text/html";
         _w.Write("<meta http-equiv=\"");
         WriteAttributeValue("Content-Type", false);
@@ -396,30 +443,57 @@ internal sealed class Serializer
         _w.Write(_xhtml ? "\" />" : "\">");
     }
 
-    private OpenElement StartElement(SerEvent e, List<SerEvent> events, int index, bool hasText)
+    private OpenElement StartElement(SerEvent e, List<SerEvent> events, int index, bool hasText, OpenElement? parent)
     {
         var name = e.Name;
-        var o = new OpenElement { Name = name, HasText = hasText };
+        var o = new OpenElement { Name = name, HasText = hasText, OutName = Qualified(name), DefaultNs = parent?.DefaultNs ?? "" };
         if (_text) { return o; }
         bool htmlLike = _html && (name.Namespace.Length == 0 || name.Namespace == XhtmlNs);
-        bool xhtmlLike = _xhtml && name.Namespace == XhtmlNs;
+        bool xhtmlLike = _xhtml && (name.Namespace == XhtmlNs || (_html5 && name.Namespace.Length == 0));
+        o.XhtmlLike = xhtmlLike;
+        // XHTML5: an element in the XHTML namespace is written without a prefix, the namespace becomes the default namespace.
+        bool strip = _html5 && IsNormalizedNs(name.Namespace) && name.Prefix.Length > 0;
+        if (strip) o.OutName = name.Local;
         if (htmlLike)
         {
-            o.Void = HtmlVoid.Contains(name.Local);
+            o.Void = (_html5 ? Html5Void : HtmlVoid).Contains(name.Local);
             o.Raw = name.Local.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Local.Equals("style", StringComparison.OrdinalIgnoreCase);
         }
-        else if (xhtmlLike) o.Void = XhtmlVoid.Contains(name.Local);
+        else if (xhtmlLike) o.Void = (_html5 ? Html5Void : XhtmlVoid).Contains(name.Local);
         if (!_html) o.Cdata = _cdata.Contains(new QName(name.Namespace, name.Local));
 
-        _w.Write('<'); _w.Write(Qualified(name));
+        _w.Write('<'); _w.Write(o.OutName);
         if (e.Namespaces != null)
             foreach (var (p, u) in e.Namespaces)
             {
                 if (_html && (p.Length == 0 && u.Length == 0)) continue;
+                if (_html5)
+                {
+                    // Prefix normalization: the declarations of the XHTML, SVG and MathML namespaces go (an attribute that needs one gets it below); a redundant default declaration too.
+                    if (p.Length > 0 && IsNormalizedNs(u)) continue;
+                    if (p.Length == 0 && u == o.DefaultNs && (_xhtml || u.Length > 0)) continue;
+                }
                 _w.Write(p.Length == 0 ? " xmlns=\"" : " xmlns:" + p + "=\"");
                 WriteAttributeValue(u, false);
                 _w.Write('"');
+                if (p.Length == 0) o.DefaultNs = u;
             }
+        if (strip && o.DefaultNs != name.Namespace)
+        {
+            _w.Write(" xmlns=\"" + name.Namespace + "\"");
+            o.DefaultNs = name.Namespace;
+        }
+        if (_html5 && e.Attributes != null)
+        {
+            // An attribute in the XHTML, SVG or MathML namespace keeps its prefix, so the declaration of that prefix is written on its element.
+            List<string>? declared = null;
+            foreach (var (an, _) in e.Attributes)
+            {
+                if (an.Prefix.Length == 0 || !IsNormalizedNs(an.Namespace) || (declared != null && declared.Contains(an.Prefix))) continue;
+                _w.Write(" xmlns:" + an.Prefix + "=\"" + an.Namespace + "\"");
+                (declared ??= []).Add(an.Prefix);
+            }
+        }
         if (e.Attributes != null)
             foreach (var (an, av) in e.Attributes) WriteAttribute(name, an, av, htmlLike || xhtmlLike);
         // Close the tag unless this is an empty element written in the short form.
@@ -446,17 +520,17 @@ internal sealed class Serializer
             if (!(o.Void && (o.Name.Namespace.Length == 0 || o.Name.Namespace == XhtmlNs)))
             {
                 if (_indent && !o.HasText && o.HasMarkup) NewLine(depthAfter);
-                _w.Write("</"); _w.Write(Qualified(o.Name)); _w.Write('>');
+                _w.Write("</"); _w.Write(o.OutName); _w.Write('>');
             }
             return;
         }
         if (wasEmpty)
         {
-            if (_xhtml && o.Name.Namespace == XhtmlNs && !o.Void) { _w.Write("</"); _w.Write(Qualified(o.Name)); _w.Write('>'); }
+            if (_xhtml && o.XhtmlLike && !o.Void) { _w.Write("</"); _w.Write(o.OutName); _w.Write('>'); }
             return;
         }
         if (_indent && !o.HasText && o.HasMarkup) NewLine(depthAfter);
-        _w.Write("</"); _w.Write(Qualified(o.Name)); _w.Write('>');
+        _w.Write("</"); _w.Write(o.OutName); _w.Write('>');
     }
 
     private void WriteAttribute(QName element, QName name, string value, bool htmlElement)
@@ -528,7 +602,7 @@ internal sealed class Serializer
                 if (char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1])) { cp = char.ConvertToUtf32(s[i], s[i + 1]); i++; }
                 if (_html)
                 {
-                    if (cp is >= 0x7F and <= 0x9F && !uriEscaped && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
+                    if (cp is >= 0x7F and <= 0x9F && !uriEscaped && !_html5) throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
                     if (cp == '&') { _w.Write(i + 1 < s.Length && s[i + 1] == '{' ? "&" : "&amp;"); }
                     else if (cp == '"') _w.Write("&quot;");
                     else if (!_representable(cp)) WriteCharRef(cp, true);
@@ -591,7 +665,7 @@ internal sealed class Serializer
             if (mapped) { _w.Write(seg); continue; }
             foreach (var (cp, _) in CodePoints(seg))
             {
-                if (_html && cp is >= 0x7F and <= 0x9F && _p.Version != "5.0") throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
+                if (_html && cp is >= 0x7F and <= 0x9F && !_html5) throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
                 if (!raw)
                 {
                     switch (cp)
