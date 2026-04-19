@@ -36,6 +36,12 @@ internal static class KeyFunction
 
         var index = state.Keys.Get(state.Run, set, root);
         var values = Atomics.Atomize(args[1]);
+        if (set.Composite)
+        {
+            var hit = index.Composite!.Find(values);
+            if (hit == null) return Seq.Empty;
+            return wholeTree ? hit.Sequence : Filter(hit.Nodes, top!);
+        }
         if (c.Static.XPath10Compatibility)
         {
             // Backwards-compatible behaviour: a numeric lookup value is also looked up as a string (1.0 finds the key value "1").

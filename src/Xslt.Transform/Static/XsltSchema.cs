@@ -166,7 +166,7 @@ internal static partial class XsltSchema
         b.E("attribute-set", "name!:qname use-attribute-sets", ContentModel.Attributes, declaration: true);
         b.E("function", "name!:qname as override:yn", ContentModel.ParamsThenSequence, declaration: true);
         b.E("namespace-alias", "stylesheet-prefix! result-prefix!", ContentModel.Empty, declaration: true);
-        b.E("key", "name!:qname match! use collation", ContentModel.SequenceConstructor, declaration: true);
+        b.E("key", "name!:qname match! use collation ^composite:yn", ContentModel.SequenceConstructor, declaration: true);
         b.E("decimal-format", "name:qname decimal-separator:char grouping-separator:char infinity minus-sign:char NaN percent:char per-mille:char zero-digit:char digit:char pattern-separator:char", ContentModel.Empty, declaration: true);
         // html-version is an XSLT 3.0 attribute but stays untagged: the W3C tests output-0724 to output-0726 carry spec XSLT20+ and use it (and suppress-indentation), and the
         // A20 gate must not regress. S7 (xsl:output 3.0) decides; build-tree and item-separator are the 3.0-only attributes tagged now.

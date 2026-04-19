@@ -9,7 +9,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Keys;
 
 /// <summary>One <c>xsl:key</c> declaration: the nodes it matches, how their key values are computed, and its collation.</summary>
-internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression? use, SequenceConstructor? body, XPathCollation collation, int precedence)
+internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression? use, SequenceConstructor? body, XPathCollation collation, int precedence, bool composite = false, bool matchesNamespaces = false)
 {
     public QName Name { get; } = name;
     public Pattern[] Match { get; } = match;
@@ -17,6 +17,10 @@ internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression
     public SequenceConstructor? Body { get; } = body;
     public XPathCollation Collation { get; } = collation;
     public int Precedence { get; } = precedence;
+    /// <summary>XSLT 3.0 composite="yes": the whole use sequence is one key value.</summary>
+    public bool Composite { get; } = composite;
+    /// <summary>The match pattern can select namespace nodes (the key index then has to visit them).</summary>
+    public bool MatchesNamespaces { get; } = matchesNamespaces;
 
     /// <summary>XSLT 2.0 <c>xsl:key</c> declaration handler.</summary>
     public static void Compile(CompileContext cc, Declaration d, Scope scope)
@@ -30,8 +34,7 @@ internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression
         var body = hasContent ? cc.Body(el, scope) : null;   // compiled first: an element that is not an instruction is XTSE0010
         if (use != null && hasContent) throw new XsltStaticException("XTSE1205", "xsl:key has both a use attribute and content");
         if (use == null && !hasContent) throw new XsltStaticException("XTSE1205", "xsl:key requires a use attribute or content");
-        if (CompileContext.YesNo(el, "composite", false))
-            throw new XsltStaticException("XTSE0010", "xsl:key composite=\"yes\" is not implemented yet");
+        bool composite = CompileContext.YesNo(el, "composite", false);
 
         XPathCollation collation;
         string? collationAttr = CompileContext.Attr(el, "collation");
@@ -39,7 +42,7 @@ internal sealed class KeyDefinition(QName name, Pattern[] match, XPathExpression
             collation = Collations.TryResolve(collationAttr, scope.Ns.BaseUri) ?? throw new XsltStaticException("XTSE1210", $"The collation '{collationAttr}' is not supported");
         else collation = CollationScope.DefaultFor(el, scope);
 
-        cc.Keys.Add(new KeyDefinition(name, match, use, body, collation, d.Precedence));
+        cc.Keys.Add(new KeyDefinition(name, match, use, body, collation, d.Precedence, composite, matchText.Contains("namespace-node", StringComparison.Ordinal) || matchText.Contains("namespace::", StringComparison.Ordinal)));
     }
 }
 
@@ -49,6 +52,8 @@ internal sealed class KeySet(QName name, KeyDefinition[] definitions)
     public QName Name { get; } = name;
     public KeyDefinition[] Definitions { get; } = definitions;
     public XPathCollation Collation { get; } = definitions[0].Collation;
+    public bool Composite { get; } = definitions[0].Composite;
+    public bool MatchesNamespaces { get; } = definitions.Any(d => d.MatchesNamespaces);
 
     public static Dictionary<QName, KeySet> Build(IEnumerable<KeyDefinition> all)
     {
@@ -58,6 +63,8 @@ internal sealed class KeySet(QName name, KeyDefinition[] definitions)
             var defs = g.ToArray();
             if (defs.Any(d => d.Collation.Uri != defs[0].Collation.Uri))
                 throw new XsltStaticException("XTSE1220", $"The declarations of key '{g.Key}' use different collations");
+            if (defs.Any(d => d.Composite != defs[0].Composite))
+                throw new XsltStaticException("XTSE1222", $"The declarations of key '{g.Key}' differ in their composite attribute");
             result[g.Key] = new KeySet(g.Key, defs);
         }
         return result;
