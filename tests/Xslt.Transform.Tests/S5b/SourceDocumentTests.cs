@@ -50,8 +50,14 @@ public class SourceDocumentTests
         Assert.Equal("FODC0002", Code("<xsl:source-document href='nothing.xml'><xsl:sequence select='.'/></xsl:source-document>"));
 
     [Fact]
-    public void SchemaTypes_AreNotSupported() =>
+    public void SchemaTypes_AreNotSupported()
+    {
         Assert.Equal("XTSE1660", T.Code(Sheet("<xsl:source-document href='in.xml' validation='strict'/>"), options: V30));
+        Assert.Equal("XTSE1660", T.Code(Sheet("<xsl:source-document href='in.xml' type='xs:string'/>"), options: V30));
+        // lax and preserve are allowed for a processor that is not schema-aware (they do nothing here).
+        Assert.Null(T.Code(Sheet("<xsl:source-document href='in.xml' validation='lax'/>"), setup: Docs, options: V30));
+        Assert.Null(T.Code(Sheet("<xsl:source-document href='in.xml' validation='preserve'/>"), setup: Docs, options: V30));
+    }
 
     [Fact]
     public void SourceDocument_IsUnknownInXslt20Mode() =>
@@ -75,6 +81,10 @@ public class SourceDocumentTests
 
     [Fact]
     public void StartAt_InvalidValue_IsXTSE0020() => Assert.Equal("XTSE0020", T.Code(Sheet("<xsl:number value='1' start-at='1..2'/>"), options: V30));
+
+    [Fact]
+    public void StartAt_IsIgnoredByAForwardsCompatibleStylesheetInXslt20Mode() =>
+        Assert.Equal("<r>1</r>", T.Out(Sheet("<xsl:number value='1' start-at='5'/>"), options: V20));
 
     [Fact]
     public void StartAt_IsRejectedInXslt20Mode() =>

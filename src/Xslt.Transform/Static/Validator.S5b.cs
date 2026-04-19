@@ -99,8 +99,8 @@ internal sealed partial class StylesheetValidator
     }
 
     /// <summary>
-    /// validation and type on xsl:source-document and xsl:merge-source: this processor is not schema-aware, so <c>strict</c>, <c>lax</c> and <c>type</c> are
-    /// XTSE1660; <c>preserve</c> and <c>strip</c> do the same here (no type annotations exist), and giving both attributes is XTSE1505.
+    /// validation and type on xsl:source-document and xsl:merge-source: this processor is not schema-aware, so <c>strict</c> and <c>type</c> are
+    /// XTSE1660; <c>lax</c>, <c>preserve</c> and <c>strip</c> do the same here (no type annotations exist), and giving both attributes is XTSE1505.
     /// </summary>
     private static void CheckSourceValidation(XElement el)
     {
@@ -108,7 +108,7 @@ internal sealed partial class StylesheetValidator
         var validation = el.Attribute("validation");
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (type != null) throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
-        if (validation != null && validation.Value.Trim() is "strict" or "lax")
+        if (validation != null && validation.Value.Trim() == "strict")
             throw Err("XTSE1660", $"A basic XSLT processor does not support validation=\"{validation.Value.Trim()}\"");
     }
 

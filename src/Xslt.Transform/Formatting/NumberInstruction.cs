@@ -54,7 +54,7 @@ internal sealed class NumberInstruction : Instruction
         _groupingSeparator = cc.OptionalAvt(el, "grouping-separator", scope);
         _groupingSize = cc.OptionalAvt(el, "grouping-size", scope);
         // XSLT 3.0 (S5b): start-at, a list of integers added to the place markers (the schema accepts the attribute only in 3.0 mode).
-        _startAt = cc.OptionalAvt(el, "start-at", scope);
+        _startAt = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? cc.OptionalAvt(el, "start-at", scope) : null;   // a 3.0 stylesheet in 2.0 mode (forwards-compatible) ignores it
         if (_startAt is { IsConstant: true } constant && ParseStartAt(constant.Constant) == null)
             throw new XsltStaticException("XTSE0020", $"Invalid start-at '{constant.Constant}' on xsl:number");
     }

@@ -58,6 +58,10 @@ public class MergeTests
             Out("<xsl:merge><xsl:merge-source for-each-source=\"'c.xml'\" select='l/i' sort-before-merge='yes'><xsl:merge-key select='xs:integer(@k)' data-type='number'/></xsl:merge-source><xsl:merge-action><xsl:value-of select='current-merge-group()'/><xsl:text> </xsl:text></xsl:merge-action></xsl:merge>"));
 
     [Fact]
+    public void IncomparableKeysWhileSortingBeforeTheMerge_AreXTTE2230() =>
+        Assert.Equal("XTTE2230", Code("<xsl:merge><xsl:merge-source for-each-item=\"1, 'a', 2\" select='.' sort-before-merge='yes'><xsl:merge-key select='.'/></xsl:merge-source><xsl:merge-action/></xsl:merge>"));
+
+    [Fact]
     public void DescendingOrder_IsHonoured() =>
         Assert.Equal("<r>9 4 </r>",
             Out("<xsl:merge><xsl:merge-source for-each-item=\"9, 4\" select='.'><xsl:merge-key select='.' order='descending' data-type='number'/></xsl:merge-source><xsl:merge-action><xsl:value-of select='current-merge-key()'/><xsl:text> </xsl:text></xsl:merge-action></xsl:merge>"));

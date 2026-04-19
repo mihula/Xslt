@@ -258,8 +258,23 @@ internal sealed class MergeInstruction(MergeSource[] sources, SequenceConstructo
 
     private static List<MergeSource.Row> StableSort(List<MergeSource.Row> rows, Comparison<MergeSource.Row> compare)
     {
-        var indexed = rows.Select((r, i) => (r, i)).ToList();
-        indexed.Sort((x, y) => { int c = compare(x.r, y.r); return c != 0 ? c : x.i.CompareTo(y.i); });
-        return indexed.Select(t => t.r).ToList();
+        // A top-down merge sort: stable, and (unlike List.Sort) it lets the comparison's XTTE2230 reach the caller unwrapped.
+        var a = rows.ToArray();
+        var buffer = new MergeSource.Row[a.Length];
+        Sort(0, a.Length);
+        return [.. a];
+
+        void Sort(int lo, int hi)
+        {
+            if (hi - lo < 2) return;
+            int mid = (lo + hi) >>> 1;
+            Sort(lo, mid);
+            Sort(mid, hi);
+            int i = lo, j = mid, k = lo;
+            while (i < mid && j < hi) buffer[k++] = compare(a[j], a[i]) < 0 ? a[j++] : a[i++];
+            while (i < mid) buffer[k++] = a[i++];
+            while (j < hi) buffer[k++] = a[j++];
+            Array.Copy(buffer, lo, a, lo, hi - lo);
+        }
     }
 }
