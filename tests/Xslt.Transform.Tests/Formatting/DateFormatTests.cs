@@ -4,9 +4,10 @@ public class DateFormatTests
 {
     private const string Xs = "xmlns:xs='http://www.w3.org/2001/XMLSchema'";
 
-    private static string Run(string call) => T.Out(T.Sheet($"<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs));
+    private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };   // S4a: these tests pin the XSLT 2.0 formatting path
+    private static string Run(string call) => T.Out(T.Sheet($"<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs), options: V20);
 
-    private static string? Code(string call) => T.Code(T.Sheet($"<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs));
+    private static string? Code(string call) => T.Code(T.Sheet($"<xsl:template match='/'><xsl:value-of select=\"{call}\"/></xsl:template>", Xs), options: V20);
 
     private const string Dt = "xs:dateTime('2003-09-07T14:05:09.456+05:30')";
 

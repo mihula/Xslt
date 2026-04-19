@@ -140,6 +140,12 @@ public class MapsAndFunctionsTests
             (Out("<out><xsl:analyze-string select=\"'ab'\" regex=\"(?:a)b\"><xsl:matching-substring>1</xsl:matching-substring></xsl:analyze-string></out>"),
              T.Code(Sheet("<xsl:template match=\"/\"><xsl:analyze-string select=\"'ab'\" regex=\"(?:a)b\"><xsl:matching-substring/></xsl:analyze-string></xsl:template>", "2.0"), options: V20)));
 
+    [Fact]
+    public void FnMatches_UsesTheXPath31RegexSyntaxInXslt30Only() =>
+        Assert.Equal(("<out>true</out>", "FORX0002"),
+            (Out("<out><xsl:value-of select=\"matches('ab', '(?:a)b')\"/></out>"),
+             T.Code(Sheet("<xsl:template match=\"/\"><xsl:value-of select=\"matches('ab', '(?:a)b')\"/></xsl:template>", "2.0"), options: V20)));
+
     // ------------------------------------------------------------------ formatting adapter
 
     [Fact]
