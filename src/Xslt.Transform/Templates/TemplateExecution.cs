@@ -10,6 +10,7 @@ internal static class TemplateExecution
     /// <summary>Applies the templates of <paramref name="mode"/> to each node of <paramref name="nodes"/> (focus: the node, its position and the count).</summary>
     public static void Apply(ExecContext ctx, ISequence nodes, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
     {
+        RecursionGuard.Check();
         var run = ctx.Run;
         var rules = run.Model.RulesFor(mode);
         bool v30 = run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;

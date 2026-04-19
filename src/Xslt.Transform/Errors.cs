@@ -29,3 +29,13 @@ public sealed class XsltDynamicException : XPathErrorException
     /// <summary>Re-wraps an XPath error (the message already starts with the code).</summary>
     internal static XsltDynamicException FromXPath(XPathErrorException e) => new(e.ErrorCode, e.Message, true);
 }
+
+/// <summary>Engine limit: runaway recursion (templates, functions) becomes a dynamic error instead of a process-killing stack overflow.</summary>
+internal static class RecursionGuard
+{
+    public static void Check()
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XsltDynamicException("XTDE9001", "Recursion is too deep: the execution stack is exhausted (probable infinite recursion)");
+    }
+}

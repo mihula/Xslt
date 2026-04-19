@@ -35,7 +35,8 @@ internal sealed class CopySelectInstruction(XPathExpression select, Instruction 
         {
             dc.ContextItem = items[0]; dc.Position = 1; dc.Size = 1;
             holder.Value = items[0];
-            copy.Execute(ctx, output);
+            // XSLT 3.0 11.9.1: the select changes the focus, so there is no current template rule inside (xsl:next-match is XTDE0560).
+            copy.Execute(ctx.WithoutCurrentRule(), output);
         }
         finally
         {
