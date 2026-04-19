@@ -37,4 +37,13 @@ internal sealed class ModeTable(Dictionary<QName, ModeInfo> modes)
     public bool Declares(QName mode) => modes.ContainsKey(mode);
 
     public IReadOnlyCollection<QName> Names => modes.Keys;
+
+    /// <summary>S6: this table plus the modes that a package acquired from a used package (a mode declared here keeps its own declaration).</summary>
+    public ModeTable WithInherited(IReadOnlyDictionary<QName, ModeInfo> inherited)
+    {
+        if (inherited.Count == 0) return this;
+        var merged = new Dictionary<QName, ModeInfo>(modes);
+        foreach (var (name, info) in inherited) merged.TryAdd(name, info);
+        return new ModeTable(merged);
+    }
 }

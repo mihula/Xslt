@@ -17,7 +17,13 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     public SequenceConstructor Body { get; set; } = SequenceConstructor.Empty;
 
     /// <summary>XSLT 3.0 (S1, declaration side): the function is <c>public</c> or <c>final</c> and so may be the initial function of a transformation.</summary>
-    public bool IsPublic { get; init; }
+    public bool IsPublic { get; set; }
+
+    /// <summary>S6: the package that contains the declaration (null: the stylesheet has one package).</summary>
+    public Packages.PackageHandle? Owner { get; set; }
+
+    /// <summary>S6: an abstract function that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
+    public bool IsAbstract { get; set; }
 
     /// <summary>
     /// Calls the function: the arguments are converted to the declared parameter types (function conversion rules, XTTE0790), the body
@@ -32,6 +38,8 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
 
     private ISequence Invoke(RunState run, ISequence[] args, string argumentError)
     {
+        if (IsAbstract) throw new XsltDynamicException("XTDE3052", $"The abstract function {Name} was called, but no package overrides it");
+        using var inPackage = run.EnterPackage(Owner);
         var dc = run.GlobalContext.WithFocus(null, 0, 0);
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
         for (int i = 0; i < parameterNames.Length; i++)
@@ -93,14 +101,18 @@ internal static class UserFunctions
         if (cc.UserFunctions.ContainsKey(key)) return;
         var slot = new FunctionSlot();
         cc.UserFunctions[key] = slot;
-        cc.Functions.Register(name, ps.Length, (dc, args) =>
+        RegisterSlot(cc, name, ps.Length, slot);
+    }
+
+    /// <summary>Makes the function that <paramref name="slot"/> holds callable from the expressions of <paramref name="cc"/> (S6 also does this for the functions that a package acquires from a used package).</summary>
+    internal static void RegisterSlot(CompileContext cc, QName name, int arity, FunctionSlot slot) =>
+        cc.Functions.Register(name, arity, (dc, args) =>
         {
             var fn = slot.Winner!;
             if (!dc.TryGetVariable(RunHolder.VariableName, out var h) || h is not RunHolder holder)
                 throw new XsltDynamicException("XTDE0000", "A stylesheet function was called outside a transformation");
             return fn.Call(holder.Run, args);
         });
-    }
 
     /// <summary>Pass 2: compiles the declaration and registers it as the candidate for its name and arity.</summary>
     public static void Compile(CompileContext cc, Declaration d, Scope scope)

@@ -33,6 +33,11 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             options.EnableAssertions = level >= Applicability.Level30; // xsl:assert exists (and is enabled) at XSLT 3.0 level only
+            if (request.Packages.Count > 0)
+            {
+                var libraries = request.Packages;
+                options.PackageResolver = name => libraries.Where(p => p.Name == name).Select(p => new XsltPackageSource(p.Name, p.Version, p.BaseUri, () => new MemoryStream(p.Bytes))).ToList();
+            }
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 
             var t = executable.CreateTransformation();

@@ -16,8 +16,13 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
     private readonly Static.StylesheetValidator _validator = new(cc);
     private int _nextPrecedence;
     private int _nextOrder;
+    /// <summary>S6: greater than zero while an imported module (or a module it includes) is being flattened; xsl:use-package is not allowed there (XTSE3008).</summary>
+    private int _importDepth;
 
     public List<Declaration> Declarations { get; } = [];
+
+    /// <summary>S6: the root element of the principal module (xsl:stylesheet, xsl:transform or xsl:package), after validation and use-when.</summary>
+    public XElement? PrincipalRoot { get; private set; }
 
     public void Load(Uri baseUri, Stream stream)
     {
@@ -178,7 +183,8 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
 
     private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null, XElement? preloadedRoot = null)
     {
-        var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path));
+        var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path), allowPackage: path.Count == 1);
+        PrincipalRoot ??= root;
         var own = new List<XElement>();
         var imports = new List<(XElement Element, Uri ModuleUri)>();
         int importFloor = _nextPrecedence;   // the modules imported by this stylesheet level get precedences [importFloor, own precedence)
@@ -189,7 +195,8 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             if (_preloaded.Remove(imp, out var pre))
             {
                 path.Add(pre.Key);
-                LoadModule(pre.Doc, pre.Target, path, pre.Fragment, pre.Root);
+                _importDepth++;
+                try { LoadModule(pre.Doc, pre.Target, path, pre.Fragment, pre.Root); } finally { _importDepth--; }
                 path.RemoveAt(path.Count - 1);
                 continue;
             }
@@ -199,7 +206,8 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             XDocument idoc;
             using (var s = Open(target, "XTSE0165")) idoc = Parse(target, s);
             path.Add(key);
-            LoadModule(idoc, target, path, importFragment);
+            _importDepth++;
+            try { LoadModule(idoc, target, path, importFragment); } finally { _importDepth--; }
             path.RemoveAt(path.Count - 1);
         }
 
@@ -243,6 +251,8 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             {
                 // Pin the effective base URI on the declaration so it survives flattening: the URI of the module that contains
                 // the declaration (not of the module that includes it) is what relative URIs in its expressions resolve against.
+                if (_importDepth > 0 && child.Name == XsltNs.Xsl + "use-package")
+                    throw new XsltStaticException("XTSE3008", "xsl:use-package is not allowed in a module that is imported into a package");
                 string? b = EffectiveBaseString(child, moduleUri);
                 if (b != null) child.SetAttributeValue(XsltNs.XmlBase, b);
                 own.Add(child);
@@ -252,12 +262,15 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
     }
 
     /// <summary>Returns the xsl:stylesheet / xsl:transform element of a module (synthesizing it for a simplified stylesheet), after whitespace stripping.</summary>
-    private XElement StylesheetElement(XDocument doc, XElement? embedded = null, Action<XElement>? onReference = null)
+    private XElement StylesheetElement(XDocument doc, XElement? embedded = null, Action<XElement>? onReference = null, bool allowPackage = false)
     {
         var root = embedded ?? doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
         StripStylesheetWhitespace(root);
-        if (root.Name == XsltNs.Xsl + "stylesheet" || root.Name == XsltNs.Xsl + "transform")
+        if (root.Name == XsltNs.Xsl + "stylesheet" || root.Name == XsltNs.Xsl + "transform"
+            || (root.Name == XsltNs.Xsl + "package" && options.ProcessorVersion == XsltProcessorVersion.Xslt30))   // S6: an explicit package
         {
+            if (root.Name == XsltNs.Xsl + "package" && !allowPackage)
+                throw new XsltStaticException("XTSE0165", "An xsl:package cannot be included or imported as a stylesheet module");
             if (root.Attribute("version") == null)
                 throw new XsltStaticException("XTSE0010", $"xsl:{root.Name.LocalName} requires the attribute 'version'");
             _validator.ProcessModule(root, onReference);

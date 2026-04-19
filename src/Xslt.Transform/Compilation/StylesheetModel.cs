@@ -35,6 +35,15 @@ internal sealed class StylesheetModel
     /// <summary>The stylesheet functions by name and arity (S1: the initial function is looked up here).</summary>
     public IReadOnlyDictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; init; } = new Dictionary<(QName, int), Functions.User.FunctionSlot>();
 
+    /// <summary>S6: the (implicit or explicit) package that the stylesheet is: its visibilities decide which components can be entered from outside; null in XSLT 2.0 mode.</summary>
+    public Packages.PackageInfo? Package { get; init; }
+    /// <summary>S6: identifies this package at run time (null when the stylesheet has a single package).</summary>
+    public Packages.PackageHandle? Handle { get; init; }
+    /// <summary>S6: the packages used directly or indirectly, every package after the packages it uses; empty when the stylesheet has a single package.</summary>
+    public IReadOnlyList<StylesheetModel> UsedPackages { get; init; } = [];
+    /// <summary>S6: the global variables that this package acquired from a used package: their values are those of the declaring package.</summary>
+    public IReadOnlyList<(QName Name, Packages.PackageHandle From)> ImportedVariables { get; init; } = [];
+
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,
         Dictionary<QName, AttributeSet> attributeSets, SourceWhitespaceRules? whitespace, SerializationParameters output)
@@ -44,7 +53,8 @@ internal sealed class StylesheetModel
     }
 
     /// <summary>True when at least one template names <paramref name="mode"/> explicitly (or it is the default mode); rules for <c>#all</c> alone do not declare a mode.</summary>
-    public bool HasMode(QName mode) => (_modes.ContainsKey(mode) || ModeTable.Declares(mode)) && !(mode != Templates.ModeNames.Default && ModeTable.Get(mode).Visibility == "private");
+    public bool HasMode(QName mode) => (_modes.ContainsKey(mode) || ModeTable.Declares(mode))
+        && (Package != null ? Package.IsEligibleMode(mode) : !(mode != Templates.ModeNames.Default && ModeTable.Get(mode).Visibility == "private"));
 
     /// <summary>The template rules of a mode, best match first. A mode without declared rules only has the rules declared for #all.</summary>
     public RuleSet RulesFor(QName mode) => _modes.TryGetValue(mode, out var r) ? r : _allModeRules;

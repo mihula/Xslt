@@ -159,7 +159,10 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     private TransformRequest BuildRequest(TestSet set, TestCase tc, XsltEnvironment? env, List<string> messages, List<(Uri, OutputDocument)> resultDocs)
     {
-        if (tc.HasPackage || env is { HasPackage: true }) throw new EnvError("packages are not supported");
+        // XSLT 3.0 packages: a package of role principal is the stylesheet; the others are the libraries that xsl:use-package finds by name and version.
+        var packages = new List<(PackageRef Package, string Dir)>();
+        if (env != null) foreach (var p in env.Packages) packages.Add((p, env.BaseDir));
+        foreach (var p in tc.Packages) packages.Add((p, set.Dir));
         // An environment's <schema> is what a schema-aware processor imports. It is not an obstacle here: a test that really needs schema
         // awareness has the schema_aware dependency (bucket B, never run), the stylesheet of a test that expects a basic processor to
         // reject xsl:import-schema or @type (schema_aware satisfied="false": import-schema-191, type-0303) must be run, and the others
@@ -171,11 +174,13 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         // of such an environment is only a module that the embedded one includes or imports (resolved against the source's own URI).
         var sheets = tc.Stylesheets.Count > 0 ? tc.Stylesheets : env?.Stylesheets ?? [];
         var embedded = tc.Stylesheets.Count == 0 ? env?.Sources.FirstOrDefault(s => s.DefinesStylesheet && s.File != null) : null;
-        var principal = embedded != null ? new StylesheetRef { File = embedded.File, Role = "principal" }
+        var principalPackage = packages.FirstOrDefault(x => x.Package.Role == "principal");
+        var principal = principalPackage.Package != null ? new StylesheetRef { File = principalPackage.Package.File, Role = "principal" }
+            : embedded != null ? new StylesheetRef { File = embedded.File, Role = "principal" }
             : sheets.FirstOrDefault(s => s.Role == "principal") ?? sheets.FirstOrDefault(s => s.Role != "secondary") ?? sheets.FirstOrDefault();
         if (principal?.File == null)
             throw new EnvError(env?.Sources.Any(s => s.DefinesStylesheet) == true ? "stylesheet embedded in an inline source (unsupported)" : "no stylesheet");
-        var sheetPath = Path.GetFullPath(Path.Combine(embedded != null ? env!.BaseDir : set.Dir, principal.File.Replace('/', Path.DirectorySeparatorChar)));
+        var sheetPath = Path.GetFullPath(Path.Combine(principalPackage.Package != null ? principalPackage.Dir : embedded != null ? env!.BaseDir : set.Dir, principal.File.Replace('/', Path.DirectorySeparatorChar)));
         byte[] bytes;
         try { bytes = File.ReadAllBytes(sheetPath); }
         catch (IOException ex) { throw new EnvError("cannot read stylesheet: " + ex.Message); }
@@ -189,6 +194,17 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var outFile = tc.Output?.File;
         var baseOut = new Uri(outFile != null ? Path.GetFullPath(Path.Combine(set.Dir, outFile.Replace('/', Path.DirectorySeparatorChar))) : Path.Combine(set.Dir, "result.xml"));
         var req = new TransformRequest { StylesheetUri = sheetUri, Stylesheet = bytes, BaseOutputUri = baseOut };
+        foreach (var (pkg, dir) in packages)
+        {
+            if (pkg.Role == "principal" || pkg.File == null) continue;
+            var path = Path.GetFullPath(Path.Combine(dir, pkg.File.Replace('/', Path.DirectorySeparatorChar)));
+            byte[] pkgBytes;
+            try { pkgBytes = File.ReadAllBytes(path); }
+            catch (IOException ex) { throw new EnvError("cannot read package: " + ex.Message); }
+            // Without a uri / package-version in the catalog the package says it itself (name and package-version of its xsl:package element).
+            var (rootName, rootVersion) = EmbeddedStylesheet.PackageIdentity(pkgBytes);
+            req.Packages.Add(new PackageResource(pkg.Name ?? rootName ?? "", pkg.Version ?? rootVersion ?? "1", new Uri(path), pkgBytes));
+        }
         req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 
         // ---- environment: sources, resources, collections

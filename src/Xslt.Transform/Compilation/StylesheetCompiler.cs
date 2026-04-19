@@ -12,13 +12,22 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
+        // XSLT 3.0 (S6): the stylesheet is a package (implicit or explicit) that may use other packages, each compiled on its own.
+        if (options.ProcessorVersion == XsltProcessorVersion.Xslt30)
+            return new Packages.PackageCompiler(options, security).CompilePrincipal(baseUri, stylesheet);
         var cc = new CompileContext(options);
         var loader = new ModuleLoader(cc, security);
         loader.Load(baseUri, stylesheet);
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
+        DeclareNames(cc, loader.Declarations);
+        CompileDeclarations(cc, loader.Declarations);
+        return Build(cc, null);
+    }
 
-        // Pass 1: names of the global variables and parameters, so that every expression may refer to every global.
-        foreach (var d in loader.Declarations)
+    /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
+    internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations)
+    {
+        foreach (var d in declarations)
         {
             var el = d.Element;
             if (el.Name == XsltNs.Xsl + "function") { Functions.User.UserFunctions.Predeclare(cc, el); continue; }
@@ -26,20 +35,22 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             var scope = cc.RootScopeFor(el);
             cc.GlobalVariableNames.Add(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el));
         }
-
-        // Namespace aliases must be known before any literal result element is compiled.
-        foreach (var d in loader.Declarations)
-            if (d.Element.Name == XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
-        cc.Aliases.Resolve();
-
-        // Pass 2: compile every declaration (imported modules first, so later registrations win ties by order).
-        foreach (var d in loader.Declarations)
-            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
-
-        return Build(cc);
     }
 
-    private static StylesheetModel Build(CompileContext cc)
+    /// <summary>Pass 2: compiles every declaration (imported modules first, so later registrations win ties by order).</summary>
+    internal static void CompileDeclarations(CompileContext cc, IEnumerable<Declaration> declarations)
+    {
+        var all = declarations as IReadOnlyList<Declaration> ?? declarations.ToList();
+        // Namespace aliases must be known before any literal result element is compiled.
+        foreach (var d in all)
+            if (d.Element.Name == XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
+        cc.Aliases.Resolve();
+        foreach (var d in all)
+            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
+    }
+
+    /// <summary>Builds the immutable model from what the declaration handlers registered. <paramref name="link"/> (S6) carries what a package acquired from the packages it uses.</summary>
+    internal static StylesheetModel Build(CompileContext cc, Packages.PackageInfo? package, Packages.PackageLink? link = null)
     {
         // Mode tables: the rules of a mode plus the #all rules, best first.
         var allRules = Sort(cc.AllModeRules);
@@ -80,6 +91,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         var outputs = cc.Outputs.Build();
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
         var modeTable = Modes.ModeDeclarations.Build(cc);
+        if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
         {
             Outputs = outputs,
@@ -90,6 +102,10 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),
             GlobalContextItem = cc.StaticDecls.GlobalContextItem,
             UserFunctions = cc.UserFunctions,
+            Package = package,
+            Handle = link?.Handle,
+            UsedPackages = link?.UsedPackages ?? [],
+            ImportedVariables = link?.ImportedVariables ?? [],
         };
     }
 

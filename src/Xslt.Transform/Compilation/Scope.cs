@@ -45,6 +45,8 @@ internal sealed class NsInfo
     public string DefaultCollation { get; init; } = "";
     /// <summary>XSLT 3.0: the in-scope <c>[xsl:]expand-text</c> value; text nodes are text value templates when true.</summary>
     public bool ExpandText { get; init; }
+    /// <summary>S6: the function library of the expressions in scope when it is not the one of the compilation (an overriding function sees <c>xsl:original()</c>); null otherwise.</summary>
+    public Xslt.XPath.Functions.FunctionLibrary? Functions { get; init; }
 }
 
 internal sealed record VarChain(QName Name, VarChain? Next);
@@ -65,6 +67,14 @@ internal sealed class Scope
     public Scope(CompileContext cc, NsInfo ns, VarChain? vars) { _cc = cc; Ns = ns; Vars = vars; }
 
     public static Scope Initial(CompileContext cc) => new(cc, new NsInfo(), null);
+
+    /// <summary>S6: the same scope with another function library for its expressions.</summary>
+    public Scope WithFunctions(Xslt.XPath.Functions.FunctionLibrary functions) => new(_cc, new NsInfo
+    {
+        Namespaces = Ns.Namespaces, XPathDefaultNamespace = Ns.XPathDefaultNamespace, ExcludedUris = Ns.ExcludedUris, BaseUri = Ns.BaseUri,
+        ExtensionUris = Ns.ExtensionUris, Backwards = Ns.Backwards, Forwards = Ns.Forwards, Version = Ns.Version, DefaultCollation = Ns.DefaultCollation,
+        ExpandText = Ns.ExpandText, Functions = functions,
+    }, Vars);
 
     public Scope WithVariable(QName name) => new(_cc, Ns, new VarChain(name, Vars));
 
@@ -183,6 +193,7 @@ internal sealed class Scope
             Forwards = forwards,
             DefaultCollation = dcAttr?.Value.Trim() ?? Ns.DefaultCollation,
             ExpandText = etAttr == null ? Ns.ExpandText : ParseExpandText(etAttr.Value),
+            Functions = Ns.Functions,
         }, Vars);
     }
 
@@ -191,7 +202,7 @@ internal sealed class Scope
 
     private StaticContext BuildStatic()
     {
-        var b = StaticContext.CreateBuilder().Functions(_cc.Functions);
+        var b = StaticContext.CreateBuilder().Functions(Ns.Functions ?? _cc.Functions);
         b.BaseUri(Ns.BaseUri.Length > 0 ? Ns.BaseUri : null);
         if (Ns.DefaultCollation.Length > 0)
         {
