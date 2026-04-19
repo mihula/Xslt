@@ -135,7 +135,7 @@ internal static class SignatureParser
                 case "text": return (Kind(NodeTestKind.Text), false);
                 case "comment": return (Kind(NodeTestKind.Comment), false);
                 case "processing-instruction": return (Kind(NodeTestKind.PI), false);
-                case "namespace-node": return (Kind(NodeTestKind.AnyNode), false);
+                case "namespace-node": return (Kind(NodeTestKind.NamespaceNode), false);
                 case "document-node": return (DocumentNode(), false);
                 case "element": return (NamedKind(NodeTestKind.Element), false);
                 case "attribute": return (NamedKind(NodeTestKind.Attribute), false);

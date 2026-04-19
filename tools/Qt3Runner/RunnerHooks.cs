@@ -15,11 +15,19 @@ internal static class RunnerHooks
         dyn.XmlParser = new XmlHook();
     }
 
+    /// <summary>
+    /// The environment the QT3 catalog assumes (fn-environment-variable, fn-available-environment-variables): a processor either exposes no variables or
+    /// exactly the test-driver convention QTTEST=42, QTTEST2=other, QTTESTEMPTY="". The runner exposes those three and nothing from the host process,
+    /// so results do not depend on the machine the suite runs on.
+    /// </summary>
     private sealed class ProcessEnvironment : IEnvironmentProvider
     {
-        public string? GetVariable(string name) => Environment.GetEnvironmentVariable(name);
-        public IReadOnlyList<string> VariableNames =>
-            Environment.GetEnvironmentVariables().Keys.Cast<string>().OrderBy(k => k, StringComparer.Ordinal).ToList();
+        private static readonly Dictionary<string, string> Vars = new(StringComparer.Ordinal)
+        {
+            ["QTTEST"] = "42", ["QTTEST2"] = "other", ["QTTESTEMPTY"] = "",
+        };
+        public string? GetVariable(string name) => Vars.TryGetValue(name, out var v) ? v : null;
+        public IReadOnlyList<string> VariableNames => Vars.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
     }
 
     private sealed class FileTextResolver(QtEnvironment? env) : IUnparsedTextResolver
@@ -57,8 +65,8 @@ internal static class RunnerHooks
             string text;
             try
             {
-                // a leading byte order mark selects UTF-8/UTF-16 when no encoding was requested
-                if (encoding == null && bytes.Length >= 2 && ((bytes[0] == 0xFE && bytes[1] == 0xFF) || (bytes[0] == 0xFF && bytes[1] == 0xFE)))
+                // a leading byte order mark selects the byte order of UTF-16 (and UTF-16 itself when no encoding was requested)
+                if ((encoding == null || enc.CodePage is 1200 or 1201) && bytes.Length >= 2 && ((bytes[0] == 0xFE && bytes[1] == 0xFF) || (bytes[0] == 0xFF && bytes[1] == 0xFE)))
                     enc = new UnicodeEncoding(bytes[0] == 0xFE, true, true);
                 text = enc.GetString(bytes);
             }
@@ -75,20 +83,39 @@ internal static class RunnerHooks
     {
         public INode ParseXml(string text, string? baseUri, DynamicContext context)
         {
-            try { return XdmTreeBuilder.Parse(text, new XdmTreeBuilderOptions { AllowDtd = true }).Root; }
+            try
+            {
+                // external DTD subsets and entities are resolved against the static base URI, which also becomes the base URI of the result
+                var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Parse, XmlResolver = new System.Xml.XmlUrlResolver() };
+                using var sr = new StringReader(text);
+                using var reader = System.Xml.XmlReader.Create(sr, settings, baseUri ?? "");
+                var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = true });
+                doc.NoDocumentUri = true;
+                return doc.Root;
+            }
             catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
+            catch (IOException ex) { throw new XPathException("FODC0006", ex.Message); }
         }
 
         public INode ParseXmlFragment(string text, string? baseUri, DynamicContext context)
         {
             try
             {
-                // a text declaration at the start of the fragment is allowed and ignored
-                text = System.Text.RegularExpressions.Regex.Replace(text, @"^<\?xml\s[^>]*\?>", "");
+                // a text declaration (TextDecl: optional version, mandatory encoding, no standalone) at the start of the fragment is allowed and ignored;
+                // any other XML declaration is an error
+                if (System.Text.RegularExpressions.Regex.IsMatch(text, @"^<\?xml\s"))
+                {
+                    var decl = System.Text.RegularExpressions.Regex.Match(text,
+                        @"^<\?xml(\s+version\s*=\s*(""[^""]*""|'[^']*'))?\s+encoding\s*=\s*(""[A-Za-z][A-Za-z0-9._-]*""|'[A-Za-z][A-Za-z0-9._-]*')\s*\?>");
+                    if (!decl.Success) throw new XPathException("FODC0006", "invalid text declaration in the fragment");
+                    text = text[decl.Length..];
+                }
                 var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>").Root;
                 var b = new XdmTreeBuilder(baseUri);
                 Copy(b, wrapped.Children.First());
-                return b.Complete().Root;
+                var fragment = b.Complete();
+                fragment.NoDocumentUri = true;
+                return fragment.Root;
             }
             catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
         }

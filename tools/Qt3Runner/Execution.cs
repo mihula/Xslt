@@ -99,6 +99,8 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             if (env.HasSchema) throw new EnvError("environment imports a schema (unsupported)");
             if (env.Collations.Any(c => c.IsDefault && c.Uri != DynamicContext.CodepointCollation))
                 throw new EnvError("environment sets a non-codepoint default collation (unsupported)");
+            if (env.Collations.Any(c => c.Uri == CaseblindCollation.UriValue))
+                sb.Collations(new CollationRegistry().Register(CaseblindCollation.Instance));
             foreach (var (prefix, uri) in env.Namespaces)
             {
                 if (prefix.Length == 0) sb.DefaultElementNamespace(uri); else sb.AddNamespace(prefix, uri);
@@ -172,6 +174,12 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
                 cols[col.Uri] = items;
             }
             dyn.CollectionResolver = uri => cols.TryGetValue(uri ?? "", out var s) ? s : null;
+            // the documents of a collection are also reachable through fn:doc(document-uri($doc)): same instance, so node identity holds
+            var byFile = new Dictionary<string, INode>(StringComparer.Ordinal);
+            foreach (var src in env.Collections.SelectMany(cl => cl.Sources).Where(x => x.File != null))
+                byFile[new Uri(Path.GetFullPath(Path.Combine(env.BaseDir, src.File!.Replace('/', Path.DirectorySeparatorChar)))).AbsoluteUri] = LoadDoc(env, src).Root;
+            var previous = dyn.DocumentResolver;
+            dyn.DocumentResolver = abs => previous?.Invoke(abs) ?? (byFile.TryGetValue(abs, out var d) ? d : null);
         }
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
@@ -217,4 +225,14 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         catch (XPathStaticException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
         catch (XPathException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
     }
+}
+
+/// <summary>The catalog collation <c>http://www.w3.org/2010/09/qt-fots-catalog/collation/caseblind</c>: strings compare case-insensitively (otherwise by codepoint).</summary>
+internal sealed class CaseblindCollation : XPathCollation
+{
+    public const string UriValue = "http://www.w3.org/2010/09/qt-fots-catalog/collation/caseblind";
+    public static readonly CaseblindCollation Instance = new();
+    public override string Uri => UriValue;
+    public override string Key(string s) => s.ToLowerInvariant();
+    public override int Compare(string a, string b) => Xslt.XPath.Xdm.Atomics.CodepointCompare(Key(a), Key(b));
 }

@@ -175,11 +175,12 @@ public static class RegexTranslator
             // Unicode block names of the F&O 3.x level (XSD 1.1 block list); the 2.0 level rejects them (see ParseEscape).
             ["IsSupplementaryPrivateUseArea-A"] = [(0xF0000, 0xFFFFD)],
             ["IsSupplementaryPrivateUseArea-B"] = [(0x100000, 0x10FFFD)],
+            ["IsEmoticons"] = [(0x1F600, 0x1F64F)],   // blocks added after the XSD 1.0 list (F&O 3.1 uses the current Unicode block names)
         };
 
         private static readonly HashSet<string> AstralOnly = ["IsOldItalic", "IsGothic", "IsDeseret", "IsByzantineMusicalSymbols",
             "IsMusicalSymbols", "IsMathematicalAlphanumericSymbols", "IsCJKUnifiedIdeographsExtensionB",
-            "IsCJKCompatibilityIdeographsSupplement", "IsTags", "IsSupplementaryPrivateUseArea-A", "IsSupplementaryPrivateUseArea-B"];
+            "IsCJKCompatibilityIdeographsSupplement", "IsTags", "IsSupplementaryPrivateUseArea-A", "IsSupplementaryPrivateUseArea-B", "IsEmoticons"];
 
         public static bool IsAstralOnlyBlock(string name) => AstralOnly.Contains(name);
 
@@ -463,7 +464,7 @@ public static class RegexTranslator
                     string name = p.Substring(_i + 1, close - _i - 1);
                     if (!Categories.Contains(name) && !(name.StartsWith("Is", StringComparison.Ordinal) && name.Length > 2 && IsBlockName(name)))
                         throw Fail($"unknown category or block '{name}'");
-                    if (!strictXsd10 && name.StartsWith("IsSupplementaryPrivateUseArea-", StringComparison.Ordinal)) throw Fail($"unknown category or block '{name}'");
+                    if (!strictXsd10 && (name.StartsWith("IsSupplementaryPrivateUseArea-", StringComparison.Ordinal) || name == "IsEmoticons")) throw Fail($"unknown category or block '{name}'");
                     AddProperty(cls, name, e == 'P');
                     _i = close + 1;
                     return null;

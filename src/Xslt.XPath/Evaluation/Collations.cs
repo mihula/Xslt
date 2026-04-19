@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
@@ -59,27 +60,39 @@ public sealed class HtmlAsciiCaseInsensitiveCollation : XPathCollation
 }
 
 /// <summary>A linguistic collation built on the .NET culture data: a culture, comparison options and an optional upper-first rule.</summary>
-public sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst) : XPathCollation
+public sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst, bool identical = false) : XPathCollation
 {
     public override string Uri => uri;
 
     public override int Compare(string a, string b)
     {
-        if (!upperFirst) return Norm(info.Compare(a, b, options));
-        int c = info.Compare(a, b, options | CompareOptions.IgnoreCase);
-        if (c != 0) return Norm(c);
-        // Equal ignoring case: the default tertiary order puts lower case first, upper-first reverses that tie-break.
-        return -Norm(info.Compare(a, b, options));
+        int r;
+        if (!upperFirst) r = Norm(info.Compare(a, b, options));
+        else
+        {
+            int c = info.Compare(a, b, options | CompareOptions.IgnoreCase);
+            if (c != 0) return Norm(c);
+            // Equal ignoring case: the default tertiary order puts lower case first, upper-first reverses that tie-break.
+            r = -Norm(info.Compare(a, b, options));
+        }
+        // strength=identical: strings that compare equal at every level still differ when their canonical decompositions differ
+        if (r == 0 && identical) r = Xslt.XPath.Xdm.Atomics.CodepointCompare(a.Normalize(NormalizationForm.FormD), b.Normalize(NormalizationForm.FormD));
+        return r;
     }
 
-    public override string Key(string s) => Convert.ToHexString(info.GetSortKey(s, options).KeyData);
+    public override string Key(string s) => Convert.ToHexString(info.GetSortKey(s, options).KeyData) + (identical ? "|" + s.Normalize(NormalizationForm.FormD) : "");
 
     public override int IndexOf(string s, string sub, out int matchLength)
     {
         // Linguistic matching: try every substring length at each start (matches may differ in length, e.g. ligatures).
+        // With ignorable characters (alternate=blanked/shifted) a match starts at a character that counts: leading ignorables stay outside it.
+        bool skipIgnorable = (options & CompareOptions.IgnoreSymbols) != 0 && info.Compare(sub, "", options) != 0;
         for (int i = 0; i <= s.Length; i++)
+        {
+            if (skipIgnorable && i < s.Length && info.Compare(s.AsSpan(i, 1), "", options) == 0) continue;
             for (int len = 0; i + len <= s.Length; len++)
                 if (info.Compare(s.AsSpan(i, len), sub, options) == 0) { matchLength = len; return i; }
+        }
         matchLength = 0;
         return -1;
     }
@@ -87,7 +100,7 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
     // CompareInfo.IsPrefix/IsSuffix reject CompareOptions.NumericOrdering (ArgumentException); Compare accepts it, so scan lengths.
     public override bool StartsWith(string s, string prefix)
     {
-        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsPrefix(s, prefix, options);
+        if ((options & (CompareOptions.NumericOrdering | CompareOptions.IgnoreSymbols)) == 0) return info.IsPrefix(s, prefix, options);
         for (int len = 0; len <= s.Length; len++)
             if (info.Compare(s.AsSpan(0, len), prefix, options) == 0) return true;
         return false;
@@ -95,7 +108,7 @@ public sealed class CultureCollation(string uri, CompareInfo info, CompareOption
 
     public override bool EndsWith(string s, string suffix)
     {
-        if ((options & CompareOptions.NumericOrdering) == 0) return info.IsSuffix(s, suffix, options);
+        if ((options & (CompareOptions.NumericOrdering | CompareOptions.IgnoreSymbols)) == 0) return info.IsSuffix(s, suffix, options);
         for (int start = s.Length; start >= 0; start--)
             if (info.Compare(s.AsSpan(start), suffix, options) == 0) return true;
         return false;
@@ -207,27 +220,54 @@ public static class Collations
     {
         string? lang = null, strength = null, caseFirst = null, fallback = null, alternate = null;
         bool numeric = false, caseLevel = false;
+        var parts = new List<(string K, string V)>();
         foreach (var part in query.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             int eq = part.IndexOf('=');
             if (eq < 0) return null;
-            string k = part[..eq], v = Uri_Unescape(part[(eq + 1)..]);
+            parts.Add((part[..eq], Uri_Unescape(part[(eq + 1)..])));
+        }
+        // fallback is read first: it decides whether parameters this processor cannot honour are ignored (yes, the default) or an error (no)
+        foreach (var (k, v) in parts) if (k == "fallback") fallback = v;
+        if (fallback is not (null or "yes" or "no")) return null;
+        bool strict = fallback == "no";
+        foreach (var (k, v) in parts)
+        {
             switch (k)
             {
                 case "lang": lang = v; break;
                 case "strength": strength = v; break;
-                case "caseFirst": caseFirst = v; break;
-                case "fallback": fallback = v; break;
-                case "numeric": numeric = v == "yes"; break;
-                case "alternate": alternate = v; break;
-                case "caseLevel": caseLevel = v == "yes"; break;
-                case "backwards" or "normalization" or "maxVariable" or "reorder": break; // accepted, not implemented (.NET has no equivalent)
+                case "caseFirst":
+                    if (strict && v is not ("upper" or "lower" or "no")) return null;
+                    caseFirst = v; break;
+                case "fallback": break;
+                case "numeric":
+                    if (strict && v is not ("yes" or "no")) return null;
+                    numeric = v == "yes"; break;
+                case "alternate":
+                    if (strict && v is not ("non-ignorable" or "blanked" or "shifted")) return null;
+                    alternate = v; break;
+                case "caseLevel":
+                    if (strict && v is not ("yes" or "no")) return null;
+                    caseLevel = v == "yes"; break;
+                case "normalization":
+                    if (strict && v is not ("yes" or "no")) return null;
+                    break; // .NET compares canonically equivalent strings as equal either way
+                case "backwards":
+                    if (strict && (v is not ("yes" or "no") || v == "yes")) return null;   // French accent ordering is not available in .NET
+                    break;
+                case "maxVariable" or "reorder":
+                    if (strict) return null;   // not implemented (.NET has no equivalent): refuse rather than silently differ
+                    break;
+                case "version":
+                    if (strict && !(System.Text.RegularExpressions.Regex.IsMatch(v, @"^\d+(\.\d+)*$") && int.Parse(v.Split('.')[0]) is >= 6 and <= 16)) return null;
+                    break;
                 default:
-                    if (fallback == "no") return null;
+                    if (strict) return null;
                     break;
             }
         }
-        if (strength is not (null or "primary" or "secondary" or "tertiary" or "quaternary" or "identical")) return null;
+        if (strength is not (null or "primary" or "secondary" or "tertiary" or "quaternary" or "identical")) { if (strict) return null; strength = null; }
         var options = CompareOptions.None;
         // caseLevel=yes adds a case comparison to a primary/secondary comparison, so case is not ignored.
         if (strength == "primary") options |= CompareOptions.IgnoreNonSpace | (caseLevel ? CompareOptions.None : CompareOptions.IgnoreCase);
@@ -238,7 +278,7 @@ public static class Collations
             options |= CompareOptions.IgnoreSymbols;
         if (numeric) options |= CompareOptions.NumericOrdering;
         var culture = CultureOf(lang);
-        return new CultureCollation(uri, culture.CompareInfo, options, caseFirst == "upper");
+        return new CultureCollation(uri, culture.CompareInfo, options, caseFirst == "upper", strength == "identical");
     }
 
     private static string Uri_Unescape(string s) => System.Uri.UnescapeDataString(s);

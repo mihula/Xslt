@@ -56,8 +56,8 @@ internal static class CoreFunctions
         // ---- aggregates
         l.RegisterFn("sum", 1, 2, static (_, a) => Sum(a));
         l.RegisterFn("avg", 1, 1, static (_, a) => Avg(a[0]));
-        l.RegisterFn("min", 1, 2, static (_, a) => MinMax(a[0], false));
-        l.RegisterFn("max", 1, 2, static (_, a) => MinMax(a[0], true));
+        l.RegisterFn("min", 1, 2, static (c, a) => MinMax(a[0], false, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
+        l.RegisterFn("max", 1, 2, static (c, a) => MinMax(a[0], true, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
 
         // ---- numeric
         l.RegisterFn("abs", 1, 1, static (_, a) => Abs(a[0]));
@@ -97,7 +97,7 @@ internal static class CoreFunctions
         l.RegisterFn("base-uri", 0, 1, static (c, a) =>
         {
             var n = Conv.NodeOrContext(c, a, "fn:base-uri");
-            string? uri = n is XdmNode x ? x.BaseUri : null;
+            string? uri = n == null ? null : EffectiveBaseUri(n);
             return uri == null ? Seq.Empty : XsAnyUri.Of(uri);
         });
         l.RegisterFn("id", 1, 2, static (c, a) => Id(c, a));
@@ -117,10 +117,31 @@ internal static class CoreFunctions
             c.TraceHandler?.Invoke(Conv.StringOrEmpty(a[1], "fn:trace"), a[0]);
             return a[0];
         });
-        l.RegisterFn("error", 0, 3, static (_, a) => throw RaiseError(a));
+        l.RegisterFn("error", 0, 3, static (c, a) => throw RaiseError(a, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>The base URI of a node: the document's, adjusted by <c>xml:base</c> attributes on the element and its ancestors (RFC 3986 resolution).</summary>
+    internal static string? EffectiveBaseUri(INode n)
+    {
+        if (n.Kind is not (NodeKind.Element or NodeKind.Document))
+        {
+            if (n.Parent is { } p) return EffectiveBaseUri(p);
+            return n is XdmNode xn ? xn.BaseUri : null;
+        }
+        string? parentBase = n.Parent is { } pp ? EffectiveBaseUri(pp) : (n as XdmNode)?.BaseUri;
+        if (n.Kind != NodeKind.Element) return parentBase;
+        foreach (var a in n.Attributes)
+        {
+            if (a.Name.Local != "base" || a.Name.Namespace != "http://www.w3.org/XML/1998/namespace") continue;
+            string v = a.StringValue.Trim();
+            if (Uri.TryCreate(v, UriKind.Absolute, out _)) return v;
+            if (parentBase != null && Uri.TryCreate(parentBase, UriKind.Absolute, out var b) && Uri.TryCreate(b, v, out var r)) return r.OriginalString;
+            return v;
+        }
+        return parentBase;
+    }
 
     internal static string NodeName(INode n) => n.Kind == NodeKind.ProcessingInstruction ? n.Name.Local : n.Name.ToString();
 
@@ -411,7 +432,7 @@ internal static class CoreFunctions
         XsType.Integer => 0, XsType.Decimal => 1, XsType.Float => 2, XsType.Double => 3, _ => -1,
     };
 
-    private static ISequence MinMax(ISequence arg, bool max)
+    private static ISequence MinMax(ISequence arg, bool max, bool binaryOrdering)
     {
         string fn = max ? "fn:max" : "fn:min";
         var atoms = Atomics.Atomize(arg);
@@ -421,7 +442,7 @@ internal static class CoreFunctions
         foreach (var t in atoms)
             if (Atomics.IsDateTimeFamily(t.Type) && t.Type is not (XsType.Date or XsType.DateTime or XsType.Time or XsType.YearMonthDuration or XsType.DayTimeDuration))
                 throw new XPathException("FORG0006", $"{fn}: {t.Type} values are not ordered");
-        if (atoms[0] is XsQName or XsBinary) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
+        if (atoms[0] is XsQName || (atoms[0] is XsBinary && !binaryOrdering)) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
         var commonInt = atoms[0].Type;
@@ -444,6 +465,8 @@ internal static class CoreFunctions
             if (max ? cmp > 0 : cmp < 0) best = v;
         }
         if (!numeric) return best is XsAnyUri u && atoms.Any(x => x is not XsAnyUri) ? XsString.Of(u.Value) : best;
+        // 3.1: when every value is an xs:integer (or a subtype) the selected item keeps its own type
+        if (topRank == 0 && !nan && binaryOrdering) return best;
         var target = topRank switch { 0 => commonInt, 1 => XsType.Decimal, 2 => XsType.Float, _ => XsType.Double };
         if (nan) return target == XsType.Float ? new XsFloat(float.NaN) : new XsDouble(double.NaN);
         return Atomics.Cast(best, target);
@@ -658,11 +681,11 @@ internal static class CoreFunctions
 
     // ---- fn:error
 
-    private static XPathException RaiseError(ISequence[] a)
+    private static XPathException RaiseError(ISequence[] a, bool optionalCode)
     {
         string code = "FOER0000";
-        // fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?
-        if (a.Length == 1 && a[0].Count == 0) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
+        // 2.0: fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?. From 3.1 the code is optional in every arity.
+        if (a.Length == 1 && a[0].Count == 0 && !optionalCode) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
         if (a.Length > 0 && a[0].Count > 0)
         {
             var v = Atomics.AtomizeItem(a[0][0]);

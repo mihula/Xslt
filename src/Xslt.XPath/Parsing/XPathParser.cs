@@ -606,7 +606,8 @@ internal sealed class ParserCore
 
     private bool StartsStep() => _cur.Kind is TokenKind.Name or TokenKind.Star or TokenKind.StarColonName
         or TokenKind.NameColonStar or TokenKind.At or TokenKind.DotDot or TokenKind.Dot or TokenKind.Dollar
-        or TokenKind.LParen or TokenKind.Integer or TokenKind.Decimal or TokenKind.Double or TokenKind.String or TokenKind.BracedUriStar;
+        or TokenKind.LParen or TokenKind.Integer or TokenKind.Decimal or TokenKind.Double or TokenKind.String or TokenKind.BracedUriStar
+        || (_cur.Kind == TokenKind.LBracket && Has(LanguageFeatures.ArrayConstructor));
 
     private Expr ParsePath()
     {
@@ -697,8 +698,8 @@ internal sealed class ParserCore
     private PathStep ParseAbbreviatedStep()
     {
         var test = ParseNodeTest(false);
-        // An attribute() kind test on the implicit child axis selects along the attribute axis.
-        return AxisStep(test.Kind == NodeTestKind.Attribute ? Axis.Attribute : Axis.Child, test);
+        // An attribute() kind test on the implicit child axis selects along the attribute axis, namespace-node() along the namespace axis.
+        return AxisStep(test.Kind == NodeTestKind.Attribute ? Axis.Attribute : test.Kind == NodeTestKind.NamespaceNode ? Axis.Namespace : Axis.Child, test);
     }
 
     private PathStep ParseExplicitAxisStep()
@@ -841,9 +842,10 @@ internal sealed class ParserCore
 
     // ---------- node tests ----------
 
-    private static bool IsKindTestName(ReadOnlySpan<char> n) => n is
+    private bool IsKindTestName(ReadOnlySpan<char> n) => n is
         "node" or "text" or "comment" or "processing-instruction" or "document-node" or "element" or "attribute"
-        or "schema-element" or "schema-attribute";
+        or "schema-element" or "schema-attribute"
+        || (n is "namespace-node" && Has(LanguageFeatures.InlineFunction));
 
     private NodeTest ParseNodeTest(bool attributeContext)
     {
@@ -891,6 +893,7 @@ internal sealed class ParserCore
         switch (kw)
         {
             case "node": result = new NodeTest(NodeTestKind.AnyNode); break;
+            case "namespace-node": result = new NodeTest(NodeTestKind.NamespaceNode); break;
             case "text": result = new NodeTest(NodeTestKind.Text); break;
             case "comment": result = new NodeTest(NodeTestKind.Comment); break;
             case "processing-instruction":

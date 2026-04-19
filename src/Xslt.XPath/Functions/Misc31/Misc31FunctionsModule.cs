@@ -5,8 +5,7 @@ namespace Xslt.XPath.Functions.Misc31;
 
 /// <summary>
 /// Work package X5: 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
-/// XPath 2.0 mode never sees them. Not here (they need function items, maps or arrays): fn:random-number-generator (map result)
-/// and the 3.1 map/array-aware changes to existing functions.
+/// XPath 2.0 mode never sees them. fn:random-number-generator is in RandomNumberGenerator.cs.
 /// </summary>
 public sealed class Misc31FunctionsModule : IFunctionModule
 {
@@ -32,7 +31,7 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("nilled", 0, 0, static (c, _) =>
             Conv.ContextItem(c) is INode { Kind: NodeKind.Element } ? XsBoolean.False : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:nilled", "the context item is not a node"), V30);
         r.RegisterFn("document-uri", 0, 0, static (c, _) =>
-            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && d.BaseUri is { } u ? XsAnyUri.Of(u)
+            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && !d.Document.NoDocumentUri && d.BaseUri is { } u ? XsAnyUri.Of(u)
             : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:document-uri", "the context item is not a node"), V30);
         r.RegisterFn("trace", 1, 1, static (c, a) =>
         {
@@ -49,5 +48,11 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("environment-variable", 1, 1, static (c, a) => ResourceFunctions.EnvironmentVariable(c, a), V30);
         r.RegisterFn("available-environment-variables", 0, 0, static (c, _) => ResourceFunctions.AvailableEnvironmentVariables(c), V30);
         r.RegisterFn("uri-collection", 0, 1, static (c, a) => ResourceFunctions.UriCollection(c, a), V30);
+        r.RegisterFn("random-number-generator", 0, 1, static (c, a) => RandomNumberGenerator.Run(c, a), V31);
+
+        // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
+        // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
+        r.RegisterFn("load-xquery-module", 1, 2, static (_, _) => throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor"), V31);
+        r.RegisterFn("transform", 1, 1, static (_, _) => throw new XPathException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine"), V31);
     }
 }

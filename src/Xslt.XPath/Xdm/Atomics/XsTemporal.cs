@@ -199,7 +199,7 @@ public sealed class XsGYearMonth : XsTemporal
     {
         string s = DtLex.Trim(text);
         int i = 0;
-        long y = DtLex.Year(s, ref i, "xs:gYearMonth", s);
+        long y = DtLex.Year(s, ref i, "xs:gYearMonth", s, deferRange: true);
         if (!DtLex.Expect(s, ref i, '-') || !DtLex.Digits(s, ref i, 2, out int mo) || mo < 1 || mo > 12) throw DtLex.Bad("xs:gYearMonth", s);
         return new XsGYearMonth(y, mo, DtLex.Timezone(s, i, "xs:gYearMonth", s));
     }
@@ -217,7 +217,7 @@ public sealed class XsGYear : XsTemporal
     {
         string s = DtLex.Trim(text);
         int i = 0;
-        long y = DtLex.Year(s, ref i, "xs:gYear", s);
+        long y = DtLex.Year(s, ref i, "xs:gYear", s, deferRange: true);
         return new XsGYear(y, DtLex.Timezone(s, i, "xs:gYear", s));
     }
 }

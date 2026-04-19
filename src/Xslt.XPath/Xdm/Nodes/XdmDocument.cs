@@ -28,6 +28,8 @@ public sealed class XdmDocument
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }
     public string? BaseUri { get; }
+    /// <summary>True for a document that has a base URI but was not retrieved from a location (fn:parse-xml): fn:document-uri() is then empty.</summary>
+    public bool NoDocumentUri { get; set; }
     public int NodeCount => Kind.Length;
     public XdmNode Root => new(this, 0);
 

@@ -310,7 +310,7 @@ public static class XPathEvaluator
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
                 if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation));
                 if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
-                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, b.Left is VarRef, b.Right is VarRef, c.Namespaces));
+                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, b.Left is VarRef, b.Right is VarRef, c.Namespaces, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
             case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
                 {
                     var ls = Eval(b.Left, c);

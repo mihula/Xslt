@@ -122,6 +122,8 @@ public sealed class XdmTreeBuilder
         }
     }
 
+    private static readonly char[] XmlIdSeparators = [' ', (char)9, (char)10, (char)13];
+
     private void ReadFrom(XmlReader reader, bool strip)
     {
         while (reader.Read())
@@ -140,7 +142,10 @@ public sealed class XdmTreeBuilder
                             else if (reader.Prefix.Length == 0 && reader.LocalName == "xmlns") Namespace("", reader.Value);
                             else
                             {
-                                Attribute(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix), reader.Value);
+                                Attribute(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix),
+                                    // xml:id is processed as an attribute of type ID: its value is whitespace-normalized (xml:id Version 1.0 section 4)
+                                    reader.LocalName == "id" && reader.NamespaceURI == "http://www.w3.org/XML/1998/namespace"
+                                        ? string.Join(' ', reader.Value.Split(XmlIdSeparators, StringSplitOptions.RemoveEmptyEntries)) : reader.Value);
                                 if (_dtdAttTypes != null && _dtdAttTypes.TryGetValue((elementRawName, reader.Name), out bool isId))
                                     (isId ? _idAttrs ??= [] : _idrefAttrs ??= []).Add(_count - 1);
                             }

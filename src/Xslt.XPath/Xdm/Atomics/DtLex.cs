@@ -45,7 +45,7 @@ internal static class DtLex
     }
 
     /// <summary>"-"? followed by at least 4 digits (no leading zeros beyond 4).</summary>
-    public static long Year(string s, ref int i, string type, string text)
+    public static long Year(string s, ref int i, string type, string text, bool deferRange = false)
     {
         bool neg = false;
         if (i < s.Length && s[i] == '-') { neg = true; i++; }
@@ -53,6 +53,7 @@ internal static class DtLex
         while (i < s.Length && IsDigit(s[i])) i++;
         int len = i - st;
         if (len < 4 || (len > 4 && s[st] == '0')) throw Bad(type, text, "bad year");
+        if (len > 12 && deferRange) return neg ? -long.MaxValue : long.MaxValue; // the caller validates the rest first, its constructor then raises FODT0001
         if (len > 12) throw new XPathException("FODT0001", $"Year out of supported range in \"{text}\"");
         long y = long.Parse(s.AsSpan(st, len), NumberStyles.None, CultureInfo.InvariantCulture);
         return neg ? -y : y;
