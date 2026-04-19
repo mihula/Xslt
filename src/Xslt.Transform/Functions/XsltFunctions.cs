@@ -37,6 +37,7 @@ internal static class XsltFunctions
     {
         Defined.XsltFunctionSet.RegisterS1(l);
         Defined.XsltFunctionSet.RegisterS5a(l);
+        Defined.XsltFunctionSet.RegisterS5b(l);   // current-merge-group, current-merge-key
         Maps.CopyFunctions.Register(l);   // S4: copy-of, snapshot
     }
 

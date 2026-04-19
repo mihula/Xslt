@@ -554,7 +554,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "function":
             {
                 string lexical = el.Attribute("name")!.Value.Trim();
-                if (!lexical.Contains(':')) throw Err("XTSE0740", "A stylesheet function must have a prefixed name");
+                if (!lexical.Contains(':') && !(cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && lexical.StartsWith("Q{", StringComparison.Ordinal))) throw Err("XTSE0740", "A stylesheet function must have a prefixed name");
                 CheckReservedName(el, "name");
                 break;
             }

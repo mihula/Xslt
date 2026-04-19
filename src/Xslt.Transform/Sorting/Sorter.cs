@@ -125,13 +125,13 @@ internal sealed partial class Sorter
 
     private sealed record Row(int Index, KeyValue[] Keys);
 
-    private enum DataKind { Natural, Text, Number }
+    internal enum DataKind { Natural, Text, Number }
 
     /// <summary>The value of one sort key for one item.</summary>
-    private readonly record struct KeyValue(string? Text, double Number, IAtomicValue? Atom);
+    internal readonly record struct KeyValue(string? Text, double Number, IAtomicValue? Atom);
 
     /// <summary>The run-time values of the attributes of one xsl:sort.</summary>
-    private sealed class ResolvedKey(bool descending, DataKind kind, XPathCollation? collation, string? collationError)
+    internal sealed class ResolvedKey(bool descending, DataKind kind, XPathCollation? collation, string? collationError)
     {
         public bool Descending { get; } = descending;
         public DataKind Kind { get; } = kind;
@@ -169,7 +169,7 @@ internal sealed partial class Sorter
     }
 
     /// <summary>One compiled xsl:sort.</summary>
-    private sealed class SortKey
+    internal sealed class SortKey
     {
         private XPathExpression? _select;
         private SequenceConstructor? _body;
@@ -198,6 +198,10 @@ internal sealed partial class Sorter
             return key;
         }
 
+        /// <summary>The effective values of the AVT attributes (order, data-type, collation, lang, case-order): xsl:merge requires them to be the same for corresponding keys of all its sources (XTDE2210).</summary>
+        public string Signature(ExecContext ctx) =>
+            string.Join("|", _order.Get(ctx) ?? "ascending", _dataType.Get(ctx), _collation.Get(ctx), _lang.Get(ctx), _caseOrder.Get(ctx));
+
         public ResolvedKey Resolve(ExecContext ctx)
         {
             string? order = _order.Get(ctx);
@@ -224,13 +228,17 @@ internal sealed partial class Sorter
             return new ResolvedKey(order == "descending", kind, coll, error);
         }
 
-        public KeyValue Evaluate(ExecContext ctx, ResolvedKey rk)
+        public KeyValue Evaluate(ExecContext ctx, ResolvedKey rk) => Evaluate(ctx, rk, out _);
+
+        /// <summary>As the two-argument overload, also returning the atomized key value itself (null for an empty key); xsl:merge needs it for current-merge-key().</summary>
+        public KeyValue Evaluate(ExecContext ctx, ResolvedKey rk, out IAtomicValue? atom)
         {
             ISequence value = _select != null ? _select.Evaluate(ctx.Dc) : _body != null ? _body.Evaluate(ctx) : ctx.Dc.ContextItem ?? Seq.Empty;
             var atoms = Atomics.Atomize(value);
             if (atoms.Length > 1 && _compat) atoms = [atoms[0]];
             if (atoms.Length > 1)
                 throw new XsltDynamicException("XTTE1020", "A sort key value is a sequence of more than one item");
+            atom = atoms.Length == 0 ? null : atoms[0];
             switch (rk.Kind)
             {
                 case DataKind.Number:
