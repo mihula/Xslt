@@ -51,7 +51,7 @@ public class SerializationTests
 
     [Fact]
     public void Output_UnknownUnprefixedMethodIsXTSE1570() =>
-        Assert.Equal("XTSE1570", SerCode("<xsl:output method=\"json\"/>", "<a/>"));
+        Assert.Equal("XTSE1570", SerCode("<xsl:output method=\"yaml\"/>", "<a/>"));
 
     [Theory]
     [InlineData("indent", "true")]

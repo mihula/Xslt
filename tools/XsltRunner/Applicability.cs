@@ -36,8 +36,8 @@ public static class Applicability
 
     /// <summary>
     /// Features that exclude a test at level 30: schema awareness, XML 1.1, XSD 1.1 and XQuery stay out of scope, streaming is Phase 6.
-    /// <c>higher_order_functions</c>, <c>dynamic_evaluation</c>, <c>XPath_3.1</c> and <c>HTML5</c> are no longer excluded (HTML5 is listed in
-    /// <see cref="SupportTable.Unsupported"/> until S7).
+    /// <c>higher_order_functions</c>, <c>dynamic_evaluation</c>, <c>XPath_3.1</c> and <c>HTML5</c> are no longer excluded (HTML5 was listed in
+    /// <see cref="SupportTable.Unsupported"/> until S7 made it work).
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFeatures30 = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -170,8 +170,6 @@ public sealed class SupportTable
         new("enable_assertions", "S1 (xsl:assert), XSLT 3.0 only", Level20Only: true),
         new("extension-function", "S8 if decided"),
         new("sweep_and_posture", "Phase 6 (streaming)"),
-        // XSLT 3.0 level only: HTML5 output is no longer excluded wholesale, it simply is not there yet.
-        new("HTML5", "S7", Level30Only: true),
     ];
 
     public static SupportTable ForXsltTransform(int level)

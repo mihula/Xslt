@@ -123,6 +123,7 @@ internal abstract class FixupSink : IResultSink
             {
                 case NodeKind.Attribute: Attribute(node.Name, node.StringValue); break;
                 case NodeKind.Namespace: Namespace(node.Name.Local, node.StringValue); break;
+                case NodeKind.Text when RawTextNodes.IsMarked(node): RawText(node.StringValue); break;
                 default: NodeCopier.Copy(this, node, true); break;
             }
             _lastWasAtomic = false;

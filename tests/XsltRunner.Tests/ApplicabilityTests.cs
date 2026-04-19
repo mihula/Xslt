@@ -123,11 +123,11 @@ public class ApplicabilityTests
     }
 
     [Fact]
-    public void SupportTable_Level30_ListsHtml5AndNoLongerExcludesHigherOrderFunctions()
+    public void SupportTable_Level30_SupportsHtml5AndNoLongerExcludesHigherOrderFunctions()
     {
         var t = SupportTable.ForXsltTransform(Applicability.Level30);
-        Assert.Contains("HTML5", t.Unsupported);
-        Assert.False(t.IsSupported(Feature("HTML5")));
+        Assert.DoesNotContain("HTML5", t.Unsupported);
+        Assert.True(t.IsSupported(Feature("HTML5")));
         Assert.True(t.IsSupported(Feature("higher_order_functions")));
         Assert.False(t.IsSupported(Feature("streaming")));
         Assert.False(SupportTable.ForXsltTransform().IsSupported(Feature("higher_order_functions")));

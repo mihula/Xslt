@@ -37,7 +37,7 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     /// <summary>Evaluates to a sequence of items (node identity of xsl:sequence results is preserved).</summary>
     public ISequence Evaluate(ExecContext ctx)
     {
-        var sink = new SequenceSink(BaseUri);
+        var sink = new SequenceSink(BaseUri) { KeepRawText = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 };
         ctx.Run.TemporaryDepth++;
         try { Execute(ctx, sink); }
         finally { ctx.Run.TemporaryDepth--; }

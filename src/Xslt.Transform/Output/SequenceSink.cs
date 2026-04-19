@@ -21,6 +21,19 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     /// <summary>The standalone tree finished by the most recent top-level element (reset by the caller); lets xsl:copy and xsl:copy-of tag copied elements.</summary>
     public XdmDocument? LastCompleted { get; set; }
 
+    /// <summary>XSLT 3.0: a text node written with disable-output-escaping keeps the property (see <see cref="RawTextNodes"/>).</summary>
+    public bool KeepRawText { get; init; }
+
+    public void RawText(string value)
+    {
+        if (!KeepRawText || _depth > 0 || value.Length == 0) { Text(value); return; }
+        var t = new TreeSink(null, standaloneRoot: true);
+        t.Text(value);
+        var node = t.Complete().Root;
+        RawTextNodes.Mark(node);
+        _items.Add(node);
+    }
+
     public ISequence Result()
     {
         return _items.ToSequence();
