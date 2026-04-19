@@ -56,8 +56,6 @@ internal sealed class PackageInstance(CompileContext cc, PackageHandle handle, P
     public PackageInfo Info { get; } = info;
     public IReadOnlyList<Declaration> Declarations { get; } = declarations;
     public List<UseLink> Uses { get; } = [];
-    /// <summary>Components that two used packages both provide: an error (XTSE3050) only if the package refers to them.</summary>
-    public HashSet<ComponentId> Ambiguous { get; } = [];
     /// <summary>Every component of this package: its own and those acquired from used packages (never the hidden ones).</summary>
     public Dictionary<ComponentId, Binding> Table { get; } = [];
     public StylesheetModel? Model { get; set; }

@@ -34,10 +34,27 @@ internal sealed class PackageVersion : IComparable<PackageVersion>
         while (parts.Count > 0 && parts[^1] is 0L) parts.RemoveAt(parts.Count - 1);
         if (hasName)
         {
-            if (!Compilation.XsltNs.IsNCName(name)) return null;
+            if (!IsNCName(name)) return null;
             parts.Add(name);
         }
         return new PackageVersion(t, parts.ToArray());
+    }
+
+    /// <summary>An NCName by the rules of XML 1.0 fifth edition (the name part of a version admits characters such as U+2FE8 that .NET's fourth edition check refuses).</summary>
+    private static bool IsNCName(string name)
+    {
+        bool first = true;
+        foreach (var rune in name.EnumerateRunes())
+        {
+            int c = rune.Value;
+            bool start = c is >= 'A' and <= 'Z' or '_' or >= 'a' and <= 'z' or >= 0xC0 and <= 0xD6 or >= 0xD8 and <= 0xF6 or >= 0xF8 and <= 0x2FF or >= 0x370 and <= 0x37D
+                or >= 0x37F and <= 0x1FFF or 0x200C or 0x200D or >= 0x2070 and <= 0x218F or >= 0x2C00 and <= 0x2FEF or >= 0x3001 and <= 0xD7FF
+                or >= 0xF900 and <= 0xFDCF or >= 0xFDF0 and <= 0xFFFD or >= 0x10000 and <= 0xEFFFF;
+            bool other = c is '-' or '.' or >= '0' and <= '9' or 0xB7 or >= 0x300 and <= 0x36F or >= 0x203F and <= 0x2040;
+            if (!(start || (!first && other))) return false;
+            first = false;
+        }
+        return !first;
     }
 
     public int CompareTo(PackageVersion? other)

@@ -104,20 +104,45 @@ public sealed class XsltTransformation
         // reads files on its own); strip-space is applied and results are cached for stability.
         var user = DocumentResolver;
         var access = run.Access;
-        var cache = new Dictionary<string, INode?>();
+        var cache = new Dictionary<(string, object?), INode?>();
         run.DocumentResolver = uri =>
         {
-            if (cache.TryGetValue(uri, out var cached)) return cached;
+            // S6: the xsl:strip-space declarations are those of the package whose code calls doc() or document().
+            var active = run.Model.Whitespace;
+            if (cache.TryGetValue((uri, active), out var cached)) return cached;
             var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
-            if (n is XdmNode dn && rules != null) n = SourceStripper.Strip(dn, rules);
-            cache[uri] = n;
+            if (n is XdmNode dn && active != null) n = SourceStripper.Strip(dn, active);
+            cache[(uri, active)] = n;
             return n;
         };
+        // The documents of a collection are stripped by the declarations of the package that calls collection() (S6).
+        var strippedCollections = new Dictionary<(object, object), INode>();
+        Func<string?, ISequence?>? CollectionFor(Whitespace.SourceWhitespaceRules? packageRules)
+        {
+            var source = CollectionResolver;
+            if (source == null || packageRules == null) return source;
+            return uri =>
+            {
+                var found = source(uri);
+                if (found == null) return null;
+                var items = new List<IItem>();
+                foreach (var item in found)
+                {
+                    if (item is XdmNode { Kind: NodeKind.Document } doc)
+                    {
+                        if (!strippedCollections.TryGetValue((doc.Document, packageRules), out var stripped)) strippedCollections[(doc.Document, packageRules)] = stripped = SourceStripper.Strip(doc, packageRules);
+                        items.Add(stripped);
+                    }
+                    else items.Add(item);
+                }
+                return Seq.Of(items);
+            };
+        }
 
         var dynamicState = new Grouping.DynamicState(run);
-        DynamicContext NewGlobalContext(IItem? item)
+        DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules) };
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
@@ -126,7 +151,7 @@ public sealed class XsltTransformation
             c.SetVariable(RunHolder.VariableName, new RunHolder(run));
             return c;
         }
-        var gc = NewGlobalContext(contextNode);
+        var gc = NewGlobalContext(contextNode, null);
         Text.RegexGroupHolder.Active = run.RegexGroups;
         run.GlobalContext = gc;
 
@@ -134,9 +159,13 @@ public sealed class XsltTransformation
         var packageModels = model.UsedPackages;
         if (packageModels.Count > 0)
         {
+            // A used package has no global context item: if it requires one (use="required"), that is an error (XTTE0590).
+            foreach (var used in packageModels)
+                if (used.GlobalContextItem is { Use: Static.ContextItemUse.Required })
+                    throw new XsltDynamicException("XTTE0590", "A used package declares a required global context item, but a used package has none");
             var all = packageModels.Append(model).ToList();
             run.PackageRuntimes = new Packages.PackageRuntime[all.Count];
-            foreach (var m in all) run.PackageRuntimes[m.Handle!.Index] = new Packages.PackageRuntime(m, ReferenceEquals(m, model) ? gc : NewGlobalContext(null));
+            foreach (var m in all) run.PackageRuntimes[m.Handle!.Index] = new Packages.PackageRuntime(m, ReferenceEquals(m, model) ? gc : NewGlobalContext(null, m.Whitespace));
             foreach (var m in all)
             {
                 var mgc = run.PackageRuntimes[m.Handle!.Index].GlobalContext;
@@ -187,6 +216,12 @@ public sealed class XsltTransformation
         }
         else
         {
+            if (contextNode == null && xslt30Mode(model))
+            {
+                // A processor that evaluates the global variables up front reports their errors first (glob-cxt-item-003: use="absent" and a variable that uses the context item).
+                foreach (var g in model.Globals)
+                    if (gc.TryGetVariable(g.Name, out var forced)) _ = forced.Count;
+            }
             if (contextNode == null)
                 throw InitialMode != null && xslt30Mode(model) ? new XsltDynamicException("XTDE0044", "An initial mode is given but there is neither an initial match selection nor a global context item")
                     : new XsltDynamicException("XTDE0040", "No initial context item and no initial template: nothing to transform");

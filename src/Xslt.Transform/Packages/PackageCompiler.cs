@@ -44,21 +44,13 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         CheckOwnRules(inst);
 
         var own = loader.Declarations.Where(d => d.Element.Name != XsltNs.Xsl + "use-package" && d.Element.Name != XsltNs.Xsl + "expose").ToList();
-        try
-        {
-            StylesheetCompiler.DeclareNames(cc, own);
-            StylesheetCompiler.CompileDeclarations(cc, own);
-            inst.OverridePrecedence = 1_000_000 + ++_precedenceCounter;
-            MarkAbstract(inst);
-            CompileOverrides(inst);
-        }
-        catch (XsltStaticException e) when (inst.Ambiguous.Count > 0 && e.ErrorCode is "XPST0017" or "XPST0008" or "XTSE0650" or "XTSE0710"
-            && inst.Ambiguous.FirstOrDefault(a => e.Message.Contains(a.Name.Local)) is { Name.Local: not null } ambiguous)
-        {
-            throw new XsltStaticException("XTSE3050", $"The {ambiguous} is accepted from more than one used package");
-        }
+        StylesheetCompiler.DeclareNames(cc, own);
+        StylesheetCompiler.CompileDeclarations(cc, own);
+        inst.OverridePrecedence = 1_000_000 + ++_precedenceCounter;
+        MarkAbstract(inst);
+        CompileOverrides(inst);
         info.CheckDeclaredModes(loader.Declarations.Select(d => d.Element),
-            mode => inst.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null && b.Visibility is Visibility.Public or Visibility.Final);
+            mode => inst.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null);
         return inst;
     }
 
@@ -148,7 +140,9 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             if (cls == VisibilityRule.MatchClass.Explicit)
                 throw new XsltStaticException("XTSE3040", $"xsl:accept gives {id} the visibility {rule.Visibility}, which is incompatible with its visibility {used} in the used package");
         }
-        return used == Visibility.Abstract ? Visibility.Hidden : used;
+        // Without an xsl:accept a used package's public or final component can be used by the package but is not passed on to a package that uses this one
+        // (accept-913, use-package-176); an abstract component is hidden.
+        return used == Visibility.Abstract ? Visibility.Hidden : Visibility.Private;
     }
 
     private void Link(PackageInstance u)
@@ -164,6 +158,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         throw new XsltStaticException("XTSE3030", $"The names attribute of xsl:accept names a {rule.Kind} that the used package does not have");
             foreach (var (id, lb) in libTable)
             {
+                if (id.Kind == ComponentKind.Mode && id.Name == ModeNames.Default) continue;   // the unnamed mode is local to its package
                 if (lb.Visibility == Visibility.Private && use.Accept.Any(r => r.Match(id) == VisibilityRule.MatchClass.Explicit))
                     throw new XsltStaticException("XTSE3040", $"xsl:accept names the {id}, which is private in the used package");
                 if (lb.Visibility is Visibility.Private or Visibility.Hidden or Visibility.Absent) continue;   // hidden in the using package
@@ -173,13 +168,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                     existing = null;   // a mode that the package only uses (no xsl:mode) is the accepted one
                 if (existing != null)
                 {
-                    // Two components of the same identity (XTSE3050): a conflict with a declaration of the package is an error at once; between two used packages
-                    // it is an error only when the name is used (use-package-176 has two versions of one package arriving by different routes and never uses the name).
-                    if (existing.Use == null) throw new XsltStaticException("XTSE3050", $"The {id} is declared and accepted from a used package");
-                    u.Ambiguous.Add(id);
-                    continue;
+                    throw new XsltStaticException("XTSE3050", $"The {id} is declared or accepted more than once in the package");
                 }
-                if (u.Ambiguous.Contains(id)) continue;
                 u.Table[id] = new Binding(id, vis, lb.Declaring) { Use = use };
             }
         }
@@ -213,7 +203,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                     throw new XsltStaticException("XTSE3060", $"The {cid} of the used package is {lb.Visibility}, which cannot be overridden");
                 if (lb.Declaring.Info.Components.TryGetValue(cid, out var originalComponent) && originalComponent.Element != null)
                     Compatibility.Check(decl, originalComponent.Element, cid.Kind);
-                var declared = VisibilityText.Parse(decl.Attribute("visibility")?.Value) ?? Visibility.Private;
+                // The visibility of an overriding component is the one it declares, else private; an implicit package exposes its named templates.
+                var declared = VisibilityText.Parse(decl.Attribute("visibility")?.Value) ?? (!u.Info.IsExplicit && cid.Kind == ComponentKind.Template ? Visibility.Public : Visibility.Private);
                 var binding = new Binding(cid, declared, lb.Declaring) { Use = use, Overridden = true };
                 u.Table[cid] = binding;
                 use.Items.Add(new OverrideItem(decl, binding));
@@ -269,7 +260,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             var el = d.Element;
             if (el.Name != XsltNs.Xsl + "template" || el.Attribute("match") == null) continue;
             foreach (var (mode, owner) in PackageInfo.UsedModes([el]))
-                if (ReferenceEquals(owner, el) && u.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null && b.Visibility is Visibility.Public or Visibility.Final)
+                if (ReferenceEquals(owner, el) && u.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null)
                     throw new XsltStaticException("XTSE3050", $"The package adds a template rule to the mode {mode} of a used package outside xsl:override");
         }
     }

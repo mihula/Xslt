@@ -159,6 +159,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     private TransformRequest BuildRequest(TestSet set, TestCase tc, XsltEnvironment? env, List<string> messages, List<(Uri, OutputDocument)> resultDocs)
     {
+        if (support.Level < Applicability.Level30 && (tc.HasPackage || env is { HasPackage: true })) throw new EnvError("packages are not supported");
         // XSLT 3.0 packages: a package of role principal is the stylesheet; the others are the libraries that xsl:use-package finds by name and version.
         var packages = new List<(PackageRef Package, string Dir)>();
         if (env != null) foreach (var p in env.Packages) packages.Add((p, env.BaseDir));

@@ -271,7 +271,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         {
             if (root.Name == XsltNs.Xsl + "package" && !allowPackage)
                 throw new XsltStaticException("XTSE0165", "An xsl:package cannot be included or imported as a stylesheet module");
-            if (root.Attribute("version") == null)
+            if (root.Attribute("version") == null && !(options.ProcessorVersion == XsltProcessorVersion.Xslt30 && root.Attribute("_version") != null))   // a shadow attribute can supply it (S1)
                 throw new XsltStaticException("XTSE0010", $"xsl:{root.Name.LocalName} requires the attribute 'version'");
             _validator.ProcessModule(root, onReference);
             return root;
