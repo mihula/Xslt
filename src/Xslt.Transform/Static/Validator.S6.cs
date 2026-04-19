@@ -42,6 +42,7 @@ internal sealed partial class StylesheetValidator
             {
                 ValidateXsl(child, SpecOf("override"));
                 ApplyUseWhen(child);
+                if (child.Nodes().OfType<XText>().Any(t => !string.IsNullOrWhiteSpace(t.Value))) throw Err("XTSE0010", "xsl:override must not contain text");
                 foreach (var decl in child.Elements().ToList())
                 {
                     if (decl.Name.Namespace != XsltNs.Xsl || !OverridableDeclarations.Contains(decl.Name.LocalName))

@@ -203,7 +203,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             catch (IOException ex) { throw new EnvError("cannot read package: " + ex.Message); }
             // Without a uri / package-version in the catalog the package says it itself (name and package-version of its xsl:package element).
             var (rootName, rootVersion) = EmbeddedStylesheet.PackageIdentity(pkgBytes);
-            req.Packages.Add(new PackageResource(pkg.Name ?? rootName ?? "", pkg.Version ?? rootVersion ?? "1", new Uri(path), pkgBytes));
+            // What the package says about itself decides; the catalog attributes are the fallback (override-f-024 lists version 1.0.0 for a package that declares 0.0.1).
+            req.Packages.Add(new PackageResource(rootName ?? pkg.Name ?? "", rootVersion ?? pkg.Version ?? "1", new Uri(path), pkgBytes));
         }
         req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 

@@ -85,7 +85,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         var sets = new Dictionary<QName, AttributeSet>();
         foreach (var (name, parts) in cc.AttributeSets)
             sets[name] = new AttributeSet(name, parts.OrderBy(p => p.Precedence).ToArray());
-        CheckAttributeSets(cc, sets);
+        CheckAttributeSets(cc, sets, link?.Handle);
 
         cc.DecimalFormats.Resolve();
         var outputs = cc.Outputs.Build();
@@ -112,7 +112,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
     private static RuleEntry[] Sort(IEnumerable<RuleEntry> rules) =>
         rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ThenByDescending(r => r.Alternative).ToArray();
 
-    private static void CheckAttributeSets(CompileContext cc, Dictionary<QName, AttributeSet> sets)
+    private static void CheckAttributeSets(CompileContext cc, Dictionary<QName, AttributeSet> sets, Packages.PackageHandle? package)
     {
         foreach (var use in cc.AttributeSetUses)
             if (!sets.ContainsKey(use)) throw new XsltStaticException("XTSE0710", $"The attribute set '{use}' is not defined");
@@ -127,7 +127,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             }
             state[n] = 1;
             if (!sets.TryGetValue(n, out var set)) { state[n] = 2; return; }   // S6: a set that an acquired attribute set uses may be hidden in this package
-            foreach (var part in set.Parts) foreach (var u in part.Uses) Visit(u);
+            // S6: the parts of another package are not followed (an override can close a cycle through them: that is found at run time).
+            foreach (var part in set.Parts) if (part.Owner == null || part.Owner == package) foreach (var u in part.Uses) Visit(u);
             state[n] = 2;
         }
         foreach (var n in sets.Keys) Visit(n);

@@ -205,7 +205,8 @@ internal sealed class PackageInfo
             throw new XsltStaticException("XTSE3025", $"{c.Id} is not declared abstract, so xsl:expose cannot make it abstract");
         if (wildcard != null) return wildcard.Visibility;
         // A mode that is only used (no xsl:mode) is nonetheless an eligible initial mode unless a xsl:expose gave it another visibility (package-001f, package-001j).
-        return c.Id.Kind == ComponentKind.Mode && c.Element == null ? Visibility.Public : Visibility.Private;
+        // A global parameter is public unless something says otherwise: it is how a stylesheet is parameterised from outside.
+        return (c.Id.Kind == ComponentKind.Mode && c.Element == null) || c.Element?.Name == XsltNs.Xsl + "param" ? Visibility.Public : Visibility.Private;
     }
 
     public Visibility VisibilityOf(ComponentId id) => Components.TryGetValue(id, out var c) ? c.Effective : Visibility.Private;

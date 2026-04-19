@@ -41,6 +41,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         foreach (var d in loader.Declarations)
             if (d.Element.Name == XsltNs.Xsl + "use-package") inst.Uses.Add(LoadUse(d.Element, stack));
         Link(inst);
+        CheckOwnRules(inst);
 
         var own = loader.Declarations.Where(d => d.Element.Name != XsltNs.Xsl + "use-package" && d.Element.Name != XsltNs.Xsl + "expose").ToList();
         try
@@ -123,7 +124,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
 
     private static Visibility? AcceptedVisibility(Visibility used, Visibility accepted) => (accepted, used) switch
     {
-        (Visibility.Public, Visibility.Public) => Visibility.Public,
+        (Visibility.Public, Visibility.Public or Visibility.Abstract) => Visibility.Public,   // an abstract component accepted as public stays unimplemented: XTDE3052 when used
         (Visibility.Private, Visibility.Public or Visibility.Final) => Visibility.Private,
         (Visibility.Final, Visibility.Public or Visibility.Final) => Visibility.Final,
         (Visibility.Abstract, Visibility.Abstract) => Visibility.Abstract,
@@ -163,6 +164,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         throw new XsltStaticException("XTSE3030", $"The names attribute of xsl:accept names a {rule.Kind} that the used package does not have");
             foreach (var (id, lb) in libTable)
             {
+                if (lb.Visibility == Visibility.Private && use.Accept.Any(r => r.Match(id) == VisibilityRule.MatchClass.Explicit))
+                    throw new XsltStaticException("XTSE3040", $"xsl:accept names the {id}, which is private in the used package");
                 if (lb.Visibility is Visibility.Private or Visibility.Hidden or Visibility.Absent) continue;   // hidden in the using package
                 var vis = AcceptVisibility(use, id, lb.Visibility);
                 if (vis is Visibility.Hidden or Visibility.Absent) continue;
@@ -196,12 +199,20 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                 var cid = id.Value;
                 if (use.Accept.Any(r => r.Match(cid) == VisibilityRule.MatchClass.Explicit))
                     throw new XsltStaticException("XTSE3051", $"The {cid} is named by both xsl:accept and xsl:override");
-                if ((u.Info.Components.TryGetValue(cid, out var own) && own.Element != null) || !seen.Add(cid))
+                if (u.Info.Components.TryGetValue(cid, out var own) && own.Element != null)
                     throw new XsltStaticException("XTSE3055", $"The overriding declaration of the {cid} is homonymous with another declaration of the package");
-                if (!use.Library.Table.TryGetValue(cid, out var lb) || lb.Visibility is Visibility.Private or Visibility.Hidden)
+                if (!seen.Add(cid))
+                {
+                    // Two overriding declarations of one component are the duplicate declaration of the kind of component.
+                    string duplicate = cid.Kind switch { ComponentKind.Function => "XTSE0770", ComponentKind.Template => "XTSE0660", ComponentKind.Variable => "XTSE0630", _ => "XTSE3055" };
+                    throw new XsltStaticException(duplicate, $"The {cid} is overridden more than once");
+                }
+                if (!use.Library.Table.TryGetValue(cid, out var lb))
                     throw new XsltStaticException("XTSE3058", $"The overriding declaration of the {cid} matches no component of the used package");
                 if (lb.Visibility is not (Visibility.Public or Visibility.Abstract))
                     throw new XsltStaticException("XTSE3060", $"The {cid} of the used package is {lb.Visibility}, which cannot be overridden");
+                if (lb.Declaring.Info.Components.TryGetValue(cid, out var originalComponent) && originalComponent.Element != null)
+                    Compatibility.Check(decl, originalComponent.Element, cid.Kind);
                 var declared = VisibilityText.Parse(decl.Attribute("visibility")?.Value) ?? Visibility.Private;
                 var binding = new Binding(cid, declared, lb.Declaring) { Use = use, Overridden = true };
                 u.Table[cid] = binding;
@@ -243,7 +254,23 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                 case ComponentKind.Variable:
                     foreach (var g in u.Cc.Globals.Where(g => g.Name == c.Id.Name)) g.IsAbstract = true;
                     break;
+                case ComponentKind.AttributeSet:
+                    if (u.Cc.AttributeSets.TryGetValue(c.Id.Name, out var parts)) foreach (var part in parts) part.IsAbstract = true;
+                    break;
             }
+        }
+    }
+
+    /// <summary>A template rule of the package itself cannot be added to a mode of a used package: that is what xsl:override is for (XTSE3050).</summary>
+    private static void CheckOwnRules(PackageInstance u)
+    {
+        foreach (var d in u.Declarations)
+        {
+            var el = d.Element;
+            if (el.Name != XsltNs.Xsl + "template" || el.Attribute("match") == null) continue;
+            foreach (var (mode, owner) in PackageInfo.UsedModes([el]))
+                if (ReferenceEquals(owner, el) && u.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null && b.Visibility is Visibility.Public or Visibility.Final)
+                    throw new XsltStaticException("XTSE3050", $"The package adds a template rule to the mode {mode} of a used package outside xsl:override");
         }
     }
 
@@ -271,6 +298,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         var key = (binding!.Id.Name, binding.Id.Arity);
                         var slot = cc.UserFunctions[key];
                         var previous = slot.Winner;
+                        if (previous != null) previous.Owner ??= binding.Declaring.Handle;   // the replaced function keeps running in its own package
                         if (hasOriginal && previous != null)
                         {
                             var library = cc.Functions.Clone();
@@ -296,7 +324,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         {
                             entry.Rule.Owner = u.Handle;
                             item.Rules.Add((mode, entry));
-                            if (mode is { } m) CheckOverridableMode(u, m);
+                            if (mode is { } m) CheckOverridableMode(use, m);
                         }
                         if (binding != null && cc.NamedTemplates.TryGetValue(binding.Id.Name, out var tpl)) tpl.Rule.Owner = u.Handle;
                         break;
@@ -356,12 +384,13 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         }
     }
 
-    private static void CheckOverridableMode(PackageInstance u, QName mode)
+    /// <summary>A template rule in xsl:override needs a public mode in the used package (what the using package accepted it as does not matter).</summary>
+    private static void CheckOverridableMode(UseLink use, QName mode)
     {
-        if (!u.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) || b.Use == null)
-            throw new XsltStaticException("XTSE3058", $"The template rule in xsl:override names the mode {mode}, which no used package makes available");
+        if (!use.Library.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b))
+            throw new XsltStaticException("XTSE3058", $"The template rule in xsl:override names the mode {mode}, which the used package does not have");
         if (b.Visibility != Visibility.Public)
-            throw new XsltStaticException("XTSE3060", $"The template rule in xsl:override names the mode {mode}, whose visibility is {b.Visibility}");
+            throw new XsltStaticException("XTSE3060", $"The template rule in xsl:override names the mode {mode}, whose visibility in the used package is {b.Visibility}");
     }
 
     /// <summary>
@@ -445,6 +474,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                 switch (b.Id.Kind)
                 {
                     case ComponentKind.Template:
+                        if (declaring.Cc.NamedTemplates.TryGetValue(b.Id.Name, out var replaced)) replaced.Rule.Owner ??= declaring.Handle;
                         if (u.Cc.NamedTemplates.TryGetValue(b.Id.Name, out var tpl)) declaring.Cc.NamedTemplates[b.Id.Name] = tpl;
                         break;
                     case ComponentKind.Variable:
@@ -452,6 +482,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         var replacement = u.Cc.Globals.LastOrDefault(g => g.Name == b.Id.Name && g.Precedence == u.OverridePrecedence);
                         if (replacement == null) break;
                         replacement.Original = declaring.Cc.Globals.Where(g => g.Name == b.Id.Name).OrderByDescending(g => g.Precedence).FirstOrDefault();
+                        if (replacement.Original != null) replacement.Original.Owner ??= declaring.Handle;
                         declaring.Cc.Globals.RemoveAll(g => g.Name == b.Id.Name);
                         declaring.Cc.Globals.Add(replacement);
                         u.Cc.Globals.Remove(replacement);
@@ -462,9 +493,12 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         {
                             // The overriding set may use xsl:original: the hidden set that holds the original parts must exist in the declaring package as well.
                             if (declaring.Cc.AttributeSets.TryGetValue(b.Id.Name, out var originalParts))
+                            {
+                                foreach (var p in originalParts) p.Owner ??= declaring.Handle;
                                 foreach (var part in parts)
                                     foreach (var used in part.Uses)
                                         if (used.Namespace == "urn:xslt-transform:original") declaring.Cc.AttributeSets[used] = originalParts;
+                            }
                             declaring.Cc.AttributeSets[b.Id.Name] = parts;
                         }
                         break;
@@ -472,7 +506,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             }
             foreach (var (mode, entry) in item.Rules)
             {
-                var target = mode == null ? null : u.Table[new ComponentId(ComponentKind.Mode, mode.Value)].Declaring;
+                PackageInstance? target = mode == null ? null : use.Library.Table[new ComponentId(ComponentKind.Mode, mode.Value)].Declaring;
                 if (target == null) use.Library.Cc.AllModeRules.Add(entry);
                 else
                 {
