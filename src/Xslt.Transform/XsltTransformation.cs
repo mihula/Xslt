@@ -104,45 +104,85 @@ public sealed class XsltTransformation
         // reads files on its own); strip-space is applied and results are cached for stability.
         var user = DocumentResolver;
         var access = run.Access;
-        var cache = new Dictionary<string, INode?>();
+        var cache = new Dictionary<(string, object?), INode?>();
         run.DocumentResolver = uri =>
         {
-            if (cache.TryGetValue(uri, out var cached)) return cached;
+            // S6: the xsl:strip-space declarations are those of the package whose code calls doc() or document().
+            var active = run.Model.Whitespace;
+            if (cache.TryGetValue((uri, active), out var cached)) return cached;
             var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
-            if (n is XdmNode dn && rules != null) n = SourceStripper.Strip(dn, rules);
-            cache[uri] = n;
+            if (n is XdmNode dn && active != null) n = SourceStripper.Strip(dn, active);
+            cache[(uri, active)] = n;
             return n;
         };
+        // The documents of a collection are stripped by the declarations of the package that calls collection() (S6).
+        var strippedCollections = new Dictionary<(object, object), INode>();
+        Func<string?, ISequence?>? CollectionFor(Whitespace.SourceWhitespaceRules? packageRules)
+        {
+            var source = CollectionResolver;
+            if (source == null || packageRules == null) return source;
+            return uri =>
+            {
+                var found = source(uri);
+                if (found == null) return null;
+                var items = new List<IItem>();
+                foreach (var item in found)
+                {
+                    if (item is XdmNode { Kind: NodeKind.Document } doc)
+                    {
+                        if (!strippedCollections.TryGetValue((doc.Document, packageRules), out var stripped)) strippedCollections[(doc.Document, packageRules)] = stripped = SourceStripper.Strip(doc, packageRules);
+                        items.Add(stripped);
+                    }
+                    else items.Add(item);
+                }
+                return Seq.Of(items);
+            };
+        }
 
-        var gc = new DynamicContext(contextNode) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionResolver };
-        _ = gc.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
-        gc.SetVariable(CurrentHolder.VariableName, run.Current);
-        gc.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
+        var dynamicState = new Grouping.DynamicState(run);
+        DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
+        {
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules) };
+            _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
+            c.SetVariable(CurrentHolder.VariableName, run.Current);
+            c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
+            c.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
+            c.SetVariable(Grouping.DynamicState.VariableName, dynamicState);   // WP-B3: current group, key indexes
+            c.SetVariable(RunHolder.VariableName, new RunHolder(run));
+            return c;
+        }
+        var gc = NewGlobalContext(contextNode, null);
         Text.RegexGroupHolder.Active = run.RegexGroups;
-        gc.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
-        gc.SetVariable(Grouping.DynamicState.VariableName, new Grouping.DynamicState(run));   // WP-B3: current group, key indexes
-        gc.SetVariable(RunHolder.VariableName, new RunHolder(run));
         run.GlobalContext = gc;
 
-        foreach (var g in model.Globals)
+        // XSLT 3.0 packages (S6): the used packages have their own models and global variables (and no global context item); the top-level package is the last.
+        var packageModels = model.UsedPackages;
+        if (packageModels.Count > 0)
         {
-            ISequence value;
-            if (g.IsParam && Parameters.TryGetValue(g.Name, out var supplied)) value = g.Supplied(supplied);
-            else if (g.IsParam && g.Required) throw new XsltDynamicException("XTDE0050", $"No value supplied for the required stylesheet parameter ${g.Name}");
-            else
+            // A used package has no global context item: if it requires one (use="required"), that is an error (XTTE0590).
+            foreach (var used in packageModels)
+                if (used.GlobalContextItem is { Use: Static.ContextItemUse.Required })
+                    throw new XsltDynamicException("XTTE0590", "A used package declares a required global context item, but a used package has none");
+            var all = packageModels.Append(model).ToList();
+            run.PackageRuntimes = new Packages.PackageRuntime[all.Count];
+            foreach (var m in all) run.PackageRuntimes[m.Handle!.Index] = new Packages.PackageRuntime(m, ReferenceEquals(m, model) ? gc : NewGlobalContext(null, m.Whitespace));
+            foreach (var m in all)
             {
-                var captured = g;
-                value = new LazyValue(() => EvaluateGlobal(run, captured, contextNode), g.Name.ToString());
+                var mgc = run.PackageRuntimes[m.Handle!.Index].GlobalContext;
+                foreach (var (variable, from) in m.ImportedVariables)
+                    if (run.PackageRuntimes[from.Index].GlobalContext.TryGetVariable(variable, out var shared)) mgc.SetVariable(variable, shared);
+                InitializeGlobals(run, m, mgc, ReferenceEquals(m, model) ? contextNode : null);
             }
-            gc.SetVariable(g.Name, value);
         }
+        else InitializeGlobals(run, model, gc, contextNode);
 
         if (InitialFunction is { } initialFunction && model.ProcessorVersion == XsltProcessorVersion.Xslt30)
             return CallInitialFunction(run, model, initialFunction);
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
-        QName mode = InitialMode is { } im ? ModeNames.Normalize(im) : ModeNames.Default;
+        // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
+        QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
         QName? initialTemplate = InitialTemplate;
         bool xslt20 = model.ProcessorVersion == XsltProcessorVersion.Xslt20;
@@ -161,8 +201,8 @@ public sealed class XsltTransformation
         var passed = TemplateParameters.Count == 0 ? null : new Dictionary<QName, ISequence>(TemplateParameters);
         if (initialTemplate is { } name)
         {
-            if (!model.NamedTemplates.TryGetValue(name, out var rule))
-                throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist");
+            if (!model.NamedTemplates.TryGetValue(name, out var rule) || !rule.IsPublic)
+                throw new XsltDynamicException("XTDE0040", $"The initial named template '{name}' does not exist or is not public");
             // XSLT 2.0: the initial template must not have required parameters (the host cannot supply any); 3.0 accepts supplied ones.
             foreach (var rp in rule.Params)
                 if (rp.Required && (xslt20 || passed == null || !passed.ContainsKey(rp.Name)))
@@ -177,8 +217,15 @@ public sealed class XsltTransformation
         }
         else
         {
+            if (contextNode == null && xslt30Mode(model))
+            {
+                // A processor that evaluates the global variables up front reports their errors first (glob-cxt-item-003: use="absent" and a variable that uses the context item).
+                foreach (var g in model.Globals)
+                    if (gc.TryGetVariable(g.Name, out var forced)) _ = forced.Count;
+            }
             if (contextNode == null)
-                throw new XsltDynamicException("XTDE0040", "No initial context item and no initial template: nothing to transform");
+                throw InitialMode != null && xslt30Mode(model) ? new XsltDynamicException("XTDE0044", "An initial mode is given but there is neither an initial match selection nor a global context item")
+                    : new XsltDynamicException("XTDE0040", "No initial context item and no initial template: nothing to transform");
             var ctx = new ExecContext(run, gc.WithFocus(contextNode, 1, 1), mode, null);
             TemplateExecution.Apply(ctx, XdmSequence.Of(contextNode), mode, passed, sink);
         }
@@ -205,8 +252,30 @@ public sealed class XsltTransformation
         return wrapped;
     }
 
+    /// <summary>Binds the global variables and parameters of a package: a supplied parameter value, else a value that is computed when it is first used.</summary>
+    private void InitializeGlobals(RunState run, StylesheetModel m, DynamicContext gc, IItem? contextNode)
+    {
+        foreach (var g in m.Globals)
+        {
+            ISequence value;
+            if (g.IsParam && Parameters.TryGetValue(g.Name, out var supplied)) value = g.Supplied(supplied);
+            else if (g.IsParam && g.Required) throw new XsltDynamicException("XTDE0050", $"No value supplied for the required stylesheet parameter ${g.Name}");
+            else
+            {
+                var captured = g;
+                value = new LazyValue(() => EvaluateGlobal(run, captured, contextNode), g.Name.ToString());
+            }
+            gc.SetVariable(g.Name, value);
+        }
+    }
+
+    private static bool xslt30Mode(StylesheetModel model) => model.ProcessorVersion == XsltProcessorVersion.Xslt30;
+
     private static ISequence EvaluateGlobal(RunState run, GlobalVariable g, IItem? contextNode)
     {
+        using var inPackage = run.EnterPackage(g.Owner);
+        // Only the top-level package has a global context item (S6).
+        if (run.PackageRuntimes != null && g.Owner != null && g.Owner.Index != run.PackageRuntimes.Length - 1) contextNode = null;
         var holder = run.Current;
         var saved = holder.Value;
         var savedTunnel = run.Tunnel;
@@ -215,6 +284,8 @@ public sealed class XsltTransformation
         try
         {
             var ctx = new ExecContext(run, run.GlobalContext.WithFocus(contextNode, 1, 1), ModeNames.Default, null);
+            if (g.Original is { } original)   // an overriding variable: $xsl:original is the value of the declaration it overrides
+                ctx.Bind(Packages.PackageLinker.OriginalName, new LazyValue(() => EvaluateGlobal(run, original, contextNode), "xsl:original"));
             return g.Evaluate(ctx);
         }
         finally { holder.Value = saved; run.Tunnel = savedTunnel; }

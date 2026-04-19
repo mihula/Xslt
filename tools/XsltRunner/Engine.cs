@@ -49,6 +49,9 @@ public sealed class TransformRequest
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }
 
+    /// <summary>The library packages that <c>xsl:use-package</c> can find (XSLT 3.0).</summary>
+    public List<PackageResource> Packages { get; } = [];
+
     /// <summary>Non-static stylesheet parameters.</summary>
     public Dictionary<QName, ISequence> Parameters { get; } = [];
     /// <summary>Static parameters (param static="yes"): must be known at compile time.</summary>
@@ -72,6 +75,9 @@ public sealed class TransformRequest
     /// <summary>xsl:message capture (the message body serialized as an XML fragment / text).</summary>
     public Action<string>? MessageHandler { get; set; }
 }
+
+/// <summary>A library package of the test environment: its name, version, location and source.</summary>
+public sealed record PackageResource(string Name, string Version, Uri BaseUri, byte[] Bytes);
 
 /// <summary>A static or dynamic XSLT error with its W3C code.</summary>
 public sealed class EngineErrorException(string code, string message, bool isStatic = false) : Exception(message)

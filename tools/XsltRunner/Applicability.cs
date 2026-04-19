@@ -165,7 +165,8 @@ public sealed class SupportTable
     [
         // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators, no extension functions.
         new("available_documents", "never: the runner has no network"),
-        new("package_version_resolution", "S6"),
+        // S6 (packages): at level 30 the compiler picks the highest matching version (see the value rule); at level 20 there are no packages.
+        new("package_version_resolution", "S6: packages exist at level 30 only", Level20Only: true),
         // xsl:assert exists from XSLT 3.0 on (S1): enabled at level 30, there is no xsl:assert to enable at level 20.
         new("enable_assertions", "S1 (xsl:assert), XSLT 3.0 only", Level20Only: true),
         new("extension-function", "S8 if decided"),
@@ -200,6 +201,9 @@ public sealed class SupportTable
 
         // Dates: negative years, years above 9999 and year zero (XML Schema 1.1 semantics: 0000 is 1 BCE) all work.
         t.ValueRules["year_component_values"] = v => v is "support negative year" or "support year above 9999" or "support year zero";
+
+        // Packages (XSLT 3.0 level): when several versions of a package match an xsl:use-package, the highest one is used.
+        if (level >= Applicability.Level30) t.ValueRules["package_version_resolution"] = v => v is "highest_version" or "unspecified";
 
         // Environment and not-yet-implemented features: see UnsupportedEntries.
         foreach (var e in UnsupportedEntries)

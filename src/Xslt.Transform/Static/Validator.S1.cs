@@ -16,7 +16,7 @@ internal sealed partial class StylesheetValidator
             throw Err("XTSE0020", "xsl:function has the conflicting attributes override and override-extension-function");
         // static="yes" is only for the top-level xsl:param and xsl:variable (XTSE0010 on a local one).
         if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(el)
-            && !(el.Parent is { } owner && owner.Name.Namespace == XsltNs.Xsl && owner.Name.LocalName is "stylesheet" or "transform"))
+            && !(el.Parent is { } owner && owner.Name.Namespace == XsltNs.Xsl && owner.Name.LocalName is "stylesheet" or "transform" or "package"))
             throw Err("XTSE0020", $"static=\"yes\" is allowed only on a top-level xsl:{el.Name.LocalName}");
     }
 

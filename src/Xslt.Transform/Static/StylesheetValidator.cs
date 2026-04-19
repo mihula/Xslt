@@ -88,14 +88,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         {
             StaticDeclarations.ResolveShadowAttributes(cc, child);
             // An unknown top-level element is ignored in forwards-compatible mode, so its use-when is not even evaluated (forwards-008).
-            if (child.Name.Namespace == XsltNs.Xsl && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+            if (child.Name.Namespace == XsltNs.Xsl && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" or "package"
                 && !(XsltSchema.TryGet(child.Name.LocalName, cc.Options.ProcessorVersion, out var known) && known.IsDeclaration) && Forwards(child))
                 continue;
             if (!UseWhen.IsIncluded(cc, child)) child.Remove();
-            else if (_onReference != null && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform"
+            else if (_onReference != null && parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" or "package"
                 && child.Name.Namespace == XsltNs.Xsl && child.Name.LocalName is "include" or "import")
                 _onReference(child);
-            else if (parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(child))
+            else if (parent.Name.Namespace == XsltNs.Xsl && parent.Name.LocalName is "stylesheet" or "transform" or "package" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && StaticDeclarations.IsStatic(child))
             {
                 ApplyUseWhen(child); // the body of a static declaration must be empty once its excluded elements are gone
                 cc.StaticDecls.Declare(cc, child);
@@ -477,7 +477,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 if (name == "param" && el.Attribute("required")?.Value.Trim() == "yes" && (el.Attribute("select") != null || hasContent)
                     && !(el.Parent is { } fn && fn.Name == XsltNs.Xsl + "function"))
                     throw Err("XTSE0010", "A parameter with required=\"yes\" must have no select attribute and no content");
-                if (name == "param" && el.Parent is { } owner && owner.Name.LocalName is "stylesheet" or "transform" or "function"
+                if (name == "param" && el.Parent is { } owner && owner.Name.LocalName is "stylesheet" or "transform" or "package" or "function"
                     && owner.Name.Namespace == XsltNs.Xsl && el.Attribute("tunnel")?.Value.Trim() == "yes")
                     throw Err("XTSE0020", "tunnel=\"yes\" is not allowed on a stylesheet or function parameter");
                 if (el.Attribute("select") != null && hasContent && !(name == "param" && el.Parent is { } p && p.Name == XsltNs.Xsl + "function"))

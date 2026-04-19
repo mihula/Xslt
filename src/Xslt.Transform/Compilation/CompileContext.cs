@@ -68,8 +68,8 @@ internal sealed class CompileContext
         var s = Scope.Initial(this);
         var ancestors = el.Ancestors().Reverse().ToList();
         // The outermost stylesheet module element: what encloses it (an embedding document) only contributes namespace declarations.
-        int module = ancestors.FindIndex(a => a.Name == XsltNs.Xsl + "stylesheet" || a.Name == XsltNs.Xsl + "transform");
-        if (module < 0 && (el.Name == XsltNs.Xsl + "stylesheet" || el.Name == XsltNs.Xsl + "transform")) module = ancestors.Count;
+        int module = ancestors.FindIndex(a => a.Name == XsltNs.Xsl + "stylesheet" || a.Name == XsltNs.Xsl + "transform" || a.Name == XsltNs.Xsl + "package");
+        if (module < 0 && (el.Name == XsltNs.Xsl + "stylesheet" || el.Name == XsltNs.Xsl + "transform" || el.Name == XsltNs.Xsl + "package")) module = ancestors.Count;
         for (int i = 0; i < ancestors.Count; i++) s = s.Enter(ancestors[i], outsideModule: i < module);
         return s.Enter(el);
     }

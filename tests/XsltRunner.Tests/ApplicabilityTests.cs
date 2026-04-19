@@ -134,6 +134,17 @@ public class ApplicabilityTests
     }
 
     [Fact]
+    public void PackageVersionResolution_Level30UsesTheHighestMatchingVersion()
+    {
+        // S6: at level 30 the compiler picks the highest version that matches xsl:use-package; at level 20 there are no packages.
+        var t30 = SupportTable.ForXsltTransform(Applicability.Level30);
+        Assert.True(t30.IsSupported(new Dependency("package_version_resolution", "highest_version")));
+        Assert.True(t30.IsSupported(new Dependency("package_version_resolution", "unspecified")));
+        Assert.False(t30.IsSupported(new Dependency("package_version_resolution", "lowest_version")));
+        Assert.False(SupportTable.ForXsltTransform().IsSupported(new Dependency("package_version_resolution", "highest_version")));
+    }
+
+    [Fact]
     public void BucketReasonsAreRecorded()
     {
         Assert.Equal("bucket B: needs schema_aware+streaming", Applicability.BucketReason(Bucket.B, ["schema_aware", "streaming"]));

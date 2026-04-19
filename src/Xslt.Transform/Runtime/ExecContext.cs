@@ -60,7 +60,8 @@ internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequenc
 /// <summary>State of one transformation run (single-threaded).</summary>
 internal sealed class RunState
 {
-    public required StylesheetModel Model { get; init; }
+    /// <summary>The model of the package whose code is running (S6: it changes while a component of a used package runs, see <see cref="EnterPackage"/>).</summary>
+    public required StylesheetModel Model { get; set; }
     public required XsltTransformation Transformation { get; init; }
     public CurrentHolder Current { get; } = new();
     /// <summary>The security policy bound to this run's base directories.</summary>
@@ -78,6 +79,25 @@ internal sealed class RunState
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }
+
+    /// <summary>S6: the model and global context of every package of the stylesheet, by <see cref="Packages.PackageHandle.Index"/>; null when there is only one package.</summary>
+    public Packages.PackageRuntime[]? PackageRuntimes { get; set; }
+
+    /// <summary>
+    /// Runs the code of a component that belongs to <paramref name="owner"/>: until the returned scope is disposed, <see cref="Model"/> and
+    /// <see cref="GlobalContext"/> are the ones of that package (a no-op without packages, or when the owner is the running package).
+    /// </summary>
+    public Packages.PackageScope EnterPackage(Packages.PackageHandle? owner)
+    {
+        if (owner == null || PackageRuntimes == null) return default;
+        var runtime = PackageRuntimes[owner.Index];
+        if (ReferenceEquals(runtime.GlobalContext, GlobalContext)) return default;
+        var scope = new Packages.PackageScope(this, Model, GlobalContext);
+        Model = runtime.Model;
+        GlobalContext = runtime.GlobalContext;
+        return scope;
+    }
+
     /// <summary>Tunnel parameters supplied by the host at the initial boundary (null when none).</summary>
     public Dictionary<QName, ISequence>? InitialTunnelParameters { get; set; }
     /// <summary>The tunnel parameters in effect for the template being executed (dynamically scoped, see <c>ParamBinding</c>); null when empty.</summary>

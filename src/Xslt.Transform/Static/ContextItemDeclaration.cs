@@ -106,7 +106,8 @@ internal sealed class ContextItemDeclaration(SeqType? type, ContextItemUse use)
     {
         var decl = Compile(cc, d.Element, scope, "XTSE3089");
         var existing = cc.StaticDecls.GlobalContextItem;
-        if (existing != null && (existing.Use != decl.Use || existing.Type?.Text != decl.Type?.Text))
+        static string? Compact(string? text) => text == null ? null : string.Concat(text.Where(c => !char.IsWhiteSpace(c)));   // declarations in several modules agree up to white space
+        if (existing != null && (existing.Use != decl.Use || Compact(existing.Type?.Text) != Compact(decl.Type?.Text)))
             throw new XsltStaticException("XTSE3087", "The stylesheet contains inconsistent xsl:global-context-item declarations");
         if (existing != null && d.Element.Parent is { } p && p.Elements(d.Element.Name).Count() > 1)
             throw new XsltStaticException("XTSE3087", "A stylesheet module contains more than one xsl:global-context-item declaration");

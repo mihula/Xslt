@@ -27,7 +27,7 @@ internal sealed class AccumulatorState
         /// <summary>The accumulators applicable to the tree; null when all of them are.</summary>
         public HashSet<QName>? Applicable;
         /// <summary>The computed tables; a null value marks a table that is being computed.</summary>
-        public readonly Dictionary<QName, Table?> Tables = [];
+        public readonly Dictionary<object, Table?> Tables = new(ReferenceEqualityComparer.Instance);   // S6: by definition, two packages may declare accumulators of the same name
         /// <summary>For a copy made with copy-accumulators="yes": the tree it was copied from and, per node of the copy, the node number of its original (-1 for none).</summary>
         public XdmDocument? OriginDoc;
         public int[]? Origin;
@@ -111,18 +111,18 @@ internal sealed class AccumulatorState
 
     private Table TableFor(AccumulatorDefinition def, XdmDocument doc, TreeData data)
     {
-        if (data.Tables.TryGetValue(def.Name, out var t))
+        if (data.Tables.TryGetValue(def, out var t))
             return t ?? throw new XsltDynamicException("XTDE3400", $"Circular reference: the accumulator '{def.Name}' depends on its own value");
-        data.Tables[def.Name] = null;
+        data.Tables[def] = null;
         try
         {
             t = Compute(def, doc);
-            data.Tables[def.Name] = t;
+            data.Tables[def] = t;
             return t;
         }
         catch
         {
-            data.Tables.Remove(def.Name);
+            data.Tables.Remove(def);
             throw;
         }
     }

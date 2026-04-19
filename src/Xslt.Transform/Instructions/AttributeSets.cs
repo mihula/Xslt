@@ -12,6 +12,12 @@ internal sealed class AttributeSetPart(QName[] uses, Instruction[] attributes, i
     public QName[] Uses { get; } = uses;
     public Instruction[] Attributes { get; } = attributes;
     public int Precedence { get; } = precedence;
+
+    /// <summary>S6: the package that contains the declaration (null: the stylesheet has one package).</summary>
+    public Packages.PackageHandle? Owner { get; set; }
+
+    /// <summary>S6: part of an abstract attribute set that no using package overrode; applying it is the dynamic error XTDE3052.</summary>
+    public bool IsAbstract { get; set; }
 }
 
 /// <summary>All declarations of one attribute-set name, merged in precedence order (later ones win because later attributes overwrite earlier ones).</summary>
@@ -39,12 +45,14 @@ internal sealed class AttributeSet(QName name, AttributeSetPart[] parts)
 
     internal void Apply(ExecContext ctx, IResultSink output, Stack<QName> active)
     {
-        if (active.Contains(Name)) throw new XsltDynamicException("XTSE0720", $"Circular reference in attribute set '{Name}'");
+        if (active.Contains(Name)) throw new XsltDynamicException("XTDE0640", $"Circular reference in attribute set '{Name}'");
         active.Push(Name);
-        // Only global variables and parameters are visible in an attribute set: use the global bindings with the caller's focus.
-        var global = new ExecContext(ctx.Run, ctx.Run.GlobalContext.WithFocus(ctx.Dc.ContextItem, ctx.Dc.Position, ctx.Dc.Size), ctx.Mode, ctx.Rule, ctx.Matched);
         foreach (var part in Parts)
         {
+            if (part.IsAbstract) throw new XsltDynamicException("XTDE3052", $"The abstract attribute set {Name} was used, but no package overrides it");
+            using var inPackage = ctx.Run.EnterPackage(part.Owner);
+            // Only global variables and parameters are visible in an attribute set: use the global bindings with the caller's focus.
+            var global = new ExecContext(ctx.Run, ctx.Run.GlobalContext.WithFocus(ctx.Dc.ContextItem, ctx.Dc.Position, ctx.Dc.Size), ctx.Mode, ctx.Rule, ctx.Matched);
             AttributeSetRefs.Apply(global, part.Uses, output, active);
             foreach (var a in part.Attributes) a.Execute(global, output);
         }

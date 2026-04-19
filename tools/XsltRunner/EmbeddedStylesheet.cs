@@ -30,6 +30,23 @@ public static class EmbeddedStylesheet
         return null;
     }
 
+    /// <summary>The <c>name</c> and <c>package-version</c> attributes of the document element of a package file (null when absent or not an xsl:package).</summary>
+    public static (string? Name, string? Version) PackageIdentity(byte[] document)
+    {
+        try
+        {
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
+            using var reader = XmlReader.Create(new MemoryStream(document), settings);
+            while (reader.Read())
+            {
+                if (reader.NodeType != XmlNodeType.Element) continue;
+                return reader.LocalName == "package" ? (reader.GetAttribute("name"), reader.GetAttribute("package-version")) : (null, null);
+            }
+        }
+        catch (XmlException) { }
+        return (null, null);
+    }
+
     private static string? Pseudo(string data, string name)
     {
         var m = Regex.Match(data, @"(?:^|\s)" + name + @"\s*=\s*(?:""([^""]*)""|'([^']*)')");

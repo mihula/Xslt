@@ -48,6 +48,16 @@ public sealed class EnvCollection
     public List<EnvSource> Sources { get; } = [];
 }
 
+/// <summary>A <c>package</c> element: an XSLT 3.0 package, the principal one or a library that <c>xsl:use-package</c> finds by name and version.</summary>
+public sealed class PackageRef
+{
+    public string? File { get; init; }
+    public string Role { get; init; } = "";
+    /// <summary>The package name (the <c>uri</c> attribute of the catalog, or its <c>name</c>); null when the package file says it itself.</summary>
+    public string? Name { get; init; }
+    public string? Version { get; init; }
+}
+
 public sealed class StylesheetRef
 {
     public string? File { get; init; }
@@ -69,6 +79,7 @@ public sealed class XsltEnvironment
     public Dictionary<string, string> ContextItemNamespaces { get; set; } = [];
     public bool HasSchema { get; set; }
     public bool HasPackage { get; set; }
+    public List<PackageRef> Packages { get; } = [];
 }
 
 public sealed class InitialMode
@@ -111,6 +122,7 @@ public sealed class TestCase
     public List<Dependency> Dependencies { get; } = [];
     public List<StylesheetRef> Stylesheets { get; } = [];
     public bool HasPackage { get; set; }
+    public List<PackageRef> Packages { get; } = [];
     public List<EnvParam> Params { get; } = [];
     public InitialTemplate? InitialTemplate { get; set; }
     public InitialMode? InitialMode { get; set; }
@@ -268,11 +280,17 @@ public static class Catalog
                 }
                 case "stylesheet": e.Stylesheets.Add(ParseStylesheet(c)); break;
                 case "schema": e.HasSchema = true; break;
-                case "package": e.HasPackage = true; break;
+                case "package": e.HasPackage = true; e.Packages.Add(ParsePackage(c)); break;
             }
         }
         return e;
     }
+
+    private static PackageRef ParsePackage(XElement c) => new()
+    {
+        File = (string?)c.Attribute("file"), Role = (string?)c.Attribute("role") ?? "",
+        Name = (string?)c.Attribute("uri") ?? (string?)c.Attribute("name"), Version = (string?)c.Attribute("package-version"),
+    };
 
     private static StylesheetRef ParseStylesheet(XElement c) => new() { File = (string?)c.Attribute("file"), Role = (string?)c.Attribute("role") ?? "" };
 
@@ -334,7 +352,7 @@ public static class Catalog
                 switch (c.Name.LocalName)
                 {
                     case "stylesheet": t.Stylesheets.Add(ParseStylesheet(c)); break;
-                    case "package": t.HasPackage = true; break;
+                    case "package": t.HasPackage = true; t.Packages.Add(ParsePackage(c)); break;
                     case "param": t.Params.Add(ParseParam(c)); break;
                     case "initial-template":
                     {
