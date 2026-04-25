@@ -169,7 +169,7 @@ public sealed class AssertionEvaluator
 
     private static StaticContext StaticFor(Assertion a, IEnumerable<QName> vars)
     {
-        var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library);
+        var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library).LanguageVersion(XPathLanguageVersion.XPath31);
         foreach (var (p, u) in a.Namespaces) b.AddNamespace(p, u);
         foreach (var v in vars) b.AddVariable(v);
         return b.Build();
