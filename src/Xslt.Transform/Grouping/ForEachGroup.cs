@@ -24,6 +24,8 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         public IAtomicValue? Key { get; } = key;
         public List<IItem> Items { get; } = [];
         public int LastIndex = -1;
+        /// <summary>The composite key (XSLT 3.0 <c>composite="yes"</c>), whole sequence; null otherwise.</summary>
+        public ISequence? KeySeq { get; init; }
     }
 
     private readonly XPathExpression _select;
@@ -35,10 +37,12 @@ internal sealed partial class ForEachGroupInstruction : Instruction
     private readonly string _baseUri;
     private readonly Sorter? _sorter;
     private readonly SequenceConstructor _body;
+    private readonly bool _composite;
 
     private ForEachGroupInstruction(XPathExpression select, Mode mode, XPathExpression? keyExpr, Pattern[]? patterns, Avt? collation,
-        XPathCollation defaultCollation, string baseUri, Sorter? sorter, SequenceConstructor body)
+        XPathCollation defaultCollation, string baseUri, Sorter? sorter, SequenceConstructor body, bool composite)
     {
+        _composite = composite;
         _select = select; _mode = mode; _keyExpr = keyExpr; _patterns = patterns; _collation = collation;
         _defaultCollation = defaultCollation; _baseUri = baseUri; _sorter = sorter; _body = body;
     }
@@ -75,8 +79,9 @@ internal sealed partial class ForEachGroupInstruction : Instruction
 
         var sorter = Sorter.Compile(cc, el, scope);
         var body = cc.Body(el.Nodes().Where(n => !Sorter.IsSort(n)), scope);
+        bool composite = CompileContext.YesNo(el, "composite", false);
         return new ForEachGroupInstruction(select, mode, keyExpr, patterns, cc.OptionalAvt(el, "collation", scope),
-            CollationScope.DefaultFor(el, scope), scope.Ns.BaseUri, sorter, body);
+            CollationScope.DefaultFor(el, scope), scope.Ns.BaseUri, sorter, body, composite);
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -124,7 +129,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
     private static void Enter(DynamicState state, Group group)
     {
         state.CurrentGroup = Seq.Of(group.Items);
-        state.CurrentGroupingKey = group.Key;
+        state.CurrentGroupingKey = group.KeySeq ?? group.Key;
     }
 
     private List<Group> FormGroups(ExecContext ctx, ISequence items)
@@ -142,10 +147,19 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                 case Mode.GroupBy:
                 {
                     var map = new AtomicMap<Group>(ResolveCollation(ctx), nanEqualsNan: true);
+                    var trie = _composite ? new CompositeKeyTrie(ResolveCollation(ctx)) : null;
                     for (int i = 0; i < n; i++)
                     {
                         var item = items[i];
                         SetFocus(dc, holder, item, i, n);
+                        if (trie != null)
+                        {
+                            var ck = Atomics.Atomize(_keyExpr!.Evaluate(dc));
+                            var cg = trie.GetOrAdd(ck, () => new Group(null) { KeySeq = Seq.Of(ck.Cast<IItem>().ToArray()) }, out bool cadded);
+                            if (cadded) groups.Add(cg);
+                            cg.Items.Add(item);
+                            continue;
+                        }
                         foreach (var key in Atomics.Atomize(_keyExpr!.Evaluate(dc)))
                         {
                             var group = map.GetOrAdd(key, () => new Group(key), out bool added);
@@ -164,6 +178,16 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                         var item = items[i];
                         SetFocus(dc, holder, item, i, n);
                         var keys = Atomics.Atomize(_keyExpr!.Evaluate(dc));
+                        if (_composite)
+                        {
+                            if (current == null || !SameComposite(map, current.KeySeq!, keys))
+                            {
+                                current = new Group(null) { KeySeq = Seq.Of(keys.Cast<IItem>().ToArray()) };
+                                groups.Add(current);
+                            }
+                            current.Items.Add(item);
+                            continue;
+                        }
                         if (keys.Length != 1)
                             throw new XsltDynamicException("XTTE1100", "The group-adjacent expression must return exactly one atomic value per item");
                         var key = keys[0];
@@ -183,10 +207,10 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                     for (int i = 0; i < n; i++)
                     {
                         var item = items[i];
-                        if (item is not INode node)
+                        if (item is not INode && ctx.Run.Model.ProcessorVersion != XsltProcessorVersion.Xslt30)
                             throw new XsltDynamicException("XTTE1120", "With group-starting-with and group-ending-with the population must consist of nodes");
                         SetFocus(dc, holder, item, i, n);
-                        bool match = MatchesAny(node, dc);
+                        bool match = MatchesAny(item, dc);
                         if (starting)
                         {
                             if (current == null || match) { current = new Group(null); groups.Add(current); }
@@ -211,10 +235,10 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         return groups;
     }
 
-    private bool MatchesAny(INode node, DynamicContext dc)
+    private bool MatchesAny(IItem item, DynamicContext dc)
     {
         foreach (var p in _patterns!)
-            if (p.Matches(node, dc)) return true;
+            if (p.Matches(item, dc)) return true;
         return false;
     }
 

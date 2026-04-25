@@ -92,10 +92,10 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
-        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
-        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size;
+        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var via = ctx.InvokedThroughItem;
+        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size; ctx.InvokedThroughItem = Name;
         try { return _fn(ctx, args.ToArray()); }
-        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
+        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InvokedThroughItem = via; }
     }
 }
 

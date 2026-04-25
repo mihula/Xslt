@@ -201,7 +201,7 @@ internal static partial class XsltSchema
         b.E("number", "value select level:single|multiple|any count from format:~ lang:~ letter-value:~ ordinal:~ grouping-separator:~ grouping-size:~", ContentModel.Empty, instruction: true);
         b.E("sort", "select lang:~ order:ascending|descending~ collation:~ stable:yn~ case-order:upper-first|lower-first~ data-type:~", ContentModel.SequenceConstructor);
         b.E("perform-sort", "select", ContentModel.SortsPlusSequence, instruction: true);
-        b.E("for-each-group", "select! group-by group-adjacent group-starting-with group-ending-with collation:~", ContentModel.SortsThenSequence, instruction: true);
+        b.E("for-each-group", "select! group-by group-adjacent group-starting-with group-ending-with collation:~ ^composite:yn", ContentModel.SortsThenSequence, instruction: true);
         b.E("analyze-string", "select! regex!:~ flags:~", ContentModel.AnalyzeString, instruction: true);
         b.E("matching-substring", "", ContentModel.SequenceConstructor);
         b.E("non-matching-substring", "", ContentModel.SequenceConstructor);
