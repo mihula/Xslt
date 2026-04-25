@@ -19,9 +19,9 @@ internal sealed partial class ForEachGroupInstruction : Instruction
 {
     private enum Mode { GroupBy, GroupAdjacent, StartingWith, EndingWith }
 
-    private sealed class Group(IAtomicValue? key)
+    private sealed class Group(ISequence? key)
     {
-        public IAtomicValue? Key { get; } = key;
+        public ISequence? Key { get; } = key;
         public List<IItem> Items { get; } = [];
         public int LastIndex = -1;
     }
@@ -35,6 +35,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
     private readonly string _baseUri;
     private readonly Sorter? _sorter;
     private readonly SequenceConstructor _body;
+    private bool _composite;   // XSLT 3.0 composite="yes": the whole key sequence is one grouping key (S8b)
 
     private ForEachGroupInstruction(XPathExpression select, Mode mode, XPathExpression? keyExpr, Pattern[]? patterns, Avt? collation,
         XPathCollation defaultCollation, string baseUri, Sorter? sorter, SequenceConstructor body)
@@ -75,8 +76,9 @@ internal sealed partial class ForEachGroupInstruction : Instruction
 
         var sorter = Sorter.Compile(cc, el, scope);
         var body = cc.Body(el.Nodes().Where(n => !Sorter.IsSort(n)), scope);
+        bool composite = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "composite", false);
         return new ForEachGroupInstruction(select, mode, keyExpr, patterns, cc.OptionalAvt(el, "collation", scope),
-            CollationScope.DefaultFor(el, scope), scope.Ns.BaseUri, sorter, body);
+            CollationScope.DefaultFor(el, scope), scope.Ns.BaseUri, sorter, body) { _composite = composite };
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -139,6 +141,40 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         {
             switch (_mode)
             {
+                case Mode.GroupBy when _composite:
+                {
+                    var map = new CompositeMap<Group>(ResolveCollation(ctx));
+                    for (int i = 0; i < n; i++)
+                    {
+                        var item = items[i];
+                        SetFocus(dc, holder, item, i, n);
+                        var key = Atomics.Atomize(_keyExpr!.Evaluate(dc));
+                        var group = map.GetOrAdd(key, () => new Group(Seq.Of(key.Cast<IItem>().ToList())), out bool added);
+                        if (added) groups.Add(group);
+                        group.Items.Add(item);
+                    }
+                    break;
+                }
+                case Mode.GroupAdjacent when _composite:
+                {
+                    var map = new CompositeMap<Group>(ResolveCollation(ctx));
+                    Group? current = null;
+                    IReadOnlyList<IAtomicValue>? currentKey = null;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var item = items[i];
+                        SetFocus(dc, holder, item, i, n);
+                        var key = Atomics.Atomize(_keyExpr!.Evaluate(dc));
+                        if (current == null || !map.SameKey(currentKey!, key))
+                        {
+                            current = new Group(Seq.Of(key.Cast<IItem>().ToList()));
+                            currentKey = key;
+                            groups.Add(current);
+                        }
+                        current.Items.Add(item);
+                    }
+                    break;
+                }
                 case Mode.GroupBy:
                 {
                     var map = new AtomicMap<Group>(ResolveCollation(ctx), nanEqualsNan: true);
@@ -167,7 +203,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                         if (keys.Length != 1)
                             throw new XsltDynamicException("XTTE1100", "The group-adjacent expression must return exactly one atomic value per item");
                         var key = keys[0];
-                        if (current == null || !map.SameKey(current.Key!, key))
+                        if (current == null || !map.SameKey((IAtomicValue)current.Key!, key))
                         {
                             current = new Group(key);
                             groups.Add(current);

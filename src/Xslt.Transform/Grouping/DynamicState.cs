@@ -22,7 +22,7 @@ internal sealed class DynamicState : ISequence
     /// <summary>The current group (null when absent).</summary>
     public ISequence? CurrentGroup { get; set; }
     /// <summary>The current grouping key (null when absent, always for positional grouping).</summary>
-    public IAtomicValue? CurrentGroupingKey { get; set; }
+    public ISequence? CurrentGroupingKey { get; set; }
     public KeyIndexes Keys { get; } = new();
 
     public DynamicState(RunState run)
