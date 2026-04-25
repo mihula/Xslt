@@ -11,6 +11,8 @@ namespace Xslt.Transform.Serialization;
 internal sealed class ResultDocumentState
 {
     public HashSet<string> Uris { get; } = [];
+    /// <summary>The absolute URIs of the documents read by the run (doc, document, ...): writing a result tree to one of them is XTDE1500.</summary>
+    public HashSet<string> ReadUris { get; } = [];
     /// <summary>The final result tree written to the base output URI by an explicit xsl:result-document (it becomes the principal result).</summary>
     public XdmResult? Principal { get; set; }
 }
@@ -132,6 +134,8 @@ internal sealed class ResultDocumentInstruction : Instruction
         try { abs = href.Length == 0 ? baseUri : new Uri(baseUri, href); }
         catch (UriFormatException) { throw new XsltDynamicException("XTDE1490", $"'{href}' is not a valid URI reference"); }
         bool principal = abs.AbsoluteUri == baseUri.AbsoluteUri;
+        if (run.Results.ReadUris.Contains(abs.AbsoluteUri))
+            throw new XsltDynamicException("XTDE1500", $"The URI {abs} is both read and written by the transformation");
         if (!run.Results.Uris.Add(abs.AbsoluteUri))
             throw new XsltDynamicException("XTDE1490", $"Two final result trees are written to the URI {abs}");
 

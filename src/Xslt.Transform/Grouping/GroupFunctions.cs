@@ -12,13 +12,16 @@ internal static class GroupFunctions
     /// </summary>
     private const bool AbsentIsError = false;
 
+    private static bool AbsentIsErrorFor(Xslt.XPath.Evaluation.DynamicContext c) =>
+        AbsentIsError || Xslt.Transform.Functions.Defined.XsltFunctionSet.Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;
+
     public static void Register(FunctionLibrary l)
     {
         l.RegisterFn("current-group", 0, 0, static (c, _) =>
             DynamicState.From(c).CurrentGroup
-            ?? (AbsentIsError ? throw new XPathException("XTDE1061", "current-group() was called but there is no current group") : Seq.Empty));
+            ?? (AbsentIsErrorFor(c) ? throw new XPathException("XTDE1061", "current-group() was called but there is no current group") : Seq.Empty));
         l.RegisterFn("current-grouping-key", 0, 0, static (c, _) =>
             (ISequence?)DynamicState.From(c).CurrentGroupingKey
-            ?? (AbsentIsError ? throw new XPathException("XTDE1071", "current-grouping-key() was called but there is no current grouping key") : Seq.Empty));
+            ?? (AbsentIsErrorFor(c) ? throw new XPathException("XTDE1071", "current-grouping-key() was called but there is no current grouping key") : Seq.Empty));
     }
 }

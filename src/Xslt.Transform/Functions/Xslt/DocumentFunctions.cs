@@ -163,6 +163,9 @@ internal static partial class XsltFunctionSet
     {
         uri = EscapeUri(uri);
         string absolute = uri;
+        // XSLT 3.0: a relative reference with no base URI to resolve it against is a dynamic error (XTDE1162).
+        if (string.IsNullOrEmpty(baseUri) && !AbsoluteUriRegex.IsMatch(uri) && uri.Length > 0 && Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30)
+            throw new XPathException("XTDE1162", $"document(): no base URI is available to resolve the relative reference '{uri}'");
         if (!AbsoluteUriRegex.IsMatch(uri) && baseUri != null)
         {
             try { absolute = CallLibrary(c, "resolve-uri", XsString.Of(uri), XsString.Of(baseUri)).FirstOrDefault()?.StringValue ?? uri; }
@@ -175,8 +178,8 @@ internal static partial class XsltFunctionSet
 
         // XTRE1160 (recoverable): a fragment identifier of an XML document is an ID, so it must be an NCName. XSLT 2.0 mode signals the
         // error; the default (3.0) mode takes the recovery action (ignore the fragment, or return nothing when no element has that ID).
-        if (fragment.Length > 0 && Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt20 && !IsNcName(fragment))
-            throw new XPathException("XTRE1160", $"document(): the fragment identifier '{fragment}' is not an NCName");
+        if (fragment.Length > 0 && !IsNcName(fragment))
+            throw new XPathException(Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE1160" : "XTRE1160", $"document(): the fragment identifier '{fragment}' is not an NCName");
 
         ISequence loaded;
         try { loaded = CallLibrary(c, "doc", XsString.Of(location)); }

@@ -111,6 +111,11 @@ public sealed class XsltTransformation
             var active = run.Model.Whitespace;
             if (cache.TryGetValue((uri, active), out var cached)) return cached;
             var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
+            if (n != null && Uri.TryCreate(uri, UriKind.Absolute, out var readUri))
+            {
+                if (run.Results.Uris.Contains(readUri.AbsoluteUri)) throw new XsltDynamicException("XTDE1500", $"The URI {readUri} is both read and written by the transformation");
+                run.Results.ReadUris.Add(readUri.AbsoluteUri);
+            }
             if (n is XdmNode dn && active != null) n = SourceStripper.Strip(dn, active);
             cache[(uri, active)] = n;
             return n;

@@ -22,7 +22,10 @@ internal static class FormattingAdapter
             var value = FormattingFunctions.NumericOrNull(a[0], "format-number", c.Static.XPath10Compatibility);
             string picture = FormattingFunctions.StringArg(a[1], "format-number") ?? throw FormattingFunctions.TypeError("format-number", "the picture must not be the empty sequence");
             string? name = a.Length > 2 ? FormattingFunctions.StringArg(a[2], "format-number") : null;
-            var fmt = ToXPath(formats.Get(name, c.Namespaces));
+            DecimalFormat df;
+            try { df = formats.Get(name, c.Namespaces); }
+            catch (XPathException e) when (e.ErrorCode == "XTDE1280") { throw new XPathException("FODF1280", e.Message); }   // XSLT 3.0: the error is the function's (F&O 3.0)
+            var fmt = ToXPath(df);
             return XsString.Of(XP.NumberPicture.Format(value, picture, fmt));
         });
         Date(l, "format-dateTime", XsType.DateTime);

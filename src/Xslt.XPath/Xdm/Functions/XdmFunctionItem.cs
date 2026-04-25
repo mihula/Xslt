@@ -92,6 +92,9 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
+        // XSLT 3.0: a dynamic call of the current function (current#0) is a dynamic error; only an XSLT library has such a function.
+        if (Arity == 0 && Name is { Local: "current" } n && n.Namespace == FunctionLibrary.FnNamespace)
+            throw new XPathException("XTDE1360", "The function current() cannot be called dynamically");
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
         ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size;
         try { return _fn(ctx, args.ToArray()); }

@@ -39,7 +39,7 @@ internal sealed class VarDef(QName name, XPathExpression? select, SequenceConstr
         try { return Evaluate(ctx, VariableValue.ParameterDefaultError); }
         catch (XsltDynamicException e) when (absent && Type != null && e.ErrorCode == VariableValue.ParameterDefaultError)
         {
-            throw new XsltDynamicException("XTDE0610", $"No value was supplied for the parameter ${Name}, and the empty sequence is not a valid default for its type");
+            throw new XsltDynamicException(ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt20 ? "XTDE0610" : "XTDE0700", $"No value was supplied for the parameter ${Name}, and the empty sequence is not a valid default for its type");
         }
     }
 }
