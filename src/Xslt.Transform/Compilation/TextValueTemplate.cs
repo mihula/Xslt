@@ -53,7 +53,6 @@ internal sealed class TextValueTemplate(object[] parts, bool disableEscaping) : 
         var sb = new StringBuilder();
         foreach (var p in parts)
             sb.Append(p is string lit ? lit : Util.JoinAtomized(((XPathExpression)p).Evaluate(ctx.Dc), " "));
-        if (sb.Length == 0) return;
         if (disableEscaping) output.RawText(sb.ToString()); else output.Text(sb.ToString());
     }
 }
