@@ -33,6 +33,9 @@ public sealed class XdmTreeBuilder
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
     private readonly List<(string, string)> _nsList = [];
     private readonly Stack<int> _open = new();
+    // Base URIs of elements read from external entities (their own location), by node index, and the effective base while reading.
+    private Dictionary<int, string>? _entityBases;
+    private readonly Stack<string?> _readBases = new();
     private string? _baseUri;
     private bool _attrsAllowed;
     private int _currentElement = -1;
@@ -134,6 +137,7 @@ public sealed class XdmTreeBuilder
                     bool empty = reader.IsEmptyElement;
                     string elementRawName = reader.Name;
                     StartElement(new QName(reader.NamespaceURI, reader.LocalName, reader.Prefix));
+                    NoteEntityBase(reader.BaseURI, reader.GetAttribute("base", "http://www.w3.org/XML/1998/namespace") != null);
                     if (reader.HasAttributes)
                     {
                         while (reader.MoveToNextAttribute())
@@ -152,13 +156,14 @@ public sealed class XdmTreeBuilder
                         }
                         reader.MoveToElement();
                     }
-                    if (empty) EndElement();
+                    if (empty) { EndElement(); _readBases.Pop(); }
                     break;
                 case XmlNodeType.DocumentType:
                     if (reader.Value.Length > 0) ReadDtdAttributeTypes(reader.Value);
                     break;
                 case XmlNodeType.EndElement:
                     EndElement();
+                    _readBases.Pop();
                     break;
                 case XmlNodeType.Text:
                 case XmlNodeType.CDATA:
@@ -176,6 +181,21 @@ public sealed class XdmTreeBuilder
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Records the location of an element that comes from an external entity: the reader reports the entity's URI as the base URI of its nodes,
+    /// which differs from that of the enclosing element. (An element with xml:base is left to the xml:base rules.)
+    /// </summary>
+    private void NoteEntityBase(string readerBase, bool hasXmlBase)
+    {
+        string? effective = _readBases.Count > 0 ? _readBases.Peek() : _baseUri;
+        if (readerBase.Length > 0 && effective != null && readerBase != effective && _readBases.Count > 0)
+        {
+            (_entityBases ??= [])[_currentElement] = readerBase;
+            effective = readerBase;
+        }
+        _readBases.Push(effective);
     }
 
     // ------------------------------------------------------------------ programmatic API
@@ -273,6 +293,7 @@ public sealed class XdmTreeBuilder
             _nsDecls, _nsList, _baseUri);
         doc.IdAttributes = _idAttrs;
         doc.IdRefAttributes = _idrefAttrs;
+        doc.EntityBaseUris = _entityBases;
         return doc;
     }
 

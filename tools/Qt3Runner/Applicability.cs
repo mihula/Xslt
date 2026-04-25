@@ -40,6 +40,10 @@ public sealed class SupportTable
             // fn:serialize and the serialization methods exist from 3.0 on (work package X6, plan step 4.4).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("serialization");
             else Supported["feature"].Remove("serialization");
+            // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
+            if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
+            // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
+            if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
         }
     }
 

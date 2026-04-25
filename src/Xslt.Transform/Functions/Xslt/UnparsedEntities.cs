@@ -33,7 +33,12 @@ internal static partial class XsltFunctionSet
     /// <summary>Records that <paramref name="copy"/> is a copy of the document node <paramref name="original"/> (xsl:copy, xsl:copy-of).</summary>
     internal static void InheritUnparsedEntities(XdmDocument copy, INode original)
     {
-        if (original is XdmNode xn && !ReferenceEquals(xn.Document, copy)) CopiedFrom.AddOrUpdate(copy, xn.Document);
+        if (original is XdmNode xn && !ReferenceEquals(xn.Document, copy))
+        {
+            CopiedFrom.AddOrUpdate(copy, xn.Document);
+            // the base URI of a copied document node is that of the original (it is not a document-uri: the copy was not retrieved from anywhere)
+            if (copy.BaseUri == null && xn.BaseUri != null) { copy.BaseUri = xn.BaseUri; copy.NoDocumentUri = true; }
+        }
     }
 
     private static void RegisterUnparsedEntities(FunctionLibrary l)

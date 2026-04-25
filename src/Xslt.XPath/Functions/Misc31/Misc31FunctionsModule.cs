@@ -53,6 +53,7 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
         // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
         r.RegisterFn("load-xquery-module", 1, 2, static (_, _) => throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor"), V31);
-        r.RegisterFn("transform", 1, 1, static (_, _) => throw new XPathException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine"), V31);
+        r.RegisterFn("transform", 1, 1, static (c, a) => a[0].Count == 1 && a[0][0] is XdmMap options ? c.TransformHook.Transform(options, c)
+            : throw new XPathException("XPTY0004", "fn:transform: the argument must be a single map"), V31);
     }
 }

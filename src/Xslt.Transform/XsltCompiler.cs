@@ -35,7 +35,7 @@ public sealed class XsltCompiler
 {
     private readonly XsltCompilerOptions _options;
 
-    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); }
+    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>
     public XsltExecutable Compile(Uri baseUri, Stream stylesheet)
@@ -44,6 +44,6 @@ public sealed class XsltCompiler
         ArgumentNullException.ThrowIfNull(stylesheet);
         var security = (_options.Security ?? new XsltSecurityOptions()).Clone();
         var model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet);
-        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null);
+        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };
     }
 }

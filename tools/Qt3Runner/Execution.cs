@@ -72,10 +72,12 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var path = Path.GetFullPath(Path.Combine(env.BaseDir, src.File.Replace('/', Path.DirectorySeparatorChar)));
         try
         {
-            return _docs.GetOrAdd(path, p => new Lazy<XdmDocument>(() =>
+            // A source declared with an absolute uri is that document's URI (its base URI and document-uri), wherever the file lives.
+            string? declared = src.Uri != null && Uri.TryCreate(src.Uri, UriKind.Absolute, out var du) && !du.IsFile ? src.Uri : null;
+            return _docs.GetOrAdd(declared == null ? path : path + "|" + declared, p => new Lazy<XdmDocument>(() =>
             {
-                using var fs = File.OpenRead(p);
-                return XdmTreeBuilder.Load(fs, new Uri(p).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true });
+                using var fs = File.OpenRead(path);
+                return XdmTreeBuilder.Load(fs, declared ?? new Uri(path).AbsoluteUri, new XdmTreeBuilderOptions { AllowDtd = true });
             })).Value;
         }
         catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException)

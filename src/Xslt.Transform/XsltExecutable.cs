@@ -9,6 +9,9 @@ public sealed class XsltExecutable
 
     internal XsltSecurityOptions Security { get; }
     internal string? BaseUri { get; }
+    /// <summary>The options the stylesheet was compiled with (the package resolver, for fn:transform), when known.</summary>
+    internal XsltCompilerOptions? Options { get; init; }
+    internal bool HasDefaultInitialTemplate => Model.NamedTemplates.ContainsKey(new Xslt.XPath.Xdm.QName(XsltNs.Uri, "initial-template", "xsl"));
 
     internal XsltExecutable(StylesheetModel model, XsltSecurityOptions security, string? baseUri) { Model = model; Security = security; BaseUri = baseUri; }
 

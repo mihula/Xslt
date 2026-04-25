@@ -48,6 +48,7 @@ internal static partial class XsltFunctionSet
             case NodeKind.Element:
             {
                 string? parentBase = node.Parent is { } p ? NodeBaseUri(p) : RootBaseUri(node);
+                if (node is XdmNode { Document.EntityBaseUris: { } entityBases } ex && entityBases.TryGetValue(ex.Index, out var entityBase)) parentBase = entityBase;
                 foreach (var attr in node.Attributes)
                 {
                     if (attr.Name.Local == "base" && attr.Name.Namespace == XmlNamespace)

@@ -49,6 +49,20 @@ public interface IFunctionItemResolver
     IItem? Resolve(QName name, int arity, DynamicContext context);
 }
 
+/// <summary>Runs an XSLT transformation for <c>fn:transform</c>; the XSLT engine installs one (see <see cref="TransformHookRegistry"/>).</summary>
+public interface ITransformHook
+{
+    /// <summary>Performs the transformation described by the options map and returns the result map (F&amp;O 3.1 section 14.7.1).</summary>
+    ISequence Transform(XdmMap options, DynamicContext context);
+}
+
+/// <summary>Process-wide default for the <c>fn:transform</c> hook, so that contexts the XSLT engine does not create itself (static evaluation) can still use it.</summary>
+public static class TransformHookRegistry
+{
+    /// <summary>The hook used by a context without an explicit one; null means FOXT0004.</summary>
+    public static ITransformHook? Default { get; set; }
+}
+
 /// <summary>The defaults installed on every <see cref="DynamicContext"/> that has no explicit hook.</summary>
 internal static class DefaultHooks
 {
@@ -57,6 +71,13 @@ internal static class DefaultHooks
     public static readonly IEnvironmentProvider Environment = new NoEnvironment();
     public static readonly IXmlParserHook XmlParser = new NoXmlParser();
     public static readonly IFunctionItemResolver FunctionItems = new NoFunctionItems();
+    public static readonly ITransformHook Transform = new NoTransform();
+
+    private sealed class NoTransform : ITransformHook
+    {
+        public ISequence Transform(XdmMap options, DynamicContext context) =>
+            throw new XPathException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine");
+    }
 
     private sealed class NoSerializer : ISerializerHook
     {

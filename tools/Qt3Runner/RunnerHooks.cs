@@ -13,6 +13,7 @@ internal static class RunnerHooks
         dyn.EnvironmentProvider = new ProcessEnvironment();
         dyn.UnparsedTextResolver = new FileTextResolver(env);
         dyn.XmlParser = new XmlHook();
+        Xslt.Transform.XsltFnTransform.Register();
     }
 
     /// <summary>
