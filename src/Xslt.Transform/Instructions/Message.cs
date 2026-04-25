@@ -86,6 +86,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         public void EndElement() { _depth--; inner.EndElement(); }
         public void Attribute(QName name, string value) { if (_depth == 0) inner.Text(value); else inner.Attribute(name, value); }
         public void Namespace(string prefix, string uri) { if (_depth == 0) inner.Text(uri); else inner.Namespace(prefix, uri); }
+        public void NoInheritNamespaces() => inner.NoInheritNamespaces();
         public void Text(string value) => inner.Text(value);
         public void RawText(string value) => inner.Text(value);
         public void Comment(string value) => inner.Comment(value);

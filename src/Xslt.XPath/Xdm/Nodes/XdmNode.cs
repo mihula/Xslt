@@ -186,14 +186,17 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         for (int e = Index; e >= 0; e = d.Parent[e])
         {
             if (d.Kind[e] != (byte)NodeKind.Element) continue;
-            if (!d.NsDecls.TryGetValue(e, out var r)) continue;
-            for (int k = r.Start; k < r.Start + r.Count; k++)
+            if (d.NsDecls.TryGetValue(e, out var r))
             {
-                var (prefix, uri) = d.NsDeclList[k];
-                if (!seen.Add(prefix)) continue;
-                if (uri.Length == 0) continue; // undeclaration
-                yield return (prefix, uri);
+                for (int k = r.Start; k < r.Start + r.Count; k++)
+                {
+                    var (prefix, uri) = d.NsDeclList[k];
+                    if (!seen.Add(prefix)) continue;
+                    if (uri.Length == 0) continue; // undeclaration
+                    yield return (prefix, uri);
+                }
             }
+            if (d.NoInheritNamespaces != null && d.NoInheritNamespaces.Contains(e)) break;   // inherit-namespaces="no" on the parent: nothing above this element is in scope
         }
         if (seen.Add("xml")) yield return ("xml", "http://www.w3.org/XML/1998/namespace");
     }

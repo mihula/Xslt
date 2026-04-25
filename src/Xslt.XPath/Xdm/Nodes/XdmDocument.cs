@@ -24,6 +24,8 @@ public sealed class XdmDocument
     /// <summary>Indexes of attribute nodes declared as ID (resp. IDREF/IDREFS) by a DTD; null when the document carries no such type information.</summary>
     internal HashSet<int>? IdAttributes { get; set; }
     internal HashSet<int>? IdRefAttributes { get; set; }
+    /// <summary>Elements whose in-scope namespaces do not include those of their parent (inherit-namespaces="no" on the parent constructor); null when there are none.</summary>
+    internal HashSet<int>? NoInheritNamespaces { get; set; }
 
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }

@@ -32,6 +32,7 @@ public sealed class XdmTreeBuilder
     private readonly Dictionary<(string, string, string), int> _nameMap = [];
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
     private readonly List<(string, string)> _nsList = [];
+    private HashSet<int>? _noInherit;
     private readonly Stack<int> _open = new();
     private string? _baseUri;
     private bool _attrsAllowed;
@@ -212,6 +213,13 @@ public sealed class XdmTreeBuilder
         _nsList.Add((prefix, uri));
     }
 
+    /// <summary>Marks the element just started as not inheriting the namespaces of its parent (its in-scope namespaces are its own declarations only).</summary>
+    public void NoInheritNamespaces()
+    {
+        if (!_attrsAllowed) throw new InvalidOperationException("NoInheritNamespaces must directly follow StartElement");
+        (_noInherit ??= []).Add(_open.Peek());
+    }
+
     public void EndElement()
     {
         if (_open.Count <= 1) throw new InvalidOperationException("No open element");
@@ -273,6 +281,7 @@ public sealed class XdmTreeBuilder
             _nsDecls, _nsList, _baseUri);
         doc.IdAttributes = _idAttrs;
         doc.IdRefAttributes = _idrefAttrs;
+        doc.NoInheritNamespaces = _noInherit;
         return doc;
     }
 
@@ -294,6 +303,7 @@ public sealed class XdmTreeBuilder
             _text.AsSpan(0, _textLen).ToArray(), _misc.AsSpan(0, _miscLen).ToArray(), _names.ToArray(), nsDecls, _nsList, _baseUri);
         if (_idAttrs != null) doc.IdAttributes = [.. _idAttrs.Select(i => i - 1)];
         if (_idrefAttrs != null) doc.IdRefAttributes = [.. _idrefAttrs.Select(i => i - 1)];
+        if (_noInherit != null) doc.NoInheritNamespaces = [.. _noInherit.Where(i => i > 0).Select(i => i - 1)];
         return doc;
     }
 

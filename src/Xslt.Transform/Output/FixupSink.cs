@@ -13,6 +13,11 @@ internal abstract class FixupSink : IResultSink
 
     private readonly List<(string Prefix, string Uri)> _bindings = [];
     private readonly Stack<int> _marks = new();
+    // inherit-namespaces="no" (S8b): bindings below _floor belong to ancestors whose namespaces the current element does not inherit.
+    private int _floor;
+    private readonly Stack<int> _floors = new();
+    private readonly Stack<bool> _childNoInherit = new();
+    private bool _pendingChildNoInherit;
     private bool _pending;
     private QName _pendingName;
     private readonly List<(string Prefix, string Uri)> _pendingNs = [];
@@ -37,8 +42,15 @@ internal abstract class FixupSink : IResultSink
         _pendingName = name;
         _pendingNs.Clear();
         _pendingAttrs.Clear();
+        _pendingChildNoInherit = false;
         _depth++;
     }
+
+    /// <summary>The element being constructed does not pass its namespaces (nor those of its ancestors) on to its child elements.</summary>
+    public void NoInheritNamespaces() { if (_pending) _pendingChildNoInherit = true; }
+
+    /// <summary>Called right after <see cref="EmitStartElement"/> for an element that does not inherit the namespaces of its parent.</summary>
+    protected virtual void EmitNoInheritNamespaces() { }
 
     public void Attribute(QName name, string value)
     {
@@ -72,6 +84,8 @@ internal abstract class FixupSink : IResultSink
         _depth--;
         int mark = _marks.Pop();
         _bindings.RemoveRange(mark, _bindings.Count - mark);
+        _floor = _floors.Pop();
+        _childNoInherit.Pop();
         _lastWasAtomic = false;
         EmitEndElement();
     }
@@ -144,7 +158,7 @@ internal abstract class FixupSink : IResultSink
     private string? InScope(string prefix, List<(string Prefix, string Uri)> decls)
     {
         for (int i = decls.Count - 1; i >= 0; i--) if (decls[i].Prefix == prefix) return decls[i].Uri;
-        for (int i = _bindings.Count - 1; i >= 0; i--) if (_bindings[i].Prefix == prefix) return _bindings[i].Uri;
+        for (int i = _bindings.Count - 1; i >= _floor; i--) if (_bindings[i].Prefix == prefix) return _bindings[i].Uri;
         return prefix == "xml" ? XmlNs : null;
     }
 
@@ -165,7 +179,7 @@ internal abstract class FixupSink : IResultSink
         if (preferred.Length > 0 && InScope(preferred, decls) == null) { SetDecl(decls, preferred, ns); return preferred; }
         for (int i = decls.Count - 1; i >= 0; i--)
             if (decls[i].Prefix.Length > 0 && decls[i].Uri == ns && InScope(decls[i].Prefix, decls) == ns) return decls[i].Prefix;
-        for (int i = _bindings.Count - 1; i >= 0; i--)
+        for (int i = _bindings.Count - 1; i >= _floor; i--)
             if (_bindings[i].Prefix.Length > 0 && _bindings[i].Uri == ns && InScope(_bindings[i].Prefix, decls) == ns) return _bindings[i].Prefix;
         string p = preferred;
         if (p.Length == 0 || InScope(p, decls) != null)
@@ -185,6 +199,9 @@ internal abstract class FixupSink : IResultSink
         _pending = false;
         var decls = _pendingNs;
         var name = _pendingName;
+        bool noInherit = _childNoInherit.Count > 0 && _childNoInherit.Peek();
+        int outerFloor = _floor;
+        if (noInherit) _floor = _bindings.Count;
 
         // Element name.
         if (name.Namespace.Length == 0)
@@ -218,13 +235,16 @@ internal abstract class FixupSink : IResultSink
         decls.RemoveAll(d =>
         {
             string inherited = "";
-            for (int i = _bindings.Count - 1; i >= 0; i--)
+            for (int i = _bindings.Count - 1; i >= _floor; i--)
                 if (_bindings[i].Prefix == d.Prefix) { inherited = _bindings[i].Uri; break; }
             return inherited == d.Uri;
         });
 
         _marks.Push(_bindings.Count);
+        _floors.Push(outerFloor);
+        _childNoInherit.Push(_pendingChildNoInherit);
         _bindings.AddRange(decls);
         EmitStartElement(name, decls, _pendingAttrs);
+        if (noInherit) EmitNoInheritNamespaces();
     }
 }

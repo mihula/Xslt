@@ -26,6 +26,7 @@ internal sealed class DocumentContentGuard(IResultSink inner) : IResultSink
         inner.Namespace(prefix, uri);
     }
 
+    public void NoInheritNamespaces() => inner.NoInheritNamespaces();
     public void Text(string value) => inner.Text(value);
     public void Comment(string value) => inner.Comment(value);
     public void ProcessingInstruction(string target, string data) => inner.ProcessingInstruction(target, data);

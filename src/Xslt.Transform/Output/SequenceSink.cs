@@ -68,6 +68,8 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
         _items.Add(Variables.NamespaceNodes.Create(prefix, uri));
     }
 
+    public void NoInheritNamespaces() { if (_depth > 0) _tree!.NoInheritNamespaces(); }
+
     public void EndElement()
     {
         _tree!.EndElement();

@@ -208,10 +208,11 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
 }
 
 /// <summary><c>xsl:copy</c>: shallow copy of the context item.</summary>
-internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets, SequenceConstructor body) : Instruction
+internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets, SequenceConstructor body, bool inheritNamespaces = true) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope));
+        new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
+            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
@@ -234,6 +235,7 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
             case NodeKind.Element:
                 if (output is SequenceSink seq) seq.LastCompleted = null;
                 NodeCopier.StartElementCopy(output, node, copyNamespaces);
+                if (!inheritNamespaces) output.NoInheritNamespaces();
                 AttributeSetRefs.Apply(ctx, attributeSets, output);
                 body.Execute(ctx, output);
                 output.EndElement();

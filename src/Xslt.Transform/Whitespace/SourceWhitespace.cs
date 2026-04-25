@@ -144,6 +144,7 @@ internal static class SourceStripper
         }
 
         public void Namespace(string prefix, string uri) => inner.Namespace(prefix, uri);
+        public void NoInheritNamespaces() => inner.NoInheritNamespaces();
         public void EndElement() { _strip.Pop(); inner.EndElement(); }
         public void Text(string value)
         {
