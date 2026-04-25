@@ -42,7 +42,8 @@ internal sealed class BufferingSink : IResultSink
     public void Item(IItem item)
     {
         _events.Add(new(Op.Item, default, "", "", item));
-        if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item)) _significant = true;
+        // In complex content an atomic value becomes a text node, so a zero-length string is as empty as a zero-length text node (S8c).
+        if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item) && !(item is IAtomicValue && item.StringValue.Length == 0)) _significant = true;
     }
 
     /// <summary>Pushes everything recorded so far to <paramref name="target"/>.</summary>

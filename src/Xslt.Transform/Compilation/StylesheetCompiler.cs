@@ -92,7 +92,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
-        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules), principalOutput)
+        return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)
         {
             Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
