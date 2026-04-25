@@ -51,7 +51,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         {
             string v = dv.Value.Trim();
             if (v is not ("strip" or "preserve" or "strict" or "lax")) throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed");
-            if (v != "strip") throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+            if (v != "strip" && !(v == "preserve" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
         }
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
@@ -189,14 +189,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     }
 
     /// <summary>XTSE1505 and XTSE1660: this processor is not schema-aware, so validation is always strip and types are unsupported.</summary>
-    private static void CheckValidationAttributes(XElement el)
+    private void CheckValidationAttributes(XElement el)
     {
         bool xsl = el.Name.Namespace == XsltNs.Xsl;
         var type = el.Attribute(xsl ? "type" : XsltNs.Xsl + "type");
         var validation = el.Attribute(xsl ? "validation" : XsltNs.Xsl + "validation");
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (type != null) throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
-        if (validation != null && validation.Value.Trim() != "strip")
+        if (validation != null && validation.Value.Trim() != "strip" && !(validation.Value.Trim() == "preserve" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30))   // S8b: 3.0 basic processors accept preserve (there are no type annotations to preserve)
             throw Err("XTSE1660", $"A basic XSLT processor supports only validation=\"strip\", not '{validation.Value}'");
     }
 

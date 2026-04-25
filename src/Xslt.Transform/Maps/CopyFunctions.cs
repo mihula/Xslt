@@ -66,7 +66,7 @@ internal static class CopyFunctions
             NodeCopier.StartElementCopy(sink, e, true);
             foreach (var attr in e.Attributes) sink.Attribute(attr.Name, attr.StringValue);
         }
-        if (node.Kind == NodeKind.Attribute && elements.Count > 0) { /* the attribute is part of the copied parent */ }
+        if (node.Kind is NodeKind.Attribute or NodeKind.Namespace && elements.Count > 0) { /* the attribute or namespace node is part of the copied parent */ }
         else NodeCopier.Copy(sink, node, true);
         foreach (var _ in elements) sink.EndElement();
         var tree = sink.Complete();
@@ -84,8 +84,9 @@ internal static class CopyFunctions
         XdmNode? deepCopy = null;
         if (elements.Count == 0) result = cur.Children.FirstOrDefault() ?? cur;
         else if (node.Kind == NodeKind.Attribute) result = cur.Attributes.First(x => x.Name.Equals(node.Name));
+        else if (node.Kind == NodeKind.Namespace) result = NodeAxes.Namespaces(cur).First(x => x.Name.Local == node.Name.Local);   // S8b: the namespace node of the copied parent
         else result = cur.Children.First();
-        if (run != null && node.Kind != NodeKind.Attribute && result is XdmNode rc && !ReferenceEquals(result, cur)) deepCopy = rc;
+        if (run != null && node.Kind is not (NodeKind.Attribute or NodeKind.Namespace) && result is XdmNode rc && !ReferenceEquals(result, cur)) deepCopy = rc;
         if (run != null) Accumulators.AccumulatorState.For(run).NoteSnapshot(tree, shallow, deepCopy, deepCopy != null ? node as XdmNode : null);
         return result;
     }
