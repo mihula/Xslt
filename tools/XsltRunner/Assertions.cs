@@ -35,6 +35,9 @@ public sealed class AssertionEvaluator
 {
     private static readonly QName ResultVar = new("", "result");
 
+    /// <summary>The XPath language level of the assertions: 3.1 when running at XSLT level 30 (the W3C 3.0 tests use ||, ! and other 3.x syntax).</summary>
+    public static XPathLanguageVersion Language { get; set; } = XPathLanguageVersion.XPath20;
+
     public AssertOutcome Evaluate(Assertion a, ActualResult actual) => Evaluate(a, actual, actual.Output);
 
     private AssertOutcome Evaluate(Assertion a, ActualResult actual, OutputDocument? subject)
@@ -169,7 +172,7 @@ public sealed class AssertionEvaluator
 
     private static StaticContext StaticFor(Assertion a, IEnumerable<QName> vars)
     {
-        var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library);
+        var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library).LanguageVersion(Language);
         foreach (var (p, u) in a.Namespaces) b.AddNamespace(p, u);
         foreach (var v in vars) b.AddVariable(v);
         return b.Build();

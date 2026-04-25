@@ -59,6 +59,37 @@ internal sealed class AccumulatorState
         data.Origin = origin;
     }
 
+    /// <summary>
+    /// S8b: like <see cref="NoteCopy"/> for fn:snapshot: <paramref name="shallow"/> pairs copied ancestors with their originals, and the
+    /// subtree <paramref name="deepCopy"/> is paired with <paramref name="deepSource"/> node by node.
+    /// </summary>
+    public void NoteSnapshot(XdmDocument copy, IReadOnlyList<(XdmNode Copy, XdmNode Source)> shallow, XdmNode? deepCopy, XdmNode? deepSource)
+    {
+        if (shallow.Count == 0 && deepSource == null) return;
+        var sourceDoc = (shallow.Count > 0 ? shallow[0].Source : deepSource!).Document;
+        var origin = new int[copy.NodeCount];
+        Array.Fill(origin, -1);
+        foreach (var (c, o) in shallow) origin[c.Index] = o.Index;
+        if (deepCopy != null && deepSource != null)
+        {
+            var pairs = new Stack<(XdmNode Copy, XdmNode Source)>();
+            pairs.Push((deepCopy, deepSource));
+            while (pairs.Count > 0)
+            {
+                var (c, o) = pairs.Pop();
+                origin[c.Index] = o.Index;
+                var cc = c.Children.OfType<XdmNode>().ToList();
+                var oc = o.Children.OfType<XdmNode>().ToList();
+                if (cc.Count != oc.Count) continue;
+                for (int i = 0; i < cc.Count; i++) pairs.Push((cc[i], oc[i]));
+            }
+        }
+        var data = Data(copy);
+        data.Applicable = Data(sourceDoc).Applicable;
+        data.OriginDoc = sourceDoc;
+        data.Origin = origin;
+    }
+
     private readonly RunState _run;
     private readonly Dictionary<XdmDocument, TreeData> _trees = new(ReferenceEqualityComparer.Instance);
 
