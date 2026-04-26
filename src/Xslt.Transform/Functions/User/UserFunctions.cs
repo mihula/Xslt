@@ -46,7 +46,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
         for (int i = 0; i < parameterNames.Length; i++)
         {
             var t = parameterTypes[i];
-            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError, $"Argument {i + 1} of {Name}()"));
+            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError == "XTTE0790" && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XPTY0004" : argumentError, $"Argument {i + 1} of {Name}()"));
         }
         var holder = run.Current;
         var savedCurrent = holder.Value;

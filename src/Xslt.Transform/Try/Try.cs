@@ -106,16 +106,20 @@ internal sealed class TryInstruction(XPathExpression? select, SequenceConstructo
         var holder = ctx.Run.Current;
         var savedCurrent = holder.Value;
         var savedTunnel = ctx.Run.Tunnel;
+        // The output is always held until the attempt succeeds (so a caught error never leaves half-written, unclosed elements in the final
+        // result tree); with rollback-output="no" an error after output was written cannot be recovered from: XTDE3530.
+        var buffer = OutputBuffer.For(output);
         try
         {
-            var buffer = rollback ? OutputBuffer.For(output) : null;
-            var sink = buffer?.Sink ?? output;
+            var sink = buffer.Sink;
             if (select != null) { foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item); }
             else body!.Execute(ctx.Fork(), sink);
-            buffer?.Flush(output);
+            buffer.Flush(output);
         }
         catch (XPathErrorException e) when (ErrorCodes.IsCatchable(e) && FindCatch(e) != null)
         {
+            if (!rollback && buffer.HasSignificantContent)
+                throw new XsltDynamicException("XTDE3530", "xsl:try cannot recover the output already written because rollback-output=\"no\"");
             holder.Value = savedCurrent;
             ctx.Run.Tunnel = savedTunnel;
             FindCatch(e)!.Execute(ctx, e, output);

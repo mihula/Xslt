@@ -89,6 +89,10 @@ internal sealed class PackageInfo
                 case "variable":
                 case "param":
                     if (cc.StaticDecls.ByElement.ContainsKey(el)) break;   // static variables and parameters are private to their module
+                    // A required stylesheet parameter must be visible from outside (XSLT 3.0 test suite: XTSE0090 for a private one).
+                    if (el.Name.LocalName == "param" && el.Attribute("required")?.Value.Trim() is "yes" or "true" or "1"
+                        && el.Attribute("visibility")?.Value.Trim() is "private" or "hidden")
+                        throw new XsltStaticException("XTSE0090", "The visibility attribute of a required stylesheet parameter must be public, final or abstract");
                     if (el.Attribute("name") is { } vn) Put(new ComponentId(ComponentKind.Variable, scope.ResolveQName(vn.Value, false, el)), el, declared);
                     break;
                 case "attribute-set":

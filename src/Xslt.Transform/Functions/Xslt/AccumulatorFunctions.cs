@@ -22,9 +22,9 @@ internal static partial class XsltFunctionSet
         var name = ResolveName(c, lexical, "") ?? throw new XsltDynamicException("XTDE3340", $"{fn}: '{lexical}' is not a valid QName with a declared prefix");
         var run = Holder(c).Run;
         if (!run.Model.Accumulators.TryGet(name, out var definition))
-            throw new XsltDynamicException("XTDE3350", $"{fn}: there is no accumulator named '{lexical}'");
+            throw new XsltDynamicException("XTDE3340", $"{fn}: there is no accumulator named '{lexical}'");
         if (c.ContextItem == null) throw new XPathException("XPDY0002", $"{fn}: there is no context item");
-        if (c.ContextItem is not INode node) throw new XsltDynamicException("XTTE3360", $"{fn}: the context item is not a node");
+        if (c.ContextItem is not INode node || node.Kind is NodeKind.Attribute or NodeKind.Namespace) throw new XsltDynamicException("XTTE3360", $"{fn}: the context item is not a node, or is an attribute or namespace node");
         return AccumulatorState.For(run).Get(definition, node, after);
     }
 }

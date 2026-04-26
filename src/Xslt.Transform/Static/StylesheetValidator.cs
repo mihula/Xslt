@@ -172,7 +172,12 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         }
         if (spec != null)
             foreach (var r in spec.Required)
-                if (el.Attribute(r) == null) throw Err("XTSE0010", $"xsl:{el.Name.LocalName} requires the attribute '{r}'");
+                if (el.Attribute(r) == null)
+                {
+                    // Schema-aware features this processor lacks (XTSE1660) are reported before a missing attribute (S8e).
+                    if (el.Name.Namespace == XsltNs.Xsl && (el.Attribute("type") != null || el.Attribute("validation") != null)) CheckValidationAttributes(el);
+                    throw Err("XTSE0010", $"xsl:{el.Name.LocalName} requires the attribute '{r}'");
+                }
         CheckStandardAttributes(el);
     }
 

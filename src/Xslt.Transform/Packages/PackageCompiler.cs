@@ -166,6 +166,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                 if (vis is Visibility.Hidden or Visibility.Absent) continue;
                 if (u.Table.TryGetValue(id, out var existing) && existing.Use == null && id.Kind == ComponentKind.Mode && u.Info.Components[id].Element == null)
                     existing = null;   // a mode that the package only uses (no xsl:mode) is the accepted one
+                if (existing != null && use.Overrides.Any(d => IdOf(u.Cc, d) is { } oid && oid.Equals(id)))
+                    continue;   // overridden here: the xsl:override pass below reports a homonymous declaration of the package (XTSE3055)
                 if (existing != null)
                 {
                     throw new XsltStaticException("XTSE3050", $"The {id} is declared or accepted more than once in the package");
@@ -180,6 +182,8 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         {
             foreach (var decl in use.Overrides)
             {
+                if (decl.Name == XsltNs.Xsl + "template" && decl.Descendants(XsltNs.Xsl + "apply-imports").Any())
+                    throw new XsltStaticException("XTSE3460", "xsl:apply-imports appears in a template rule declared within xsl:override (use xsl:next-match)");
                 var id = IdOf(u.Cc, decl);
                 if (id == null)
                 {

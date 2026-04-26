@@ -26,6 +26,7 @@ internal sealed partial class StylesheetValidator
             {
                 int sources = 0, keys = -1;
                 bool action = false;
+                var sourceNames = new HashSet<string>();   // XTSE3190: sibling xsl:merge-source elements must have different names
                 ApplyUseWhen(el);   // ContentModel.Any elements get no use-when or shadow attribute processing from the generic path
                 foreach (var node in el.Nodes().ToList())
                 {
@@ -44,6 +45,8 @@ internal sealed partial class StylesheetValidator
                             if (keys >= 0 && keys != n) throw Err("XTSE2200", "The xsl:merge-source elements of an xsl:merge have different numbers of xsl:merge-key children");
                             keys = n;
                             sources++;
+                            if (child.Attribute("name")?.Value.Trim() is { } sourceName && !sourceNames.Add(sourceName))
+                                throw Err("XTSE3190", $"Two xsl:merge-source elements have the name '{sourceName}'");
                             break;
                         }
                         case "merge-action" when sources > 0 && !action:
