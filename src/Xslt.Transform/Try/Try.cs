@@ -30,7 +30,7 @@ internal static class ErrorVariables
         ctx.Bind(Code, XsQName.Of(ErrorCodes.CodeOf(error)));
         ctx.Bind(Description, XsString.Of(ErrorCodes.DescriptionOf(error)));
         // The error value is not tracked by the engine: the empty sequence. Module and position are those of the innermost instruction that failed.
-        ctx.Bind(Value, Seq.Empty);
+        ctx.Bind(Value, ErrorCodes.ValueOf(error) ?? Seq.Empty);
         var loc = SourceLocation.Of(error);
         ctx.Bind(Module, loc.Module is { } m ? (ISequence)XsString.Of(m) : Seq.Empty);
         ctx.Bind(LineNumber, loc.Line > 0 ? (ISequence)XsInteger.Of(loc.Line) : Seq.Empty);

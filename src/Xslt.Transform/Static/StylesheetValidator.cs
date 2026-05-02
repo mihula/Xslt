@@ -416,13 +416,28 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
 
     private void ValidateSequence(IEnumerable<XNode> nodes, XElement parent)
     {
-        foreach (var n in nodes)
+        var all = nodes as IList<XNode> ?? nodes.ToList();
+        // XSLT 3.0: an XSLT element that is not allowed among the instructions is a content error of this sequence constructor,
+        // reported before the attributes and content of its preceding siblings are examined (S8c).
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
+            foreach (var n in all)
+                if (n is XElement { Name.Namespace: var ns } x && ns == XsltNs.Xsl) CheckInstructionAllowed(x);
+        foreach (var n in all)
         {
             if (n is not XElement c) continue;
             if (c.Name.Namespace == XsltNs.Xsl) ValidateInstruction(c);
             else if (IsExtensionElement(c)) ValidateFallbacksOnly(c);
             else ValidateLiteralResultElement(c);
         }
+    }
+
+    private void CheckInstructionAllowed(XElement c)
+    {
+        string local = c.Name.LocalName;
+        if (XsltSchema.TryGet(local, cc.Options.ProcessorVersion, out var spec) && spec.IsInstruction) return;
+        if (local is "include" or "import") return;   // reported with their own codes by ValidateInstruction
+        if (Forwards(c) && c.Elements(XsltNs.Xsl + "fallback").Any()) return;
+        throw Err("XTSE0010", $"xsl:{local} is not allowed here");
     }
 
     private void ValidateInstruction(XElement c)
