@@ -29,7 +29,10 @@ internal static class ConditionalContent
         if (item is INode n)
             return n.Kind is NodeKind.Document or NodeKind.Element ? !n.Children.Any() : n.StringValue.Length == 0;
         if (item is IAtomicValue) return item.StringValue.Length == 0;
-        return false; // maps and arrays: a later package
+        if (item is XdmMap map) return map.Size == 0;
+        if (item is XdmArray array)   // XSLT 3.0: an array is empty when every member is an empty sequence or consists of empty items only
+            return array.Members.All(m => m.All(IsEmptyForWherePopulated));
+        return false;
     }
 
     /// <summary>Wraps the instructions of one sequence constructor when it holds xsl:on-empty / xsl:on-non-empty; returns the list unchanged otherwise.</summary>
@@ -60,6 +63,9 @@ internal sealed class OutputBuffer
     public static OutputBuffer For(IResultSink real) => new(real);
 
     public IResultSink Sink => _sequence ?? (IResultSink)_events!;
+
+    /// <summary>True when anything at all (even a zero-length text node) has been written to the buffer.</summary>
+    public bool HasAnyContent => _events != null ? _events.Count > 0 : _sequence!.Result().Count > 0;
 
     public bool HasSignificantContent
     {

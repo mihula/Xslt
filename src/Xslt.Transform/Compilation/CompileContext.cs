@@ -154,6 +154,7 @@ internal sealed class CompileContext
                     }
                     else if (inner.Ns.ExtensionUris.Contains(e.Name.NamespaceName)) ins = Static.FallbackInstructions.Compile(this, e, inner, true);
                     else ins = Instructions.LiteralResultElement.Compile(this, e, inner);
+                    if (ins.Location.Line == 0) ins.Location = SourceLocation.Of(e);
                     list.Add(ins);
                     if (ins is IVariableBinding vb)
                     {
