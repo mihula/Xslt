@@ -38,6 +38,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
         var info = PackageInfo.Create(cc, loader.PrincipalRoot!, loader.Declarations);
         var inst = new PackageInstance(cc, new PackageHandle(info.Name), info, loader.Declarations);
+        CheckDuplicateAccepts(loader.Declarations);
         foreach (var d in loader.Declarations)
             if (d.Element.Name == XsltNs.Xsl + "use-package") inst.Uses.Add(LoadUse(d.Element, stack));
         Link(inst);
@@ -52,6 +53,44 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
         info.CheckDeclaredModes(loader.Declarations.Select(d => d.Element),
             mode => inst.Table.TryGetValue(new ComponentId(ComponentKind.Mode, mode), out var b) && b.Use != null);
         return inst;
+    }
+
+    /// <summary>
+    /// XTSE3050, detected from the declarations alone (before the used packages are read): two xsl:use-package elements for the same package
+    /// that both accept the same named component with a visibility other than hidden or absent.
+    /// </summary>
+    private static void CheckDuplicateAccepts(IEnumerable<Declaration> declarations)
+    {
+        var seen = new HashSet<string>();
+        foreach (var d in declarations)
+        {
+            if (d.Element.Name != XsltNs.Xsl + "use-package") continue;
+            string package = d.Element.Attribute("name")?.Value.Trim() ?? "";
+            var inThisUse = new HashSet<string>();
+            foreach (var accept in d.Element.Elements(XsltNs.Xsl + "accept"))
+            {
+                string? visibility = accept.Attribute("visibility")?.Value.Trim();
+                if (visibility is null or "hidden" or "absent") continue;
+                string component = (accept.Attribute("component")?.Value ?? "").Trim();
+                int hash = component.IndexOf('#');
+                if (hash >= 0) component = component[..hash];
+                foreach (var token in (accept.Attribute("names")?.Value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (token.Contains('*')) continue;
+                    string t = token;
+                    int h = t.LastIndexOf('#');
+                    if (h > 0) t = t[..h];
+                    // The prefix is resolved against the element: the same expanded name can be written with different prefixes.
+                    string expanded = t;
+                    int colon = t.IndexOf(':');
+                    if (colon > 0 && !t.StartsWith("Q{", StringComparison.Ordinal) && accept.GetNamespaceOfPrefix(t[..colon]) is { } ns) expanded = "Q{" + ns.NamespaceName + "}" + t[(colon + 1)..];
+                    inThisUse.Add(package + "|" + component + "|" + expanded);
+                }
+            }
+            foreach (var key in inThisUse)
+                if (!seen.Add(key))
+                    throw new XsltStaticException("XTSE3050", $"The component {key.Split('|')[2]} is accepted by more than one xsl:use-package for the package {package}");
+        }
     }
 
     private UseLink LoadUse(XElement el, List<string> stack)
