@@ -97,8 +97,9 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
             throw new XPathException("XTDE1360", "The function current() cannot be called dynamically");
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
         ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size;
+        ctx.DynamicBuiltInCalls++;
         try { return _fn(ctx, args.ToArray()); }
-        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
+        finally { ctx.DynamicBuiltInCalls--; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
     }
 }
 
@@ -136,8 +137,9 @@ public sealed class InlineFunctionItem : XdmFunctionItem
         for (int i = 0; i < _params.Length; i++) scope = new VarScope(_params[i].Name, args[i], scope);
         var savedScope = ctx.Scope; var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
         ctx.Scope = scope; ctx.ContextItem = null; ctx.Position = 1; ctx.Size = 1;
+        ctx.DynamicBuiltInCalls++;
         try { return XPathEvaluator.Eval(_body, ctx); }
-        finally { ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
+        finally { ctx.DynamicBuiltInCalls--; ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
     }
 }
 

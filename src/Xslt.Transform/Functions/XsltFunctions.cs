@@ -28,7 +28,11 @@ internal static class XsltFunctions
     public static FunctionLibrary CreateStaticLibrary(XsltProcessorVersion version)
     {
         var library = FunctionLibrary.Default.Clone();
-        if (version == XsltProcessorVersion.Xslt30) Defined.XsltFunctionSet.RegisterGenerateId(library);
+        if (version == XsltProcessorVersion.Xslt30)
+        {
+            Defined.XsltFunctionSet.RegisterGenerateId(library);
+            Defined.XsltFunctionSet.RegisterStaticSystemProperties(library);
+        }
         return library;
     }
 

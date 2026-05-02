@@ -25,6 +25,8 @@ public sealed class DynamicContext
 
     /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
     public IItem? ContextItem { get; set; }
+    /// <summary>Greater than zero while a built-in function is being called through a function item (a dynamic call); a host function may behave differently then (XSLT current-output-uri#0).</summary>
+    public int DynamicBuiltInCalls { get; set; }
     /// <summary>1-based context position, as returned by fn:position().</summary>
     public int Position { get; set; } = 1;
     /// <summary>Context size, as returned by fn:last().</summary>

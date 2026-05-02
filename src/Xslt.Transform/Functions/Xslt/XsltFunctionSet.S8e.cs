@@ -17,6 +17,11 @@ internal static partial class XsltFunctionSet
     internal static void RegisterS8e(FunctionLibrary l) =>
         l.Register(new QName(ExsltCommonNamespace, "node-set"), 1, 1, static (_, a) => ExsltNodeSet(a[0]));
 
+    /// <summary>XSLT 3.0 static expressions (use-when, static variables): fn:available-system-properties needs no running transformation.</summary>
+    internal static void RegisterStaticSystemProperties(FunctionLibrary l) =>
+        l.RegisterFn("available-system-properties", 0, 0, static (_, _) =>
+            new ArraySequence(AvailableSystemProperties(XsltProcessorVersion.Xslt30, null).Select(q => (IItem)XsQName.Of(q)).ToArray()));
+
     private static ISequence ExsltNodeSet(ISequence arg)
     {
         bool allNodes = true;

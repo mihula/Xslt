@@ -24,9 +24,9 @@ internal sealed class EvaluateInstruction : Instruction
     // The XSLT 3.0 functions that a dynamically evaluated expression may call (the stylesheet's own implementations are reused).
     private static readonly string[] AllowedFunctions =
     [
-        "format-number", "format-date", "format-dateTime", "format-time", "base-uri", "document-uri", "generate-id", "system-property",
+        "format-number", "format-date", "format-dateTime", "format-time", "base-uri", "document-uri", "generate-id",
         "available-system-properties", "element-available", "function-available", "type-available", "unparsed-text", "unparsed-text-available",
-        "unparsed-text-lines", "unparsed-entity-uri", "unparsed-entity-public-id", "key", "current-output-uri", "copy-of", "snapshot",
+        "unparsed-text-lines", "unparsed-entity-uri", "unparsed-entity-public-id", "key", "copy-of", "snapshot",
         "accumulator-before", "accumulator-after",
     ];
 
