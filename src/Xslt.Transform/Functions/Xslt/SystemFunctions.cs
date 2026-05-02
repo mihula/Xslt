@@ -120,7 +120,11 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "element-available") ?? throw TypeError("element-available", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1440", $"element-available: '{lexical}' is not a valid QName with a declared prefix");
-        return XsBoolean.Of(name.Namespace == XsltNs.Uri && InstructionRegistry.HasInstruction(name.Local, Holder(c).Run.Model.ProcessorVersion));
+        var mode = Holder(c).Run.Model.ProcessorVersion;
+        // XSLT 3.0: true for every XSLT element the processor knows (also stylesheet, transform, package, with-param, when, ...), as the
+        // catalog test catalog-006 expects; XSLT 2.0 keeps instructions (and the declarations known to the registry) only.
+        return XsBoolean.Of(name.Namespace == XsltNs.Uri && (InstructionRegistry.HasInstruction(name.Local, mode)
+            || (mode == XsltProcessorVersion.Xslt30 && Xslt.Transform.Static.XsltSchema.TryGet(name.Local, mode, out _))));
     }
 
     private static ISequence FunctionAvailable(DynamicContext c, ISequence[] a)

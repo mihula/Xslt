@@ -131,7 +131,7 @@ public sealed class AssertionEvaluator
                 var sc = StaticFor(a, [ResultVar]);
                 var expr = XPathExpression.Compile(a.Text, sc);
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
-                return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
+                return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()) + (Environment.GetEnvironmentVariable("XSLTRUNNER_SHOW_RESULT") == "1" ? " | result: " + XmlCompare.CanonOf(subject.Tree, false) : ""));
             }
             case "assert-count" or "assert-type" or "assert-deep-eq" or "assert-empty" or "assert-eq" when subject.Items != null:
             {

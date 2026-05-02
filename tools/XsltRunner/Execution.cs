@@ -39,10 +39,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         TestResult? result = null;
         var th = new Thread(() => result = Guard(set, tc), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
         th.Start();
-        if (!th.Join(timeoutMs))
+        // The catalog tests (misc/catalog) read every stylesheet of the whole suite (some 7000 documents): they get a longer limit.
+        int limit = set.Name == "catalog" ? Math.Max(timeoutMs, 120_000) : timeoutMs;
+        if (!th.Join(limit))
         {
             Interlocked.Increment(ref _abandoned);
-            return new(set.Name, tc.Name, Status.Timeout, $"no result after {timeoutMs} ms", tc.Result?.Kind ?? "", "timeout");
+            return new(set.Name, tc.Name, Status.Timeout, $"no result after {limit} ms", tc.Result?.Kind ?? "", "timeout");
         }
         return result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result");
     }
