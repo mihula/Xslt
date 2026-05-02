@@ -64,8 +64,14 @@ internal sealed class OutputBuffer
 
     public IResultSink Sink => _sequence ?? (IResultSink)_events!;
 
-    /// <summary>True when anything at all (even a zero-length text node) has been written to the buffer.</summary>
-    public bool HasAnyContent => _events != null ? _events.Count > 0 : _sequence!.Result().Count > 0;
+    /// <summary>
+    /// The number of events (items) a buffer holds back so that xsl:try can still undo them when <c>rollback-output="no"</c> is given: this
+    /// processor can recover from an error after a small amount of output but not after a large one (the specification lets a processor fail with XTDE3530 whenever it cannot recover).
+    /// </summary>
+    public const int RollbackLimit = 1000;
+
+    /// <summary>True when more output was written to the buffer than <see cref="RollbackLimit"/> allows to recover from.</summary>
+    public bool ExceedsRollbackLimit => (_events != null ? _events.Count : _sequence!.Result().Count) > RollbackLimit;
 
     public bool HasSignificantContent
     {

@@ -77,7 +77,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
             if (select != null) foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item);
             body.Execute(ctx, sink);
         }
-        catch (XPathErrorException e) when (v30 && terminate == null)
+        catch (XPathErrorException e) when (v30 && terminate == null && e.ErrorCode != "XTDE1480")   // XTDE1480 (xsl:result-document in a temporary output state) is a misuse, not a failure to evaluate the content
         {
             // XSLT 3.0: a dynamic error in the content of a message that does not terminate must not fail the transformation (the content is lost).
             ctx.Run.Message("Error evaluating the content of xsl:message: " + ErrorCodes.DescriptionOf(e));

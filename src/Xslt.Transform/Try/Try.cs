@@ -120,8 +120,9 @@ internal sealed class TryInstruction(XPathExpression? select, SequenceConstructo
         }
         catch (XPathErrorException e) when (ErrorCodes.IsCatchable(e) && FindCatch(e) != null)
         {
-            if (!rollback && buffer is { HasAnyContent: true })
-                throw new XsltDynamicException("XTDE3530", $"xsl:try cannot recover after output was written because rollback-output=\"no\" (the error was {ErrorCodes.CodeOf(e).Local})");
+            if (!rollback && buffer is { ExceedsRollbackLimit: true })
+                throw new XsltDynamicException("XTDE3530", $"xsl:try cannot recover after output was written because rollback-output=\"no\" and more than {OutputBuffer.RollbackLimit} events were written (the error was {ErrorCodes.CodeOf(e).Local})");
+            if (!rollback) buffer?.Flush(output);   // rollback-output="no": what was written before the error stays
             holder.Value = savedCurrent;
             ctx.Run.Tunnel = savedTunnel;
             FindCatch(e)!.Execute(ctx, e, output);
