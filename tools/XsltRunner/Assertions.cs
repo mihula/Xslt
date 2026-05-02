@@ -125,6 +125,13 @@ public sealed class AssertionEvaluator
                 if (norm) { got = NormalizeSpace(got); exp = NormalizeSpace(exp); }
                 return got == exp ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(exp)}', got '{Trunc(got)}'");
             }
+            case "assert" when subject.Items != null:
+            {
+                // A sequence result (output tree="no" with result-var): $result is the sequence itself.
+                var sc = StaticFor(a, [ResultVar]);
+                var ctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
+                return Atomics.EffectiveBooleanValue(XPathExpression.Compile(a.Text, sc).Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
+            }
             case "assert":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");

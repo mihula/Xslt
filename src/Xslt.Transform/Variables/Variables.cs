@@ -247,7 +247,15 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
             cc.Globals.Add(new GlobalVariable(new VarDef(scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el), null, null, null), false, false, d.Precedence) { StaticValue = staticValue });
             return;
         }
-        var def = VariableValue.Compile(cc, el, scope);
+        VarDef def;
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
+        {
+            // A global variable is out of scope within its own declaration, even where that could be evaluated without circularity.
+            cc.GlobalUnderDeclaration = scope.ResolveQName(CompileContext.RequiredAttr(el, "name"), false, el);
+            try { def = VariableValue.Compile(cc, el, new Scope(cc, scope.Ns, scope.Vars)); }
+            finally { cc.GlobalUnderDeclaration = null; }
+        }
+        else def = VariableValue.Compile(cc, el, scope);
         if (isParam && CompileContext.YesNo(el, "tunnel", false))
             throw new XsltStaticException("XTSE0020", "Tunnel parameters are not allowed on global parameters");
         bool required = isParam && CompileContext.YesNo(el, "required", false);

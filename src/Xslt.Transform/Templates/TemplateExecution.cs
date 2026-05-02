@@ -119,6 +119,8 @@ internal static class TemplateExecution
                 foreach (var c in node.Children) b.Add(c);
                 Apply(ctx, b.ToSequence(), mode, passed, output);
                 break;
+            case NodeKind.Namespace when ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30:
+                break;   // XSLT 3.0 (6.7): the built-in rules of text-only-copy do not copy namespace nodes
             case NodeKind.Text:
             case NodeKind.Attribute:
             case NodeKind.Namespace:

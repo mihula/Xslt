@@ -78,7 +78,9 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        if (output is not IFinalResultSink && output is not BufferingSink { FinalOutputState: true }) // a try or conditional-content buffer keeps the state of the sink it stands for
+        // XSLT 3.0 also allows it where simple content is built (xsl:attribute, xsl:value-of, xsl:comment, ...): its result is not part of that value.
+        bool simpleContent = output is StringSink or Instructions.MessageInstruction.LenientSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        if (output is not IFinalResultSink && output is not BufferingSink { FinalOutputState: true } && !simpleContent) // a try or conditional-content buffer keeps the state of the sink it stands for
             throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
         var run = ctx.Run;
         var defs = run.Model.Outputs;

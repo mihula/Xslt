@@ -223,7 +223,7 @@ internal sealed class Scope
         b.AddVariable(Runtime.CurrentHolder.VariableName);
         b.AddVariable(Text.RegexGroupHolder.VariableName);
         b.AddVariable(Functions.Defined.RunStateHolder.VariableName);
-        foreach (var g in _cc.GlobalVariableNames) b.AddVariable(g);
+        foreach (var g in _cc.GlobalVariableNames) if (_cc.GlobalUnderDeclaration is not { } own || g != own) b.AddVariable(g);
         for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
         return b.Build();
     }

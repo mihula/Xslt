@@ -78,7 +78,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
     }
 
     /// <summary>XSLT 3.0: a message whose content cannot be serialized does not fail the transformation; a free-standing attribute or namespace becomes its string value as text.</summary>
-    private sealed class LenientSink(IResultSink inner) : IResultSink
+    internal sealed class LenientSink(IResultSink inner) : IResultSink
     {
         private int _depth;
 

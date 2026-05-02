@@ -27,6 +27,8 @@ internal sealed class CompileContext
     /// <summary>The function library for <c>use-when</c> (static evaluation): no document(), generate-id(), unparsed-text(), ...</summary>
     public FunctionLibrary StaticFunctions { get; }
     public HashSet<QName> GlobalVariableNames { get; } = [];
+    /// <summary>XSLT 3.0: the global variable whose declaration is being compiled; it is out of scope within its own declaration (XPST0008).</summary>
+    public QName? GlobalUnderDeclaration { get; set; }
     /// <summary>XSLT 3.0 static parameters and variables declared so far (S1): evaluated while the modules load.</summary>
     public Static.StaticDeclarations StaticDecls { get; } = new();
 
