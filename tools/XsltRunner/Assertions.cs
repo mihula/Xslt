@@ -35,6 +35,11 @@ public sealed class AssertionEvaluator
 {
     private static readonly QName ResultVar = new("", "result");
 
+    private readonly bool _xpath31;
+
+    /// <param name="xpath31">Evaluate the XPath assertions of the catalog under XPath 3.1 (the XSLT 3.0 run); the XSLT 2.0 run keeps XPath 2.0.</param>
+    public AssertionEvaluator(bool xpath31 = false) { _xpath31 = xpath31; }
+
     public AssertOutcome Evaluate(Assertion a, ActualResult actual) => Evaluate(a, actual, actual.Output);
 
     private AssertOutcome Evaluate(Assertion a, ActualResult actual, OutputDocument? subject)
@@ -167,9 +172,10 @@ public sealed class AssertionEvaluator
 
     // ------------------------------------------------------------------ helpers
 
-    private static StaticContext StaticFor(Assertion a, IEnumerable<QName> vars)
+    private StaticContext StaticFor(Assertion a, IEnumerable<QName> vars)
     {
         var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library);
+        if (_xpath31) b.LanguageVersion(XPathLanguageVersion.XPath31);
         foreach (var (p, u) in a.Namespaces) b.AddNamespace(p, u);
         foreach (var v in vars) b.AddVariable(v);
         return b.Build();

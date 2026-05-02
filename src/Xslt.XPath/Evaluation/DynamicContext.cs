@@ -95,6 +95,9 @@ public sealed class DynamicContext
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
     public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
 
+    /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
+    public bool InDynamicInvocation { get; set; }
+
     /// <summary>Receives fn:trace output (label, value). Null = discard.</summary>
     public Action<string, ISequence>? TraceHandler { get; set; }
 

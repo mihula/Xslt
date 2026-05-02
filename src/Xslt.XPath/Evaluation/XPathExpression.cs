@@ -158,6 +158,7 @@ public sealed class XPathExpression
         {
             if (AtomicTypes.IsNumericUnion(target) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {target}");
+            if (sc.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(target, out _)) return;
             if (AtomicTypes.CastTargetError(target) is var (code, message)) throw new XPathStaticException(code, message);
         }
 

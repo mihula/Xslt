@@ -744,6 +744,12 @@ public static class XPathEvaluator
 
     private static ISequence EvalCast(Cast cs, DynamicContext c)
     {
+        if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(cs.Target, out var listItem))
+        {
+            var la = AtomizeOpt(Eval(cs.Operand, c));
+            if (la == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            return AtomicTypes.CastToList(la, listItem, c);
+        }
         bool numeric = AtomicTypes.IsNumericUnion(cs.Target);
         var target = numeric ? XsType.Double : ResolveCastTarget(cs.Target);
         var v = Eval(cs.Operand, c);
@@ -760,6 +766,15 @@ public static class XPathEvaluator
 
     private static bool EvalCastable(Castable ca, DynamicContext c)
     {
+        if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(ca.Target, out var listItem))
+        {
+            var lv = Eval(ca.Operand, c);
+            if (Atomics.ContainsArray(lv)) lv = Atomics.AtomizeToSequence(lv);
+            if (lv.Count == 0) return ca.AllowEmpty;
+            if (lv.Count > 1) return false;
+            try { AtomicTypes.CastToList(Atomics.AtomizeItem(lv[0]), listItem, c); return true; }
+            catch (XPathException) { return false; }
+        }
         bool numeric = AtomicTypes.IsNumericUnion(ca.Target);
         var target = numeric ? XsType.Double : ResolveCastTarget(ca.Target);
         var v = Eval(ca.Operand, c);
