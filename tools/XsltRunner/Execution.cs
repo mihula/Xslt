@@ -154,6 +154,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     {
         if (p.SourceAttr != null)
             return LoadFile(Path.GetFullPath(Path.Combine(baseDir, p.SourceAttr.Replace('/', Path.DirectorySeparatorChar)))).Root;
+        if (p.Select != null && p.As != null && System.Text.RegularExpressions.Regex.IsMatch(p.As.Trim(), @"^[A-Za-z]+:[A-Za-z]+[?*+]?$"))
+        {
+            // An atomic type of the catalog's `as` converts the value of select: (select) cast as the type, item by item.
+            string t = p.As.Trim().TrimEnd('?', '*', '+');
+            return EvalSelect("for $v in (" + p.Select + ") return $v cast as " + t, p.Namespaces);
+        }
         return p.Select == null ? Seq.Empty : EvalSelect(p.Select, p.Namespaces);
     }
 

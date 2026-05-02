@@ -35,7 +35,7 @@ internal static class UseWhen
         {
             // The static base URI: xml:base of the element or its ancestors when that is absolute, else the module URI.
             var expression = Compile(cc, text, scope, Functions.Defined.BaseUris.IsAbsolute(scope.Ns.BaseUri) ? scope.Ns.BaseUri : el.BaseUri);
-            var dc = new DynamicContext();
+            var dc = new DynamicContext { XmlParser = Functions.Defined.XsltXmlParser.Instance };
             foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
             return expression.Evaluate(dc);
         }

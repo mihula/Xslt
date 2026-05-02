@@ -71,6 +71,9 @@ internal sealed class SourceWhitespaceRules
                 ns = unprefixed ? scope.Ns.XPathDefaultNamespace : q.Namespace;
                 local = q.Local; priority = 0;
             }
+            if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30
+                && cc.SpaceRules.Any(r => r.Precedence == d.Precedence && r.Strip != strip && r.Namespace == ns && r.Local == local))
+                throw new XsltStaticException("XTSE0270", $"The name test '{tok}' appears in both xsl:strip-space and xsl:preserve-space with the same import precedence");
             cc.SpaceRules.Add(new SpaceRule(ns, local, strip, d.Precedence, priority, d.Order));
         }
     }

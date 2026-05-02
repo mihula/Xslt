@@ -37,6 +37,8 @@ public sealed class EnvParam
     public QName Name { get; init; }
     public string? Select { get; init; }
     public string? SourceAttr { get; init; }
+    /// <summary>The catalog's <c>as</c> attribute: the sequence type of the supplied value (an atomic type converts the select result by casting).</summary>
+    public string? As { get; init; }
     public bool Static { get; init; }
     public bool Tunnel { get; init; }
     public Dictionary<string, string> Namespaces { get; init; } = [];
@@ -316,6 +318,7 @@ public static class Catalog
             Name = ResolveQName((string?)c.Attribute("name") ?? "", ns),
             Select = (string?)c.Attribute("select"),
             SourceAttr = (string?)c.Attribute("source"),
+            As = (string?)c.Attribute("as"),
             Static = (string?)c.Attribute("static") == "yes",
             Tunnel = (string?)c.Attribute("tunnel") == "yes",
             Namespaces = ns,
