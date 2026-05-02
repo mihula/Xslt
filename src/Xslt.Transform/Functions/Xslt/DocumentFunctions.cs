@@ -57,6 +57,7 @@ internal static partial class XsltFunctionSet
                 return parentBase;
             }
             default:
+                if (node is XdmNode { Kind: NodeKind.ProcessingInstruction, Document.EntityBaseUris: { } piBases } pi && piBases.TryGetValue(pi.Index, out var piBase)) return piBase;
                 return node.Parent is { } parent ? NodeBaseUri(parent) : RootBaseUri(node);
         }
     }

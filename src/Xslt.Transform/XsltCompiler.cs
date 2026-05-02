@@ -35,7 +35,7 @@ public sealed class XsltCompiler
 {
     private readonly XsltCompilerOptions _options;
 
-    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); }
+    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); Functions.XsltXmlParserHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>
     public XsltExecutable Compile(Uri baseUri, Stream stylesheet)

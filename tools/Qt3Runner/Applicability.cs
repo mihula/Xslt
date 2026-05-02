@@ -42,8 +42,8 @@ public sealed class SupportTable
             else Supported["feature"].Remove("serialization");
             // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
             if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
-            // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
-            if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
+            // XSD 1.1 (xs:error, xs:dateTimeStamp, +INF, year 0000) is what the 3.1 engine implements; levels 20 and 30 stay on XSD 1.0.
+            Supported["xsd-version"] = value >= XPathLanguageVersion.XPath31 ? ["1.1"] : ["1.0"];
         }
     }
 

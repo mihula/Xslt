@@ -744,6 +744,19 @@ public static class XPathEvaluator
 
     private static ISequence EvalCast(Cast cs, DynamicContext c)
     {
+        if (AtomicTypes.IsStampType(cs.Target))
+        {
+            var sa = AtomizeOpt(Eval(cs.Operand, c));
+            if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            return AtomicTypes.CastToStamp(sa, c);
+        }
+        if (AtomicTypes.IsErrorType(cs.Target))
+        {
+            // xs:error has no values: only the empty sequence casts to it (when the type is optional)
+            if (AtomizeOpt(Eval(cs.Operand, c)) == null)
+                return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            throw new XPathException("FORG0001", "No value can be cast to xs:error");
+        }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(cs.Target, out var listItem))
         {
             var la = AtomizeOpt(Eval(cs.Operand, c));
@@ -766,6 +779,16 @@ public static class XPathEvaluator
 
     private static bool EvalCastable(Castable ca, DynamicContext c)
     {
+        if (AtomicTypes.IsErrorType(ca.Target)) { int items = Eval(ca.Operand, c).Count; return ca.AllowEmpty && items == 0; }
+        if (AtomicTypes.IsStampType(ca.Target))
+        {
+            var sv = Eval(ca.Operand, c);
+            if (Atomics.ContainsArray(sv)) sv = Atomics.AtomizeToSequence(sv);
+            if (sv.Count == 0) return ca.AllowEmpty;
+            if (sv.Count > 1) return false;
+            try { AtomicTypes.CastToStamp(Atomics.AtomizeItem(sv[0]), c); return true; }
+            catch (XPathException) { return false; }
+        }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(ca.Target, out var listItem))
         {
             var lv = Eval(ca.Operand, c);
@@ -802,6 +825,10 @@ public static class XPathEvaluator
     /// <summary>Casts one atomic value; xs:QName from strings resolves prefixes via the context namespaces.</summary>
     internal static IAtomicValue CastAtomic(IAtomicValue a, XsType target, DynamicContext c)
     {
+        // XSD 1.1 (the 3.1 engine) accepts "+INF" as xs:double and xs:float; XSD 1.0 does not.
+        if (target is XsType.Double or XsType.Float && a is XsString or XsUntypedAtomic && c.Static.LanguageVersion >= XPathLanguageVersion.XPath31
+            && a.StringValue.Trim(' ', '\t', '\n', '\r') == "+INF")
+            return target == XsType.Double ? XsDouble.Of(double.PositiveInfinity) : new XsFloat(float.PositiveInfinity);
         if (target == XsType.QName && a is XsString or XsUntypedAtomic)
         {
             var s = a.StringValue.Trim(' ', '\t', '\n', '\r');

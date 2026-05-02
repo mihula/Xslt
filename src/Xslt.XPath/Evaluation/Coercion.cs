@@ -98,9 +98,24 @@ public static class Coercion
 
     private static ISequence CoerceAtomic(ISequence v, QName typeName, DynamicContext ctx, string what)
     {
+        if (AtomicTypes.IsStampType(typeName))
+        {
+            var stamps = Atomics.AtomizeToSequence(v);
+            var stampOut = new IItem[stamps.Count];
+            for (int i = 0; i < stampOut.Length; i++)
+            {
+                var a = (IAtomicValue)stamps[i];
+                if (a is XsDateTime { HasTimezone: true }) { stampOut[i] = a; continue; }
+                if (a is not (XsUntypedAtomic or XsDateTime)) throw TypeError(what, $"{a.Type} is not an instance of xs:dateTimeStamp");
+                try { stampOut[i] = AtomicTypes.CastToStamp(a, ctx); }
+                catch (XPathException e) { throw TypeError(what, e.Message); }
+            }
+            return Seq.Of(stampOut);
+        }
         if (!AtomicTypes.TryResolve(typeName, out var target))
         {
             if (AtomicTypes.IsNotation(typeName)) throw TypeError(what, "xs:NOTATION has no instances");
+            if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
             throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");
         }
         int n = v.Count;

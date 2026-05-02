@@ -21,6 +21,19 @@ internal static partial class AtomicTypes
         }
     }
 
+    /// <summary>The XSD 1.1 type xs:error: a type with an empty value space (an item type that matches nothing, usable in sequence types and as a cast target; XPath 3.1).</summary>
+    public static bool IsErrorType(QName name) => name.Namespace == XsNamespace && name.Local == "error";
+
+    /// <summary>The XSD 1.1 type xs:dateTimeStamp: an xs:dateTime with a timezone. A value of it is an ordinary xs:dateTime item (it has no type tag of its own).</summary>
+    public static bool IsStampType(QName name) => name.Namespace == XsNamespace && name.Local == "dateTimeStamp";
+
+    /// <summary>Casts to xs:dateTimeStamp: the xs:dateTime cast, which must then carry a timezone (FORG0001 otherwise).</summary>
+    public static IAtomicValue CastToStamp(IAtomicValue a, DynamicContext c)
+    {
+        var dt = XPathEvaluator.CastAtomic(a, XsType.DateTime, c);
+        return dt is XsDateTime { HasTimezone: true } ? dt : throw new XPathException("FORG0001", "An xs:dateTimeStamp needs a timezone");
+    }
+
     /// <summary>Casts a string (or untyped) value to a list type: whitespace-separated tokens, at least one, each cast to the item type (FORG0001 otherwise).</summary>
     public static ISequence CastToList(IAtomicValue a, XsType itemType, DynamicContext c)
     {

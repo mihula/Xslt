@@ -63,6 +63,13 @@ public static class TransformHookRegistry
     public static ITransformHook? Default { get; set; }
 }
 
+/// <summary>Process-wide default for the <c>fn:parse-xml</c> hook (contexts the XSLT engine does not create, such as static evaluation, still parse XML).</summary>
+public static class XmlParserHookRegistry
+{
+    /// <summary>The parser used by a context without an explicit one; null means FODC0006.</summary>
+    public static IXmlParserHook? Default { get; set; }
+}
+
 /// <summary>The defaults installed on every <see cref="DynamicContext"/> that has no explicit hook.</summary>
 internal static class DefaultHooks
 {

@@ -53,6 +53,16 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
         // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
         r.RegisterFn("load-xquery-module", 1, 2, static (_, _) => throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor"), V31);
+        // xs:error (XSD 1.1): a type without values; its constructor function accepts only the empty sequence.
+        var errorName = new QName(FunctionLibrary.XsNamespace, "error");
+        r.Register(errorName, 1, 1, static (_, a) => a[0].Count == 0 ? Seq.Empty : throw new XPathException("FORG0001", "No value can be cast to xs:error"), V31);
+        r.RegisterSignature(errorName, 1, new FunctionSignature([Signatures.SignatureParser.Type("xs:anyAtomicType?")], Signatures.SignatureParser.Type("empty-sequence()")), V31);
+        // xs:dateTimeStamp (XSD 1.1): an xs:dateTime that has a timezone. Its values are ordinary xs:dateTime items.
+        var stampName = new QName(FunctionLibrary.XsNamespace, "dateTimeStamp");
+        r.Register(stampName, 1, 1, static (c, a) => a[0].Count == 0 ? Seq.Empty
+            : a[0].Count == 1 ? AtomicTypes.CastToStamp(Atomics.AtomizeItem(a[0][0]), c)
+            : throw new XPathException("XPTY0004", "xs:dateTimeStamp: a sequence of more than one item is not allowed as the argument"), V31);
+        r.RegisterSignature(stampName, 1, new FunctionSignature([Signatures.SignatureParser.Type("xs:anyAtomicType?")], Signatures.SignatureParser.Type("xs:dateTimeStamp?")), V31);
         r.RegisterFn("transform", 1, 1, static (c, a) => a[0].Count == 1 && a[0][0] is XdmMap options ? c.TransformHook.Transform(options, c)
             : throw new XPathException("XPTY0004", "fn:transform: the argument must be a single map"), V31);
     }

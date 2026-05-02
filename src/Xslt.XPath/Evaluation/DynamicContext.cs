@@ -88,7 +88,7 @@ public sealed class DynamicContext
     /// <summary>Host hook for <c>fn:environment-variable</c>; the default has no variables.</summary>
     public IEnvironmentProvider EnvironmentProvider { get => _environment ?? DefaultHooks.Environment; set => _environment = value; }
     /// <summary>Host hook for <c>fn:parse-xml</c> / <c>fn:parse-xml-fragment</c>; the default raises FODC0006.</summary>
-    public IXmlParserHook XmlParser { get => _xmlParser ?? DefaultHooks.XmlParser; set => _xmlParser = value; }
+    public IXmlParserHook XmlParser { get => _xmlParser ?? XmlParserHookRegistry.Default ?? DefaultHooks.XmlParser; set => _xmlParser = value; }
     /// <summary>Host hook resolving named function references to user and host functions; the default resolves nothing.</summary>
     public IFunctionItemResolver FunctionItemResolver { get => _functionItems ?? DefaultHooks.FunctionItems; set => _functionItems = value; }
 

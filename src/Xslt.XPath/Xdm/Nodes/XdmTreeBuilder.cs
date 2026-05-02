@@ -178,6 +178,9 @@ public sealed class XdmTreeBuilder
                     break;
                 case XmlNodeType.ProcessingInstruction:
                     ProcessingInstruction(reader.Name, reader.Value);
+                    // a processing instruction inside an external entity has the entity's URI as its base URI
+                    if (reader.BaseURI.Length > 0 && _readBases.Count > 0 && _readBases.Peek() is { } enclosing && reader.BaseURI != enclosing)
+                        (_entityBases ??= [])[_count - 1] = reader.BaseURI;
                     break;
             }
         }
