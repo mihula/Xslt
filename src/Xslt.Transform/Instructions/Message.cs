@@ -25,6 +25,13 @@ internal static class ErrorCodes
 
     public static bool IsCatchable(Exception e) => !Uncatchable.TryGetValue(e, out _);
 
+    private static readonly ConditionalWeakTable<Exception, ISequence> Values = [];
+
+    /// <summary>Attaches the error value (<c>$err:value</c> in an xsl:catch), for example the content of an xsl:message that terminated the run.</summary>
+    public static void SetValue(Exception e, ISequence value) => Values.AddOrUpdate(e, value);
+
+    public static ISequence? ValueOf(Exception e) => Values.TryGetValue(e, out var v) ? v : null;
+
     public static XsltDynamicException Raise(QName code, string message)
     {
         var e = new XsltDynamicException(code.Local, message);
@@ -65,15 +72,26 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
     {
         var tree = new TreeSink();
         IResultSink sink = v30 ? new LenientSink(tree) : tree;
-        if (select != null) foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item);
-        body.Execute(ctx, sink);
+        try
+        {
+            if (select != null) foreach (var item in select.Evaluate(ctx.Dc)) sink.Item(item);
+            body.Execute(ctx, sink);
+        }
+        catch (XPathErrorException e) when (v30 && terminate == null && e.ErrorCode != "XTDE1480")   // XTDE1480 (xsl:result-document in a temporary output state) is a misuse, not a failure to evaluate the content
+        {
+            // XSLT 3.0: a dynamic error in the content of a message that does not terminate must not fail the transformation (the content is lost).
+            ctx.Run.Message("Error evaluating the content of xsl:message: " + ErrorCodes.DescriptionOf(e));
+            return;
+        }
         var content = tree.Complete().Root;
         string text = content.StringValue;
         ctx.Run.Message(text, content);
         if (terminate != null && Terminates(ctx))
         {
             var code = errorCode == null ? new QName(ErrorCodes.ErrNamespace, "XTMM9000") : ResolveCode(errorCode.Evaluate(ctx));
-            throw ErrorCodes.Raise(code, text);
+            var error = ErrorCodes.Raise(code, text);
+            ErrorCodes.SetValue(error, content);
+            throw error;
         }
     }
 
@@ -95,6 +113,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         public void Item(IItem item)
         {
             if (_depth == 0 && item is INode { Kind: NodeKind.Attribute or NodeKind.Namespace } n) inner.Text(n.StringValue);
+            else if (_depth == 0 && item is XdmFunctionItem) inner.Text(Xslt.XPath.Serialization31.Serializer31.Serialize(Seq.Of(item), new Xslt.XPath.Serialization31.SerializationParameters { Method = "adaptive" }));
             else inner.Item(item);
         }
     }

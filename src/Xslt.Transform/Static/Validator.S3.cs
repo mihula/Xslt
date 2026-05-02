@@ -59,11 +59,22 @@ internal sealed partial class StylesheetValidator
         }
     }
 
+    /// <summary>The position of xsl:param and xsl:on-completion is a content-model error (XTSE0010): reported before the attributes of the parameters are looked at.</summary>
+    private static void CheckIterateOrder(List<XNode> nodes)
+    {
+        int k = 0;
+        while (k < nodes.Count && IsXsl(nodes[k], "param")) k++;
+        if (k < nodes.Count && IsXsl(nodes[k], "on-completion")) k++;
+        if (nodes.Skip(k).Any(n => IsXsl(n, "param") || IsXsl(n, "on-completion")))
+            throw Err("XTSE0010", "xsl:param and xsl:on-completion must come first in xsl:iterate (parameters before on-completion before the body)");
+    }
+
     private void CheckIterate(XElement el)
     {
         ApplyUseWhen(el);
         var nodes = DropBlankTextBefore(el.Nodes().ToList(), "param");
         int i = 0;
+        CheckIterateOrder(nodes);
         var seen = new HashSet<string>();
         while (i < nodes.Count && IsXsl(nodes[i], "param"))
         {

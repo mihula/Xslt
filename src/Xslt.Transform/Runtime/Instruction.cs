@@ -7,6 +7,9 @@ namespace Xslt.Transform.Runtime;
 /// <summary>An executable instruction of the compiled stylesheet. Instances are immutable after compilation and shared between runs.</summary>
 internal abstract class Instruction
 {
+    /// <summary>Source position of the instruction (module URI and line/column of its start tag; line 0 = unknown), reported by <c>$err:module</c> and <c>$err:line-number</c>.</summary>
+    public SourceLocation Location { get; set; }
+
     public abstract void Execute(ExecContext ctx, IResultSink output);
 }
 
@@ -31,7 +34,11 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
         if (Items.Length == 0) return;
         // Variables declared in the body bind in place; fork so they do not outlive the constructor.
         if (declaresVariables) ctx = ctx.Fork();
-        foreach (var i in Items) i.Execute(ctx, output);
+        foreach (var i in Items)
+        {
+            try { i.Execute(ctx, output); }
+            catch (XPathErrorException e) when (SourceLocation.Annotate(e, i)) { throw; }   // the filter only records the innermost instruction and never catches
+        }
     }
 
     /// <summary>Evaluates to a sequence of items (node identity of xsl:sequence results is preserved).</summary>

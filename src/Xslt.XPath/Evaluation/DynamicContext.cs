@@ -24,6 +24,9 @@ public sealed class DynamicContext
     private DateTimeOffset? _now;
 
     /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
+    /// <summary>The name of the built-in function being invoked through a function item (<c>f#n</c> or a dynamic call), else null; XSLT uses it to refuse current-group() and current-grouping-key() there.</summary>
+    public QName? InvokedThroughItem { get; set; }
+
     public IItem? ContextItem { get; set; }
     /// <summary>1-based context position, as returned by fn:position().</summary>
     public int Position { get; set; } = 1;
