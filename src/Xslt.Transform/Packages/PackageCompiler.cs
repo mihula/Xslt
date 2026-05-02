@@ -194,7 +194,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                 if (use.Accept.Any(r => r.Match(cid) == VisibilityRule.MatchClass.Explicit))
                     throw new XsltStaticException("XTSE3051", $"The {cid} is named by both xsl:accept and xsl:override");
                 if (u.Info.Components.TryGetValue(cid, out var own) && own.Element != null)
-                    throw new XsltStaticException("XTSE3055", $"The overriding declaration of the {cid} is homonymous with another declaration of the package");
+                    throw new XsltStaticException(cid.Kind == ComponentKind.Function ? "XTSE0770" : "XTSE3055", $"The overriding declaration of the {cid} is homonymous with another declaration of the package");
                 if (!seen.Add(cid))
                 {
                     // Two overriding declarations of one component are the duplicate declaration of the kind of component.

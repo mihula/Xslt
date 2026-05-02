@@ -230,7 +230,7 @@ internal sealed class Serializer
                     {
                         o.HasMarkup = true;
                         if (_indent && !hasText[i]) NewLine(open.Count);
-                        WriteMeta();
+                        WriteMeta(e.Name.Namespace == XhtmlNs);
                     }
                     break;
                 }
@@ -426,7 +426,7 @@ internal sealed class Serializer
         return false;
     }
 
-    private void WriteMeta()
+    private void WriteMeta(bool xhtmlNamespaceHead = false)
     {
         if (_html5)
         {
@@ -441,6 +441,8 @@ internal sealed class Serializer
         _w.Write("\" content=\"");
         WriteAttributeValue(media + "; charset=" + _charset, false);
         _w.Write(_xhtml ? "\" />" : "\">");
+        // Before HTML 5 a head in the XHTML namespace is not an HTML element, so the meta element added to it is not void either.
+        if (_html && !_html5 && xhtmlNamespaceHead) _w.Write("</meta>");
     }
 
     private OpenElement StartElement(SerEvent e, List<SerEvent> events, int index, bool hasText, OpenElement? parent)
@@ -456,7 +458,8 @@ internal sealed class Serializer
         if (strip) o.OutName = name.Local;
         if (htmlLike)
         {
-            o.Void = (_html5 ? Html5Void : HtmlVoid).Contains(name.Local);
+            // Before HTML 5 an element in the XHTML namespace is not an HTML element: an empty meta, br ... is written with an end tag.
+            o.Void = (name.Namespace.Length == 0 || _html5) && (_html5 ? Html5Void : HtmlVoid).Contains(name.Local);
             o.Raw = name.Local.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Local.Equals("style", StringComparison.OrdinalIgnoreCase);
         }
         else if (xhtmlLike) o.Void = (_html5 ? Html5Void : XhtmlVoid).Contains(name.Local);
@@ -605,7 +608,7 @@ internal sealed class Serializer
                     if (cp is >= 0x7F and <= 0x9F && !uriEscaped && !_html5) throw new XsltDynamicException("SERE0014", $"The character U+{cp:X4} cannot be serialized by the HTML method");
                     if (cp == '&') { _w.Write(i + 1 < s.Length && s[i + 1] == '{' ? "&" : "&amp;"); }
                     else if (cp == '"') _w.Write("&quot;");
-                    else if (!_representable(cp)) WriteCharRef(cp, true);
+                    else if (!_representable(cp) || (_html5 && cp is >= 0x7F and <= 0x9F && !uriEscaped)) WriteCharRef(cp, true);
                     else WriteCodePoint(cp);
                     continue;
                 }
@@ -676,7 +679,7 @@ internal sealed class Serializer
                         case '\r' when !_html: _w.Write("&#xD;"); continue;
                     }
                 }
-                if (_html ? !_representable(cp) : NeedsRef(cp)) WriteCharRef(cp, _html);
+                if (_html ? (!_representable(cp) || (_html5 && cp is >= 0x7F and <= 0x9F)) : NeedsRef(cp)) WriteCharRef(cp, _html);
                 else WriteCodePoint(cp);
             }
         }

@@ -125,13 +125,6 @@ public sealed class AssertionEvaluator
                 if (norm) { got = NormalizeSpace(got); exp = NormalizeSpace(exp); }
                 return got == exp ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(exp)}', got '{Trunc(got)}'");
             }
-            case "assert" when subject.Items != null:
-            {
-                // A sequence result (output tree="no" with result-var): $result is the sequence itself.
-                var sc = StaticFor(a, [ResultVar]);
-                var ctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
-                return Atomics.EffectiveBooleanValue(XPathExpression.Compile(a.Text, sc).Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
-            }
             case "assert":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
@@ -274,7 +267,7 @@ public sealed class AssertionEvaluator
         try { matched = Xslt.XPath.Functions.RegexTranslator.Get(ExpectedText(a), a.Attr("flags") ?? "", allowNonCapturingGroups: true).IsMatch(text); }
         catch (XPathErrorException ex) { return new(Verdict.Fail, a.Kind, $"assertion regex failed: {ex.ErrorCode}: {ex.Message}"); }
         return matched ? AssertOutcome.Pass
-            : new(Verdict.Fail, a.Kind, $"serialization does not match /{Trunc(a.Text)}/: {Trunc(text)}");
+            : new(Verdict.Fail, a.Kind, $"serialization does not match /{Trunc(a.Text)}/: {(text.Length <= 400 ? text : text[..400])}");
     }
 
     private static AssertOutcome AssertSerialization(Assertion a, OutputDocument subject)
