@@ -34,11 +34,15 @@ internal static class DynamicQName
 /// <summary><c>xsl:element</c>.</summary>
 internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<string, string> inScope, QName[] attributeSets, SequenceConstructor body) : Instruction
 {
+    /// <summary>XSLT 3.0: inherit-namespaces="no" (the children of the new element do not inherit its namespaces).</summary>
+    private bool _noInherit;
+
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var name = Avt.Compile(cc, CompileContext.RequiredAttr(el, "name"), scope, el);
         return new ElementInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces,
-            AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope));
+            AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope))
+        { _noInherit = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && el.Attribute("inherit-namespaces")?.Value.Trim() is "no" or "false" or "0" };
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -46,6 +50,7 @@ internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<
         var q = DynamicQName.Resolve(name.Evaluate(ctx), ns?.Evaluate(ctx), inScope, true, "XTDE0820", "XTDE0830");
         if (q.Namespace == "http://www.w3.org/2000/xmlns/") throw new XsltDynamicException("XTDE0835", "An element cannot be in the xmlns namespace");
         output.StartElement(q);
+        if (_noInherit) output.Namespace(Output.FixupSink.NoInheritMarker, "");
         AttributeSetRefs.Apply(ctx, attributeSets, output);
         body.Execute(ctx, output);
         output.EndElement();

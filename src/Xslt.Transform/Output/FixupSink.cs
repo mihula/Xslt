@@ -11,7 +11,15 @@ internal abstract class FixupSink : IResultSink
 {
     private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
 
+    /// <summary>
+    /// A pseudo namespace node that an instruction with <c>inherit-namespaces="no"</c> adds to the element it just started: the children of that
+    /// element do not inherit its namespaces, so each child that does not declare the default namespace itself undeclares it (xmlns="").
+    /// </summary>
+    internal const string NoInheritMarker = "no-inherit-namespaces";
+
     private readonly List<(string Prefix, string Uri)> _bindings = [];
+    private readonly Stack<bool> _noInherit = new();
+    private bool _pendingNoInherit;
     private readonly Stack<int> _marks = new();
     private bool _pending;
     private QName _pendingName;
@@ -37,6 +45,7 @@ internal abstract class FixupSink : IResultSink
         _pendingName = name;
         _pendingNs.Clear();
         _pendingAttrs.Clear();
+        _pendingNoInherit = false;
         _depth++;
     }
 
@@ -53,6 +62,7 @@ internal abstract class FixupSink : IResultSink
     public void Namespace(string prefix, string uri)
     {
         if (!_pending) throw NotAllowed("a namespace node");
+        if (prefix == NoInheritMarker) { _pendingNoInherit = true; return; }
         if (prefix.Length == 0 && uri.Length > 0 && _pendingName.Namespace.Length == 0)
             throw new XsltDynamicException("XTDE0440", "A default namespace node cannot be added to an element in no namespace");
         for (int i = 0; i < _pendingNs.Count; i++)
@@ -71,6 +81,7 @@ internal abstract class FixupSink : IResultSink
         if (_depth == 0) throw new InvalidOperationException("EndElement without an open element");
         _depth--;
         int mark = _marks.Pop();
+        _noInherit.Pop();
         _bindings.RemoveRange(mark, _bindings.Count - mark);
         _lastWasAtomic = false;
         EmitEndElement();
@@ -223,7 +234,17 @@ internal abstract class FixupSink : IResultSink
             return inherited == d.Uri;
         });
 
+        // A child of an element with inherit-namespaces="no" does not inherit the default namespace of its parent.
+        if (_noInherit.Count > 0 && _noInherit.Peek() && !decls.Exists(d => d.Prefix.Length == 0))
+        {
+            string inheritedDefault = "";
+            for (int i = _bindings.Count - 1; i >= 0; i--)
+                if (_bindings[i].Prefix.Length == 0) { inheritedDefault = _bindings[i].Uri; break; }
+            // The default namespace the element itself needs is declared on it; any other inherited one is undeclared.
+            if (inheritedDefault.Length > 0) decls.Add(("", name.Prefix.Length == 0 ? name.Namespace : ""));
+        }
         _marks.Push(_bindings.Count);
+        _noInherit.Push(_pendingNoInherit);
         _bindings.AddRange(decls);
         EmitStartElement(name, decls, _pendingAttrs);
     }

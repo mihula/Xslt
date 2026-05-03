@@ -17,6 +17,7 @@ internal sealed class LiteralResultElement : Instruction
     private readonly QName[] _attributeSets;
     private readonly (QName Name, Avt Value)[] _attributes;
     private readonly SequenceConstructor _body;
+    private bool _noInherit;   // XSLT 3.0: xsl:inherit-namespaces="no"
 
     private LiteralResultElement(QName name, (string, string)[] namespaces, QName[] attributeSets, (QName, Avt)[] attributes, SequenceConstructor body)
     {
@@ -55,13 +56,15 @@ internal sealed class LiteralResultElement : Instruction
         }
 
         var sets = AttributeSetRefs.Parse(el, XsltNs.Xsl + "use-attribute-sets", scope);
-        return new LiteralResultElement(name, ns.ToArray(), sets, attrs.ToArray(), cc.Body(el, scope));
+        return new LiteralResultElement(name, ns.ToArray(), sets, attrs.ToArray(), cc.Body(el, scope))
+        { _noInherit = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && el.Attribute(XsltNs.Xsl + "inherit-namespaces")?.Value.Trim() is "no" or "false" or "0" };
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         output.StartElement(_name);
         foreach (var (p, u) in _namespaces) output.Namespace(p, u);
+        if (_noInherit) output.Namespace(FixupSink.NoInheritMarker, "");
         AttributeSetRefs.Apply(ctx, _attributeSets, output);
         foreach (var (n, v) in _attributes) output.Attribute(n, v.Evaluate(ctx));
         _body.Execute(ctx, output);
