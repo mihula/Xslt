@@ -44,6 +44,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ProcessModuleCore(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
+        if (_anyExtension && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) CheckExtensionNamespaces(root);
         StaticDeclarations.ResolveShadowAttributes(cc, root);
         XsltSchema.TryGet(root.Name.LocalName, cc.Options.ProcessorVersion, out var spec);
         CheckAttributes(root, spec);
@@ -116,6 +117,21 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             if (v != null) return Scope.ParseVersion(v.Value) > Scope.ForwardsThreshold(cc.Options.ProcessorVersion);
         }
         return false;
+    }
+
+    /// <summary>XSLT 3.0: a reserved namespace (xsl, xs, xsi, fn, math, map, array, xml) cannot be an extension namespace (XTSE0085).</summary>
+    private void CheckExtensionNamespaces(XElement root)
+    {
+        foreach (var e in root.DescendantsAndSelf())
+        {
+            if (e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) is not { } list) continue;
+            foreach (var tok in list.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string? uri = tok == "#default" ? e.GetDefaultNamespace().NamespaceName : e.GetNamespaceOfPrefix(tok)?.NamespaceName;
+                if (uri != null && ReservedNamespaces.Contains(uri))
+                    throw Err("XTSE0085", $"The reserved namespace '{uri}' cannot be an extension namespace");
+            }
+        }
     }
 
     private bool IsExtensionElement(XElement el)

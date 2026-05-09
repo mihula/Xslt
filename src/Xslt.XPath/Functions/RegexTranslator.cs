@@ -23,7 +23,7 @@ namespace Xslt.XPath.Functions;
 /// </summary>
 public static class RegexTranslator
 {
-    private static readonly ConcurrentDictionary<(string, string, bool, bool, bool), Regex> Cache = new();
+    private static readonly ConcurrentDictionary<(string, string, bool, bool, bool, bool), Regex> Cache = new();
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Regex, int[]> GroupParentTable = new();
 
     /// <summary>
@@ -33,8 +33,8 @@ public static class RegexTranslator
     public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false) => Get(pattern, flags, allowNonCapturingGroups, false);
 
     /// <summary>The XPath 3.0/3.1 syntax: non-capturing groups and the <c>q</c> flag (literal pattern) are accepted.</summary>
-    public static Regex Get(string pattern, string flags, XPathLanguageVersion version) =>
-        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30);
+    public static Regex Get(string pattern, string flags, XPathLanguageVersion version, bool xsd11 = false) =>
+        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, xsd11 && version >= XPathLanguageVersion.XPath31);
 
     /// <summary>As <see cref="Get(string,string,bool)"/>; <paramref name="allowQFlag"/> accepts the XPath 3.0 <c>q</c> flag.</summary>
     public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag) =>
@@ -45,12 +45,12 @@ public static class RegexTranslator
     /// the base syntax), so a <c>-</c> inside a class is only literal when first or last (<c>[a-d-b-c]</c> is an error). The 2.0 level keeps
     /// the established lenient reading of a hyphen directly before another range (<c>[a-c-1-4]</c>), which XSD 1.1 permits.
     /// </summary>
-    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10)
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false)
     {
-        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10), out var rx)) return rx;
-        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10);
+        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11), out var rx)) return rx;
+        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11);
         if (Cache.Count > 512) Cache.Clear();
-        Cache[(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10)] = rx;
+        Cache[(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11)] = rx;
         return rx;
     }
 
@@ -60,7 +60,7 @@ public static class RegexTranslator
     /// </summary>
     public static int[]? GroupParents(Regex rx) => GroupParentTable.TryGetValue(rx, out var g) ? g : null;
 
-    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10)
+    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11)
     {
         bool dotAll = false, multi = false, ignoreWs = false, ci = false, literal = false;
         foreach (char f in flags)
@@ -79,7 +79,7 @@ public static class RegexTranslator
         if (literal)
             return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant);
         if (ignoreWs) pattern = StripWhitespace(pattern);
-        var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10);
+        var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10, xsd11);
         string translated = parser.Run();
         try
         {
@@ -274,7 +274,7 @@ public static class RegexTranslator
         }
     }
 
-    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing, bool strictXsd10)
+    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing, bool strictXsd10, bool xsd11 = false)
     {
         private int _i;
         private int _groupsOpened;
@@ -534,7 +534,8 @@ public static class RegexTranslator
                         return cls;
                     }
                     // A '-' in the middle of a group is a literal only when a range follows it ("[a-c-1-4]"); "[0-9-.]" stays an error.
-                    if (!first && next != ']' && !(!strictXsd10 && _i + 3 < p.Length && p[_i + 2] == '-' && p[_i + 3] != ']'))
+                    // XSD 1.1 (the 3.1 level) lets '-' be a literal anywhere in a group.
+                    if (!xsd11 && !first && next != ']' && !(!strictXsd10 && _i + 3 < p.Length && p[_i + 2] == '-' && p[_i + 3] != ']'))
                         throw Fail("'-' must be escaped unless first or last in a character class");
                     _i++;
                     cls.AddRange('-', '-');

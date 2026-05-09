@@ -44,6 +44,11 @@ public sealed class StaticContext
     /// </summary>
     public bool XPath10Compatibility { get; private set; }
     /// <summary>
+    /// XSD 1.1 value and regular expression rules (<c>+INF</c> as xs:double, a hyphen anywhere in a regex character class) at XPath 3.1; the default is
+    /// XSD 1.0, which is what a stylesheet processor reports. A host that implements XSD 1.1 (the QT3 runner) turns it on.
+    /// </summary>
+    public bool Xsd11 { get; private set; }
+    /// <summary>
     /// XPath 2.0 rule for the constructor function <c>xs:QName(x)</c>: it is the same as <c>x cast as xs:QName?</c>, so a string
     /// operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
     /// </summary>
@@ -109,6 +114,9 @@ public sealed class StaticContext
 
     /// <summary>Returns a copy with XPath 1.0 compatibility mode switched on (default) or off.</summary>
     public StaticContext WithXPath10Compatibility(bool enabled = true) => With(c => c.XPath10Compatibility = enabled);
+
+    /// <summary>A copy with the XSD 1.1 rules switched on or off (see <see cref="Xsd11"/>).</summary>
+    public StaticContext WithXsd11(bool enabled = true) => With(c => c.Xsd11 = enabled);
 
     /// <summary>Returns a copy with the XPath 2.0 rule for <c>xs:QName()</c> switched on (default) or off (see <see cref="StrictQNameConstructor"/>).</summary>
     public StaticContext WithStrictQNameConstructor(bool enabled = true) => With(c => c.StrictQNameConstructor = enabled);
@@ -180,6 +188,10 @@ public sealed class StaticContext
         public Builder BaseUri(string? uri) { _baseUri = uri; return this; }
         /// <summary>Sets XPath 1.0 compatibility mode (see <see cref="StaticContext.XPath10Compatibility"/>).</summary>
         public Builder XPath10Compatibility(bool enabled = true) { _xp10 = enabled; return this; }
+
+        /// <summary>Sets the XSD 1.1 rules (see <see cref="StaticContext.Xsd11"/>).</summary>
+        public Builder Xsd11(bool enabled = true) { _xsd11 = enabled; return this; }
+        private bool _xsd11;
         /// <summary>Sets the XPath 2.0 rule for <c>xs:QName()</c> (see <see cref="StaticContext.StrictQNameConstructor"/>).</summary>
         /// <summary>Sets the XPath language level (see <see cref="StaticContext.LanguageVersion"/>); standard function libraries follow it.</summary>
         public Builder LanguageVersion(XPathLanguageVersion version) { LanguageFeatureTable.For(version); _version = version; return this; }
@@ -211,6 +223,7 @@ public sealed class StaticContext
                 BaseUri = _baseUri,
                 VariableNames = _vars == null ? null : new HashSet<QName>(_vars),
                 XPath10Compatibility = _xp10,
+                Xsd11 = _xsd11,
                 StrictQNameConstructor = _strictQName,
                 Collations = _collations,
             };

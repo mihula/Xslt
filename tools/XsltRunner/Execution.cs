@@ -23,7 +23,7 @@ public sealed class EnvError(string message) : Exception(message);
 public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int timeoutMs)
 {
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly AssertionEvaluator _evaluator = new();
+    private readonly AssertionEvaluator _evaluator = new(support.Level >= Applicability.Level30);
     private int _abandoned;
 
     /// <summary>Number of timed-out worker threads that are still (probably) spinning in the background.</summary>

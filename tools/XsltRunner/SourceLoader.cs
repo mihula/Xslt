@@ -36,7 +36,7 @@ public static partial class SourceLoader
         }
         XDocument doc;
         using (var reader = create())
-            doc = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+            doc = XDocument.Load(reader, LoadOptions.PreserveWhitespace | LoadOptions.SetBaseUri);
         var elementOnly = ElementOnlyNames(doc.DocumentType, baseUri);
         if (elementOnly.Count > 0)
         {

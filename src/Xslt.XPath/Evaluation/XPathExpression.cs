@@ -156,8 +156,9 @@ public sealed class XPathExpression
 
         private void CheckCastTarget(QName target)
         {
-            if (AtomicTypes.IsNumericUnion(target) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
+            if ((AtomicTypes.IsNumericUnion(target) || AtomicTypes.IsErrorType(target) || AtomicTypes.IsStampType(target)) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {target}");
+            if (sc.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(target, out _)) return;
             if (AtomicTypes.CastTargetError(target) is var (code, message)) throw new XPathStaticException(code, message);
         }
 

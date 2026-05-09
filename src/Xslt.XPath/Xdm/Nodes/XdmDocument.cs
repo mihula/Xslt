@@ -26,10 +26,12 @@ public sealed class XdmDocument
     internal HashSet<int>? IdRefAttributes { get; set; }
     /// <summary>Elements whose in-scope namespaces do not include those of their parent (inherit-namespaces="no" on the parent constructor); null when there are none.</summary>
     internal HashSet<int>? NoInheritNamespaces { get; set; }
+    /// <summary>Elements read from an external entity, by node index: the entity's URI is their base URI (before any xml:base); null when there are none.</summary>
+    public IReadOnlyDictionary<int, string>? EntityBaseUris { get; internal set; }
 
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }
-    public string? BaseUri { get; }
+    public string? BaseUri { get; set; }
     /// <summary>True for a document that has a base URI but was not retrieved from a location (fn:parse-xml): fn:document-uri() is then empty.</summary>
     public bool NoDocumentUri { get; set; }
     public int NodeCount => Kind.Length;

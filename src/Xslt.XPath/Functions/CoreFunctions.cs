@@ -593,7 +593,7 @@ internal static class CoreFunctions
     // ---- id / lang
 
     /// <summary>Common argument handling of fn:id / fn:idref: the requested ID tokens and the document root of the target node (null when no tokens).</summary>
-    private static (HashSet<string> Ids, INode? Root) IdArguments(DynamicContext c, ISequence[] a, string fn)
+    private static (HashSet<string> Ids, INode? Root) IdArguments(DynamicContext c, ISequence[] a, string fn, bool tokenize = true)
     {
         INode? node;
         if (a.Length > 1)
@@ -604,7 +604,11 @@ internal static class CoreFunctions
         else node = Conv.ContextItem(c) as INode ?? throw Conv.TypeError(fn, "the context item is not a node");
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var s in Conv.Strings(a[0], fn))
-            foreach (var t in s.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)) ids.Add(t);
+        {
+            // F&O 3.0 fn:idref takes each string as one IDREF; fn:id and the 2.0 idref split it at whitespace
+            if (!tokenize) { if (s.Length > 0) ids.Add(s); }
+            else foreach (var t in s.Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)) ids.Add(t);
+        }
         if (ids.Count == 0) return (ids, null);
         var root = node;
         while (root.Parent != null) root = root.Parent;
@@ -640,7 +644,7 @@ internal static class CoreFunctions
     /// </summary>
     private static ISequence IdRef(DynamicContext c, ISequence[] a)
     {
-        var (ids, root) = IdArguments(c, a, "fn:idref");
+        var (ids, root) = IdArguments(c, a, "fn:idref", tokenize: c.Static.LanguageVersion < XPathLanguageVersion.XPath30);
         if (root is not XdmNode { Document: var doc } || doc.IdRefAttributes is not { } refs) return Seq.Empty;
         var res = new List<INode>();
         foreach (var idx in refs.Order())

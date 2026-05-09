@@ -51,7 +51,8 @@ internal static class SequenceTypeModel
         if (AtomicTypes.IsAnyAtomic(name)) return true;
         if (AtomicTypes.IsNumericUnion(name)) return AtomicTypes.IsNumeric(av);
         if (AtomicTypes.TryResolve(name, out var xt)) return AtomicTypes.IsInstance(av, xt);
-        if (AtomicTypes.IsNotation(name)) return false; // abstract: no value is an instance
+        if (AtomicTypes.IsStampType(name)) return av is XsDateTime { HasTimezone: true };
+        if (AtomicTypes.IsNotation(name) || AtomicTypes.IsErrorType(name)) return false; // abstract / empty value space: no value is an instance
         throw new XPathException("XPST0051", $"Unknown atomic type {name}");
     }
 

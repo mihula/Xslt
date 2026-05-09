@@ -1,0 +1,369 @@
+using System.Text;
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Packages;
+using Xslt.Transform.Security;
+using Xslt.Transform.Serialization;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+namespace Xslt.Transform.Functions;
+
+/// <summary>
+/// <c>fn:transform</c> (F&amp;O 3.1 section 14.7.1) for the XPath library, which cannot depend on this assembly: the hook compiles and runs a nested
+/// stylesheet and delivers the result map. Installed on the global context of every run and, for contexts the engine does not create (static
+/// evaluation), through <see cref="TransformHookRegistry.Default"/>.
+/// </summary>
+internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOptions? runSecurity = null) : ITransformHook
+{
+    private const string Fn = "fn:transform";
+
+    /// <summary>Makes the hook available to every <see cref="DynamicContext"/> without an explicit one (idempotent).</summary>
+    public static void RegisterDefault() => TransformHookRegistry.Default ??= new FnTransformHook(null);
+
+    public ISequence Transform(XdmMap options, DynamicContext c)
+    {
+        try { return Run(options, c); }
+        catch (XPathErrorException e) when (e is not XPathException) { throw new XPathException(e.ErrorCode, e.Message); }
+    }
+
+    // ------------------------------------------------------------------ option access
+
+    private static XPathException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
+    private static XPathException Invalid(string message, string code = "FOXT0002") => new(code, $"{Fn}: {message}");
+
+    private static ISequence? Opt(XdmMap o, string name) => o.TryGet(XsString.Of(name), out var v) ? v : null;
+
+    private static string? StringOpt(XdmMap o, string name)
+    {
+        var v = Opt(o, name);
+        if (v == null) return null;
+        // function conversion rules: nodes are atomized and untyped values become strings
+        if (v.Count == 1 && v[0] is INode) v = Atomics.AtomizeToSequence(v);
+        if (v.Count != 1 || v[0] is not (XsString or XsUntypedAtomic or XsAnyUri)) throw TypeError(name, "a single xs:string");
+        return v[0].StringValue;
+    }
+
+    private static bool? BoolOpt(XdmMap o, string name)
+    {
+        var v = Opt(o, name);
+        if (v == null) return null;
+        if (v.Count != 1 || v[0] is not XsBoolean b) throw TypeError(name, "a single xs:boolean");
+        return b.Value;
+    }
+
+    private static QName? QNameOpt(XdmMap o, string name)
+    {
+        var v = Opt(o, name);
+        if (v == null) return null;
+        if (v.Count != 1 || v[0] is not XsQName q) throw TypeError(name, "a single xs:QName");
+        return q.Value;
+    }
+
+    private static XdmMap? MapOpt(XdmMap o, string name)
+    {
+        var v = Opt(o, name);
+        if (v == null) return null;
+        if (v.Count != 1 || v[0] is not XdmMap m) throw TypeError(name, "a map");
+        return m;
+    }
+
+    /// <summary>A map from xs:QName to values; a key of another type is the error FOXT0002.</summary>
+    private static List<(QName Name, ISequence Value)>? QNameMapOpt(XdmMap o, string name)
+    {
+        var m = MapOpt(o, name);
+        if (m == null) return null;
+        var list = new List<(QName, ISequence)>();
+        foreach (var e in m.Entries)
+        {
+            if (e.Key is not XsQName q) throw Invalid($"the keys of the option '{name}' must be xs:QName values");
+            list.Add((q.Value, e.Value));
+        }
+        return list;
+    }
+
+    // ------------------------------------------------------------------ the function
+
+    private ISequence Run(XdmMap o, DynamicContext c)
+    {
+        // ---- option validation
+        decimal version = 3.0m;
+        if (Opt(o, "xslt-version") is { } vs)
+        {
+            if (vs.Count != 1 || vs[0] is not (XsDecimal or XsInteger)) throw TypeError("xslt-version", "a single xs:decimal");
+            version = decimal.Parse(vs[0].StringValue, System.Globalization.CultureInfo.InvariantCulture);
+            if (version < 2.0m || version >= 4.0m) throw Invalid($"no XSLT {vs[0].StringValue} processor is available", "FOXT0001");
+        }
+        string delivery = StringOpt(o, "delivery-format") ?? "document";
+        if (delivery is not ("document" or "serialized" or "raw")) throw Invalid($"unknown delivery-format '{delivery}'");
+        if (delivery == "raw" && version < 3.0m) throw Invalid("delivery-format 'raw' needs an XSLT 3.0 processor");
+        _ = BoolOpt(o, "cache");
+        if (Opt(o, "vendor-options") is { } vo && !(vo.Count == 1 && vo[0] is XdmMap)) throw TypeError("vendor-options", "a map");
+
+        string? staticBase = c.Static.BaseUri;
+        string? stylesheetBase = StringOpt(o, "stylesheet-base-uri");
+        string? baseOutput = StringOpt(o, "base-output-uri");
+        if (baseOutput != null) baseOutput = ResolveAgainst(staticBase, baseOutput, "base-output-uri");
+        if (stylesheetBase != null) stylesheetBase = ResolveAgainst(staticBase, stylesheetBase, "stylesheet-base-uri");
+
+        var staticParams = QNameMapOpt(o, "static-params");
+        var stylesheetParams = QNameMapOpt(o, "stylesheet-params");
+        var templateParams = QNameMapOpt(o, "template-params");
+        var tunnelParams = QNameMapOpt(o, "tunnel-params");
+        var initialTemplate = QNameOpt(o, "initial-template");
+        var initialMode = QNameOpt(o, "initial-mode");
+        var initialFunction = QNameOpt(o, "initial-function");
+        var requested = MapOpt(o, "requested-properties");
+        XdmFunctionItem? postProcess = null;
+        if (Opt(o, "post-process") is { } pp)
+        {
+            if (pp.Count != 1 || pp[0] is not XdmFunctionItem { Arity: 2 } f) throw TypeError("post-process", "a function with two parameters");
+            postProcess = f;
+        }
+        ISequence? sourceNode = Opt(o, "source-node");
+        if (sourceNode != null && !(sourceNode.Count == 1 && sourceNode[0] is INode)) throw TypeError("source-node", "a single node");
+        ISequence? matchSelection = Opt(o, "initial-match-selection");
+        ISequence? globalContext = Opt(o, "global-context-item");
+        if (globalContext != null && globalContext.Count != 1) throw TypeError("global-context-item", "a single item");
+        XdmArray? functionParams = null;
+        if (Opt(o, "function-params") is { } fp)
+        {
+            if (fp.Count != 1 || fp[0] is not XdmArray arr) throw TypeError("function-params", "an array");
+            functionParams = arr;
+        }
+        var serializationParams = Opt(o, "serialization-params");
+        if (serializationParams != null && !(serializationParams.Count == 1 && serializationParams[0] is XdmMap or INode)) throw TypeError("serialization-params", "a map or an output:serialization-parameters element");
+
+        // ---- consistency of the options
+        if (sourceNode != null && matchSelection != null) throw Invalid("source-node and initial-match-selection are mutually exclusive");
+        if (initialMode != null && initialTemplate != null) throw Invalid("initial-mode and initial-template are mutually exclusive");
+        if (initialFunction != null && (initialTemplate != null || initialMode != null || matchSelection != null)) throw Invalid("initial-function excludes the other initial options");
+        if (initialFunction != null && functionParams == null) throw Invalid("initial-function needs function-params");
+        if (requested != null && !RequestedPropertiesAvailable(requested)) throw Invalid("the requested processor properties are not available", "FOXT0001");
+
+        // ---- the stylesheet
+        var (executable, source) = Compile(o, c, staticBase, stylesheetBase, staticParams);
+
+        // ---- the run
+        var t = executable.CreateTransformation();
+        t.Security = (runSecurity ?? parent?.Security)?.Clone() ?? t.Security;
+        t.RawResult = delivery == "raw";
+        t.DocumentResolver = c.DocumentResolver;
+        t.CollectionResolver = c.CollectionResolver;
+        if (baseOutput != null && Uri.TryCreate(baseOutput, UriKind.Absolute, out var bo)) t.BaseOutputUri = bo;
+        if (staticParams != null) foreach (var (n, v) in staticParams) t.Parameters[n] = v;
+        if (stylesheetParams != null) foreach (var (n, v) in stylesheetParams) t.Parameters[n] = v;
+        if (templateParams != null) foreach (var (n, v) in templateParams) t.TemplateParameters[n] = v;
+        if (tunnelParams != null) foreach (var (n, v) in tunnelParams) t.TunnelParameters[n] = v;
+        if (initialMode != null) t.InitialMode = initialMode;
+
+        // The global context item is the global-context-item option, else the root of the tree containing source-node.
+        IItem? contextItem = globalContext?[0] ?? (sourceNode != null ? (sourceNode[0] is XdmNode sn ? sn.Root : sourceNode[0]) : null);
+        t.InitialContextItem = contextItem;
+        if (initialFunction != null)
+        {
+            t.InitialFunction = initialFunction;
+            foreach (var member in functionParams!.Members) t.InitialFunctionArguments.Add(member);
+        }
+        else if (initialTemplate != null) t.InitialTemplate = initialTemplate;
+        else
+        {
+            var selection = matchSelection ?? sourceNode;
+            if (selection != null) t.InitialMatchSelection = selection;
+            else if (contextItem == null && initialMode == null && !executable.HasDefaultInitialTemplate)
+                throw Invalid("no source-node, initial-match-selection, initial-template or initial-function was supplied");
+        }
+
+        var secondary = new List<(string Uri, XdmResult Result)>();
+        t.ResultDocumentHandler = (uri, result) => secondary.Add((uri.AbsoluteUri, result));
+        XdmResult main;
+        main = t.Transform();
+
+        // ---- the delivered map
+        SerializationParameters? overrides = serializationParams == null ? null : ToSerializationParameters(serializationParams[0]);
+        var builder = new XdmMap.Builder();
+        if (Delivers(main, delivery)) Deliver(builder, baseOutput ?? "output", main, isPrincipal: true);
+        foreach (var (uri, result) in secondary) Deliver(builder, uri, result, isPrincipal: false);
+        return builder.ToMap();
+
+        void Deliver(XdmMap.Builder b, string key, XdmResult result, bool isPrincipal)
+        {
+            ISequence value = delivery switch
+            {
+                "serialized" => XsString.Of(overrides == null ? result.Serialize() : result.Serialize(result.Serialization.Overlay(overrides))),
+                "raw" when isPrincipal && result.ResultSequence != null => ClosedOver(result.ResultSequence, t.RunGlobalContext),
+                _ => result.Root,
+            };
+            if (postProcess != null) value = postProcess.Call([XsString.Of(key), value], c);
+            b.Set(XsString.Of(key), value);
+        }
+    }
+
+    /// <summary>Function items among the raw items of a finished run are called in that run's context (they may be stylesheet functions), whoever calls them.</summary>
+    private static ISequence ClosedOver(ISequence items, DynamicContext? runContext)
+    {
+        if (runContext == null || !items.Any(i => i is XdmFunctionItem and not (XdmMap or XdmArray))) return items;
+        var b = new Seq.Builder();
+        foreach (var item in items)
+        {
+            if (item is XdmFunctionItem and not (XdmMap or XdmArray))
+            {
+                var f = (XdmFunctionItem)item;
+                b.Add(new UserFunctionItem(f.Name ?? new QName("", "closure"), f.Signature, (args, _) => f.Call(args, runContext)));
+            }
+            else b.Add(item);
+        }
+        return b.ToSequence();
+    }
+
+    /// <summary>True when the principal result holds anything: a tree with content, or raw items.</summary>
+    private static bool Delivers(XdmResult main, string delivery)
+    {
+        if (delivery == "raw" && main.ResultSequence is { } items) return items.Count > 0;
+        foreach (var child in main.Root.Children)
+            if (!(child is INode { Kind: NodeKind.Text } t && t.StringValue.Length == 0)) return true;
+        return false;
+    }
+
+    private static string ResolveAgainst(string? baseUri, string value, string option)
+    {
+        if (Uri.TryCreate(value, UriKind.Absolute, out _)) return value;
+        if (baseUri != null && Functions.Defined.BaseUris.TryResolve(baseUri, value) is { } resolved) return resolved;
+        throw Invalid($"the value of '{option}' is relative and there is no static base URI to resolve it against");
+    }
+
+    // ------------------------------------------------------------------ processor properties
+
+    private static bool RequestedPropertiesAvailable(XdmMap requested)
+    {
+        foreach (var e in requested.Entries)
+        {
+            if (e.Key is not XsQName { Value: var name }) throw Invalid("the keys of requested-properties must be xs:QName values");
+            if (name.Namespace != XsltNs.Uri) return false;
+            string actual = Defined.XsltFunctionSet.XsltProperty(name.Local, XsltProcessorVersion.Xslt30);
+            if (actual.Length == 0 || e.Value.Count != 1) return false;
+            string wanted = e.Value[0] is XsBoolean b ? (b.Value ? "yes" : "no") : e.Value[0].StringValue;
+            if (wanted != actual) return false;
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ compiling the stylesheet
+
+    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams)
+    {
+        string? location = StringOpt(o, "stylesheet-location") ?? StringOpt(o, "package-location");
+        var node = Opt(o, "stylesheet-node") ?? Opt(o, "package-node");
+        string? text = StringOpt(o, "stylesheet-text") ?? StringOpt(o, "package-text");
+        string? packageName = StringOpt(o, "package-name");
+        string? packageVersion = StringOpt(o, "package-version");
+        int given = (location != null ? 1 : 0) + (node != null ? 1 : 0) + (text != null ? 1 : 0) + (packageName != null ? 1 : 0);
+        if (given != 1) throw Invalid("exactly one of stylesheet-location, stylesheet-node, stylesheet-text and package-name must be supplied");
+        if (node != null && !(node.Count == 1 && node[0] is INode)) throw TypeError("stylesheet-node", "a single node");
+
+        // The nested stylesheet and its modules are read under the security policy of the running transformation (the policy of the caller).
+        var security = (runSecurity ?? parent?.Security)?.Clone() ?? new XsltSecurityOptions();
+        var access = new AccessScope(security.Clone(), [parent?.BaseUri, staticBase]);
+        var options = new XsltCompilerOptions
+        {
+            Security = security,
+            ProcessorVersion = XsltProcessorVersion.Xslt30,
+            EnableAssertions = true,
+            PackageResolver = parent?.Options?.PackageResolver,
+            StylesheetResolver = uri => OpenStylesheet(uri, c, access),
+        };
+        if (staticParams != null) foreach (var (n, v) in staticParams) options.StaticParameters[n] = v;
+        var compiler = new XsltCompiler(options);
+
+        Uri baseUri;
+        Stream stream;
+        if (packageName != null)
+        {
+            var range = PackageVersion.Range.Parse(packageVersion ?? "*");
+            var best = options.PackageResolver?.Invoke(packageName)?
+                .Select(p => (Source: p, Version: PackageVersion.Parse(p.Version ?? "1")))
+                .Where(p => p.Version != null && (range == null || range.Matches(p.Version)))
+                .OrderByDescending(p => p.Version!, Comparer<PackageVersion>.Create((a, b) => a.CompareTo(b)))
+                .Select(p => p.Source)
+                .FirstOrDefault();
+            if (best == null) throw Invalid($"the package '{packageName}' is not available");
+            baseUri = best.BaseUri;
+            stream = best.Open();
+        }
+        else if (location != null)
+        {
+            string abs = ResolveAgainst(staticBase, location, "stylesheet-location");
+            baseUri = new Uri(abs);
+            stream = OpenStylesheet(baseUri, c, access) ?? throw Invalid($"the stylesheet '{abs}' cannot be loaded");
+        }
+        else if (node != null)
+        {
+            var n = (INode)node[0];
+            string? nodeBase = stylesheetBase ?? (n as XdmNode)?.BaseUri;
+            baseUri = nodeBase != null && Uri.TryCreate(nodeBase, UriKind.Absolute, out var nb) ? nb : new Uri("", UriKind.Relative);
+            stream = new MemoryStream(Encoding.UTF8.GetBytes(NodeSerialization.ToXmlFragment(n)));
+        }
+        else
+        {
+            baseUri = stylesheetBase != null && Uri.TryCreate(stylesheetBase, UriKind.Absolute, out var sb) ? sb : new Uri("", UriKind.Relative);
+            stream = new MemoryStream(Encoding.UTF8.GetBytes(text!));
+        }
+        using (stream)
+        {
+            try { return (compiler.Compile(baseUri, stream), baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null); }
+            catch (XPathErrorException) { throw; }
+            catch (System.Xml.XmlException e) { throw Invalid($"the stylesheet is not well-formed: {e.Message}"); }
+        }
+    }
+
+    /// <summary>Opens a stylesheet module: a local file first, then whatever the calling context's document resolver knows.</summary>
+    private static Stream? OpenStylesheet(Uri uri, DynamicContext c, AccessScope access)
+    {
+        if (!uri.IsAbsoluteUri) return null;
+        try
+        {
+            if (uri.IsFile && access.Open(uri) is { } file) return file;
+            if (c.DocumentResolver?.Invoke(uri.AbsoluteUri) is { } doc) return new MemoryStream(Encoding.UTF8.GetBytes(NodeSerialization.ToXmlFragment(doc)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XPathErrorException or AccessDeniedException) { }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ serialization parameters
+
+    private static SerializationParameters ToSerializationParameters(IItem item)
+    {
+        if (item is INode node) return ParameterDocuments.FromDocument(node);
+        var map = (XdmMap)item;
+        var a = new Dictionary<string, string>();
+        var cdata = new List<QName>();
+        var suppress = new List<QName>();
+        Dictionary<int, string>? characterMap = null;
+        foreach (var e in map.Entries)
+        {
+            string key = e.Key is XsQName qk ? qk.Value.Local : e.Key.StringValue;
+            if (e.Key is XsQName { Value.Namespace.Length: > 0 }) continue;   // a vendor-defined parameter
+            var v = e.Value;
+            switch (key)
+            {
+                case "cdata-section-elements": foreach (var q in v) if (q is XsQName x) cdata.Add(x.Value); break;
+                case "suppress-indentation": foreach (var q in v) if (q is XsQName x) suppress.Add(x.Value); break;
+                case "use-character-maps":
+                    if (v.Count == 1 && v[0] is XdmMap chars)
+                    {
+                        characterMap = [];
+                        foreach (var ce in chars.Entries)
+                            if (ce.Key is XsString { Value.Length: > 0 } ck && ce.Value.Count == 1) characterMap[char.ConvertToUtf32(ck.Value, 0)] = ce.Value[0].StringValue;
+                    }
+                    break;
+                default:
+                    if (v.Count == 1 && v[0] is XsBoolean b) a[key] = b.Value ? "yes" : "no";
+                    else if (v.Count == 1 && v[0] is XsQName q) a[key] = q.Value.Namespace.Length == 0 ? q.Value.Local : "Q{" + q.Value.Namespace + "}" + q.Value.Local;
+                    else if (v.Count == 1) a[key] = v[0].StringValue;
+                    break;
+            }
+        }
+        var p = OutputAttributes.Parse(a, "SEPM0017", true);
+        return p with { CdataSectionElements = cdata, SuppressIndentation = suppress, CharacterMap = characterMap };
+    }
+}

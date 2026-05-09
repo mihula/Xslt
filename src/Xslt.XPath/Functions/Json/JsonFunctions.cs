@@ -90,13 +90,22 @@ internal static partial class JsonFunctions
         string? text = Conv.StringOpt(a[0], fn);
         var options = a.Length > 1 ? a[1] : Seq.Empty;
         var o = JsonOptions.Read(options, fn, XmlDuplicates);
-        if (options.Count == 1 && options[0] is XdmMap om && om.TryGet(XsString.Of("validate"), out var vv) && IsTrue(vv))
+        if (options.Count == 1 && options[0] is XdmMap om && om.TryGet(XsString.Of("validate"), out var vv) && ValidateRequested(vv, fn))
             throw new XPathException("FOJS0004", $"{fn}: schema validation is not supported");
         if (text == null) return Seq.Empty;
         var tree = JsonParser.Parse(text, o, c);
         var b = new XdmTreeBuilder(c.Static.BaseUri);
         WriteXml(b, tree, null, o, root: true);
         return b.Complete().Root;
+    }
+
+    /// <summary>The validate option is a single xs:boolean (an untyped value is converted); anything else is a type error.</summary>
+    private static bool ValidateRequested(ISequence v, string fn)
+    {
+        var atoms = Atomics.AtomizeToSequence(v);
+        if (atoms.Count == 1 && atoms[0] is XsBoolean b) return b.Value;
+        if (atoms.Count == 1 && atoms[0] is XsUntypedAtomic u && u.Value.Trim() is "true" or "1" or "false" or "0") return u.Value.Trim() is "true" or "1";
+        throw new XPathException("XPTY0004", $"{fn}: the option 'validate' must be a single xs:boolean");
     }
 
     private static bool IsTrue(ISequence v)

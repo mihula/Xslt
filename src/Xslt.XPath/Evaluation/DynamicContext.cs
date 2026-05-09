@@ -82,6 +82,7 @@ public sealed class DynamicContext
     private IEnvironmentProvider? _environment;
     private IXmlParserHook? _xmlParser;
     private IFunctionItemResolver? _functionItems;
+    private ITransformHook? _transform;
 
     /// <summary>Host hook for <c>fn:serialize</c>; the default raises SEPM0016.</summary>
     public ISerializerHook Serializer { get => _serializer ?? DefaultHooks.Serializer; set => _serializer = value; }
@@ -90,9 +91,15 @@ public sealed class DynamicContext
     /// <summary>Host hook for <c>fn:environment-variable</c>; the default has no variables.</summary>
     public IEnvironmentProvider EnvironmentProvider { get => _environment ?? DefaultHooks.Environment; set => _environment = value; }
     /// <summary>Host hook for <c>fn:parse-xml</c> / <c>fn:parse-xml-fragment</c>; the default raises FODC0006.</summary>
-    public IXmlParserHook XmlParser { get => _xmlParser ?? DefaultHooks.XmlParser; set => _xmlParser = value; }
+    public IXmlParserHook XmlParser { get => _xmlParser ?? XmlParserHookRegistry.Default ?? DefaultHooks.XmlParser; set => _xmlParser = value; }
     /// <summary>Host hook resolving named function references to user and host functions; the default resolves nothing.</summary>
     public IFunctionItemResolver FunctionItemResolver { get => _functionItems ?? DefaultHooks.FunctionItems; set => _functionItems = value; }
+
+    /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
+    public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
+
+    /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
+    public bool InDynamicInvocation { get; set; }
 
     /// <summary>Receives fn:trace output (label, value). Null = discard.</summary>
     public Action<string, ISequence>? TraceHandler { get; set; }
@@ -158,7 +165,7 @@ public sealed class DynamicContext
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
-        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _now = _now, _implicitTimezone = _implicitTimezone,
+        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>
