@@ -14,15 +14,16 @@ internal sealed record SpaceRule(string? Namespace, string? Local, bool Strip, i
 }
 
 /// <summary>The whitespace rules for source documents; null in the model when the stylesheet declares none.</summary>
-internal sealed class SourceWhitespaceRules
+internal sealed partial class SourceWhitespaceRules
 {
     private readonly SpaceRule[] _rules;
 
     private SourceWhitespaceRules(SpaceRule[] rules) { _rules = rules; }
 
-    public static SourceWhitespaceRules? Create(List<SpaceRule> rules)
+    public static SourceWhitespaceRules? Create(List<SpaceRule> rules, bool strictConflicts = false)
     {
         if (rules.Count == 0) return null;
+        if (strictConflicts) CheckConflicts(rules);
         // Best rule first: higher precedence, then higher priority, then later declaration.
         var sorted = rules.OrderByDescending(r => r.Precedence).ThenByDescending(r => r.Priority).ThenByDescending(r => r.Order).ToArray();
         return new SourceWhitespaceRules(sorted);
@@ -147,6 +148,7 @@ internal static class SourceStripper
         }
 
         public void Namespace(string prefix, string uri) => inner.Namespace(prefix, uri);
+        public void NoInheritNamespaces() => inner.NoInheritNamespaces();
         public void EndElement() { _strip.Pop(); inner.EndElement(); }
         public void Text(string value)
         {

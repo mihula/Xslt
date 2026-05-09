@@ -27,4 +27,9 @@ public interface IResultSink
     /// property; every other sink treats it as ordinary text (temporary trees and sequences ignore it).
     /// </summary>
     void RawText(string value) => Text(value);
+    /// <summary>
+    /// inherit-namespaces="no": the element just started (before any child) does not pass its in-scope namespaces on to its child elements.
+    /// Sinks that do not build a tree keep the default (nothing to do); wrappers forward it.
+    /// </summary>
+    void NoInheritNamespaces() { }
 }

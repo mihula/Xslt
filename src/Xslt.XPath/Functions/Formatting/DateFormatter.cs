@@ -25,7 +25,7 @@ public static class DateFormatter
 
     private enum Kind { DateTime, Date, Time }
 
-    private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz);
+    private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz, string? Zone = null);
 
     private static XPathException Syntax(string message) => new("FOFD1340", message);
 
@@ -38,6 +38,17 @@ public static class DateFormatter
             XsTime t => new Fields(Kind.Time, 0, 0, 0, t.Hour, t.Minute, t.Second, t.TimezoneMinutes),
             _ => throw new XPathException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
         };
+
+        // An Olson place name adjusts a dateTime that has a timezone to the offset in force there at that instant (daylight saving included).
+        if (f is { Kind: Kind.DateTime, Tz: { } fromTz, Year: >= 1 and <= 9999 } && !string.IsNullOrWhiteSpace(place))
+        {
+            var local = new DateTime((int)f.Year, f.Month, f.Day, f.Hour, f.Minute, 0, DateTimeKind.Unspecified);
+            if (OlsonZones.At(place, local.AddMinutes(-fromTz)) is var (offset, abbreviation))
+            {
+                var adjusted = local.AddMinutes(-fromTz + offset);
+                f = f with { Year = adjusted.Year, Month = adjusted.Month, Day = adjusted.Day, Hour = adjusted.Hour, Minute = adjusted.Minute, Tz = offset, Zone = abbreviation };
+            }
+        }
 
         string prefix = "";
         string lang = ResolveLanguage(language, ref prefix);
@@ -154,7 +165,7 @@ public static class DateFormatter
             case 'm': Need(timeOk, spec); return Integer(f.Minute, "01", first, second, minW, maxW, lang);
             case 's': Need(timeOk, spec); return Integer((long)Math.Floor(f.Second), "01", first, second, minW, maxW, lang);
             case 'f': Need(timeOk, spec); return Fraction(f.Second, first, minW, maxW);
-            case 'Z' or 'z': return Timezone(spec, f.Tz, first, second, minW, maxW);
+            case 'Z' or 'z': return Timezone(spec, f.Tz, first, second, minW, maxW, f.Zone);
             case 'C': Need(dateOk, spec); return Named(cal, first, minW, maxW, lang, keepCase: true);
             case 'E': Need(dateOk, spec); return Era(f, cal, first, minW, maxW);
             default: throw Syntax($"Unknown component specifier '{spec}'");
@@ -363,7 +374,7 @@ public static class DateFormatter
 
     // ---------------------------------------------------------------- timezones
 
-    private static string Timezone(char spec, int? tz, string first, char second, int? minW, int? maxW)
+    private static string Timezone(char spec, int? tz, string first, char second, int? minW, int? maxW, string? zoneName = null)
     {
         if (first.Length == 0) first = "01:01";
         string body;
@@ -377,6 +388,7 @@ public static class DateFormatter
         }
         else if (first is "N" or "n" or "Nn")
         {
+            if (zoneName != null) return Pad(first == "n" ? zoneName.ToLowerInvariant() : zoneName, minW);
             body = Offset(tz.Value, "01:01", false);
             if (spec == 'z') body = "GMT" + body;
             return Pad(body, minW);

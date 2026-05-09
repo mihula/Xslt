@@ -10,9 +10,9 @@ internal static class OutputFunctions
     public static void Register(FunctionLibrary l)
     {
         // current-output-uri(): the base output URI of the transformation (empty when the host supplied none).
+        // Called through a function item (a dynamic invocation) it has no current output URI (XSLT 3.0 bug 30411).
         l.RegisterFn("current-output-uri", 0, 0, static (c, _) =>
-            c.DynamicBuiltInCalls > 0 ? XdmSequence.Empty   // a dynamic call of current-output-uri#0 has no current output URI
-            : CurrentOutputUri(DynamicState.From(c).Run));
+            c.InDynamicInvocation ? XdmSequence.Empty : CurrentOutputUri(DynamicState.From(c).Run));
     }
 
     /// <summary>The URI of the current final result tree: empty in temporary output state, or when the host supplied no base output URI.</summary>

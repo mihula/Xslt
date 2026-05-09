@@ -3,6 +3,10 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.S8;
 
 /// <summary>Next-match inside xsl:copy select, and the recursion guard (runaway recursion is an XSLT error, not a process crash).</summary>
+[CollectionDefinition("S8 serial recursion", DisableParallelization = true)]
+public class SerialRecursionCollection { }
+
+[Collection("S8 serial recursion")]
 public class RecursionTests
 {
     private static string? Code(string decls, string xml = "<a><b test='c'/></a>")

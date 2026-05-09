@@ -15,7 +15,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.Transform;
 
 /// <summary>The state of one run of a compiled stylesheet: inputs, handlers and the result. Not thread-safe; create one per run.</summary>
-public sealed class XsltTransformation
+public sealed partial class XsltTransformation
 {
     private readonly XsltExecutable _executable;
 
@@ -152,7 +152,7 @@ public sealed class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), XmlParser = Functions.Defined.XsltXmlParser.Instance };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, Security) };
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
@@ -164,6 +164,7 @@ public sealed class XsltTransformation
         var gc = NewGlobalContext(contextNode, null);
         Text.RegexGroupHolder.Active = run.RegexGroups;
         run.GlobalContext = gc;
+        RunGlobalContext = gc;
 
         // XSLT 3.0 packages (S6): the used packages have their own models and global variables (and no global context item); the top-level package is the last.
         var packageModels = model.UsedPackages;
@@ -190,6 +191,7 @@ public sealed class XsltTransformation
             return CallInitialFunction(run, model, initialFunction);
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
+        if (RawResult) output = output with { BuildTreeRaw = false };
         var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
         // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
         QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;

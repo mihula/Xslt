@@ -35,11 +35,15 @@ public sealed class SupportTable
             Supported["language"] = v3 ? ["en", "de", "it"] : ["en"];
             Supported["default-language"] = v3 ? ["en"] : [];
             Supported["format-integer-sequence"] = v3 ? ["١", "①", "⑴", "⒈", "Α", "α", "一"] : [];
-            foreach (var f in new[] { "simple-uca-fallback", "non_empty_sequence_collection" })
+            foreach (var f in new[] { "simple-uca-fallback", "advanced-uca-fallback", "olson-timezone", "non_empty_sequence_collection" })
                 if (v3) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
             // fn:serialize and the serialization methods exist from 3.0 on (work package X6, plan step 4.4).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("serialization");
             else Supported["feature"].Remove("serialization");
+            // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
+            if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
+            // XSD 1.1 (xs:error, xs:dateTimeStamp, +INF, year 0000) is what the 3.1 engine implements; levels 20 and 30 stay on XSD 1.0.
+            Supported["xsd-version"] = value >= XPathLanguageVersion.XPath31 ? ["1.1"] : ["1.0"];
         }
     }
 

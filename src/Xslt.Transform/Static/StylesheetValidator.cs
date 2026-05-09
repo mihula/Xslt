@@ -44,6 +44,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ProcessModuleCore(XElement root)
     {
         _anyExtension = root.DescendantsAndSelf().Any(e => e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) != null);
+        if (_anyExtension && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) CheckExtensionNamespaces(root);
         StaticDeclarations.ResolveShadowAttributes(cc, root);
         XsltSchema.TryGet(root.Name.LocalName, cc.Options.ProcessorVersion, out var spec);
         CheckAttributes(root, spec);
@@ -51,8 +52,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         {
             string v = dv.Value.Trim();
             if (v is not ("strip" or "preserve" or "strict" or "lax")) throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed");
-            // XSLT 3.0: a non-schema-aware processor accepts preserve and lax too (there are no type annotations); only strict is an error.
-            if (v != "strip" && !(cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && v is "preserve" or "lax")) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+            if (v != "strip" && !(v == "preserve" && PreserveAllowed(root)) && !(v == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
         }
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
@@ -117,6 +117,21 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             if (v != null) return Scope.ParseVersion(v.Value) > Scope.ForwardsThreshold(cc.Options.ProcessorVersion);
         }
         return false;
+    }
+
+    /// <summary>XSLT 3.0: a reserved namespace (xsl, xs, xsi, fn, math, map, array, xml) cannot be an extension namespace (XTSE0085).</summary>
+    private void CheckExtensionNamespaces(XElement root)
+    {
+        foreach (var e in root.DescendantsAndSelf())
+        {
+            if (e.Attribute(Scope.StdAttr(e, "extension-element-prefixes")) is not { } list) continue;
+            foreach (var tok in list.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string? uri = tok == "#default" ? e.GetDefaultNamespace().NamespaceName : e.GetNamespaceOfPrefix(tok)?.NamespaceName;
+                if (uri != null && ReservedNamespaces.Contains(uri))
+                    throw Err("XTSE0085", $"The reserved namespace '{uri}' cannot be an extension namespace");
+            }
+        }
     }
 
     private bool IsExtensionElement(XElement el)
@@ -194,6 +209,15 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         }
     }
 
+    /// <summary>S8b: validation="preserve" is accepted (and means strip) by a 3.0 processor running a stylesheet of version 3.0 or later; elsewhere it stays XTSE1660.</summary>
+    private bool PreserveAllowed(XElement el)
+    {
+        if (cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30) return false;
+        var root = el.AncestorsAndSelf().Last();
+        var ver = root.Attribute("version") ?? root.Attribute(XsltNs.Xsl + "version");
+        return ver != null && decimal.TryParse(ver.Value.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 3.0m;
+    }
+
     /// <summary>XTSE1505 and XTSE1660: this processor is not schema-aware, so validation is always strip and types are unsupported.</summary>
     private void CheckValidationAttributes(XElement el)
     {
@@ -203,7 +227,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         var validation = el.Attribute(xsl ? "validation" : XsltNs.Xsl + "validation");
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (type != null) throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
-        if (validation != null && validation.Value.Trim() != "strip" && !(v30 && validation.Value.Trim() is "preserve" or "lax"))
+        if (validation != null && validation.Value.Trim() != "strip" && !(validation.Value.Trim() == "preserve" && PreserveAllowed(el)) && !(v30 && validation.Value.Trim() == "lax"))   // S8b: 3.0 basic processors accept preserve (there are no type annotations to preserve)
             throw Err("XTSE1660", $"A basic XSLT processor supports only validation=\"strip\", not '{validation.Value}'");
     }
 
@@ -423,13 +447,28 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
 
     private void ValidateSequence(IEnumerable<XNode> nodes, XElement parent)
     {
-        foreach (var n in nodes)
+        var all = nodes as IList<XNode> ?? nodes.ToList();
+        // XSLT 3.0: an XSLT element that is not allowed among the instructions is a content error of this sequence constructor,
+        // reported before the attributes and content of its preceding siblings are examined (S8c).
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
+            foreach (var n in all)
+                if (n is XElement { Name.Namespace: var ns } x && ns == XsltNs.Xsl) CheckInstructionAllowed(x);
+        foreach (var n in all)
         {
             if (n is not XElement c) continue;
             if (c.Name.Namespace == XsltNs.Xsl) ValidateInstruction(c);
             else if (IsExtensionElement(c)) ValidateFallbacksOnly(c);
             else ValidateLiteralResultElement(c);
         }
+    }
+
+    private void CheckInstructionAllowed(XElement c)
+    {
+        string local = c.Name.LocalName;
+        if (XsltSchema.TryGet(local, cc.Options.ProcessorVersion, out var spec) && spec.IsInstruction) return;
+        if (local is "include" or "import") return;   // reported with their own codes by ValidateInstruction
+        if (Forwards(c) && c.Elements(XsltNs.Xsl + "fallback").Any()) return;
+        throw Err("XTSE0010", $"xsl:{local} is not allowed here");
     }
 
     private void ValidateInstruction(XElement c)

@@ -33,7 +33,12 @@ internal static partial class XsltFunctionSet
     /// <summary>Records that <paramref name="copy"/> is a copy of the document node <paramref name="original"/> (xsl:copy, xsl:copy-of).</summary>
     internal static void InheritUnparsedEntities(XdmDocument copy, INode original)
     {
-        if (original is XdmNode xn && !ReferenceEquals(xn.Document, copy)) CopiedFrom.AddOrUpdate(copy, xn.Document);
+        if (original is XdmNode xn && !ReferenceEquals(xn.Document, copy))
+        {
+            CopiedFrom.AddOrUpdate(copy, xn.Document);
+            // the base URI of a copied document node is that of the original (it is not a document-uri: the copy was not retrieved from anywhere)
+            if (copy.BaseUri == null && xn.BaseUri != null) { copy.BaseUri = xn.BaseUri; copy.NoDocumentUri = true; }
+        }
     }
 
     private static void RegisterUnparsedEntities(FunctionLibrary l)
@@ -44,12 +49,30 @@ internal static partial class XsltFunctionSet
             XsString.Of(LookupEntity(c, a[0], "unparsed-entity-public-id")?.PublicId ?? ""));
     }
 
-    private static UnparsedEntity? LookupEntity(DynamicContext c, ISequence nameArg, string fn)
+    /// <summary>XSLT 3.0: the two-argument forms take the node (or the tree root) whose document declares the entity.</summary>
+    internal static void RegisterUnparsedEntities30(FunctionLibrary l)
+    {
+        l.RegisterFn("unparsed-entity-uri", 2, 2, static (c, a) =>
+            XsAnyUri.Of(LookupEntity(c, a[0], "unparsed-entity-uri", NodeArg(a[1], "unparsed-entity-uri"))?.SystemUri ?? ""));
+        l.RegisterFn("unparsed-entity-public-id", 2, 2, static (c, a) =>
+            XsString.Of(LookupEntity(c, a[0], "unparsed-entity-public-id", NodeArg(a[1], "unparsed-entity-public-id"))?.PublicId ?? ""));
+    }
+
+    private static INode NodeArg(ISequence arg, string fn) =>
+        arg.Count == 1 && arg[0] is INode n ? n : throw TypeError(fn, "the second argument must be a single node");
+
+    private static UnparsedEntity? LookupEntity(DynamicContext c, ISequence nameArg, string fn, INode? explicitNode = null)
     {
         string name = StringArg(nameArg, fn) ?? throw TypeError(fn, "the name must be a string");
         string code = fn == "unparsed-entity-uri" ? "XTDE1370" : "XTDE1380";
-        if (c.ContextItem == null) throw new XPathException(code, $"{fn}: the context item is absent");
-        if (c.ContextItem is not INode node) throw new XPathException(code, $"{fn}: the context item is not a node");
+        INode node;
+        if (explicitNode != null) node = explicitNode;
+        else
+        {
+            if (c.ContextItem == null) throw new XPathException(code, $"{fn}: the context item is absent");
+            if (c.ContextItem is not INode ctx) throw new XPathException(code, $"{fn}: the context item is not a node");
+            node = ctx;
+        }
         if (node is not XdmNode xn) return null;
         if (xn.Root.Kind != NodeKind.Document) throw new XPathException(code, $"{fn}: the root of the tree containing the context node is not a document node");
         var origin = xn.Document;

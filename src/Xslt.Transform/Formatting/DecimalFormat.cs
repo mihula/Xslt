@@ -123,7 +123,7 @@ internal sealed class DecimalFormats
     }
 
     /// <summary>The decimal format named by the lexical QName (null: the unnamed one); XTDE1280 when it does not exist.</summary>
-    public DecimalFormat Get(string? lexicalName, Xslt.XPath.Parsing.StaticNamespaces? namespaces)
+    public DecimalFormat Get(string? lexicalName, Xslt.XPath.Parsing.StaticNamespaces? namespaces, string errorCode = "XTDE1280")
     {
         if (lexicalName == null) return _resolved[UnnamedKey];
         string s = lexicalName.Trim();
@@ -131,16 +131,16 @@ internal sealed class DecimalFormats
         string prefix = colon < 0 ? "" : s[..colon];
         string local = colon < 0 ? s : s[(colon + 1)..];
         if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix)))
-            throw new XPathException("XTDE1280", $"'{lexicalName}' is not a valid decimal-format name");
+            throw new XPathException(errorCode, $"'{lexicalName}' is not a valid decimal-format name");
         string uri = "";
         if (colon >= 0)
         {
             if (prefix == "xml") uri = XsltNs.XmlUri;
             else if (namespaces == null || !namespaces.TryResolve(prefix, out uri!) || uri.Length == 0)
-                throw new XPathException("XTDE1280", $"The prefix '{prefix}' of the decimal-format name '{lexicalName}' is not declared");
+                throw new XPathException(errorCode, $"The prefix '{prefix}' of the decimal-format name '{lexicalName}' is not declared");
         }
         return _resolved.TryGetValue(new QName(uri, local), out var f)
             ? f
-            : throw new XPathException("XTDE1280", $"The stylesheet declares no decimal-format named '{lexicalName}'");
+            : throw new XPathException(errorCode, $"The stylesheet declares no decimal-format named '{lexicalName}'");
     }
 }

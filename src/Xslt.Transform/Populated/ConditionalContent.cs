@@ -29,7 +29,10 @@ internal static class ConditionalContent
         if (item is INode n)
             return n.Kind is NodeKind.Document or NodeKind.Element ? !n.Children.Any() : n.StringValue.Length == 0;
         if (item is IAtomicValue) return item.StringValue.Length == 0;
-        return false; // maps and arrays: a later package
+        if (item is XdmMap map) return map.Size == 0;
+        if (item is XdmArray array)   // XSLT 3.0: an array is empty when every member is an empty sequence or consists of empty items only
+            return array.Members.All(m => m.All(IsEmptyForWherePopulated));
+        return false;
     }
 
     /// <summary>Wraps the instructions of one sequence constructor when it holds xsl:on-empty / xsl:on-non-empty; returns the list unchanged otherwise.</summary>
@@ -60,6 +63,15 @@ internal sealed class OutputBuffer
     public static OutputBuffer For(IResultSink real) => new(real);
 
     public IResultSink Sink => _sequence ?? (IResultSink)_events!;
+
+    /// <summary>
+    /// The number of events (items) a buffer holds back so that xsl:try can still undo them when <c>rollback-output="no"</c> is given: this
+    /// processor can recover from an error after a small amount of output but not after a large one (the specification lets a processor fail with XTDE3530 whenever it cannot recover).
+    /// </summary>
+    public const int RollbackLimit = 1000;
+
+    /// <summary>True when more output was written to the buffer than <see cref="RollbackLimit"/> allows to recover from.</summary>
+    public bool ExceedsRollbackLimit => (_events != null ? _events.Count : _sequence!.Result().Count) > RollbackLimit;
 
     public bool HasSignificantContent
     {

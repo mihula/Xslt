@@ -100,6 +100,7 @@ public static class Program
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
+        if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
         var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs);

@@ -105,6 +105,7 @@ internal sealed class SeparatorSink(IResultSink inner, string? separator) : IRes
     public void StartElement(QName name) { TopLevelItem(); inner.StartElement(name); _depth++; }
     public void Attribute(QName name, string value) => inner.Attribute(name, value);
     public void Namespace(string prefix, string uri) => inner.Namespace(prefix, uri);
+    public void NoInheritNamespaces() => inner.NoInheritNamespaces();
     public void EndElement() { _depth--; inner.EndElement(); }
     public void Text(string value) { if (value.Length > 0) TopLevelItem(); inner.Text(value); }
     public void Comment(string value) { TopLevelItem(); inner.Comment(value); }

@@ -11,7 +11,7 @@ namespace Xslt.Transform.Output;
 /// </summary>
 internal sealed class BufferingSink : IResultSink
 {
-    private enum Op { Start, Attr, Ns, End, Text, Raw, Comment, Pi, Item }
+    private enum Op { Start, Attr, Ns, NoInherit, End, Text, Raw, Comment, Pi, Item }
 
     private readonly record struct Event(Op Op, QName Name, string A, string B, IItem? Item);
 
@@ -33,6 +33,7 @@ internal sealed class BufferingSink : IResultSink
     public void StartElement(QName name) { _events.Add(new(Op.Start, name, "", "", null)); if (_depth++ == 0) _significant = true; }
     public void Attribute(QName name, string value) { _events.Add(new(Op.Attr, name, value, "", null)); if (_depth == 0) _significant = true; }
     public void Namespace(string prefix, string uri) { _events.Add(new(Op.Ns, default, prefix, uri, null)); if (_depth == 0) _significant = true; }
+    public void NoInheritNamespaces() => _events.Add(new(Op.NoInherit, default, "", "", null));
     public void EndElement() { _events.Add(new(Op.End, default, "", "", null)); _depth--; }
     public void Text(string value) { _events.Add(new(Op.Text, default, value, "", null)); if (_depth == 0 && value.Length > 0) _significant = true; }
     public void RawText(string value) { _events.Add(new(Op.Raw, default, value, "", null)); if (_depth == 0 && value.Length > 0) _significant = true; }
@@ -42,7 +43,8 @@ internal sealed class BufferingSink : IResultSink
     public void Item(IItem item)
     {
         _events.Add(new(Op.Item, default, "", "", item));
-        if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item)) _significant = true;
+        // In complex content an atomic value becomes a text node, so a zero-length string is as empty as a zero-length text node (S8c).
+        if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item) && !(item is IAtomicValue && item.StringValue.Length == 0)) _significant = true;
     }
 
     /// <summary>Pushes everything recorded so far to <paramref name="target"/>.</summary>
@@ -55,6 +57,7 @@ internal sealed class BufferingSink : IResultSink
                 case Op.Start: target.StartElement(e.Name); break;
                 case Op.Attr: target.Attribute(e.Name, e.A); break;
                 case Op.Ns: target.Namespace(e.A, e.B); break;
+                case Op.NoInherit: target.NoInheritNamespaces(); break;
                 case Op.End: target.EndElement(); break;
                 case Op.Text: target.Text(e.A); break;
                 case Op.Raw: target.RawText(e.A); break;

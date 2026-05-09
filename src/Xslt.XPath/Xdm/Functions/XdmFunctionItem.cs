@@ -92,14 +92,10 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
-        // XSLT 3.0: a dynamic call of the current function (current#0) is a dynamic error; only an XSLT library has such a function.
-        if (Arity == 0 && Name is { Local: "current" } n && n.Namespace == FunctionLibrary.FnNamespace)
-            throw new XPathException("XTDE1360", "The function current() cannot be called dynamically");
-        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
-        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size;
-        ctx.DynamicBuiltInCalls++;
+        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var via = ctx.InvokedThroughItem; bool dynamic = ctx.InDynamicInvocation;
+        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size; ctx.InvokedThroughItem = Name; ctx.InDynamicInvocation = true;
         try { return _fn(ctx, args.ToArray()); }
-        finally { ctx.DynamicBuiltInCalls--; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
+        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InvokedThroughItem = via; ctx.InDynamicInvocation = dynamic; }
     }
 }
 
@@ -135,11 +131,10 @@ public sealed class InlineFunctionItem : XdmFunctionItem
     {
         var scope = (VarScope?)_closure;
         for (int i = 0; i < _params.Length; i++) scope = new VarScope(_params[i].Name, args[i], scope);
-        var savedScope = ctx.Scope; var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size;
-        ctx.Scope = scope; ctx.ContextItem = null; ctx.Position = 1; ctx.Size = 1;
-        ctx.DynamicBuiltInCalls++;
+        var savedScope = ctx.Scope; var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; bool dynamic = ctx.InDynamicInvocation;
+        ctx.Scope = scope; ctx.ContextItem = null; ctx.Position = 1; ctx.Size = 1; ctx.InDynamicInvocation = true;
         try { return XPathEvaluator.Eval(_body, ctx); }
-        finally { ctx.DynamicBuiltInCalls--; ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; }
+        finally { ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InDynamicInvocation = dynamic; }
     }
 }
 

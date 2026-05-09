@@ -31,7 +31,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion);
+        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11);
     }
 
     private static ISequence Replace(DynamicContext c, ISequence[] a)
@@ -118,14 +118,14 @@ public sealed class RegexFunctionsModule : IFunctionModule
         int groupCount = rx.GetGroupNumbers().Length - 1;
 
         var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true });
-        var root = new QName(FnNs, "analyze-string-result", "fn");
+        var root = new QName(FnNs, "analyze-string-result", "");
         b.StartElement(root);
-        b.Namespace("fn", FnNs);
+        b.Namespace("", FnNs);
         int last = 0;
         for (var m = rx.Match(input); m.Success; m = m.NextMatch())
         {
             if (m.Index > last) TextElement(b, "non-match", input.Substring(last, m.Index - last));
-            b.StartElement(new QName(FnNs, "match", "fn"));
+            b.StartElement(new QName(FnNs, "match", ""));
             EmitGroups(b, m, parents, groupCount, 0, m.Index, m.Index + m.Length);
             b.EndElement();
             last = m.Index + m.Length;
@@ -137,7 +137,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
 
     private static void TextElement(XdmTreeBuilder b, string local, string text)
     {
-        b.StartElement(new QName(FnNs, local, "fn"));
+        b.StartElement(new QName(FnNs, local, ""));
         b.Text(text);
         b.EndElement();
     }
@@ -158,7 +158,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
             var grp = m.Groups[g];
             if (!grp.Success || grp.Index < pos || grp.Index + grp.Length > to) continue;
             if (grp.Index > pos) b.Text(whole.Substring(pos - origin, grp.Index - pos));
-            b.StartElement(new QName(FnNs, "group", "fn"));
+            b.StartElement(new QName(FnNs, "group", ""));
             b.Attribute(new QName("", "nr", ""), g.ToString(System.Globalization.CultureInfo.InvariantCulture));
             EmitGroups(b, m, parents, groupCount, g, grp.Index, grp.Index + grp.Length);
             b.EndElement();

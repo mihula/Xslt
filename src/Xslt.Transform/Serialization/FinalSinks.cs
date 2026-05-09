@@ -57,6 +57,7 @@ internal sealed class GuardedFinalSink(IFinalResultSink inner, string? separator
     public void StartElement(QName name) { TopLevelItem(); inner.StartElement(name); _depth++; }
     public void Attribute(QName name, string value) => inner.Attribute(name, value);
     public void Namespace(string prefix, string uri) => inner.Namespace(prefix, uri);
+    public void NoInheritNamespaces() => inner.NoInheritNamespaces();
     public void EndElement() { _depth--; inner.EndElement(); }
 
     public void Text(string value)
@@ -120,6 +121,7 @@ internal sealed class ItemResultSink(string? baseUri) : IFinalResultSink
     public void StartElement(QName name) => _items.StartElement(name);
     public void Attribute(QName name, string value) => _items.Attribute(name, value);
     public void Namespace(string prefix, string uri) => _items.Namespace(prefix, uri);
+    public void NoInheritNamespaces() => _items.NoInheritNamespaces();
     public void EndElement() => _items.EndElement();
     public void Text(string value) => _items.Text(value);
     public void Comment(string value) => _items.Comment(value);

@@ -23,6 +23,7 @@ internal class TreeSink : FixupSink
     /// <summary>Adds a free-standing attribute; only valid on a sink created with <c>standaloneRoot</c> before anything else.</summary>
     public void FreeAttribute(QName name, string value) => _builder.Attribute(name, value);
 
+    protected override void EmitNoInheritNamespaces() => _builder.NoInheritNamespaces();
     protected override void EmitEndElement() => _builder.EndElement();
     protected override void EmitText(string value) => _builder.Text(value);
     protected override void EmitComment(string value) => _builder.Comment(value);

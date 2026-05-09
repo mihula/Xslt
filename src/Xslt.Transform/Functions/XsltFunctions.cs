@@ -42,6 +42,7 @@ internal static class XsltFunctions
         Defined.XsltFunctionSet.RegisterS1(l);
         Defined.XsltFunctionSet.RegisterS5a(l);
         Defined.XsltFunctionSet.RegisterS5b(l);   // current-merge-group, current-merge-key
+        Defined.XsltFunctionSet.RegisterS8d(l);   // unparsed-text-lines, stream-available, 2-argument unparsed-entity-*
         Maps.CopyFunctions.Register(l);   // S4: copy-of, snapshot
         Defined.XsltFunctionSet.RegisterS8e(l);   // exsl:node-set
     }

@@ -48,13 +48,13 @@ internal static partial class AtomicTypes
 
     /// <summary>True when <paramref name="name"/> is usable as an atomic type in <c>instance of</c> / <c>treat as</c> (XPST0051 otherwise); <c>xs:numeric</c> only when <paramref name="allowNumeric"/> (XPath 3.1).</summary>
     public static bool IsKnownItemType(QName name, bool allowNumeric = false) =>
-        IsAnyAtomic(name) || IsNotation(name) || TryResolve(name, out _) || (allowNumeric && IsNumericUnion(name));
+        IsAnyAtomic(name) || IsNotation(name) || TryResolve(name, out _) || (allowNumeric && (IsNumericUnion(name) || IsErrorType(name) || IsStampType(name)));
 
     /// <summary>Null when <paramref name="name"/> is a valid <c>cast</c>/<c>castable</c> target; otherwise the static error (XPST0080 for abstract types, XPST0051 for unknown ones).</summary>
     public static (string Code, string Message)? CastTargetError(QName name)
     {
         if (TryResolve(name, out _)) return null;
-        if (IsNumericUnion(name)) return null;   // XPath 3.1 only; the static checker rejects it at lower levels
+        if (IsNumericUnion(name) || IsErrorType(name) || IsStampType(name)) return null;   // XPath 3.1 only; the static checker rejects them at lower levels
         if (IsAnyAtomic(name) || IsNotation(name)) return ("XPST0080", $"Cannot cast to {name}");
         return ("XPST0051", $"Unknown or unsupported atomic type {name}");
     }

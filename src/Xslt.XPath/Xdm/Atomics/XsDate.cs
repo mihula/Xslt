@@ -11,7 +11,7 @@ namespace Xslt.XPath.Xdm;
 public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
 {
     /// <summary>Largest absolute year supported (keeps minute arithmetic inside long).</summary>
-    public const long MaxAbsYear = 999_999_999_999;
+    public const long MaxAbsYear = 4_294_967_296;   // 2^32: larger years are FODT0001 (the W3C XSLT suite assumes no processor goes beyond)
 
     public long Year { get; }
     public int Month { get; }

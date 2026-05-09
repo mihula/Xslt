@@ -28,6 +28,8 @@ internal sealed class KeyBucket
 internal sealed class KeyIndex
 {
     public required AtomicMap<KeyBucket> Map { get; init; }
+    /// <summary>Composite keys (XSLT 3.0): a trie with one level per key component.</summary>
+    public CompositeTrie? Composite { get; init; }
 }
 
 /// <summary>Key indexes of one run, per tree and key name. Indexes are built lazily on first use, so unused keys cost nothing.</summary>
@@ -69,6 +71,7 @@ internal sealed class KeyIndexes
     private static KeyIndex Build(RunState run, KeySet set, INode root)
     {
         var map = new AtomicMap<KeyBucket>(set.Collation, nanEqualsNan: false);
+        var trie = set.Composite ? new CompositeTrie(set.Collation) : null;
         var dc = run.GlobalContext.WithFocus(root, 1, 1);
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
         var holder = run.Current;
@@ -80,20 +83,22 @@ internal sealed class KeyIndexes
             while (stack.Count > 0)
             {
                 var node = stack.Pop();
-                Index(set, node, dc, ctx, holder, map);
+                Index(set, node, dc, ctx, holder, map, trie);
+                if (set.MatchesNamespaces && node.Kind == NodeKind.Element)
+                    foreach (var ns in NodeAxes.Namespaces(node)) Index(set, ns, dc, ctx, holder, map, trie);
                 if (node.Kind is NodeKind.Document or NodeKind.Element)
                 {
-                    foreach (var a in node.Attributes) Index(set, a, dc, ctx, holder, map);
+                    foreach (var a in node.Attributes) Index(set, a, dc, ctx, holder, map, trie);
                     var children = node.Children as IReadOnlyList<INode> ?? node.Children.ToList();
                     for (int i = children.Count - 1; i >= 0; i--) stack.Push(children[i]);
                 }
             }
         }
         finally { holder.Value = savedCurrent; }
-        return new KeyIndex { Map = map };
+        return new KeyIndex { Map = map, Composite = trie };
     }
 
-    private static void Index(KeySet set, INode node, DynamicContext dc, ExecContext ctx, CurrentHolder holder, AtomicMap<KeyBucket> map)
+    private static void Index(KeySet set, INode node, DynamicContext dc, ExecContext ctx, CurrentHolder holder, AtomicMap<KeyBucket> map, CompositeTrie? trie)
     {
         foreach (var def in set.Definitions)
         {
@@ -105,8 +110,31 @@ internal sealed class KeyIndexes
             dc.ContextItem = node; dc.Position = 1; dc.Size = 1;
             holder.Value = node;
             var values = def.Use != null ? def.Use.Evaluate(dc) : def.Body!.Evaluate(ctx);
+            if (trie != null) { trie.Add(Atomics.Atomize(values), node); continue; }
             foreach (var v in Atomics.Atomize(values))
                 map.GetOrAdd(v, static () => new KeyBucket(), out _).Add(node);
         }
+    }
+}
+
+/// <summary>The buckets of composite keys: each key component selects a child level, the bucket sits at the end of the sequence.</summary>
+internal sealed class CompositeTrie(XPathCollation collation)
+{
+    private readonly AtomicMap<CompositeTrie> _next = new(collation, nanEqualsNan: false);
+    private KeyBucket? _bucket;
+
+    public void Add(IReadOnlyList<IAtomicValue> key, INode node)
+    {
+        var t = this;
+        foreach (var v in key) t = t._next.GetOrAdd(v, () => new CompositeTrie(collation), out _);
+        (t._bucket ??= new KeyBucket()).Add(node);
+    }
+
+    public KeyBucket? Find(IReadOnlyList<IAtomicValue> key)
+    {
+        var t = this;
+        foreach (var v in key)
+            if (!t._next.TryGetValue(v, out t!)) return null;
+        return t._bucket;
     }
 }

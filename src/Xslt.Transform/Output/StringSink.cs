@@ -66,6 +66,11 @@ internal sealed class StringSink(string separator) : IResultSink
             return;
         }
         if (_depth > 0) { _element!.Append(item.StringValue); return; }
+        if (item is INode { Kind: NodeKind.Text })   // a text node of the sequence merges with its neighbours like one that an instruction wrote
+        {
+            Text(item.StringValue);
+            return;
+        }
         Add(item.StringValue);
     }
 }

@@ -48,6 +48,7 @@ internal static partial class XsltFunctionSet
             case NodeKind.Element:
             {
                 string? parentBase = node.Parent is { } p ? NodeBaseUri(p) : RootBaseUri(node);
+                if (node is XdmNode { Document.EntityBaseUris: { } entityBases } ex && entityBases.TryGetValue(ex.Index, out var entityBase)) parentBase = entityBase;
                 foreach (var attr in node.Attributes)
                 {
                     if (attr.Name.Local == "base" && attr.Name.Namespace == XmlNamespace)
@@ -56,6 +57,7 @@ internal static partial class XsltFunctionSet
                 return parentBase;
             }
             default:
+                if (node is XdmNode { Kind: NodeKind.ProcessingInstruction, Document.EntityBaseUris: { } piBases } pi && piBases.TryGetValue(pi.Index, out var piBase)) return piBase;
                 return node.Parent is { } parent ? NodeBaseUri(parent) : RootBaseUri(node);
         }
     }

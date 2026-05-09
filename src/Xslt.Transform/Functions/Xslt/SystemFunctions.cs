@@ -66,7 +66,7 @@ internal static partial class XsltFunctionSet
             "supports-backwards-compatibility" => "yes",
             "supports-namespace-axis" => "yes",
             "supports-streaming" => "no",
-            "supports-dynamic-evaluation" => v30 ? "yes" : "no",   // xsl:evaluate exists in XSLT 3.0 mode
+            "supports-dynamic-evaluation" => v30 ? "yes" : "no",
             "supports-higher-order-functions" when v30 => library != null && library.TryGet(new QName(FunctionLibrary.FnNamespace, "filter"), 2, out _) ? "yes" : "no",
             "xpath-version" => v30 ? "3.1" : "2.0",
             "xsd-version" => "1.0",
