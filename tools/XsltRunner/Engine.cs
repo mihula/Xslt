@@ -74,6 +74,8 @@ public sealed class TransformRequest
     public Action<Uri, OutputDocument>? ResultDocumentHandler { get; set; }
     /// <summary>xsl:message capture (the message body serialized as an XML fragment / text).</summary>
     public Action<string>? MessageHandler { get; set; }
+    /// <summary>Receives the warnings of the run (assert-warning).</summary>
+    public Action<string>? WarningHandler { get; set; }
 }
 
 /// <summary>A library package of the test environment: its name, version, location and source.</summary>

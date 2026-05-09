@@ -29,7 +29,7 @@ internal static class TemplateExecution
                 holder.Value = item;
                 if (info.TypedStrict && item is INode)
                     throw new XsltDynamicException("XTTE3100", "The mode is typed=\"strict\" but the node has no type annotation (this processor is not schema-aware)");
-                var entry = Select(run, rules.Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple);
+                var entry = Select(run, rules.Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple, info.WarnOnMultipleMatch);
                 if (entry != null) entry.Rule.Invoke(run, item, i + 1, n, mode, passed, output, entry);
                 else BuiltIn(ctx, item, i + 1, n, mode, passed, output);
             }
@@ -51,9 +51,10 @@ internal static class TemplateExecution
             throw new XsltDynamicException("XTDE0560", "xsl:apply-imports/xsl:next-match requires a node as context item");
         var rules = run.Model.RulesFor(ctx.Mode);
         bool failOnMultiple = run.Model.FailOnMultipleMatch || run.Model.ModeTable.Get(ctx.Mode).FailOnMultipleMatch;
+        bool warn = run.Model.ModeTable.Get(ctx.Mode).WarnOnMultipleMatch;
         var entry = importsOnly
-            ? Select(run, rules.Candidates(item!), item!, current, current.ImportFloor, current.Precedence, failOnMultiple)
-            : Select(run, rules.Candidates(item!), item!, current, int.MinValue, int.MaxValue, failOnMultiple);
+            ? Select(run, rules.Candidates(item!), item!, current, current.ImportFloor, current.Precedence, failOnMultiple, warn)
+            : Select(run, rules.Candidates(item!), item!, current, int.MinValue, int.MaxValue, failOnMultiple, warn);
         if (entry != null) entry.Rule.Invoke(run, item, ctx.Dc.Position, ctx.Dc.Size, ctx.Mode, passed, output, entry);
         else BuiltIn(ctx, item!, ctx.Dc.Position, ctx.Dc.Size, ctx.Mode, passed, output);
     }
@@ -64,7 +65,7 @@ internal static class TemplateExecution
     /// stylesheet is compiled with <see cref="MultipleMatchPolicy.Fail"/>; otherwise the later one is used (the recovery the
     /// specification allows).
     /// </summary>
-    private static RuleEntry? Select(RunState run, RuleEntry[] candidates, IItem node, RuleEntry? after, int minPrecedence, int maxPrecedence, bool failOnMultiple)
+    private static RuleEntry? Select(RunState run, RuleEntry[] candidates, IItem node, RuleEntry? after, int minPrecedence, int maxPrecedence, bool failOnMultiple, bool warnOnMultiple = false)
     {
         int start = 0;
         if (after != null)
@@ -81,13 +82,16 @@ internal static class TemplateExecution
             {
                 if (e.Precedence != best.Precedence || e.Priority != best.Priority) break;
                 if (!ReferenceEquals(e.Rule, best.Rule) && e.Pattern.Matches(node, gc))
+                {
+                    if (!failOnMultiple) { run.Transformation.WarningHandler?.Invoke("Ambiguous rule match: several template rules of equal import precedence and priority match the same node"); break; }
                     throw new XsltDynamicException(run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE0540" : "XTRE0540", "Ambiguous rule match: two template rules of equal import precedence and priority match the same node");
+                }
                 continue;
             }
             if (e.Precedence < minPrecedence || e.Precedence >= maxPrecedence) continue;
             if (!e.Pattern.Matches(node, gc)) continue;
             best = e;
-            if (!failOnMultiple) break;
+            if (!failOnMultiple && !(warnOnMultiple && run.Transformation.WarningHandler != null)) break;
         }
         return best;
     }
@@ -105,6 +109,7 @@ internal static class TemplateExecution
     private static void BuiltIn(ExecContext ctx, IItem item, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
     {
         var info = ctx.Run.Model.ModeTable.Get(mode);
+        if (info.WarnOnNoMatch) ctx.Run.Transformation.WarningHandler?.Invoke("No template rule matches the item (the mode has warning-on-no-match=\"yes\")");
         if (info.OnNoMatch != Modes.OnNoMatch.TextOnlyCopy || item is not INode)
         {
             BuiltInRules.Apply(ctx, item, position, size, mode, info, passed, output);

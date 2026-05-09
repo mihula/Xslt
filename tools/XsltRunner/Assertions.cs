@@ -21,6 +21,8 @@ public sealed class ActualResult
     public OutputDocument? Output { get; init; }
     public IReadOnlyList<(Uri Uri, OutputDocument Doc)> ResultDocuments { get; init; } = [];
     public IReadOnlyList<string> Messages { get; init; } = [];
+    /// <summary>The warnings the processor reported (assert-warning).</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
     /// <summary>Base output URI; relative <c>assert-result-document/@uri</c> values are resolved against it.</summary>
     public Uri? BaseOutputUri { get; init; }
     public bool IsError => ErrorCode != null;
@@ -109,6 +111,8 @@ public sealed class AssertionEvaluator
         switch (a.Kind)
         {
             case "assert-message": return Message(a, actual);
+            case "assert-warning":
+                return actual.Warnings.Count > 0 ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "no warning was reported");
             case "assert-result-document": return ResultDocument(a, actual);
         }
 
@@ -131,7 +135,7 @@ public sealed class AssertionEvaluator
                 var sc = StaticFor(a, [ResultVar]);
                 var expr = XPathExpression.Compile(a.Text, sc);
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
-                return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()) + (Environment.GetEnvironmentVariable("XSLTRUNNER_SHOW_RESULT") == "1" ? " | result: " + XmlCompare.CanonOf(subject.Tree, false) : ""));
+                return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
             }
             case "assert-count" or "assert-type" or "assert-deep-eq" or "assert-empty" or "assert-eq" when subject.Items != null:
             {

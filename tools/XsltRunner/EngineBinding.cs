@@ -59,6 +59,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             // The message is handed over as the serialized markup of its document node, so assert-message can inspect elements, not only the string value.
             if (request.MessageHandler is { } messages)
                 t.MessageNodeHandler = node => messages(Xslt.Transform.Serialization.NodeSerialization.ToXmlFragment(node));
+            t.WarningHandler = request.WarningHandler;
             if (request.ResultDocumentHandler is { } handler)
                 t.ResultDocumentHandler = (uri, result) => handler(uri, Wrap(result));
 

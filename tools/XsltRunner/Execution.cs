@@ -72,7 +72,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     {
         var msg = ex.Message.Split('\n')[0].Trim();
         if (msg.Length > 120) msg = msg[..120];
-        return new(set.Name, tc.Name, Status.Crash, $"{where}: {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}",
+        return new(set.Name, tc.Name, Status.Crash, $"{where}: {ex.GetType().Name}: {ex.Message}\n{string.Join(" <- ", (ex.StackTrace ?? "").Split('\n').Take(6).Select(l => l.Trim()))}",
             tc.Result?.Kind ?? "", $"crash: {ex.GetType().Name}: {msg}");
     }
 
@@ -350,14 +350,16 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     {
         var env = ResolveEnv(set, tc);
         var messages = new List<string>();
+        var warnings = new List<string>();
         var resultDocs = new List<(Uri, OutputDocument)>();
         var req = BuildRequest(set, tc, env, messages, resultDocs);
+        req.WarningHandler = w => { lock (warnings) warnings.Add(w); };
 
         ActualResult actual;
         try
         {
             var output = engine.Run(req);
-            actual = new ActualResult { Output = output, Messages = messages.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+            actual = new ActualResult { Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
         }
         catch (EngineNotImplementedException ex)
         {
@@ -365,7 +367,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
         catch (EngineErrorException ex)
         {
-            actual = new ActualResult { ErrorCode = ex.Code, ErrorMessage = ex.Message, Messages = messages.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+            actual = new ActualResult { ErrorCode = ex.Code, ErrorMessage = ex.Message, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
         }
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
 

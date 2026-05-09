@@ -176,8 +176,8 @@ internal static partial class XsltFunctionSet
         string location = hash < 0 ? absolute : absolute[..hash];
         string fragment = hash < 0 ? "" : absolute[(hash + 1)..];
 
-        // XTRE1160 (recoverable): a fragment identifier of an XML document is an ID, so it must be an NCName. XSLT 2.0 mode signals the
-        // error; the default (3.0) mode takes the recovery action (ignore the fragment, or return nothing when no element has that ID).
+        // A fragment identifier of an XML document is an ID, so it must be an NCName: XTRE1160 (recoverable) in XSLT 2.0 mode, XTDE1160 in 3.0 mode.
+        // (An NCName fragment that selects no element returns nothing.)
         if (fragment.Length > 0 && !IsNcName(fragment))
             throw new XPathException(Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE1160" : "XTRE1160", $"document(): the fragment identifier '{fragment}' is not an NCName");
 

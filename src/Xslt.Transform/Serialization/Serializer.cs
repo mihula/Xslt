@@ -442,7 +442,7 @@ internal sealed class Serializer
         WriteAttributeValue(media + "; charset=" + _charset, false);
         _w.Write(_xhtml ? "\" />" : "\">");
         // Before HTML 5 a head in the XHTML namespace is not an HTML element, so the meta element added to it is not void either.
-        if (_html && !_html5 && xhtmlNamespaceHead) _w.Write("</meta>");
+        if (_html && !_html5 && xhtmlNamespaceHead && _p.TreatXhtmlNamespaceAsHtml) _w.Write("</meta>");
     }
 
     private OpenElement StartElement(SerEvent e, List<SerEvent> events, int index, bool hasText, OpenElement? parent)
@@ -458,8 +458,8 @@ internal sealed class Serializer
         if (strip) o.OutName = name.Local;
         if (htmlLike)
         {
-            // Before HTML 5 an element in the XHTML namespace is not an HTML element: an empty meta, br ... is written with an end tag.
-            o.Void = (name.Namespace.Length == 0 || _html5) && (_html5 ? Html5Void : HtmlVoid).Contains(name.Local);
+            // In the HTML serialization of nodes inside JSON and adaptive output (XSLT 3.0), before HTML 5 an element in the XHTML namespace is not an HTML element: an empty meta, br ... is written with an end tag.
+            o.Void = (name.Namespace.Length == 0 || _html5 || !_p.TreatXhtmlNamespaceAsHtml) && (_html5 ? Html5Void : HtmlVoid).Contains(name.Local);
             o.Raw = name.Local.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Local.Equals("style", StringComparison.OrdinalIgnoreCase);
         }
         else if (xhtmlLike) o.Void = (_html5 ? Html5Void : XhtmlVoid).Contains(name.Local);

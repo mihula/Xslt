@@ -155,7 +155,7 @@ public sealed class DynamicContext
 
     private DynamicContext Clone() => new()
     {
-        ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
+        ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope, DynamicBuiltInCalls = DynamicBuiltInCalls,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
         _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _now = _now, _implicitTimezone = _implicitTimezone,
     };

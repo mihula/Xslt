@@ -62,6 +62,11 @@ public sealed class XsltTransformation
     public Action<string>? MessageHandler { get; set; }
     /// <summary>Receives the content of every <c>xsl:message</c> as a document node (called before <see cref="MessageHandler"/>), for hosts that inspect structured messages.</summary>
     public Action<INode>? MessageNodeHandler { get; set; }
+    /// <summary>
+    /// Receives the warnings of the run: no template rule matches in a mode with <c>warning-on-no-match="yes"</c>, and several rules of equal
+    /// rank match in a mode with <c>warning-on-multiple-match</c> (the default). Null: warnings are not reported.
+    /// </summary>
+    public Action<string>? WarningHandler { get; set; }
 
     /// <summary>Runs the transformation. Dynamic errors raise <see cref="XsltDynamicException"/> with the W3C code.</summary>
     public XdmResult Transform()
@@ -111,7 +116,7 @@ public sealed class XsltTransformation
             var active = run.Model.Whitespace;
             if (cache.TryGetValue((uri, active), out var cached)) return cached;
             var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
-            if (n != null && Uri.TryCreate(uri, UriKind.Absolute, out var readUri))
+            if (n != null && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 && Uri.TryCreate(uri, UriKind.Absolute, out var readUri))
             {
                 if (run.Results.Uris.Contains(readUri.AbsoluteUri)) throw new XsltDynamicException("XTDE1500", $"The URI {readUri} is both read and written by the transformation");
                 run.Results.ReadUris.Add(readUri.AbsoluteUri);

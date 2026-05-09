@@ -105,6 +105,42 @@ public class S8eTests
                 .Replace("xmlns:f=", "xmlns:x=\"urn:x\" xmlns:f="), options: V30));
 
     [Fact]
+    public void CurrentOutputUri_IsEmptyInsideADynamicallyCalledInlineFunction_EvenWithAFocusChange() =>
+        Assert.Equal("true", T.Out(Sheet("<xsl:variable name=\"f\" select=\"function() { (1) ! empty(current-output-uri()) }\"/><xsl:template match=\"/\"><xsl:value-of select=\"$f()\"/></xsl:template>"),
+            options: V30, setup: t => t.BaseOutputUri = new Uri("file:///test/out.xml")));
+
+    [Fact]
+    public void InheritNamespacesNo_InsideAttributeVariableAndSequenceConstructors_DoesNotLeakTheMarker()
+    {
+        const string element = "<xsl:element name=\"d\" namespace=\"urn:x\" inherit-namespaces=\"no\"><e/></xsl:element>";
+        Assert.Equal("1", Out($"<xsl:template match=\"/\"><xsl:variable name=\"v\" as=\"element()\">{element}</xsl:variable><xsl:value-of select=\"count($v/namespace::*[not(name() = 'xml')])\"/></xsl:template>"));
+        Assert.Equal("<out a=\"\"/>", Out($"<xsl:template match=\"/\"><out><xsl:attribute name=\"a\">{element}</xsl:attribute></out></xsl:template>"));
+        var adaptive = Out($"<xsl:output method=\"adaptive\"/><xsl:template match=\"/\">{element}</xsl:template>");
+        Assert.DoesNotContain("no-inherit", adaptive);
+    }
+
+    [Fact]
+    public void WarningOnNoMatch_ReportsAWarning_AndNothingWithoutTheAttribute()
+    {
+        var warnings = new List<string>();
+        const string body = "<xsl:template match=\"/\"><xsl:apply-templates select=\"doc\" mode=\"m\"/></xsl:template>";
+        T.Run(Sheet("<xsl:mode name=\"m\" warning-on-no-match=\"yes\"/>" + body.Replace("</xsl:template>", "") + "</xsl:template>"), "<doc/>", t => t.WarningHandler = warnings.Add, V30);
+        Assert.Single(warnings);
+        warnings.Clear();
+        T.Run(Sheet("<xsl:mode name=\"m\"/>" + body), "<doc/>", t => t.WarningHandler = warnings.Add, V30);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void WarningOnMultipleMatch_ReportsAWarning_ForAmbiguousRules()
+    {
+        var warnings = new List<string>();
+        T.Run(Sheet("<xsl:template match=\"/\"><xsl:apply-templates select=\"doc\"/></xsl:template><xsl:template match=\"doc\">a</xsl:template><xsl:template match=\"doc\">b</xsl:template>"),
+            "<doc/>", t => t.WarningHandler = warnings.Add, V30);
+        Assert.NotEmpty(warnings);
+    }
+
+    [Fact]
     public void XmlParser_ReportsMalformedInputAsFODC0006() =>
         Assert.Equal("FODC0006", Code("<xsl:template match=\"/\"><xsl:sequence select=\"parse-xml('&lt;a>')\"/></xsl:template>"));
 
