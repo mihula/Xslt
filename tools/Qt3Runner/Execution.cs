@@ -92,7 +92,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var env = ResolveEnv(set, tc);
 
         // ---- static context + dynamic context from the environment
-        var sb = StaticContext.CreateBuilder().LanguageVersion(support.LanguageVersion);
+        var sb = StaticContext.CreateBuilder().LanguageVersion(support.LanguageVersion).Xsd11(support.LanguageVersion >= XPathLanguageVersion.XPath31);
         var varNames = new HashSet<QName>();
         IItem? contextItem = null;
         var vars = new List<(QName, ISequence)>();

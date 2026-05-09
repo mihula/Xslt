@@ -1,6 +1,7 @@
 using System.Text;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Packages;
+using Xslt.Transform.Security;
 using Xslt.Transform.Serialization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
@@ -13,7 +14,7 @@ namespace Xslt.Transform.Functions;
 /// stylesheet and delivers the result map. Installed on the global context of every run and, for contexts the engine does not create (static
 /// evaluation), through <see cref="TransformHookRegistry.Default"/>.
 /// </summary>
-internal sealed class FnTransformHook(XsltExecutable? parent) : ITransformHook
+internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOptions? runSecurity = null) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
@@ -145,7 +146,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent) : ITransformHook
 
         // ---- the run
         var t = executable.CreateTransformation();
-        t.Security = parent?.Security.Clone() ?? t.Security;
+        t.Security = (runSecurity ?? parent?.Security)?.Clone() ?? t.Security;
         t.RawResult = delivery == "raw";
         t.DocumentResolver = c.DocumentResolver;
         t.CollectionResolver = c.CollectionResolver;
@@ -260,13 +261,16 @@ internal sealed class FnTransformHook(XsltExecutable? parent) : ITransformHook
         if (given != 1) throw Invalid("exactly one of stylesheet-location, stylesheet-node, stylesheet-text and package-name must be supplied");
         if (node != null && !(node.Count == 1 && node[0] is INode)) throw TypeError("stylesheet-node", "a single node");
 
+        // The nested stylesheet and its modules are read under the security policy of the running transformation (the policy of the caller).
+        var security = (runSecurity ?? parent?.Security)?.Clone() ?? new XsltSecurityOptions();
+        var access = new AccessScope(security.Clone(), [parent?.BaseUri, staticBase]);
         var options = new XsltCompilerOptions
         {
-            Security = parent?.Security.Clone() ?? new XsltSecurityOptions(),
+            Security = security,
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
             PackageResolver = parent?.Options?.PackageResolver,
-            StylesheetResolver = uri => OpenStylesheet(uri, c),
+            StylesheetResolver = uri => OpenStylesheet(uri, c, access),
         };
         if (staticParams != null) foreach (var (n, v) in staticParams) options.StaticParameters[n] = v;
         var compiler = new XsltCompiler(options);
@@ -290,7 +294,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent) : ITransformHook
         {
             string abs = ResolveAgainst(staticBase, location, "stylesheet-location");
             baseUri = new Uri(abs);
-            stream = OpenStylesheet(baseUri, c) ?? throw Invalid($"the stylesheet '{abs}' cannot be loaded");
+            stream = OpenStylesheet(baseUri, c, access) ?? throw Invalid($"the stylesheet '{abs}' cannot be loaded");
         }
         else if (node != null)
         {
@@ -313,15 +317,15 @@ internal sealed class FnTransformHook(XsltExecutable? parent) : ITransformHook
     }
 
     /// <summary>Opens a stylesheet module: a local file first, then whatever the calling context's document resolver knows.</summary>
-    private static Stream? OpenStylesheet(Uri uri, DynamicContext c)
+    private static Stream? OpenStylesheet(Uri uri, DynamicContext c, AccessScope access)
     {
         if (!uri.IsAbsoluteUri) return null;
         try
         {
-            if (uri.IsFile && File.Exists(uri.LocalPath)) return File.OpenRead(uri.LocalPath);
+            if (uri.IsFile && access.Open(uri) is { } file) return file;
             if (c.DocumentResolver?.Invoke(uri.AbsoluteUri) is { } doc) return new MemoryStream(Encoding.UTF8.GetBytes(NodeSerialization.ToXmlFragment(doc)));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XPathErrorException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XPathErrorException or AccessDeniedException) { }
         return null;
     }
 

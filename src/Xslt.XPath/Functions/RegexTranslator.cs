@@ -33,8 +33,8 @@ public static class RegexTranslator
     public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false) => Get(pattern, flags, allowNonCapturingGroups, false);
 
     /// <summary>The XPath 3.0/3.1 syntax: non-capturing groups and the <c>q</c> flag (literal pattern) are accepted.</summary>
-    public static Regex Get(string pattern, string flags, XPathLanguageVersion version) =>
-        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath31);
+    public static Regex Get(string pattern, string flags, XPathLanguageVersion version, bool xsd11 = false) =>
+        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, xsd11 && version >= XPathLanguageVersion.XPath31);
 
     /// <summary>As <see cref="Get(string,string,bool)"/>; <paramref name="allowQFlag"/> accepts the XPath 3.0 <c>q</c> flag.</summary>
     public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag) =>

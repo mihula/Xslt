@@ -162,7 +162,7 @@ public sealed class DynamicContext
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
-        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, _now = _now, _implicitTimezone = _implicitTimezone,
+        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>

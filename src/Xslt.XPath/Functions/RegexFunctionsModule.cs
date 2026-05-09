@@ -31,7 +31,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion);
+        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11);
     }
 
     private static ISequence Replace(DynamicContext c, ISequence[] a)

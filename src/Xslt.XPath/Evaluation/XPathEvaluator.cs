@@ -826,7 +826,7 @@ public static class XPathEvaluator
     internal static IAtomicValue CastAtomic(IAtomicValue a, XsType target, DynamicContext c)
     {
         // XSD 1.1 (the 3.1 engine) accepts "+INF" as xs:double and xs:float; XSD 1.0 does not.
-        if (target is XsType.Double or XsType.Float && a is XsString or XsUntypedAtomic && c.Static.LanguageVersion >= XPathLanguageVersion.XPath31
+        if (target is XsType.Double or XsType.Float && a is XsString or XsUntypedAtomic && c.Static.LanguageVersion >= XPathLanguageVersion.XPath31 && c.Static.Xsd11
             && a.StringValue.Trim(' ', '\t', '\n', '\r') == "+INF")
             return target == XsType.Double ? XsDouble.Of(double.PositiveInfinity) : new XsFloat(float.PositiveInfinity);
         if (target == XsType.QName && a is XsString or XsUntypedAtomic)
