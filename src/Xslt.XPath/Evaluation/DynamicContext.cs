@@ -28,8 +28,6 @@ public sealed class DynamicContext
     public QName? InvokedThroughItem { get; set; }
 
     public IItem? ContextItem { get; set; }
-    /// <summary>Greater than zero while a built-in function is being called through a function item (a dynamic call); a host function may behave differently then (XSLT current-output-uri#0).</summary>
-    public int DynamicBuiltInCalls { get; set; }
     /// <summary>1-based context position, as returned by fn:position().</summary>
     public int Position { get; set; } = 1;
     /// <summary>Context size, as returned by fn:last().</summary>
@@ -165,7 +163,7 @@ public sealed class DynamicContext
 
     private DynamicContext Clone() => new()
     {
-        ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope, DynamicBuiltInCalls = DynamicBuiltInCalls,
+        ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
         _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
     };

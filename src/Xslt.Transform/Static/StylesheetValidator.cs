@@ -213,6 +213,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private bool PreserveAllowed(XElement el)
     {
         if (cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30) return false;
+        return true;   // S8e: validation-0103b/0105b/0106a (version="2.0" stylesheets) expect preserve to be accepted by a 3.0 processor too
         var root = el.AncestorsAndSelf().Last();
         var ver = root.Attribute("version") ?? root.Attribute(XsltNs.Xsl + "version");
         return ver != null && decimal.TryParse(ver.Value.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 3.0m;

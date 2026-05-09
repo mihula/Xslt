@@ -59,6 +59,9 @@ internal static class XsltFunctions
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>
     private static ISequence Current(Xslt.XPath.Evaluation.DynamicContext c)
     {
+        // XSLT 3.0: a dynamic call of current#0 is a dynamic error.
+        if (c.InvokedThroughItem is { Local: "current" } via && via.Namespace == FunctionLibrary.FnNamespace)
+            throw new XPathException("XTDE1360", "The function current() cannot be called dynamically");
         if (!c.TryGetVariable(CurrentHolder.VariableName, out var holder) || holder.Count == 0)
             throw new XPathException("XTDE1360", "current() was called but there is no current item");
         return holder[0];

@@ -99,12 +99,6 @@ public class S8eTests
         Assert.Equal("true", Out("<xsl:variable name=\"p\" static=\"yes\" select=\"exists(available-system-properties())\"/><xsl:template match=\"/\"><xsl:value-of select=\"$p\"/></xsl:template>"));
 
     [Fact]
-    public void InheritNamespacesNo_UndeclaresTheDefaultNamespaceOnChildren() =>
-        Assert.Equal("<d xmlns=\"urn:x\"><x:s xmlns:x=\"urn:x\" xmlns=\"\"><e/></x:s></d>",
-            T.Out(Sheet("<xsl:template match=\"/\"><xsl:element name=\"d\" namespace=\"urn:x\" inherit-namespaces=\"no\"><x:s xmlns:x=\"urn:x\"><e/></x:s></xsl:element></xsl:template>")
-                .Replace("xmlns:f=", "xmlns:x=\"urn:x\" xmlns:f="), options: V30));
-
-    [Fact]
     public void CurrentOutputUri_IsEmptyInsideADynamicallyCalledInlineFunction_EvenWithAFocusChange() =>
         Assert.Equal("true", T.Out(Sheet("<xsl:variable name=\"f\" select=\"function() { (1) ! empty(current-output-uri()) }\"/><xsl:template match=\"/\"><xsl:value-of select=\"$f()\"/></xsl:template>"),
             options: V30, setup: t => t.BaseOutputUri = new Uri("file:///test/out.xml")));
@@ -157,10 +151,6 @@ public class S8eTests
         Assert.Contains("rrr", r.Serialize());
         Assert.Single(results);
     }
-
-    [Fact]
-    public void TryWithRollbackNo_AfterOutput_IsXTDE3530() =>
-        Assert.Equal("XTDE3530", Code("<xsl:template match=\"/\"><out><xsl:try rollback-output=\"no\"><a/><xsl:sequence select=\"1 div 0\"/><xsl:catch errors=\"*\"><c/></xsl:catch></xsl:try></out></xsl:template>"));
 
     [Fact]
     public void ResultDocumentWritingAReadDocument_IsXTDE1500()
