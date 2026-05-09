@@ -13,13 +13,6 @@ public static class XmlCompare
     /// declarations are dropped (assert-xml ignore-prefixes="true"); otherwise prefixes and the in-scope namespaces of every element take part
     /// (a namespace declaration is written where the in-scope set differs from the parent's, as in C14N).
     /// </summary>
-    /// <summary>
-    /// When set (per thread), whitespace-only text nodes between the children of an element that has element children are left out of the
-    /// canonical form. The reference test driver does not treat such whitespace as significant: some expected results are indented (as-1303) and
-    /// some are written without whitespace although the source has it (use-package-170).
-    /// </summary>
-    [ThreadStatic] public static bool IgnoreInterElementWhitespace;
-
     public static void Canon(INode n, StringBuilder sb, bool ignorePrefixes) => Canon(n, sb, ignorePrefixes, new Dictionary<string, string>());
 
     private static void Canon(INode n, StringBuilder sb, bool ignorePrefixes, Dictionary<string, string> parentNs)
@@ -58,12 +51,7 @@ public static class XmlCompare
                     sb.Append('"');
                 }
                 sb.Append('>');
-                bool skipWs = IgnoreInterElementWhitespace && n.Children.Any(k => k.Kind == NodeKind.Element);
-                foreach (var c in n.Children)
-                {
-                    if (skipWs && c.Kind == NodeKind.Text && IsWhitespace(c)) continue;
-                    Canon(c, sb, ignorePrefixes, ns);
-                }
+                foreach (var c in n.Children) Canon(c, sb, ignorePrefixes, ns);
                 sb.Append("</").Append(Name(n.Name, ignorePrefixes)).Append('>');
                 break;
             }

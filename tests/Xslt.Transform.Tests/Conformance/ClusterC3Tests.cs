@@ -246,7 +246,8 @@ public class ClusterC3Tests
     [Fact]
     public void TypedParameterWithoutDefaultBehavesAsRequiredXTDE0610() =>
         Assert.Equal("XTDE0610", T.Code(T.Sheet(
-            "<xsl:template match=\"/\"><xsl:apply-templates select=\"/*\"/></xsl:template><xsl:template match=\"doc\"><xsl:param name=\"p\" as=\"xs:integer\"/><xsl:value-of select=\"$p\"/></xsl:template>", XsAttrs)));
+            "<xsl:template match=\"/\"><xsl:apply-templates select=\"/*\"/></xsl:template><xsl:template match=\"doc\"><xsl:param name=\"p\" as=\"xs:integer\"/><xsl:value-of select=\"$p\"/></xsl:template>", XsAttrs),
+            options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 })); // XSLT 3.0 reports XTDE0700 instead (the error was dropped, see S8eTests)
 
     [Fact]
     public void SuppliedParameterOfTheWrongTypeIsStillXTTE0590() =>

@@ -71,8 +71,9 @@ public class ResultDocumentTests
     public void ResultDocumentInTemporaryOutputStateIsXTDE1480()
     {
         Assert.Equal("XTDE1480", Code("", "<xsl:variable name=\"v\"><xsl:result-document href=\"a.xml\"><a/></xsl:result-document></xsl:variable>"));
-        Assert.Equal("XTDE1480", Code("", "<x><xsl:attribute name=\"a\"><xsl:result-document href=\"a.xml\"><a/></xsl:result-document></xsl:attribute></x>"));
-        Assert.Equal("XTDE1480", Code("", "<xsl:variable name=\"v\" select=\"1\"/><xsl:message><xsl:result-document href=\"a.xml\"><a/></xsl:result-document></xsl:message>"));
+        // XSLT 3.0 allows it where simple content is built (xsl:attribute, xsl:message, ...).
+        Assert.Null(Code("", "<x><xsl:attribute name=\"a\"><xsl:result-document href=\"a.xml\"><a/></xsl:result-document></xsl:attribute></x>"));
+        Assert.Null(Code("", "<xsl:variable name=\"v\" select=\"1\"/><xsl:message><xsl:result-document href=\"a.xml\"><a/></xsl:result-document></xsl:message>"));
     }
 
     [Fact]

@@ -243,17 +243,6 @@ public sealed class AssertionEvaluator
             return new(Verdict.Unsupported, a.Kind, "expected XML could not be read: " + ex.Message);
         }
         if (actualCanon == expectedCanon) return AssertOutcome.Pass;
-        // Second chance: inter-element whitespace is not significant (see XmlCompare.IgnoreInterElementWhitespace).
-        try
-        {
-            XmlCompare.IgnoreInterElementWhitespace = true;
-            INode tree2 = subject.Tree ?? XmlCompare.ParseFragment(subject.Serializer!());
-            var expectedText2 = ExpectedText(a);
-            if (a.Attr("file") != null) expectedText2 = expectedText2.Trim();
-            if (XmlCompare.CanonOf(tree2, ignorePrefixes) == XmlCompare.CanonOf(XmlCompare.ParseFragment(expectedText2), ignorePrefixes)) return AssertOutcome.Pass;
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or NotSupportedException) { }
-        finally { XmlCompare.IgnoreInterElementWhitespace = false; }
         return new(Verdict.Fail, a.Kind, $"expected {Trunc(expectedCanon)}, got {Trunc(actualCanon)}" + FirstDifference(expectedCanon, actualCanon));
     }
 

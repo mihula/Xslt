@@ -68,8 +68,8 @@ public class AccumulatorTests
             "<xsl:mode use-accumulators=\"a\"/><xsl:template match=\"/\"><r><xsl:value-of select=\"accumulator-after('a')\"/></r></xsl:template>"));
 
     [Fact]
-    public void AttributeNodes_HaveTheValueBeforeTheirElement() =>
-        Assert.Equal("<r>1 1</r>", Out(
+    public void AttributeNodes_AreXTTE3360() =>
+        Assert.Equal("XTTE3360", Code(
             "<xsl:accumulator name=\"a\" as=\"xs:integer\" initial-value=\"0\"><xsl:accumulator-rule match=\"fig\" select=\"$value + 1\"/><xsl:accumulator-rule match=\"@alt\" select=\"100\"/></xsl:accumulator>" +
             "<xsl:mode use-accumulators=\"a\"/><xsl:template match=\"/\"><r><xsl:value-of select=\"((//fig)[1]/@alt/accumulator-before('a'), (//fig)[1]/@alt/accumulator-after('a'))\"/></r></xsl:template>"));
 
@@ -105,8 +105,8 @@ public class AccumulatorTests
         Assert.Equal("XTDE3362", Code(FigNr + "<xsl:mode use-accumulators=\"\"/><xsl:template match=\"/\"><xsl:value-of select=\"accumulator-after('figNr')\"/></xsl:template>"));
 
     [Fact]
-    public void UnknownAccumulatorName_IsXTDE3350() =>
-        Assert.Equal("XTDE3350", Code(FigNr + "<xsl:mode use-accumulators=\"#all\"/><xsl:template match=\"/\"><xsl:value-of select=\"accumulator-after('nope')\"/></xsl:template>"));
+    public void UnknownAccumulatorName_IsXTDE3340() =>
+        Assert.Equal("XTDE3340", Code(FigNr + "<xsl:mode use-accumulators=\"#all\"/><xsl:template match=\"/\"><xsl:value-of select=\"accumulator-after('nope')\"/></xsl:template>"));
 
     [Fact]
     public void InvalidAccumulatorName_IsXTDE3340() =>

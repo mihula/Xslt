@@ -160,8 +160,8 @@ public class MapsAndFunctionsTests
             Out("<out><xsl:value-of select=\"format-number(1234.5, '#.##0,00', 'eu')\"/></out>", "<xsl:decimal-format name=\"eu\" decimal-separator=\",\" grouping-separator=\".\"/>"));
 
     [Fact]
-    public void FormatNumber_UnknownDecimalFormat_IsXTDE1280() =>
-        Assert.Equal("XTDE1280", Code("<xsl:value-of select=\"format-number(1, '0', 'nope')\"/>"));
+    public void FormatNumber_UnknownDecimalFormat_IsFODF1280() =>
+        Assert.Equal("FODF1280", Code("<xsl:value-of select=\"format-number(1, '0', 'nope')\"/>"));
 
     [Fact]
     public void FormatNumber_ExponentSeparatorIsAcceptedOnlyIn30() =>

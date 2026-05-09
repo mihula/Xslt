@@ -41,7 +41,7 @@ public class UserFunctionTests
     [Fact]
     public void Function_ArgumentTypeErrorIsXTTE0790() =>
         Assert.Equal("XTTE0790", T.Code(Sheet("<xsl:function name=\"my:f\"><xsl:param name=\"a\" as=\"xs:integer\"/><xsl:sequence select=\"$a\"/></xsl:function>",
-            "<xsl:value-of select=\"my:f('abc')\"/>")));
+            "<xsl:value-of select=\"my:f('abc')\"/>"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));   // XSLT 3.0: XPTY0004
 
     [Fact]
     public void Function_ResultTypeErrorIsXTTE0780() =>

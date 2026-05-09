@@ -200,7 +200,7 @@ public class StaticErrorTests
         Assert.Null(T.Code(T.Sheet("<xsl:template match=\"/\"/>", "default-collation=\"urn:nowhere http://www.w3.org/2005/xpath-functions/collation/codepoint\"")));
 
     [Theory]
-    [InlineData("<xsl:copy validation=\"preserve\"/>")]
+    [InlineData("<xsl:copy validation=\"strict\"/>")]
     [InlineData("<xsl:element name=\"e\" type=\"xs:string\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"/>")]
     [InlineData("<r xsl:validation=\"strict\"/>")]
     public void NonStripValidationOrType_IsXTSE1660(string body) => Assert.Equal("XTSE1660", Body(body));

@@ -39,7 +39,7 @@ public class GroupingTests
         Assert.Equal("XTTE1100", T.CodeOfBody("<xsl:for-each-group select=\"/d/i\" group-adjacent=\"@none\"/>", Doc));
 
     [Fact] public void GroupStartingWith() =>
-        Assert.Equal("[:1,2][:3,4,5]", Run("group-starting-with=\"i[. = '3' or . = '1']\"", "[<xsl:value-of select=\"current-grouping-key()\"/>:<xsl:value-of select=\"current-group()\" separator=\",\"/>]"));
+        Assert.Equal("[1,2][3,4,5]", Run("group-starting-with=\"i[. = '3' or . = '1']\"", "[<xsl:value-of select=\"current-group()\" separator=\",\"/>]"));
 
     [Fact] public void GroupStartingWithLeadingItemsFormAGroup() =>
         Assert.Equal("[1][2,3]", T.Do("<xsl:for-each-group select=\"/d/*\" group-starting-with=\"b\">[<xsl:value-of select=\"current-group()\" separator=\",\"/>]</xsl:for-each-group>", "<d><a>1</a><b>2</b><c>3</c></d>"));
@@ -51,7 +51,7 @@ public class GroupingTests
         Assert.Equal("XTTE1120", T.CodeOfBody("<xsl:for-each-group select=\"1, 2\" group-starting-with=\"x\"/>"));
 
     [Fact] public void GroupingKeyIsEmptyForPositionalGrouping() =>
-        Assert.Equal("0", T.Do("<xsl:for-each-group select=\"/d/*\" group-starting-with=\"a\"><xsl:value-of select=\"count(current-grouping-key())\"/></xsl:for-each-group>", "<d><a/></d>"));
+        Assert.Equal("0", T.Out(T.Body("<xsl:for-each-group select=\"/d/*\" group-starting-with=\"a\"><xsl:value-of select=\"count(current-grouping-key())\"/></xsl:for-each-group>"), "<d><a/></d>", options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));   // XSLT 3.0: XTDE1071
 
     [Fact] public void PositionAndLastAreGroupPositionAndCount() =>
         Assert.Equal("1/2 2/2 ", Run("group-by=\"@k\"", "<xsl:value-of select=\"concat(position(), '/', last(), ' ')\"/>", "<d><i k='a'/><i k='a'/><i k='b'/></d>"));
@@ -72,7 +72,7 @@ public class GroupingTests
         Assert.Equal("a:1,3|a:1,3|", T.Do("<xsl:for-each-group select=\"/d/i[@k='a']\" group-by=\"@k\"><xsl:for-each-group select=\"current-group()\" group-by=\"1\"/><xsl:value-of select=\"current-grouping-key()\"/>:<xsl:value-of select=\"current-group()\" separator=\",\"/>|<xsl:value-of select=\"current-grouping-key()\"/>:<xsl:value-of select=\"current-group()\" separator=\",\"/>|</xsl:for-each-group>", Doc));
 
     [Fact] public void CurrentGroupOutsideGroupingIsEmptyInXslt20() =>
-        Assert.Equal("0", T.Do("<xsl:value-of select=\"count(current-group())\"/>"));
+        Assert.Equal("0", T.Out(T.Body("<xsl:value-of select=\"count(current-group())\"/>"), options: new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20 }));
 
     [Fact] public void NeedsExactlyOneGroupingAttribute()
     {

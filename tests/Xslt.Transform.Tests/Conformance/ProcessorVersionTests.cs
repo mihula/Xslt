@@ -108,8 +108,8 @@ public class ProcessorVersionTests
         T.Body("<out><xsl:copy-of select=\"document('doc.xml#" + fragment + "')\"/></out>");
 
     [Fact]
-    public void DocumentFragmentThatIsNoNCName_Default_RecoversWithAnEmptyResult() =>
-        Assert.Equal("<out/>", T.Out(DocumentWithFragment("123"), setup: t => t.DocumentResolver = _ => null));
+    public void DocumentFragmentThatIsNoNCName_Default_IsXTDE1160() =>
+        Assert.Equal("XTDE1160", T.Code(DocumentWithFragment("123"), setup: t => t.DocumentResolver = _ => null));
 
     [Fact]
     public void DocumentFragmentThatIsNoNCName_Xslt20_IsXTRE1160() =>

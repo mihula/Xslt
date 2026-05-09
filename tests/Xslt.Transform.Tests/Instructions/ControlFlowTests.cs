@@ -77,8 +77,8 @@ public class ControlFlowTests
         Assert.Equal("<r><c/></r>", Do("<r><xsl:try><a b=\"1\">text</a><xsl:value-of select=\"1 div 0\"/><xsl:catch><c/></xsl:catch></xsl:try></r>"));
 
     [Fact]
-    public void Try_RollbackOutputNo_KeepsWhatWasWritten() =>
-        Assert.Equal("<r><a/><c/></r>", Do("<r><xsl:try rollback-output=\"no\"><a/><xsl:value-of select=\"1 div 0\"/><xsl:catch><c/></xsl:catch></xsl:try></r>"));
+    public void Try_RollbackOutputNo_ErrorAfterOutputIsXTDE3530() =>
+        Assert.Equal("XTDE3530", T.CodeOfBody("<r><xsl:try rollback-output=\"no\"><a/><xsl:value-of select=\"1 div 0\"/><xsl:catch><c/></xsl:catch></xsl:try></r>"));
 
     [Fact]
     public void Try_SelectForm() =>
