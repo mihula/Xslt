@@ -223,12 +223,12 @@ public class AssertionTests
     public void UnsupportedKinds_AreSkippedNeverFailed()
     {
         var a = Ok("<a/>");
-        Assert.Equal(Verdict.Unsupported, V("<assert-warning/>", a));
+        Assert.Equal(Verdict.Unsupported, V("<assert-unknown-kind/>", a));
         Assert.Equal(Verdict.Unsupported, V("<assert-deep-eq>1</assert-deep-eq>", a));
         // an unsupported leaf next to a passing one: the combination is unsupported, a failing one still fails
-        Assert.Equal(Verdict.Unsupported, V("<all-of><assert>/a</assert><assert-warning/></all-of>", a));
-        Assert.Equal(Verdict.Fail, V("<all-of><assert>/b</assert><assert-warning/></all-of>", a));
-        Assert.Equal(Verdict.Unsupported, V("<any-of><assert>/b</assert><assert-warning/></any-of>", a));
+        Assert.Equal(Verdict.Unsupported, V("<all-of><assert>/a</assert><assert-unknown-kind/></all-of>", a));
+        Assert.Equal(Verdict.Fail, V("<all-of><assert>/b</assert><assert-unknown-kind/></all-of>", a));
+        Assert.Equal(Verdict.Unsupported, V("<any-of><assert>/b</assert><assert-unknown-kind/></any-of>", a));
     }
 
     [Theory]

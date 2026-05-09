@@ -225,10 +225,10 @@ public class ExecutorTests : IDisposable
     [Fact]
     public void UnsupportedAssertion_IsSkipped()
     {
-        var (set, tc) = Case("", "<assert-warning/>");
+        var (set, tc) = Case("", "<assert-unknown-kind/>");
         var r = new TestExecutor(new FakeEngine(_ => Out("<a/>")), new SupportTable(), 5000).Run(set, tc);
         Assert.Equal(Status.Skip, r.Status);
-        Assert.Contains("assert-warning", r.Detail);
+        Assert.Contains("assert-unknown-kind", r.Detail);
     }
 
     [Fact]
