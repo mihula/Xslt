@@ -37,6 +37,6 @@ public sealed class FunctionItemFunctionsModule : IFunctionModule
         if (nameArg.Count != 1 || Atomics.AtomizeItem(nameArg[0]) is not XsQName qn) throw Conv.TypeError("fn:function-lookup", "the name must be an xs:QName");
         long arity = Conv.IntegerReq(arityArg, "fn:function-lookup");
         if (arity < 0 || arity > int.MaxValue) return Seq.Empty;
-        return FunctionItemFactory.Lookup(qn.Value, (int)arity, c) ?? Seq.Empty;
+        return FunctionItemFactory.Lookup(qn.Value, (int)arity, c, dynamicLookup: true) ?? Seq.Empty;
     }
 }

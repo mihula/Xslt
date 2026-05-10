@@ -25,6 +25,9 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     /// <summary>S6: an abstract function that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
     public bool IsAbstract { get; set; }
 
+    /// <summary>S9b: the declaration has visibility="abstract" (whether or not a using package overrode it).</summary>
+    public bool DeclaredAbstract { get; init; }
+
     /// <summary>
     /// Calls the function: the arguments are converted to the declared parameter types (function conversion rules, XTTE0790), the body
     /// runs without a focus and without tunnel parameters, and the result is converted to the declared result type (XTTE0780).
@@ -68,10 +71,13 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
 internal sealed class FunctionSlot
 {
     public UserFunction? Winner { get; set; }
+
+    /// <summary>S9b: the function that the current winner replaced through <c>xsl:override</c> (what a dynamic <c>function-lookup</c> in the overridden package finds).</summary>
+    public UserFunction? Overridden { get; set; }
 }
 
 /// <summary>Handling of the top-level <c>xsl:function</c> declaration.</summary>
-internal static class UserFunctions
+internal static partial class UserFunctions
 {
     private static readonly HashSet<string> ReservedNamespaces =
     [
@@ -106,7 +112,8 @@ internal static class UserFunctions
     }
 
     /// <summary>Makes the function that <paramref name="slot"/> holds callable from the expressions of <paramref name="cc"/> (S6 also does this for the functions that a package acquires from a used package).</summary>
-    internal static void RegisterSlot(CompileContext cc, QName name, int arity, FunctionSlot slot) =>
+    internal static void RegisterSlot(CompileContext cc, QName name, int arity, FunctionSlot slot)
+    {
         cc.Functions.Register(name, arity, (dc, args) =>
         {
             var fn = slot.Winner!;
@@ -114,6 +121,8 @@ internal static class UserFunctions
                 throw new XsltDynamicException("XTDE0000", "A stylesheet function was called outside a transformation");
             return fn.Call(holder.Run, args);
         });
+        RegisterLookup(cc, name, arity, slot);
+    }
 
     /// <summary>Pass 2: compiles the declaration and registers it as the candidate for its name and arity.</summary>
     public static void Compile(CompileContext cc, Declaration d, Scope scope)
@@ -136,7 +145,7 @@ internal static class UserFunctions
         }
         var resultType = VariableValue.CompileType(cc, el, bodyScope);
         bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // S1: the declaration side; S6 gives it its package meaning
-        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, Memoize = Maps.FunctionMemo.IsRequested(cc, el) };
+        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, DeclaredAbstract = el.Attribute("visibility")?.Value.Trim() == "abstract", Memoize = Maps.FunctionMemo.IsRequested(cc, el) };
         function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
 
         var slot = cc.UserFunctions[(name, names.Length)];

@@ -15,6 +15,9 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     private int _depth;
     private readonly string? _baseUri = baseUri;
 
+    /// <summary>S9b: the sink collects the result of a template with an <c>as</c> attribute that runs in final output state, where xsl:result-document is allowed (XSLT 3.0 section 24.2).</summary>
+    public bool FinalOutputState { get; init; }
+
     /// <summary>The base URI given to trees constructed by this sink.</summary>
     public string? BaseUri => _baseUri;
 

@@ -213,7 +213,7 @@ internal sealed class Scope
         // XSLT 2.0: the statically known namespaces are the in-scope namespaces of the element; 'fn' is not predeclared (XPST0081).
         b.WithoutPredeclaredPrefix("fn");
         foreach (var (prefix, uri) in Ns.Namespaces)
-            if (prefix.Length > 0) b.AddNamespace(prefix, uri);
+            if (prefix.Length > 0 || (uri.Length > 0 && _cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) b.AddNamespace(prefix, uri);   // S9b: the default xmlns is kept (key "") for the unprefixed names of element-available
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
         b.XPath10Compatibility(Ns.Backwards);
         b.StrictQNameConstructor(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20);

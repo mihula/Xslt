@@ -332,7 +332,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                         var key = (binding!.Id.Name, binding.Id.Arity);
                         var slot = cc.UserFunctions[key];
                         var previous = slot.Winner;
-                        if (previous != null) previous.Owner ??= binding.Declaring.Handle;   // the replaced function keeps running in its own package
+                        if (previous != null) { previous.Owner ??= binding.Declaring.Handle; slot.Overridden = previous; }   // the replaced function keeps running in its own package
                         if (hasOriginal && previous != null)
                         {
                             var library = cc.Functions.Clone();
@@ -342,6 +342,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
                                     throw new XsltDynamicException("XTDE0000", "A stylesheet function was called outside a transformation");
                                 return previous.Call(holder.Run, args);
                             });
+                            library.RegisterLookupOverride(PackageLinker.OriginalName, key.Arity, _ => null);   // function-lookup does not find xsl:original
                             scope = scope.WithFunctions(library);
                         }
                         InstructionRegistry.CompileDeclaration(cc, d, scope);

@@ -25,6 +25,8 @@ public sealed class ActualResult
     public IReadOnlyList<string> Warnings { get; init; } = [];
     /// <summary>Base output URI; relative <c>assert-result-document/@uri</c> values are resolved against it.</summary>
     public Uri? BaseOutputUri { get; init; }
+    /// <summary>The test asked for the raw result sequence (output tree="no").</summary>
+    public bool RawRequested { get; init; }
     public bool IsError => ErrorCode != null;
 }
 
@@ -137,6 +139,13 @@ public sealed class AssertionEvaluator
                 if (norm) { got = NormalizeSpace(got); exp = NormalizeSpace(exp); }
                 return got == exp ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(exp)}', got '{Trunc(got)}'");
             }
+            case "assert" when subject.Items != null && subject.Tree != null && actual.RawRequested:
+            {
+                // output tree="no": result-var is the raw result sequence of the initial template or function.
+                var rsc = StaticFor(a, [ResultVar]);
+                var rctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
+                return Atomics.EffectiveBooleanValue(XPathExpression.Compile(a.Text, rsc).Evaluate(rctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
+            }
             case "assert":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
@@ -197,7 +206,7 @@ public sealed class AssertionEvaluator
 
     public static string NormalizeSpace(string s) => string.Join(' ', s.Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
 
-    private static string Trunc(string s) => s.Length <= 100 ? s : s[..100] + "...";
+    private static string Trunc(string s) => s.Length <= 100 || Environment.GetEnvironmentVariable("XSLTRUNNER_FULL") == "1" ? s : s[..100] + "...";
 
     private static string ExpectedText(Assertion a)
     {

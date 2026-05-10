@@ -6,9 +6,16 @@ namespace Xslt.XPath.Xdm;
 internal static class FunctionItemFactory
 {
     /// <summary>The function item for <paramref name="name"/> / <paramref name="arity"/> as seen from <paramref name="c"/>, or null when no such function exists.</summary>
-    public static IItem? Lookup(QName name, int arity, DynamicContext c)
+    public static IItem? Lookup(QName name, int arity, DynamicContext c, bool dynamicLookup = false)
     {
         var lib = c.Functions;
+        if (dynamicLookup && lib.TryGetLookupOverride(name, arity, out var chooser))
+        {
+            var chosen = chooser(c);
+            if (chosen == null) return null;
+            lib.TryGetSignature(name, arity, out var csig);
+            return new BuiltInFunctionItem(name, arity, chosen, c, csig);
+        }
         if (lib.TryGet(name, arity, out var fn))
         {
             lib.TryGetSignature(name, arity, out var sig);

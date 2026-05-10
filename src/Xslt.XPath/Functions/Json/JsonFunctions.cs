@@ -231,6 +231,7 @@ internal static partial class JsonFunctions
         bool escaped = false;
         foreach (var attr in e.Attributes)
         {
+            if (attr.Name.Namespace == Fn) throw new XPathException("FOJS0006", $"Unexpected attribute '{attr.Name}' in the functions namespace on {e.Name}");
             if (attr.Name.Namespace.Length != 0) continue;
             switch (attr.Name.Local)
             {

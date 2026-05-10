@@ -116,6 +116,21 @@ internal static class SequenceTypeModel
 
     private static bool OccurrenceSubsumed(char a, char b) => b == '*' || a == b || (b == '?' && a == ' ') || (b == '+' && a == ' ');
 
+    /// <summary>
+    /// S9b: the type annotation part of the subtype relation between <c>element(N)</c> / <c>element(N, T)</c> / <c>attribute(N, T)</c> (XPath 3.1 section 2.5.6.1).
+    /// <c>element(N)</c> means any type and is nillable, so it is not a subtype of <c>element(N, xs:anyType)</c> (not nillable); <c>element(N, T?)</c> is.
+    /// </summary>
+    private static bool TypeAnnotationSubsumed(NodeTest ta, NodeTest tb)
+    {
+        if (tb.TypeName is not { } tbt || ta.Kind is not (NodeTestKind.Element or NodeTestKind.Attribute)) return true;
+        const string xs = "http://www.w3.org/2001/XMLSchema";
+        bool IsAnyType(QName q) => q.Namespace == xs && (q.Local == "anyType" || (ta.Kind == NodeTestKind.Attribute && q.Local == "anySimpleType"));
+        if (ta.TypeName is not { } tat)
+            return IsAnyType(tbt) && (ta.Kind == NodeTestKind.Attribute || tb.TypeNillable);
+        if (ta.Kind == NodeTestKind.Element && ta.TypeNillable && !tb.TypeNillable) return false;
+        return tat == tbt || IsAnyType(tbt);
+    }
+
     private static SequenceType KeyOf(MapTypeSpec s) => s.Key ?? AnyAtomicType;
     private static SequenceType ValueOf(MapTypeSpec s) => s.Value ?? FunctionSignature.Any;
     private static SequenceType MemberOf(ArrayTypeSpec s) => s.Member ?? FunctionSignature.Any;
@@ -162,6 +177,7 @@ internal static class SequenceTypeModel
             var tb = b.KindNodeTest ?? new NodeTest(b.KindTest.Value);
             if (tb.Kind == NodeTestKind.AnyNode) return true;
             if (ta.Kind != tb.Kind) return false;
+            if (!TypeAnnotationSubsumed(ta, tb)) return false;
             if (tb.Name.Local == null) return true;
             return ta.Name == tb.Name;
         }

@@ -60,6 +60,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             if (request.MessageHandler is { } messages)
                 t.MessageNodeHandler = node => messages(Xslt.Transform.Serialization.NodeSerialization.ToXmlFragment(node));
             t.WarningHandler = request.WarningHandler;
+            t.RawResult = request.RawResult && level >= Applicability.Level30;
             if (request.ResultDocumentHandler is { } handler)
                 t.ResultDocumentHandler = (uri, result) => handler(uri, Wrap(result));
 

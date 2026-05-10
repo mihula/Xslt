@@ -52,7 +52,8 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         {
             ParamBinding.Bind(ctx, Params, passed);
             if (ResultType == null) { Body.Execute(ctx, output); return; }
-            var result = ResultType.Convert(Body.Evaluate(ctx), "XTTE0505", "The result of the template");
+            bool finalState = output is Serialization.IFinalResultSink or Output.BufferingSink { FinalOutputState: true } or Output.SequenceSink { FinalOutputState: true };
+            var result = ResultType.Convert(finalState ? Body.EvaluateInFinalState(ctx) : Body.Evaluate(ctx), "XTTE0505", "The result of the template");
             foreach (var item in result) output.Item(item);
         }
         finally { ParamBinding.Leave(run, savedTunnel); }

@@ -16,6 +16,7 @@ public sealed class FunctionLibrary
     private readonly Dictionary<(QName, int), XPathFunction> _fixed = [];
     private readonly Dictionary<QName, (int Min, XPathFunction Fn)> _variadic = [];
     private Dictionary<(QName, int), FunctionSignature>? _signatures;
+    private Dictionary<(QName, int), Func<DynamicContext, XPathFunction?>>? _lookupOverrides;
 
     // Registrations made on a clone of a standard library (host functions such as XSLT's key()). They are replayed on top of
     // another version's standard library by WithVersion. Null on the standard libraries and on libraries built from scratch.
@@ -113,6 +114,24 @@ public sealed class FunctionLibrary
         return false;
     }
 
+    /// <summary>
+    /// Replaces what <c>fn:function-lookup</c> (not a static call) finds for a name and arity: the chooser runs at lookup time and returns the
+    /// function to use, or null when the lookup must find nothing (XSLT: a dynamic lookup does not see the overrides of a using package, nor <c>xsl:original</c>).
+    /// </summary>
+    public FunctionLibrary RegisterLookupOverride(QName name, int arity, Func<DynamicContext, XPathFunction?> chooser)
+    {
+        (_lookupOverrides ??= [])[(name, arity)] = chooser;
+        return this;
+    }
+
+    /// <summary>The lookup override of a name and arity, if one was registered.</summary>
+    public bool TryGetLookupOverride(QName name, int arity, out Func<DynamicContext, XPathFunction?> chooser)
+    {
+        if (_lookupOverrides != null && _lookupOverrides.TryGetValue((name, arity), out chooser!)) return true;
+        chooser = null!;
+        return false;
+    }
+
     /// <summary>Independent copy of this registry (registrations on the copy do not affect the original).</summary>
     public FunctionLibrary Clone()
     {
@@ -122,6 +141,7 @@ public sealed class FunctionLibrary
         foreach (var kv in _fixed) c._fixed[kv.Key] = kv.Value;
         foreach (var kv in _variadic) c._variadic[kv.Key] = kv.Value;
         if (_signatures != null) c._signatures = new(_signatures);
+        if (_lookupOverrides != null) c._lookupOverrides = new(_lookupOverrides);
         return c;
     }
 

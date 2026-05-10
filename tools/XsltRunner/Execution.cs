@@ -299,6 +299,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             AddInitialParams(req, tc.InitialMode.Params, set.Dir);
         }
 
+        if (tc.Output is { Tree: false }) req.RawResult = true;
+
         // ---- resolvers and capture
         req.DocumentResolver = abs => ResolveDocument(docsByUri, abs);
         req.UnparsedTextResolver = uri => OpenResource(resourcesByUri, env?.BaseDir ?? set.Dir, uri);
@@ -359,7 +361,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         try
         {
             var output = engine.Run(req);
-            actual = new ActualResult { Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+            actual = new ActualResult { RawRequested = req.RawResult, Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
         }
         catch (EngineNotImplementedException ex)
         {

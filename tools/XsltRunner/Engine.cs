@@ -46,6 +46,9 @@ public sealed class TransformRequest
     public QName? InitialFunction { get; set; }
     public List<ISequence> InitialFunctionArguments { get; } = [];
 
+    /// <summary>The test asks for the raw result sequence (<c>output tree="no"</c>): the engine delivers the items instead of a result tree.</summary>
+    public bool RawResult { get; set; }
+
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }
 

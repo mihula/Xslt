@@ -51,6 +51,14 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
         return sink.Result();
     }
 
+    /// <summary>S9b: evaluates to a sequence while the output state stays final (the body of a template with an <c>as</c> attribute, XSLT 3.0 section 24.2).</summary>
+    public ISequence EvaluateInFinalState(ExecContext ctx)
+    {
+        var sink = new SequenceSink(BaseUri) { KeepRawText = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30, FinalOutputState = true };
+        Execute(ctx, sink);
+        return sink.Result();
+    }
+
     /// <summary>Evaluates into a temporary tree (a document node), the value of a variable without select.</summary>
     public XdmDocument BuildTree(ExecContext ctx)
     {
