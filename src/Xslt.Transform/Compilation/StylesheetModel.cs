@@ -24,6 +24,8 @@ internal sealed class StylesheetModel
     public IReadOnlyDictionary<QName, Keys.KeySet> Keys { get; init; } = new Dictionary<QName, Keys.KeySet>();
     /// <summary>Two matching rules of equal precedence and priority are XTRE0540 (otherwise the later one wins).</summary>
     public bool FailOnMultipleMatch { get; init; }
+    /// <summary>S9b: xsl:evaluate is switched off (<see cref="XsltCompilerOptions.AllowDynamicEvaluation"/>): evaluating it is XTDE3175 and the system property says "no".</summary>
+    public bool DynamicEvaluationDisabled { get; init; }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>

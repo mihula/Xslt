@@ -225,6 +225,7 @@ public sealed partial class XsltTransformation
         else if (InitialMatchSelection is { } selection)
         {
             var ctx = new ExecContext(run, gc.WithFocus(contextNode, 1, 1), mode, null);
+            selection = StripInitialSelection(selection, model.Whitespace);
             TemplateExecution.Apply(ctx, selection, mode, passed, sink);
         }
         else

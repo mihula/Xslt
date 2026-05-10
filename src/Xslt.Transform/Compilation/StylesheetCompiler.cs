@@ -97,6 +97,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
+            DynamicEvaluationDisabled = !cc.Options.AllowDynamicEvaluation,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),

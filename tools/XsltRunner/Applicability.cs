@@ -110,6 +110,7 @@ public static class Applicability
         foreach (var d in merged)
         {
             if (d.Type == "spec") continue;
+            if (support.Configurable.Contains(d.Name)) continue;   // the runner switches the capability on or off for the test
             if (support.IsSupported(d) != d.Satisfied) return $"dependency: {d.Name}{(d.Value != null && d.Type != "feature" ? "=" + d.Value : "")}{(d.Satisfied ? "" : " (absent required)")}";
         }
         return null;
@@ -135,6 +136,12 @@ public sealed class SupportTable
     /// decided by the rule alone.
     /// </summary>
     public Dictionary<string, Func<string?, bool>> ValueRules { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Dependency names that the engine can be configured to satisfy or not (S9b): the runner sets the engine option for the test, so a test
+    /// that requires the capability and one that requires its absence both run (<c>enable_assertions</c>, <c>dynamic_evaluation</c> at level 30).
+    /// </summary>
+    public HashSet<string> Configurable { get; } = new(StringComparer.Ordinal);
 
     public bool IsSupported(Dependency d)
     {
@@ -203,7 +210,8 @@ public sealed class SupportTable
         t.ValueRules["year_component_values"] = v => v is "support negative year" or "support year above 9999" or "support year zero";
 
         // Packages (XSLT 3.0 level): when several versions of a package match an xsl:use-package, the highest one is used.
-        if (level >= Applicability.Level30) t.ValueRules["package_version_resolution"] = v => v is "highest_version" or "unspecified";
+        if (level >= Applicability.Level30) { t.Configurable.Add("enable_assertions"); t.Configurable.Add("dynamic_evaluation"); }
+        if (level >= Applicability.Level30) t.ValueRules["package_version_resolution"] = v => v is "highest_version" or "unspecified" or "lowest_version";   // the policy is chosen per test (TransformRequest.PackageVersionLowest)
 
         // Environment and not-yet-implemented features: see UnsupportedEntries.
         foreach (var e in UnsupportedEntries)

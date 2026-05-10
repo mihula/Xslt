@@ -25,6 +25,9 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssertionEvaluator _evaluator = new(support.Level >= Applicability.Level30);
     private int _abandoned;
+    private readonly bool _envInit = SetEnvironmentLanguage(support.Level >= Applicability.Level30);
+    private static bool s_envXPath31;
+    private static bool SetEnvironmentLanguage(bool xpath31) => s_envXPath31 = xpath31;
 
     /// <summary>Number of timed-out worker threads that are still (probably) spinning in the background.</summary>
     public int AbandonedThreads => _abandoned;
@@ -144,9 +147,11 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     // ------------------------------------------------------------------ request construction
 
-    private static ISequence EvalSelect(string xpath, IReadOnlyDictionary<string, string> namespaces, INode? context = null)
+    private static ISequence EvalSelect(string xpath, IReadOnlyDictionary<string, string> namespaces, INode? context = null, string? baseDir = null)
     {
         var b = StaticContext.CreateBuilder();
+        if (s_envXPath31) b.LanguageVersion(XPathLanguageVersion.XPath31);   // level 30: environment expressions are XPath 3.1 (parse-xml, maps, ...)
+        if (baseDir != null) b.BaseUri(new Uri(Path.GetFullPath(baseDir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar).AbsoluteUri);
         foreach (var (p, u) in namespaces) b.AddNamespace(p, u);
         try { return XPathExpression.Compile(xpath, b.Build()).Evaluate(new DynamicContext(context)); }
         catch (XPathErrorException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.ErrorCode}: {ex.Message}"); }
@@ -295,11 +300,14 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         if (tc.InitialMode != null)
         {
             req.InitialMode = tc.InitialMode.Name;
-            if (tc.InitialMode.Select != null) req.InitialMatchSelection = EvalSelect(tc.InitialMode.Select, tc.InitialMode.Namespaces);
+            if (tc.InitialMode.Select != null) req.InitialMatchSelection = EvalSelect(tc.InitialMode.Select, tc.InitialMode.Namespaces, null, set.Dir);
             AddInitialParams(req, tc.InitialMode.Params, set.Dir);
         }
 
         if (tc.Output is { Tree: false }) req.RawResult = true;
+        if (Applicability.Merge(set, tc).Any(d => d is { Name: "enable_assertions", Satisfied: false })) req.DisableAssertions = true;
+        if (Applicability.Merge(set, tc).Any(d => d is { Name: "dynamic_evaluation", Satisfied: false })) req.DisableDynamicEvaluation = true;
+        if (Applicability.Merge(set, tc).Any(d => d is { Name: "package_version_resolution", Satisfied: true, Value: "lowest_version" })) req.PackageVersionLowest = true;
 
         // ---- resolvers and capture
         req.DocumentResolver = abs => ResolveDocument(docsByUri, abs);

@@ -35,7 +35,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "system-property") ?? throw TypeError("system-property", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
-        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions) : "");
+        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.Model.DynamicEvaluationDisabled) : "");
     }
 
     /// <summary>The <c>xsl:</c> system properties by local name, in the order <c>available-system-properties()</c> reports them.</summary>
@@ -51,7 +51,7 @@ internal static partial class XsltFunctionSet
     /// 3.1; <c>supports-higher-order-functions</c> is "yes" exactly when the function library has <c>fn:filter#2</c>, so it follows the XPath
     /// implementation by itself.
     /// </summary>
-    internal static string XsltProperty(string local, XsltProcessorVersion mode, FunctionLibrary? library = null)
+    internal static string XsltProperty(string local, XsltProcessorVersion mode, FunctionLibrary? library = null, bool dynamicEvaluationDisabled = false)
     {
         bool v30 = mode == XsltProcessorVersion.Xslt30;
         return local switch
@@ -66,7 +66,7 @@ internal static partial class XsltFunctionSet
             "supports-backwards-compatibility" => "yes",
             "supports-namespace-axis" => "yes",
             "supports-streaming" => "no",
-            "supports-dynamic-evaluation" => v30 ? "yes" : "no",
+            "supports-dynamic-evaluation" => v30 && !dynamicEvaluationDisabled ? "yes" : "no",
             "supports-higher-order-functions" when v30 => library != null && library.TryGet(new QName(FunctionLibrary.FnNamespace, "filter"), 2, out _) ? "yes" : "no",
             "xpath-version" => v30 ? "3.1" : "2.0",
             "xsd-version" => "1.0",

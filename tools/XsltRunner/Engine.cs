@@ -46,6 +46,15 @@ public sealed class TransformRequest
     public QName? InitialFunction { get; set; }
     public List<ISequence> InitialFunctionArguments { get; } = [];
 
+    /// <summary>The test requires enable_assertions to be absent (satisfied="false"): xsl:assert is not evaluated.</summary>
+    public bool DisableAssertions { get; set; }
+
+    /// <summary>The test requires dynamic_evaluation to be absent (satisfied="false"): xsl:evaluate is switched off.</summary>
+    public bool DisableDynamicEvaluation { get; set; }
+
+    /// <summary>The test requires package_version_resolution="lowest_version": the lowest matching version of a used package is selected.</summary>
+    public bool PackageVersionLowest { get; set; }
+
     /// <summary>The test asks for the raw result sequence (<c>output tree="no"</c>): the engine delivers the items instead of a result tree.</summary>
     public bool RawResult { get; set; }
 

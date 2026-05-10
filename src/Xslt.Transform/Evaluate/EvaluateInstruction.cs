@@ -88,6 +88,7 @@ internal sealed class EvaluateInstruction : Instruction
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
+        if (ctx.Run.Model.DynamicEvaluationDisabled) throw new XsltDynamicException("XTDE3175", "xsl:evaluate is disabled");
         string text = XsltFunctionSet.StringArg(_xpath.Evaluate(ctx.Dc), "xsl:evaluate")
             ?? throw new XPathException("XPTY0004", "xsl:evaluate: the xpath attribute is the empty sequence");
 
