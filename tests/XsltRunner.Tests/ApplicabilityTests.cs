@@ -129,7 +129,9 @@ public class ApplicabilityTests
         Assert.DoesNotContain("HTML5", t.Unsupported);
         Assert.True(t.IsSupported(Feature("HTML5")));
         Assert.True(t.IsSupported(Feature("higher_order_functions")));
-        Assert.False(t.IsSupported(Feature("streaming")));
+        Assert.False(t.IsSupported(Feature("streaming")));   // S9a: still not claimed; bucket G tests run in memory via RuntimeSkipReason
+        Assert.Null(Applicability.RuntimeSkipReason([Feature("streaming")], t));
+        Assert.NotNull(Applicability.RuntimeSkipReason([Feature("streaming")], SupportTable.ForXsltTransform()));
         Assert.False(SupportTable.ForXsltTransform().IsSupported(Feature("higher_order_functions")));
     }
 
