@@ -164,3 +164,10 @@ Streaming tests are `strm/*` 2 542 plus `attr/streamable` 139 and the `streaming
 - **Packages** (356 tests) are a large single feature with a static-error catalogue; they may expose gaps in earlier packages (a visibility rule that S2 or S4 did not anticipate). Budget a second pass.
 - **`xsl:evaluate` and `fn:transform`** open a sandboxing question (they execute stylesheet-provided text); the security-defaults package of step 3.5 must cover them before release.
 - **Arbitrary-precision numerics** (roadmap 3.5 and Phase 7): several 3.0 numeric tests (`maximum_number_of_decimal_digits` 50/60/101) stay skipped until that item is done; it is a core `Xslt.XPath` change and needs the lock.
+
+## Status 2026-11-12 (S9a, S9b merged)
+
+- Level 30 buckets: F 9 827 (runnable 3.0), G 2 518 (streaming tests, now run in memory), H 135 (streamability-analysis tests that expect a streamability error; classified, not run), B 1 001, D 1 118, E 2 (14 601 total). Baseline `tools/XsltRunner/baseline-30.json`: 10 742 pass, 108 fail (107 assert-fail, 1 timeout), 3 751 skipped; `misc/unicode-90` excluded.
+- S9a: engine fixes found by running the streaming tests in memory (lax `xsl:document`, `xsl:default-validation`, `xsl:fork` branches, XTSE0730 and XTSE3155, rollback of function items on `xsl:try`, an absent context item drops the current group).
+- S9b: `xsl:evaluate` can be switched with `AllowDynamicEvaluation` (relevant to the sandboxing risk below), package version policy (`PackageVersionPolicy`), whitespace stripping of the initial match selection, runner dependency toggles.
+- A20 baseline: 5 904 pass, 59 fail.

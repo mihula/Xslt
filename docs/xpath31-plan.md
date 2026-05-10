@@ -151,3 +151,7 @@ Per phase (4): 97 % of the 7 394 runnable pool, G20 unchanged, the version matri
 - **`app-spec-examples` (641 tests)** are a poor package signal: they fail until everything they use exists, then pass in bulk. They are measured last.
 - **Schema, XQuery and UCA** stay out; `fn:transform` (124) is decided in Phase 5 because it needs the XSLT engine behind an interface (`ITransformHook`).
 - **Performance:** map/array structures are first-version simple (see decision 2). Phase 7 stream 5 gets two items: persistent map/array structures and map key normalisation cost.
+
+## Status 2026-11-12
+
+`--xpath 31`: 22 049 of 31 821 QT3 tests pass, 1 fails, 9 771 skipped (baseline `tools/Qt3Runner/baseline-31.json`). `--xpath 20`: 15 212 pass, 0 fail, 16 609 skipped (unchanged). Numbers from the runs of 2026-11-12.

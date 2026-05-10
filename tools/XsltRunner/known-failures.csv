@@ -21,7 +21,6 @@ match/match-254,needs-xslt30,Stylesheet uses the XPath 3.0 simple map operator !
 namespace/namespace-0912,needs-xslt30,"Uses xsl:mode on-no-match=""shallow-copy"" (XSLT 3.0); without it the variable is empty."
 namespace/namespace-3301,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
 number/number-1004,needs-xslt30,"Marked XSLT20+ but uses xsl:iterate (XSLT 3.0) in a version=""2.0"" stylesheet; as XSLT 2.0 that is the static error XTSE0010 (what the engine reports), the test expects XTTE0990."
-resolve-uri/resolve-uri-021,engine-limit,Needs a base URI per external entity (a processing instruction from level1/pi.xml): the XDM keeps one base URI per document and the engine does not resolve external entities.
 sequence/sequence-0132,needs-xslt30,"Marked XSLT20+ but uses xsl:sequence with content (XSLT 3.0); as XSLT 2.0 that is the static error XTSE0010 (what the engine reports, see the test file), the test expects the 3.0 error XTTE0570."
 regex-classes/*,unicode-version,Expected results come from Unicode 3.1/5.2/6.0 category data; the engine pins Unicode 9.0 (the data of misc/unicode-90).
 regex-syntax-xslt20/regex-syntax-xslt20-0984,unicode-version,Character class \w tested against Unicode 3.1 data; the engine pins Unicode 9.0.

@@ -1,6 +1,6 @@
 # XSLT conformance status
 
-Generated 2026-11-11 by `tools/qt3-status.py --suite xslt` from `xslt-results/results.csv` (`tools/XsltRunner`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). Do not edit by hand.
+Generated 2026-11-12 by `tools/qt3-status.py --suite xslt` from `xslt-results/results.csv` (`tools/XsltRunner`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). Do not edit by hand.
 
 Every test falls into exactly one class:
 
@@ -15,13 +15,13 @@ Every test falls into exactly one class:
 
 | Class | Tests | Share of all |
 | --- | --: | --: |
-| passing | 5903 | 40.4 % |
-| failing | 60 | 0.4 % |
+| passing | 5904 | 40.4 % |
+| failing | 59 | 0.4 % |
 | not runnable | 1481 | 10.1 % |
 | out of scope | 7157 | 49.0 % |
 | **all** | **14601** | |
 
-XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5903** pass (79.3 %), **60** fail, **1481** are not runnable. Of the tests the engine can actually run, 99.0 % pass.
+XSLT 2.0 (bucket A) scope (passing + failing + not runnable) is **7444** tests. Of those, **5904** pass (79.3 %), **59** fail, **1481** are not runnable. Of the tests the engine can actually run, 99.0 % pass.
 
 ## By area
 
@@ -34,13 +34,13 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 | insn | 989 | 5 | 0 | 711 | 1705 |
 | attr | 630 | 6 | 10 | 871 | 1517 |
 | decl | 495 | 8 | 0 | 855 | 1358 |
-| fn | 806 | 6 | 5 | 427 | 1244 |
+| fn | 807 | 5 | 5 | 427 | 1244 |
 | type | 637 | 2 | 0 | 217 | 856 |
 | expr | 581 | 0 | 0 | 145 | 726 |
 
 ## Failing tests (run, but wrong result)
 
-60 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
+59 tests fail. The full list with details is in `results.csv`; the tables below group them by cause.
 
 ### Failure buckets by expected versus actual outcome
 
@@ -49,7 +49,7 @@ Area is the first directory of the test set in the catalog (`insn/sort` is area 
 | # | Tests | Expected | Actual | Examples |
 | --: | --: | --- | --- | --- |
 | 1 | 37 | assert | value | `attribute/attribute-0601`, `docbook/docbook-002`, `namespace/namespace-3301` |
-| 2 | 7 | assert-xml | value | `as/as-1303`, `as/as-1304`, `attribute-set/attribute-set-1508` |
+| 2 | 6 | assert-xml | value | `as/as-1303`, `as/as-1304`, `attribute-set/attribute-set-1508` |
 | 3 | 4 | assert | error:XPST0003 | `for-each-group/for-each-group-084`, `function/function-0302`, `match/match-248` |
 | 4 | 1 | assert | error:XTDE0040 | `format-number/format-number-070` |
 | 5 | 1 | assert | error:XTDE1425 | `docbook/docbook-001` |
@@ -71,7 +71,7 @@ The engine rejects constructs it does not implement yet (`XTSE0010 ... not imple
 | # | Tests | Cause | Main test sets |
 | --: | --: | --- | --- |
 | 1 | 37 | expected assert, actual value | misc/regex-classes (28), misc/regex-syntax-xslt20 (2), decl/strip-space (2), insn/attribute (1) |
-| 2 | 7 | expected assert-xml, actual value | attr/as (2), decl/attribute-set (2), insn/for-each-group (1), fn/resolve-uri (1) |
+| 2 | 6 | expected assert-xml, actual value | attr/as (2), decl/attribute-set (2), insn/for-each-group (1), fn/unparsed-text (1) |
 | 3 | 4 | expected assert, actual error:XPST0003 | attr/match (2), insn/for-each-group (1), decl/function (1) |
 | 4 | 1 | expected assert, actual error:XTDE0040 | fn/format-number (1) |
 | 5 | 1 | expected assert, actual error:XTDE1425 | misc/docbook (1) |
@@ -90,7 +90,7 @@ The engine rejects constructs it does not implement yet (`XTSE0010 ... not imple
 
 Up to 12 test names per group; the complete list is in `results.csv`.
 
-- **value** (44): `as/as-1303`, `as/as-1304`, `attribute/attribute-0601`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `docbook/docbook-002`, `for-each-group/for-each-group-085`, `namespace/namespace-3301`, `regex-classes/regex-classes-003`, `regex-classes/regex-classes-004`, `regex-classes/regex-classes-006`, `regex-classes/regex-classes-007`, and 32 more
+- **value** (43): `as/as-1303`, `as/as-1304`, `attribute/attribute-0601`, `attribute-set/attribute-set-1508`, `attribute-set/attribute-set-1509`, `docbook/docbook-002`, `for-each-group/for-each-group-085`, `namespace/namespace-3301`, `regex-classes/regex-classes-003`, `regex-classes/regex-classes-004`, `regex-classes/regex-classes-006`, `regex-classes/regex-classes-007`, and 31 more
 - **error:XPST0003** (6): `disable-output-escaping/doe-0409`, `for-each-group/for-each-group-084`, `function/function-0302`, `id/id-041`, `match/match-248`, `match/match-254`
 - **error:XTSE0010** (5): `collations/collations-0128`, `collection/collection-005`, `number/number-1004`, `sequence/sequence-0132`, `system-property/system-property-022`
 - **error:XTDE0040** (1): `format-number/format-number-070`
@@ -155,7 +155,6 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | misc/collations | 41 | 1 | 0 | 1 | 97.6 % |
 | fn/format-number | 69 | 1 | 0 | 4 | 98.6 % |
 | insn/number | 259 | 1 | 0 | 11 | 99.6 % |
-| fn/resolve-uri | 20 | 1 | 0 | 3 | 95.2 % |
 | insn/sequence | 87 | 1 | 0 | 4 | 98.9 % |
 | decl/variable | 101 | 1 | 0 | 6 | 99.0 % |
 | attr/version | 33 | 0 | 1 | 1 | 97.1 % |
@@ -210,6 +209,7 @@ Only sets that have at least one in-scope test (passing, failing or not runnable
 | fn/position | 209 | 0 | 0 | 2 | 100.0 % |
 | expr/predicate | 55 | 0 | 0 | 2 | 100.0 % |
 | misc/regex | 49 | 0 | 0 | 16 | 100.0 % |
+| fn/resolve-uri | 21 | 0 | 0 | 3 | 100.0 % |
 | insn/result-document | 80 | 0 | 0 | 74 | 100.0 % |
 | fn/root | 10 | 0 | 0 | 0 | 100.0 % |
 | attr/select | 153 | 0 | 0 | 5 | 100.0 % |

@@ -1,6 +1,6 @@
 {
-  "Generated": "2026-11-11",
-  "Count": 5903,
+  "Generated": "2026-11-12",
+  "Count": 5904,
   "Passing": [
     "accessor/accessor-001",
     "accessor/accessor-002",
@@ -4872,6 +4872,7 @@
     "resolve-uri/resolve-uri-018",
     "resolve-uri/resolve-uri-019",
     "resolve-uri/resolve-uri-020",
+    "resolve-uri/resolve-uri-021",
     "result-document/result-document-0101",
     "result-document/result-document-0102",
     "result-document/result-document-0201",
