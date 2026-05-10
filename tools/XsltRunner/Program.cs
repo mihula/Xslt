@@ -159,10 +159,10 @@ public static class Program
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
         int exit = 0;
-        // The survey CSV and baseline.json describe the XSLT 2.0 run; the 3.0 measurement has no gate yet (the orchestrator adds one).
-        if (o.Level != Applicability.Level20 && (o.CheckSurvey || o.CheckBaseline || o.UpdateBaseline))
+        // The survey CSV describes the XSLT 2.0 run only; baseline.json gates the 2.0 run and baseline-30.json the 3.0 run.
+        if (o.Level != Applicability.Level20 && o.CheckSurvey)
         {
-            Console.Error.WriteLine("--check-survey, --check-baseline and --update-baseline apply to the default level (--xslt 20) only");
+            Console.Error.WriteLine("--check-survey applies to the default level (--xslt 20) only");
             return 2;
         }
         if (o.CheckSurvey)
@@ -174,7 +174,7 @@ public static class Program
             if (diffs.Count > 0) exit = 1;
         }
 
-        var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), "baseline.json");
+        var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), o.Level == Applicability.Level20 ? "baseline.json" : "baseline-30.json");   // the XSLT 3.0 run has its own gate file
         if (o.UpdateBaseline)
         {
             Reporting.UpdateBaseline(baselinePath, all);
