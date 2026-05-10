@@ -42,6 +42,10 @@ internal sealed class BufferingSink : IResultSink
 
     public void Item(IItem item)
     {
+        // S9a: inside an element a function item is an error right here (XTDE0450), not when the buffer is replayed: by then the start of the
+        // element has already reached the real sink, and an enclosing xsl:try could no longer roll it back (si-lre-258).
+        if (_depth > 0 && item is XdmFunctionItem)
+            foreach (var x in Maps.ItemRules.Flatten(item)) if (x is XdmFunctionItem) throw Maps.ItemRules.NotInTree(x);
         _events.Add(new(Op.Item, default, "", "", item));
         // In complex content an atomic value becomes a text node, so a zero-length string is as empty as a zero-length text node (S8c).
         if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item) && !(item is IAtomicValue && item.StringValue.Length == 0)) _significant = true;

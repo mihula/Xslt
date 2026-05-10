@@ -139,7 +139,10 @@ internal sealed class ConditionalGroup(Instruction[] items) : Instruction
 internal sealed class ForkInstruction(SequenceConstructor branches) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new ForkInstruction(cc.Body(el.Nodes().Where(n => !(n is XElement e && e.Name == XsltNs.Xsl + "fallback")), scope));
+        // S9a: the xsl:sequence branches of a fork write straight to the output (their content is a sequence constructor, evaluated as such),
+        // so xsl:result-document inside them stays in final output state (si-fork-119).
+        new ForkInstruction(cc.Body(el.Nodes().Where(n => !(n is XElement e && e.Name == XsltNs.Xsl + "fallback"))
+            .SelectMany(n => n is XElement { Name.LocalName: "sequence" } s && s.Name.Namespace == XsltNs.Xsl && s.Attribute("select") == null ? s.Nodes() : [n]), scope));
 
     public override void Execute(ExecContext ctx, IResultSink output) => branches.Execute(ctx, output);
 }

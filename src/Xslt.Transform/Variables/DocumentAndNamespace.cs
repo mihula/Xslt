@@ -15,7 +15,9 @@ internal sealed class DocumentInstruction(SequenceConstructor body) : Instructio
         var validation = CompileContext.Attr(el, "validation")?.Trim();
         if (validation is not (null or "strip" or "preserve" or "lax" or "strict" or "#default"))
             throw new XsltStaticException("XTSE0020", $"Invalid validation attribute '{validation}'");
-        if (validation is "lax" or "strict" || el.Attribute("type") != null)
+        // S9a: a basic 3.0 processor treats lax like strip (as the other validation attributes do); strict and type stay XTSE1660.
+        bool lax30 = validation == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        if ((validation is "lax" && !lax30) || validation is "strict" || el.Attribute("type") != null)
             throw new XsltStaticException("XTSE1660", "Schema validation of constructed documents is not supported (the processor is not schema-aware)");
         return new DocumentInstruction(cc.Body(el, scope));
     }

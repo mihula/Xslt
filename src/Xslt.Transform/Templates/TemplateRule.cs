@@ -48,6 +48,10 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         var dc = run.GlobalContext.WithFocus(focus, position, size);
         var ctx = new ExecContext(run, dc, mode, this, matched);
         var savedTunnel = ParamBinding.Enter(run, passed);
+        // S9a: a template that declares xsl:context-item use="absent" runs without a focus, and with it without a current group and grouping key (si-fork-113).
+        var groups = ContextItem is { Use: Static.ContextItemUse.Absent } ? Grouping.DynamicState.For(run) : null;
+        var (savedGroup, savedKey) = groups == null ? default : (groups.CurrentGroup, groups.CurrentGroupingKey);
+        if (groups != null) { groups.CurrentGroup = null; groups.CurrentGroupingKey = null; }
         try
         {
             ParamBinding.Bind(ctx, Params, passed);
@@ -55,7 +59,11 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
             var result = ResultType.Convert(Body.Evaluate(ctx), "XTTE0505", "The result of the template");
             foreach (var item in result) output.Item(item);
         }
-        finally { ParamBinding.Leave(run, savedTunnel); }
+        finally
+        {
+            ParamBinding.Leave(run, savedTunnel);
+            if (groups != null) { groups.CurrentGroup = savedGroup; groups.CurrentGroupingKey = savedKey; }
+        }
     }
 }
 
