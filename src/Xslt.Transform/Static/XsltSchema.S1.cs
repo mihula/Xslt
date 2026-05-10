@@ -6,7 +6,7 @@ internal static partial class XsltSchema
 {
     /// <summary>The standard attributes that exist only in XSLT 3.0 and are owned by S1 (expand-text); S2 adds default-mode in its own file.</summary>
     public static bool IsStandardAttribute30(string name, XsltProcessorVersion mode) =>
-        mode == XsltProcessorVersion.Xslt30 && name is "expand-text";
+        mode == XsltProcessorVersion.Xslt30 && name is "expand-text" or "default-validation";   // S9a: default-validation is a 3.0 standard attribute on any element
 
     /// <summary>XSLT 3.0 yes-or-no attributes also take <c>true</c>, <c>false</c>, <c>1</c> and <c>0</c> (the value is trimmed first).</summary>
     public static bool IsBoolean30(string value, XsltProcessorVersion mode) =>

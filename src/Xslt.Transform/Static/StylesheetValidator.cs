@@ -510,7 +510,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     private void ExtraChecks(XElement el, ElementSpec spec)
     {
         // Per-package static checks (Validator.S<n>.cs); each is a no-op until its package fills it.
-        CheckS1(el, spec); CheckS2(el, spec); CheckS3(el, spec); CheckS4(el, spec); CheckS5a(el, spec); CheckS5b(el, spec); CheckS6(el, spec); CheckS7(el, spec);
+        CheckS1(el, spec); CheckS2(el, spec); CheckS3(el, spec); CheckS4(el, spec); CheckS5a(el, spec); CheckS5b(el, spec); CheckS6(el, spec); CheckS7(el, spec); CheckS9a(el, spec);
         string name = el.Name.LocalName;
         bool hasContent = el.Nodes().Any();
         foreach (var patternAttribute in PatternAttributes(name))

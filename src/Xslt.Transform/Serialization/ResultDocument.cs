@@ -51,7 +51,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
-        if (el.Attribute("type") != null || el.Attribute("validation") is { } v && v.Value.Trim() is "strict" or "lax")
+        if (el.Attribute("type") != null || el.Attribute("validation") is { } v && (v.Value.Trim() is "strict" || v.Value.Trim() is "lax" && cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30))
             throw new XsltStaticException("XTSE1660", "Schema validation of result documents is not supported");
         var overrides = new List<(string, Avt)>();
         foreach (var a in AvtAttributes)

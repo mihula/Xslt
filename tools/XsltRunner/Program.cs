@@ -10,7 +10,8 @@ public sealed class CliOptions
     public string? Set { get; set; }
     public string? Test { get; set; }
     public string Out { get; set; } = "xslt-results";
-    public int TimeoutMs { get; set; } = 10000;
+    // S9a: 20 s (was 10 s): the streaming tests parse 5 to 10 MB documents on every core, which stretches unrelated tests (number-2501) past 10 s.
+    public int TimeoutMs { get; set; } = 20000;
     public bool Verbose { get; set; }
     public bool ExcludeHeavy { get; set; }
     public bool UpdateBaseline { get; set; }
@@ -125,7 +126,7 @@ public static class Program
             // is spread over the cores instead, otherwise a full run takes the better part of an hour.
             void RunCase(TestCase tc)
             {
-                var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc), o.Level);
+                var bucket = StreamingBucket.Classify(set, tc, o.Level);
                 bucketCounts.AddOrUpdate(bucket, 1, (_, n) => n + 1);
                 Interlocked.Increment(ref counts[(int)bucket]);
                 if (testGlob != null && !testGlob.IsMatch(tc.Name)) return;
@@ -134,7 +135,12 @@ public static class Program
                 else if (o.ExcludeHeavy && IsHeavy(s)) r = new TestResult(set.Name, tc.Name, Status.Skip, "excluded: heavy test-set");
                 else if (SkipReason(skipList, set.Name, tc.Name) is { } why)
                     r = new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why);
-                else r = (IsHeavy(s) ? heavyExecutor : executor).Run(set, tc);
+                else
+                {
+                    var started = Stopwatch.StartNew();
+                    r = (IsHeavy(s) ? heavyExecutor : executor).Run(set, tc);
+                    if (o.Verbose && started.ElapsedMilliseconds > 3000) Console.WriteLine($"SLOW    {r.Key} {started.ElapsedMilliseconds} ms");
+                }
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }

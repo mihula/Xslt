@@ -7,7 +7,8 @@ namespace XsltRunner;
 /// (Phase 6); B = needs schema awareness, XML 1.1, XSD 1.1 or XQuery (stays out); D = the spec dependency excludes XSLT 3.0; E = contradictory.
 /// C is not used at level 30. A and F are the runnable bucket of their level.
 /// </summary>
-public enum Bucket { A, B, C, D, E, F, G }
+/// <remarks>H (S9a) = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
+public enum Bucket { A, B, C, D, E, F, G, H }
 
 public static class Applicability
 {
@@ -52,7 +53,7 @@ public static class Applicability
 
     /// <summary>The buckets that exist at <paramref name="level"/>, in report order.</summary>
     public static IReadOnlyList<Bucket> BucketsFor(int level) =>
-        level >= Level30 ? [Bucket.F, Bucket.G, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E];
+        level >= Level30 ? [Bucket.F, Bucket.G, Bucket.H, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E];
 
     private static readonly HashSet<string> Streaming = new(StringComparer.Ordinal) { "streaming", "streaming-fallback" };
 
@@ -97,6 +98,7 @@ public static class Applicability
     public static string BucketReason(Bucket b, IReadOnlyList<string> excl) => b switch
     {
         Bucket.G => "bucket G: needs " + string.Join('+', excl),
+        Bucket.H => "bucket G-analysis: expects a streamability error, needs " + string.Join('+', excl),
         Bucket.B => "bucket B: needs " + string.Join('+', excl),
         Bucket.C => "bucket C: XSLT 3.0 only",
         Bucket.D => "bucket D: XSLT 1.0 only (at level 30: not XSLT 3.0)",
@@ -111,6 +113,9 @@ public static class Applicability
         {
             if (d.Type == "spec") continue;
             if (support.Configurable.Contains(d.Name)) continue;   // the runner switches the capability on or off for the test
+            // S9a: at level 30 a test that needs streaming (bucket G) runs in memory, and one that needs its absence (system-property-013) runs too:
+            // the engine really does not stream. IsSupported stays false for the feature (the report says "in-memory", never "streams").
+            if (support.Level >= Applicability.Level30 && d.Type == "feature" && d.Name is "streaming" or "streaming-fallback") continue;
             if (support.IsSupported(d) != d.Satisfied) return $"dependency: {d.Name}{(d.Value != null && d.Type != "feature" ? "=" + d.Value : "")}{(d.Satisfied ? "" : " (absent required)")}";
         }
         return null;

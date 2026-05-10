@@ -56,8 +56,9 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     public string? SkipReason(TestSet set, TestCase tc)
     {
         var merged = Applicability.Merge(set, tc).ToList();
-        var (bucket, excl) = Applicability.Classify(merged, support.Level);
-        if (bucket != Applicability.RunnableBucket(support.Level)) return Applicability.BucketReason(bucket, excl);
+        var (_, excl) = Applicability.Classify(merged, support.Level);
+        var bucket = StreamingBucket.Classify(set, tc, support.Level);
+        if (!StreamingBucket.IsRunnable(bucket, support.Level)) return Applicability.BucketReason(bucket, excl);
         var dep = Applicability.RuntimeSkipReason(merged, support);
         if (dep != null) return dep;
         if (tc.Result == null) return "no result assertion";
@@ -233,7 +234,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             var baseUri = new Uri(DirUri(env.BaseDir));
             foreach (var s in env.Sources)
             {
-                if (s.Streaming) throw new EnvError("streaming source (unsupported)");
+                if (s.Streaming && support.Level < Applicability.Level30) throw new EnvError("streaming source (unsupported)");
                 if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
                 if (s.XInclude) throw new EnvError("xinclude source (unsupported)");
                 INode doc;

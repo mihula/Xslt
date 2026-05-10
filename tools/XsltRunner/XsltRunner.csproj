@@ -8,6 +8,8 @@
     <RootNamespace>XsltRunner</RootNamespace>
     <AssemblyName>XsltRunner</AssemblyName>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- S9a: the streaming tests parse 5 to 10 MB documents in parallel; with workstation GC the pauses starve unrelated tests into their timeout. -->
+    <ServerGarbageCollector>true</ServerGarbageCollector>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
