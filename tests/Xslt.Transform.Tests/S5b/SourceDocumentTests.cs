@@ -28,6 +28,10 @@ public class SourceDocumentTests
         Assert.Equal("<r>3</r>", Out("<xsl:source-document href='in.xml' streamable='yes'><xsl:value-of select='count(d/i)'/></xsl:source-document>"));
 
     [Fact]
+    public void XslStream_RunsLikeSourceDocumentWithFallbackBehaviour() =>
+        Assert.Equal("<r>6</r>", Out("<xsl:stream href='in.xml'><xsl:value-of select='sum(d/i)'/></xsl:stream>"));
+
+    [Fact]
     public void HrefIsAnAvt() =>
         Assert.Equal("<r>3</r>", Out("<xsl:variable name='u' select=\"'in'\"/><xsl:source-document href='{$u}.xml'><xsl:value-of select='count(d/i)'/></xsl:source-document>"));
 

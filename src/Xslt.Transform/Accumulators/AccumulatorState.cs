@@ -137,13 +137,18 @@ internal sealed class AccumulatorState
             throw new XsltDynamicException("XTDE3362", $"The accumulator '{def.Name}' is not applicable to the tree that contains the context node");
         if (data.Origin != null && data.Origin[x.Index] >= 0) return Get(def, data.OriginDoc!.GetNode(data.Origin[x.Index]), after);
         var table = TableFor(def, x.Document, data);
-        return after ? table.After[x.Index] : table.Before[x.Index];
+        // P6.0b: a table that is still being built (an end-phase rule asking for the value before its own node) answers for the nodes already
+        // reached; asking for one that is not yet computed is a real cycle (evaluate-046).
+        return (after ? table.After[x.Index] : table.Before[x.Index])
+            ?? throw new XsltDynamicException("XTDE3400", $"Circular reference: the accumulator '{def.Name}' depends on its own value");
     }
+
+    private readonly Dictionary<(object, XdmDocument), Table> _building = [];
 
     private Table TableFor(AccumulatorDefinition def, XdmDocument doc, TreeData data)
     {
         if (data.Tables.TryGetValue(def, out var t))
-            return t ?? throw new XsltDynamicException("XTDE3400", $"Circular reference: the accumulator '{def.Name}' depends on its own value");
+            return t ?? (_building.TryGetValue((def, doc), out var inProgress) ? inProgress : null) ?? throw new XsltDynamicException("XTDE3400", $"Circular reference: the accumulator '{def.Name}' depends on its own value");
         data.Tables[def] = null;
         try
         {
@@ -162,6 +167,8 @@ internal sealed class AccumulatorState
     {
         var before = new ISequence[doc.NodeCount];
         var after = new ISequence[doc.NodeCount];
+        var table = new Table(before, after);
+        _building[(def, doc)] = table;
         var root = doc.Root;
         var run = _run;
         var baseDc = run.GlobalContext.WithFocus(root, 1, 1);
@@ -219,7 +226,7 @@ internal sealed class AccumulatorState
                 }
             }
         }
-        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; }
-        return new Table(before, after);
+        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; _building.Remove((def, doc)); }
+        return table;
     }
 }

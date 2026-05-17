@@ -126,7 +126,9 @@ internal sealed class ConditionalGroup(Instruction[] items) : Instruction
         bool populated = parts.OfType<OutputBuffer>().Any(b => b.HasSignificantContent);
         foreach (var part in parts)
         {
-            if (part is OutputBuffer b) b.Flush(output);
+            // P6.0b: when nothing significant was written, the buffers hold only zero-length items; they are dropped, otherwise the separators
+            // between zero-length strings would still reach the output (si-on-non-empty-044).
+            if (part is OutputBuffer b) { if (populated) b.Flush(output); }
             else if (part is ValueTuple<ConditionalMarker, ExecContext> t && t.Item1.OnEmpty != populated) t.Item1.Execute(t.Item2, output);
         }
     }

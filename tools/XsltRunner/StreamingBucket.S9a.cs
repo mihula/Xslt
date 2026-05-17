@@ -18,9 +18,35 @@ public static class StreamingBucket
     public static Bucket Classify(TestSet set, TestCase tc, int level)
     {
         var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc), level);
+        if (bucket == Bucket.G && ImportsSchema(set, tc)) return Bucket.B;
         if (bucket == Bucket.G && ExpectsAnalysisError(tc.Result)) return Bucket.H;
         return bucket;
     }
+
+    /// <summary>
+    /// P6.0b: a streaming test whose stylesheet contains xsl:import-schema needs schema awareness although its dependencies do not say so
+    /// (the test sets declare only <c>streaming</c>); the engine answers XTSE1650, so it belongs to bucket B, not G.
+    /// </summary>
+    private static bool ImportsSchema(TestSet set, TestCase tc)
+    {
+        List<StylesheetRef> sheets = tc.Stylesheets;
+        string dir = set.Dir;
+        if (sheets.Count == 0 && tc.EnvRef != null && set.Environments.TryGetValue(tc.EnvRef, out var env)) { sheets = env.Stylesheets; dir = env.BaseDir; }
+        else if (sheets.Count == 0 && tc.InlineEnv != null) { sheets = tc.InlineEnv.Stylesheets; dir = tc.InlineEnv.BaseDir; }
+        foreach (var s in sheets)
+        {
+            if (s.File == null) continue;
+            try
+            {
+                var text = System.IO.File.ReadAllText(Path.GetFullPath(Path.Combine(dir, s.File.Replace('/', Path.DirectorySeparatorChar))));
+                if (ImportSchemaRx.IsMatch(text)) return true;
+            }
+            catch (IOException) { }
+        }
+        return false;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ImportSchemaRx = new(@"<([\w.-]+:)?import-schema[\s/>]", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     private static bool ExpectsAnalysisError(Assertion? a)
     {

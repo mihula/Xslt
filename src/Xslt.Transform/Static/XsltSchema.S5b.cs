@@ -16,5 +16,6 @@ internal static partial class XsltSchema
         b.E("evaluate", "xpath! as context-item base-uri:~ with-params namespace-context schema-aware:yn~", ContentModel.WithParamsAndFallback, instruction: true, since30: true);
         // xsl:source-document: loads a document and processes it as a tree (streamable="yes" is accepted and runs non-streaming).
         b.E("source-document", "href! streamable:yn use-accumulators validation type", ContentModel.SequenceConstructor, instruction: true, since30: true);
+        b.E("stream", "href! streamable:yn use-accumulators validation type", ContentModel.SequenceConstructor, instruction: true, since30: true);
     }
 }

@@ -96,6 +96,7 @@ internal sealed partial class StylesheetValidator
                 if (el.Parent is not { } merge || merge.Name != XsltNs.Xsl + "merge") throw Err("XTSE0010", "xsl:merge-action is allowed only as a child of xsl:merge");
                 break;
             case "source-document":
+            case "stream":
                 CheckSourceValidation(el);
                 break;
         }
