@@ -21,7 +21,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
         DeclareNames(cc, loader.Declarations);
         CompileDeclarations(cc, loader.Declarations);
-        return Build(cc, null);
+        return Build(cc, null, null, loader.Declarations);
     }
 
     /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
@@ -50,7 +50,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
     }
 
     /// <summary>Builds the immutable model from what the declaration handlers registered. <paramref name="link"/> (S6) carries what a package acquired from the packages it uses.</summary>
-    internal static StylesheetModel Build(CompileContext cc, Packages.PackageInfo? package, Packages.PackageLink? link = null)
+    internal static StylesheetModel Build(CompileContext cc, Packages.PackageInfo? package, Packages.PackageLink? link = null, IReadOnlyList<Declaration>? declarations = null)
     {
         // Mode tables: the rules of a mode plus the #all rules, best first.
         var allRules = Sort(cc.AllModeRules);
@@ -92,6 +92,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
+        // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.StreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
+        Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)
         {
             Outputs = outputs,

@@ -49,6 +49,9 @@ public sealed class TransformRequest
     /// <summary>The test requires enable_assertions to be absent (satisfied="false"): xsl:assert is not evaluated.</summary>
     public bool DisableAssertions { get; set; }
 
+    /// <summary>Phase 6: run the engine's streamability analysis (XsltCompilerOptions.StreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
+    public bool StreamabilityAnalysis { get; set; }
+
     /// <summary>The test requires dynamic_evaluation to be absent (satisfied="false"): xsl:evaluate is switched off.</summary>
     public bool DisableDynamicEvaluation { get; set; }
 

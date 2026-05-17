@@ -8,7 +8,12 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace XsltRunner;
 
-public enum Status { Pass, Fail, Skip, Crash, Timeout }
+public enum Status
+{
+    Pass, Fail, Skip, Crash, Timeout,
+    /// <summary>Bucket H (expects a streamability error) while the analysis is incomplete: neither a failure nor a regression, never put into a baseline. See <see cref="StreamingBucket.IsExpectedFail"/>.</summary>
+    ExpectedFail,
+}
 
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE").</param>
 /// <param name="Actual">For failures: "error:CODE", "value", "not-implemented", "crash: Type: message" or "timeout".</param>
@@ -39,18 +44,23 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var skip = SkipReason(set, tc);
         if (skip != null) return new(set.Name, tc.Name, Status.Skip, skip);
 
+        var bucket = StreamingBucket.Classify(set, tc, support.Level);
         TestResult? result = null;
-        var th = new Thread(() => result = Guard(set, tc), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
+        var th = new Thread(() => result = Guard(set, tc, bucket), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
         th.Start();
         // The catalog tests (misc/catalog) read every stylesheet of the whole suite (some 7000 documents): they get a longer limit.
         int limit = set.Name == "catalog" ? Math.Max(timeoutMs, 120_000) : timeoutMs;
         if (!th.Join(limit))
         {
             Interlocked.Increment(ref _abandoned);
-            return new(set.Name, tc.Name, Status.Timeout, $"no result after {limit} ms", tc.Result?.Kind ?? "", "timeout");
+            return MarkExpectedFail(bucket, new(set.Name, tc.Name, Status.Timeout, $"no result after {limit} ms", tc.Result?.Kind ?? "", "timeout"));
         }
-        return result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result");
+        return MarkExpectedFail(bucket, result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result"));
     }
+
+    /// <summary>An H test the analysis does not get right yet is "expected fail until P6", not a failure (see <see cref="StreamingBucket.IsExpectedFail"/>).</summary>
+    private static TestResult MarkExpectedFail(Bucket bucket, TestResult r) =>
+        StreamingBucket.IsExpectedFail(bucket, r.Status) ? r with { Status = Status.ExpectedFail, Detail = "expected-fail until P6 (" + r.Status + "): " + r.Detail } : r;
 
     /// <summary>The reason a test is not run (a bucket other than the runnable one, optional dependency, no assertion), or null.</summary>
     public string? SkipReason(TestSet set, TestCase tc)
@@ -65,9 +75,9 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         return null;
     }
 
-    private TestResult Guard(TestSet set, TestCase tc)
+    private TestResult Guard(TestSet set, TestCase tc, Bucket bucket)
     {
-        try { return RunCore(set, tc); }
+        try { return RunCore(set, tc, bucket); }
         catch (EnvError ex) { return new(set.Name, tc.Name, Status.Skip, "env: " + ex.Message); }
         catch (Exception ex) { return Crash(set, tc, ex, "harness"); }
     }
@@ -357,7 +367,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     // ------------------------------------------------------------------ run
 
-    private TestResult RunCore(TestSet set, TestCase tc)
+    private TestResult RunCore(TestSet set, TestCase tc, Bucket bucket)
     {
         var env = ResolveEnv(set, tc);
         var messages = new List<string>();
@@ -365,6 +375,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var resultDocs = new List<(Uri, OutputDocument)>();
         var req = BuildRequest(set, tc, env, messages, resultDocs);
         req.WarningHandler = w => { lock (warnings) warnings.Add(w); };
+        req.StreamabilityAnalysis = bucket == Bucket.H;   // P6.2: the streamability analysis runs for the tests that expect its error
 
         ActualResult actual;
         try

@@ -35,6 +35,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             if (request.PackageVersionLowest) options.PackageVersionPolicy = PackageVersionPolicy.Lowest;
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
             options.AllowDynamicEvaluation = !request.DisableDynamicEvaluation;
+            options.StreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // P6.2: bucket H only
             if (request.Packages.Count > 0)
             {
                 var libraries = request.Packages;

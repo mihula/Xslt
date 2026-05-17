@@ -29,5 +29,16 @@ public static class StreamingBucket
         return a.Kind is "any-of" && a.Children.Count > 0 && a.Children.All(ExpectsAnalysisError);
     }
 
-    public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || (level >= Applicability.Level30 && b == Bucket.G);
+    /// <summary>
+    /// F at 30 (A at 20), plus G and H at level 30. H (P6.2) runs with <c>XsltCompilerOptions.StreamabilityAnalysis</c> on; until the analysis is complete
+    /// (end of P6.3) an H test that fails is reported as <see cref="Status.ExpectedFail"/> (see <see cref="IsExpectedFail"/>), not as a failure.
+    /// </summary>
+    public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || (level >= Applicability.Level30 && b is Bucket.G or Bucket.H);
+
+    /// <summary>
+    /// True for the results of an H test that the analysis does not yet get right (fail, crash, timeout): the analysis lands in steps (P6.2, P6.3), so
+    /// these are "expected to fail until P6" and must neither count as failures nor as baseline regressions. An H test that passes is a pass.
+    /// When P6.4 declares the analysis complete this switch is removed (then H failures are plain failures).
+    /// </summary>
+    public static bool IsExpectedFail(Bucket b, Status s) => b == Bucket.H && s is Status.Fail or Status.Crash or Status.Timeout;
 }

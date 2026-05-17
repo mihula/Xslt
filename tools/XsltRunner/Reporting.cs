@@ -20,6 +20,7 @@ public static class Reporting
         int failed = c[Status.Fail] + c[Status.Crash] + c[Status.Timeout];
         int bucketSkips = rs.Count(IsBucketSkip);
         return $"total={rs.Count} passed={c[Status.Pass]} failed={failed} (assert-fail={c[Status.Fail]} engine-crash={c[Status.Crash]} timeout={c[Status.Timeout]}) " +
+               (c[Status.ExpectedFail] > 0 ? $"expected-fail-until-P6={c[Status.ExpectedFail]} " : "") +
                $"skipped={c[Status.Skip]} (outside bucket {Applicability.RunnableBucket(level)}={bucketSkips}, bucket {Applicability.RunnableBucket(level)} not run={c[Status.Skip] - bucketSkips})";
     }
 

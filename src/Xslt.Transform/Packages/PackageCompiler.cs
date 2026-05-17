@@ -492,7 +492,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XsltSecurityO
             PackageLinker.ApplyVisibility(u);
             link.UsedPackages.AddRange(order.Select(i => i.Model!));
         }
-        u.Model = StylesheetCompiler.Build(u.Cc, u.Info, link);
+        u.Model = StylesheetCompiler.Build(u.Cc, u.Info, link, u.Declarations);
         u.Handle.Index = order.Count;
         order.Add(u);
     }
