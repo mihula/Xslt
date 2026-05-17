@@ -70,6 +70,7 @@ internal static class CopyFunctions
         else NodeCopier.Copy(sink, node, true);
         foreach (var _ in elements) sink.EndElement();
         var tree = sink.Complete();
+        if (topIsDocument) Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(tree, chain[0]);   // P6.0b: the snapshot keeps the unparsed entities of the document
 
         INode cur = tree.Root;
         var shallow = new List<(XdmNode Copy, XdmNode Source)>();

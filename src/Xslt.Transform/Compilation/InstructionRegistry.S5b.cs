@@ -8,6 +8,7 @@ internal static partial class InstructionRegistry
     {
         Instruction("merge", Merge.MergeInstruction.Compile);
         Instruction("source-document", SourceDocumentInstruction.Compile);
+        Instruction("stream", SourceDocumentInstruction.Compile);   // P6.0b: xsl:stream (the XSLT 3.0 working-draft name) runs like xsl:source-document, non-streaming
         Instruction("evaluate", Evaluate.EvaluateInstruction.Compile);
     }
 }
