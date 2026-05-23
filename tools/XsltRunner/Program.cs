@@ -14,6 +14,8 @@ public sealed class CliOptions
     public int TimeoutMs { get; set; } = 20000;
     public bool Verbose { get; set; }
     public bool ExcludeHeavy { get; set; }
+    /// <summary>P6.2-A4: run the streamability analysis for every test at level 30 (bucket G included), to measure false rejections of the analysis.</summary>
+    public bool StreamabilityAll { get; set; }
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
     public bool CheckSurvey { get; set; }
@@ -42,6 +44,7 @@ public sealed class CliOptions
                 case "--timeout-ms": o.TimeoutMs = int.Parse(Next()); break;
                 case "--verbose": o.Verbose = true; break;
                 case "--exclude-heavy": o.ExcludeHeavy = true; break;
+                case "--streamability-all": o.StreamabilityAll = true; break;
                 case "--update-baseline": o.UpdateBaseline = true; break;
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--check-survey": o.CheckSurvey = true; break;
@@ -64,7 +67,7 @@ public sealed class CliOptions
 
 public static class Program
 {
-    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
+    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
         "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
@@ -104,9 +107,9 @@ public static class Program
         if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs);
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll };
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs));
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll };
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();

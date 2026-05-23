@@ -27,6 +27,9 @@ public sealed class EnvError(string message) : Exception(message);
 
 public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int timeoutMs)
 {
+    /// <summary>P6.2-A4: also run the streamability analysis for tests outside bucket H (measures false rejections on bucket G).</summary>
+    public bool StreamabilityAll { get; init; }
+
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssertionEvaluator _evaluator = new(support.Level >= Applicability.Level30);
     private int _abandoned;
@@ -375,7 +378,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var resultDocs = new List<(Uri, OutputDocument)>();
         var req = BuildRequest(set, tc, env, messages, resultDocs);
         req.WarningHandler = w => { lock (warnings) warnings.Add(w); };
-        req.StreamabilityAnalysis = bucket == Bucket.H;   // P6.2: the streamability analysis runs for the tests that expect its error
+        req.StreamabilityAnalysis = bucket == Bucket.H || StreamabilityAll;   // P6.2: the streamability analysis runs for the tests that expect its error
 
         ActualResult actual;
         try

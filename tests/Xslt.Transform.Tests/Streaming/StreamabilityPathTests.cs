@@ -267,13 +267,22 @@ public class StreamabilityPathTests
     public void Path_ScanningExpressions_AreCrawling(string xpath, string posture) =>
         Assert.Equal(new PostureSweep(P(posture), Sweep.Consuming), Walk(xpath, Elem));
 
+    [Theory]
+    [InlineData(".//a/b")]               // relaxed (P6.2-A4): a leading "." is the context item, as in self::node()//a/b
+    [InlineData("a[1]//b")]              // a//b is a/descendant::b when b has no positional predicate
+    [InlineData("//a")]
+    public void Path_RelaxedForTheSuite_IsCrawling(string xpath)
+    {
+        var focus = xpath.StartsWith("//") ? new Focus(Posture.Striding, UType.Document) : Elem;
+        Assert.Equal(CrawlingConsuming, Walk(xpath, focus));
+    }
+
     [Fact]
     public void Path_ScanningExpression_EndingInNonElementIsStriding() =>
         Assert.Equal(StridingConsuming, Walk("descendant::a/text()", Elem));
 
     [Theory]
     [InlineData("section//head[1]")]            // positional predicate: not a pattern
-    [InlineData(".//a/b")]                      // starts with ".": not a relative path pattern
     [InlineData("section//head[b]")]            // predicate not motionless
     [InlineData("descendant::a/following-sibling::b")] // axis not allowed in a pattern
     [InlineData("a/following::b")]

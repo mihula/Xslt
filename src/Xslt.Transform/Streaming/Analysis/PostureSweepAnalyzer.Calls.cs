@@ -47,19 +47,37 @@ internal sealed partial class PostureSweepAnalyzer
     private partial PostureSweep WalkCalls(Expr e, in Focus focus, Env env)
     {
         var f = focus;
+        PostureSweep result;
+        List<PostureSweep> args;
+        string rule;
         switch (e)
         {
             case FunctionCall c:
-                return ApplyFunctionCall(c, c.Args.Select(a => Walk(a, f, env)).ToList(), f, env);
+                args = c.Args.Select(a => Walk(a, f, env)).ToList();
+                result = ApplyFunctionCall(c, args, f, env);
+                rule = c.Name.Namespace == FunctionStreamabilityTable.Fn ? "sf-" + c.Name.Local : "sx-FunctionCall";
+                break;
             case DynamicCall d:
-                return ApplyDynamicCall(d, Walk(d.Target, f, env), d.Args.Select(a => Walk(a, f, env)).ToList(), f);
+                args = d.Args.Select(a => Walk(a, f, env)).Prepend(Walk(d.Target, f, env)).ToList();
+                result = ApplyDynamicCall(d, args[0], args.Skip(1).ToList(), f);
+                rule = "sx-DynamicCall";
+                break;
             case PartialCall p:
-                return ApplyPartialCall(p, p.Args.Where(a => a is not ArgumentPlaceholder).Select(a => Walk(a, f, env)).ToList(), f, env);
+                args = p.Args.Where(a => a is not ArgumentPlaceholder).Select(a => Walk(a, f, env)).ToList();
+                result = ApplyPartialCall(p, args, f, env);
+                rule = "sx-PartialCall";
+                break;
             case NamedFunctionRef n:
-                return ApplyNamedFunctionRef(n, f, env);
+                args = [];
+                result = ApplyNamedFunctionRef(n, f, env);
+                rule = "sx-NamedFunctionRef";
+                break;
             default:
                 return PostureSweep.Unknown;
         }
+        // A violation that arises at the call itself (not one inherited from an argument, which was reported where it arose) is reported here.
+        if (result.IsViolation && !args.Any(a => a.IsViolation)) Fail(env, rule, "the call violates the streamability rules of the function or of its operands");
+        return result;
     }
 
     // ---- helpers

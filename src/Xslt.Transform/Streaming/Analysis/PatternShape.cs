@@ -27,6 +27,7 @@ internal static class PatternShape
         switch (pattern)
         {
             case ContextItem: return Tri.Yes;
+            case FunctionCall or VarRef: return Tri.No;   // id('x'), $var: a rooted path
             case Binary { Op: BinaryOp.Union } u:
                 return And(IsMotionlessPattern(u.Left, analyzer, env, contextType), IsMotionlessPattern(u.Right, analyzer, env, contextType));
             case Path p:
@@ -48,6 +49,13 @@ internal static class PatternShape
             case Filter f:
                 {
                     if (IsRootedStart(f.Primary)) return Tri.No;
+                    // .[predicate]: the predicates are top-level predicates of the pattern, assessed against the context type.
+                    if (f.Primary is ContextItem)
+                    {
+                        var r = Tri.Yes;
+                        foreach (var pred in f.Predicates) r = And(r, IsMotionlessNonPositionalPredicate(pred, contextType, analyzer, env));
+                        return r;
+                    }
                     return Tri.Unknown;
                 }
             default: return Tri.Unknown;
@@ -84,6 +92,8 @@ internal static class PatternShape
     /// </summary>
     public static Tri IsMotionless(Expr e, in Focus focus, PostureSweepAnalyzer analyzer, Env env)
     {
+        // A pattern predicate is an outermost expression of a pattern: current() in it is climbing, motionless (19.8.9).
+        using var scope = analyzer.EnterScope(e, focus, isPattern: true);
         var r = analyzer.Walk(e, focus, Scratch(env));
         if (r.IsUnknown) return Tri.Unknown;
         return r.IsViolation || r.Sweep != Sweep.Motionless ? Tri.No : Tri.Yes;

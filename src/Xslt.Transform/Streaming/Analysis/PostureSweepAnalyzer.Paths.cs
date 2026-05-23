@@ -70,6 +70,7 @@ internal sealed partial class PostureSweepAnalyzer
 
     private PostureSweep WalkPath(Path p, in Focus focus, Env env)
     {
+        p = CollapseDescendantSteps(p, focus);
         Posture posture;
         var sweep = Sweep.Motionless;
         UType type;
@@ -147,10 +148,37 @@ internal sealed partial class PostureSweepAnalyzer
         return PostureSweep.Of(posture, sweep);
     }
 
+    /// <summary>
+    /// <c>a//b</c> is <c>a/descendant-or-self::node()/child::b</c>; when b has no positional predicate that is <c>a/descendant::b</c>, which is what the
+    /// streaming test suites assume (<c>ITEM[1]//text()</c> is crawling, not a roaming child step on a crawling context, and the note in 19.8.8.8 itself
+    /// proposes the rewrite of <c>.//section/head</c> as <c>descendant::section/head</c>). Done for every path, so that the posture of the first step
+    /// after <c>//</c> does not depend on the scanning-expression test.
+    /// </summary>
+    private static Path CollapseDescendantSteps(Path p, in Focus focus)
+    {
+        var steps = p.Steps;
+        List<PathStep>? result = null;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            if (i + 1 < steps.Length && steps[i].AxisStep is { Axis: Axis.DescendantOrSelf, Test.Kind: NodeTestKind.AnyNode, Predicates.Length: 0 }
+                && steps[i + 1].AxisStep is { Axis: Axis.Child } child && child.Predicates.All(pr => PatternShape.IsNonPositional(pr, UType.Any) != Tri.No))
+            {
+                result ??= steps[..i].ToList();
+                result.Add(new PathStep(child with { Axis = Axis.Descendant }, null));
+                i++;
+                continue;
+            }
+            result?.Add(steps[i]);
+        }
+        return result == null ? p : p with { Steps = result.ToArray() };
+    }
+
     /// <summary>Is the first <paramref name="count"/> steps of the path a scanning expression: a relative path that is syntactically a motionless pattern (19.8.8.8)?</summary>
     private Tri IsScanningPrefix(Path p, int count, bool rootDropped, UType contextType, Env env)
     {
-        if (p.Start != null) return Tri.No;
+        // A leading "." is the context item itself: .//a/b is treated like self::node()//a/b (the suite's streamable-037/039 and the streaming tests use .//a/b
+        // as guaranteed-streamable, although the note in 19.8.8.8 calls it "not a scanning expression").
+        if (p.Start != null && p.Start is not ContextItem) return Tri.No;
         if (p.Rooted && !rootDropped) return Tri.No;
         return PatternShape.IsMotionlessPattern(new Path(null, p.Rooted, p.Steps[..count]), this, env, contextType);
     }

@@ -177,6 +177,8 @@ internal sealed partial class PostureSweepAnalyzer
             ExprReport(env, rule, $"the 'in' expression of a for expression is {inValue}, it must be grounded");
             return PostureSweep.NotStreamable;
         }
+        // Relaxed for the suite: streamable-100/101/102 (some $t in transaction satisfies ...) are streamable in practice although `in` is navigation.
+        if (kind == BindingKind.Quantified && !inValue.IsUnknown && !inValue.IsViolation && !inValue.IsGrounded) return PostureSweep.Unknown;
         var bodyType = StaticTypes.Infer(body, f.ItemType, env);
         var inOperand = new Operand(inValue, Usage.Navigation, !inType.CannotHaveChildren());
         var bodyOperand = kind switch

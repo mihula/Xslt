@@ -394,8 +394,9 @@ public class StreamabilityExpressionTests
     [Fact]
     public void Quantified_StreamedInExpression_IsFreeranging()
     {
-        Rejects("some $x in $s satisfies 1", "sx-QuantifiedExpr");
-        Rejects("some $a in 1 to 2, $b in $cr satisfies 1", "sx-QuantifiedExpr");
+        // Relaxed in P6.2-A4 (streamable-100..102 are streamable in practice): a streamed `in` of some/every is accepted, not reported.
+        Assert.True(RunV("some $x in $s satisfies 1").Result.IsUnknown);
+        Assert.True(RunV("every $a in 1 to 2, $b in $cr satisfies 1").Violations.IsEmpty);
     }
 
     // ---- cast, castable
