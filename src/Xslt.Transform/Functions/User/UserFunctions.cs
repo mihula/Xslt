@@ -14,6 +14,17 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
 {
     public QName Name { get; } = name;
     public int Precedence { get; } = precedence;
+
+    /// <summary>P6.2-A5: the declared parameter names, types (null: no <c>as</c>) and result type, for the streamability analysis.</summary>
+    public QName[] ParameterNames { get; } = parameterNames;
+    public SeqType?[] ParameterTypes { get; } = parameterTypes;
+    public SeqType? ResultType { get; } = resultType;
+
+    /// <summary>P6.2-A5: the <c>streamability</c> attribute as written (trimmed); "unclassified" when absent.</summary>
+    public string Streamability { get; init; } = "unclassified";
+
+    /// <summary>P6.2-A5: the <c>xsl:function</c> element (the streamability pass analyses its body).</summary>
+    public XElement? Element { get; init; }
     public SequenceConstructor Body { get; set; } = SequenceConstructor.Empty;
 
     /// <summary>XSLT 3.0 (S1, declaration side): the function is <c>public</c> or <c>final</c> and so may be the initial function of a transformation.</summary>
@@ -46,10 +57,10 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
         using var inPackage = run.EnterPackage(Owner);
         var dc = run.GlobalContext.WithFocus(null, 0, 0);
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
-        for (int i = 0; i < parameterNames.Length; i++)
+        for (int i = 0; i < ParameterNames.Length; i++)
         {
-            var t = parameterTypes[i];
-            dc.SetVariable(parameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError == "XTTE0790" && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XPTY0004" : argumentError, $"Argument {i + 1} of {Name}()"));
+            var t = ParameterTypes[i];
+            dc.SetVariable(ParameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError == "XTTE0790" && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XPTY0004" : argumentError, $"Argument {i + 1} of {Name}()"));
         }
         var holder = run.Current;
         var savedCurrent = holder.Value;
@@ -61,7 +72,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
         try
         {
             var result = Body.Evaluate(ctx);
-            return resultType == null ? result : resultType.Convert(result, "XTTE0780", $"The result of {Name}()");
+            return ResultType == null ? result : ResultType.Convert(result, "XTTE0780", $"The result of {Name}()");
         }
         finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; run.RegexGroups.Match = savedGroups; }
     }
@@ -145,7 +156,7 @@ internal static partial class UserFunctions
         }
         var resultType = VariableValue.CompileType(cc, el, bodyScope);
         bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // S1: the declaration side; S6 gives it its package meaning
-        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, DeclaredAbstract = el.Attribute("visibility")?.Value.Trim() == "abstract", Memoize = Maps.FunctionMemo.IsRequested(cc, el) };
+        var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, DeclaredAbstract = el.Attribute("visibility")?.Value.Trim() == "abstract", Memoize = Maps.FunctionMemo.IsRequested(cc, el), Element = el, Streamability = el.Attribute("streamability")?.Value.Trim() is { Length: > 0 } sa ? sa : "unclassified" };
         function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
 
         var slot = cc.UserFunctions[(name, names.Length)];

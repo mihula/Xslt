@@ -178,7 +178,9 @@ internal sealed partial class PostureSweepAnalyzer
     {
         // A leading "." is the context item itself: .//a/b is treated like self::node()//a/b (the suite's streamable-037/039 and the streaming tests use .//a/b
         // as guaranteed-streamable, although the note in 19.8.8.8 calls it "not a scanning expression").
-        if (p.Start != null && p.Start is not ContextItem) return Tri.No;
+        // A5: a path that starts at the streaming parameter of a declared-streamable function ($n//x in a deep-descent function, W3C function-5016)
+        // is a scanning expression too: its steps are what the pattern rule looks at.
+        if (p.Start != null && p.Start is not ContextItem && !(p.Start is VarRef sv && env.Variables.ContainsKey(sv.Name))) return Tri.No;
         if (p.Rooted && !rootDropped) return Tri.No;
         return PatternShape.IsMotionlessPattern(new Path(null, p.Rooted, p.Steps[..count]), this, env, contextType);
     }
