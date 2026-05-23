@@ -243,15 +243,6 @@ public class StreamabilityPathTests
         Assert.Equal("sx-AxisStep", env.Violations.Items[0].Rule);
     }
 
-    [Fact]
-    public void Predicate_UnknownPredicate_IsAccepted()
-    {
-        // a literal or a comparison belongs to A1 (stub: Unknown): never a violation
-        var r = Walk("a[@x = 'y']", Elem, out var env);
-        Assert.False(r.IsViolation);
-        Assert.True(env.Violations.IsEmpty);
-    }
-
     // ---- paths (focus: striding element)
 
     [Theory]
@@ -302,10 +293,31 @@ public class StreamabilityPathTests
         Assert.Equal(PostureSweep.GroundedMotionless, Walk("a//b/following-sibling::*", Focus.Grounded));
 
     [Fact]
-    public void Path_ExpressionStep_UsesThePostureOfTheStep()
+    public void Path_ExpressionStep_IsAssessedInTheFocusOfThePrefix()
     {
-        // a/(b|c) style steps are analysed by the walker of their kind (A1); an unknown one makes the path unknown
-        Assert.True(Walk("a/(b | c)", Elem).IsUnknown);
+        // a/(b | c): the union rule (A1) in the focus of `a`; accepted
+        var r = Walk("a/(b | c)", Elem);
+        Assert.False(r.IsViolation);
+        // a/following::b is still the axis rule
+        AssertViolation("a/(following::b | c)", Elem, "sx-AxisStep");
+    }
+
+    [Fact]
+    public void Path_StartingWithAComma_ThenAChildStep_IsRoaming()
+    {
+        // sx-comma-201: ($extraItem, //ITEM)/PRICE: the comma is only transmission, //ITEM is crawling, the child step from a crawling
+        // context is roaming and the left side is not a scanning expression
+        AssertViolation("($extraItem, //ITEM)/PRICE", Doc, "sx-AxisStep");
+        // a grounded start is fine
+        Assert.Equal(PostureSweep.GroundedMotionless, Walk("($extraItem, $other)/PRICE", Doc));
+    }
+
+    [Fact]
+    public void Predicate_ComparisonsAreAssessedWithTheRulesOfA1()
+    {
+        Assert.Equal(StridingConsuming, Walk("a[@x = 'y']", Elem));   // an attribute has no subtree: motionless
+        AssertViolation("a[. = 'y']", Elem, "sx-AxisStep");           // the string value of the element is absorbed: consuming
+        AssertViolation("a[b = 'y']", Elem, "sx-AxisStep");
     }
 
     // ---- leading / and //
@@ -438,6 +450,13 @@ public class StreamabilityPathTests
     [Fact]
     public void Pattern_UnknownPredicate_IsUnknown_NotAViolation() =>
         Assert.Equal(Tri.Unknown, Motionless("p[foo(@a)]"));
+
+    [Theory]
+    [InlineData("p[@status = 'red']", "Yes")]
+    [InlineData("p[@class or @style]", "Yes")]
+    [InlineData("p[. = 'Introduction']", "No")]  // the string value is absorbed
+    [InlineData("p[preceding-sibling::p[1] = '']", "No")]
+    public void Pattern_PredicatesWithComparisons(string pattern, string expected) => Assert.Equal(Enum.Parse<Tri>(expected), Motionless(pattern));
 
     [Fact]
     public void Pattern_AssessmentDoesNotReportViolations()
