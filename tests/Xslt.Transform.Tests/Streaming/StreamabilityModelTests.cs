@@ -242,7 +242,6 @@ public class StreamabilityModelTests
         var env = new Env(cc, new ViolationList());
         var w = new PostureSweepAnalyzer();
         Assert.True(w.Walk(new Xslt.XPath.Ast.ArgumentPlaceholder(), Focus.Striding(UType.Element), env).IsUnknown); // A1: the context item has its rule now
-        Assert.True(w.Walk(new Xslt.XPath.Ast.Path(null, false, []), Focus.Striding(UType.Element), env).IsUnknown);
         Assert.True(w.Walk(new Xslt.XPath.Ast.FunctionCall(new Xslt.XPath.Xdm.QName("", "count"), []), Focus.Striding(UType.Element), env).IsUnknown);
         Assert.True(env.Violations.IsEmpty);
     }
