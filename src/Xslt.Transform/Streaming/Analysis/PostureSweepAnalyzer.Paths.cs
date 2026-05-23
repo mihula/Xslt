@@ -150,7 +150,9 @@ internal sealed partial class PostureSweepAnalyzer
     /// <summary>Is the first <paramref name="count"/> steps of the path a scanning expression: a relative path that is syntactically a motionless pattern (19.8.8.8)?</summary>
     private Tri IsScanningPrefix(Path p, int count, bool rootDropped, UType contextType, Env env)
     {
-        if (p.Start != null) return Tri.No;
+        // A5: a path that starts at the streaming parameter of a declared-streamable function ($n//x in a deep-descent function, W3C function-5016)
+        // is a scanning expression too: its steps are what the pattern rule looks at.
+        if (p.Start != null && !(p.Start is VarRef sv && env.Variables.ContainsKey(sv.Name))) return Tri.No;
         if (p.Rooted && !rootDropped) return Tri.No;
         return PatternShape.IsMotionlessPattern(new Path(null, p.Rooted, p.Steps[..count]), this, env, contextType);
     }

@@ -30,7 +30,9 @@ internal static partial class StreamabilityPass
     {
         if (declarations == null || !IsEnabled(cc.Options)) return;
         var violations = new ViolationList();
-        var ctx = new PassContext(cc, declarations, violations, new PostureSweepAnalyzer());
+        var analyzer = new PostureSweepAnalyzer();
+        UserFunctionClassifier.Install(cc, analyzer);   // A5: declared signatures and call rules of stylesheet functions
+        var ctx = new PassContext(cc, declarations, violations, analyzer);
         Guard(ctx, AnalyzeTemplates);
         Guard(ctx, AnalyzeFunctions);
         Guard(ctx, AnalyzeAccumulators);
