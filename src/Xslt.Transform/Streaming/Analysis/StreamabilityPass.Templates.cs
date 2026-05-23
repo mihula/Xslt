@@ -33,6 +33,7 @@ internal sealed class TemplateRuleAnalyzer
     {
         _ctx = ctx;
         _modes = ModeDeclarations.Build(ctx.Cc);
+        UserFunctionClassifier.Install(ctx.Cc, ctx.Expressions);   // A5: stylesheet function call rules (the pass runs the templates before the functions)
         _instructions = new InstructionAnalyzer(ctx, ResolveMode, IsStreamableMode, AttributeSetStreamable, FindNamedTemplate);
     }
 
