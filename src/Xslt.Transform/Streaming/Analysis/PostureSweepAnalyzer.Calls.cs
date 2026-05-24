@@ -98,6 +98,10 @@ internal sealed partial class PostureSweepAnalyzer
         var usages = FunctionStreamabilityTable.ArgumentUsages(ns, local, full) ?? [];
         for (int i = 0; i < n; i++)
             operands.Add(Op(args[i], i < usages.Length ? usages[i] : Usage.Absorption, CallSupport.EstimateType(call.Args[i], focus.ItemType)));
+        // fn:error() / error(x) / error(x, y) are deliberately NOT given the implicit `.` operand that the spec's Appendix list shows (19.8.9): that list is internally
+        // inconsistent (error() "equivalent to error(x, x, x, x, x, .)", error(x) to a 5-argument call, error(x, x) to a 3-argument call; the function has at most three
+        // parameters), no test of the suite depends on it, and applying it would reject every short-form error() call in a streaming context (the navigation
+        // usage of a striding `.` is free-ranging) with no real streaming problem: the call never reads the context item. A rejection needs a definite rule.
         if (implicitOp is { } imp && !(ns == FunctionStreamabilityTable.Fn && local == "error"))
         {
             var value = imp.Kind == ImplicitArgument.Root ? RootOfContext(focus) : ContextValue(focus);

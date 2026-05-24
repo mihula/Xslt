@@ -29,6 +29,15 @@ internal sealed partial class PostureSweepAnalyzer
         var right = Walk(m.Right, new Focus(left.Posture, leftType), env);
         if (right.IsUnknown) return PostureSweep.Unknown;
         if (right.IsViolation) return PostureSweep.NotStreamable;
+        // The right operand is higher-order (19.3): it is evaluated once per item of the left. With a grounded left no item of the left is a streamed node, so a
+        // right operand that still returns streamed nodes (a reference to a streaming parameter, as in `(1 to 5) ! $n`) returns the same streamed node for every
+        // item, which is no peer sequence in document order: 19.8.8.7 gives it the posture of the right operand, but the stream cannot deliver it more than once
+        // (su-shallow-descent-903). A grounded left that is a single item would be fine, but the cardinality is not known statically.
+        if (left.IsGrounded && !right.IsGrounded)
+        {
+            Fail(env, "sx-MapExpr", $"the right operand of '!' returns streamed nodes ({right}) independently of its grounded left operand, so it is evaluated more than once");
+            return PostureSweep.NotStreamable;
+        }
         return PostureSweep.Of(right.Posture, SweepOps.Max(left.Sweep, right.Sweep));
     }
 
