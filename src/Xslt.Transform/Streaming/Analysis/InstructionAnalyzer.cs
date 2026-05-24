@@ -77,7 +77,8 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
     {
         if (ast == null) return new Operand(PostureSweep.Unknown, usage);
         var env = EnvAt(el);
-        var site = new CallSiteContext(AccumulatorAfter: new AccumulatorAfterPosition(AccumulatorRulePhase.None, inSequenceConstructor, true, _precedingConsuming));
+        if (CurrentGroupOutsideGroup(ast, el)) return new Operand(PostureSweep.NotStreamable, usage, true, higherOrder, group);
+        var site = GroupSite(new AccumulatorAfterPosition(AccumulatorRulePhase.None, inSequenceConstructor, true, _precedingConsuming));
         int before = ViolationCount;
         var value = _x.WalkOutermost(ast, focus, env, false, site);
         // Some rules (function calls, special functions) return a violation without reporting it: report it at the expression when nothing was reported.
@@ -159,6 +160,8 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
         var ops = new List<Operand>();
         var type = UType.None;
         bool outer = _precedingConsuming, seenConsuming = false, onlyInstructions = true;
+        bool savedDirect = _groupDirect;
+        if (ChangesFocus(owner) && _groupSelect is { IsGrounded: false }) _groupDirect = false;
         foreach (var node in nodes)
         {
             _precedingConsuming = outer || seenConsuming;
@@ -184,6 +187,7 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
             if (!r.Value.IsUnknown && r.Value.Sweep == Sweep.Consuming) seenConsuming = true;
         }
         _precedingConsuming = outer;
+        _groupDirect = savedDirect;
         if (ops.Count == 0) return new InstructionResult(PostureSweep.GroundedMotionless, UType.None);
         if (ops.Count == 1 && onlyInstructions) return new InstructionResult(ops[0].Value, type);
         return new InstructionResult(Apply("si-sequence-constructor", owner, ops), type);
@@ -227,7 +231,14 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
             "assert" => Assert(e, focus, scope),
             "copy-of" => CopyOf(e, focus, scope),
             "copy" => Copy(e, focus, scope),
-            "sequence" or "on-empty" or "on-non-empty" => SequenceInstruction(e, focus, scope),
+            "sequence" or "on-empty" or "on-non-empty" or "break" => SequenceInstruction(e, focus, scope),
+            "for-each-group" => ForEachGroup(e, focus, scope),
+            "iterate" => Iterate(e, focus, scope),
+            "next-iteration" => NextIteration(e, focus, scope),
+            "fork" => Fork(e, focus, scope),
+            "map" => Map(e, focus, scope),
+            "map-entry" => MapEntry(e, focus, scope),
+            "try" => Try(e, focus, scope),
             "where-populated" => Body(e, focus, scope),
             "if" => If(e, focus, scope),
             "choose" => Choose(e, focus, scope),
