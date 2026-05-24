@@ -58,6 +58,10 @@ public class AccumulatorStreamabilityTests
         Assert.NotNull(T.Compile(Acc("yes", initial, $"<xsl:accumulator-rule match=\"{match}\" select=\"{select}\"/>"), On));
 
     [Fact]
+    public void AttributeResult_AtomizedByAtomicAccumulatorType_IsAccepted() =>
+        Assert.NotNull(T.Compile(Acc("yes", "0", "<xsl:accumulator-rule match=\"t\" select=\"if (@amount lt $value) then @amount else $value\"/>", "xs:double"), On));
+
+    [Fact]
     public void AccumulatorAfter_InEndPhaseRule_IsAccepted() =>
         Assert.NotNull(T.Compile(Acc("yes", "0", "<xsl:accumulator-rule match=\"fig\" phase=\"end\" select=\"accumulator-after('a') + 1\"/>"), On));
 

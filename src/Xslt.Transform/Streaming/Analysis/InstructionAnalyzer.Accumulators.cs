@@ -28,7 +28,9 @@ internal sealed partial class InstructionAnalyzer
                 var ast = ParseExpr(sel.Value, rule, scope);
                 if (ast == null) return PostureSweep.Unknown;
                 value = Exp(ast, rule, Usage.Absorption, focus).Value;
-                type = StaticTypes.Infer(ast, focus.ItemType, EnvAt(rule));
+                var env = EnvAt(rule);
+                StaticTypes.SetVariableType(env, Xslt.Transform.Accumulators.AccumulatorDefinition.ValueName, asType == null ? UType.Any : StaticTypes.OfSequenceType(asType));
+                type = StaticTypes.Infer(ast, focus.ItemType, env);
             }
             else if (rule.Nodes().Any(n => n is XElement || n is XText t && t.Value.Trim().Length > 0))
             {
