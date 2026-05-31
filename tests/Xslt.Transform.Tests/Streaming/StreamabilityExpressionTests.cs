@@ -283,7 +283,7 @@ public class StreamabilityExpressionTests
     [Fact]
     public void Intersect_AndExcept_FollowTheUnionRule()
     {
-        Accepts("$s intersect $s", CrawlingMotionless);
+        Accepts("$s intersect $s", StridingMotionless);   // relaxed in P6.3-C1 (si-group-055)
         Accepts("$s except $g", StridingMotionless);
         Rejects("$cl intersect $s", "sx-IntersectExpr");
         Rejects("$s except $cl", "sx-ExceptExpr");
