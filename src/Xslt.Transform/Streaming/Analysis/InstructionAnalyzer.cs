@@ -78,7 +78,7 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
         if (ast == null) return new Operand(PostureSweep.Unknown, usage);
         var env = EnvAt(el);
         if (CurrentGroupOutsideGroup(ast, el)) return new Operand(PostureSweep.NotStreamable, usage, true, higherOrder, group);
-        var site = GroupSite(new AccumulatorAfterPosition(AccumulatorRulePhase.None, inSequenceConstructor, true, _precedingConsuming));
+        var site = GroupSite(new AccumulatorAfterPosition(_accumulatorRulePhase, inSequenceConstructor, true, _precedingConsuming));
         int before = ViolationCount;
         var value = _x.WalkOutermost(ast, focus, env, false, site);
         // Some rules (function calls, special functions) return a violation without reporting it: report it at the expression when nothing was reported.
