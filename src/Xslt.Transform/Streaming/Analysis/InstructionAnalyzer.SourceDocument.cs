@@ -25,7 +25,35 @@ internal sealed partial class InstructionAnalyzer
             Report("si-source-document", e, $"the body of a streamable xsl:source-document must be grounded, but is {body.Value}");
 
         var href2 = Apply("si-source-document", e, ops);
+        // 19.8.4 (1) and (2): current-group()/current-merge-group() in the body for a group/merge that encloses the instruction: roaming and free-ranging.
+        if (UsesEnclosingGroup(e, "for-each-group", "current-group") || UsesEnclosingGroup(e, "merge-action", "current-merge-group"))
+            return InstructionResult.Of(PostureSweep.NotStreamable);
         return InstructionResult.Of(href2.IsUnknown ? href2 : PostureSweep.Of(Posture.Grounded, href2.Sweep));
+    }
+
+    /// <summary>True when the body of <paramref name="sd"/> calls <paramref name="function"/> outside of any nested <paramref name="container"/> while the instruction itself sits inside one (the nearest container of the call is then an ancestor of the instruction).</summary>
+    private static bool UsesEnclosingGroup(XElement sd, string container, string function)
+    {
+        var containerName = XsltNs.Xsl + container;
+        if (!sd.Ancestors().Any(a => a.Name == containerName)) return false;
+        var call = new System.Text.RegularExpressions.Regex(@"(?<![\w.:-])" + function + @"\s*\(");
+        bool Walk(XElement el)
+        {
+            foreach (var a in el.Attributes())
+                if (!a.IsNamespaceDeclaration && call.IsMatch(a.Value)) return true;
+            foreach (var n in el.Nodes())
+            {
+                if (n is XText t && call.IsMatch(t.Value)) return true;
+                if (n is XElement c && c.Name != containerName && Walk(c)) return true;
+            }
+            return false;
+        }
+        foreach (var n in sd.Nodes())
+        {
+            if (n is XText t && call.IsMatch(t.Value)) return true;
+            if (n is XElement c && c.Name != containerName && Walk(c)) return true;
+        }
+        return sd.Attributes().Any(a => !a.IsNamespaceDeclaration && a.Name.LocalName != "href" && call.IsMatch(a.Value));
     }
 
     /// <summary>Analyses the xsl:source-document instructions that no template rule of a streamable mode contains (those in named templates, functions, variables, other modes), each independent of the context it sits in.</summary>
@@ -33,9 +61,9 @@ internal sealed partial class InstructionAnalyzer
     {
         foreach (var decl in declarations)
         {
-            foreach (var sd in decl.Descendants(XsltNs.Xsl + "source-document").ToList())
+            foreach (var sd in decl.Descendants().Where(d => d.Name == XsltNs.Xsl + "source-document" || d.Name == XsltNs.Xsl + "merge").ToList())
             {
-                if (_sourceDocuments.Contains(sd)) continue;
+                if (_sourceDocuments.Contains(sd) || _merges.Contains(sd)) continue;
                 try { Instruction(sd, Focus.Grounded, scopeAt(sd)); }
                 catch (Exception) { /* accepted */ }
             }

@@ -241,6 +241,7 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
             "analyze-string" => AnalyzeString(e, focus, scope),
             "evaluate" => Evaluate(e, focus, scope),
             "source-document" => SourceDocument(e, focus, scope),
+            "merge" => Merge(e, focus, scope),
             _ => InstructionResult.Unknown, // for-each-group, iterate, fork, map, try, source-document, merge, ...: later packages
         };
     }
