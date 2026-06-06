@@ -33,3 +33,24 @@ Two independent goals, in this order:
 - `xsl:stream` has no instruction registration at all (no suite test uses it); mode/accumulator `Streamable` is stored but never read; function `streamability` is not stored.
 - No expression AST walker exists; a posture walker needs its own switch over `src/Xslt.XPath/Ast/Expr.cs`.
 - New package **P6.0b** (parallel to P6.1): fix the cheap G failures (classification of the 24 XTSE1650 tests, diagnose and fix the 22+6+1 others where the cause is a plain engine bug, register `xsl:stream` with the fallback).
+
+## Status 2026-11-12 (P6.0 to P6.3 done and merged)
+
+| Package | Status |
+| --- | --- |
+| P6.0 (survey) and P6.0b (cheap G fixes, `xsl:stream` registration) | done; `xsl:stream` is registered with the in-memory fallback |
+| P6.1 (design) | done, see [streaming-analysis.md](streaming-analysis.md); option `XsltCompilerOptions.StreamabilityAnalysis`, off by default |
+| P6.2 (templates in streamable modes) | done |
+| P6.3 (remaining constructs) | done |
+| P6.4 (claim `supports-streaming`, analysis on by default) | **not done, deliberately**: the analysis stays optional and off by default, `supports-streaming` stays `no`; to be revisited after the `sandp/*` measurement (919 cases, pending) |
+| P6.5 (execution through `StreamingCursor`) | open |
+| P6.6 (docs, baselines) | this update |
+
+Results:
+
+- Bucket H: 130 of 131 pass; `si-fork-953` is open (recorded as an expected failure in the runner).
+- Bucket G false rejections with `--streamability-all`: only `streaming-fallback-001` to `004`, which are non-streamable by design.
+- `fn:error()` implicit operand is deliberately not applied.
+- Level 30 baseline (`tools/XsltRunner/baseline-30.json`, `misc/unicode-90` excluded): 10 876 pass, 80 fail, 1 expected failure, 3 644 skipped; level 20: 5 904 pass, 59 fail; QT3 `--xpath 31`: 22 049 pass, 1 fail; `--xpath 20`: 15 212 pass, 0 fail.
+
+The "Starting point" figures at the top of this document (main e7b1494) are the state before Phase 6.

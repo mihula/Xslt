@@ -60,9 +60,11 @@ Gate: bucket C of the XSLT suite minus `strm/*` (about 4 000 tests). Own plan do
 - Serialization 3.1 (`json` and `adaptive` methods) as far as the suite requires.
 - `xsl:import-schema` stays out of scope.
 
-## Phase 6: streaming (Planned)
+## Phase 6: streaming (In progress)
 
 Gate: `strm/*` (2 542 tests) and the streaming-capable subset of the rest. Static streamability analysis (posture and sweep), execution through `StreamingCursor` (see [streaming.md](streaming.md)), bounded `Materialize()` as the fallback, the span-based UTF-8 token source. The largest single design item; decided with the data from Phase 5.
+
+Status 2026-11-12: P6.0 to P6.3 are done and merged (survey, design in [streaming-analysis.md](streaming-analysis.md), analysis for templates and the remaining constructs, `xsl:stream` registered with the fallback). The analysis is **optional and off by default** (`XsltCompilerOptions.StreamabilityAnalysis = false`, `system-property('xsl:supports-streaming')` stays `no`); this is a deliberate decision, to be revisited after the `sandp/*` measurement (919 cases, pending). Still open: execution through `StreamingCursor` (P6.5) and the decision on defaults (P6.4). Details and result numbers: [phase6-plan.md](phase6-plan.md).
 
 ## Phase 7: benchmarking, stress testing and optimization (Planned)
 
@@ -118,5 +120,11 @@ Phase 7 exit: published baseline and final numbers, no known O(N^2) hot path, do
 ## Status 2026-11-12 (after S9a and S9b)
 
 - XPath 3.1 at `--xpath 31`: 22 049 QT3 tests pass, 1 fails (baseline `tools/Qt3Runner/baseline-31.json`); XPath 2.0 gate unchanged at 15 212 pass, 0 fail.
-- XSLT 3.0 at `--xslt 30` (without `misc/unicode-90`): 10 742 pass, 108 fail, 3 751 skipped. S9a runs the streaming tests in memory (bucket G, 2 518 tests); bucket H (135 streamability-analysis tests that expect a streamability error) is classified but not run. S9b added the `xsl:evaluate` switch (`AllowDynamicEvaluation`), a package version policy (`PackageVersionPolicy`), whitespace stripping of the initial match selection and runner dependency toggles.
+- XSLT 3.0 at `--xslt 30` (without `misc/unicode-90`): 10 742 pass, 108 fail, 3 751 skipped (S9; after Phase 6 P6.0 to P6.3 see the next entry). S9a runs the streaming tests in memory (bucket G, 2 518 tests); bucket H (135 streamability-analysis tests that expect a streamability error) is classified but not run. S9b added the `xsl:evaluate` switch (`AllowDynamicEvaluation`), a package version policy (`PackageVersionPolicy`), whitespace stripping of the initial match selection and runner dependency toggles.
 - XSLT 2.0 gate (`--xslt 20`): 5 904 pass, 59 fail, all documented.
+
+## Status 2026-11-12 (after Phase 6 P6.0 to P6.3)
+
+- XSLT 3.0 at `--xslt 30` (without `misc/unicode-90`): 10 876 pass, 80 fail, 1 expected failure (`si-fork-953`), 3 644 skipped. Bucket H now runs (133 tests in H at this level, bucket G 2 494 after the classification fix).
+- XSLT 2.0 gate (`--xslt 20`): 5 904 pass, 59 fail, unchanged. XPath 3.1: 22 049 pass, 1 fail; XPath 2.0: 15 212 pass, 0 fail, unchanged.
+- The streamability analysis is optional and off by default; execution through `StreamingCursor` (P6.5) and the decision on defaults are open.

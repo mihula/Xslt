@@ -206,3 +206,7 @@ The tests assert generous bounds (allocation ratio above 20x, streaming live hea
 - **DTDs and entities are rejected** by the reader (`DtdProcessing.Prohibit`) when the cursor creates the reader itself. If you pass your own `XmlReader` to `Create(XmlReader, ...)`, its settings apply.
 - **Single consumer, not thread-safe.**
 - **No XPath expression evaluation over the stream.** `StreamSelect` handles simple paths only. `StreamNode` implements `INode`, but the general evaluator (`XPathExpression`) is developed and tested against `XdmNode` trees only; no test runs it over `StreamNode`. Evaluate arbitrary XPath on a streamed subtree via `Materialize()`.
+
+## Static streamability analysis
+
+The XSLT processor has an optional static streamability analysis (posture and sweep, XSLT 3.0 chapter 19), described in [streaming-analysis.md](streaming-analysis.md). It is enabled with `XsltCompilerOptions.StreamabilityAnalysis`, which is `false` by default; the processor still reports `system-property('xsl:supports-streaming')` as `no` and runs streamable constructs through the in-memory fallback. Execution of streamable stylesheets through `StreamingCursor` is not done yet (see [phase6-plan.md](phase6-plan.md)).

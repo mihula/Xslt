@@ -153,7 +153,7 @@ XSLT 3.0 requires XPath 3.1, which is itself the first big step; QT3 already giv
 
 1. **XPath 3.0/3.1 in `Xslt.XPath`**: inline/named/higher-order functions and partial application, `let`, `=>`, `!`, `||`, string templates are 4.0 (skip), maps and arrays, JSON functions, `fn:format-integer`, `fn:parse-xml`, `fn:serialize`, `fn:sort`, `fn:for-each`/`filter`/`fold-*`, `fn:apply`, `try/catch` is XQuery (skip), namespace axis, `fn:random-number-generator`, updated casting and error codes. Gate: QT3 `XP30+` then `XP31+` sets.
 2. **XSLT 3.0 non-streaming core** (bucket C minus `strm/*`, about 4 000 tests): `xsl:iterate`, `xsl:try`/`xsl:catch`, `xsl:map`/`xsl:map-entry`, `xsl:array`, `xsl:evaluate`, packages (`xsl:package`, `xsl:use-package`, visibility), `xsl:mode` (`on-no-match`, `on-multiple-match`, `use-accumulators`, `typed`), `xsl:accumulator`, `xsl:merge`, `xsl:where-populated`/`xsl:on-empty`/`xsl:on-non-empty`, `xsl:source-document`, `xsl:assert`, `xsl:context-item`, `xsl:global-context-item`, text value templates, shadow attributes, `xsl:fork`, `xsl:next-iteration`, `xsl:break`, `xsl:stream` fallback, JSON/`xml-to-json`, `xsl:import-schema` stays out of scope.
-3. **Streaming** (`strm/*`, 2 542 tests): static streamability analysis and execution through `StreamingCursor`; the biggest single design item, decided later with the data from step 2.
+3. **Streaming** (`strm/*`, 2 542 tests): static streamability analysis (implemented as an optional pass, off by default, see [phase6-plan.md](phase6-plan.md)) and execution through `StreamingCursor` (open); the biggest single design item.
 
 Each step gets its own plan document and work-package table in the same style as this one.
 
