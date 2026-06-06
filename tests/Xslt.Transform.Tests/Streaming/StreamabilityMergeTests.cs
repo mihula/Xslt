@@ -69,4 +69,16 @@ public class StreamabilityMergeTests
         // Since C1 the enclosing for-each-group is analysed too: group-by over a streamed select is rejected by si-for-each-group.
         Rejects(sheet, "si-for-each-group");
     }
+    private static string GroupWithSourceDocument(string select) =>
+        Head + "<xsl:mode streamable='yes'/><xsl:template match='Orders'><xsl:for-each-group select=\"" + select + "\" group-adjacent='@n'>" +
+        "<xsl:source-document href='x.xml' streamable='yes'><xsl:sequence select='count(current-group())'/></xsl:source-document></xsl:for-each-group></xsl:template></xsl:stylesheet>";
+
+    [Fact]
+    public void SourceDocumentInsideGroupOverGroundedSelect_UsingCurrentGroup_IsAccepted() =>
+        // P6.4c (si-group-051, 062): the group of a grounded select (copy-of()) holds no streamed node.
+        Accepts(GroupWithSourceDocument("Order/copy-of()"));
+
+    [Fact]
+    public void SourceDocumentInsideGroupOverStreamedSelect_UsingCurrentGroup_IsStillNotStreamable() =>
+        Rejects(GroupWithSourceDocument("Order"), "sf-count");
 }

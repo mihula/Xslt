@@ -26,7 +26,8 @@ internal sealed partial class InstructionAnalyzer
 
         var href2 = Apply("si-source-document", e, ops);
         // 19.8.4 (1) and (2): current-group()/current-merge-group() in the body for a group/merge that encloses the instruction: roaming and free-ranging.
-        if (UsesEnclosingGroup(e, "for-each-group", "current-group") || UsesEnclosingGroup(e, "merge-action", "current-merge-group"))
+        // P6.4c: over a grounded group select (e.g. Order/copy-of()) the group holds no streamed node, so reading it inside the other document is fine (si-group-051, 062).
+        if ((_groupSelect is not { IsGrounded: true } && UsesEnclosingGroup(e, "for-each-group", "current-group")) || UsesEnclosingGroup(e, "merge-action", "current-merge-group"))
             return InstructionResult.Of(PostureSweep.NotStreamable);
         return InstructionResult.Of(href2.IsUnknown ? href2 : PostureSweep.Of(Posture.Grounded, href2.Sweep));
     }

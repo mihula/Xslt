@@ -41,4 +41,10 @@ Rejected idea: treating `following-sibling`/`preceding-sibling` from an attribut
 
 ## Gates
 
-Normal suite (after merging main): level 20 5,904 passes, 0 regressions; level 30 10,876 baseline passes, 0 regressions; `--streamability-all` newly rejects only `streaming-fallback-001..006` and `si-for-each-group/si-group-051,062` (all XTSE3430 from other rules, none from the namespace-axis change).
+Normal suite (after merging main): level 20 5,904 passes, 0 regressions; level 30 10,876 baseline passes, 0 regressions; `--streamability-all` newly rejects only `streaming-fallback-001..006` (see below).
+
+## P6.4c: re-check of the attribute/namespace axis row (no change)
+
+The axis table was re-read in the REC (https://www.w3.org/TR/xslt-30/#streamability-of-axis-steps) and in the editor's draft at `w3.org/XML/Group/qtspecs/.../xslt-30/html/Overview.html` (same text): rows "Climbing: attribute, namespace -> Striding, Motionless", "Striding: self, attribute, namespace -> Striding, Motionless", "Crawling: attribute, namespace -> Striding, Motionless". Rule 3 (statically empty selection is grounded/motionless) also covers `parent::foo/descendant-or-self::document-node()` (roaming-free-rangingC). Both normative texts agree with `AxisPostures`, so the 101 + 21 test disagreements are test-suite expectations that predate the final text; nothing was changed. The sandp count stays 797 / 919.
+
+The only allowed set of newly rejected tests under `--streamability-all` is `streaming-fallback-001..006` (non-streamable by design: non-motionless patterns, crawling child axis, merge-source rules).
