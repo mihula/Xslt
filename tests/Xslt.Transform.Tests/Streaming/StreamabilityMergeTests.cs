@@ -66,7 +66,7 @@ public class StreamabilityMergeTests
         // 19.8.4 (1): current-group() of a for-each-group that encloses the xsl:source-document makes it roaming and free-ranging.
         var sheet = Head + "<xsl:mode streamable='yes'/><xsl:template match='item'><xsl:for-each-group select='a' group-by='.'>" +
                     "<xsl:source-document href='x.xml' streamable='yes'><xsl:sequence select='count(current-group())'/></xsl:source-document></xsl:for-each-group></xsl:template></xsl:stylesheet>";
-        // for-each-group itself is analysed by another package; the instruction is only analysed standalone here, which must not crash or reject.
-        Accepts(sheet);
+        // Since C1 the enclosing for-each-group is analysed too: group-by over a streamed select is rejected by si-for-each-group.
+        Rejects(sheet, "si-for-each-group");
     }
 }
