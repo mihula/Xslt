@@ -16,6 +16,8 @@ public sealed class CliOptions
     public bool ExcludeHeavy { get; set; }
     /// <summary>P6.2-A4: run the streamability analysis for every test at level 30 (bucket G included), to measure false rejections of the analysis.</summary>
     public bool StreamabilityAll { get; set; }
+    /// <summary>P6.4b: also run the W3C sweep-and-posture tests (tests/sandp, bucket S) at level 30; off by default.</summary>
+    public bool IncludeSandp { get; set; }
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
     public bool CheckSurvey { get; set; }
@@ -45,6 +47,7 @@ public sealed class CliOptions
                 case "--verbose": o.Verbose = true; break;
                 case "--exclude-heavy": o.ExcludeHeavy = true; break;
                 case "--streamability-all": o.StreamabilityAll = true; break;
+                case "--include-sandp": o.IncludeSandp = true; break;
                 case "--update-baseline": o.UpdateBaseline = true; break;
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--check-survey": o.CheckSurvey = true; break;
@@ -67,7 +70,7 @@ public sealed class CliOptions
 
 public static class Program
 {
-    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
+    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
         "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
@@ -156,12 +159,24 @@ public static class Program
             if (!o.Verbose && n % 50 == 0) Console.Error.WriteLine($"  ... {n}/{sets.Count} test-sets");
         });
 
+        if (o.IncludeSandp)
+        {
+            if (o.Level < Applicability.Level30) { Console.Error.WriteLine("--include-sandp applies to --xslt 30 only"); return 2; }
+            foreach (var s in Sandp.FindSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s) || setGlob.IsMatch(s.File)))
+            {
+                if (excludeGlob != null && SetMatches(excludeGlob, s)) continue;
+                var rs = Sandp.RunSet(o.Suite, s, n => testGlob == null || testGlob.IsMatch(n));
+                foreach (var r in rs) results.Add(r);
+                bucketCounts.AddOrUpdate(Bucket.S, rs.Count, (_, n) => n + rs.Count);
+                if (o.Verbose) foreach (var r in rs) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
+            }
+        }
         var all = results.ToList();
         var buckets = Enum.GetValues<Bucket>().ToDictionary(b => b, b => bucketCounts.GetValueOrDefault(b));
         Console.WriteLine();
         Console.Write(Reporting.SetTable(all));
         Console.WriteLine();
-        Console.WriteLine(Reporting.BucketLine(buckets, o.Level));
+        Console.WriteLine(Reporting.BucketLine(buckets, o.Level) + (o.IncludeSandp ? $" (includes bucket S sandp={buckets[Bucket.S]})" : ""));
         Console.WriteLine(Reporting.SummaryLine(all, o.Level));
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads + heavyExecutor.AbandonedThreads}");
         Reporting.WriteOutputs(o.Out, all, buckets, o.Level);

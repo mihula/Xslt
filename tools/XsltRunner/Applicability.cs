@@ -7,8 +7,8 @@ namespace XsltRunner;
 /// (Phase 6); B = needs schema awareness, XML 1.1, XSD 1.1 or XQuery (stays out); D = the spec dependency excludes XSLT 3.0; E = contradictory.
 /// C is not used at level 30. A and F are the runnable bucket of their level.
 /// </summary>
-/// <remarks>H (S9a) = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
-public enum Bucket { A, B, C, D, E, F, G, H }
+/// <remarks>S (P6.4b) = a sweep-and-posture test of tests/sandp (<c>--include-sandp</c>, level 30, not part of the catalog). H (S9a) = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
+public enum Bucket { A, B, C, D, E, F, G, H, S }
 
 public static class Applicability
 {

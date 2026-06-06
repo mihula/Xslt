@@ -68,6 +68,8 @@ internal static class AxisPostures
     /// <summary>The node kinds a node test accepts on an axis (a name or wildcard test selects the principal node kind of the axis).</summary>
     public static UType TestKinds(Axis axis, NodeTest test) => test.Kind switch
     {
+        // P6.4b: a namespace node's name is its prefix in no namespace, so a name test in a namespace (ex:foo, ex:*) never matches on the namespace axis.
+        NodeTestKind.Name or NodeTestKind.PrefixWildcard when axis == Axis.Namespace && NamespaceNodeNeverMatches(test) => UType.None,
         NodeTestKind.Name or NodeTestKind.Wildcard or NodeTestKind.NsWildcard or NodeTestKind.PrefixWildcard =>
             axis == Axis.Attribute ? UType.Attribute : axis == Axis.Namespace ? UType.Namespace : UType.Element,
         NodeTestKind.AnyNode => UType.Node,
@@ -80,6 +82,10 @@ internal static class AxisPostures
         NodeTestKind.NamespaceNode => UType.Namespace,
         _ => UType.Node,
     };
+
+    /// <summary>True for a Name test with a namespace or a <c>ns:*</c> test (the expanded name of a namespace node has no namespace).</summary>
+    internal static bool NamespaceNodeNeverMatches(NodeTest test) =>
+        test.Kind == NodeTestKind.PrefixWildcard ? !string.IsNullOrEmpty(test.Namespace) : test.Kind == NodeTestKind.Name && test.Name.Namespace.Length > 0;
 
     /// <summary>The static type of the axis step <c>axis::test</c> (ignoring predicates) in a context item of type <paramref name="cit"/>.</summary>
     public static UType StepType(Axis axis, NodeTest test, UType cit)

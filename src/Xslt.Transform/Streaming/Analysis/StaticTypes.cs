@@ -127,6 +127,7 @@ internal static class StaticTypes
     /// <summary>The node kinds a node test can select on an axis (a name test selects the principal node kind of the axis).</summary>
     public static UType TestKinds(NodeTest t, Axis axis) => t.Kind switch
     {
+        NodeTestKind.Name or NodeTestKind.PrefixWildcard when axis == Axis.Namespace && AxisPostures.NamespaceNodeNeverMatches(t) => UType.None,   // P6.4b
         NodeTestKind.Name or NodeTestKind.Wildcard or NodeTestKind.NsWildcard or NodeTestKind.PrefixWildcard =>
             axis == Axis.Attribute ? UType.Attribute : axis == Axis.Namespace ? UType.Namespace : UType.Element,
         NodeTestKind.AnyNode => UType.Node,

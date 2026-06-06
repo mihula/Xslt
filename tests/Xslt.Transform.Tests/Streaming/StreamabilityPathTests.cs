@@ -474,4 +474,22 @@ public class StreamabilityPathTests
         Assert.Equal(Tri.No, Motionless("p[following::b]", env));
         Assert.True(env.Violations.IsEmpty);
     }
+    // P6.4b: the expanded name of a namespace node has no namespace, so a name test in a namespace never selects on the namespace axis.
+    [Theory]
+    [InlineData("namespace::Q{http://example.com}foo")]
+    [InlineData("namespace::Q{http://example.com}*")]
+    [InlineData("a/namespace::Q{http://example.com}foo/following::b")]
+    public void NamespaceAxis_NameTestInNamespaceSelectsNothing(string xpath)
+    {
+        var r = Walk(xpath, Elem, out var env);
+        Assert.False(r.IsViolation, xpath);
+        Assert.True(env.Violations.IsEmpty);
+        Assert.True(r.IsGrounded, $"{xpath}: {r}");
+    }
+
+    [Theory]
+    [InlineData("namespace::foo")]
+    [InlineData("namespace::*")]
+    [InlineData("namespace::*:foo")]
+    public void NamespaceAxis_UnqualifiedNameTestStillSelectsNamespaceNodes(string xpath) => Assert.Equal(StridingMotionless, Walk(xpath, Elem));
 }
