@@ -295,8 +295,8 @@ public class StreamabilityInstructionTests
     // ---- unsupported instructions and failures are accepted
 
     [Fact]
-    public void InstructionsOfLaterPackages_AreAccepted() =>
-        Accepts(Sheet(Template("<xsl:iterate select='a'><xsl:value-of select='.'/><xsl:value-of select='.'/></xsl:iterate><xsl:value-of select='b'/>")));
+    public void IterateBody_IsAnalysed_SinceC1() =>
+        Rejects(Sheet(Template("<xsl:iterate select='a'><xsl:value-of select='.'/><xsl:value-of select='.'/></xsl:iterate>")), "si-sequence-constructor");
 
     [Fact]
     public void MatchType_OfPatterns()

@@ -130,6 +130,10 @@ internal sealed partial class PostureSweepAnalyzer
         var sweep = SweepOps.Max(l.Sweep, r.Sweep);
         if (l.IsGrounded && r.IsGrounded) return PostureSweep.Of(Posture.Grounded, sweep);
         if (l.Posture == Posture.Climbing && r.Posture == Posture.Climbing) return PostureSweep.Of(Posture.Climbing, sweep);
+        // Relaxed (si-group-055, bucket G: apply-templates select="current-group() except ."): the intersection or difference of two striding
+        // operands keeps a subset of the peers of the first, so it stays striding.
+        if (b.Op is BinaryOp.Intersect or BinaryOp.Except && l.Posture == Posture.Striding && r.Posture == Posture.Striding)
+            return PostureSweep.Of(Posture.Striding, sweep);
         if (l.Posture is Posture.Striding or Posture.Crawling && r.Posture is Posture.Striding or Posture.Crawling)
             return PostureSweep.Of(Posture.Crawling, sweep);
         var rule = b.Op switch { BinaryOp.Union => "sx-UnionExpr", BinaryOp.Intersect => "sx-IntersectExpr", _ => "sx-ExceptExpr" };
