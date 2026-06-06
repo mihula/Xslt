@@ -201,7 +201,7 @@ public class UserFunctionStreamabilityTests
     {
         var ex = Assert.ThrowsAny<XsltStaticException>(() => T.Compile(xsl, On));
         Assert.Equal("XTSE3430", ex.ErrorCode);
-        Assert.True(ex.Message.Contains(rule) || ex.Message.Contains("sx-"), ex.Message);   // the function rule itself or an expression rule inside the body
+        Assert.True(ex.Message.Contains(rule) || ex.Message.Contains("sx-") || ex.Message.Contains("sf-"), ex.Message);   // the function rule itself or an expression rule inside the body
     }
 
     [Theory]
@@ -243,9 +243,40 @@ public class UserFunctionStreamabilityTests
     public void Declaration_IsNotAnalysedWithoutTheOption() =>
         Assert.NotNull(T.Compile(Fn("filter", "node()", "$n/.."), new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 }));
 
+    private static string FnBody(string category, string asParam, string body, string? asResult = null) =>
+        Head + $"<xsl:function name=\"f:g\" streamability=\"{category}\"{(asResult == null ? "" : $" as=\"{asResult}\"")}><xsl:param name=\"n\" as=\"{asParam}\"/>{body}</xsl:function>" +
+        "<xsl:template name=\"main\"><xsl:sequence select=\"1\"/></xsl:template></xsl:stylesheet>";
+
+    [Fact]
+    public void Body_WithGeneralInstructions_IsAnalysed()
+    {
+        // an xsl:if with a motionless test and body in an inspection function is fine ...
+        Assert.NotNull(T.Compile(FnBody("inspection", "node()", "<xsl:if test=\"exists($n/@id)\"><xsl:sequence select=\"name($n)\"/></xsl:if>", "xs:string?"), On));
+        // ... but a consuming xsl:value-of is not motionless
+        Rejected(FnBody("inspection", "node()", "<xsl:value-of select=\"$n\"/>", "xs:string"), "su-inspection");
+    }
+
     [Fact]
     public void Body_WithInstructionsThatAreNotUnderstood_IsAccepted() =>
-        Assert.NotNull(T.Compile(Head + "<xsl:function name=\"f:g\" streamability=\"inspection\"><xsl:param name=\"n\" as=\"node()\"/><xsl:copy-of select=\"$n\"/><xsl:apply-templates select=\"$n\"/></xsl:function></xsl:stylesheet>", On));
+        Assert.NotNull(T.Compile(FnBody("inspection", "node()", "<xsl:fork><xsl:sequence select=\"name($n)\"/></xsl:fork>"), On));
+
+    // su-shallow-descent-903: the right operand of '!' is evaluated once per item of a grounded left operand, so a streamed node on the right is returned several times
+    [Fact]
+    public void SimpleMap_GroundedLeftWithStreamedRight_IsRejected()
+    {
+        Rejected(FnBody("shallow-descent", "node()", "<xsl:sequence select=\"(1 to 5) ! $n\"/>"), "sx-MapExpr");
+        Assert.NotNull(T.Compile(FnBody("shallow-descent", "node()", "<xsl:sequence select=\"$n/* ! .\"/>"), On));                 // streamed left: the right is relative to it
+        Assert.NotNull(T.Compile(FnBody("inspection", "node()", "<xsl:sequence select=\"(1 to 5) ! name($n)\"/>"), On));          // grounded right (inspection of the parameter)
+    }
+
+    // su-absorbing-205: the content of xsl:copy select= reads streamed nodes that do not come from the selected node
+    [Fact]
+    public void Copy_WithSelectAndContentReadingTheStreamingParameter_IsRejected()
+    {
+        Rejected(FnBody("absorbing", "element()*", "<xsl:copy select=\"head($n)\"><xsl:sequence select=\"count(tail($n))\"/></xsl:copy>", "element()?"), "si-copy");
+        // content that navigates from the selected node keeps the relaxed reading (G tests si-copy-A)
+        Assert.NotNull(T.Compile(FnBody("absorbing", "element()*", "<xsl:copy select=\"head($n)\"><xsl:sequence select=\"count(*)\"/></xsl:copy>", "element()?"), On));
+    }
 
     [Fact]
     public void Violation_NamesRuleAndLocation()

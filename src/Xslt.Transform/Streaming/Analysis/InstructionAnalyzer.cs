@@ -32,7 +32,34 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
 
     // ---------------------------------------------------------------- helpers
 
-    private Env EnvAt(XElement el) => new(_cc, _v, el);
+    private Env EnvAt(XElement el)
+    {
+        var env = new Env(_cc, _v, el);
+        foreach (var (name, value, type) in _streamingVariables)
+        {
+            env.Variables[name] = value;
+            if (type is { } t) StaticTypes.SetVariableType(env, name, t);
+        }
+        return env;
+    }
+
+    private readonly List<(QName Name, PostureSweep Value, UType? Type)> _streamingVariables = [];
+
+    /// <summary>Binds a variable to a streamed value for the instructions analysed from now on (the streaming parameter of a declared-streamable function, 19.8.5).</summary>
+    public void BindStreamingVariable(QName name, PostureSweep value, UType? type) => _streamingVariables.Add((name, value, type));
+
+    /// <summary>Removes the variables bound by <see cref="BindStreamingVariable"/>.</summary>
+    public void ClearStreamingVariables() => _streamingVariables.Clear();
+
+    /// <summary>True when an attribute or text value below the content of <paramref name="e"/> mentions a variable bound by <see cref="BindStreamingVariable"/> (a textual check: conservative in the sense that only bound names are looked for).</summary>
+    private bool ContentReferencesStreamingVariable(XElement e)
+    {
+        if (_streamingVariables.Count == 0) return false;
+        var needles = _streamingVariables.Select(b => "$" + b.Name.Local).ToList();
+        bool Mentions(string s) => needles.Any(n => s.Contains(n, StringComparison.Ordinal));
+        return e.Descendants().Any(d => d.Attributes().Any(a => !a.IsNamespaceDeclaration && Mentions(a.Value)))
+            || e.DescendantNodes().OfType<XText>().Any(t => Mentions(t.Value));
+    }
 
     private int ViolationCount => _v.Items.Count;
 
@@ -336,7 +363,12 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
         // is not counted as consuming.
         // Likewise the content of xsl:copy is not treated as higher-order although 19.8.4.12 says so when select is present: si-copy-A (cy-047, cy-052:
         // <xsl:copy select="special/node()[4]"><xsl:copy-of select="child::node()"/>) and many other bucket G tests have a consuming body there. Narrowed for the suite.
-        var selectOperand = hasSelect && !select.Value.IsUnknown && !select.Value.IsViolation && !select.Value.IsGrounded ? select with { Value = PostureSweep.Of(select.Value.Posture, Sweep.Motionless) } : select;
+        // The strict rule (select inspected with its own sweep, content higher-order) is kept where the content reads streamed nodes that do not come from the
+        // selected node: a reference to a streaming function parameter (su-absorbing-205: <xsl:copy select="head($elements)"> with mf:nest(tail($elements)) inside,
+        // the content needs the siblings after the copied node, which the stream has not delivered while that node is open). Content that navigates from the
+        // selected node (child::node(), current-group()) keeps the relaxed reading above.
+        bool strict = hasSelect && ContentReferencesStreamingVariable(e);
+        var selectOperand = hasSelect && !strict && !select.Value.IsUnknown && !select.Value.IsViolation && !select.Value.IsGrounded ? select with { Value = PostureSweep.Of(select.Value.Posture, Sweep.Motionless) } : select;
         ops.Add(selectOperand);
         bool badSet = AttributeSetsNotStreamable(e, scope) is { } bad && Fail("si-copy", e, bad);
         if (HasContent(e))
@@ -349,7 +381,7 @@ internal sealed partial class InstructionAnalyzer(PassContext ctx, Func<XElement
                 else if (select.Value.IsUnknown) bodyFocus = Focus.Grounded;
                 else bodyFocus = new Focus(select.Value.Posture, StaticTypes.Infer(selectAst!, focus.ItemType, EnvAt(e)));
             }
-            if (!skip && Content(e, Usage.Absorption, bodyFocus, scope, higherOrder: false) is { } c) ops.Add(c);
+            if (!skip && Content(e, Usage.Absorption, bodyFocus, scope, higherOrder: strict) is { } c) ops.Add(c);
         }
         var v = Apply("si-copy", e, ops);
         return InstructionResult.Of(badSet ? PostureSweep.NotStreamable : v);

@@ -196,6 +196,25 @@ internal sealed class TemplateRuleAnalyzer
             _ctx.Violations.Add("st-template", $"the body of a template rule in a streamable mode must be grounded (posture {body.Value.Posture.ToString().ToLowerInvariant()} for the required type)", el);
     }
 
+    /// <summary>
+    /// The posture and sweep of the body of a declared-streamable stylesheet function (19.8.5): its sequence constructor analysed with focus roaming and item
+    /// type U{}, with the first parameter bound to <paramref name="firstParameter"/> (the value its category gives a reference to the streaming parameter).
+    /// Unknown when the body cannot be analysed.
+    /// </summary>
+    public PostureSweep FunctionBody(XElement fn, IReadOnlyList<QName> parameterNames, PostureSweep firstParameter, UType? firstType)
+    {
+        var scope = _ctx.Cc.RootScopeFor(fn);
+        foreach (var p in parameterNames) scope = scope.WithVariable(p);
+        _instructions.ClearStreamingVariables();
+        _instructions.BindStreamingVariable(parameterNames[0], firstParameter, firstType);
+        try
+        {
+            var nodes = fn.Nodes().Where(n => n is not XElement { Name.LocalName: "param", Name.NamespaceName: XsltNs.Uri });
+            return _instructions.Constructor(nodes, Focus.Roaming, scope, fn).Value;
+        }
+        finally { _instructions.ClearStreamingVariables(); }
+    }
+
     private static bool IsLeading(XNode n) => n switch
     {
         XText t => t.Value.Trim().Length == 0,
