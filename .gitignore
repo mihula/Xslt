@@ -7,3 +7,11 @@ qt3-results/
 xslt-results/
 xslt-tmp/
 qt3-tmp/
+
+# Regenerable test and runner output
+xslt-results*/
+qt3-results*/
+xslt-tmp/
+qt3-tmp/
+TestResults/
+*.dmp
