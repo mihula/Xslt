@@ -13,6 +13,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [xslt-support.md](xslt-support.md) | XSLT inventory (instructions, declarations, functions, system properties), implementation-defined choices, limits, test runner profile, documented failures of the 2.0 gate |
 | [streaming.md](streaming.md) | Streaming cursor reference: API, axes, `StreamSelect`, memory characteristics, limits |
 | [streaming-analysis.md](streaming-analysis.md) | Static streamability analysis (posture and sweep): rules, model, pipeline, measurements and history |
+| [streaming-execution.md](streaming-execution.md) | Design (E2) of executing streamable XSLT through the streaming cursor: ranked shapes, window model, fallback, option, memory method, task split |
 | [security.md](security.md) | Security model: DTD and entity limits, file and network policy, dynamic evaluation |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate); do not edit by hand |
