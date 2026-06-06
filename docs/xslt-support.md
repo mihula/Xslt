@@ -1,22 +1,24 @@
-# XSLT 2.0 support
+# XSLT implementation notes
 
-What the XSLT processor in `src/Xslt.Transform` supports, which implementation-defined choices it makes, where its limits are, and why the tests it does not pass do not pass. The XPath 2.0 and F&O layer has its own document, [xpath-support.md](xpath-support.md); the design is in [xslt-architecture.md](xslt-architecture.md); the measured conformance (passing, failing and not-run counts per area and test set) is the generated [xslt-status.md](xslt-status.md).
+Detail document behind [spec-coverage.md](spec-coverage.md) (which says what is available per specification): the XSLT 2.0 instruction, declaration and function inventory, XSLT 3.0 additions, implementation-defined choices, known limits, the test runner profile and the documented failures of the XSLT 2.0 conformance gate. The design is in [xslt-architecture.md](xslt-architecture.md); the measured conformance (passing, failing and not-run counts per area and test set, XSLT 2.0 gate) is the generated [xslt-status.md](xslt-status.md). The "Documented failures" section covers the XSLT 2.0 gate (`--xslt 20`) only; the failures of the XSLT 3.0 level are listed per run in `xslt-results-30/failures-summary.md` (generated, not committed).
 
 Everything in the first sections was checked against the source, not against intentions: the instruction and declaration lists against `Compilation/InstructionRegistry.cs`, the function lists against the `RegisterFn` calls in `Functions/`, the system properties against `Functions/Xslt/SystemFunctions.cs`.
 
 ## Scope
 
-A plain, non-schema-aware XSLT 2.0 processor with XPath 1.0 backwards-compatible mode, serialization (xml, xhtml, html 4.01, text), `xsl:result-document`, `xsl:character-map`, `xsl:function`, grouping, keys, regular-expression instructions, `xsl:number`, decimal formats and the date and time formatting functions. Target: at least 98 % of the XSLT 2.0-applicable tests of the W3C `xslt30-test` suite ("bucket A", see [testing.md](testing.md)); every other bucket A test is documented below.
+A non-schema-aware XSLT 2.0 and 3.0 processor (3.0 without streaming execution, see Known limits) with XPath 1.0 backwards-compatible mode, serialization (xml, xhtml, html 4.01, text; json and adaptive at 3.0), `xsl:result-document`, `xsl:character-map`, `xsl:function`, grouping, keys, regular-expression instructions, `xsl:number`, decimal formats and the date and time formatting functions. The sections below list the XSLT 2.0 inventory first and the XSLT 3.0 additions after it.
 
 ## Instructions
 
-Registered in `InstructionRegistry` (these are what `element-available()` reports):
+Registered in `InstructionRegistry` (these are what `element-available()` reports; the XSLT 3.0 instructions are listed after the XSLT 2.0 ones):
 
 `xsl:analyze-string`, `xsl:apply-imports`, `xsl:apply-templates`, `xsl:attribute`, `xsl:call-template`, `xsl:choose`, `xsl:comment`, `xsl:copy`, `xsl:copy-of`, `xsl:document`, `xsl:element`, `xsl:for-each`, `xsl:for-each-group`, `xsl:if`, `xsl:message`, `xsl:namespace`, `xsl:next-match`, `xsl:number`, `xsl:perform-sort`, `xsl:processing-instruction`, `xsl:result-document`, `xsl:sequence`, `xsl:sort`, `xsl:text`, `xsl:value-of`, `xsl:variable`.
 
 Handled by their parent instruction rather than registered: `xsl:when` and `xsl:otherwise` (in `xsl:choose`), `xsl:matching-substring` and `xsl:non-matching-substring` (in `xsl:analyze-string`), `xsl:with-param` (in `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`), `xsl:param` (templates, functions), `xsl:sort` (also in `xsl:for-each`, `xsl:apply-templates`, `xsl:for-each-group`, `xsl:perform-sort`) and `xsl:fallback`. Literal result elements and attribute value templates are of course supported (text value templates are XSLT 3.0 and are not).
 
-`xsl:fallback` is honoured in forwards-compatible mode (`version` above 2.0) and for extension instructions (a namespace in `extension-element-prefixes`: the fallback children, otherwise XTDE1450 at run time).
+`xsl:fallback` is honoured in forwards-compatible mode and for extension instructions (a namespace in `extension-element-prefixes`: the fallback children, otherwise XTDE1450 at run time).
+
+**XSLT 3.0 additions** (registered in 3.0 mode; in 2.0 mode they are XTSE0010/XTSE0090 as in a 2.0 processor): `xsl:iterate`, `xsl:next-iteration`, `xsl:break`, `xsl:try`, `xsl:catch`, `xsl:map`, `xsl:map-entry`, `xsl:copy` with `select`, `xsl:evaluate` (switchable with `XsltCompilerOptions.AllowDynamicEvaluation`), `xsl:merge`, `xsl:fork`, `xsl:where-populated`, `xsl:on-empty`, `xsl:on-non-empty`, `xsl:source-document`, `xsl:assert`, `xsl:stream` (registered with the in-memory fallback); declarations `xsl:mode`, `xsl:accumulator`, `xsl:global-context-item`, `xsl:context-item`, `xsl:use-package`, `xsl:expose`, `xsl:override`/`xsl:accept` and `xsl:package` as root; text value templates and `expand-text`, shadow attributes, static parameters and `use-when` with XPath 3.1, patterns of XSLT 3.0, `xsl:function` with `cache`, `new-each-time` and first-class use. XSLT 3.0 functions: `accumulator-before`, `accumulator-after`, `available-system-properties`, `copy-of`, `snapshot`, `current-merge-group`, `current-merge-key`, `stream-available`, `unparsed-text-lines`, `fn:transform` (through `ITransformHook`), `fn:parse-xml`/`fn:json-doc` hooks. Streaming: `streamable` attributes are accepted and run through the in-memory fallback; `system-property('xsl:supports-streaming')` is `no`; the optional static analysis is described in [streaming-analysis.md](streaming-analysis.md).
 
 ## Declarations and modules
 
@@ -28,11 +30,11 @@ Handled by their parent instruction rather than registered: `xsl:when` and `xsl:
 | --- | --- |
 | XSLT 2.0 | `current`, `current-group`, `current-grouping-key`, `key`, `document`, `format-number`, `format-date`, `format-time`, `format-dateTime`, `generate-id`, `system-property`, `element-available`, `function-available`, `type-available`, `unparsed-entity-uri`, `unparsed-entity-public-id`, `unparsed-text`, `unparsed-text-available`, `regex-group` |
 | XSLT-aware replacements of F&O functions | `base-uri` (honours `xml:base` per element) and `document-uri`; `doc`, `collection`, `id` and `idref` are the F&O functions, and `doc` and `collection` go through the transformation's document and collection resolvers |
-| Extra | `current-output-uri` (XSLT 3.0 function; harmless in 2.0) |
+| Extra | `current-output-uri` (XSLT 3.0 function) |
 | XPath 2.0 / F&O 2.0 | all of them; 15 212 of the 15 369 in-scope QT3 tests pass, the rest are optional features (see [qt3-status.md](qt3-status.md)) |
 | User-defined | `xsl:function` (with `as`, overloading by arity) |
 
-`system-property()` answers `xsl:version` = `2.0`, `xsl:vendor` = `Xslt.Transform`, `xsl:product-name`, `xsl:product-version`, `xsl:is-schema-aware` = `no`, `xsl:supports-serialization` = `yes`, `xsl:supports-backwards-compatibility` = `yes`, `xsl:supports-namespace-axis` = `yes`, `xsl:supports-streaming` = `no`, `xsl:supports-dynamic-evaluation` = `no`, `xsl:xpath-version` = `2.0`, `xsl:xsd-version` = `1.0`; every other name gives the empty string. `function-available('exsl:node-set')` and every other extension function is false.
+`system-property()` answers (in 3.0 mode, the default) `xsl:version` = `3.0`, `xsl:xpath-version` = `3.1`, `xsl:supports-dynamic-evaluation` = `yes` (`no` when `AllowDynamicEvaluation` is off) and `xsl:supports-higher-order-functions` = `yes`; in 2.0 mode `2.0`, `2.0`, `no` and no value. In both modes: `xsl:vendor` = `Xslt.Transform`, `xsl:product-name`, `xsl:product-version`, `xsl:is-schema-aware` = `no`, `xsl:supports-serialization` = `yes`, `xsl:supports-backwards-compatibility` = `yes`, `xsl:supports-namespace-axis` = `yes`, `xsl:supports-streaming` = `no`, `xsl:xsd-version` = `1.0`; every other name gives the empty string. `function-available('exsl:node-set')` and every other extension function is false.
 
 ## Implementation-defined choices
 
@@ -66,15 +68,15 @@ XSLT 2.0 leaves these to the implementation (appendix D of the specification). C
 | --- | --- |
 | Schema awareness | None. `xsl:import-schema` is XTSE1650, `type` attributes and any validation other than `strip` are rejected (XTSE1660), and all typed-value behaviour is that of untyped data. Tests that need it are bucket B and are not run. |
 | XML 1.1 | Not supported (`undeclare-prefixes` namespace undeclarations are never written; XML 1.1 documents are not read). Bucket B. |
-| Streaming | `xsl:stream`, `xsl:mode streamable`, `xsl:merge` and friends are not implemented; every transformation builds the source tree. The streaming cursor of the XPath library is a separate component. Bucket B. |
-| XSLT 3.0 | Almost none of it: no `xsl:mode`, `xsl:iterate`, `xsl:try`, `xsl:evaluate`, `xsl:accumulator`, `xsl:package`, text value templates, `expand-text`, maps, arrays, higher-order functions or XPath 3.x syntax (`!`, `||`, `let`, inline functions). Bucket C. Where 2.0 and 3.0 differ and 3.0 is a superset, the engine follows 3.0 by default; `XsltCompilerOptions.ProcessorVersion = Xslt20` (used by the 2.0 conformance run) applies the 2.0 rules instead for the initial template parameters, initial mode plus initial template, `required` on function parameters, `xs:QName()` on a run-time string, `generate-id()` in `use-when` and `document()` fragment identifiers (table in [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour-decision)). Accepted 3.0 additions in the default mode: the `xsl:initial-template` convention, `html-version` and `suppress-indentation` on `xsl:output` (parsed; no HTML5 rules), `required="yes"` on function parameters. Other 3.0 attributes are rejected in 2.0 mode (XTSE0090) or ignored in forwards-compatible mode. |
-| Serialization | No `adaptive` or `json` method, no HTML5 rules, no XML 1.1 output. |
+| Streaming | Streamable constructs run in memory (the fallback); `xsl:mode streamable`, `xsl:source-document streamable` and `xsl:accumulator streamable` are accepted but the source tree is built. The streaming cursor of the XPath library is not yet used by the processor, and the static streamability analysis is optional and off by default ([streaming-analysis.md](streaming-analysis.md)). |
+| XSLT 3.0 | Everything except streaming execution, `xsl:import-schema` and schema-aware processing is registered (see the 3.0 additions above). Where 2.0 and 3.0 differ and 3.0 is a superset, the engine follows 3.0 by default; `XsltCompilerOptions.ProcessorVersion = Xslt20` (used by the 2.0 conformance run) applies the 2.0 rules instead (table in [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour)). |
+| Serialization | `json` and `adaptive` methods exist for 3.0; no full HTML5 rules, no XML 1.1 output. |
 | Base URI of copies | A copied element gets a per-tree override of the original's base URI (the XDM itself keeps one base URI per document). External-entity base URIs are not tracked (resolve-uri-021). |
 | Unparsed entities | The XDM tree has no DTD data, so the declarations are re-read from the file the document was loaded from. |
 | Messages | The handler gets a string, so a test that inspects the markup of a message cannot pass. |
 | Extension functions | None (no EXSLT, no `saxon:`); `function-available` is false for them. |
 | Unicode data | Character class tests (`\p{..}`, `\w`) follow the .NET Unicode version (16.0 declared in the runner's `SupportTable`), not the version a test was written for. |
-| Performance | Unmeasured; the 1 460 `misc/unicode-90` tests are quarantined until the performance phase (the generated documents are 6 to 54 MB). |
+| Performance | Unmeasured (roadmap: benchmarking and optimization); `misc/unicode-90` is excluded from the baseline runs because its verdicts depend on machine load (the generated documents are 6 to 54 MB). |
 
 ## Test runner profile
 

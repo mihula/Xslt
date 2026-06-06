@@ -1,0 +1,108 @@
+# Specification coverage
+
+What is available today, per specification. Status values: **supported** (implemented and exercised by unit tests and the W3C suites), **partial** (implemented with a documented restriction), **not supported**. This page contains no test numbers: pass and fail counts live only in the generated reports [qt3-status.md](qt3-status.md) (XPath 2.0 gate) and [xslt-status.md](xslt-status.md) (XSLT 2.0 gate), and the way to run all gates is in [testing.md](testing.md). Open work is in [roadmap.md](roadmap.md).
+
+Detail documents: how it is built is in [architecture.md](architecture.md) (XPath, XDM, function modules), [xslt-architecture.md](xslt-architecture.md) (XSLT processor), [streaming.md](streaming.md) and [streaming-analysis.md](streaming-analysis.md) (streaming); what is implemented in detail is in [xpath-support.md](xpath-support.md) and [xslt-support.md](xslt-support.md); the data model API is in [xdm.md](xdm.md); the safety model is in [security.md](security.md).
+
+Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath30`, `XPath31`; default `XPath20`, strictly 2.0). The XSLT level is chosen per compilation with `XsltCompilerOptions.ProcessorVersion` (`Xslt20`, `Xslt30`; library default `Xslt30`). The conformance gates run XPath 2.0 and 3.1, and XSLT 2.0 and 3.0.
+
+## XPath 2.0 and XPath 3.1 (language)
+
+| Area | XPath 2.0 | XPath 3.0 / 3.1 | Notes |
+| --- | --- | --- | --- |
+| Paths, axes, predicates, name and kind tests | supported | supported | All axes including `namespace::` (built-in trees only); `StreamNode` supports a subset ([streaming.md](streaming.md)). |
+| `for`, `some`, `every`, `if`, `to`, set operators, `instance of`, `cast`, `castable`, `treat` | supported | supported | |
+| `let`, `!`, `\|\|`, `=>`, `Q{uri}name`, `switch` | rejected (XPST0003) | supported | Gated by `LanguageFeatures` flags. |
+| Named and inline function items, partial application, dynamic calls | n/a | supported | Closures capture variable bindings. |
+| Maps and arrays (constructors, lookup `?`, `map(*)`/`array(*)` types) | n/a | supported | `XdmMap`, `XdmArray`; see [architecture.md](architecture.md#language-versions-and-function-modules). |
+| Sequence types, coercion rules | function conversion rules | 3.1 coercion rules | Selected by language level. |
+| XPath 1.0 compatibility mode | supported | supported | `StaticContext.XPath10Compatibility`; rule checklist in [xpath-support.md](xpath-support.md). |
+| Atomic types | supported | supported | Primitive, derived integer, string, binary, date/time, duration subtypes. No list types (`xs:NMTOKENS`, ...), no `xs:NOTATION`, no user-defined or schema types. |
+| `xs:integer` / `xs:decimal` precision | partial | partial | `xs:integer` is unbounded; `xs:decimal` is exact for arithmetic but `div` keeps 28 significant digits and casts from double stop at the `System.Decimal` range. |
+| Static typing feature | not supported | not supported | No static type inference; type errors are dynamic. |
+| Schema-aware features (`schema-element`, typed nodes) | not supported | not supported | Nodes atomize to `xs:untypedAtomic`. |
+| XQuery-only expressions (FLWOR beyond `for`/`let`, `try`/`catch`, direct constructors, prolog) | not supported | not supported | See [Out of scope today](#out-of-scope-today). |
+
+## Functions and Operators (F&O 2.0 and 3.1)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Accessors, boolean, numeric, string, URI, QName, node, sequence functions (F&O 2.0 set) | supported | |
+| Date, time and duration types, accessors, timezone adjustment, formatting (`format-date`, `format-time`, `format-dateTime`) | supported | English, German and partial Italian numbering/names; calendars AD and ISO ([xslt-architecture.md](xslt-architecture.md#numbering-and-formatting)). |
+| Regular expressions (`matches`, `replace`, `tokenize`, `analyze-string`) | supported | XSD/XPath grammar validated and translated to .NET; Unicode categories pinned to Unicode 9.0 ([xpath-support.md](xpath-support.md#regular-expressions)). |
+| Collations | partial | Codepoint, `html-ascii-case-insensitive` and UCA URIs mapped onto .NET culture comparison; some UCA parameters are accepted and ignored. |
+| `fn:doc`, `doc-available`, `collection`, `id`, `idref`, `unparsed-text` family | supported | Documents and collections come from host resolvers or the policy-checked built-in loader ([security.md](security.md)). |
+| Higher-order functions (`for-each`, `filter`, `fold-left`, `fold-right`, `for-each-pair`, `apply`, `sort`, `function-lookup`, `function-name`, `function-arity`) | supported | |
+| Maps (`map:*`) and arrays (`array:*`) | supported | |
+| Math (`math:*`) | supported | |
+| JSON (`parse-json`, `json-doc`, `json-to-xml`, `xml-to-json`) | supported | |
+| `fn:format-integer`, `fn:format-number`, `fn:parse-ietf-date`, `fn:random-number-generator`, `fn:collation-key`, `fn:contains-token`, `fn:path`, `fn:has-children`, `fn:innermost`, `fn:outermost`, environment and `unparsed-text-lines` functions | supported | |
+| `fn:parse-xml`, `fn:parse-xml-fragment`, `fn:serialize` | supported | Through host seams (`IXmlParserHook`, `ISerializerHook`); `Serialization31` provides the standalone serializer. |
+| `fn:transform` | supported | Implemented by `Xslt.Transform` through `ITransformHook`; a host that does not register it gets an error. |
+| `fn:load-xquery-module` | not supported | Registered as a stub that raises FOQM0006. |
+| Schema-related and XSD 1.1 features | not supported | |
+
+## XSLT 2.0
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Stylesheet structure: `xsl:stylesheet`/`transform`, simplified stylesheets, `xsl:include`, `xsl:import` (import precedence), embedded stylesheets (`href="file.xml#id"`) | supported | |
+| Template rules, modes, priorities, `apply-imports`, `next-match`, built-in rules, named templates, parameters (including tunnel) | supported | |
+| Variables, parameters, `xsl:function` with `as` and overloading by arity | supported | |
+| `xsl:sort`, `perform-sort`, `for-each-group` (all four grouping modes), `xsl:key`, `document()`, `generate-id()` | supported | |
+| `xsl:number`, `xsl:decimal-format`, `format-number`, date/time formatting | supported | Language and calendar restrictions as above. |
+| Regex instructions: `xsl:analyze-string`, `regex-group()` | supported | |
+| `xsl:result-document`, `xsl:character-map`, `xsl:namespace-alias`, `xsl:output` | supported | |
+| Serialization methods xml, xhtml, html (4.01), text | supported | Details and implementation-defined choices in [xslt-support.md](xslt-support.md). |
+| XPath 1.0 backwards-compatible and forwards-compatible modes | supported | `version` attribute rules of XSLT 2.0 sections 3.8 and 3.9. |
+| `use-when`, static analysis (XTSE errors), namespace aliases | supported | [xslt-architecture.md](xslt-architecture.md#static-analysis). |
+| Extension instructions and functions | not supported | They compile to `xsl:fallback` or raise XTDE1450 / XTDE1425; no EXSLT, no vendor namespaces. |
+| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | not supported | XTSE1650 / XTSE1660. |
+| XML 1.1 | not supported | |
+| Documented behaviour of the XSLT 2.0 conformance gate | see report | Every failing test has a reason in [xslt-support.md](xslt-support.md#documented-failures); the counts are in [xslt-status.md](xslt-status.md). |
+
+## XSLT 3.0
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| XPath 3.1 in all expressions, text value templates (`expand-text`), shadow attributes, static parameters, `use-when` with XPath 3.1 | supported | |
+| `xsl:mode` (`on-no-match`, `on-multiple-match`, `use-accumulators`), 3.0 patterns | supported | |
+| `xsl:iterate`, `xsl:next-iteration`, `xsl:break`, `xsl:try`/`xsl:catch`, `xsl:where-populated`, `xsl:on-empty`, `xsl:on-non-empty`, `xsl:assert` | supported | |
+| `xsl:map`, `xsl:map-entry`, `xsl:copy` with `select`, `xsl:evaluate`, `xsl:fork`, `xsl:merge` | supported | `xsl:evaluate` can be disabled (`AllowDynamicEvaluation`, [security.md](security.md)). |
+| `xsl:accumulator`, `accumulator-before()`/`accumulator-after()`, `snapshot()`, `copy-of()` | supported | |
+| `xsl:source-document`, `xsl:global-context-item`, `xsl:context-item`, `xsl:initial-template` | supported | |
+| Packages: `xsl:package`, `xsl:use-package`, `xsl:expose`, `xsl:accept`, `xsl:override`, visibility | supported | Version resolution policy: `PackageVersionPolicy`. |
+| First-class stylesheet functions (`cache`, `new-each-time`), `xsl:function` as function items | supported | |
+| `fn:transform`, `available-system-properties()`, `current-merge-group()`/`current-merge-key()`, `stream-available()` | supported | |
+| Serialization 3.1 methods `json` and `adaptive`, `item-separator`, `build-tree` | supported | |
+| HTML5 serialization (`html-version="5"`) | partial | DOCTYPE and version check only; no HTML5 element rules. |
+| Streaming: `xsl:stream`, `xsl:source-document streamable`, streamable modes, accumulators and functions | partial | Accepted and executed through the in-memory fallback (guaranteed by the specification for a processor that does not claim streaming); `system-property('xsl:supports-streaming')` is `no`. |
+| Static streamability analysis (posture and sweep, XTSE3430) | partial | Implemented, optional, off by default (`StreamabilityAnalysis`); [streaming-analysis.md](streaming-analysis.md). |
+| Streaming execution through `StreamingCursor` with bounded memory | not supported | The cursor exists as a library component ([streaming.md](streaming.md)); XSLT does not use it yet. |
+| Schema awareness, `xsl:import-schema`, XSD 1.1, XML 1.1 | not supported | |
+| Extension functions | not supported | |
+
+## Serialization 3.1
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Methods xml, xhtml, html (4.01), text | supported | Encoding is a label plus representability (the result is a .NET string); character maps, normalization, indentation, CDATA sections, DOCTYPE. |
+| Methods json and adaptive | supported | |
+| HTML5 | partial | See above. |
+| Parameter documents (`output:serialization-parameters`) | supported | Used by `fn:serialize` and `xsl:result-document`. |
+| XML 1.1 output | not supported | |
+
+## Streaming
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Pull cursor, `StreamSelect` path selector, bounded `Materialize()` | supported | Library component in `Xslt.XPath.Xdm.Streaming`; [streaming.md](streaming.md). |
+| XSLT streaming semantics (fallback in memory) | supported | See the XSLT 3.0 table. |
+| Static streamability analysis | partial | Optional, off by default. |
+| Streamed execution of stylesheets | not supported | Open work package. |
+
+## Out of scope today
+
+- **XQuery.** No XQuery language support: the QT3 suite's XQuery-dependent tests (about 9,000) are skipped, `fn:load-xquery-module` is a stub, and the `xquery_invocation` feature of XSLT 3.0 is not provided. An optional work package for XQuery is described at the end of [roadmap.md](roadmap.md).
+- **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported; tests that need them are classified and skipped by the runners.
+- **XML 1.1**, **extension functions** and instructions (EXSLT, vendor extensions).

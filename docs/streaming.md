@@ -2,7 +2,7 @@
 
 Namespace `Xslt.XPath.Xdm.Streaming`. A forward-only, pull-based cursor over XML that never builds a tree, for documents too big to materialize. The authoritative design notes are the header comment of `Xdm/Streaming/StreamingCursor.cs`; this page summarizes them and adds usage and measurements.
 
-This is **not** XSLT 3.0 streaming (no streamability analysis, no posture/sweep rules). It is a building block: a cursor, a restricted path selector, and an explicit escape hatch.
+This is **not** XSLT 3.0 streaming execution (the static analysis lives in the XSLT processor, see the end of this page). It is a building block: a cursor, a restricted path selector, and an explicit escape hatch.
 
 ## Design
 
@@ -207,6 +207,6 @@ The tests assert generous bounds (allocation ratio above 20x, streaming live hea
 - **Single consumer, not thread-safe.**
 - **No XPath expression evaluation over the stream.** `StreamSelect` handles simple paths only. `StreamNode` implements `INode`, but the general evaluator (`XPathExpression`) is developed and tested against `XdmNode` trees only; no test runs it over `StreamNode`. Evaluate arbitrary XPath on a streamed subtree via `Materialize()`.
 
-## Static streamability analysis
+## Relation to XSLT streaming
 
-The XSLT processor has an optional static streamability analysis (posture and sweep, XSLT 3.0 chapter 19), described in [streaming-analysis.md](streaming-analysis.md). It is enabled with `XsltCompilerOptions.StreamabilityAnalysis`, which is `false` by default; the processor still reports `system-property('xsl:supports-streaming')` as `no` and runs streamable constructs through the in-memory fallback. Execution of streamable stylesheets through `StreamingCursor` is not done yet (see [phase6-plan.md](phase6-plan.md)).
+The cursor is a building block; the XSLT processor does not use it yet. Streamable stylesheet constructs (`xsl:source-document streamable="yes"`, streamable modes and accumulators, `xsl:stream`) run through the in-memory fallback. The optional static streamability analysis (posture and sweep, XSLT 3.0 chapter 19) is described in [streaming-analysis.md](streaming-analysis.md); it is off by default and `system-property('xsl:supports-streaming')` is `no`. Execution of streamable stylesheets through `StreamingCursor` with bounded memory is an open work package in [roadmap.md](roadmap.md).

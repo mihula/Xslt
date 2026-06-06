@@ -1,18 +1,16 @@
 # Xslt
 
-A managed XSLT 2.0 processor for .NET 10, written from scratch in C# with no native or Java dependency: an XPath 2.0 / XDM library (`src/Xslt.XPath`) and an XSLT 2.0 compiler and transformer on top of it (`src/Xslt.Transform`).
-
-The goal is a general-purpose library that passes the W3C XSLT and XPath conformance suites (XSLT 2.0 first, then XSLT 3.0 with XPath 3.1) and only then is made fast. Flat value-type sequences, a struct-of-arrays node tree and pooled buffers are design constraints from the start; performance work proper (roadmap Phase 7) comes after conformance.
+A managed XSLT 3.0 / XSLT 2.0 processor for .NET 10, written from scratch in C# with no native or Java dependency: an XPath 3.1 / F&O / XDM library (`src/Xslt.XPath`) and an XSLT compiler and transformer on top of it (`src/Xslt.Transform`). Conformance is measured against the W3C QT3 and `xslt30-test` suites; performance work comes after the functional scope is decided (see the roadmap).
 
 ## Status
 
-- **XPath 2.0 / F&O 2.0** (`src/Xslt.XPath`): conformant against the W3C QT3 suite (15 212 of the 15 369 in-scope tests pass, none fail, the rest need optional features). See [docs/qt3-status.md](docs/qt3-status.md) and [docs/xpath-support.md](docs/xpath-support.md).
-- **XSLT 2.0** (`src/Xslt.Transform`): in progress (roadmap Phase 3). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. Implemented: template rules and modes, variables and parameters, `xsl:function`, sorting, grouping, keys, `xsl:number`, decimal formats, `format-date`/`format-time`/`format-dateTime`, the regular-expression instructions, `document()`, `unparsed-text()`, `xsl:result-document`, character maps, serialization to xml, xhtml, html 4.01 and text, XPath 1.0 backwards-compatible mode, `use-when` and embedded stylesheets. It passes the large majority of the 7 444 XSLT 2.0-applicable tests of the W3C `xslt30-test` suite; the generated numbers are in [docs/xslt-status.md](docs/xslt-status.md) and every test that does not pass is explained in [docs/xslt-support.md](docs/xslt-support.md).
-- **Not there yet**: schema awareness, XML 1.1, streaming, and everything new in XSLT 3.0 and XPath 3.x (`xsl:mode`, `xsl:iterate`, `xsl:try`, `xsl:evaluate`, packages, maps, arrays, higher-order functions, `!`, `||`, text value templates). These are planned in [docs/roadmap.md](docs/roadmap.md); XPath 3.x syntax is rejected with XPST0003.
-- **Limits worth knowing**: `xs:integer` is 64-bit and `xs:decimal` is `System.Decimal` (28 digits); the message handler receives the string value of `xsl:message`, not its markup; there are no extension functions; Unicode category data follows the .NET version. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
+- **XPath and F&O** (`src/Xslt.XPath`): XPath 2.0 (strictly 2.0 by default) and XPath 3.1 with maps, arrays, function items, higher-order functions, JSON functions and serialization, selected per `StaticContext`. Measured against QT3; the generated report is [docs/qt3-status.md](docs/qt3-status.md).
+- **XSLT** (`src/Xslt.Transform`): XSLT 2.0 and XSLT 3.0 without streaming execution. A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. XSLT 3.0 includes modes, `xsl:iterate`, `xsl:try`, maps, accumulators, `xsl:merge`, `xsl:evaluate`, packages, text value templates and the `json` and `adaptive` serialization methods. Streamable constructs run through the in-memory fallback; an optional static streamability analysis exists and is off by default. The generated XSLT 2.0 report is [docs/xslt-status.md](docs/xslt-status.md).
+- **Not supported**: schema awareness, XML 1.1, extension functions, XQuery, streaming execution (the cursor in `Xslt.XPath.Xdm.Streaming` is a library component not yet used by the processor). Details: [docs/spec-coverage.md](docs/spec-coverage.md); plan: [docs/roadmap.md](docs/roadmap.md).
+- **Limits worth knowing**: `xs:decimal` division and double-to-decimal casts are limited to `System.Decimal` precision; the message handler receives the string value of `xsl:message`, not its markup; Unicode category data in regexes is pinned to Unicode 9.0. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
 - Not published to NuGet. No license has been chosen yet (see [License](#license)).
 
-The test suites (xunit): 135 runner tests, 1 359 `Xslt.Transform` tests and 2 201 `Xslt.XPath` tests, plus the two W3C conformance runners described in [docs/testing.md](docs/testing.md).
+Tests: three xunit projects (`Xslt.XPath.Tests`, `Xslt.Transform.Tests`, `XsltRunner.Tests`) and the two W3C conformance runners described in [docs/testing.md](docs/testing.md).
 
 ## Quick start
 
@@ -150,67 +148,62 @@ See [docs/architecture.md](docs/architecture.md#error-model).
 
 | Area | Summary |
 | --- | --- |
-| Syntax | XPath 2.0: paths, predicates, `for`/`some`/`every`, `if`, `to`, set operators, `instance of`/`cast`/`castable`/`treat`, kind tests |
-| Data model | Flat sequences, atomics, struct-of-arrays node tree, `XdmTreeBuilder` (from XML or programmatic) |
-| Compile-once API | `StaticContext` (namespaces, functions, variable names, base URI), `XPathExpression`, `DynamicContext` |
-| Functions | 61 `fn:` functions, 9 `xs:` constructors, user-defined functions via `StaticContext.WithFunction` |
-| Regex | XPath regex flavour translated to .NET regex (`matches`, `replace`, `tokenize`) |
-| Streaming | Pull cursor with handle validity tracking, `StreamSelect` for simple paths, bounded `Materialize()` |
+| XPath | XPath 2.0 and 3.1 (`for`, `let`, quantifiers, `!`, `=>`, `\|\|`, inline and named function items, maps, arrays, lookup, kind tests), XPath 1.0 compatibility mode |
+| Data model | Flat sequences, atomics, struct-of-arrays node tree, `XdmTreeBuilder` (from XML or programmatic), maps, arrays, function items |
+| Compile-once API | `StaticContext` (namespaces, functions, variable names, base URI, language level), `XPathExpression`, `DynamicContext` |
+| Functions | F&O 2.0 and 3.1 (higher-order, map/array, math, JSON, formatting, regex), user-defined functions via `StaticContext.WithFunction` and `xsl:function` |
+| XSLT | Templates and modes, grouping, keys, sorting, `xsl:number`, formatting, regex instructions, `xsl:result-document`, character maps, packages, accumulators, `xsl:iterate`, `xsl:try`, `xsl:merge`, `xsl:evaluate` |
+| Serialization | xml, xhtml, html 4.01, text, json, adaptive |
+| Streaming | Pull cursor with handle validity tracking, `StreamSelect` for simple paths, bounded `Materialize()`; optional static streamability analysis |
+| Safety | Secure defaults for DTDs, entities, file and network access ([docs/security.md](docs/security.md)) |
 
-Full matrix: [docs/xpath-support.md](docs/xpath-support.md).
+Per-specification matrix: [docs/spec-coverage.md](docs/spec-coverage.md).
 
 ## Project layout
 
 ```
 Xslt.slnx
-src/Xslt.XPath/
-  Ast/          Expr.cs                       sealed-record AST
-  Parsing/      XPathLexer, XPathParser, StaticNamespaces, XPathStaticException, Token, Literals
-  Evaluation/   XPathExpression, StaticContext, DynamicContext, XPathEvaluator, AtomicTypes
-  Functions/    FunctionLibrary, CoreFunctions, StringFunctions, ConstructorFunctions,
-                FunctionConversion, RegexTranslator
-  Xdm/          XdmSequence, Sequences, Items, QName, XPathException
-    Atomics/    Atomics (cast, compare, arithmetic), Xs* value classes, XsDate, XsFormat
-    Nodes/      XdmDocument, XdmNode, XdmTreeBuilder, NodeAxes
-    Streaming/  StreamingCursor, StreamNode, StreamAxes, StreamSelect, NameMatcher, IStreamTokenSource
-src/Xslt.Transform/
-  Compilation/  stylesheet loading (modules, include/import), instruction registry, scopes, attribute value templates
-  Static/       static checks, use-when, namespace aliases, compatibility modes
-  Templates/    Patterns/   template rules, modes, pattern matching
-  Instructions/ Variables/  Sorting/  Grouping/  Keys/  Text/  Formatting/   the instruction families
-  Functions/    XSLT functions (document, key, format-date, unparsed-text, ...) and xsl:function
-  Output/       Serialization/   result sinks, serializer (xml, xhtml, html, text), character maps
-  Runtime/      Whitespace/      execution context, source whitespace rules
-tests/Xslt.XPath.Tests/
-  Evaluation/  Parsing/  Streaming/  Xdm/
-tests/Xslt.Transform.Tests/   tests/XsltRunner.Tests/
+src/Xslt.XPath/          XPath 3.1 / F&O / XDM
+  Ast/ Parsing/ Evaluation/ Functions/ Serialization31/
+  Xdm/ (Atomics, Nodes, Maps, Functions, Streaming)
+src/Xslt.Transform/      XSLT compiler and transformer
+  Compilation/ Static/ Templates/ Patterns/ Modes/ Instructions/ Variables/ Sorting/ Grouping/ Keys/
+  Accumulators/ Iterate/ Try/ Merge/ Maps/ Evaluate/ Packages/ SourceDocument/ Formatting/ Functions/
+  Output/ Serialization/ Security/ Runtime/ Whitespace/ Streaming/Analysis/
+tests/Xslt.XPath.Tests/  tests/Xslt.Transform.Tests/  tests/XsltRunner.Tests/
 tools/
-  Qt3Runner/  XsltRunner/      the W3C QT3 and xslt30-test runners (see docs/testing.md)
-  qt3-status.py                generates docs/qt3-status.md and docs/xslt-status.md
-  xslt-support-report.py       generates the documented-failures part of docs/xslt-support.md
-docs/           architecture, xdm, xpath-support, streaming, testing, roadmap, xslt-*
+  Qt3Runner/  XsltRunner/  the W3C QT3 and xslt30-test runners (see docs/testing.md)
+  qt3-status.py            generates docs/qt3-status.md and docs/xslt-status.md
+  xslt-support-report.py   generates the documented-failures part of docs/xslt-support.md
+docs/                      documentation (index: docs/README.md)
 ```
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md): pipeline, layering, design decisions and their reasons, thread-safety rules.
-- [docs/xdm.md](docs/xdm.md): data model API guide with examples.
-- [docs/xpath-support.md](docs/xpath-support.md): conformance matrix, every function, known gaps and deviations.
-- [docs/xslt-support.md](docs/xslt-support.md): supported XSLT 2.0 instructions, declarations and functions, implementation-defined choices, known limits and every documented test failure.
-- [docs/xslt-architecture.md](docs/xslt-architecture.md): the XSLT processor: compile once and run many, template rules, result sinks, serialization, static analysis.
-- [docs/xslt-status.md](docs/xslt-status.md): generated W3C XSLT conformance report; [docs/xslt-plan.md](docs/xslt-plan.md): work packages of Phase 3.
-- [docs/streaming.md](docs/streaming.md): streaming cursor design, supported axes, memory characteristics, limits.
-- [docs/testing.md](docs/testing.md): how tests are organised and how to add them.
-- [docs/roadmap.md](docs/roadmap.md): phases, done versus planned.
+Index with one line per file: [docs/README.md](docs/README.md). Start points:
+
+- [docs/spec-coverage.md](docs/spec-coverage.md): what of each specification is available today.
+- [docs/roadmap.md](docs/roadmap.md): the plan (features, status, open work).
+- [docs/architecture.md](docs/architecture.md) and [docs/xslt-architecture.md](docs/xslt-architecture.md): how it is built.
+- [docs/testing.md](docs/testing.md): tests, runners, baselines.
 
 ## Running the tests
 
 ```
-dotnet test Xslt.slnx
+dotnet test Xslt.slnx -c Release
 dotnet test tests/Xslt.XPath.Tests --filter "FullyQualifiedName~StreamSelectTests"
 ```
 
-More options in [docs/testing.md](docs/testing.md).
+The W3C conformance runners need the suites checked out next to the repository (`qt3tests`, `xslt30-test`):
+
+```
+dotnet build tools/Qt3Runner -c Release
+dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results --check-baseline            # XPath 2.0 gate (--xpath 31 for XPath 3.1)
+dotnet build tools/XsltRunner -c Release
+dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --exclude-set "misc/unicode-90" --check-baseline            # XSLT 2.0 gate (--xslt 30 for XSLT 3.0)
+```
+
+Options, baselines and how the reports are regenerated: [docs/testing.md](docs/testing.md).
 
 ## Contributing
 

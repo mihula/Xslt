@@ -1,6 +1,6 @@
 # Architecture
 
-Everything described here lives in the single assembly `Xslt.XPath` (`src/Xslt.XPath`). There is no XSLT layer yet; the design leaves room for one (see [roadmap.md](roadmap.md)).
+This document describes the XPath / F&O / XDM assembly `Xslt.XPath` (`src/Xslt.XPath`): XPath 2.0, 3.0 and 3.1 with the XDM, the function library and the streaming cursor. The XSLT processor that sits on top of it (`src/Xslt.Transform`) is described in [xslt-architecture.md](xslt-architecture.md); what is supported per specification is in [spec-coverage.md](spec-coverage.md). The dependency is one way: `Xslt.XPath` never references `Xslt.Transform`.
 
 ## Pipeline
 
@@ -70,7 +70,7 @@ XDM atomic values are polymorphic items that must be usable as `IItem` (and henc
 - The value is stored in its native .NET representation (`long`, `decimal`, `double`, `float`, `string`); `StringValue` is computed on demand.
 - Dispatch is pattern matching on the sealed type, which the JIT turns into a method-table compare.
 
-The price is one small object per non-cached number. The alternative (a union struct with an `object` field plus a payload) was not tried; if profiling in later phases shows allocation of numbers dominating, that is the place to revisit.
+The price is one small object per non-cached number. The alternative (a union struct with an `object` field plus a payload) was not tried; if profiling in the performance work shows allocation of numbers dominating, that is the place to revisit.
 
 ### Struct-of-arrays node tree
 
@@ -113,6 +113,16 @@ The derived integer types (`xs:long` ... `xs:unsignedByte`) and the derived stri
 ### DTD attribute types
 
 `XmlReader` does not expose DTD attribute types without validation, so `XdmTreeBuilder` (with `AllowDtd`) reads `<!ATTLIST>` declarations from the internal subset and records which attribute nodes are of type ID or IDREF/IDREFS (`XdmDocument.IdAttributes`, `IdRefAttributes`). `fn:id` and `fn:idref` use them. External DTD subsets are not loaded.
+
+## Language versions and function modules
+
+**One version per static context.** `StaticContext.LanguageVersion` (`XPathLanguageVersion.XPath20`, `XPath30`, `XPath31`; default `XPath20`) is part of the compiled `XPathExpression`, so 2.0 and 3.1 expressions coexist in one process (an XSLT 2.0 mode stylesheet and 3.1 test assertions in one run). The version is turned once into `LanguageFeatures` flags (`LanguageFeatureTable.For(version)`); the parser and the static checker test the flags and never an ambient default. 2.0 mode stays strictly 2.0: 3.x syntax is XPST0003, 3.x functions are XPST0017, and `tests/Xslt.XPath.Tests/VersionModeTests.cs` holds one negative test per row. The evaluator does not branch on the version at run time: 3.x nodes (`InlineFunction`, `Lookup`, ...) only exist if the parser built them.
+
+**Function library as modules.** `FunctionLibrary.ForVersion(v)` returns `Default20` (the 2.0 table) or `Default31` (a superset). Functions are registered by `IFunctionModule` classes listed in `Functions/FunctionModules.cs`, one module per area (higher-order, maps, arrays, JSON, formatting, math, misc 3.1, function items, regex), each entry with a minimum version, so a 3.1 function with the same name as a 2.0 function but another arity resolves per mode. `Functions/Signatures/SignatureData.cs` holds the signature table used for XPath 1.0 compatibility conversions and function items.
+
+**Data model additions.** Maps, arrays and function items are single items, never nested sequences: `XdmFunctionItem` (built-in, user, inline closure and partial application subclasses), `XdmMap` (immutable, keyed by a `MapKey` normal form under `op:same-key`, insertion order kept) and `XdmArray` (immutable members, each a sequence). Node and atomic items are unchanged. `Evaluation/SequenceTypeModel.cs` is the one sequence-type matcher (function subtyping, `map(K,V)`, `array(T)`, `xs:numeric`); `Evaluation/Coercion.cs` implements the 3.1 coercion rules, `FunctionConversion` keeps the 2.0 function conversion rules, and the version selects between them.
+
+**Host seams.** Features that need the host are hooks on `DynamicContext` (`Evaluation/Hooks.cs`) whose defaults raise the error the function would raise: `ISerializerHook` (`fn:serialize`; `Serialization31` is the standalone implementation), `IUnparsedTextResolver`, `IEnvironmentProvider`, `IXmlParserHook` (`fn:parse-xml`, `fn:json-doc`), `IFunctionItemResolver` (user and host functions as function items, `function-lookup`) and `ITransformHook` (`fn:transform`, implemented by `Xslt.Transform`). `fn:load-xquery-module` is registered but raises FOQM0006 (no XQuery support).
 
 ## Thread-safety rules
 

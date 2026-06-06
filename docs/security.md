@@ -1,4 +1,4 @@
-# Security model (Phase D, step 3.5)
+# Security model
 
 The processor is safe by default: it never reads or writes outside the directories it was given and never touches the network
 unless the host opts in. All knobs live in one public class, `XsltSecurityOptions`
@@ -26,6 +26,10 @@ resolvers supplied by the host.
 
 `XsltSecurityOptions.Permissive` returns `Dtd = ExternalSubset`, `FileAccess = Unrestricted`, `ResultDocumentAccess = Unrestricted`
 (network stays off); the W3C conformance runner opts in to it.
+
+## Dynamic evaluation
+
+`xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the default is `true`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`XsltSecurityOptions`), so file and network access stay under the same policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope.
 
 ## Resolvers supplied by the host
 
