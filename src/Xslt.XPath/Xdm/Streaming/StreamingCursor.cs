@@ -66,6 +66,66 @@ public sealed class StreamingOptions
     public bool StripWhitespace { get; set; }
     /// <summary>Allow <see cref="StreamNode.Materialize"/> (bounded subtree buffering). Default false.</summary>
     public bool SubtreeBuffering { get; set; }
+    /// <summary>Snapshot the attributes and namespace declarations of every element when it is entered, so that
+    /// <see cref="StreamingCursor.MaterializeWindow"/> can build the skeleton of the ancestor chain. Costs a few small
+    /// allocations per element (the default path stays allocation free). Default false.</summary>
+    public bool TrackAncestors { get; set; }
+}
+
+/// <summary>Minimal push receiver for streamed content (the shape of the XSLT result sink without the XSLT dependency):
+/// the streaming copy/window routines write to it; Xslt.Transform adapts its <c>IResultSink</c>.
+/// Attributes and namespaces directly follow <see cref="StartElement"/>.</summary>
+public interface IStreamContentSink
+{
+    void StartElement(QName name);
+    void Attribute(QName name, string value);
+    void Namespace(string prefix, string uri);
+    void EndElement();
+    void Text(string value);
+    void Comment(string value);
+    void ProcessingInstruction(string target, string data);
+}
+
+/// <summary>Limits of a window (null = unlimited). Nodes counts elements, attributes, text, comment and PI nodes (ancestor skeleton
+/// included); Characters counts text, comment, PI-data and attribute-value characters.</summary>
+public sealed class StreamWindowOptions
+{
+    public bool WithAncestors { get; set; } = true;
+    public long? MaxNodes { get; set; }
+    public long? MaxCharacters { get; set; }
+}
+
+/// <summary>Size of a materialised window.</summary>
+public readonly record struct StreamWindowStats(long Nodes, long Characters, int AncestorCount);
+
+/// <summary>A bounded window: <see cref="Document"/> holds the skeleton of the ancestor chain (names, attributes, namespace
+/// declarations; no siblings) around the full subtree of <see cref="Element"/>, which is the node the cursor was on.</summary>
+public sealed class StreamWindow
+{
+    public StreamWindow(XdmDocument document, XdmNode element, long sequenceNumber, StreamWindowStats stats)
+    { Document = document; Element = element; SequenceNumber = sequenceNumber; Stats = stats; }
+    public XdmDocument Document { get; }
+    public XdmNode Element { get; }
+    /// <summary>The cursor's document-order sequence number of the window element (for generate-id consistency).</summary>
+    public long SequenceNumber { get; }
+    public StreamWindowStats Stats { get; }
+}
+
+/// <summary>Raised (code STRM0001) when a window exceeds its limits. The cursor is unusable afterwards (finished).</summary>
+public sealed class StreamWindowLimitException : XPathException
+{
+    public StreamWindowLimitException(string message) : base("STRM0001", message) { }
+}
+
+internal sealed class TreeBuilderSink(XdmTreeBuilder b) : IStreamContentSink
+{
+    public void StartElement(QName name) => b.StartElement(name);
+    public void Attribute(QName name, string value) => b.Attribute(name, value);
+    public void Namespace(string prefix, string uri) => b.Namespace(prefix, uri);
+    public void EndElement() => b.EndElement();
+    public void Text(string value) => b.Text(value);
+    public void Comment(string value) => b.Comment(value);
+    public void ProcessingInstruction(string target, string data) => b.ProcessingInstruction(target, data);
 }
 
 /// <summary>Pooled ancestor-stack frame. Internal: exposed to drivers through StreamNode / StreamSelect.</summary>
@@ -83,6 +143,9 @@ internal sealed class StackFrame
     public int ChildCount;
     public int ElementCount;
     public ulong StateMask;
+    public bool Consumed;
+    public List<(QName Name, string Value)>? Attrs;      // only with StreamingOptions.TrackAncestors
+    public List<(string Prefix, string Uri)>? NsDecls;
 }
 
 /// <summary>
@@ -348,6 +411,7 @@ public sealed class StreamingCursor : IDisposable
         if (_kind == NodeKind.Text) return _buf.AsSpan(0, _bufLen);
         if (_kind != NodeKind.Element) throw Errors.Unsupported("string value of this node kind");
         var f = Top;
+        f.Consumed = true;
         _bufLen = 0;
         if (f.Empty) return default;
         int d = 0;
@@ -378,37 +442,159 @@ public sealed class StreamingCursor : IDisposable
 
     internal XdmDocument Materialize(StreamNode node)
     {
-        if (!_options.SubtreeBuffering)
-            throw Errors.Streamability("subtree buffering is not enabled (StreamingOptions.SubtreeBuffering) - cannot materialize a node");
+        RequireBuffering();
         if (!IsCurrent(node)) throw Errors.Stale();
         var b = new XdmTreeBuilder();
+        var sink = new TreeBuilderSink(b);
+        SetBudget(null, null);
         switch (_kind)
         {
             case NodeKind.Text: b.Text(new string(_buf, 0, _bufLen)); break;
             case NodeKind.Comment: b.Comment(_src.Value); break;
             case NodeKind.ProcessingInstruction: b.ProcessingInstruction(_leafName.Local, _src.Value); break;
-            case NodeKind.Element: MaterializeElement(b); break;
+            case NodeKind.Element: WalkElement(sink); break;
             default: throw Errors.Streamability("only element, text, comment and processing-instruction nodes can be materialized");
         }
         return b.Complete();
     }
 
-    private void MaterializeElement(XdmTreeBuilder b)
+    private void RequireBuffering()
+    {
+        if (!_options.SubtreeBuffering)
+            throw Errors.Streamability("subtree buffering is not enabled (StreamingOptions.SubtreeBuffering) - cannot materialize a node");
+    }
+
+    /// <summary>Materialises the current element's subtree together with a skeleton of its ancestor chain (names, attributes,
+    /// namespace declarations; no siblings) as an ordinary document, so the regular evaluator can run on it. Consumes the subtree:
+    /// the cursor then has no current node and the element handle is dead. Requires <see cref="StreamingOptions.SubtreeBuffering"/>
+    /// (and <see cref="StreamingOptions.TrackAncestors"/> when ancestors are wanted and the element is not the root element).
+    /// Throws <see cref="StreamWindowLimitException"/> when a limit is exceeded (the cursor is then finished).</summary>
+    public StreamWindow MaterializeWindow(StreamWindowOptions? options = null)
+    {
+        RequireBuffering();
+        RequireConsumableElement("a window");
+        bool anc = options?.WithAncestors ?? true;
+        int ancestors = anc ? _depth - 2 : 0;
+        if (ancestors > 0 && !_options.TrackAncestors)
+            throw Errors.Streamability("ancestor skeletons need StreamingOptions.TrackAncestors");
+        var f = Top;
+        var b = new XdmTreeBuilder();
+        var sink = new TreeBuilderSink(b);
+        SetBudget(options?.MaxNodes, options?.MaxCharacters);
+        for (int i = 1; i <= ancestors; i++)
+        {
+            var af = _frames[i];
+            sink.StartElement(af.Name);
+            Charge(1, 0);
+            if (af.NsDecls != null) foreach (var (p, u) in af.NsDecls) sink.Namespace(p, u);
+            if (af.Attrs != null) foreach (var (n, v) in af.Attrs) { sink.Attribute(n, v); Charge(1, v.Length); }
+        }
+        WalkElement(sink);
+        for (int i = 0; i < ancestors; i++) sink.EndElement();
+        var doc = b.Complete();
+        XdmNode el = doc.Root;
+        for (int i = 0; i <= ancestors; i++) el = (XdmNode)el.Children.First(c => c.Kind == NodeKind.Element);
+        return new StreamWindow(doc, el, f.Seq, new StreamWindowStats(_wNodes, _wChars, ancestors));
+    }
+
+    /// <summary>Streams the current node (element subtree, text, comment or PI) to <paramref name="sink"/> without building a tree
+    /// (the XSLT copy-of semantics: the root element carries its in-scope namespaces). An element is consumed (cursor has no current
+    /// node afterwards); a leaf is copied without moving. Document nodes are not supported (XTSE3430).</summary>
+    public void CopyCurrentTo(IStreamContentSink sink)
+    {
+        if (sink == null) throw new ArgumentNullException(nameof(sink));
+        if (!_has) throw Errors.NoCurrent();
+        SetBudget(null, null);
+        switch (_kind)
+        {
+            case NodeKind.Text: sink.Text(new string(_buf, 0, _bufLen)); break;
+            case NodeKind.Comment: sink.Comment(_src.Value); break;
+            case NodeKind.ProcessingInstruction: sink.ProcessingInstruction(_leafName.Local, _src.Value); break;
+            case NodeKind.Element: RequireConsumableElement("a copy"); WalkElement(sink); break;
+            default: throw Errors.Streamability("a document node cannot be copied while streaming");
+        }
+    }
+
+    /// <summary>Consumes the current element (or reads the current text node) and pushes its string value to the sink as one text event
+    /// (nothing is pushed for an empty value).</summary>
+    public void ConsumeStringValueTo(IStreamContentSink sink)
+    {
+        if (sink == null) throw new ArgumentNullException(nameof(sink));
+        if (_has && _kind == NodeKind.Element) RequireConsumableElement("a string value");
+        var s = ConsumeText();
+        if (s.Length > 0) sink.Text(new string(s));
+    }
+
+    /// <summary>Consumes the current element (or reads the current text node) and appends its string value to <paramref name="sb"/>.</summary>
+    public void ConsumeStringValueTo(System.Text.StringBuilder sb)
+    {
+        if (sb == null) throw new ArgumentNullException(nameof(sb));
+        if (_has && _kind == NodeKind.Element) RequireConsumableElement("a string value");
+        sb.Append(ConsumeText());
+    }
+
+    /// <summary>Throws XTDE3365 unless <paramref name="n"/> is the current node of this cursor and has not been consumed.</summary>
+    public void RequireCurrent(StreamNode n)
+    {
+        if (n == null) throw new ArgumentNullException(nameof(n));
+        if (n.Cursor != this) throw Errors.Stale();
+        if (n.IsConsumed) throw Errors.Consumed();
+        if (!IsCurrent(n)) throw Errors.Stale();
+    }
+
+    private void RequireConsumableElement(string what)
+    {
+        if (!_has) throw Errors.NoCurrent();
+        if (_kind != NodeKind.Element) throw Errors.Streamability($"{what} can only be taken of an element");
+        if (Top.Consumed) throw Errors.Consumed();
+    }
+
+    private long _wNodes, _wChars, _wMaxNodes = long.MaxValue, _wMaxChars = long.MaxValue;
+
+    private void SetBudget(long? maxNodes, long? maxChars)
+    {
+        _wNodes = 0; _wChars = 0; _wMaxNodes = maxNodes ?? long.MaxValue; _wMaxChars = maxChars ?? long.MaxValue;
+    }
+
+    private void Charge(int nodes, int chars)
+    {
+        _wNodes += nodes; _wChars += chars;
+        if (_wNodes > _wMaxNodes || _wChars > _wMaxChars)
+        {
+            long n = _wNodes, c = _wChars;
+            Finish();
+            throw new StreamWindowLimitException($"streaming: window exceeds its limit ({n} nodes / {c} characters seen; limits {(_wMaxNodes == long.MaxValue ? "none" : _wMaxNodes.ToString())} / {(_wMaxChars == long.MaxValue ? "none" : _wMaxChars.ToString())})");
+        }
+    }
+
+    /// <summary>Walks the current element's subtree from the token source into <paramref name="b"/>; the root carries the in-scope
+    /// namespaces. Ends with the cursor having no current node (the element's frame is marked consumed).</summary>
+    private void WalkElement(IStreamContentSink b)
     {
         var f = Top;
+        f.Consumed = true;
         b.StartElement(f.Name);
+        Charge(1, 0);
+        bool sawDefault = false;
         foreach (var kv in _src.GetNamespacesInScope())
-            if (kv.Key != "xml") b.Namespace(kv.Key, kv.Value);
+            if (kv.Key != "xml") { b.Namespace(kv.Key, kv.Value); if (kv.Key.Length == 0) sawDefault = true; }
         if (_src.AttributeCount > 0 && _src.MoveToFirstAttribute())
         {
             do
             {
-                if (_src.IsNamespaceDeclaration) continue;
-                b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), _src.Value);
+                if (_src.IsNamespaceDeclaration)
+                {
+                    // xmlns="" undeclares the default namespace: keep it explicit so ancestors above the element cannot leak one in
+                    if (!sawDefault && _src.Prefix.Length == 0 && _src.LocalName == "xmlns" && _src.Value.Length == 0) { b.Namespace("", ""); sawDefault = true; }
+                    continue;
+                }
+                string v = _src.Value;
+                b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), v);
+                Charge(1, v.Length);
             } while (_src.MoveToNextAttribute());
             _src.MoveToElement();
         }
-        if (f.Empty) { b.EndElement(); return; }
+        if (f.Empty) { b.EndElement(); _pending = true; _has = false; _gen++; return; }
         int d = 0;
         for (; ; )
         {
@@ -417,6 +603,7 @@ public sealed class StreamingCursor : IDisposable
             {
                 case StreamTokenKind.StartElement:
                     b.StartElement(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix));
+                    Charge(1, 0);
                     bool empty = _src.IsEmptyElement;
                     if (_src.AttributeCount > 0 && _src.MoveToFirstAttribute())
                     {
@@ -424,7 +611,7 @@ public sealed class StreamingCursor : IDisposable
                         {
                             if (_src.Prefix == "xmlns") b.Namespace(_src.LocalName, _src.Value);
                             else if (_src.Prefix.Length == 0 && _src.LocalName == "xmlns") b.Namespace("", _src.Value);
-                            else b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), _src.Value);
+                            else { string v = _src.Value; b.Attribute(new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), v); Charge(1, v.Length); }
                         } while (_src.MoveToNextAttribute());
                         _src.MoveToElement();
                     }
@@ -437,10 +624,11 @@ public sealed class StreamingCursor : IDisposable
                     break;
                 case StreamTokenKind.Text:
                     _bufLen = 0; AppendToken();
+                    Charge(1, _bufLen);
                     b.Text(new string(_buf, 0, _bufLen));
                     break;
-                case StreamTokenKind.Comment: b.Comment(_src.Value); break;
-                case StreamTokenKind.ProcessingInstruction: b.ProcessingInstruction(_src.LocalName, _src.Value); break;
+                case StreamTokenKind.Comment: { string v = _src.Value; Charge(1, v.Length); b.Comment(v); break; }
+                case StreamTokenKind.ProcessingInstruction: { string v = _src.Value; Charge(1, v.Length); b.ProcessingInstruction(_src.LocalName, v); break; }
             }
         }
     done:
@@ -465,7 +653,8 @@ public sealed class StreamingCursor : IDisposable
         if (_depth == _frames.Length) Array.Resize(ref _frames, _depth * 2);
         var f = _frames[_depth] ??= new StackFrame();
         f.Kind = kind; f.Depth = _depth; f.Empty = false; f.ChildCount = 0; f.ElementCount = 0; f.StateMask = 0;
-        f.Position = 0; f.ElementPosition = 0; f.Name = default;
+        f.Position = 0; f.ElementPosition = 0; f.Name = default; f.Consumed = false;
+        f.Attrs?.Clear(); f.NsDecls?.Clear();
         _depth++;
         return f;
     }
@@ -501,6 +690,19 @@ public sealed class StreamingCursor : IDisposable
         _kind = NodeKind.Element;
         _has = true;
         _closeCurrent = f.Empty;
+        if (_options.TrackAncestors) Snapshot(f);
+    }
+
+    private void Snapshot(StackFrame f)
+    {
+        if (_src.AttributeCount == 0 || !_src.MoveToFirstAttribute()) return;
+        do
+        {
+            if (_src.Prefix == "xmlns") (f.NsDecls ??= []).Add((_src.LocalName, _src.Value));
+            else if (_src.Prefix.Length == 0 && _src.LocalName == "xmlns") (f.NsDecls ??= []).Add(("", _src.Value));
+            else (f.Attrs ??= []).Add((new QName(_src.NamespaceUri, _src.LocalName, _src.Prefix), _src.Value));
+        } while (_src.MoveToNextAttribute());
+        _src.MoveToElement();
     }
 
     private void EnterLeaf(NodeKind kind, QName name)
@@ -581,6 +783,7 @@ public sealed class StreamingCursor : IDisposable
 internal static class Errors
 {
     public static XPathException Stale() => new("XTDE3365", "streaming: node no longer available (the cursor has moved past it)");
+    public static XPathException Consumed() => new("XTDE3365", "streaming: the node has already been consumed (a streamed node can be consumed once)");
     public static XPathException NoCurrent() => new("XTDE3365", "streaming: the cursor has no current node");
     public static XPathException Streamability(string msg) => new("XTSE3430", "streaming: " + msg);
     public static XPathException Unsupported(string what) => new("XTSE3430", $"streaming: {what} is not streamable; consume it explicitly or materialize the subtree");

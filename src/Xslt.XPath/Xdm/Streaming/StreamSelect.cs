@@ -41,7 +41,7 @@ public sealed class StreamSelect
         var norm = Normalize(steps);
         _steps = norm;
         _k = norm.Length;
-        if (_k > 63) throw Errors.Streamability("paths with more than 63 steps are not supported");
+        if (_k > MaxSteps) throw Errors.Streamability("paths with more than 63 steps are not supported");
         var table = cursor.NameTable;
         _matchers = new NameMatcher[_k];
         for (int i = 0; i < _k; i++)
@@ -57,7 +57,37 @@ public sealed class StreamSelect
     private static string Atom(System.Xml.XmlNameTable? t, string s) => t?.Add(s) ?? s;
 
     /// <summary>Compiles a parsed XPath <see cref="Path"/> (e.g. <c>//item[@id='x']</c>); throws XTSE3430 if it is not streamable.</summary>
-    public static StreamSelect FromPath(StreamingCursor cursor, Path path)
+    public static StreamSelect FromPath(StreamingCursor cursor, Path path) => new(cursor, ToSteps(path));
+
+    /// <summary>Maximum number of steps (after normalisation) a path may have.</summary>
+    public const int MaxSteps = 63;
+
+    /// <summary>Axes StreamSelect can drive: child, descendant, descendant-or-self, self; attribute as the last step only.</summary>
+    public static bool IsDrivableAxis(Axis axis) =>
+        axis is Axis.Child or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self or Axis.Attribute;
+
+    /// <summary>True when <see cref="FromPath"/> would accept <paramref name="path"/> (same code path, no cursor needed). The path is
+    /// evaluated from the document node: a plan builder must only use it for paths rooted at the document (or relative to it).
+    /// Accepted predicates: [@a], [@a='v'] (either operand order, general or value comparison with a string literal) and 'and' of those.
+    /// <paramref name="reason"/> carries the refusal message.</summary>
+    public static bool CanDrive(Path path, out string? reason)
+    {
+        try { return CanDrive(ToSteps(path), out reason); }
+        catch (XPathException e) { reason = e.Message; return false; }
+    }
+
+    /// <summary>True when <see cref="StreamSelect(StreamingCursor, IReadOnlyList{StreamStep})"/> would accept <paramref name="steps"/>.</summary>
+    public static bool CanDrive(IReadOnlyList<StreamStep> steps, out string? reason)
+    {
+        try
+        {
+            if (Normalize(steps).Length > MaxSteps) throw Errors.Streamability("paths with more than 63 steps are not supported");
+            reason = null; return true;
+        }
+        catch (XPathException e) { reason = e.Message; return false; }
+    }
+
+    private static List<StreamStep> ToSteps(Path path)
     {
         if (path.Start != null) throw Errors.Streamability("paths with an explicit start expression are not supported");
         var steps = new List<StreamStep>();
@@ -68,7 +98,7 @@ public sealed class StreamSelect
             foreach (var p in st.Predicates) CollectFilter(p, filters);
             steps.Add(new StreamStep(st.Axis, st.Test, filters.Count == 0 ? null : filters.ToArray()));
         }
-        return new StreamSelect(cursor, steps);
+        return steps;
     }
 
     private static void CollectFilter(Expr e, List<AttributeFilter> into)
