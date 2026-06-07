@@ -93,7 +93,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
         // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.StreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
-        Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
+        var streamability = Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)
         {
             Outputs = outputs,
@@ -102,6 +102,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             DynamicEvaluationDisabled = !cc.Options.AllowDynamicEvaluation,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
+            Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,
             Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),
             GlobalContextItem = cc.StaticDecls.GlobalContextItem,
             UserFunctions = cc.UserFunctions,

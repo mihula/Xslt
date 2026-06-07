@@ -7,7 +7,11 @@ namespace Xslt.Transform.Streaming.Analysis;
 /// <param name="Declarations">The declarations of the package (the XElement trees; instructions are not compiled into a walkable tree).</param>
 /// <param name="Violations">Where analyzers report; the first one, in the order added, becomes the XTSE3430 error.</param>
 /// <param name="Expressions">The expression walker.</param>
-internal sealed record PassContext(CompileContext Cc, IReadOnlyList<Declaration> Declarations, ViolationList Violations, PostureSweepAnalyzer Expressions);
+internal sealed record PassContext(CompileContext Cc, IReadOnlyList<Declaration> Declarations, ViolationList Violations, PostureSweepAnalyzer Expressions)
+{
+    /// <summary>Which constructs the analyzers decided or could not decide (feeds <see cref="StreamabilityMap"/>).</summary>
+    public ConstructLog Log { get; } = new();
+}
 
 /// <summary>
 /// The streamability analysis (XSLT 3.0 chapter 19) as a separate pass over the validated declaration elements of one package, run by
@@ -25,10 +29,17 @@ internal static partial class StreamabilityPass
     public static bool IsEnabled(XsltCompilerOptions options) =>
         options.StreamabilityAnalysis && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
-    /// <summary>Analyses one package; throws <c>XsltStaticException</c> XTSE3430 (or a neighbouring code) for the first violation.</summary>
-    public static void Run(CompileContext cc, IReadOnlyList<Declaration>? declarations)
+    /// <summary>True when the pass runs: for the analysis (XTSE3430) or, advisory, for streaming execution (E2: records the map, never throws).</summary>
+    public static bool IsActive(XsltCompilerOptions options) =>
+        (options.StreamabilityAnalysis || options.StreamingExecution) && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+
+    /// <summary>
+    /// Analyses one package and returns the per-construct acceptance map (null when the pass does not run). Throws <c>XsltStaticException</c> XTSE3430
+    /// (or a neighbouring code) for the first violation only when <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> is set (advisory mode records only).
+    /// </summary>
+    public static StreamabilityMap? Run(CompileContext cc, IReadOnlyList<Declaration>? declarations)
     {
-        if (declarations == null || !IsEnabled(cc.Options)) return;
+        if (declarations == null || !IsActive(cc.Options)) return null;
         var violations = new ViolationList();
         var analyzer = new PostureSweepAnalyzer();
         UserFunctionClassifier.Install(cc, analyzer);   // A5: declared signatures and call rules of stylesheet functions
@@ -38,7 +49,8 @@ internal static partial class StreamabilityPass
         Guard(ctx, AnalyzeAccumulators);
         Guard(ctx, AnalyzeAttributeSets);
         Guard(ctx, AnalyzeMerge);
-        if (!violations.IsEmpty) throw StreamabilityDiagnostics.ToException(violations.Items[0]);
+        if (cc.Options.StreamabilityAnalysis && !violations.IsEmpty) throw StreamabilityDiagnostics.ToException(violations.Items[0]);
+        return StreamabilityMap.Build(ctx.Log, violations.Items);
     }
 
     /// <summary>An analyzer that fails on its own is treated as having accepted (the conservative rule): the violations it reported before are kept.</summary>

@@ -117,9 +117,9 @@ internal sealed class TemplateRuleAnalyzer
             if (el.Name != XsltNs.Xsl + "template" || el.Attribute("match") == null) continue;
             try
             {
-                if (InStreamableMode(el)) AnalyzeTemplate(el);
+                if (InStreamableMode(el)) { _ctx.Log.Analysed(el); AnalyzeTemplate(el); }
             }
-            catch (Exception) { /* an analysis failure of one template accepts that template */ }
+            catch (Exception) { _ctx.Log.Undecided(el); /* an analysis failure of one template accepts that template (compile time); execution does not */ }
         }
         _instructions.AnalyzeStandaloneSourceDocuments(_ctx.Declarations.Select(d => d.Element), ScopeAt);
     }
@@ -176,7 +176,8 @@ internal sealed class TemplateRuleAnalyzer
             i++;
         }
         var body = _instructions.Constructor(children.Skip(i), focus, scope, el);
-        if (body.Value.IsUnknown || _ctx.Violations.Items.Count > before) return;
+        if (body.Value.IsUnknown) { _ctx.Log.Undecided(el); return; }
+        if (_ctx.Violations.Items.Count > before) return;
 
         if (body.Value.IsViolation)
         {
@@ -188,10 +189,10 @@ internal sealed class TemplateRuleAnalyzer
         if (asAttr != null)
         {
             asType = (_instructions.ParseExpr("() instance of " + asAttr.Value, el, scope) as InstanceOf)?.Type;
-            if (asType == null) return;
+            if (asType == null) { _ctx.Log.Undecided(el); return; }
         }
         var adjusted = _instructions.TypeAdjust(body.Value, asType, body.Type);
-        if (adjusted.IsUnknown) return;
+        if (adjusted.IsUnknown) { _ctx.Log.Undecided(el); return; }
         if (adjusted.IsViolation || !adjusted.IsGrounded)
             _ctx.Violations.Add("st-template", $"the body of a template rule in a streamable mode must be grounded (posture {body.Value.Posture.ToString().ToLowerInvariant()} for the required type)", el);
     }
@@ -248,8 +249,8 @@ internal sealed class TemplateRuleAnalyzer
         {
             var el = d.Element;
             if (el.Name != XsltNs.Xsl + "attribute-set" || el.Attribute("streamable")?.Value.Trim() is not ("yes" or "true" or "1")) continue;
-            try { AnalyzeAttributeSet(el); }
-            catch (Exception) { }
+            try { _ctx.Log.Analysed(el); AnalyzeAttributeSet(el); }
+            catch (Exception) { _ctx.Log.Undecided(el); }
         }
     }
 
@@ -267,7 +268,7 @@ internal sealed class TemplateRuleAnalyzer
         foreach (var attr in el.Elements(XsltNs.Xsl + "attribute"))
         {
             var r = _instructions.Instruction(attr, focus, scope.Enter(attr));
-            if (r.Value.IsUnknown) continue;
+            if (r.Value.IsUnknown) { _ctx.Log.Undecided(el); continue; }
             if (!r.Value.IsViolation && !r.Value.IsGroundedMotionless)
                 _ctx.Violations.Add("st-attribute-set", "an xsl:attribute of a streamable attribute set is not grounded and motionless", attr);
         }

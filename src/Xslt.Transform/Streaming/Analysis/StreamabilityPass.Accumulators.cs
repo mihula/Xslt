@@ -35,8 +35,8 @@ internal sealed class AccumulatorAnalyzer
         {
             var el = d.Element;
             if (el.Name != XsltNs.Xsl + "accumulator" || el.Attribute("streamable")?.Value.Trim() is not ("yes" or "true" or "1")) continue;
-            try { AnalyzeAccumulator(el); }
-            catch (Exception) { /* an analysis failure accepts the accumulator */ }
+            try { _ctx.Log.Analysed(el); AnalyzeAccumulator(el); }
+            catch (Exception) { _ctx.Log.Undecided(el); /* an analysis failure accepts the accumulator (compile time); execution does not */ }
         }
     }
 
@@ -51,13 +51,14 @@ internal sealed class AccumulatorAnalyzer
 
         int before = _ctx.Violations.Items.Count;
         var initial = _instructions.AccumulatorInitialValue(acc, scope);
+        if (initial.IsUnknown) _ctx.Log.Undecided(acc);
         if (_ctx.Violations.Items.Count == before && !initial.IsUnknown && (initial.IsViolation || !initial.IsGroundedMotionless))
             Report(acc, $"the initial-value of the streamable accumulator '{name}' is not grounded and motionless");
 
         foreach (var rule in acc.Elements(XsltNs.Xsl + "accumulator-rule"))
         {
             try { AnalyzeRule(acc, rule, name, asType); }
-            catch (Exception) { /* accepted */ }
+            catch (Exception) { _ctx.Log.Undecided(acc); /* accepted at compile time */ }
         }
     }
 
@@ -76,6 +77,7 @@ internal sealed class AccumulatorAnalyzer
         var phase = rule.Attribute("phase")?.Value.Trim() == "end" ? AccumulatorRulePhase.End : AccumulatorRulePhase.Start;
         int before = _ctx.Violations.Items.Count;
         var value = _instructions.AccumulatorRuleValue(rule, Focus.Striding(matchType), scope.WithVariable(Xslt.Transform.Accumulators.AccumulatorDefinition.ValueName), asType, phase);
+        if (value.IsUnknown) _ctx.Log.Undecided(acc);
         if (_ctx.Violations.Items.Count == before && !value.IsUnknown && (value.IsViolation || !value.IsGroundedMotionless))
             Report(rule, $"the select or content of a rule of the streamable accumulator '{name}' is not grounded and motionless ({value})");
     }

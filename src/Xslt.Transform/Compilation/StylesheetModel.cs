@@ -30,6 +30,8 @@ internal sealed class StylesheetModel
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>
     public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
+    /// <summary>E2: per-construct streamability acceptance of this package (empty unless <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> or <see cref="XsltCompilerOptions.StreamingExecution"/> is set at XSLT 3.0).</summary>
+    public Streaming.Analysis.StreamabilityMap Streamability { get; init; } = Streaming.Analysis.StreamabilityMap.Empty;
     /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
     public Static.ContextItemDeclaration? GlobalContextItem { get; init; }
     /// <summary>The XSLT 3.0 accumulators by name (S5a).</summary>

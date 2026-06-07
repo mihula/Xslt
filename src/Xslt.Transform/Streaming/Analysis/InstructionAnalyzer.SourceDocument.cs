@@ -21,10 +21,12 @@ internal sealed partial class InstructionAnalyzer
         var bodyFocus = streamable ? Focus.Striding(UType.Document) : new Focus(Posture.Grounded, UType.Document);
         int before = ViolationCount;
         var body = Body(e, bodyFocus, scope);
+        if (body.Value.IsUnknown) ctx.Log.Undecided(e); else ctx.Log.Analysed(e);
         if (streamable && !body.Value.IsUnknown && ViolationCount == before && !body.Value.IsGrounded)
             Report("si-source-document", e, $"the body of a streamable xsl:source-document must be grounded, but is {body.Value}");
 
         var href2 = Apply("si-source-document", e, ops);
+        if (href2.IsUnknown) ctx.Log.Undecided(e);
         // 19.8.4 (1) and (2): current-group()/current-merge-group() in the body for a group/merge that encloses the instruction: roaming and free-ranging.
         // P6.4c: over a grounded group select (e.g. Order/copy-of()) the group holds no streamed node, so reading it inside the other document is fine (si-group-051, 062).
         if ((_groupSelect is not { IsGrounded: true } && UsesEnclosingGroup(e, "for-each-group", "current-group")) || UsesEnclosingGroup(e, "merge-action", "current-merge-group"))
@@ -66,7 +68,7 @@ internal sealed partial class InstructionAnalyzer
             {
                 if (_sourceDocuments.Contains(sd) || _merges.Contains(sd)) continue;
                 try { Instruction(sd, Focus.Grounded, scopeAt(sd)); }
-                catch (Exception) { /* accepted */ }
+                catch (Exception) { ctx.Log.Undecided(sd); /* accepted at compile time */ }
             }
         }
     }
