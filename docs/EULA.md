@@ -1,4 +1,4 @@
-﻿# Xslt Source-Available Commercial License (EULA)
+# Xslt Source-Available Commercial License (EULA)
 
 Copyright (c) 2026 René Mihula. All rights reserved.
 
@@ -15,7 +15,7 @@ You are strictly prohibited from:
 * Forking, de-obfuscating, or redistributing modified binaries or repackaged versions of the Software.
 
 ## 3. Prohibition of Hosted Services, SaaS, and Standalone Microservices
-You are strictly prohibited from offering, hosting, or deploying the Software—or any functional equivalent or wrapper thereof—as a standalone network service, microservice, containerized appliance (e.g., Docker, Kubernetes pod), API gateway, application service provider (ASP), software-as-a-service (SaaS), or white-label cloud offering to third parties or external systems. 
+You are strictly prohibited from offering, hosting, or deploying the Software—or any functional equivalent or wrapper thereof—as a standalone network service, microservice, containerized appliance (e.g., Docker, Kubernetes pod), API gateway, application service provider (ASP), software-as-a-service (SaaS), or white-label cloud offering to third parties or external systems.
 * This restriction applies **regardless of whether such service is provided free of charge, for a fee, or monetized indirectly** (e.g., as a freemium feature or part of a broader commercial bundle).
 * Specifically, you may not wrap the Software into a standalone HTTP/gRPC/message-queue transformation endpoint whose primary purpose is to expose XSLT or XPath processing capabilities over a network.
 
