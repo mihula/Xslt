@@ -8,7 +8,7 @@ A managed XSLT 3.0 / XSLT 2.0 processor for .NET 10, written from scratch in C# 
 - **XSLT** (`src/Xslt.Transform`): XSLT 2.0 and XSLT 3.0 without streaming execution. A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. XSLT 3.0 includes modes, `xsl:iterate`, `xsl:try`, maps, accumulators, `xsl:merge`, `xsl:evaluate`, packages, text value templates and the `json` and `adaptive` serialization methods. Streamable constructs run through the in-memory fallback; an optional static streamability analysis exists and is off by default. The generated XSLT 2.0 report is [docs/xslt-status.md](docs/xslt-status.md).
 - **Not supported**: schema awareness, XML 1.1, extension functions, XQuery, streaming execution (the cursor in `Xslt.XPath.Xdm.Streaming` is a library component not yet used by the processor). Details: [docs/spec-coverage.md](docs/spec-coverage.md); plan: [docs/roadmap.md](docs/roadmap.md).
 - **Limits worth knowing**: `xs:decimal` division and double-to-decimal casts are limited to `System.Decimal` precision; the message handler receives the string value of `xsl:message`, not its markup; Unicode category data in regexes is pinned to Unicode 9.0. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
-- Not published to NuGet. No license has been chosen yet (see [License](#license)).
+- Not published to NuGet. Source-available under a commercial EULA (see [License](#license)).
 
 Tests: three xunit projects (`Xslt.XPath.Tests`, `Xslt.Transform.Tests`, `XsltRunner.Tests`) and the two W3C conformance runners described in [docs/testing.md](docs/testing.md).
 
@@ -211,4 +211,4 @@ There is no separate contribution guide yet. Conventions for adding tests and th
 
 ## License
 
-No license has been chosen yet. Until one is added to the repository, all rights are reserved by the authors.
+The library is source-available under a commercial license, see [docs/EULA.md](docs/EULA.md). In short: you may link and ship the unmodified binaries inside your own product; modification, forks, hosting the library as a network service or microservice, reverse engineering (except internal security audits) and use as AI training data are prohibited. The EULA text is authoritative.
