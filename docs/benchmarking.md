@@ -1,0 +1,53 @@
+# Benchmarking and stress tests
+
+Phase 7a of the [roadmap](roadmap.md): a measure-only harness, `tools/Benchmarks`. It changes nothing in the engine; its numbers decide the order of the optimization streams of Phase 7b. BenchmarkDotNet is not used: it is not in the offline NuGet cache of the build machines, so the project is a small own harness (warm-up, adaptive iteration count, median and minimum time, allocated bytes per iteration, GC counts, peak working set).
+
+## Run
+
+```
+dotnet run -c Release --project tools/Benchmarks -- run --out results.json
+dotnet run -c Release --project tools/Benchmarks -- compare tools/Benchmarks/baseline.json results.json --threshold 0.25 --metric alloc
+dotnet run -c Release --project tools/Benchmarks -- list
+dotnet run -c Release --project tools/Benchmarks -- generate --kind flat --mb 1000 [--dir D]
+```
+
+`run` options: `--filter a,b` (name substrings), `--group g` (`xpath`, `parse`, `compile`, `xslt`, `realistic`, `serialize`, `stress`, `big`), `--scale 1` (multiplies document sizes; 1 is about 2 MB documents and 500,000 items for the grouping/keys/sort stress cases), `--budget 1.5` (seconds of measured iterations per scenario), `--max-iter 25`, `--big-mb N` (adds `big-file-parse-Nmb`: generate an N MB file in the temp directory and parse it from disk; the file is not deleted, remove `xslt-bench-big-*.xml` from the temp directory afterwards). A full run at scale 1 takes about 3 minutes. Scenarios run on one thread with a 1 GB stack, so deep recursion is measured, not the default stack limit of an application thread.
+
+`generate` writes a deterministic document (same kind, size, seed and depth give the same bytes) to a temp directory outside the repository (`%TEMP%/xslt-bench-data`), never to the repo. Kinds: `invoice` (orders with line items), `flat` (500,000-item class lists), `deep` (chains of `--depth` nested elements), `wide` (one parent, many tiny children). Sizes from 1 MB to 1 GB and beyond are only limited by disk and, for in-memory scenarios, RAM.
+
+## Scenarios (70)
+
+| Group | What is measured |
+| --- | --- |
+| `xpath` (20) | Compiled expression evaluated on a parsed document: descendant and child paths, attribute/numeric/positional predicates, union, sibling and ancestor axes (deep documents), string functions, regex, `tokenize`/`replace`, `distinct-values`, ranges, nested `for`, quantified expressions, expression compile cost |
+| `parse` (4) | XML parsing into the XDM tree: flat, invoice, 1,000-level deep, wide |
+| `compile` (4) | Stylesheet compile cost: small, 100 and 1,000 templates, a realistic invoice stylesheet |
+| `xslt` (21) | Identity and modes with `apply-templates`, `for-each`, `xsl:sort` (numeric, string), `for-each-group` (group-by, adjacent, starting-with), keys, `xsl:number` (single, any), `format-number`/`format-dateTime`/`format-integer`, `analyze-string` and `replace`, maps and arrays, `xsl:iterate`, `xsl:merge` |
+| `realistic` (1) | Invoice report: grouping, key, sort, functions, number formatting, indented output |
+| `serialize` (5) | Serialization of a prebuilt result: XML, indented XML, HTML, text, JSON |
+| `stress` (15) | Recursion (named template 5,000, function 5,000, tail-style 100,000), deep trees (1,000 and 3,000 levels), 1M-item sequence, 200k-item string join, wide document, 1,000 templates, 500,000-item grouping, keys and sort, batch of 2,000 small documents (GC pressure), 4 threads sharing one executable |
+
+Compile and run are separated: `compile-*` measures only `XsltCompiler.Compile`, the other scenarios compile in setup and measure `CreateTransformation` plus `Transform` (and `Serialize` where stated). Each result carries `allocBytes` (per iteration, all threads), `gen0/gen1/gen2` collections per iteration and `peakWsMb`, the process peak working set after the scenario (cumulative, so only increases are meaningful: a jump marks a memory-hungry scenario).
+
+## Baseline and compare
+
+`results.json` is a `BaselineFile` (format 1): machine description, scale, and per scenario `medianMs`, `minMs`, `allocBytes`, `gen0/1/2`, `peakWsMb`, or an error. `compare` prints base and new values per scenario and flags a regression when the median time or the allocation grows by more than the threshold (default 25 %) and by more than 2 ms or 64 KB in absolute terms; the exit code is 1 when there are regressions. Allocation numbers are deterministic (two full runs on this machine agreed to the byte for nearly every scenario). Timings are not: on this machine, with other work running, medians differed by a factor of two to four between identical runs. `tools/Benchmarks/baseline.json` is therefore the allocation baseline; compare with `--metric alloc` for a reliable gate, and use `--metric time` only on a quiet machine after taking a fresh baseline with the same command on the same machine (a baseline from another machine is not comparable for time). Do not touch the conformance baselines (`tools/XsltRunner/baseline*.json`); they are a different thing.
+
+## First measurement (this machine, scale 1, 24 cores, .NET 10.0.13)
+
+Allocations are exact; times are the first of two runs and indicative (see above).
+
+| # | Scenario | Time | Allocated | Observation |
+| --- | --- | --- | --- | --- |
+| 1 | `xs-number-any-600` | 4.7 s | 5.6 GB | `xsl:number level="any"` is super-linear: 250 items 0.35 s and 385 MB, 600 items 4.7 s and 5.6 GB (2.4x items, 14x time and memory: roughly cubic). The one O(N^2) or worse hot path found |
+| 2 | `st-sort-500k-items` | 4.0 s | 950 MB | two sort keys over 500,000 items; about 2 KB per item |
+| 3 | `st-keys-500k-items` | 3.3 s | 750 MB | key index over 500,000 items, 48 gen0 and 2 gen2 collections: the index build is allocation-heavy |
+| 4 | `st-group-500k-items` | 3.1 s | 525 MB | `group-by` on a near-unique key; scaling is plausible but allocation is about 1 KB per item |
+| 5 | `st-recursion-tail-100000` | 2.1 s | 200 MB | no tail-call optimization: about 20 us and 2 KB per call; 5,000 and 3,000-deep recursion are fine |
+| 6 | `st-batch-2000-small-docs` | 2.4 to 3.9 s | 205 MB | 1.2 to 2 ms and about 100 KB per 2 KB document: per-transformation setup dominates small inputs |
+| 7 | `st-wide-document-apply` | 0.5 to 0.85 s | 245 MB | 200,000 tiny children: about 1.2 KB per template application |
+| 8 | `xs-identity-apply-templates` | 0.5 to 0.7 s | 155 MB | identity copy of 2 MB, 75 bytes allocated per input byte |
+| 9 | `st-large-sequence-1m` | 0.5 to 0.9 s | 143 MB | sequences of 1,000,000 integers are materialized (about 140 bytes per item); `xp-sequence-range-sum` shows the same for 300,000 |
+| 10 | `big-file-parse-100mb` (`--big-mb 100`) | 3.0 s | 1.6 GB | parse of a 100 MB file: 16 bytes allocated per input byte, 970 MB peak working set |
+
+Other notes: `compile-1000-templates` 250 to 470 ms (about linear in template count); `xs-format-number` about 3.7 KB per call and `xs-format-datetime` about 5.7 KB per call; `xs-merge` and `xs-maps-arrays` are slow for their size (0.3 to 1 s); concurrent use of one executable from 4 threads works and allocates 4x as expected. `fn:sort` and inline functions are not available in the default XPath language mode of `XPathExpression.Compile` (they work inside stylesheets), so XPath scenarios use 2.0 syntax. These measurements justify, in order: `xsl:number` any-level counting, sort and key/group index structures, per-item allocation in template application and sequence handling, and per-transformation setup cost.
