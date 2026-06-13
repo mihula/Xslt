@@ -4,6 +4,7 @@
     <Project Path="src/Xslt.Transform/Xslt.Transform.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/Benchmarks/Benchmarks.csproj" />
     <Project Path="tools/Qt3Runner/Qt3Runner.csproj" />
     <Project Path="tools/XsltRunner/XsltRunner.csproj" />
   </Folder>

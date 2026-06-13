@@ -14,6 +14,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [streaming.md](streaming.md) | Streaming cursor reference: API, axes, `StreamSelect`, memory characteristics, limits |
 | [streaming-analysis.md](streaming-analysis.md) | Static streamability analysis (posture and sweep): rules, model, pipeline, measurements and history |
 | [security.md](security.md) | Security model: DTD and entity limits, file and network policy, dynamic evaluation |
+| [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baseline and compare, first measurement and hotspots |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
