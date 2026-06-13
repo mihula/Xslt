@@ -16,6 +16,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [streaming-execution.md](streaming-execution.md) | Design (E2) of executing streamable XSLT through the streaming cursor: ranked shapes, window model, fallback, option, memory method, task split |
 | [xquery-design.md](xquery-design.md) | Design (Q1) of XQuery 3.1 support: scope with measured QT3 counts, architecture, test strategy, task breakdown X0..X10 in waves, open questions |
 | [security.md](security.md) | Security model: DTD and entity limits, file and network policy, dynamic evaluation |
+| [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baseline and compare, first measurement and hotspots |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
