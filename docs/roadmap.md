@@ -72,5 +72,5 @@ A large package that is only worth starting when everything above is decided. Th
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 1. `fn:load-xquery-module` and `xquery_invocation` | Small: a module loader seam and the function, which today is only a stub raising FOQM0006; unlocks a few dozen QT3 and XSLT tests. | open |
+| 1. `fn:load-xquery-module` and `xquery_invocation` | Small: a module loader seam and the function, which today is only a stub raising FOQM0006; unlocks about 67 QT3 tests (the 4 XSLT tests of this function already pass through the stub). | open |
 | 2. XQuery 3.1 engine on the existing XPath 3.1 core | Large: query prolog (declarations, modules, imports), full FLWOR (`order by`, `group by`, `count`, `window`), `try`/`catch`, direct and computed constructors, `typeswitch`, update and full-text excluded; aims at complete QT3 coverage. Reuses the parser, evaluator, XDM and function library. | open |
