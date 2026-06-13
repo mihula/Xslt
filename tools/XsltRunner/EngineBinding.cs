@@ -36,6 +36,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
             options.AllowDynamicEvaluation = !request.DisableDynamicEvaluation;
             options.StreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // P6.2: bucket H only
+            options.StreamingExecution = level >= Applicability.Level30 && request.StreamingExecution;   // T9: second run of the differential gate
             if (request.Packages.Count > 0)
             {
                 var libraries = request.Packages;
@@ -67,7 +68,15 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             if (request.ResultDocumentHandler is { } handler)
                 t.ResultDocumentHandler = (uri, result) => handler(uri, Wrap(result));
 
-            return Wrap(t.Transform());
+            try { return Wrap(t.Transform()); }
+            finally
+            {
+                if (request.StreamingStatsHandler is { } sink)
+                {
+                    var st = t.StreamingStats;
+                    sink(new StreamingRunInfo(st.Streamed, st.StreamedConstructs, st.RefusedReason));
+                }
+            }
         }
         catch (XPathErrorException ex)
         {

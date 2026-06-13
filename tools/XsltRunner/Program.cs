@@ -18,6 +18,8 @@ public sealed class CliOptions
     public bool StreamabilityAll { get; set; }
     /// <summary>P6.4b: also run the W3C sweep-and-posture tests (tests/sandp, bucket S) at level 30; off by default.</summary>
     public bool IncludeSandp { get; set; }
+    /// <summary>T9: level 30 differential gate: run every bucket G test in memory and with StreamingExecution, compare, report (never a regression).</summary>
+    public bool StreamingExecution { get; set; }
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
     public bool CheckSurvey { get; set; }
@@ -48,6 +50,7 @@ public sealed class CliOptions
                 case "--exclude-heavy": o.ExcludeHeavy = true; break;
                 case "--streamability-all": o.StreamabilityAll = true; break;
                 case "--include-sandp": o.IncludeSandp = true; break;
+                case "--streaming-execution": o.StreamingExecution = true; break;
                 case "--update-baseline": o.UpdateBaseline = true; break;
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--check-survey": o.CheckSurvey = true; break;
@@ -70,7 +73,7 @@ public sealed class CliOptions
 
 public static class Program
 {
-    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
+    private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--streaming-execution] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
         "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
@@ -107,12 +110,13 @@ public static class Program
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
+        if (o.StreamingExecution && o.Level < Applicability.Level30) { Console.Error.WriteLine("--streaming-execution applies to --xslt 30 only"); return 2; }
         if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll };
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll };
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
@@ -178,6 +182,14 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine(Reporting.BucketLine(buckets, o.Level) + (o.IncludeSandp ? $" (includes bucket S sandp={buckets[Bucket.S]})" : ""));
         Console.WriteLine(Reporting.SummaryLine(all, o.Level));
+        if (o.StreamingExecution)
+        {
+            var comparisons = executor.Comparisons.Concat(heavyExecutor.Comparisons).ToList();
+            Console.WriteLine();
+            Console.Write(StreamingDifferential.Report(comparisons));
+            Directory.CreateDirectory(o.Out);
+            File.WriteAllText(Path.Combine(o.Out, "streaming-differences.txt"), StreamingDifferential.Report(comparisons), new System.Text.UTF8Encoding(false));
+        }
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads + heavyExecutor.AbandonedThreads}");
         Reporting.WriteOutputs(o.Out, all, buckets, o.Level);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");

@@ -30,6 +30,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     /// <summary>P6.2-A4: also run the streamability analysis for tests outside bucket H (measures false rejections on bucket G).</summary>
     public bool StreamabilityAll { get; init; }
 
+    /// <summary>T9: run every bucket G test a second time with StreamingExecution and compare (see <see cref="StreamingDifferential"/>).</summary>
+    public bool Differential { get; init; }
+
+    /// <summary>T9: the comparisons of the differential gate (filled while <see cref="Differential"/> is on).</summary>
+    public ConcurrentBag<StreamingComparison> Comparisons { get; } = [];
+
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
     private readonly AssertionEvaluator _evaluator = new(support.Level >= Applicability.Level30);
     private int _abandoned;
@@ -370,6 +376,46 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
     // ------------------------------------------------------------------ run
 
+    /// <summary>
+    /// T9: the differential gate. Bucket G tests run a second time with <c>StreamingExecution</c> on; the serialized results, error codes and messages of both runs
+    /// are compared and recorded in <see cref="Comparisons"/>. This never changes the status of the test (the in-memory verdict stands), so a difference can neither be a
+    /// regression nor enter a baseline.
+    /// </summary>
+    private void CompareStreamed(TestSet set, TestCase tc, XsltEnvironment? env, ActualResult inMemory)
+    {
+        try
+        {
+            var first = RunFingerprint.From(inMemory);
+            var messages = new List<string>();
+            var warnings = new List<string>();
+            var resultDocs = new List<(Uri, OutputDocument)>();
+            var req = BuildRequest(set, tc, env, messages, resultDocs);
+            req.WarningHandler = w => { lock (warnings) warnings.Add(w); };
+            req.StreamabilityAnalysis = false;
+            req.StreamingExecution = true;
+            StreamingRunInfo? info = null;
+            req.StreamingStatsHandler = i => info = i;
+            RunFingerprint second;
+            try
+            {
+                var output = engine.Run(req);
+                second = RunFingerprint.From(new ActualResult { RawRequested = req.RawResult, Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri });
+            }
+            catch (EngineErrorException ex)
+            {
+                second = RunFingerprint.From(new ActualResult { ErrorCode = ex.Code, ErrorMessage = ex.Message, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri });
+            }
+            catch (EngineNotImplementedException ex) { second = RunFingerprint.Crashed(ex); }
+            catch (Exception ex) { second = RunFingerprint.Crashed(ex); }
+            var (kind, diffs) = StreamingDifferential.Compare(first, second);
+            Comparisons.Add(new StreamingComparison(set.Name, tc.Name, kind, diffs, info?.Streamed ?? false));
+        }
+        catch (Exception ex)
+        {
+            Comparisons.Add(new StreamingComparison(set.Name, tc.Name, DifferentialKind.Different, ["differential harness failure: " + ex.GetType().Name + ": " + ex.Message], false));
+        }
+    }
+
     private TestResult RunCore(TestSet set, TestCase tc, Bucket bucket)
     {
         var env = ResolveEnv(set, tc);
@@ -395,6 +441,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             actual = new ActualResult { ErrorCode = ex.Code, ErrorMessage = ex.Message, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
         }
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
+
+        if (Differential && bucket == Bucket.G && support.Level >= Applicability.Level30) CompareStreamed(set, tc, env, actual);
 
         AssertOutcome o;
         try { o = _evaluator.Evaluate(tc.Result!, actual); }
