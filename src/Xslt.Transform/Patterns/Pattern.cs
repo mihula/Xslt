@@ -49,6 +49,9 @@ internal sealed partial class Pattern
     private readonly bool _headViaDescendant;
     private readonly StaticContext _static;
 
+    /// <summary>True when matching depends only on the tree structure around the node (no predicates, no id()/key() head, not a general pattern): the result for a node never changes for an immutable document.</summary>
+    public bool IsStructural => _general == null && _head != PatternHead.IdKey && _headExpr == null && _steps.All(s => s.Predicates.Length == 0);
+
     /// <summary>Default priority from the pattern's shape (XSLT 2.0 section 6.4).</summary>
     public double DefaultPriority { get; }
 

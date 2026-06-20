@@ -223,4 +223,44 @@ public class NumberInstructionTests
     [InlineData("letter-value='sometimes'")]
     [InlineData("grouping-size='x' grouping-separator=','")]
     public void InvalidAttributeValueIsXtde0030(string attrs) => Assert.Equal("XTDE0030", T.CodeOfBody($"<xsl:number value='1' {attrs}/>"));
-}
+
+    // ---------------------------------------------------------------- level="any" cache (O1)
+
+    private const string NestedDoc = "<doc><chapter a='1'><section a='1'><title a='1'/><title a='2'/></section><section><title/></section></chapter><title/><chapter><title><title/></title><section><title/><x><title a='9'/></x></section></chapter></doc>";
+
+    [Theory]
+    [InlineData("count='title'", "count='title[true()]'")]
+    [InlineData("count='title' from='chapter'", "count='title[true()]' from='chapter'")]
+    [InlineData("count='title|section' from='section'", "count='title[true()]|section[true()]' from='section'")]
+    [InlineData("count='title|chapter' from='chapter[title]'", "count='title|chapter' from='chapter[title]'")]
+    [InlineData("count='title/title|section' from='chapter'", "count='title/title[true()]|section' from='chapter'")]
+    public void AnyLevelCachedMatchesUncached(string structural, string general)
+    {
+        // The structural form uses the per-document running counts; the predicate form takes the original walk.
+        foreach (string select in new[] { "//title", "//section", "//title/@a", "//chapter", "//*", "//title | //section" })
+        {
+            string a = T.Do($"<xsl:for-each select='{select}'><xsl:number level='any' {structural}/>,</xsl:for-each>", NestedDoc);
+            string b = T.Do($"<xsl:for-each select='{select}'><xsl:number level='any' {general}/>,</xsl:for-each>", NestedDoc);
+            Assert.Equal(b, a);
+        }
+    }
+    [Fact]
+    public void AnyLevelAttributeSelected()
+    {
+        Assert.Equal("2,3,", T.Do("<xsl:for-each select='//title/@a'><xsl:number level='any' count='title|@a'/>,</xsl:for-each>", "<doc><title a='1'/><title a='2'/></doc>"));  // old walk gives the same: the attribute itself plus the elements up to and including its parent
+    }
+
+    [Fact]
+    public void AnyLevelOverManyNodesIsBounded()
+    {
+        var sb = new System.Text.StringBuilder("<root>");
+        for (int i = 0; i < 600; i++) sb.Append("<item/>");
+        sb.Append("</root>");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        string r = T.Do("<xsl:for-each select='/root/item'><xsl:number level='any' count='item'/>,</xsl:for-each>", sb.ToString());
+        long alloc = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.EndsWith("599,600,", r);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(3), $"took {sw.Elapsed}");
+        Assert.True(alloc < 200_000_000, $"allocated {alloc}");
+    }}
