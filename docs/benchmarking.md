@@ -1,6 +1,6 @@
 # Benchmarking and stress tests
 
-Phase 7a of the [roadmap](roadmap.md): a measure-only harness, `tools/Benchmarks`. It changes nothing in the engine; its numbers decide the order of the optimization streams of Phase 7b. BenchmarkDotNet is not used: it is not in the offline NuGet cache of the build machines, so the project is a small own harness (warm-up, adaptive iteration count, median and minimum time, allocated bytes per iteration, GC counts, peak working set).
+Phase 7a of the [roadmap](roadmap.md): a measure-only harness, `tools/Benchmarks` (memory of streaming execution: see [StreamBench](#streambench-memory-of-streaming-execution) at the end). It changes nothing in the engine; its numbers decide the order of the optimization streams of Phase 7b. BenchmarkDotNet is not used: it is not in the offline NuGet cache of the build machines, so the project is a small own harness (warm-up, adaptive iteration count, median and minimum time, allocated bytes per iteration, GC counts, peak working set).
 
 ## Run
 
@@ -51,3 +51,20 @@ Allocations are exact; times are the first of two runs and indicative (see above
 | 10 | `big-file-parse-100mb` (`--big-mb 100`) | 3.0 s | 1.6 GB | parse of a 100 MB file: 16 bytes allocated per input byte, 970 MB peak working set |
 
 Other notes: `compile-1000-templates` 250 to 470 ms (about linear in template count); `xs-format-number` about 3.7 KB per call and `xs-format-datetime` about 5.7 KB per call; `xs-merge` and `xs-maps-arrays` are slow for their size (0.3 to 1 s); concurrent use of one executable from 4 threads works and allocates 4x as expected. `fn:sort` and inline functions are not available in the default XPath language mode of `XPathExpression.Compile` (they work inside stylesheets), so XPath scenarios use 2.0 syntax. These measurements justify, in order: `xsl:number` any-level counting, sort and key/group index structures, per-item allocation in template application and sequence handling, and per-transformation setup cost.
+
+## StreamBench: memory of streaming execution
+
+`tools/StreamBench` (in `Xslt.slnx`) measures peak memory at stylesheet level for the shapes of [streaming-execution.md](streaming-execution.md) section 4. It is separate from the harness above because every measurement needs its own process: a peak working set is cumulative within a process.
+
+```
+dotnet run -c Release --project tools/StreamBench -- run [--sizes 4,16,64] [--shapes sum,copy-of,...] [--modes memory,streamed] [--runs 1] [--out r.json] [--csv r.csv]
+dotnet run -c Release --project tools/StreamBench -- check r.json [--max-growth 1.25]
+dotnet run -c Release --project tools/StreamBench -- list
+```
+
+- **Input.** Records `<rec id k><a/><b/><note/></rec>` of about 200 bytes, deterministic, generated per size into a temp directory (default `%TEMP%`, option `--dir`) and deleted afterwards. Nothing is committed.
+- **Shapes (6).** `sum`, `count` (grounded-consuming bodies), `copy-of`, `for-each`, `apply-templates` (streamable mode), `iterate` (running total); one fixed stylesheet each, see `Shapes.cs`.
+- **Modes.** `memory` is today's behaviour; `streamed` sets `XsltCompilerOptions.StreamingExecution`. Until T3 lands the option has no effect and both modes build the tree, so the two rows are the same measurement. When the streamed path accepts a file source, `MeasureChild` in `Program.cs` is the one place to hand it over without building a tree.
+- **Per measurement** (child process `measure`): peak working set, `GC.GetTotalAllocatedBytes`, gen0/1/2 counts, maximum `GC.GetTotalMemory` (10 ms sampler), wall time (load, transform, serialize), SHA-256 prefix of the serialized result (streamed into a hash, no big string).
+- **`check`** is the acceptance rule: per shape, the streamed peak working set at the largest size is at most 1.25x that at the smallest size (16x input), and the result hash equals the in-memory run at the same size. It prints the in-memory growth for reference (not asserted) and exits 1 on any failure. Today every shape fails, which is the expected baseline.
+- The default run is 4, 16, 64 MB (16x), all shapes, both modes, about 6 to 8 minutes today because the in-memory tree build is slow (about 0.25 s per MB, `copy-of` about 0.5 s per MB). `--sizes 16,64,256` is the full run of the design: `copy-of` at 256 MB then needs about 6 GB of RAM and the whole run takes well over 10 minutes. Use `--shapes` for quick runs and `--runs 3` (median by peak working set) for quoted numbers.
