@@ -23,9 +23,7 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | Security defaults (DTD, entity limits, file and network policy, dynamic evaluation switch) | done | [security.md](security.md) |
 | Conformance gates (QT3 2.0 and 3.1, XSLT 2.0 and 3.0) with baselines and generated reports | done | [testing.md](testing.md) |
 | Schema-aware processing, XML 1.1, extension functions | open, not planned | [xslt-support.md](xslt-support.md#known-limits) |
-| Pattern analysis: `Pattern.UsesFocus` misses `position()`/`last()` inside XPath 3.x node expressions | open | [xslt-architecture.md](xslt-architecture.md) |
 | Library default `ProcessorVersion` is `Xslt30` while older text assumed `Xslt20`: decide and document the default (and the public API consequence) | open | [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour) |
-| `si-fork-953`: the one known stylesheet-level failure of the streaming analysis tests (recorded as an expected failure in the runner) | open | [streaming-analysis.md](streaming-analysis.md#6-history-results-and-open-questions) |
 | Cleanup of `known-failures.csv` and the documented failure reasons | open | [xslt-support.md](xslt-support.md#documented-failures) |
 
 ## Serialization

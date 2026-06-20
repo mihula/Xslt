@@ -453,24 +453,7 @@ internal sealed partial class Pattern
     // ------------------------------------------------------------------ static analysis
 
     /// <summary>Conservative: true if the expression contains a call of position() or last() anywhere.</summary>
-    private static bool UsesFocus(Expr e) => e switch
-    {
-        FunctionCall f => (IsFn(f.Name) && f.Name.Local is "position" or "last") || f.Args.Any(UsesFocus),
-        Sequence s => s.Items.Any(UsesFocus),
-        XRange r => UsesFocus(r.From) || UsesFocus(r.To),
-        Binary b => UsesFocus(b.Left) || UsesFocus(b.Right),
-        Unary u => UsesFocus(u.Operand),
-        If i => UsesFocus(i.Cond) || UsesFocus(i.Then) || UsesFocus(i.Else),
-        For f => f.Bindings.Any(b => UsesFocus(b.In)) || UsesFocus(f.Return),
-        Quantified q => q.Bindings.Any(b => UsesFocus(b.In)) || UsesFocus(q.Satisfies),
-        Filter f => UsesFocus(f.Primary) || f.Predicates.Any(UsesFocus),
-        Path p => (p.Start != null && UsesFocus(p.Start))
-                  || p.Steps.Any(st => (st.Expression != null && UsesFocus(st.Expression))
-                                       || (st.AxisStep is { } a && a.Predicates.Any(UsesFocus))),
-        InstanceOf io => UsesFocus(io.Operand),
-        Cast c => UsesFocus(c.Operand),
-        Castable c => UsesFocus(c.Operand),
-        Treat t => UsesFocus(t.Operand),
-        _ => false,
-    };
+    internal static bool UsesFocus(Expr e) =>
+        (e is FunctionCall f && IsFn(f.Name) && f.Name.Local is "position" or "last")
+        || Streaming.Analysis.PathExprInfo.Children(e).Any(UsesFocus);
 }
