@@ -52,6 +52,12 @@ public sealed class TransformRequest
     /// <summary>Phase 6: run the engine's streamability analysis (XsltCompilerOptions.StreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
     public bool StreamabilityAnalysis { get; set; }
 
+    /// <summary>T9: run with <c>XsltCompilerOptions.StreamingExecution</c> (the second run of the differential gate).</summary>
+    public bool StreamingExecution { get; set; }
+
+    /// <summary>T9: receives the streaming statistics of the run (also when the run fails after the transformation was created).</summary>
+    public Action<StreamingRunInfo>? StreamingStatsHandler { get; set; }
+
     /// <summary>The test requires dynamic_evaluation to be absent (satisfied="false"): xsl:evaluate is switched off.</summary>
     public bool DisableDynamicEvaluation { get; set; }
 
@@ -92,6 +98,9 @@ public sealed class TransformRequest
     /// <summary>Receives the warnings of the run (assert-warning).</summary>
     public Action<string>? WarningHandler { get; set; }
 }
+
+/// <summary>T9: what the streaming executor did in one run (copy of <c>XsltTransformation.StreamingStats</c>).</summary>
+public sealed record StreamingRunInfo(bool Streamed, int StreamedConstructs, string? RefusedReason);
 
 /// <summary>A library package of the test environment: its name, version, location and source.</summary>
 public sealed record PackageResource(string Name, string Version, Uri BaseUri, byte[] Bytes);
