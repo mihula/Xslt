@@ -7,6 +7,7 @@ using Xslt.Transform.Patterns;
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Formatting;
 
@@ -256,6 +257,12 @@ internal sealed class NumberInstruction : Instruction
             }
             default:
             {
+                if (selected is XdmNode xs && _count != null && _count.All(p => p.IsStructural) && (_from == null || _from.All(p => p.IsStructural)))
+                {
+                    long cached = AnyCountCached(xs, dc);
+                    if (cached > 0) result.Add(cached);
+                    break;
+                }
                 long count = 0;
                 INode? cur = selected;
                 if (selected.Kind == NodeKind.Attribute)
@@ -275,6 +282,56 @@ internal sealed class NumberInstruction : Instruction
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Running counts for level="any" with structural (predicate-free) count and from patterns: <c>Counts[i]</c> is the result of walking
+    /// back from node i (in document order, attributes skipped) to the nearest from-match, counting count-matches. Extended lazily,
+    /// so n calls over one document cost O(n) pattern matches instead of O(n^2) with a super-linear walk each.
+    /// </summary>
+    private sealed class AnyCache
+    {
+        public int[] Counts = [];
+        public int Done = -1;
+        public int LastNonAttr = -1;
+    }
+
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<XdmDocument, AnyCache> _anyCaches = new();
+
+    private bool StructuralMatches(Pattern[] patterns, INode n, DynamicContext dc)
+    {
+        foreach (var p in patterns) if (p.Matches(n, dc)) return true;
+        return false;
+    }
+
+    private long AnyCountCached(XdmNode selected, DynamicContext dc)
+    {
+        var doc = selected.Document;
+        var cache = _anyCaches.GetValue(doc, _ => new AnyCache());
+        bool FromMatch(INode n) => n.Parent == null || (_from != null && StructuralMatches(_from, n, dc));
+        lock (cache)
+        {
+            int target = selected.Index;
+            long attrOwn = 0;
+            if (selected.Kind == NodeKind.Attribute)
+            {
+                if (StructuralMatches(_count!, selected, dc)) attrOwn = 1;
+                if (FromMatch(selected)) return attrOwn;
+                target = ((XdmNode)selected.Parent!).Index;
+            }
+            if (cache.Counts.Length < doc.NodeCount) Array.Resize(ref cache.Counts, doc.NodeCount);
+            for (int j = cache.Done + 1; j <= target; j++)
+            {
+                var node = doc.GetNode(j);
+                if (node.Kind == NodeKind.Attribute) continue;
+                int c = StructuralMatches(_count!, node, dc) ? 1 : 0;
+                if (cache.LastNonAttr >= 0 && !FromMatch(node)) c += cache.Counts[cache.LastNonAttr];
+                cache.Counts[j] = c;
+                cache.LastNonAttr = j;
+                cache.Done = j;
+            }
+            return attrOwn + cache.Counts[target];
+        }
     }
 
     private static long PrecedingSiblingCount(INode node, Func<INode, bool> matchesCount)
