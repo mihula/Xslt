@@ -68,7 +68,7 @@ public static class StreamingDifferential
             diffs.Add($"error code: in-memory {inMemory.ErrorCode ?? "(none)"}, streamed {streamed.ErrorCode ?? "(none)"}");
         else if (inMemory.ErrorMessage != streamed.ErrorMessage)
             diffs.Add($"error message: in-memory '{Shorten(inMemory.ErrorMessage)}', streamed '{Shorten(streamed.ErrorMessage)}'");
-        if (inMemory.Serialized != streamed.Serialized)
+        if (Normalize(inMemory.Serialized) != Normalize(streamed.Serialized))
             diffs.Add($"result: in-memory '{Shorten(inMemory.Serialized)}', streamed '{Shorten(streamed.Serialized)}'");
         if (inMemory.SerializationError != streamed.SerializationError)
             diffs.Add($"serialization error: in-memory '{Shorten(inMemory.SerializationError)}', streamed '{Shorten(streamed.SerializationError)}'");
@@ -78,6 +78,11 @@ public static class StreamingDifferential
             diffs.Add($"result documents: in-memory {inMemory.ResultDocuments.Count} [{string.Join(", ", inMemory.ResultDocuments.Select(d => d.Key))}], streamed {streamed.ResultDocuments.Count} [{string.Join(", ", streamed.ResultDocuments.Select(d => d.Key))}] or their content differs");
         return (diffs.Count == 0 ? DifferentialKind.Identical : DifferentialKind.Different, diffs);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex GeneratedId = new(@"\bd\d+n(\d+)\b", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>generate-id() embeds a process-wide document counter (d53813n3), which differs between two runs of the same test; only the node part is compared.</summary>
+    internal static string? Normalize(string? s) => s == null ? null : GeneratedId.Replace(s, "dXn$1");
 
     private static string Shorten(string? s)
     {

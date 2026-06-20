@@ -83,6 +83,13 @@ public class StreamingDifferentialTests
     }
 
     [Fact]
+    public void GeneratedIdDocumentCounter_IsIgnored()
+    {
+        Assert.Equal(DifferentialKind.Identical, StreamingDifferential.Compare(Fp("<a href=\"#d53813n3\"/>"), Fp("<a href=\"#d53824n3\"/>")).Kind);
+        Assert.Equal(DifferentialKind.Different, StreamingDifferential.Compare(Fp("<a href=\"#d53813n3\"/>"), Fp("<a href=\"#d53824n4\"/>")).Kind);
+    }
+
+    [Fact]
     public void Option_ParsesAndIsOffByDefault()
     {
         Assert.False(CliOptions.Parse([]).StreamingExecution);

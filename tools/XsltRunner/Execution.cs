@@ -55,7 +55,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
         var bucket = StreamingBucket.Classify(set, tc, support.Level);
         TestResult? result = null;
-        var th = new Thread(() => result = Guard(set, tc, bucket), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
+        Action? deferred = null;   // T9: the streamed run of the differential gate, run in its own worker with its own time limit
+        var th = new Thread(() => result = Guard(set, tc, bucket, a => deferred = a), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
         th.Start();
         // The catalog tests (misc/catalog) read every stylesheet of the whole suite (some 7000 documents): they get a longer limit.
         int limit = set.Name == "catalog" ? Math.Max(timeoutMs, 120_000) : timeoutMs;
@@ -63,6 +64,16 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         {
             Interlocked.Increment(ref _abandoned);
             return MarkExpectedFail(bucket, new(set.Name, tc.Name, Status.Timeout, $"no result after {limit} ms", tc.Result?.Kind ?? "", "timeout"));
+        }
+        if (deferred != null)
+        {
+            var th2 = new Thread(() => deferred(), StackBytes) { IsBackground = true, Name = "xslt-streamed:" + tc.Name };
+            th2.Start();
+            if (!th2.Join(limit))
+            {
+                Interlocked.Increment(ref _abandoned);
+                Comparisons.Add(new StreamingComparison(set.Name, tc.Name, DifferentialKind.Different, [$"streamed run: no result after {limit} ms"], false));
+            }
         }
         return MarkExpectedFail(bucket, result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result"));
     }
@@ -84,9 +95,9 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         return null;
     }
 
-    private TestResult Guard(TestSet set, TestCase tc, Bucket bucket)
+    private TestResult Guard(TestSet set, TestCase tc, Bucket bucket, Action<Action> defer)
     {
-        try { return RunCore(set, tc, bucket); }
+        try { return RunCore(set, tc, bucket, defer); }
         catch (EnvError ex) { return new(set.Name, tc.Name, Status.Skip, "env: " + ex.Message); }
         catch (Exception ex) { return Crash(set, tc, ex, "harness"); }
     }
@@ -381,11 +392,22 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     /// are compared and recorded in <see cref="Comparisons"/>. This never changes the status of the test (the in-memory verdict stands), so a difference can neither be a
     /// regression nor enter a baseline.
     /// </summary>
-    private void CompareStreamed(TestSet set, TestCase tc, XsltEnvironment? env, ActualResult inMemory)
+    private void PrepareStreamed(TestSet set, TestCase tc, XsltEnvironment? env, ActualResult inMemory, Action<Action> defer)
+    {
+        RunFingerprint first;
+        try { first = RunFingerprint.From(inMemory); }
+        catch (Exception ex)
+        {
+            Comparisons.Add(new StreamingComparison(set.Name, tc.Name, DifferentialKind.Different, ["differential harness failure: " + ex.GetType().Name + ": " + ex.Message], false));
+            return;
+        }
+        defer(() => CompareStreamed(set, tc, env, first));
+    }
+
+    private void CompareStreamed(TestSet set, TestCase tc, XsltEnvironment? env, RunFingerprint first)
     {
         try
         {
-            var first = RunFingerprint.From(inMemory);
             var messages = new List<string>();
             var warnings = new List<string>();
             var resultDocs = new List<(Uri, OutputDocument)>();
@@ -416,7 +438,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
     }
 
-    private TestResult RunCore(TestSet set, TestCase tc, Bucket bucket)
+    private TestResult RunCore(TestSet set, TestCase tc, Bucket bucket, Action<Action> defer)
     {
         var env = ResolveEnv(set, tc);
         var messages = new List<string>();
@@ -442,7 +464,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         }
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
 
-        if (Differential && bucket == Bucket.G && support.Level >= Applicability.Level30) CompareStreamed(set, tc, env, actual);
+        if (Differential && bucket == Bucket.G && support.Level >= Applicability.Level30) PrepareStreamed(set, tc, env, actual, defer);
 
         AssertOutcome o;
         try { o = _evaluator.Evaluate(tc.Result!, actual); }
