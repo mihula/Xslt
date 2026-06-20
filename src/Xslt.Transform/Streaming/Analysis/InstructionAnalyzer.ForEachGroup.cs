@@ -66,6 +66,23 @@ internal sealed partial class InstructionAnalyzer
         return true;
     }
 
+    /// <summary>
+    /// Deliberately narrow (19.8.4.19 itself accepts xsl:sort under xsl:fork): the select of an xsl:sort child of the group calls position() or last()
+    /// in its own focus. The sort keys of a group are evaluated once all groups are known, so a focus-position-dependent key has nothing left to refer to
+    /// in a streamed run. Only a plain <c>select</c> key is judged; anything else is accepted.
+    /// </summary>
+    private bool SortKeyUsesPosition(XElement group, Scope scope)
+    {
+        foreach (var sort in group.Elements(XsltNs.Xsl + "sort"))
+        {
+            if (sort.Attribute("select") is not { } sa) continue;
+            var ast = ParseExpr(sa.Value, sort, scope.Enter(sort));
+            if (ast != null && PathExprInfo.Any(ast, x => x is FunctionCall f && (PathExprInfo.IsFnCall(f, "position") || PathExprInfo.IsFnCall(f, "last")) && f.Args.Length == 0, true))
+                return true;
+        }
+        return false;
+    }
+
     private InstructionResult ForEachGroup(XElement e, in Focus focus, Scope scope, bool inFork = false)
     {
         if (e.Attribute("select") is not { } sel) return InstructionResult.Unknown;
@@ -108,6 +125,11 @@ internal sealed partial class InstructionAnalyzer
             if (!inFork && HasSort(e))
             {
                 Report("si-for-each-group", e, "xsl:for-each-group with xsl:sort over a streamed select outside xsl:fork is roaming and free-ranging");
+                return InstructionResult.Of(PostureSweep.NotStreamable);
+            }
+            if (SortKeyUsesPosition(e, scope))
+            {
+                Report("si-for-each-group", e, "a sort key of a streamed xsl:for-each-group calls position() or last(): the keys are evaluated after the group's initial item has been consumed (si-fork-953)");
                 return InstructionResult.Of(PostureSweep.NotStreamable);
             }
             var itemFocus = new Focus(select.Value.Posture, selectType);

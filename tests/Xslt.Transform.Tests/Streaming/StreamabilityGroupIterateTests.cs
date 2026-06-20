@@ -51,6 +51,22 @@ public class StreamabilityGroupIterateTests
         Rejects(Sheet("<xsl:for-each-group select='item' group-adjacent='@k'><xsl:sort select='@k'/><g/></xsl:for-each-group>"), "si-for-each-group");
 
     [Fact]
+    public void ForkGroup_SortKeyUsingPosition_IsRejected() =>   // si-fork-953
+        Rejects(Sheet("<xsl:fork><xsl:for-each-group select='item' group-by='@k'><xsl:sort select='position()'/><g/></xsl:for-each-group></xsl:fork>"), "si-for-each-group");
+
+    [Fact]
+    public void ForkGroup_SortKeyUsingLast_IsRejected() =>
+        Rejects(Sheet("<xsl:fork><xsl:for-each-group select='item' group-by='@k'><xsl:sort select='last() - 1'/><g/></xsl:for-each-group></xsl:fork>"), "si-for-each-group");
+
+    [Fact]
+    public void ForkGroup_SortKeyWithoutPosition_IsAccepted() =>
+        Accepts(Sheet("<xsl:fork><xsl:for-each-group select='item' group-by='@k'><xsl:sort select='current-grouping-key()'/><g/></xsl:for-each-group></xsl:fork>"));
+
+    [Fact]
+    public void ForkGroup_SortKeyPositionInNestedPredicate_IsAccepted() =>   // the predicate has a focus of its own
+        Accepts(Sheet("<xsl:fork><xsl:for-each-group select='item' group-by='@k'><xsl:sort select='(1 to 3)[position() = 2]'/><g/></xsl:for-each-group></xsl:fork>"));
+
+    [Fact]
     public void Group_OverGroundedSelect_IsAccepted() =>
         Accepts(Sheet("<xsl:for-each-group select='(1,2,3)' group-by='. mod 2'><xsl:sort select='current-grouping-key()'/><g><xsl:for-each select='current-group()'><xsl:value-of select='.'/></xsl:for-each></g></xsl:for-each-group>"));
 
