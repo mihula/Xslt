@@ -64,6 +64,17 @@ Starts after the functional scope is decided; measure first, then optimize in in
 | NuGet packaging | open |
 | License: source-available commercial EULA chosen ([EULA.md](EULA.md)); remaining: ship it in the NuGet packages (`PackageLicenseFile`), third-party notices for the bundled Unicode and W3C-derived data, fix the EULA file encoding (it is not UTF-8) and title typo | partial |
 
+## Schema awareness and XSD validation
+
+Not supported today: nodes atomize to `xs:untypedAtomic`, `xsl:import-schema` raises XTSE1650, `xsl:validation`/`type` and the `schema-element`/`schema-attribute` tests are skipped, and XSD 1.1 is out. The XSLT 2.0, XSLT 3.0, XPath 3.1 and XQuery specifications all define optional schema-aware behaviour, and the W3C suites contain a large schema-dependent test population (counted in the design step). The package is large and independent of XQuery; it is a prerequisite for the schema-dependent part of every conformance gate.
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| 1. Analysis and task plan | Scope (XSD 1.0 required, XSD 1.1 optional), architecture (schema component model, XSD parser, validator, type annotations in the XDM, schema-aware XPath/XSLT hooks), test counts per feature class measured from the suites, breakdown into subagent tasks and waves; written to `docs/schema-design.md` | open |
+| 2. XSD schema component model and parser | Simple and complex types, derivation, facets, built-in and list/union types, element/attribute declarations, groups, identity constraints, imports | open |
+| 3. Validation and type annotation | Validator over XDM and streaming input, PSVI-style type annotations, `xs:untypedAtomic` vs typed atomization, `xsl:validate`, `validation`/`type` attributes, `xsl:import-schema`, `schema-element`/`schema-attribute` tests | open |
+| 4. XSD 1.1 and static typing | Assertions, conditional type assignment, open content, `xs:error`; XPath/XQuery static typing feature | open |
+
 ## XQuery (optional, last priority)
 
 A large package that is only worth starting when everything above is decided. The specifications touch XQuery at the edges: `fn:load-xquery-module` and the `xquery_invocation` feature of XSLT 3.0 and F&O 3.1, and the QT3 suite contains about 9,000 XQuery-dependent tests that stay skipped. No decision against XQuery is recorded in the repository; XQuery was first written down as out of scope in the early planning and has simply not been scheduled.
