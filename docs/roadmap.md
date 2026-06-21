@@ -61,7 +61,7 @@ Starts after the functional scope is decided; measure first, then optimize in in
 | Feature | Status |
 | --- | --- |
 | Public API review (exception types, `InternalsVisibleTo` surface, options classes, packaging of `Xslt.Transform` and `Xslt.XPath`) | open |
-| NuGet packaging | open |
+| NuGet packaging ([packaging.md](packaging.md)) | partial: metadata done, API freeze open |
 | License: source-available commercial EULA chosen ([EULA.md](EULA.md)); remaining: ship it in the NuGet packages (`PackageLicenseFile`), third-party notices for the bundled Unicode and W3C-derived data, fix the EULA file encoding (it is not UTF-8) and title typo | partial |
 
 ## Schema awareness and XSD validation
