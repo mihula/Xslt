@@ -22,7 +22,22 @@ internal sealed partial class ForEachGroupInstruction : Instruction
     private sealed class Group(ISequence? key)
     {
         public ISequence? Key { get; } = key;
-        public List<IItem> Items { get; } = [];
+        private IItem? _first;
+        private List<IItem>? _more;   // created only for the second item: most groups of a near-unique key have one item
+        public IItem First => _first!;
+        public void Add(IItem item)
+        {
+            if (_first == null) _first = item;
+            else (_more ??= new List<IItem>(4)).Add(item);
+        }
+        public ISequence ToSequence()
+        {
+            if (_more == null) return _first!;
+            var arr = new IItem[_more.Count + 1];
+            arr[0] = _first!;
+            _more.CopyTo(arr, 1);
+            return Seq.Of(arr);
+        }
         public int LastIndex = -1;
         /// <summary>The composite key (XSLT 3.0 <c>composite="yes"</c>), whole sequence; null otherwise.</summary>
         public ISequence? KeySeq { get; init; }
@@ -94,7 +109,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
         var groups = FormGroups(ctx, items);
         int g = groups.Count;
         var firsts = new IItem[g];
-        for (int i = 0; i < g; i++) firsts[i] = groups[i].Items[0];
+        for (int i = 0; i < g; i++) firsts[i] = groups[i].First;
         var firstSeq = Seq.Of(firsts);
 
         var savedGroup = state.CurrentGroup;
@@ -111,7 +126,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                 int gi = order == null ? k : order[k];
                 var group = groups[gi];
                 Enter(state, group);
-                var first = group.Items[0];
+                var first = group.First;
                 dc.ContextItem = first; dc.Position = k + 1; dc.Size = g;
                 holder.Value = first;
                 _body.Execute(ctx, output);
@@ -128,7 +143,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
 
     private static void Enter(DynamicState state, Group group)
     {
-        state.CurrentGroup = Seq.Of(group.Items);
+        state.CurrentGroup = group.ToSequence();
         state.CurrentGroupingKey = group.KeySeq ?? group.Key;
     }
 
@@ -154,7 +169,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                         var key = Atomics.Atomize(_keyExpr!.Evaluate(dc));
                         var group = map.GetOrAdd(key, () => new Group(Seq.Of(key.Cast<IItem>().ToList())), out bool added);
                         if (added) groups.Add(group);
-                        group.Items.Add(item);
+                        group.Add(item);
                     }
                     break;
                 }
@@ -174,7 +189,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                             currentKey = key;
                             groups.Add(current);
                         }
-                        current.Items.Add(item);
+                        current.Add(item);
                     }
                     break;
                 }
@@ -182,6 +197,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                 {
                     var map = new AtomicMap<Group>(ResolveCollation(ctx), nanEqualsNan: true);
                     var trie = _composite ? new CompositeKeyTrie(ResolveCollation(ctx)) : null;
+                    var pending = new PendingKey();
                     for (int i = 0; i < n; i++)
                     {
                         var item = items[i];
@@ -191,15 +207,17 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                             var ck = Atomics.Atomize(_keyExpr!.Evaluate(dc));
                             var cg = trie.GetOrAdd(ck, () => new Group(null) { KeySeq = Seq.Of(ck.Cast<IItem>().ToArray()) }, out bool cadded);
                             if (cadded) groups.Add(cg);
-                            cg.Items.Add(item);
+                            cg.Add(item);
                             continue;
                         }
-                        foreach (var key in Atomics.Atomize(_keyExpr!.Evaluate(dc)))
+                        var kv = _keyExpr!.Evaluate(dc);
+                        if (kv.Count == 1 && kv[0] is not XdmArray)
                         {
-                            var group = map.GetOrAdd(key, () => new Group(key), out bool added);
-                            if (added) groups.Add(group);
-                            if (group.LastIndex != i) { group.Items.Add(item); group.LastIndex = i; }
+                            AddToGroup(map, groups, Atomics.AtomizeItem(kv[0]), item, i, ref pending);
+                            continue;
                         }
+                        foreach (var key in Atomics.Atomize(kv))
+                            AddToGroup(map, groups, key, item, i, ref pending);
                     }
                     break;
                 }
@@ -219,7 +237,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                                 current = new Group(null) { KeySeq = Seq.Of(keys.Cast<IItem>().ToArray()) };
                                 groups.Add(current);
                             }
-                            current.Items.Add(item);
+                            current.Add(item);
                             continue;
                         }
                         if (keys.Length != 1)
@@ -230,7 +248,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                             current = new Group(key);
                             groups.Add(current);
                         }
-                        current.Items.Add(item);
+                        current.Add(item);
                     }
                     break;
                 }
@@ -248,12 +266,12 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                         if (starting)
                         {
                             if (current == null || match) { current = new Group(null); groups.Add(current); }
-                            current.Items.Add(item);
+                            current.Add(item);
                         }
                         else
                         {
                             if (current == null) { current = new Group(null); groups.Add(current); }
-                            current.Items.Add(item);
+                            current.Add(item);
                             if (match) current = null;
                         }
                     }
@@ -267,6 +285,22 @@ internal sealed partial class ForEachGroupInstruction : Instruction
             holder.Value = savedCurrent;
         }
         return groups;
+    }
+
+    /// <summary>The key of the group being created, read by the one factory delegate shared by all lookups (no closure per item).</summary>
+    private sealed class PendingKey
+    {
+        public IAtomicValue Key = null!;
+        public readonly Func<Group> Create;
+        public PendingKey() { Create = () => new Group(Key); }
+    }
+
+    private static void AddToGroup(AtomicMap<Group> map, List<Group> groups, IAtomicValue key, IItem item, int index, ref PendingKey pending)
+    {
+        pending.Key = key;
+        var group = map.GetOrAdd(key, pending.Create, out bool added);
+        if (added) groups.Add(group);
+        if (group.LastIndex != index) { group.Add(item); group.LastIndex = index; }
     }
 
     private bool MatchesAny(IItem item, DynamicContext dc)

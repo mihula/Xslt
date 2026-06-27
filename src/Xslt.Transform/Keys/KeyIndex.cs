@@ -10,16 +10,30 @@ namespace Xslt.Transform.Keys;
 /// <summary>The nodes of one key value, in document order (nodes are added while the tree is traversed in document order).</summary>
 internal sealed class KeyBucket
 {
-    public List<INode> Nodes { get; } = [];
+    // Most buckets of a selective key hold one node: it is kept inline and the list is only created for the second node (or on demand).
+    private INode? _first;
+    private List<INode>? _list;
     private ISequence? _sequence;
 
+    /// <summary>The nodes in document order.</summary>
+    public List<INode> Nodes => _list ??= _first == null ? [] : [_first];
+
     /// <summary>The nodes as a sequence, built once and shared by all lookups.</summary>
-    public ISequence Sequence => _sequence ??= Seq.Of(Nodes);
+    public ISequence Sequence => _sequence ??= _list == null && _first != null ? _first : Seq.Of(Nodes);
 
     public void Add(INode node)
     {
-        if (Nodes.Count > 0 && Nodes[^1].IsSameNode(node)) return;   // the same node reached through two use values or definitions
-        Nodes.Add(node);
+        if (_list == null)
+        {
+            if (_first == null) { _first = node; return; }
+            if (_first.IsSameNode(node)) return;   // the same node reached through two use values or definitions
+            _list = [_first, node];
+        }
+        else
+        {
+            if (_list.Count > 0 && _list[^1].IsSameNode(node)) return;
+            _list.Add(node);
+        }
         _sequence = null;
     }
 }
@@ -76,26 +90,28 @@ internal sealed class KeyIndexes
         var ctx = new ExecContext(run, dc, ModeNames.Default, null);
         var holder = run.Current;
         var savedCurrent = holder.Value;
-        var stack = new Stack<INode>();
-        stack.Push(root);
+        int kinds = 0;   // node kinds some match pattern can match: attributes (and everything else) are only visited when needed
+        foreach (var def in set.Definitions) foreach (var p in def.Match) kinds |= p.IndexKinds;
+        bool visitAttributes = (kinds & (1 << (int)NodeKind.Attribute)) != 0;
         try
         {
-            while (stack.Count > 0)
-            {
-                var node = stack.Pop();
-                Index(set, node, dc, ctx, holder, map, trie);
-                if (set.MatchesNamespaces && node.Kind == NodeKind.Element)
-                    foreach (var ns in NodeAxes.Namespaces(node)) Index(set, ns, dc, ctx, holder, map, trie);
-                if (node.Kind is NodeKind.Document or NodeKind.Element)
-                {
-                    foreach (var a in node.Attributes) Index(set, a, dc, ctx, holder, map, trie);
-                    var children = node.Children as IReadOnlyList<INode> ?? node.Children.ToList();
-                    for (int i = children.Count - 1; i >= 0; i--) stack.Push(children[i]);
-                }
-            }
+            // One document-order walk of the tree (an element, its namespaces, its attributes, then its content): no per-element child list.
+            IndexNode(set, root, visitAttributes, dc, ctx, holder, map, trie);
+            foreach (var node in NodeAxes.Descendant(root))
+                IndexNode(set, node, visitAttributes, dc, ctx, holder, map, trie);
         }
         finally { holder.Value = savedCurrent; }
         return new KeyIndex { Map = map, Composite = trie };
+    }
+
+    private static void IndexNode(KeySet set, INode node, bool visitAttributes, DynamicContext dc, ExecContext ctx, CurrentHolder holder, AtomicMap<KeyBucket> map, CompositeTrie? trie)
+    {
+        Index(set, node, dc, ctx, holder, map, trie);
+        if (node.Kind != NodeKind.Element) return;
+        if (set.MatchesNamespaces)
+            foreach (var ns in NodeAxes.Namespaces(node)) Index(set, ns, dc, ctx, holder, map, trie);
+        if (visitAttributes)
+            foreach (var a in node.Attributes) Index(set, a, dc, ctx, holder, map, trie);
     }
 
     private static void Index(KeySet set, INode node, DynamicContext dc, ExecContext ctx, CurrentHolder holder, AtomicMap<KeyBucket> map, CompositeTrie? trie)
@@ -104,15 +120,22 @@ internal sealed class KeyIndexes
         {
             bool matches = false;
             foreach (var p in def.Match)
+            {
+                if ((p.IndexKinds & (1 << (int)node.Kind)) == 0) continue;
+                if (p.IndexName is { } name && !(node.HasName && node.Name == name)) continue;
                 if (p.Matches(node, dc)) { matches = true; break; }
+            }
             if (!matches) continue;
 
             dc.ContextItem = node; dc.Position = 1; dc.Size = 1;
             holder.Value = node;
             var values = def.Use != null ? def.Use.Evaluate(dc) : def.Body!.Evaluate(ctx);
             if (trie != null) { trie.Add(Atomics.Atomize(values), node); continue; }
-            foreach (var v in Atomics.Atomize(values))
-                map.GetOrAdd(v, static () => new KeyBucket(), out _).Add(node);
+            if (values.Count == 1 && values[0] is not XdmArray)
+                map.GetOrAdd(Atomics.AtomizeItem(values[0]), static () => new KeyBucket(), out _).Add(node);
+            else
+                foreach (var v in Atomics.Atomize(values))
+                    map.GetOrAdd(v, static () => new KeyBucket(), out _).Add(node);
         }
     }
 }

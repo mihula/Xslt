@@ -45,23 +45,37 @@ internal sealed partial class Sorter
     public ISequence Sort(ExecContext ctx, ISequence items)
     {
         var order = Order(ctx, items, null);
-        var b = new Seq.Builder();
-        foreach (int i in order) b.Add(items[i]);
-        return b.ToSequence();
+        var arr = new IItem[order.Length];
+        for (int i = 0; i < arr.Length; i++) arr[i] = items[order[i]];
+        return Seq.Of(arr);
     }
 
     /// <summary>
     /// Computes the sorted order of <paramref name="focusItems"/> as indexes into it. <paramref name="enter"/> runs after the focus
     /// is set to item i and before its keys are evaluated (xsl:for-each-group sets the current group there).
+    /// Every key is evaluated once per item into a typed column (double[], string[] or atomic[]); the sort permutes an int[] of indexes.
     /// </summary>
     public int[] Order(ExecContext ctx, ISequence focusItems, Action<int>? enter)
     {
         int n = focusItems.Count;
         ctx = ctx.WithoutCurrentRule();   // sort keys are evaluated without a current template rule
-        var resolved = new ResolvedKey[_keys.Length];
-        for (int k = 0; k < _keys.Length; k++) resolved[k] = _keys[k].Resolve(ctx);
+        int nk = _keys.Length;
+        var resolved = new ResolvedKey[nk];
+        for (int k = 0; k < nk; k++) resolved[k] = _keys[k].Resolve(ctx);
 
-        var rows = new Row[n];
+        var numbers = new double[nk][];
+        var texts = new string[nk][];
+        var atoms = new IAtomicValue?[nk][];
+        for (int k = 0; k < nk; k++)
+        {
+            switch (resolved[k].Kind)
+            {
+                case DataKind.Number: numbers[k] = new double[n]; break;
+                case DataKind.Text: texts[k] = new string[n]; break;
+                default: atoms[k] = new IAtomicValue?[n]; break;
+            }
+        }
+
         var dc = ctx.Dc;
         var holder = ctx.Run.Current;
         var savedItem = dc.ContextItem; int savedPos = dc.Position, savedSize = dc.Size;
@@ -74,9 +88,16 @@ internal sealed partial class Sorter
                 dc.ContextItem = item; dc.Position = i + 1; dc.Size = n;
                 holder.Value = item;
                 enter?.Invoke(i);
-                var vals = new KeyValue[_keys.Length];
-                for (int k = 0; k < _keys.Length; k++) vals[k] = _keys[k].Evaluate(ctx, resolved[k]);
-                rows[i] = new Row(i, vals);
+                for (int k = 0; k < nk; k++)
+                {
+                    var atom = _keys[k].EvaluateAtom(ctx);
+                    switch (resolved[k].Kind)
+                    {
+                        case DataKind.Number: numbers[k][i] = atom == null ? double.NaN : SortKey.ToNumber(atom); break;
+                        case DataKind.Text: texts[k][i] = atom == null ? "" : atom.StringValue; break;
+                        default: atoms[k][i] = atom; break;
+                    }
+                }
             }
         }
         finally
@@ -85,45 +106,69 @@ internal sealed partial class Sorter
             holder.Value = savedCurrent;
         }
 
+        var idx = new int[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
         if (n > 1)
         {
-            MergeSort(rows, (a, b) =>
-            {
-                for (int k = 0; k < resolved.Length; k++)
-                {
-                    int c = resolved[k].Compare(a.Keys[k], b.Keys[k]);
-                    if (c != 0) return resolved[k].Descending ? -c : c;
-                }
-                return 0;
-            });
+            if (nk == 1 && resolved[0].Kind == DataKind.Number)
+                MergeSort(idx, new NumberComparer(numbers[0], resolved[0].Descending));
+            else
+                MergeSort(idx, new GeneralComparer(resolved, numbers, texts, atoms));
         }
-        var result = new int[n];
-        for (int i = 0; i < n; i++) result[i] = rows[i].Index;
-        return result;
+        return idx;
     }
 
-    /// <summary>Stable O(n log n) merge sort. (Array.Sort is not stable and wraps exceptions of the comparison, which would hide XTDE1030.)</summary>
-    private static void MergeSort(Row[] a, Comparison<Row> compare)
-    {
-        var tmp = new Row[a.Length];
-        Sort(a, tmp, 0, a.Length);
+    private interface IIndexComparer { int Compare(int a, int b); }
 
-        void Sort(Row[] src, Row[] buf, int lo, int hi)
+    private readonly struct NumberComparer(double[] v, bool descending) : IIndexComparer
+    {
+        public int Compare(int a, int b)
+        {
+            int c = ResolvedKey.CompareDouble(v[a], v[b]);
+            return descending ? -c : c;
+        }
+    }
+
+    private readonly struct GeneralComparer(ResolvedKey[] keys, double[][] numbers, string[][] texts, IAtomicValue?[][] atoms) : IIndexComparer
+    {
+        public int Compare(int a, int b)
+        {
+            for (int k = 0; k < keys.Length; k++)
+            {
+                var rk = keys[k];
+                int c;
+                switch (rk.Kind)
+                {
+                    case DataKind.Number: c = ResolvedKey.CompareDouble(numbers[k][a], numbers[k][b]); break;
+                    case DataKind.Text: c = rk.Collation.Compare(texts[k][a], texts[k][b]); break;
+                    default: c = rk.CompareAtoms(atoms[k][a], atoms[k][b]); break;
+                }
+                if (c != 0) return rk.Descending ? -c : c;
+            }
+            return 0;
+        }
+    }
+
+    /// <summary>Stable O(n log n) merge sort of indexes. (Array.Sort is not stable and wraps exceptions of the comparison, which would hide XTDE1030.)</summary>
+    private static void MergeSort<TCmp>(int[] a, TCmp cmp) where TCmp : IIndexComparer
+    {
+        var tmp = new int[a.Length];
+        Sort(a, tmp, 0, a.Length, cmp);
+
+        static void Sort(int[] src, int[] buf, int lo, int hi, TCmp compare)
         {
             if (hi - lo < 2) return;
             int mid = (lo + hi) >>> 1;
-            Sort(src, buf, lo, mid);
-            Sort(src, buf, mid, hi);
-            if (compare(src[mid - 1], src[mid]) <= 0) return;   // already in order
+            Sort(src, buf, lo, mid, compare);
+            Sort(src, buf, mid, hi, compare);
+            if (compare.Compare(src[mid - 1], src[mid]) <= 0) return;   // already in order
             int i = lo, j = mid, k = lo;
-            while (i < mid && j < hi) buf[k++] = compare(src[j], src[i]) < 0 ? src[j++] : src[i++];
+            while (i < mid && j < hi) buf[k++] = compare.Compare(src[j], src[i]) < 0 ? src[j++] : src[i++];
             while (i < mid) buf[k++] = src[i++];
             while (j < hi) buf[k++] = src[j++];
             Array.Copy(buf, lo, src, lo, hi - lo);
         }
     }
-
-    private sealed record Row(int Index, KeyValue[] Keys);
 
     internal enum DataKind { Natural, Text, Number }
 
@@ -143,11 +188,15 @@ internal sealed partial class Sorter
             {
                 case DataKind.Number: return CompareDouble(a.Number, b.Number);
                 case DataKind.Text: return Collation.Compare(a.Text!, b.Text!);
-                default:
-                    if (a.Atom == null) return b.Atom == null ? 0 : -1;   // an empty key sorts before every value
-                    if (b.Atom == null) return 1;
-                    return CompareNatural(a.Atom, b.Atom);
+                default: return CompareAtoms(a.Atom, b.Atom);
             }
+        }
+
+        public int CompareAtoms(IAtomicValue? a, IAtomicValue? b)
+        {
+            if (a == null) return b == null ? 0 : -1;   // an empty key sorts before every value
+            if (b == null) return 1;
+            return CompareNatural(a, b);
         }
 
         private int CompareNatural(IAtomicValue a, IAtomicValue b)
@@ -159,7 +208,7 @@ internal sealed partial class Sorter
 
         private static bool IsStringLike(IAtomicValue v) => v.Type is XsType.String or XsType.UntypedAtomic or XsType.AnyUri || Atomics.IsStringFamily(v.Type);
 
-        private static int CompareDouble(double x, double y)
+        internal static int CompareDouble(double x, double y)
         {
             // NaN sorts before every other number and equals itself.
             bool nx = double.IsNaN(x), ny = double.IsNaN(y);
@@ -233,24 +282,33 @@ internal sealed partial class Sorter
         /// <summary>As the two-argument overload, also returning the atomized key value itself (null for an empty key); xsl:merge needs it for current-merge-key().</summary>
         public KeyValue Evaluate(ExecContext ctx, ResolvedKey rk, out IAtomicValue? atom)
         {
-            ISequence value = _select != null ? _select.Evaluate(ctx.Dc) : _body != null ? _body.Evaluate(ctx) : ctx.Dc.ContextItem ?? Seq.Empty;
-            var atoms = Atomics.Atomize(value);
-            if (atoms.Length > 1 && _compat) atoms = [atoms[0]];
-            if (atoms.Length > 1)
-                throw new XsltDynamicException("XTTE1020", "A sort key value is a sequence of more than one item");
-            atom = atoms.Length == 0 ? null : atoms[0];
+            atom = EvaluateAtom(ctx);
             switch (rk.Kind)
             {
                 case DataKind.Number:
-                    return new KeyValue(null, atoms.Length == 0 ? double.NaN : ToNumber(atoms[0]), null);
+                    return new KeyValue(null, atom == null ? double.NaN : ToNumber(atom), null);
                 case DataKind.Text:
-                    return new KeyValue(atoms.Length == 0 ? "" : atoms[0].StringValue, 0, null);
+                    return new KeyValue(atom == null ? "" : atom.StringValue, 0, null);
                 default:
-                    return new KeyValue(null, 0, atoms.Length == 0 ? null : atoms[0]);
+                    return new KeyValue(null, 0, atom);
             }
         }
 
-        private static double ToNumber(IAtomicValue v)
+        /// <summary>The atomized key value of the current focus (null for an empty key); no array is allocated for the usual single-item value.</summary>
+        public IAtomicValue? EvaluateAtom(ExecContext ctx)
+        {
+            ISequence value = _select != null ? _select.Evaluate(ctx.Dc) : _body != null ? _body.Evaluate(ctx) : ctx.Dc.ContextItem ?? Seq.Empty;
+            int count = value.Count;
+            if (count == 1 && value[0] is not XdmArray) return Atomics.AtomizeItem(value[0]);
+            if (count == 0) return null;
+            var atoms = Atomics.Atomize(value);
+            if (atoms.Length > 1 && _compat) return atoms[0];
+            if (atoms.Length > 1)
+                throw new XsltDynamicException("XTTE1020", "A sort key value is a sequence of more than one item");
+            return atoms.Length == 0 ? null : atoms[0];
+        }
+
+        internal static double ToNumber(IAtomicValue v)
         {
             if (v is XsDouble d) return d.Value;
             return Atomics.TryCast(v, XsType.Double, out var r) && r is XsDouble dd ? dd.Value : double.NaN;
