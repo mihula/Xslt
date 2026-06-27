@@ -10,6 +10,11 @@ public enum XPathLanguageVersion
     XPath20 = 20,
     XPath30 = 30,
     XPath31 = 31,
+    /// <summary>
+    /// XQuery 3.1 (package XQ0): a strict superset of <see cref="XPath31"/> (it compares as <c>&gt;= XPath31</c>, so every 3.1 behaviour
+    /// switch applies). It additionally enables the <c>LanguageFeatures.XQuery*</c> flags; the XPath levels never see them.
+    /// </summary>
+    XQuery31 = 131,
 }
 
 /// <summary>
@@ -52,6 +57,12 @@ public enum LanguageFeatures : long
     ArrowOperator = 1L << 13,
     /// <summary>The 3.x function library (modules registered with a minimum version).</summary>
     Library30 = 1L << 14,
+    /// <summary>XQuery expression forms that extend <c>ExprSingle</c>/<c>PrimaryExpr</c> (FLWOR, <c>typeswitch</c>, <c>try</c>, constructors, ...). Parser extension point <c>TryParseXQueryExprSingle</c>.</summary>
+    XQueryExpressions = 1L << 15,
+    /// <summary>XQuery prolog and library modules (<c>ParseModule</c>).</summary>
+    XQueryProlog = 1L << 16,
+    /// <summary>XQuery lexical differences: predefined entity and character references in string literals, pragma token <c>(#</c>.</summary>
+    XQueryLexical = 1L << 17,
 }
 
 /// <summary>The feature table: one row per language version, each a superset of the previous one.</summary>
@@ -69,11 +80,15 @@ public static class LanguageFeatureTable
         | LanguageFeatures.MapConstructor | LanguageFeatures.ArrayConstructor | LanguageFeatures.Lookup
         | LanguageFeatures.ArrowOperator;
 
+    private const LanguageFeatures FQ31 = F31
+        | LanguageFeatures.XQueryExpressions | LanguageFeatures.XQueryProlog | LanguageFeatures.XQueryLexical;
+
     public static LanguageFeatures For(XPathLanguageVersion version) => version switch
     {
         XPathLanguageVersion.XPath20 => F20,
         XPathLanguageVersion.XPath30 => F30,
         XPathLanguageVersion.XPath31 => F31,
+        XPathLanguageVersion.XQuery31 => FQ31,
         _ => throw new ArgumentOutOfRangeException(nameof(version), version, "unknown XPath language version"),
     };
 }

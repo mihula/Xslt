@@ -24,7 +24,7 @@ public static class XPathParser
     }
 }
 
-internal sealed class ParserCore
+internal sealed partial class ParserCore
 {
     private readonly string _src;
     private readonly StaticNamespaces _ns;
@@ -136,6 +136,8 @@ internal sealed class ParserCore
 
     private Expr ParseExprSingle()
     {
+        // XQuery extension point (package XQ0): FLWOR, typeswitch, try/catch, ... Never taken at the XPath levels (flag off).
+        if (Has(LanguageFeatures.XQueryExpressions) && TryParseXQueryExprSingle(out var xq)) return xq;
         if (_cur.Kind == TokenKind.Name)
         {
             var next = Peek();
@@ -968,6 +970,7 @@ internal sealed class ParserCore
     private Expr ParsePrimary()
     {
         var t = _cur;
+        if (Has(LanguageFeatures.XQueryExpressions) && TryParseXQueryPrimary(out var xqp)) return xqp;
         switch (t.Kind)
         {
             case TokenKind.Integer:

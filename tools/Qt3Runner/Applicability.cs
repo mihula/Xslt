@@ -14,6 +14,9 @@ public sealed class SupportTable
 
     private XPathLanguageVersion _languageVersion = XPathLanguageVersion.XPath20;
 
+    /// <summary>True for <c>--xquery 31</c>: prolog and module skips are dropped, XQuery spec alternatives count.</summary>
+    public bool XQueryLevel => _languageVersion == XPathLanguageVersion.XQuery31;
+
     /// <summary>
     /// The XPath level the run targets (<c>--xpath 20|30|31</c>, default 20). It sets the "XP" spec level, so a test is applicable at level L
     /// when one of its XP alternatives is satisfied by L ("XP20+" at 20, 30 and 31; "XP30+" at 30 and 31; "XP31" only at 31; "XP20" only at 20);
@@ -26,7 +29,9 @@ public sealed class SupportTable
         set
         {
             _languageVersion = value;
-            SpecVersions["XP"] = (int)value;
+            // XQuery 3.1 sits on the XPath 3.1 core: XP31 and XQ31 are both ours (XQuery-only tests carry XQ-only spec alternatives).
+            SpecVersions["XP"] = value == XPathLanguageVersion.XQuery31 ? 31 : (int)value;
+            if (value == XPathLanguageVersion.XQuery31) SpecVersions["XQ"] = 31; else SpecVersions.Remove("XQ");
             // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on (work package X1).
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("higherOrderFunctions");
             else Supported["feature"].Remove("higherOrderFunctions");
@@ -44,6 +49,9 @@ public sealed class SupportTable
             if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
             // XSD 1.1 (xs:error, xs:dateTimeStamp, +INF, year 0000) is what the 3.1 engine implements; levels 20 and 30 stay on XSD 1.0.
             Supported["xsd-version"] = value >= XPathLanguageVersion.XPath31 ? ["1.1"] : ["1.0"];
+            // XQuery level: library modules and fn:load-xquery-module are in scope (they fail until packages XQ6/XQ8 land).
+            foreach (var f in new[] { "moduleImport", "fn-load-xquery-module" })
+                if (value == XPathLanguageVersion.XQuery31) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
         }
     }
 
@@ -153,9 +161,9 @@ public static class Applicability
         var r = FirstUnsatisfied(set.Dependencies, table) ?? FirstUnsatisfied(tc.Dependencies, table);
         if (r != null) return r;
         if (table.UnlandedPackage(set.Name) is { } pkg) return $"unsupported:{pkg.Package} ({pkg.Description})";
-        if (tc.HasModule) return "dep:module (XQuery library module)";
+        if (tc.HasModule && !table.XQueryLevel) return "dep:module (XQuery library module)";
         if (tc.Result == null) return "no-result-element";
-        if (tc.Test != null && table.XQueryProlog.IsMatch(tc.Test)) return "xquery-prolog";
+        if (!table.XQueryLevel && tc.Test != null && table.XQueryProlog.IsMatch(tc.Test)) return "xquery-prolog";
         return null;
     }
 }

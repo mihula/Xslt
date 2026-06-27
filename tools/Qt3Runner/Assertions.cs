@@ -41,6 +41,8 @@ public sealed class ActualResult
     public XdmSequence Sequence { get; init; }
     public string? ErrorCode { get; init; }
     public string? ErrorMessage { get; init; }
+    /// <summary>Serialization parameters the query itself declares (<c>declare option output:*</c>); null = Serialization 3.1 defaults.</summary>
+    public Xslt.XPath.Serialization31.SerializationParameters? SerializationParameters { get; init; }
     public bool IsError => ErrorCode != null;
 }
 
@@ -107,10 +109,8 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
                 if (expected == "*" || NormalizeCode(expected) == NormalizeCode(actual.ErrorCode!)) return AssertOutcome.Pass;
                 return new(Verdict.Fail, "error:" + expected, $"expected error {expected}, got {actual.ErrorCode}");
             }
-            case "serialization-matches":
-            case "assert-serialization":
             case "assert-serialization-error":
-                return new(Verdict.Unsupported, a.Kind, "serialization assertions are not supported");
+                return SerializationError(a, actual);
         }
 
         if (actual.IsError) return new(Verdict.Fail, a.Kind, $"expected a result, got error {actual.ErrorCode}: {actual.ErrorMessage}");
@@ -148,6 +148,9 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
                 return Permutation(a, result);
             case "assert-xml":
                 return AssertXml(a, result);
+            case "serialization-matches":
+            case "assert-serialization":
+                return Serialization(a, result, actual);
             default:
                 return new(Verdict.Unsupported, a.Kind, "unknown assertion element");
         }
@@ -223,6 +226,60 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
             if (!found) return new(Verdict.Fail, a.Kind, "item not in expected permutation: " + Describe(XdmSequence.Of(item)));
         }
         return AssertOutcome.Pass;
+    }
+
+    // ------------------------------------------------------------------ serialization assertions
+
+    private static readonly QName SerVar = new("", "ser"), PatVar = new("", "pat"), FlagsVar = new("", "flg");
+
+    /// <summary>Serializes with the query's declared parameters (default: Serialization 3.1 defaults). Throws the engine's serialization error.</summary>
+    private static string Serialize(XdmSequence result, ActualResult actual) =>
+        Xslt.XPath.Serialization31.Serializer31.Serialize(result, actual.SerializationParameters ?? new Xslt.XPath.Serialization31.SerializationParameters());
+
+    private static string ExpectedText(Assertion a)
+    {
+        var file = a.Attr("file");
+        return file != null ? File.ReadAllText(Path.GetFullPath(Path.Combine(a.BaseDir, file))) : a.Text;
+    }
+
+    /// <summary>serialization-matches: the serialized result matches the regular expression (matched by the engine's own fn:matches); assert-serialization: it equals the expected text.</summary>
+    private AssertOutcome Serialization(Assertion a, XdmSequence result, ActualResult actual)
+    {
+        string ser;
+        try { ser = Serialize(result, actual); }
+        catch (XPathException ex) { return new(Verdict.Fail, a.Kind, $"serialization failed: {ex.ErrorCode}: {ex.Message}"); }
+        catch (XPathStaticException ex) { return new(Verdict.Fail, a.Kind, $"serialization failed: {ex.ErrorCode}: {ex.Message}"); }
+        string expected = ExpectedText(a);
+        if (a.Kind == "assert-serialization")
+        {
+            bool norm = string.Equals(a.Attr("normalize-space"), "true", StringComparison.OrdinalIgnoreCase);
+            var g = norm ? NormalizeSpace(ser) : ser; var e = norm ? NormalizeSpace(expected) : expected;
+            return g == e ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"expected '{Trunc(e)}', got '{Trunc(g)}'");
+        }
+        var names = new HashSet<QName>(envVars) { SerVar, PatVar, FlagsVar };
+        var expr = XPathExpression.Compile("fn:matches($ser, $pat, $flg)", baseStatic.WithVariables(names));
+        var dyn = baseDynamic.WithVariable(SerVar, XsString.Of(ser)).WithVariable(PatVar, XsString.Of(expected)).WithVariable(FlagsVar, XsString.Of(a.Attr("flags") ?? ""));
+        return Atomics.EffectiveBooleanValue(expr.Evaluate(dyn)) ? AssertOutcome.Pass
+            : new(Verdict.Fail, a.Kind, $"serialization '{Trunc(ser)}' does not match /{Trunc(expected)}/");
+    }
+
+    /// <summary>
+    /// assert-serialization-error: serializing the result raises the expected error. An error the query itself raises with the expected
+    /// code also counts (the engine may detect an invalid <c>output:*</c> declaration before serialization).
+    /// </summary>
+    private AssertOutcome SerializationError(Assertion a, ActualResult actual)
+    {
+        var expected = a.Attr("code") ?? "*";
+        string? got;
+        if (actual.IsError) got = actual.ErrorCode;
+        else
+        {
+            try { Serialize(actual.Sequence, actual); return new(Verdict.Fail, a.Kind + ":" + expected, "expected a serialization error but serialization succeeded"); }
+            catch (XPathException ex) { got = ex.ErrorCode; }
+            catch (XPathStaticException ex) { got = ex.ErrorCode; }
+        }
+        return expected == "*" || NormalizeCode(expected) == NormalizeCode(got!) ? AssertOutcome.Pass
+            : new(Verdict.Fail, a.Kind + ":" + expected, $"expected serialization error {expected}, got {got}");
     }
 
     // ------------------------------------------------------------------ assert-xml (harness-side canonical comparison)

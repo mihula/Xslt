@@ -19,6 +19,21 @@ public static class Reporting
         return $"total={rs.Count} passed={c[Status.Pass]} failed={failed} (assert-fail={c[Status.Fail]} engine-crash={c[Status.Crash]} timeout={c[Status.Timeout]}) skipped={c[Status.Skip]}";
     }
 
+    /// <summary>Per-bucket counts at the XQuery level (empty string when no result carries a bucket).</summary>
+    public static string BucketTable(IReadOnlyCollection<TestResult> rs)
+    {
+        if (!rs.Any(r => r.Bucket.Length > 0)) return "";
+        var sb = new StringBuilder();
+        sb.AppendLine($"{"bucket",-14} {"total",6} {"run",6} {"pass",6} {"fail",6} {"skip",6}");
+        foreach (var b in XQueryLevel.BucketOrder)
+        {
+            var g = rs.Where(r => r.Bucket == b).ToList();
+            var c = Count(g);
+            sb.AppendLine($"{b,-14} {g.Count,6} {g.Count - c[Status.Skip],6} {c[Status.Pass],6} {c[Status.Fail] + c[Status.Crash] + c[Status.Timeout],6} {c[Status.Skip],6}");
+        }
+        return sb.ToString();
+    }
+
     public static string SetTable(IReadOnlyCollection<TestResult> rs)
     {
         var sb = new StringBuilder();
@@ -50,6 +65,7 @@ public static class Reporting
                 w.WriteString("detail", r.Detail);
                 if (r.Expected.Length > 0) w.WriteString("expected", r.Expected);
                 if (r.Actual.Length > 0) w.WriteString("actual", r.Actual);
+                if (r.Bucket.Length > 0) w.WriteString("bucket", r.Bucket);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -72,6 +88,12 @@ public static class Reporting
         var sb = new StringBuilder();
         sb.AppendLine("# QT3 failures summary").AppendLine();
         sb.AppendLine("`" + SummaryLine(rs) + "`").AppendLine();
+        if (rs.Any(r => r.Bucket.Length > 0))
+        {
+            sb.AppendLine("## XQuery buckets").AppendLine();
+            sb.AppendLine("Q = XQuery-only tests (the thing to flip), Q-accidental = error tests passing through XPST0003 on a construct the XPath grammar rejects, R = shared with the XPath gate, S = serialization, M = modules, L = fn-load-xquery-module, X = skipped (out of scope or unsupported, reason below).").AppendLine();
+            sb.AppendLine("```").Append(BucketTable(rs)).AppendLine("```").AppendLine();
+        }
 
         var failures = rs.Where(r => r.Status is Status.Fail or Status.Crash or Status.Timeout).ToList();
         sb.AppendLine("## Top 50 failure buckets (expected -> actual)").AppendLine();

@@ -1,0 +1,49 @@
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Qt3Runner;
+
+/// <summary>
+/// The engine seam of the runner (like IXsltEngine in XsltRunner): compiles and evaluates the test text. Compilation and evaluation errors
+/// are reported through <see cref="ActualResult.ErrorCode"/>; any other exception is an engine crash and propagates.
+/// </summary>
+public interface IQueryEngine
+{
+    string Name { get; }
+    ActualResult Run(string text, StaticContext sc, DynamicContext dyn, TestCase tc);
+}
+
+/// <summary>Today's path: <c>XPathExpression.Compile</c> at the level of the static context (XPath 2.0/3.0/3.1, or XQuery31 for the expression subset).</summary>
+public sealed class ExpressionEngine : IQueryEngine
+{
+    public string Name => "expression";
+
+    public ActualResult Run(string text, StaticContext sc, DynamicContext dyn, TestCase tc)
+    {
+        try
+        {
+            var expr = XPathExpression.Compile(text, sc);
+            return new ActualResult { Sequence = expr.Evaluate(dyn) };
+        }
+        catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        catch (XPathException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+    }
+}
+
+/// <summary>Adapter onto <c>Xslt.XQuery.XQueryCompiler</c> (<c>--engine xquery</c>). A shell until package XQ1 lands; module and output-option mapping come with XQ6/XQ7.</summary>
+public sealed class XQueryEngineAdapter : IQueryEngine
+{
+    public string Name => "xquery";
+
+    public ActualResult Run(string text, StaticContext sc, DynamicContext dyn, TestCase tc)
+    {
+        try
+        {
+            var exe = new Xslt.XQuery.XQueryCompiler { StaticContext = sc }.Compile(text);
+            return new ActualResult { Sequence = exe.Evaluate(dyn) };
+        }
+        catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        catch (XPathException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+    }
+}

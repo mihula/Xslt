@@ -10,15 +10,18 @@ public enum Status { Pass, Fail, Skip, Crash, Timeout }
 
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE"). </param>
 /// <param name="Actual">For failures: "error:CODE", "value", "crash: Type: message" or "timeout".</param>
-public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "")
+/// <param name="Bucket">XQuery level only (see <see cref="XQueryLevel"/>): Q, Q-accidental, R, S, M, L or X; empty at the XPath levels.</param>
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string Bucket = "")
 {
     public string Key => Set + "/" + Test;
 }
 
 public sealed class EnvError(string message) : Exception(message);
 
-public sealed class TestExecutor(Catalog catalog, SupportTable support, int timeoutMs)
+public sealed class TestExecutor(Catalog catalog, SupportTable support, int timeoutMs, IQueryEngine? engine = null)
 {
+    private readonly IQueryEngine _engine = engine ?? new ExpressionEngine();
+
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
     private int _abandoned;
 
@@ -190,20 +193,14 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         {
             try { text = File.ReadAllText(tc.TestFile); }
             catch (IOException ex) { throw new EnvError("cannot read test file: " + ex.Message); }
-            if (support.XQueryProlog.IsMatch(text)) return new(set.Name, tc.Name, Status.Skip, "xquery-prolog");
+            if (!support.XQueryLevel && support.XQueryProlog.IsMatch(text)) return new(set.Name, tc.Name, Status.Skip, "xquery-prolog");
         }
         if (text == null) throw new EnvError("no test expression");
 
         // ---- compile + evaluate
         ActualResult actual;
         using var decimalFormats = Xslt.XPath.Functions.Formatting.DecimalFormatScope.Use(env?.DecimalFormats ?? []);
-        try
-        {
-            var expr = XPathExpression.Compile(text, sc);
-            actual = new ActualResult { Sequence = expr.Evaluate(dyn) };
-        }
-        catch (XPathStaticException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
-        catch (XPathException ex) { actual = new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        try { actual = _engine.Run(text, sc, dyn, tc); }
         catch (Exception ex) { return Crash(set, tc, ex, "engine"); }
 
         // ---- assertions

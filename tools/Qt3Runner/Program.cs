@@ -21,6 +21,8 @@ public sealed class CliOptions
     public Xp10Mode Xp10 { get; set; }
     /// <summary>XPath level to run (20, 30 or 31). 20 reproduces the frozen XPath 2.0 gate.</summary>
     public XPathLanguageVersion LanguageVersion { get; set; } = XPathLanguageVersion.XPath20;
+    /// <summary>Engine behind the level: <c>expression</c> (XPathExpression, default) or <c>xquery</c> (Xslt.XQuery adapter).</summary>
+    public string Engine { get; set; } = "expression";
     private bool _outGiven;
     /// <summary>Run test sets of work packages that have not landed too (raw state at levels 30 and 31).</summary>
     public bool IncludeUnlanded { get; set; }
@@ -53,14 +55,24 @@ public sealed class CliOptions
                         var bad => throw new ArgumentException($"--xpath expects 20, 30 or 31, not {bad}"),
                     };
                     break;
+                case "--xquery":
+                    o.LanguageVersion = Next() switch
+                    {
+                        "31" => XPathLanguageVersion.XQuery31,
+                        var bad => throw new ArgumentException($"--xquery expects 31, not {bad}"),
+                    };
+                    break;
+                case "--engine":
+                    o.Engine = Next() switch { "expression" => "expression", "xquery" => "xquery", var bad => throw new ArgumentException($"--engine expects expression or xquery, not {bad}") };
+                    break;
                 case "--include-unlanded": o.IncludeUnlanded = true; break;
                 case "--xp10-compat": o.Xp10 = Xp10Mode.Tagged; break;
                 case "--xp10-compat-all": o.Xp10 = Xp10Mode.All; break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
             }
         }
-        // one results directory per level: qt3-results (2.0), qt3-results-30, qt3-results-31
-        if (!o._outGiven && o.LanguageVersion != XPathLanguageVersion.XPath20) o.Out = "qt3-results-" + (int)o.LanguageVersion;
+        // one results directory per level: qt3-results (2.0), qt3-results-30, qt3-results-31, qt3-results-xq31
+        if (!o._outGiven && o.LanguageVersion != XPathLanguageVersion.XPath20) o.Out = "qt3-results-" + Program.LevelName(o.LanguageVersion);
         return o;
     }
 }
@@ -68,7 +80,10 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded]]";
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded] | --xquery 31 [--engine expression|xquery]]";
+
+    /// <summary>The level's file-name stem: 30, 31 or xq31.</summary>
+    public static string LevelName(XPathLanguageVersion level) => level == XPathLanguageVersion.XQuery31 ? "xq31" : ((int)level).ToString();
 
     public static Regex Glob(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
@@ -76,7 +91,7 @@ public static class Program
     /// <summary>baseline.json for the 2.0 gate, baseline-30.json / baseline-31.json for the other levels (a 3.x run never touches the 2.0 gate file).</summary>
     private static string DefaultBaselinePath(XPathLanguageVersion level = XPathLanguageVersion.XPath20)
     {
-        var file = level == XPathLanguageVersion.XPath20 ? "baseline.json" : $"baseline-{(int)level}.json";
+        var file = level == XPathLanguageVersion.XPath20 ? "baseline.json" : $"baseline-{LevelName(level)}.json";
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
             {
@@ -102,7 +117,9 @@ public static class Program
         var sets = catalog.Sets.Where(s => setGlob == null || setGlob.IsMatch(s.Name) || setGlob.IsMatch(s.File)).ToList();
         var skipList = LoadSkipList(o.SkipList);
 
-        var executor = new TestExecutor(catalog, support, o.TimeoutMs);
+        IQueryEngine engine = o.Engine == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
+        var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine);
+        TestResult Tag(TestSet s, TestCase c, TestResult r) => support.XQueryLevel ? r with { Bucket = XQueryLevel.Classify(s, c, support, r) } : r;
         var results = new ConcurrentBag<TestResult>();
         int done = 0;
         var timedOut = new ConcurrentBag<(TestSet Set, TestCase Case)>();
@@ -122,6 +139,7 @@ public static class Program
                     ? new TestResult(set.Name, tc.Name, Status.Skip, "skip-list: " + why)
                     : executor.Run(set, tc);
                 if (r.Status == Status.Timeout) { timedOut.Add((set, tc)); continue; }
+                r = Tag(set, tc, r);
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
@@ -133,10 +151,10 @@ public static class Program
         // A test that is really too slow (or loops) still times out, so nothing is excused; only CPU contention is factored out.
         if (!timedOut.IsEmpty)
         {
-            var patient = new TestExecutor(catalog, support, o.TimeoutMs * 6);
+            var patient = new TestExecutor(catalog, support, o.TimeoutMs * 6, engine);
             foreach (var (set, tc) in timedOut.OrderBy(t => t.Set.Name).ThenBy(t => t.Case.Name))
             {
-                var r = patient.Run(set, tc);
+                var r = Tag(set, tc, patient.Run(set, tc));
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"RETRY   {r.Status.ToString().ToUpperInvariant(),-7} {r.Key}");
             }
@@ -147,6 +165,7 @@ public static class Program
         Console.Write(Reporting.SetTable(all));
         Console.WriteLine();
         Console.WriteLine(Reporting.SummaryLine(all));
+        if (support.XQueryLevel) { Console.WriteLine(); Console.Write(Reporting.BucketTable(all)); }
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads}");
         Reporting.WriteOutputs(o.Out, all);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
