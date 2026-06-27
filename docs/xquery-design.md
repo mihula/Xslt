@@ -110,101 +110,111 @@ query text -> XPathLexer (+XQuery tokens) -> ParserCore.ParseModule (prolog + bo
 
 New runner level `--xquery 31` in `tools/Qt3Runner`, mirroring the XSLT runner's levels and buckets:
 
-- **Engine seam.** `IQueryEngine` (like `IXsltEngine`): `ExpressionEngine` (today's path: `XPathExpression.Compile` with `XPathLanguageVersion.XQuery31`) for X0, then `XQueryEngine` (an adapter onto `XQueryCompiler`). The level sets `SpecVersions["XQ"]=31` and `XP` to 31; tests whose `spec` excludes both stay out. Supported features at this level: `moduleImport`, `fn-load-xquery-module`, `serialization`, `higherOrderFunctions`, `xpath-1.0-compatibility` stays off. The prolog regex and `HasModule` skips are dropped at this level.
+- **Engine seam.** `IQueryEngine` (like `IXsltEngine`): `ExpressionEngine` (today's path: `XPathExpression.Compile` with `XPathLanguageVersion.XQuery31`) for XQ0, then `XQueryEngine` (an adapter onto `XQueryCompiler`). The level sets `SpecVersions["XQ"]=31` and `XP` to 31; tests whose `spec` excludes both stay out. Supported features at this level: `moduleImport`, `fn-load-xquery-module`, `serialization`, `higherOrderFunctions`, `xpath-1.0-compatibility` stays off. The prolog regex and `HasModule` skips are dropped at this level.
 - **Environment mapping.** `<module uri file>` entries go to the `IModuleResolver` (by `uri`), `<param>` with `declared` to external variables, `<context-item>` to the declared context item, `static-base-uri`, `decimal-format`, `collation`, `resource`, `collection` as today.
 - **Assertions.** Implement `serialization-matches`, `assert-serialization` (with `normalize-space`/`ignore-prefixes`), `assert-serialization-error` once for the query level (the XSLT runner has equivalents to copy): 353 tests.
 - **Buckets** (in `failures-summary.md`): Q = XQuery-only tests that run (8,292 minus runner gaps once fixed; the thing to flip), R = tests shared with the XPath gate re-run through the XQuery front end (about 22,050; protects against front-end regressions), S = serialization assertions, M = module tests (166), L = `fn-load-xquery-module`, X = out of scope with reason (1,114).
-- **Baselines and gates.** `baseline-xq31.json` (new; created by the integration step, not by feature branches; **this task edits no baseline**). Starting point: baseline-31 (22,049) plus the 1,083 XQuery tests that pass today; target at the end: all of R plus about 8,000 of Q (the rest being environment, collation or error-precedence edge cases to document in `xquery-support.md`). Gates before every merge: `dotnet test Xslt.slnx -c Release`; Qt3Runner `--xpath 20`, `30`, `31` with `--check-baseline` (the XPath front end must not change); Qt3Runner `--xquery 31 --check-baseline` from X1 on; XsltRunner levels 20 and 30 `--check-baseline`. Each task also adds unit tests under `tests/Xslt.XQuery.Tests` (or `Xslt.XPath.Tests/XQuery/` for parser/evaluator work) that assert error codes, not messages.
-- **Accidental passes.** 733 error-expecting tests pass today because XPST0003 is raised for unknown syntax. They are expected to stay passing but will start to run real checks; a flip from pass to fail there is a real finding, not noise. Task X0 records them in a bucket `Q-accidental` (error tests that pass while the query's first token is a keyword unknown to the XPath parser).
+- **Baselines and gates.** `baseline-xq31.json` (new; created by the integration step, not by feature branches; **this task edits no baseline**). Starting point: baseline-31 (22,049) plus the 1,083 XQuery tests that pass today; target at the end: all of R plus about 8,000 of Q (the rest being environment, collation or error-precedence edge cases to document in `xquery-support.md`). Gates before every merge: `dotnet test Xslt.slnx -c Release`; Qt3Runner `--xpath 20`, `30`, `31` with `--check-baseline` (the XPath front end must not change); Qt3Runner `--xquery 31 --check-baseline` from XQ1 on; XsltRunner levels 20 and 30 `--check-baseline`. Each task also adds unit tests under `tests/Xslt.XQuery.Tests` (or `Xslt.XPath.Tests/XQuery/` for parser/evaluator work) that assert error codes, not messages.
+- **Accidental passes.** 733 error-expecting tests pass today because XPST0003 is raised for unknown syntax. They are expected to stay passing but will start to run real checks; a flip from pass to fail there is a real finding, not noise. Task XQ0 records them in a bucket `Q-accidental` (error tests that pass while the query's first token is a keyword unknown to the XPath parser).
 
 ## 4. Task breakdown (one sonnet agent, one worktree each)
 
-Naming: the XPath 3.1 work packages already use `X1`..`X9` in code comments and `unsupported:Xn` skip reasons; see open question 1. In this document tasks are `X0..X10`. Counts below are the *class* sets they are mainly responsible for, with the overlap caveat of section 1: a test that needs constructors and FLWOR flips only when both exist.
+Naming: the XPath 3.1 work packages already use `X1`..`X9` in code comments and `unsupported:Xn` skip reasons; the XQuery tasks therefore use the prefix XQ. In this document tasks are `XQ0..XQ10` (decision D3 in section 6). Counts below are the *class* sets they are mainly responsible for, with the overlap caveat of section 1: a test that needs constructors and FLWOR flips only when both exist.
 
-### X0 Foundation (serial, first)
+### XQ0 Foundation (serial, first)
 - **Goal.** Seams so that later tasks touch disjoint files. `XPathLanguageVersion.XQuery31` + `LanguageFeatures.XQuery*`; `ParserCore` and `XPathEvaluator` `partial`; lexer: `Seek(int)`, XQuery string-literal reference mode, pragma token `(#`; AST records for every XQuery construct (data only, section 2); `Eval` default branch to `EvalXQuery`, which dispatches to stub methods in one partial file per area (`Flwor.cs`, `Constructors.cs`, `Typeswitch.cs`, `TryCatch.cs`, ...) throwing a named "not implemented" error; parser dispatch points likewise (`ParseModule`, `ParseFlwor`, `ParseDirectConstructor`, ...) in per-area partial files; `XPathErrorException` gains `ErrorName`, `Value`, `Location` (backward compatible); `Xslt.XQuery` project (csproj, `XQueryCompiler`/`XQueryExecutable` skeleton calling the XPath-level parser), `tests/Xslt.XQuery.Tests`, solution entries; Qt3Runner `--xquery 31` with `IQueryEngine`, environment mapping, the three serialization assertion kinds, the buckets above; `Q-accidental` bucket.
 - **Touches.** `src/Xslt.XPath/{Ast,Parsing,Evaluation}`, `src/Xslt.XQuery`, `tools/Qt3Runner`, `Xslt.slnx`, `docs/testing.md`.
 - **Spec.** XQuery 3.1 grammar appendix A (for the AST), F&O 3.1 14.7 (hook signatures only).
-- **Flips.** About 1,035 tag-free tests become real passes (754 already pass); runner assertions release up to 353 tests that still need X1/X7.
+- **Flips.** About 1,035 tag-free tests become real passes (754 already pass); runner assertions release up to 353 tests that still need XQ1/XQ7.
 - **Dependencies.** none. **Risk.** medium: the AST shape is shared by everything; mitigated by reviewing it against the grammar productions before merging. **Gate.** all existing gates unchanged plus `--xquery 31` runs without crash.
 
-### X1 Prolog, declarations, compiler API (large)
+### XQ1 Prolog, declarations, compiler API (large)
 - **Goal.** `ParseModule` prolog (version, module declaration, all `declare` forms, `declare option`, annotations, `declare variable/function/context item`), `QueryModule`, static pass for XQST codes, `XQueryCompiler`/`XQueryExecutable`/`XQueryContext`, recursion and forward references, global variable ordering, external variables, `fn:static-base-uri`/`default collation`/decimal-format scopes per module.
 - **Touches.** `Parsing/XQuery/Prolog*.cs`, `Evaluation/XQuery/Functions*.cs`, `src/Xslt.XQuery/*`.
 - **Spec.** XQuery 3.1 sections 4.1 to 4.19 (prolog), 2.1 (static context), 5.x errors.
 - **Flips.** Class P (897) and the variable/function share of L (functx 627, Walmsley, UseCases) and D/C tests that also declare things: up to about 3,300 tests with only P and V needs.
-- **Dependencies.** X0. **Risk.** high (largest surface, XQST error precedence). **Gate.** `--xquery 31` check; X1 must keep all R-bucket tests passing.
+- **Dependencies.** XQ0. **Risk.** high (largest surface, XQST error precedence). **Gate.** `--xquery 31` check; XQ1 must keep all R-bucket tests passing.
 
-### X2 FLWOR (large; parallel with X1, X3, X4)
+### XQ2 FLWOR (large; parallel with XQ1, XQ3, XQ4)
 - **Goal.** `for` (with `at`, `allowing empty`, types), `let`, `where`, `group by`, `order by` (stable, empty greatest/least, collation), `count`, `tumbling`/`sliding` windows, `return`; the XPath dialect keeps `For`/`Let`.
 - **Touches.** `Parsing/XQuery/Flwor.cs`, `Evaluation/XQuery/Flwor.cs`, tests.
 - **Spec.** XQuery 3.1 section 3.12. **Flips.** Class F (613); with the other tasks about 700 FLWOR-tagged tests.
-- **Dependencies.** X0. **Risk.** medium (window semantics). **Gate.** as X1.
+- **Dependencies.** XQ0. **Risk.** medium (window semantics). **Gate.** as XQ1.
 
-### X3 Construction runtime and computed constructors (large; parallel)
+### XQ3 Construction runtime and computed constructors (large; parallel)
 - **Goal.** `ContentBuilder` (section 2), copy-namespaces/inherit modes, namespace fixup, XQDY0025/XQTY0024/XQDY0044/XQDY0072/XQDY0074/XQDY0096/XQDY0101/XQDY0102 errors, computed constructors for element, attribute, document, text, comment, PI, namespace.
 - **Touches.** `Xdm/Nodes/Construction/*`, `Evaluation/XQuery/Constructors.cs`, `Parsing/XQuery/Computed.cs`, `XdmTreeBuilder` (small additions).
 - **Spec.** 3.9.1 to 3.9.4. **Flips.** Class C (444); the runtime is also the base of D.
-- **Dependencies.** X0. **Risk.** high (namespace rules are subtle, node identity, document order). **Gate.** as X1.
+- **Dependencies.** XQ0. **Risk.** high (namespace rules are subtle, node identity, document order). **Gate.** as XQ1.
 
-### X4 `typeswitch`, `try/catch`, string constructor, pragma, `unordered`, remaining expression forms (medium; parallel)
-- **Goal.** As in section 2, plus `validate` raising XQST0075, `ordered{}`/`unordered{}`, `err:*` variables with namespaced codes, nested try/catch, catch of static errors from `fn:` calls, `XPathErrorException` value/location plumbing from X0.
+### XQ4 `typeswitch`, `try/catch`, string constructor, pragma, `unordered`, remaining expression forms (medium; parallel)
+- **Goal.** As in section 2, plus `validate` raising XQST0075, `ordered{}`/`unordered{}`, `err:*` variables with namespaced codes, nested try/catch, catch of static errors from `fn:` calls, `XPathErrorException` value/location plumbing from XQ0.
 - **Touches.** `Parsing/XQuery/Misc.cs`, `Evaluation/XQuery/{Typeswitch,TryCatch,Misc}.cs`.
 - **Spec.** 3.15, 3.16, 3.14, 3.10, 3.13, 3.19, 3.7.
-- **Flips.** Class T (401). **Dependencies.** X0. **Risk.** low-medium. **Gate.** as X1.
+- **Flips.** Class T (401). **Dependencies.** XQ0. **Risk.** low-medium. **Gate.** as XQ1.
 
-### X5 Direct constructors (large; after X3)
+### XQ5 Direct constructors (large; after XQ3)
 - **Goal.** Character-level direct element/attribute/comment/PI/CDATA constructors in the parser, enclosed expressions, entity/char references, `{{`/`}}`, attribute value templates, `xmlns` scoping, boundary-space handling, whitespace per `declare boundary-space`, all content error codes (XQST0022, XQST0040, XQST0085, XQST0090, XPST0081).
 - **Touches.** `Parsing/XQuery/Direct.cs` (+ lexer `Seek` use), `Evaluation/XQuery/Constructors.cs` (the `DirElem` case).
 - **Spec.** 3.9.1, A.2.2 whitespace and A.2.3 lexical states. **Flips.** Class D (636) and, with P/V, most of the 3,598 constructor-tagged tests.
-- **Dependencies.** X3 (runtime API), X0. **Risk.** high (lexical states, whitespace, namespaces). **Gate.** as X1.
+- **Dependencies.** XQ3 (runtime API), XQ0. **Risk.** high (lexical states, whitespace, namespaces). **Gate.** as XQ1.
 
-### X6 Module system (medium; after X1)
+### XQ6 Module system (medium; after XQ1)
 - **Goal.** Library modules, `import module` with location hints, `IModuleResolver`, cache, cycle detection, private/public visibility, module-scoped static context for imported functions/variables, runner `<module>` mapping, XQST0047/0048/0054/0059/0093/0094, XQDY0054.
 - **Touches.** `src/Xslt.XQuery/Modules/*`, `Parsing/XQuery/Prolog.Import.cs`, `tools/Qt3Runner` (module registry).
 - **Spec.** 5 (modules), 4.12 to 4.13. **Flips.** `prod-ModuleImport` (99) plus the 13 `moduleImport`-feature tests and about 100 more module-tagged tests in other sets (total 197 tagged).
-- **Dependencies.** X1. **Risk.** medium. **Gate.** as X1.
+- **Dependencies.** XQ1. **Risk.** medium. **Gate.** as XQ1.
 
-### X7 Query-output serialization (medium; after X1)
+### XQ7 Query-output serialization (medium; after XQ1)
 - **Goal.** `XQueryOutput.Serialize` from `declare option output:*` plus API parameters, validation (SEPM0017..0019 and the other codes `SerializationParameters` already raises), the `method-*` sets, `prod-OptionDecl.serialization`.
-- **Touches.** `src/Xslt.XQuery/Output/*`, `Serialization31` (gaps found by the sets), Qt3Runner assertions if X0 left stubs.
+- **Touches.** `src/Xslt.XQuery/Output/*`, `Serialization31` (gaps found by the sets), Qt3Runner assertions if XQ0 left stubs.
 - **Spec.** Serialization 3.1, XQuery 3.1 section 2.2.4 (serialization) and 4.18 (option declarations).
-- **Flips.** Class S (374; 351 are skipped until the assertion kinds exist). **Dependencies.** X1 (options), X0 (assertions). **Risk.** medium: `Serializer31` was built for `fn:serialize`, differences in declaration handling are *unverified*. **Gate.** as X1.
+- **Flips.** Class S (374; 351 are skipped until the assertion kinds exist). **Dependencies.** XQ1 (options), XQ0 (assertions). **Risk.** medium: `Serializer31` was built for `fn:serialize`, differences in declaration handling are *unverified*. **Gate.** as XQ1.
 
-### X8 `fn:load-xquery-module` and the XSLT hook (small-medium; after X6)
+### XQ8 `fn:load-xquery-module` and the XSLT hook (small-medium; after XQ6)
 - **Goal.** `IXQueryModuleLoader` + registry + `XQueryModuleHost`; the stub in `Misc31FunctionsModule` delegates; XsltRunner flag `--xquery` that calls `XQueryEngine.Install()` and marks the `xquery_invocation` feature supported; `IXQueryEvaluator` for hosts.
 - **Touches.** `Evaluation/Hooks.cs`, `Misc31FunctionsModule.cs`, `src/Xslt.XQuery/Host/*`, `tools/XsltRunner`.
 - **Spec.** F&O 3.1 14.7 `fn:load-xquery-module`; XSLT 3.0 section 21 / conformance (xquery_invocation).
 - **Flips.** `fn-load-xquery-module` (67) in the XQuery level; the 4 XSLT tests stay passing (now by real execution). The 14 `satisfied=false` tests stay in the XPath gates.
-- **Dependencies.** X6. **Risk.** low. **Gate.** XsltRunner 20/30 baselines unchanged without `--xquery`; with it, the 4 tests pass for real.
+- **Dependencies.** XQ6. **Risk.** low. **Gate.** XsltRunner 20/30 baselines unchanged without `--xquery`; with it, the 4 tests pass for real.
 
-### X9a/b/c Long-tail sweeps (3 agents, medium each; after X1..X7)
+### XQ9a/b/c Long-tail sweeps (3 agents, medium each; after XQ1..XQ7)
 - **Goal.** Drive the remaining failures of buckets Q and L to zero or to a documented exception, one failure family per agent: (a) static errors XPST/XQST and prolog order/precedence; (b) dynamic and type errors XPTY/XQTY/XQDY/XPDY and function-conversion differences between XPath and XQuery; (c) application sets (`app-FunctxFunctx` 627, `app-Walmsley`, `misc-*`, `fn-*` shared sets, `prod-AxisStep`, `prod-GeneralComp`, JSON suite 318) plus XPath-dialect parity (R bucket must stay 100%).
-- **Flips.** The remaining about 4,000 L tests and the failures that survive X1..X7. **Dependencies.** X1..X7 merged. **Risk.** medium (unknown tail, `misc-CombinedErrorCodes` 232 may expose many precedence issues). **Gate.** `--xquery 31 --check-baseline` (baseline refreshed by integration).
+- **Flips.** The remaining about 4,000 L tests and the failures that survive XQ1..XQ7. **Dependencies.** XQ1..XQ7 merged. **Risk.** medium (unknown tail, `misc-CombinedErrorCodes` 232 may expose many precedence issues). **Gate.** `--xquery 31 --check-baseline` (baseline refreshed by integration).
 
-### X10 Integration (small, serial, last)
+### XQ10 Integration (small, serial, last)
 - Regenerate `baseline-xq31.json`, update `qt3-status.py` (an XQuery section), `spec-coverage.md`, `roadmap.md`, `testing.md`, `architecture.md`, write `xquery-support.md` (implementation-defined choices, known deviations), `docs/README.md` row. Edits baselines (the only task that does).
 
 ## 5. Execution order
 
 | Wave | Tasks (parallel) | Agents | Serial constraint | Upper bound of in-scope tests whose needed constructs exist after the wave |
 | --- | --- | ---: | --- | ---: |
-| 0 | X0 | 1 | Parser/AST/evaluator seams, runner level; everything waits | 1,035 |
-| 1 | X1, X2, X3, X4 | 4 | Disjoint partial files after X0; X1 is the long pole | 4,392 (P, V, F, T, C) |
-| 2 | X5 (needs X3), X6 and X7 (need X1) | 3 | X5 starts when X3's `ContentBuilder` API is merged; X6/X7 when X1 is merged | 7,926 (+ D, M) |
-| 3 | X8 (needs X6) and X9a, X9b, X9c | 4 | X8 small; sweeps start from the merged state | 8,292 (+ S), then the pass rate |
-| 4 | X10 | 1 | Baselines and docs | final |
+| 0 | XQ0 | 1 | Parser/AST/evaluator seams, runner level; everything waits | 1,035 |
+| 1 | XQ1, XQ2, XQ3, XQ4 | 4 | Disjoint partial files after XQ0; XQ1 is the long pole | 4,392 (P, V, F, T, C) |
+| 2 | XQ5 (needs XQ3), XQ6 and XQ7 (need XQ1) | 3 | XQ5 starts when XQ3's `ContentBuilder` API is merged; XQ6/XQ7 when XQ1 is merged | 7,926 (+ D, M) |
+| 3 | XQ8 (needs XQ6) and XQ9a, XQ9b, XQ9c | 4 | XQ8 small; sweeps start from the merged state | 8,292 (+ S), then the pass rate |
+| 4 | XQ10 | 1 | Baselines and docs | final |
 
-Total 13 agent-tasks: 4 large (X1, X2, X3, X5), 7 medium (X0, X4, X6, X7, X9a, X9b, X9c), 2 small (X8, X10). Integration conflicts concentrate in wave 1 on the shared partial files only if X0 did not create one file per area; X0's acceptance criterion is that each wave-1 task can be done by adding or editing only its own files (plus the named switch lines, whose conflicts are trivial). The numbers in the last column are upper bounds from a regular-expression view of the queries; real passes will be lower until the long-tail wave.
+Total 13 agent-tasks: 4 large (XQ1, XQ2, XQ3, XQ5), 7 medium (XQ0, XQ4, XQ6, XQ7, XQ9a, XQ9b, XQ9c), 2 small (XQ8, XQ10). Integration conflicts concentrate in wave 1 on the shared partial files only if XQ0 did not create one file per area; XQ0's acceptance criterion is that each wave-1 task can be done by adding or editing only its own files (plus the named switch lines, whose conflicts are trivial). The numbers in the last column are upper bounds from a regular-expression view of the queries; real passes will be lower until the long-tail wave.
 
-## 6. Open questions for the user
+## 6. Decisions
 
-1. **Naming.** `X1`..`X9` are taken by the XPath 3.1 work packages in code comments and runner skip reasons (`unsupported:Xn`). Rename these tasks to `Q-X0..Q-X10` (commit prefix `Qn:`), or keep `X0..Xn` and accept the collision?
-2. **Scope of the QT3 target.** Is "all 8,292 in-scope tests that do not need schema/static typing" the acceptance bar, or is a lower bar (for example 95% of Q) acceptable to avoid error-precedence edge cases?
-3. **Parser placement.** OK to extend `Xslt.XPath` with XQuery AST, parser and evaluator partials (assembly grows by an estimated 5,000 to 7,000 lines, still dependency-free), keeping only the program-level layer in the new `Xslt.XQuery` project? The alternative (separate parser) duplicates the XPath grammar.
+### Decided
+
+Decided 2026-11-12 by the project owner. The numbers after "answers" refer to the earlier question list, which this section replaces.
+
+- **D1 Architecture** (answers 3). Approved: extend `Xslt.XPath` with the XQuery AST stubs, partial `ParserCore` and `XPathEvaluator` files and the content builder; a new `Xslt.XQuery` project holds the prolog, modules, compiler API, output and the XSLT hook host.
+- **D2 Acceptance bar** (answers 2). 95% of the in-scope QT3 XQuery tests (8,292). Schema import, XQuery 1.0-only tests and the other out-of-scope classes stay out.
+- **D3 Task naming** (answers 1). Tasks use the prefix XQ (`XQ0`..`XQ10`) instead of `X0`..`X10`. `X1`..`X9` keep labelling the XPath 3.1 work packages in code.
+- **D4 XSLT hook** (answers 6). Start with `fn:load-xquery-module` only. A broader public XQuery invocation API is open as a possible later enrichment, not rejected (see the open list below).
+
+### Still open
+
+These questions are unanswered. Numbers are kept from the original list.
+
 4. **`XPathLanguageVersion.XQuery31`** as a public enum value (visible API change) versus an internal flag set. Public makes `XPathExpression.Compile` able to compile a prolog-free query; internal keeps the XPath API unchanged.
 5. **Sharing node construction with XSLT.** Move `FixupSink`/`NodeCopier` logic into `Xslt.XPath` and let XSLT use it (one implementation, risk to the XSLT gates), or keep two implementations (duplicated namespace-fixup rules)?
-6. **`xquery_invocation`.** Is a real hook into XSLT (an `xsl:evaluate`-like extension for XQuery strings) wanted, or only `fn:load-xquery-module`? The W3C XSLT suite exercises only the function, and 4 tests already pass through the stub.
+6a. **Broader XQuery invocation API.** Beyond `fn:load-xquery-module`, should XSLT get a public XQuery invocation hook (an `xsl:evaluate`-like extension for XQuery strings)? The W3C XSLT suite exercises only the function, and 4 tests already pass through the stub. Possible later enrichment of D4.
 7. **XQuery 3.0/1.0 modes.** The suite has `XQ10`-only tests (144 out of scope) and `version "1.0"`/`"3.0"` declarations. Accept all of `1.0`, `3.0`, `3.1` as version strings with 3.1 semantics (recommended), or implement a 1.0 mode?
 8. **Update, Full-Text, Scripting.** Confirmed out of scope? (No QT3 tests; XUTS and FTTS are separate suites.)
 9. **Module resolution default.** File-system resolution relative to the base URI and the `at` hints, with an explicit opt-in (security policy, see [security.md](security.md)), or resolver-only (no implicit file access)?
