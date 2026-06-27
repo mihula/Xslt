@@ -1,0 +1,27 @@
+# Minimal CI: restore, build (Release, zero warnings expected), unit tests, pack as artifact.
+# NOT included on purpose: the W3C conformance gates (Qt3Runner, XsltRunner with --check-baseline).
+# They need the external W3C suites (qt3tests, xslt30-test) checked out next to the repository
+# and are run manually, see docs/testing.md.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore Xslt.slnx
+      - run: dotnet build Xslt.slnx -c Release --no-restore -warnaserror
+      - run: dotnet test Xslt.slnx -c Release --no-build
+      - run: dotnet pack Xslt.slnx -c Release --no-build -o ${{ runner.temp }}/nupkgs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nupkgs
+          path: ${{ runner.temp }}/nupkgs/*
