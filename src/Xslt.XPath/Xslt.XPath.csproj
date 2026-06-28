@@ -4,6 +4,17 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Xslt.XPath</PackageId>
+    <Description>Managed XPath 2.0 / 3.1, Functions and Operators and XDM library for .NET, with no native dependencies.</Description>
+    <PackageTags>xpath;xpath31;xdm;functions-and-operators;xml</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.nuget.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\docs\EULA.md" Pack="true" PackagePath="EULA.md" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="THIRD-PARTY-NOTICES.md" />
+  </ItemGroup>
 
 </Project>
