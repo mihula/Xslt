@@ -24,7 +24,8 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | Security defaults (DTD, entity limits, file and network policy, dynamic evaluation switch) | done | [security.md](security.md) |
 | Conformance gates (QT3 2.0 and 3.1, XSLT 2.0 and 3.0) with baselines and generated reports | done | [testing.md](testing.md) |
 | Schema-aware XSLT (`xsl:import-schema`, `xsl:validate`, `validation` and `type` attributes) | open, planned | [Schema awareness](#schema-awareness-and-xsd-validation) |
-| XML 1.1, extension functions | open, not planned | [xslt-support.md](xslt-support.md#known-limits) |
+| **Host extension functions:** well-controlled C# functions registered by the host (XPath and XSLT), callable from existing stylesheets without rewriting them; typed conversion between XDM and .NET, namespace binding, `function-available`, security allow-list | open, planned (design first) | [features.md](features.md) |
+| XML 1.1 | open, not planned | [xslt-support.md](xslt-support.md#known-limits) |
 | Library default `ProcessorVersion` is `Xslt30` while older text assumed `Xslt20`: decide and document the default (and the public API consequence) | open | [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour) |
 | Cleanup of `known-failures.csv` and the documented failure reasons | open | [xslt-support.md](xslt-support.md#documented-failures) |
 
@@ -44,8 +45,9 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | XSLT streaming constructs through the in-memory fallback | done | [spec-coverage.md](spec-coverage.md#xslt-30) |
 | Static streamability analysis (posture and sweep, XTSE3430), optional and off by default | done | [streaming-analysis.md](streaming-analysis.md) |
 | Streaming execution, opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor with an in-memory fallback per construct; differential gate against in-memory results and a memory harness exist | partial | [streaming-execution.md](streaming-execution.md) |
-| Streaming execution of streamable-mode templates (`apply-templates`), `xsl:iterate`, `xsl:fork` and streamable accumulators | open | [streaming-execution.md](streaming-execution.md) |
-| Streaming result sink, so that large result trees are not held in memory (needed to bound memory for `copy-of` and `for-each` outputs) | open | [streaming-execution.md](streaming-execution.md) |
+| **Streaming result sink first:** the principal result and `xsl:result-document` outputs are serialized incrementally, so that total memory (input plus output) is bounded, not only input memory; this comes before more streamed constructs | in progress | [streaming-execution.md](streaming-execution.md) |
+| Streaming execution of streamable-mode templates (`apply-templates`), `xsl:iterate`, `xsl:fork`, streamable accumulators and the most common value-of/copy-of expression forms, after the result sink | open | [streaming-execution.md](streaming-execution.md) |
+| **End-to-end streaming capability:** bounded total memory for the streamable stylesheets of the W3C streaming tests, verified by the memory harness, then the default decision below; today streaming is partial and opt-in | open | [streaming-execution.md](streaming-execution.md) |
 | **Decision on enabling the analysis and streaming execution by default** (and `supports-streaming`), taken with the sweep-and-posture, false-rejection and memory data | open | [streaming-analysis.md](streaming-analysis.md) |
 
 ## Performance (Phase 7)
