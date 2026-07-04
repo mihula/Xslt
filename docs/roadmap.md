@@ -74,7 +74,7 @@ Measure first, then optimize in independent streams, each justified by a measure
 | NuGet packaging ([packaging.md](packaging.md)): two packages with metadata, license file, notices and a CI workflow | partial: SourceLink needs packages that are not available offline, repository URL waits for a remote |
 | License: source-available commercial EULA ([EULA.md](EULA.md)), shipped in the packages | done |
 | Third-party notices for the bundled Unicode and W3C-derived data ([THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), draft) | partial: the owner reviews the legal wording; the Unicode generator script and the SpecialCasing version are not recorded |
-| Zero build warnings (a few existing warnings must be fixed before CI can use warnings-as-errors) | open |
+| Zero build warnings (CI builds with warnings-as-errors) | done |
 
 ## Schema awareness and XSD validation
 

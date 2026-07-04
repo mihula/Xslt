@@ -209,15 +209,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         }
     }
 
-    /// <summary>S8b: validation="preserve" is accepted (and means strip) by a 3.0 processor running a stylesheet of version 3.0 or later; elsewhere it stays XTSE1660.</summary>
-    private bool PreserveAllowed(XElement el)
-    {
-        if (cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30) return false;
-        return true;   // S8e: validation-0103b/0105b/0106a (version="2.0" stylesheets) expect preserve to be accepted by a 3.0 processor too
-        var root = el.AncestorsAndSelf().Last();
-        var ver = root.Attribute("version") ?? root.Attribute(XsltNs.Xsl + "version");
-        return ver != null && decimal.TryParse(ver.Value.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 3.0m;
-    }
+    /// <summary>validation="preserve" is accepted (and means strip) by a 3.0 processor, whatever the stylesheet version (validation-0103b/0105b/0106a use version="2.0" stylesheets and expect it to be accepted); a 2.0 processor keeps XTSE1660.</summary>
+    private bool PreserveAllowed(XElement el) => cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
     /// <summary>XTSE1505 and XTSE1660: this processor is not schema-aware, so validation is always strip and types are unsupported.</summary>
     private void CheckValidationAttributes(XElement el)

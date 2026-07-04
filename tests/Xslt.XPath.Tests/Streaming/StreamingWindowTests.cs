@@ -114,7 +114,7 @@ public class StreamingWindowTests
         var w = c.MaterializeWindow();
         Assert.Equal(Ser(expected), Ser(w.Element));
         Assert.Equal(Chain(expected), Chain(w.Element));
-        Assert.Equal(c.HasCurrent, false);
+        Assert.False(c.HasCurrent);
     }
 
     [Fact]

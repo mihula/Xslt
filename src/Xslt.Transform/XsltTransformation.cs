@@ -140,7 +140,7 @@ public sealed partial class XsltTransformation
                 {
                     if (item is XdmNode { Kind: NodeKind.Document } doc)
                     {
-                        if (!strippedCollections.TryGetValue((doc.Document, packageRules), out var stripped)) strippedCollections[(doc.Document, packageRules)] = stripped = SourceStripper.Strip(doc, packageRules);
+                        if (!strippedCollections.TryGetValue((doc.Document, packageRules), out var stripped)) strippedCollections[(doc.Document, packageRules)] = stripped = SourceStripper.Strip(doc, packageRules)!;   // never null for a document node
                         items.Add(stripped);
                     }
                     else items.Add(item);
