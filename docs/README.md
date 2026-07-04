@@ -17,6 +17,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [streaming-execution.md](streaming-execution.md) | Design (E2) of executing streamable XSLT through the streaming cursor: ranked shapes, window model, fallback, option, memory method, task split |
 | [xquery-design.md](xquery-design.md) | Design (Q1) of XQuery 3.1 support: scope with measured QT3 counts, architecture, test strategy, task breakdown X0..X10 in waves, open questions |
 | [schema-design.md](schema-design.md) | Design (SC1) of schema awareness and XSD validation: scope, measured W3C test counts per feature class, architecture (component model, loader, validator, XDM annotations), test strategy, task breakdown SC0..SC13 in waves, open questions |
+| [extension-functions-design.md](extension-functions-design.md) | Design (EX1) of host extension functions: use cases, public API, XDM to .NET mapping, security, performance, streaming, test strategy, task breakdown EX0..EX9 in waves, open questions |
 | [security.md](security.md) | Security model: DTD and entity limits, file and network policy, dynamic evaluation |
 | [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baseline and compare, first measurement and hotspots |
 | [packaging.md](packaging.md) | NuGet packages: how to pack, metadata, version policy, what is checked |
