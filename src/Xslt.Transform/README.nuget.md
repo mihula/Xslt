@@ -1,0 +1,41 @@
+# Xslt.Transform
+
+A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java dependency. It is built on `Xslt.XPath` (installed as a dependency; both packages are released in lockstep). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times.
+
+## Quick example
+
+```csharp
+using Xslt.Transform;
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm.Nodes;
+
+XdmDocument doc = XdmTreeBuilder.Parse("<library><book><title>Trees</title><price>7.25</price></book></library>");
+
+const string xsl = """
+    <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:template match="/">
+        <xsl:for-each select="library/book">
+          <xsl:sort select="price" data-type="number"/>
+          <xsl:value-of select="concat(title, ': ', format-number(price, '0.00'), '&#10;')"/>
+        </xsl:for-each>
+      </xsl:template>
+    </xsl:stylesheet>
+    """;
+
+var executable = new XsltCompiler().Compile(
+    new Uri("file:///stylesheet.xsl"), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xsl)));
+var run = executable.CreateTransformation();   // per-run state; the executable is shared and thread-safe
+run.InitialContextItem = doc.Root;
+Console.Write(run.Transform().Serialize());
+```
+
+Errors carry the W3C code (`XsltStaticException`, `XsltDynamicException`).
+
+## Support level
+
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Streamable constructs run through the in-memory fallback; schema awareness, XML 1.1, extension functions and XQuery are not supported. See the repository documentation (`docs/spec-coverage.md`).
+
+## License
+
+Source-available under a commercial license: see `EULA.md` in this package (the EULA text is authoritative). Third-party-derived data is listed in `THIRD-PARTY-NOTICES.md`.

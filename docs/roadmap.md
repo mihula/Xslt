@@ -61,7 +61,7 @@ Starts after the functional scope is decided; measure first, then optimize in in
 | Feature | Status |
 | --- | --- |
 | Public API review (exception types, `InternalsVisibleTo` surface, options classes, packaging of `Xslt.Transform` and `Xslt.XPath`) | open |
-| NuGet packaging | open |
+| NuGet packaging ([packaging.md](packaging.md)) | partial: metadata done, API freeze open |
 | License: source-available commercial EULA chosen ([EULA.md](EULA.md)); remaining: ship it in the NuGet packages (`PackageLicenseFile`), third-party notices for the bundled Unicode and W3C-derived data, fix the EULA file encoding (it is not UTF-8) and title typo | partial |
 
 ## Schema awareness and XSD validation
@@ -77,9 +77,11 @@ Not supported today: nodes atomize to `xs:untypedAtomic`, `xsl:import-schema` ra
 
 ## XQuery (optional, last priority)
 
-A large package that is only worth starting when everything above is decided. The specifications touch XQuery at the edges: `fn:load-xquery-module` and the `xquery_invocation` feature of XSLT 3.0 and F&O 3.1, and the QT3 suite contains about 9,000 XQuery-dependent tests that stay skipped. No decision against XQuery is recorded in the repository; XQuery was first written down as out of scope in the early planning and has simply not been scheduled.
+A large package that is only worth starting when everything above is decided. Acceptance bar: 95% of the 8,292 in-scope QT3 XQuery tests (schema import, static typing and XQuery 1.0-only tests are out of scope). The work is split into waves XQ0 to XQ10, see [xquery-design.md](xquery-design.md).
+
+The specifications touch XQuery at the edges: `fn:load-xquery-module` and the `xquery_invocation` feature of XSLT 3.0 and F&O 3.1, and the QT3 suite contains further XQuery-dependent tests that stay skipped. No decision against XQuery is recorded in the repository; XQuery was first written down as out of scope in the early planning and has simply not been scheduled.
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 1. `fn:load-xquery-module` and `xquery_invocation` | Small: a module loader seam and the function, which today is only a stub raising FOQM0006; unlocks about 67 QT3 tests (the 4 XSLT tests of this function already pass through the stub). | open |
-| 2. XQuery 3.1 engine on the existing XPath 3.1 core | Large: query prolog (declarations, modules, imports), full FLWOR (`order by`, `group by`, `count`, `window`), `try`/`catch`, direct and computed constructors, `typeswitch`, update and full-text excluded; aims at complete QT3 coverage. Reuses the parser, evaluator, XDM and function library. | open |
+| 1. `fn:load-xquery-module` and `xquery_invocation` | Small: a module loader seam and the function, which today is only a stub raising FOQM0006; unlocks the `fn-load-xquery-module` QT3 tests; the XSLT tests of this function already pass through the stub. | open |
+| 2. XQuery 3.1 engine on the existing XPath 3.1 core | Large: query prolog (declarations, modules, imports), full FLWOR (`order by`, `group by`, `count`, `window`), `try`/`catch`, direct and computed constructors, `typeswitch`, update and full-text excluded; aims at the 95% acceptance bar. Reuses the parser, evaluator, XDM and function library. | open |
