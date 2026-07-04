@@ -15,3 +15,4 @@ xslt-tmp/
 qt3-tmp/
 TestResults/
 *.dmp
+xr*-out/
