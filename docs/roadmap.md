@@ -12,7 +12,8 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | XPath 3.1 language: function items, maps, arrays, `let`, `!`, `\|\|`, `=>`, lookup | done | [architecture.md](architecture.md#language-versions-and-function-modules) |
 | F&O 3.1: higher-order, map/array, math, JSON, `format-integer`, `parse-xml`, `serialize`, `random-number-generator`, `fn:transform` | done | [spec-coverage.md](spec-coverage.md) |
 | Arbitrary-precision `xs:decimal` (`div` and double casts are limited to `System.Decimal` precision) | partial | [xpath-support.md](xpath-support.md#types) |
-| Static typing feature, schema awareness | open, not planned | [spec-coverage.md](spec-coverage.md#out-of-scope-today) |
+| Schema-aware XPath (typed nodes, `schema-element`, user-defined types) | open, planned | [Schema awareness](#schema-awareness-and-xsd-validation) |
+| Static typing feature | open, not planned for now | [spec-coverage.md](spec-coverage.md#out-of-scope-today) |
 
 ## XSLT
 
@@ -22,7 +23,8 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | XSLT 3.0 without streaming execution: modes, iterate, try/catch, maps, accumulators, merge, fork, evaluate, packages, text value templates, source-document, assert | done | [spec-coverage.md](spec-coverage.md) |
 | Security defaults (DTD, entity limits, file and network policy, dynamic evaluation switch) | done | [security.md](security.md) |
 | Conformance gates (QT3 2.0 and 3.1, XSLT 2.0 and 3.0) with baselines and generated reports | done | [testing.md](testing.md) |
-| Schema-aware processing, XML 1.1, extension functions | open, not planned | [xslt-support.md](xslt-support.md#known-limits) |
+| Schema-aware XSLT (`xsl:import-schema`, `xsl:validate`, `validation` and `type` attributes) | open, planned | [Schema awareness](#schema-awareness-and-xsd-validation) |
+| XML 1.1, extension functions | open, not planned | [xslt-support.md](xslt-support.md#known-limits) |
 | Library default `ProcessorVersion` is `Xslt30` while older text assumed `Xslt20`: decide and document the default (and the public API consequence) | open | [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour) |
 | Cleanup of `known-failures.csv` and the documented failure reasons | open | [xslt-support.md](xslt-support.md#documented-failures) |
 
@@ -38,50 +40,64 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 
 | Feature | Status | Reference |
 | --- | --- | --- |
-| Streaming cursor (pull tokenizer, `StreamSelect`, bounded `Materialize()`) | done | [streaming.md](streaming.md) |
+| Streaming cursor (pull tokenizer, `StreamSelect`, bounded `Materialize()`, bounded windows with an ancestor skeleton, streaming copy to a sink) | done | [streaming.md](streaming.md) |
 | XSLT streaming constructs through the in-memory fallback | done | [spec-coverage.md](spec-coverage.md#xslt-30) |
 | Static streamability analysis (posture and sweep, XTSE3430), optional and off by default | done | [streaming-analysis.md](streaming-analysis.md) |
-| **Execution through `StreamingCursor` with bounded memory (P6.5):** run streamable templates, `xsl:source-document streamable="yes"`, `xsl:stream` and streamable accumulators over the cursor instead of materializing, with `Materialize()` as the fallback; measure peak memory on a large input; would allow claiming `supports-streaming` | open | [streaming.md](streaming.md) |
-| **Decision on enabling the analysis by default:** decide with the data of the sweep-and-posture measurement and the false-rejection runs whether `StreamabilityAnalysis` becomes the default (and `supports-streaming` changes) | open | [streaming-analysis.md](streaming-analysis.md#5-measurement-against-the-w3c-sweep-and-posture-tests-bucket-s) |
+| Streaming execution, opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor with an in-memory fallback per construct; differential gate against in-memory results and a memory harness exist | partial | [streaming-execution.md](streaming-execution.md) |
+| Streaming execution of streamable-mode templates (`apply-templates`), `xsl:iterate`, `xsl:fork` and streamable accumulators | open | [streaming-execution.md](streaming-execution.md) |
+| Streaming result sink, so that large result trees are not held in memory (needed to bound memory for `copy-of` and `for-each` outputs) | open | [streaming-execution.md](streaming-execution.md) |
+| **Decision on enabling the analysis and streaming execution by default** (and `supports-streaming`), taken with the sweep-and-posture, false-rejection and memory data | open | [streaming-analysis.md](streaming-analysis.md) |
 
 ## Performance (Phase 7)
 
-Starts after the functional scope is decided; measure first, then optimize in independent streams, each justified by a measured baseline and protected by the conformance gates (they must not regress). A stream is dropped if the gain does not justify the complexity.
+Measure first, then optimize in independent streams, each justified by a measured baseline and protected by the conformance gates (they must not regress). A stream is dropped if the gain does not justify the complexity.
 
 | Feature | Status |
 | --- | --- |
-| Benchmark project with realistic stylesheets and inputs and a deterministic large-document generator, memory and GC measurement, JSON baseline with compare command (own harness, BenchmarkDotNet is not available offline); first measurement and hotspot list in [benchmarking.md](benchmarking.md) (Phase 7a, `tools/Benchmarks`) | done |
-| Stress tests, run on demand: deep recursion (more than 1,000 levels), massive grouping and keys (500,000+ items, near-linear scaling), allocation and GC pressure (batch of 10,000 documents, leak check), wide and large inputs, concurrency (one executable shared across threads) | partial: deep recursion, 500,000-item grouping/keys/sort, 2,000-document batch, wide documents and 4-thread sharing are scenarios in [benchmarking.md](benchmarking.md); leak check and limits statement open |
+| Benchmark project with realistic stylesheets and inputs, a deterministic large-document generator, memory and GC measurement, JSON baseline with compare command ([benchmarking.md](benchmarking.md), `tools/Benchmarks`) and a streaming memory harness (`tools/StreamBench`) | done |
+| Stress tests, run on demand: deep recursion, 500,000-item grouping/keys/sort, document batches, wide documents, concurrency (one executable shared across threads) | partial: scenarios exist; leak check and a statement of enforced limits open |
 | Edge-case catalogue with explicit limits or error codes (pathological regexes, huge `xsl:number` ranges, deep include/import chains, very large sorts) | open |
-| Optimization streams, ordered by expected payoff and re-ordered by the baseline: name interning and template-rule indexing; span-based tokenizing and parsing (including the UTF-8 token source of the cursor); evaluator allocation reduction (pooling, struct enumerators, no `DynamicContext` clone per evaluation); compiled evaluation of hot paths; node-tree memory model (namespace storage, string sharing); streaming and bounded memory; hash-based grouping, sorting and key structures; regex caching; allocation-free serialization; arbitrary-precision numerics with a small-value fast path; persistent map and array structures | open |
+| `xsl:number level="any"` made near-linear | done |
+| Sorting, key index and grouping allocation reduction | partial: allocation reduced, time gain limited by per-item node access |
+| Node access allocation: relative steps such as `@name` allocate node wrappers and iterators per access; atomic map sizing | open |
+| Function-call and template-application hot path (allocation per call and per `apply-templates`); name interning and template-rule indexing | open |
+| Memory of large documents: tree build cost, span-based tokenizing and parsing (including the UTF-8 token source of the cursor), node-tree memory model (namespace storage, string sharing) | open |
+| Remaining streams: compiled evaluation of hot paths; regex caching; allocation-free serialization; arbitrary-precision numerics with a small-value fast path; persistent map and array structures | open |
 | Exit: published baseline and final numbers, no known O(N^2) hot path, documented memory and throughput characteristics, a clear statement of the enforced limits | open |
 
 ## Release
 
 | Feature | Status |
 | --- | --- |
-| Public API review (exception types, `InternalsVisibleTo` surface, options classes, packaging of `Xslt.Transform` and `Xslt.XPath`) | open |
-| NuGet packaging ([packaging.md](packaging.md)) | partial: metadata done, API freeze open |
-| License: source-available commercial EULA chosen ([EULA.md](EULA.md)); remaining: ship it in the NuGet packages (`PackageLicenseFile`), third-party notices for the bundled Unicode and W3C-derived data, fix the EULA file encoding (it is not UTF-8) and title typo | partial |
+| Public API review and freeze: internalise accidental public surface (AST, parser internals, function modules, measurement helpers), settle entry points and naming (static vs instance compile, result sequence vs items, security options in one place, parameter bags, error type hierarchy), remove sprint tags from file names | open |
+| XML documentation of the public API | open |
+| NuGet packaging ([packaging.md](packaging.md)): two packages with metadata, license file, notices and a CI workflow | partial: SourceLink needs packages that are not available offline, repository URL waits for a remote |
+| License: source-available commercial EULA ([EULA.md](EULA.md)), shipped in the packages | done |
+| Third-party notices for the bundled Unicode and W3C-derived data ([THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), draft) | partial: the owner reviews the legal wording; the Unicode generator script and the SpecialCasing version are not recorded |
+| Zero build warnings (a few existing warnings must be fixed before CI can use warnings-as-errors) | open |
 
 ## Schema awareness and XSD validation
 
-Not supported today: nodes atomize to `xs:untypedAtomic`, `xsl:import-schema` raises XTSE1650, `xsl:validation`/`type` and the `schema-element`/`schema-attribute` tests are skipped, and XSD 1.1 is out. The XSLT 2.0, XSLT 3.0, XPath 3.1 and XQuery specifications all define optional schema-aware behaviour, and the W3C suites contain a large schema-dependent test population (counted in the design step). The package is large and independent of XQuery; it is a prerequisite for the schema-dependent part of every conformance gate.
+Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE1650; the schema-aware parts of XSLT, XPath, F&O and XQuery are skipped by the runners. The package is large, independent of XQuery and a prerequisite for the schema-dependent part of every conformance gate. Design and task breakdown: [schema-design.md](schema-design.md). Decisions: XSD 1.0 first, XSD 1.1 after the core; schema awareness is opt-in (an option and `xsl:import-schema`), untyped processing stays the zero-cost default; schema location hints may be loaded when the security options permit it; the W3C XSD test suite is used as the validator gate; the static typing feature stays out for now.
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 1. Analysis and task plan | Scope (XSD 1.0 required, XSD 1.1 optional), architecture (schema component model, XSD parser, validator, type annotations in the XDM, schema-aware XPath/XSLT hooks), test counts per feature class measured from the suites, breakdown into subagent tasks and waves; written to `docs/schema-design.md` | open |
-| 2. XSD schema component model and parser | Simple and complex types, derivation, facets, built-in and list/union types, element/attribute declarations, groups, identity constraints, imports | open |
-| 3. Validation and type annotation | Validator over XDM and streaming input, PSVI-style type annotations, `xs:untypedAtomic` vs typed atomization, `xsl:validate`, `validation`/`type` attributes, `xsl:import-schema`, `schema-element`/`schema-attribute` tests | open |
-| 4. XSD 1.1 and static typing | Assertions, conditional type assignment, open content, `xs:error`; XPath/XQuery static typing feature | open |
+| 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
+| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values | open |
+| 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
+| 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
+| 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |
+| 6. Streaming validation and long tail | Validation over the streaming cursor, remaining conformance clusters | open |
+| 7. XSD 1.1 | Assertions, conditional type assignment, open content, `xs:error` | open |
 
-## XQuery (optional, last priority)
+## XQuery
 
-A large package that is only worth starting when everything above is decided. Acceptance bar: 95% of the 8,292 in-scope QT3 XQuery tests (schema import, static typing and XQuery 1.0-only tests are out of scope). The work is split into waves XQ0 to XQ10, see [xquery-design.md](xquery-design.md).
-
-The specifications touch XQuery at the edges: `fn:load-xquery-module` and the `xquery_invocation` feature of XSLT 3.0 and F&O 3.1, and the QT3 suite contains further XQuery-dependent tests that stay skipped. No decision against XQuery is recorded in the repository; XQuery was first written down as out of scope in the early planning and has simply not been scheduled.
+Acceptance bar: 95% of the in-scope QT3 XQuery tests (schema import, static typing and XQuery 1.0-only tests are out of scope). Architecture: extend the XPath parser and evaluator and add an `Xslt.XQuery` project for prolog, modules, compiler API and output. The work is split into waves XQ0 to XQ10, see [xquery-design.md](xquery-design.md). The specifications touch XQuery at the edges (`fn:load-xquery-module` and the `xquery_invocation` feature of XSLT 3.0 and F&O 3.1); the XSLT hook starts with `fn:load-xquery-module` only, a broader invocation API for hosts stays a possible later enrichment.
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 1. `fn:load-xquery-module` and `xquery_invocation` | Small: a module loader seam and the function, which today is only a stub raising FOQM0006; unlocks the `fn-load-xquery-module` QT3 tests; the XSLT tests of this function already pass through the stub. | open |
-| 2. XQuery 3.1 engine on the existing XPath 3.1 core | Large: query prolog (declarations, modules, imports), full FLWOR (`order by`, `group by`, `count`, `window`), `try`/`catch`, direct and computed constructors, `typeswitch`, update and full-text excluded; aims at the 95% acceptance bar. Reuses the parser, evaluator, XDM and function library. | open |
+| XQ0. Foundation | Query-engine seam, `Xslt.XQuery` project shell, XQuery AST and parser extension points, `--xquery 31` test level, serialization assertions in the runner | done |
+| XQ1 to XQ4. Core language | Prolog and compiler API, FLWOR (including `order by`, `group by`, `count`, `window`), construction runtime and computed constructors, `typeswitch`, `try`/`catch`, string constructors, pragmas | open |
+| XQ5 to XQ7. Constructors, modules, output | Direct constructors, module system, query serialization | open |
+| XQ8. `fn:load-xquery-module` and the XSLT hook | A module loader seam and the function (today a stub raising FOQM0006) | open |
+| XQ9 to XQ10. Long tail and baselines | Sweeps over the remaining conformance clusters, baselines and docs | open |
