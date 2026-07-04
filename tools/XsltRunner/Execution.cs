@@ -342,6 +342,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
 
         // ---- resolvers and capture
         req.DocumentResolver = abs => ResolveDocument(docsByUri, abs);
+        req.StreamResolver = abs => OpenSourceStream(docsByUri, abs);
         req.UnparsedTextResolver = uri => OpenResource(resourcesByUri, env?.BaseDir ?? set.Dir, uri);
         if (collections != null) req.CollectionResolver = uri => collections.GetValueOrDefault(uri ?? "");
         req.MessageHandler = m => { lock (messages) messages.Add(m); };
@@ -356,6 +357,17 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             var v = ParamValue(null, dir, p);
             if (p.Tunnel) req.TunnelParameters[p.Name] = v; else req.TemplateParameters[p.Name] = v;
         }
+    }
+
+    /// <summary>T3: the streamed run reads a document the environment does not declare straight from its file (the same file <see cref="ResolveDocument"/> loads); a declared one (inline content, select) is loaded as before.</summary>
+    private static Stream? OpenSourceStream(Dictionary<string, INode> declared, string abs)
+    {
+        if (declared.ContainsKey(abs)) return null;
+        if (Uri.TryCreate(abs, UriKind.Absolute, out var u) && u.IsFile && File.Exists(u.LocalPath))
+        {
+            try { return new FileStream(u.LocalPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16); } catch (IOException) { return null; }
+        }
+        return null;
     }
 
     private INode? ResolveDocument(Dictionary<string, INode> declared, string abs)
@@ -417,6 +429,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             req.StreamingExecution = true;
             StreamingRunInfo? info = null;
             req.StreamingStatsHandler = i => info = i;
+
             RunFingerprint second;
             try
             {
@@ -430,7 +443,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             catch (EngineNotImplementedException ex) { second = RunFingerprint.Crashed(ex); }
             catch (Exception ex) { second = RunFingerprint.Crashed(ex); }
             var (kind, diffs) = StreamingDifferential.Compare(first, second);
-            Comparisons.Add(new StreamingComparison(set.Name, tc.Name, kind, diffs, info?.Streamed ?? false));
+            Comparisons.Add(new StreamingComparison(set.Name, tc.Name, kind, diffs, info?.Streamed ?? false, info?.RefusedReasons));
         }
         catch (Exception ex)
         {

@@ -415,9 +415,11 @@ public sealed class StreamingCursor : IDisposable
         _bufLen = 0;
         if (f.Empty) return default;
         int d = 0;
+        int runStart = -1;   // start in the buffer of the current run of adjacent text tokens (one text node); -1 outside a run
         for (; ; )
         {
             if (!_src.Read()) throw new XmlException("Unexpected end of input");
+            if (_src.Kind != StreamTokenKind.Text) EndTextRun(ref runStart);
             switch (_src.Kind)
             {
                 case StreamTokenKind.StartElement:
@@ -428,6 +430,7 @@ public sealed class StreamingCursor : IDisposable
                     d--;
                     break;
                 case StreamTokenKind.Text:
+                    if (runStart < 0) runStart = _bufLen;
                     AppendToken();
                     break;
             }
@@ -435,6 +438,13 @@ public sealed class StreamingCursor : IDisposable
     done:
         _pending = true; _has = false; _gen++;
         return _buf.AsSpan(0, _bufLen);
+    }
+
+    /// <summary>With StripWhitespace a text node that is only whitespace does not exist, so it is not part of a string value: drops the run that started at <paramref name="runStart"/>.</summary>
+    private void EndTextRun(ref int runStart)
+    {
+        if (runStart >= 0 && _options.StripWhitespace && _buf.AsSpan(runStart, _bufLen - runStart).IndexOfAnyExcept(" \t\r\n") < 0) _bufLen = runStart;
+        runStart = -1;
     }
 
     /// <summary>Allocating variant of <see cref="ConsumeText"/>.</summary>
@@ -594,11 +604,13 @@ public sealed class StreamingCursor : IDisposable
             } while (_src.MoveToNextAttribute());
             _src.MoveToElement();
         }
-        if (f.Empty) { b.EndElement(); _pending = true; _has = false; _gen++; return; }
+        if (f.Empty) { b.EndElement(); _has = false; _gen++; return; }
         int d = 0;
+        bool have = false;   // the token after a text run has been read already
         for (; ; )
         {
-            if (!_src.Read()) throw new XmlException("Unexpected end of input");
+            if (!have && !_src.Read()) throw new XmlException("Unexpected end of input");
+            have = false;
             switch (_src.Kind)
             {
                 case StreamTokenKind.StartElement:
@@ -623,10 +635,18 @@ public sealed class StreamingCursor : IDisposable
                     d--;
                     break;
                 case StreamTokenKind.Text:
-                    _bufLen = 0; AppendToken();
+                {
+                    // Adjacent text tokens are one text node; with StripWhitespace a whitespace-only node is not there at all.
+                    _bufLen = 0;
+                    bool more;
+                    do { AppendToken(); more = _src.Read(); } while (more && _src.Kind == StreamTokenKind.Text);
+                    if (!more) throw new XmlException("Unexpected end of input");
+                    have = true;
+                    if (_options.StripWhitespace && _buf.AsSpan(0, _bufLen).IndexOfAnyExcept(" \t\r\n") < 0) break;
                     Charge(1, _bufLen);
                     b.Text(new string(_buf, 0, _bufLen));
                     break;
+                }
                 case StreamTokenKind.Comment: { string v = _src.Value; Charge(1, v.Length); b.Comment(v); break; }
                 case StreamTokenKind.ProcessingInstruction: { string v = _src.Value; Charge(1, v.Length); b.ProcessingInstruction(_src.LocalName, v); break; }
             }

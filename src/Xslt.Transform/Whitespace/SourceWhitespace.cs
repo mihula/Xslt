@@ -29,6 +29,9 @@ internal sealed partial class SourceWhitespaceRules
         return new SourceWhitespaceRules(sorted);
     }
 
+    /// <summary>T3: every rule strips whitespace-only text under every element (<c>xsl:strip-space elements="*"</c> and nothing else), which the streaming cursor does with one option.</summary>
+    public bool StripsEverywhere => _rules.All(r => r.Strip && r.Namespace == null && r.Local == null);
+
     public bool ShouldStrip(QName elementName)
     {
         foreach (var r in _rules) if (r.Matches(elementName)) return r.Strip;

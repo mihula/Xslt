@@ -25,6 +25,9 @@ public sealed class Measurement
     public int Gen2 { get; set; }
     public double Ms { get; set; }
     public string ResultSha { get; set; } = "";
+    /// <summary>Streamed mode only: the streaming executor ran at least one construct (false: the run fell back to memory, see <see cref="Refused"/>).</summary>
+    public bool Streamed { get; set; }
+    public string? Refused { get; set; }
     public long ResultBytes { get; set; }
 }
 
@@ -86,15 +89,14 @@ public static class Program
             long a0 = GC.GetTotalAllocatedBytes(true);
             sampler.Start();
             var sw = Stopwatch.StartNew();
-            // Until T3 lands StreamingExecution has no effect and the document is built in memory in both modes;
-            // when the streamed path accepts a file source, switch the streamed branch here to hand it over without building a tree.
-            XdmDocument doc;
-            using (var fs = new FileStream(o["file"], FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16))
-                doc = XdmTreeBuilder.Load(fs, new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
+            // Both modes hand the file to the stylesheet as the URI parameter $src, which every shape reads with xsl:source-document: in memory the
+            // document is loaded as a tree, streamed (StreamingExecution) the executor reads the file through the cursor and builds no tree.
             var t = exe.CreateTransformation();
             t.Security = XsltSecurityOptions.Permissive;
-            t.InitialContextItem = doc.Root;
+            t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
             var result = t.Transform();
+            m.Streamed = t.StreamingStats.Streamed;
+            m.Refused = t.StreamingStats.RefusedReasons.Count == 0 ? null : string.Join(",", t.StreamingStats.RefusedReasons.Keys);
             using var hash = new HashStream();
             using (var tw = new StreamWriter(hash, new UTF8Encoding(false), 1 << 16, leaveOpen: true)) result.Serialize(tw);
             sw.Stop();
@@ -102,7 +104,6 @@ public static class Program
             m.ResultSha = hash.Final(); m.ResultBytes = hash.Length;
             stop = true;
             m.AllocMb = Math.Round((GC.GetTotalAllocatedBytes(true) - a0) / 1048576.0, 1);
-            GC.KeepAlive(doc);
         }
         catch (Exception e) { m.Ok = false; m.Error = (e.GetType().Name + ": " + e.Message.Split('\n')[0]); if (m.Error.Length > 200) m.Error = m.Error[..200]; }
         stop = true;
@@ -204,6 +205,7 @@ public static class Program
             var s0 = str[0]; var s1 = str[^1];
             if (!s0.Ok || !s1.Ok) { Console.WriteLine($"{g.Key,-16} FAIL: streamed run failed ({(s0.Ok ? s1.Error : s0.Error)})"); failures++; continue; }
             double sg = s1.PeakWsMb / s0.PeakWsMb;
+            if (!s1.Streamed) { Console.WriteLine($"{g.Key,-16} {s0.Mb,8} {s1.Mb,8} {"",11} {"",16}x {"",6}  fallback (ran in memory: {s1.Refused ?? "executor not used"}; not counted as a failure)"); continue; }
             string memG = mem.Count >= 2 && mem[0].Ok && mem[^1].Ok ? $"{mem[^1].PeakWsMb / mem[0].PeakWsMb:F2}x" : "n/a";
             var m1 = mem.LastOrDefault(r => r.Ok && r.Mb == s1.Mb);
             bool hashOk = m1 == null || (m1.ResultSha == s1.ResultSha && m1.ResultBytes == s1.ResultBytes);

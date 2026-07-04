@@ -47,7 +47,7 @@ public sealed record RunFingerprint(
 }
 
 /// <summary>One compared test of the differential gate.</summary>
-public sealed record StreamingComparison(string Set, string Test, DifferentialKind Kind, IReadOnlyList<string> Differences, bool StreamedPath)
+public sealed record StreamingComparison(string Set, string Test, DifferentialKind Kind, IReadOnlyList<string> Differences, bool StreamedPath, IReadOnlyDictionary<string, int>? RefusedReasons = null)
 {
     public string Key => Set + "/" + Test;
 }
@@ -116,6 +116,12 @@ public static class StreamingDifferential
         }
         foreach (var c in cs.Where(c => c.Kind == DifferentialKind.Refused).OrderBy(c => c.Key, StringComparer.Ordinal))
             sb.AppendLine("REFUSED   " + c.Key + "  " + string.Join("; ", c.Differences));
+        var reasons = cs.Where(c => c.RefusedReasons != null).SelectMany(c => c.RefusedReasons!.Keys).GroupBy(k => k).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        if (reasons.Count > 0)
+        {
+            sb.AppendLine("construct refusal reasons (number of tests with at least one refused construct):");
+            foreach (var g in reasons) sb.AppendLine($"    {g.Count(),6}  {g.Key}");
+        }
         sb.AppendLine(SummaryLine(cs));
         return sb.ToString();
     }

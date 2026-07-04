@@ -80,6 +80,9 @@ internal sealed class RunState
     public DynamicContext GlobalContext { get; set; } = new();
     public Func<string, INode?>? DocumentResolver { get; set; }
 
+    /// <summary>T3: the streamed execution of the xsl:source-document body that is running (null outside one, and always null without <c>StreamingExecution</c>).</summary>
+    public Streaming.Execution.StreamScope? Stream { get; set; }
+
     /// <summary>S6: the model and global context of every package of the stylesheet, by <see cref="Packages.PackageHandle.Index"/>; null when there is only one package.</summary>
     public Packages.PackageRuntime[]? PackageRuntimes { get; set; }
 

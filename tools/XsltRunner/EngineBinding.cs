@@ -57,6 +57,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             foreach (var (name, value) in request.TemplateParameters) t.TemplateParameters[name] = value;
             foreach (var (name, value) in request.TunnelParameters) t.TunnelParameters[name] = value;
             t.DocumentResolver = request.DocumentResolver;
+            t.StreamResolver = request.StreamResolver;
             t.UnparsedTextResolver = request.UnparsedTextResolver;
             t.CollectionResolver = request.CollectionResolver;
             t.BaseOutputUri = request.BaseOutputUri;
@@ -74,7 +75,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
                 if (request.StreamingStatsHandler is { } sink)
                 {
                     var st = t.StreamingStats;
-                    sink(new StreamingRunInfo(st.Streamed, st.StreamedConstructs, st.RefusedReason));
+                    sink(new StreamingRunInfo(st.Streamed, st.StreamedConstructs, st.RefusedReason, new Dictionary<string, int>(st.RefusedReasons)));
                 }
             }
         }
