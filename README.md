@@ -182,6 +182,7 @@ docs/                      documentation (index: docs/README.md)
 
 Index with one line per file: [docs/README.md](docs/README.md). Start points:
 
+- [docs/features.md](docs/features.md): what you can do with the library, by feature area.
 - [docs/spec-coverage.md](docs/spec-coverage.md): what of each specification is available today.
 - [docs/roadmap.md](docs/roadmap.md): the plan (features, status, open work).
 - [docs/architecture.md](docs/architecture.md) and [docs/xslt-architecture.md](docs/xslt-architecture.md): how it is built.

@@ -5,6 +5,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | Document | Content |
 | --- | --- |
 | [spec-coverage.md](spec-coverage.md) | Coverage matrix per specification (XPath 2.0/3.1, F&O, XSLT 2.0/3.0, serialization, streaming) with status and links; what is out of scope |
+| [features.md](features.md) | What the library can do today, by feature area, with verified examples and where to check each claim |
 | [roadmap.md](roadmap.md) | Feature list with status and the open work packages (streaming execution, analysis default, performance, release, XQuery) |
 | [architecture.md](architecture.md) | XPath / XDM assembly: pipeline, layering, design decisions, language versions and function modules, thread safety |
 | [xslt-architecture.md](xslt-architecture.md) | XSLT processor: compile once and run many, template rules, result sinks, static analysis, serialization, 2.0 versus 3.0 behaviour |
