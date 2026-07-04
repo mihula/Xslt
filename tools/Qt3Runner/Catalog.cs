@@ -59,6 +59,8 @@ public sealed class TestCase
     public string? Test { get; init; }
     public string? TestFile { get; init; }
     public bool HasModule { get; init; }
+    /// <summary>The test's <c>module</c> elements (namespace uri, file resolved against the test-set directory) for the module resolver (package XQ6).</summary>
+    public List<(string Uri, string File)> Modules { get; } = [];
     public Assertion? Result { get; init; }
 }
 
@@ -140,6 +142,8 @@ public sealed class Catalog
                 Result = resultEl?.Elements().FirstOrDefault() is { } first ? Assertion.Parse(first, dir) : null,
             };
             foreach (var d in tc.Elements(Ns + "dependency")) c.Dependencies.Add(ParseDependency(d));
+            foreach (var m in tc.Elements(Ns + "module"))
+                if ((string?)m.Attribute("uri") is { } mu && (string?)m.Attribute("file") is { } mf) c.Modules.Add((mu, Path.GetFullPath(Path.Combine(dir, mf))));
             set.Cases.Add(c);
         }
         return set;

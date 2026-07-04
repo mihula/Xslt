@@ -42,7 +42,7 @@ public sealed class FunctionLibrary
     {
         XPathLanguageVersion.XPath20 => Lib20.Value,
         XPathLanguageVersion.XPath30 => Lib30.Value,
-        XPathLanguageVersion.XPath31 => Lib31.Value,
+        XPathLanguageVersion.XPath31 or XPathLanguageVersion.XQuery31 => Lib31.Value,
         _ => throw new ArgumentOutOfRangeException(nameof(version), version, "unknown XPath language version"),
     };
 

@@ -15,6 +15,12 @@ internal struct XPathLexer
 
     public readonly string Source => _s;
 
+    /// <summary>Re-seeds the lexer at a character offset (XQuery direct constructors hand control between character scanning and token lexing).</summary>
+    public void Seek(int position) { _pos = Math.Clamp(position, 0, _s.Length); }
+
+    /// <summary>The current character offset (the end of the last token returned by <see cref="Next"/>).</summary>
+    public readonly int Position => _pos;
+
     public Token Next()
     {
         SkipTrivia();

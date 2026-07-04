@@ -9,7 +9,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>XPath 2.0 expression evaluator (tree walker over the <see cref="Expr"/> AST).</summary>
-public static class XPathEvaluator
+public static partial class XPathEvaluator
 {
     private static readonly ISequence[] NoArgs = [];
 
@@ -88,6 +88,7 @@ public static class XPathEvaluator
             case CurlyArrayConstructor ca: return EvalCurlyArray(ca, c);
             case Lookup lk: return EvalLookup(lk, c);
             case UnaryLookup ul: return EvalUnaryLookup(ul, c);
+            case XQueryExpr xq: return EvalXQuery(xq, c);
             default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
         }
     }

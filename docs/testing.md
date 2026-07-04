@@ -59,6 +59,12 @@ Output in `--out`: `results.csv`, `results.json` (per test: set, test, status, e
 
 Status report: `python -I tools/qt3-status.py` turns `qt3-results/results.csv` (the XPath 2.0 gate) into [qt3-status.md](qt3-status.md). It covers XPath 2.0 scope only; the XPath 3.1 run (`--xpath 31`) is gated by `baseline-31.json` and has no generated report. Regenerate after every conformance change and commit it with the baseline. Do not edit it by hand.
 
+### XQuery level (`--xquery 31`, package XQ0)
+
+`Qt3Runner --xquery 31 [--engine expression|xquery]` runs the XQuery 3.1 level (design: [xquery-design.md](xquery-design.md)). It sets both `XP`=31 and `XQ`=31, drops the prolog and `<module>` skips, supports the features `moduleImport` and `fn-load-xquery-module`, compiles through `XPathLanguageVersion.XQuery31` (engine `expression`, default) or the `Xslt.XQuery` adapter (`xquery`), writes `qt3-results-xq31` and gates on `baseline-xq31.json`. Results carry a bucket: Q (XQuery-only, the thing to flip), Q-accidental (XQuery-only error tests passing through XPST0003 on a construct the XPath grammar rejects), R (shared with the XPath gate), S (serialization), M (modules), L (`fn-load-xquery-module`), X (skipped, reason in the table). The bucket table is printed and added to `failures-summary.md`. `baseline-xq31.json` is deliberately small until the integration step regenerates it.
+
+Serialization assertions (all levels): `serialization-matches` (matched with the engine's `fn:matches`, `flags` honoured), `assert-serialization` (text equality, `normalize-space`) and `assert-serialization-error` serialize the result with `Serializer31` and the parameters the engine reports in `ActualResult.SerializationParameters` (defaults otherwise); a query error with the expected code also satisfies `assert-serialization-error`.
+
 ## XSLT runner (`tools/XsltRunner`)
 
 Runs the W3C `xslt30-test` suite against `Xslt.Transform`. Get the suite and build:
