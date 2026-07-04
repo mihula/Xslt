@@ -37,13 +37,21 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         var select = cc.OptionalXPath(el, "select", scope);
         bool hasContent = el.Nodes().Any();
         if (select != null && hasContent) throw new XsltStaticException("XTSE0870", "xsl:value-of has both select and content");
-        return new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
+        var instruction = new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
             select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el), // backwards compatible: only the first item
             CompileContext.YesNo(el, "disable-output-escaping", false));
+        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
+        return instruction;
     }
+
+    /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
+    internal XPathExpression? Select => select;
+    internal bool HasSeparatorOrBody => body != null || separator != null || firstItemOnly;
+    internal bool DisableEscaping => disableEscaping;
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
+        if (ctx.Run.Stream is { } stream && stream.TryExecute(this, ctx, output)) return;
         string sep = separator?.Evaluate(ctx) ?? (select != null ? " " : "");
         ISequence? items = select?.Evaluate(ctx.Dc);
         if (firstItemOnly && items is { Count: > 1 }) items = items[0];
@@ -108,11 +116,19 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
     {
         var select = cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el);
         var sorter = Sorter.Compile(cc, el, scope);
-        return new ForEachInstruction(select, sorter, cc.Body(el.Nodes().Where(n => !Sorter.IsSort(n)), scope));
+        var instruction = new ForEachInstruction(select, sorter, cc.Body(el.Nodes().Where(n => !Sorter.IsSort(n)), scope));
+        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
+        return instruction;
     }
+
+    /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
+    internal XPathExpression Select => select;
+    internal bool HasSorter => sorter != null;
+    internal SequenceConstructor Body => body;
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
+        if (ctx.Run.Stream is { } stream && stream.TryExecute(this, ctx, output)) return;
         ISequence items = select.Evaluate(ctx.Dc);
         if (sorter != null) items = sorter.Sort(ctx, items);
         int n = items.Count;
@@ -170,13 +186,25 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
         }
         if (el.Nodes().Any(n => n is XElement || (n is XText t && !string.IsNullOrWhiteSpace(t.Value))))
             throw new XsltStaticException("XTSE0260", "xsl:copy-of must be empty");
-        return new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
+        var instruction = new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
             cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "copy-accumulators", false));
+        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
+        return instruction;
     }
+
+    /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
+    internal XPathExpression Select => select;
+    internal bool CopiesAccumulators => copyAccumulators;
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
-        foreach (var item in select.Evaluate(ctx.Dc))
+        if (ctx.Run.Stream is { } stream && stream.TryExecute(this, ctx, output)) return;
+        foreach (var item in select.Evaluate(ctx.Dc)) CopyItem(ctx, output, item);
+    }
+
+    /// <summary>Copies one selected item (the body of the loop of <see cref="Execute"/>; the streamed executor calls it with a window node).</summary>
+    internal void CopyItem(ExecContext ctx, IResultSink output, IItem item)
+    {
         {
             if (item is INode { Kind: NodeKind.Document } && output is StringSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30)
                 output.Item(item);   // XSLT 3.0 simple content: a document node is one item, atomized, not replaced by its children (S8c)

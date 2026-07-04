@@ -103,6 +103,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,
+            StreamingExecution = cc.Options.StreamingExecution && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30,
             Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),
             GlobalContextItem = cc.StaticDecls.GlobalContextItem,
             UserFunctions = cc.UserFunctions,

@@ -84,6 +84,8 @@ public sealed class TransformRequest
 
     /// <summary>doc(), document() and source documents: receives the absolute URI, returns null when unknown.</summary>
     public Func<string, INode?>? DocumentResolver { get; set; }
+    /// <summary>T3: the source of xsl:source-document as a stream (streamed execution only): receives the absolute URI, returns null when the document must be loaded through <see cref="DocumentResolver"/> instead.</summary>
+    public Func<string, Stream?>? StreamResolver { get; set; }
     /// <summary>unparsed-text() resources.</summary>
     public Func<Uri, TextReader>? UnparsedTextResolver { get; set; }
     /// <summary>collection(): receives the collection URI (null = default collection), returns null when unknown.</summary>
@@ -100,7 +102,7 @@ public sealed class TransformRequest
 }
 
 /// <summary>T9: what the streaming executor did in one run (copy of <c>XsltTransformation.StreamingStats</c>).</summary>
-public sealed record StreamingRunInfo(bool Streamed, int StreamedConstructs, string? RefusedReason);
+public sealed record StreamingRunInfo(bool Streamed, int StreamedConstructs, string? RefusedReason, IReadOnlyDictionary<string, int>? RefusedReasons = null);
 
 /// <summary>A library package of the test environment: its name, version, location and source.</summary>
 public sealed record PackageResource(string Name, string Version, Uri BaseUri, byte[] Bytes);
