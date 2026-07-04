@@ -1,6 +1,6 @@
 # Roadmap
 
-The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). Source notes for the performance work: [!instrukce-optimalizace-benchmark.md](!instrukce-optimalizace-benchmark.md) (Czech).
+The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). The owner's original performance requirements (translated from Czech), with their current status: [performance-optimization-notes.md](performance-optimization-notes.md).
 
 ## XPath, XDM and F&O
 

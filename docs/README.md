@@ -23,4 +23,4 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
-| [!instrukce-optimalizace-benchmark.md](!instrukce-optimalizace-benchmark.md) | Czech source notes for the performance phase |
+| [performance-optimization-notes.md](performance-optimization-notes.md) | Owner's performance and benchmark requirements (translated) |
