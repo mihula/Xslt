@@ -100,6 +100,16 @@ internal sealed class Serializer
         new Serializer(w, p, method).Run(events);
     }
 
+    /// <summary>T11: the serializer for incremental use (see <see cref="StreamingSerializer"/>): the method must be known.</summary>
+    internal static Serializer ForStreaming(SerializationParameters p, string method, TextWriter w)
+    {
+        if (method.StartsWith('{')) method = "xml";
+        return new Serializer(w, p, method);
+    }
+
+    /// <summary>T11: what <see cref="Prepare"/> does to a comment or processing instruction (normalization); text is normalized when it is written.</summary>
+    internal SerEvent PrepareMarkup(SerEvent e) => _norm != null && e.Kind is SerKind.Comment or SerKind.ProcessingInstruction ? e with { Value = Normalize(e.Value) } : e;
+
     private static string DetectMethod(IReadOnlyList<SerEvent> events, bool implicitXml)
     {
         int depth = 0;
@@ -162,19 +172,38 @@ internal sealed class Serializer
         public bool Suppressed;        // inside an element named by suppress-indentation
     }
 
+    // Loop state (fields so that the batch loop and the incremental one of T11 share Step).
+    private readonly List<OpenElement> _open = [];
+    private int _topElements;
+    private bool _rootSeen;
+    private bool _needsWellFormed;
+    private bool _wroteTop;       // something was written at top level (for indentation between top-level nodes)
+    private int _skipDepth;       // inside a head/meta element that is replaced by the generated one
+    private readonly StringBuilder _pendingWhitespace = new(); // HTML5: whitespace before the first element is written after the DOCTYPE
+
+    /// <summary>Checks the parameters and writes the byte order mark and the XML declaration; <paramref name="anyEvents"/> says whether the result has content (indentation).</summary>
+    internal void Begin(bool anyEvents)
+    {
+        CheckParameters();
+        if ((_p.ByteOrderMarkRaw ?? false)) _w.Write((char)0xFEFF);
+        if (_xmlLike && !_p.OmitXmlDeclaration)
+        {
+            WriteDeclaration();
+            if (_indent && anyEvents) _w.Write('\n');
+        }
+        _needsWellFormed = _xmlLike && (_p.Standalone != null || _p.DoctypeSystem != null);
+    }
+
+    internal void Finish()
+    {
+        if (_pendingWhitespace.Length > 0) _w.Write(_pendingWhitespace.ToString());
+    }
+
     private void Run(IReadOnlyList<SerEvent> src)
     {
         CheckParameters();
         var events = Prepare(src);
-
-        if ((_p.ByteOrderMarkRaw ?? false)) _w.Write((char)0xFEFF);
-        bool declared = false;
-        if (_xmlLike && !_p.OmitXmlDeclaration)
-        {
-            WriteDeclaration();
-            declared = true;
-            if (_indent && events.Count > 0) _w.Write('\n');
-        }
+        Begin(events.Count > 0);
 
         // Pre-pass: which elements have text children?
         var hasText = new bool[events.Count];
@@ -187,92 +216,85 @@ internal sealed class Serializer
             else if ((e.Kind is SerKind.Text or SerKind.RawText) && e.Value.Length > 0 && stack.Count > 0) hasText[stack.Peek()] = true;
         }
 
-        var open = new List<OpenElement>();
-        int topElements = 0;
-        bool rootSeen = false;
-        bool needsWellFormed = _xmlLike && (_p.Standalone != null || _p.DoctypeSystem != null);
-        bool wroteTop = false; // something was written at top level (for indentation between top-level nodes)
-        int skipDepth = 0;     // inside a head/meta element that is replaced by the generated one
-        var pendingWhitespace = new StringBuilder(); // HTML5: whitespace before the first element is written after the DOCTYPE
-
         for (int i = 0; i < events.Count; i++)
+            Step(events[i], hasText[i], i + 1 < events.Count && events[i + 1].Kind == SerKind.End);
+        Finish();
+    }
+
+    internal void Step(SerEvent e, bool hasTextFlag, bool nextIsEnd)
+    {
+        var open = _open;
+        var parent = open.Count > 0 ? open[^1] : null;
+        switch (e.Kind)
         {
-            var e = events[i];
-            var parent = open.Count > 0 ? open[^1] : null;
-            switch (e.Kind)
+            case SerKind.Start:
             {
-                case SerKind.Start:
+                if (_skipDepth > 0) { _skipDepth++; break; }
+                if (parent == null)
                 {
-                    if (skipDepth > 0) { skipDepth++; break; }
-                    if (parent == null)
-                    {
-                        topElements++;
-                        if (needsWellFormed && topElements > 1) throw new XsltDynamicException("SEPM0004", "The result has more than one element child of the document node");
-                    }
-                    if (parent is { Name: var pn } && IsContentTypeMeta(e, pn))
-                    {
-                        skipDepth = 1; break;
-                    }
-                    if (!rootSeen)
-                    {
-                        rootSeen = true;
-                        WriteDoctype(e.Name);
-                        if (pendingWhitespace.Length > 0) { _w.Write(pendingWhitespace.ToString()); pendingWhitespace.Clear(); }
-                    }
-                    BeforeMarkup(parent, open.Count, ref wroteTop);
-                    bool suppressed = (parent?.Suppressed ?? false) || (_suppressIndentation != null && _suppressIndentation.Contains(new QName(e.Name.Namespace, e.Name.Local)));
-                    var o = StartElement(e, events, i, hasText[i] || suppressed, parent);
-                    o.Suppressed = suppressed;
-                    open.Add(o);
-                    if (parent != null) parent.HasMarkup = true;
-                    // Content type meta element (html and xhtml).
-                    if ((_html || _xhtml) && _p.IncludeContentType && IsHead(e.Name))
-                    {
-                        o.HasMarkup = true;
-                        if (_indent && !hasText[i]) NewLine(open.Count);
-                        WriteMeta(e.Name.Namespace == XhtmlNs);
-                    }
-                    break;
+                    _topElements++;
+                    if (_needsWellFormed && _topElements > 1) throw new XsltDynamicException("SEPM0004", "The result has more than one element child of the document node");
                 }
-                case SerKind.End:
+                if (parent is { Name: var pn } && IsContentTypeMeta(e, pn))
                 {
-                    if (skipDepth > 0) { skipDepth--; break; }
-                    var o = open[^1];
-                    open.RemoveAt(open.Count - 1);
-                    EndElement(o, o.Empty, open.Count);
-                    break;
+                    _skipDepth = 1; break;
                 }
-                case SerKind.Text or SerKind.RawText:
+                if (!_rootSeen)
                 {
-                    if (skipDepth > 0 || e.Value.Length == 0) break;
-                    if (parent == null)
-                    {
-                        if (needsWellFormed && !string.IsNullOrWhiteSpace(e.Value)) throw new XsltDynamicException("SEPM0004", "The result has text at the top level");
-                        wroteTop = true;
-                        if (_html5 && !rootSeen && string.IsNullOrWhiteSpace(e.Value) && e.Kind == SerKind.Text) { pendingWhitespace.Append(e.Value); break; }
-                    }
-                    WriteText(e, parent);
-                    break;
+                    _rootSeen = true;
+                    WriteDoctype(e.Name);
+                    if (_pendingWhitespace.Length > 0) { _w.Write(_pendingWhitespace.ToString()); _pendingWhitespace.Clear(); }
                 }
-                case SerKind.Comment:
-                    if (skipDepth > 0) break;
-                    BeforeMarkup(parent, open.Count, ref wroteTop);
-                    if (parent != null) parent.HasMarkup = true;
-                    if (_text) break;
-                    WriteComment(e.Value);
-                    break;
-                case SerKind.ProcessingInstruction:
-                    if (skipDepth > 0) break;
-                    BeforeMarkup(parent, open.Count, ref wroteTop);
-                    if (parent != null) parent.HasMarkup = true;
-                    if (_text) break;
-                    WritePi(e.Name.Local, e.Value);
-                    break;
+                BeforeMarkup(parent, open.Count, ref _wroteTop);
+                bool suppressed = (parent?.Suppressed ?? false) || (_suppressIndentation != null && _suppressIndentation.Contains(new QName(e.Name.Namespace, e.Name.Local)));
+                var o = StartElement(e, nextIsEnd, hasTextFlag || suppressed, parent);
+                o.Suppressed = suppressed;
+                open.Add(o);
+                if (parent != null) parent.HasMarkup = true;
+                // Content type meta element (html and xhtml).
+                if ((_html || _xhtml) && _p.IncludeContentType && IsHead(e.Name))
+                {
+                    o.HasMarkup = true;
+                    if (_indent && !hasTextFlag) NewLine(open.Count);
+                    WriteMeta(e.Name.Namespace == XhtmlNs);
+                }
+                break;
             }
+            case SerKind.End:
+            {
+                if (_skipDepth > 0) { _skipDepth--; break; }
+                var o = open[^1];
+                open.RemoveAt(open.Count - 1);
+                EndElement(o, o.Empty, open.Count);
+                break;
+            }
+            case SerKind.Text or SerKind.RawText:
+            {
+                if (_skipDepth > 0 || e.Value.Length == 0) break;
+                if (parent == null)
+                {
+                    if (_needsWellFormed && !string.IsNullOrWhiteSpace(e.Value)) throw new XsltDynamicException("SEPM0004", "The result has text at the top level");
+                    _wroteTop = true;
+                    if (_html5 && !_rootSeen && string.IsNullOrWhiteSpace(e.Value) && e.Kind == SerKind.Text) { _pendingWhitespace.Append(e.Value); break; }
+                }
+                WriteText(e, parent);
+                break;
+            }
+            case SerKind.Comment:
+                if (_skipDepth > 0) break;
+                BeforeMarkup(parent, open.Count, ref _wroteTop);
+                if (parent != null) parent.HasMarkup = true;
+                if (_text) break;
+                WriteComment(e.Value);
+                break;
+            case SerKind.ProcessingInstruction:
+                if (_skipDepth > 0) break;
+                BeforeMarkup(parent, open.Count, ref _wroteTop);
+                if (parent != null) parent.HasMarkup = true;
+                if (_text) break;
+                WritePi(e.Name.Local, e.Value);
+                break;
         }
-        if (pendingWhitespace.Length > 0) _w.Write(pendingWhitespace.ToString());
-        if (_indent && _xmlLike && wroteTop) { /* no trailing newline */ }
-        _ = declared;
     }
 
     /// <summary>Merges adjacent text events and applies normalization to text, attribute values, comments and PIs.</summary>
@@ -445,7 +467,7 @@ internal sealed class Serializer
         if (_html && !_html5 && xhtmlNamespaceHead && _p.TreatXhtmlNamespaceAsHtml) _w.Write("</meta>");
     }
 
-    private OpenElement StartElement(SerEvent e, List<SerEvent> events, int index, bool hasText, OpenElement? parent)
+    private OpenElement StartElement(SerEvent e, bool nextIsEnd, bool hasText, OpenElement? parent)
     {
         var name = e.Name;
         var o = new OpenElement { Name = name, HasText = hasText, OutName = Qualified(name), DefaultNs = parent?.DefaultNs ?? "" };
@@ -500,7 +522,7 @@ internal sealed class Serializer
         if (e.Attributes != null)
             foreach (var (an, av) in e.Attributes) WriteAttribute(name, an, av, htmlLike || xhtmlLike);
         // Close the tag unless this is an empty element written in the short form.
-        bool empty = events[index + 1].Kind == SerKind.End && !((_html || _xhtml) && _p.IncludeContentType && IsHead(name));
+        bool empty = nextIsEnd && !((_html || _xhtml) && _p.IncludeContentType && IsHead(name));
         o.Empty = empty;
         if (_html)
         {

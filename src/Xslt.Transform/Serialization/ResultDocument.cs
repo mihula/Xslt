@@ -141,14 +141,20 @@ internal sealed class ResultDocumentInstruction : Instruction
         if (!run.Results.Uris.Add(abs.AbsoluteUri))
             throw new XsltDynamicException("XTDE1490", $"Two final result trees are written to the URI {abs}");
 
-        var sink = FinalSinks.Create(p, abs.AbsoluteUri, _v30);
+        // T11: with StreamingExecution an eligible secondary result is serialized while it is produced (to the host's writer or the file).
+        TextWriter? streamed = null;
+        var open = principal ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);
+        IFinalResultSink sink = open != null
+            ? new GuardedFinalSink(new StreamingResultSink(() => streamed = open(), p), p.ItemSeparator)
+            : FinalSinks.Create(p, abs.AbsoluteUri, _v30);
         string? outerUri = run.ResultUri;
         int outerTemporary = run.TemporaryDepth;
         run.ResultUri = abs.AbsoluteUri;
         run.TemporaryDepth = 0;
-        try { _body.Execute(ctx, sink); }
-        finally { run.ResultUri = outerUri; run.TemporaryDepth = outerTemporary; }
-        var result = sink.Complete(p);
+        XdmResult result;
+        try { _body.Execute(ctx, sink); result = sink.Complete(p); }
+        finally { run.ResultUri = outerUri; run.TemporaryDepth = outerTemporary; streamed?.Dispose(); }
+        if (result.IsStreamed) return;
         if (principal) { run.Results.Principal = result; return; }
         if (run.Transformation.ResultDocumentHandler is { } handler) handler(abs, result);
         else if (abs.IsFile)
@@ -160,15 +166,22 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     internal static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
 
+    internal static Encoding EncodingOf(SerializationParameters p) =>
+        (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name)) ? Encoding.GetEncoding(name.Trim()) : new UTF8Encoding(false);
+
     private static void WriteFile(Uri uri, XdmResult result)
     {
         string path = uri.LocalPath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var p = result.Serialization;
         string text = result.Serialize();
-        var enc = (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name))
-            ? Encoding.GetEncoding(name.Trim())
-            : new UTF8Encoding(false);
-        File.WriteAllText(path, text, enc);
+        File.WriteAllText(path, text, EncodingOf(result.Serialization));
+    }
+
+    /// <summary>T11: opens the file of a streamed secondary result (same directory creation and encoding as <see cref="WriteFile"/>).</summary>
+    internal static TextWriter OpenFile(Uri uri, SerializationParameters p)
+    {
+        string path = uri.LocalPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return new StreamWriter(path, false, EncodingOf(p), 1 << 16);
     }
 }
