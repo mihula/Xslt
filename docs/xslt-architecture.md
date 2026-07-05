@@ -71,7 +71,7 @@ Every stylesheet module, principal or included, goes through `Static/StylesheetV
 ## Known gaps of the core
 
 - `doc()` without a `DocumentResolver` loads files through the XPath default and therefore bypasses strip-space; trees copied for strip-space lose DTD ID/IDREF information.
-- No schema awareness (`xsl:import-schema` is XTSE1650, `type` and `validation` other than `strip` are rejected), no XML 1.1, no extension functions or instructions (they compile to their `xsl:fallback`).
+- No schema awareness today (`xsl:import-schema` is XTSE1650, `type` and `validation` other than `strip` are rejected; planned, see [roadmap](roadmap.md#schema-awareness-and-xsd-validation)), no XML 1.1 (not planned for now), no extension functions or instructions today (they compile to their `xsl:fallback`; host extension functions are planned).
 - The default initial template (`xsl:initial-template`) runs when there is no context item, initial match selection or `InitialTemplate`; otherwise XTDE0040.
 - Serialization has no HTML5 rules beyond the DOCTYPE and version check.
 
@@ -104,7 +104,7 @@ Everything lives in `Serialization/` plus `Output/FinalResultSink` hooks. The st
    - *XHTML*: XML rules plus `<br />` for the HTML void elements, `<p></p>` for other empty XHTML elements, `"` in attribute values as `&#34;`, the meta insertion.
 4. **Final results**. The principal result and every `xsl:result-document` body are built by a `FinalResultSink` (tree plus recorded events) and returned as an `XdmResult` with its merged parameters. `ResultDocumentInstruction`: `href`/`format` and the serialization attributes are AVTs; `format` picks a named definition (XTDE1460), the other attributes overlay it; an invalid serialization attribute value is not raised at run time but as SEPM0016 when the result is serialized. The URI is `href` resolved against `BaseOutputUri`; the same absolute URI twice is XTDE1490, an instruction in temporary output state (inside a variable, `xsl:attribute`, `xsl:message`, ...) XTDE1480. A result whose URI is the base output URI (no `href`) becomes the principal result, and is XTDE1490 together with non-whitespace implicit principal content. Results go to `ResultDocumentHandler`; without a handler a `file:` URI is written to disk with the definition's encoding.
 
-Not supported (documented, not silently wrong): XML 1.1 (`undeclare-prefixes` namespace undeclarations are never written), `html-version`/HTML5 rules beyond the DOCTYPE and version check, schema validation attributes of `xsl:result-document` (XTSE1660). The 3.0 methods `json` and `adaptive` are available at 3.0 (`Xslt.XPath/Serialization31` provides the item serializer that `fn:serialize` also uses; the XML, HTML and text writers stay in `Serialization/`).
+Not supported today (documented, not silently wrong): XML 1.1 (`undeclare-prefixes` namespace undeclarations are never written), `html-version`/HTML5 rules beyond the DOCTYPE and version check, schema validation attributes of `xsl:result-document` (XTSE1660; schema awareness is planned, see [roadmap](roadmap.md#schema-awareness-and-xsd-validation)). The 3.0 methods `json` and `adaptive` are available at 3.0 (`Xslt.XPath/Serialization31` provides the item serializer that `fn:serialize` also uses; the XML, HTML and text writers stay in `Serialization/`).
 
 ## XSLT 2.0 versus 3.0 behaviour
 
