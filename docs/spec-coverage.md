@@ -20,7 +20,7 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Atomic types | supported | supported | Primitive, derived integer, string, binary, date/time, duration subtypes. No list types (`xs:NMTOKENS`, ...), no `xs:NOTATION`, no user-defined or schema types. |
 | `xs:integer` / `xs:decimal` precision | partial | partial | `xs:integer` is unbounded; `xs:decimal` is exact for arithmetic but `div` keeps 28 significant digits and casts from double stop at the `System.Decimal` range. |
 | Static typing feature | not supported | not supported | No static type inference; type errors are dynamic. |
-| Schema-aware features (`schema-element`, typed nodes) | not supported | not supported | Nodes atomize to `xs:untypedAtomic`. |
+| Schema-aware features (`schema-element`, typed nodes) | not supported | not supported | Nodes atomize to `xs:untypedAtomic`. Planned, foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XQuery-only expressions (FLWOR beyond `for`/`let`, `try`/`catch`, direct constructors, prolog) | not supported | not supported | See [Out of scope today](#out-of-scope-today). |
 
 ## Functions and Operators (F&O 2.0 and 3.1)
@@ -40,7 +40,7 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | `fn:parse-xml`, `fn:parse-xml-fragment`, `fn:serialize` | supported | Through host seams (`IXmlParserHook`, `ISerializerHook`); `Serialization31` provides the standalone serializer. |
 | `fn:transform` | supported | Implemented by `Xslt.Transform` through `ITransformHook`; a host that does not register it gets an error. |
 | `fn:load-xquery-module` | not supported | Registered as a stub that raises FOQM0006. |
-| Schema-related and XSD 1.1 features | not supported | |
+| Schema-related and XSD 1.1 features | not supported | Planned (XSD 1.0 first, XSD 1.1 later): [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 
 ## XSLT 2.0
 
@@ -56,8 +56,8 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Serialization methods xml, xhtml, html (4.01), text | supported | Details and implementation-defined choices in [xslt-support.md](xslt-support.md). |
 | XPath 1.0 backwards-compatible and forwards-compatible modes | supported | `version` attribute rules of XSLT 2.0 sections 3.8 and 3.9. |
 | `use-when`, static analysis (XTSE errors), namespace aliases | supported | [xslt-architecture.md](xslt-architecture.md#static-analysis). |
-| Extension instructions and functions | not supported | They compile to `xsl:fallback` or raise XTDE1450 / XTDE1425; no EXSLT, no vendor namespaces. |
-| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | not supported | XTSE1650 / XTSE1660. |
+| Extension instructions and functions | not supported | They compile to `xsl:fallback` or raise XTDE1450 / XTDE1425; no EXSLT, no vendor namespaces. Host extension functions are planned, in design ([roadmap](roadmap.md)); extension instructions are not planned. |
+| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | not supported | XTSE1650 / XTSE1660. Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | |
 | Documented behaviour of the XSLT 2.0 conformance gate | see report | Every failing test has a reason in [xslt-support.md](xslt-support.md#documented-failures); the counts are in [xslt-status.md](xslt-status.md). |
 
@@ -78,9 +78,10 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | HTML5 serialization (`html-version="5"`) | partial | DOCTYPE and version check only; no HTML5 element rules. |
 | Streaming: `xsl:stream`, `xsl:source-document streamable`, streamable modes, accumulators and functions | partial | Accepted and executed through the in-memory fallback (guaranteed by the specification for a processor that does not claim streaming); `system-property('xsl:supports-streaming')` is `no`. |
 | Static streamability analysis (posture and sweep, XTSE3430) | partial | Implemented, optional, off by default (`StreamabilityAnalysis`); [streaming-analysis.md](streaming-analysis.md). |
-| Streaming execution through `StreamingCursor` with bounded memory | not supported | The cursor exists as a library component ([streaming.md](streaming.md)); XSLT does not use it yet. |
-| Schema awareness, `xsl:import-schema`, XSD 1.1, XML 1.1 | not supported | |
-| Extension functions | not supported | |
+| Streaming execution through `StreamingCursor` with bounded memory | partial | Opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, other constructs fall back to memory; a streaming result sink comes first, see [streaming-execution.md](streaming-execution.md) and [roadmap](roadmap.md#streaming). |
+| Schema awareness, `xsl:import-schema`, XSD 1.1 | not supported | Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| XML 1.1 | not supported | Not planned for now. |
+| Host extension functions | not supported | Planned, in design: [roadmap](roadmap.md). |
 
 ## Serialization 3.1
 
@@ -99,10 +100,10 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Pull cursor, `StreamSelect` path selector, bounded `Materialize()` | supported | Library component in `Xslt.XPath.Xdm.Streaming`; [streaming.md](streaming.md). |
 | XSLT streaming semantics (fallback in memory) | supported | See the XSLT 3.0 table. |
 | Static streamability analysis | partial | Optional, off by default. |
-| Streamed execution of stylesheets | not supported | Open work package. |
+| Streamed execution of stylesheets | partial | Opt-in and partial; see the XSLT 3.0 table and [streaming-execution.md](streaming-execution.md). |
 
 ## Out of scope today
 
-- **XQuery.** No XQuery language support: the QT3 suite's XQuery-dependent tests (about 9,000) are skipped, `fn:load-xquery-module` is a stub, and the `xquery_invocation` feature of XSLT 3.0 is not provided. An optional work package for XQuery is described at the end of [roadmap.md](roadmap.md).
-- **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported; tests that need them are classified and skipped by the runners.
-- **XML 1.1**, **extension functions** and instructions (EXSLT, vendor extensions).
+- **XQuery.** In progress, see [roadmap](roadmap.md#xquery). Today `Xslt.XQuery` is a foundation shell that runs prolog-free queries only; the QT3 suite's XQuery-dependent tests (about 9,000) are skipped by the XPath runs, `fn:load-xquery-module` is a stub raising FOQM0006, and the `xquery_invocation` feature of XSLT 3.0 is not provided.
+- **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported today, planned (XSD 1.0 first, opt-in), foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). Tests that need them are classified and skipped by the runners.
+- **Host extension functions**: not supported today, planned and in design ([roadmap](roadmap.md)). **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now.
