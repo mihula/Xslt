@@ -1,6 +1,6 @@
 # Testing
 
-Three layers: unit tests (xunit), the W3C QT3 runner for XPath/F&O, and the W3C XSLT runner. The two runners measure only and never change engine behaviour. Their results are summarized in the generated reports [qt3-status.md](qt3-status.md) and [xslt-status.md](xslt-status.md); numbers are kept there and not repeated in other documents.
+Three layers: unit tests (xunit), the W3C QT3 runner for XPath/F&O, and the W3C XSLT runner. The two runners measure only and never change engine behaviour. Their results are summarized in the generated reports [conformance.md](conformance.md) (all runs, every non-passing test classified, per feature category), [qt3-status.md](qt3-status.md) and [xslt-status.md](xslt-status.md); numbers are kept there and not repeated in other documents.
 
 ## Unit tests
 
@@ -105,6 +105,10 @@ The suite path defaults to `$XSLT30_PATH`, then `C:\Projects\_github\xslt30-test
 **Heavy sets.** `misc/unicode-90` (generated documents of 6 to 54 MB, quadratic stylesheets) and `misc/regex-syntax-xslt20` are the heavy sets; they run their tests in parallel with the shorter heavy timeout. The default timeout turns many `unicode-90` tests into timeouts that depend on machine load, which is why baselines are generated with `--exclude-set "misc/unicode-90"`. For a real verdict: `--set "misc/unicode-90" --timeout-ms 120000 --heavy-timeout-ms 120000`. The catalog never passes the stylesheet parameter `charclass` that the generated stylesheets need; the runner derives it from the category in the test name (`ParamShims`, unit tests `ParamShimTests`) and changes no assertion. The remaining `unicode-90` failures are documented suite defects (wrong test data, categories such as `Cs` and `LC` that the XSD regular expression grammar lacks, XPath 3.0 syntax in a 2.0-tagged test), not engine defects.
 
 Output in `--out`: `results.csv`, `results.json`, `failures-summary.md` (bucket counts, top failure buckets, worst test sets, skips by reason). The result directories are not committed (`.gitignore`).
+
+### Conformance report (`docs/conformance.md`)
+
+`python -I tools/conformance-report.py` turns the `results.csv` files of the four standard runs (`qt3-results`, `qt3-results-31`, `xslt-results`, `xslt-results-30`; `qt3-results-xq31` too when it exists) into [conformance.md](conformance.md). It never runs a runner: produce fresh results with the commands above first (only when a results directory is missing or stale; `--results-root DIR` points the script at results kept elsewhere, for example the main checkout when working in a git worktree). Every non-passing test gets exactly one cause (`NOT-APPLICABLE`, `UNSUPPORTED-OPTIONAL`, `UNSUPPORTED-MANDATORY`, `INCORRECT-IMPLEMENTATION`, `TEST-OR-SPEC-DISAGREEMENT`, `ENVIRONMENT`, `TIMEOUT/LOAD`) from the model in `tools/conformance/`: `classification.csv` (skip reasons and failure statuses), `failures.csv` (failing tests and root-cause clusters, plus the categories of `tools/XsltRunner/known-failures.csv`), `categories.csv` (test set to feature category), `features.csv` (optional features with the specification's wording). A skip reason, a failing test or a test set without a row stops the script with exit status 2: when a runner gains a new skip reason or a test starts failing, add the row and regenerate. `--check` verifies the document is current. Commit the regenerated document with the change that altered the results.
 
 ### Regression gates and reports
 

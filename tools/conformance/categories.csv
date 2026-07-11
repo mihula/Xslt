@@ -1,0 +1,66 @@
+suite,pattern,area,category
+qt3,prod-(Literal|ContextItemExpr|ParenthesizedExpr|FunctionCall|EQName),Expressions (prod-*),Primary expressions: literals; context item; function calls
+qt3,prod-(NamedFunctionRef|InlineFunctionExpr|ArrowPostfix|Annotation),Expressions (prod-*),Function items: named references; inline functions; arrow operator
+qt3,prod-(MapConstructor|CurlyArrayConstructor|SquareArrayConstructor|Lookup|UnaryLookup|MapTest|ArrayTest),Expressions (prod-*),Maps and arrays: constructors; lookup; type tests
+qt3,prod-(AxisStep.*|NameTest|NodeTest|PathExpr|StepExpr|Predicate),Expressions (prod-*),"Path expressions: steps; axes; name and node tests; predicates"
+qt3,prod-(GeneralComp.*|ValueComp),Expressions (prod-*),Comparison expressions
+qt3,prod-(OrExpr|IfExpr|SwitchExpr|TryCatchExpr),Expressions (prod-*),"Logic and conditionals: or; if; switch; try/catch"
+qt3,prod-(QuantifiedExpr|ForClause|LetClause|FLWORExpr.*|ReturnClause|PositionalVar|WhereClause|OrderByClause|GroupByClause|CountClause|WindowClause|AllowingEmpty),Expressions (prod-*),"Quantified and FLWOR expressions: for; let; where; order by; group by; window"
+qt3,prod-(CastExpr.*|CastableExpr|InstanceofExpr|TreatExpr|TypeswitchExpr|SequenceType|ValidateExpr),Expressions (prod-*),"Type expressions: cast; castable; instance of; treat; typeswitch; validate"
+qt3,prod-(Comp.*Constructor|Dir.*|DirectConstructor|StringConstructor),Expressions (prod-*),XQuery node and string constructors
+qt3,prod-(.*Decl.*|ModuleImport|SchemaImport|VarDefaultValue),Expressions (prod-*),XQuery prolog; declarations and modules
+qt3,prod-(ExtensionExpr|UnorderedExpr|Comment),Expressions (prod-*),"Other expression forms: extension; unordered; comments"
+qt3,fn-(node-name|nilled|string|data|base-uri|document-uri),Functions (F&O),Accessor functions
+qt3,fn-(error|trace),Functions (F&O),Errors and diagnostics
+qt3,fn-(abs|ceiling|floor|round|round-half-to-even|number|format-integer|format-number),Functions (F&O),Numeric functions and number formatting
+qt3,(math-.*|fn-random-number-generator),Functions (F&O),Math functions
+qt3,fn-(concat|string-join|substring|substring-before|substring-after|string-length|normalize-space|normalize-unicode|upper-case|lower-case|translate|contains|starts-with|ends-with|contains-token|codepoints-to-string|string-to-codepoints|codepoint-equal|compare|encode-for-uri|iri-to-uri|escape-html-uri),Functions (F&O),String functions
+qt3,fn-(collation-key|default-collation)|misc-UCACollation,Functions (F&O),Collations
+qt3,fn-(matches|matches\.re|replace|tokenize|analyze-string),Functions (F&O),Regular-expression functions
+qt3,fn-(boolean|not|true|false),Functions (F&O),Boolean functions
+qt3,fn-(QName|resolve-QName|prefix-from-QName|local-name-from-QName|namespace-uri-from-QName|namespace-uri-for-prefix|in-scope-prefixes),Functions (F&O),QName functions
+qt3,fn-(adjust-.*|dateTime|.*-from-(dateTime|date|time|duration)|format-date|format-dateTime|format-time|parse-ietf-date),Functions (F&O),"Date, time and duration functions"
+qt3,fn-(name|local-name|namespace-uri|root|path|has-children|innermost|outermost|generate-id|lang|id|idref|element-with-id),Functions (F&O),Node functions
+qt3,fn-(empty|exists|head|tail|insert-before|remove|reverse|subsequence|unordered|distinct-values|index-of|deep-equal|zero-or-one|one-or-more|exactly-one|count|sort),Functions (F&O),Sequence functions
+qt3,fn-(avg|max|min|sum),Functions (F&O),Aggregate functions
+qt3,fn-(position|last|current-date|current-dateTime|current-time|implicit-timezone|default-language|static-base-uri),Functions (F&O),Context functions
+qt3,fn-(for-each|filter|fold-left|fold-right|for-each-pair|apply|function-lookup|function-name|function-arity)|misc-HigherOrderFunctions,Functions (F&O),Higher-order functions
+qt3,map-.*,Functions (F&O),Map functions
+qt3,array-.*,Functions (F&O),Array functions
+qt3,fn-(parse-json|json-doc|json-to-xml|xml-to-json)|misc-JsonTestSuite|app-UseCaseJSON,Functions (F&O),JSON functions and JSON parsing
+qt3,fn-(resolve-uri|doc|doc-available|collection|uri-collection|unparsed-text|unparsed-text-available|unparsed-text-lines|parse-xml|parse-xml-fragment|available-environment-variables|environment-variable),Functions (F&O),URI; document and environment functions
+qt3,fn-(transform|load-xquery-module),Functions (F&O),Dynamic invocation: fn:transform; fn:load-xquery-module
+qt3,fn-serialize|method-.*,Serialization,Serialization: fn:serialize and the output methods
+qt3,op-numeric-.*,Operators (op-*),Numeric operators
+qt3,op-(.*-(equal|greater-than|less-than)),Operators (op-*),Comparison operators on atomic types
+qt3,op-(add|subtract|multiply|divide)-.*|op-(add|subtract)-.*,Operators (op-*),"Date, time and duration arithmetic"
+qt3,op-(union|intersect|except|is-same-node|node-before|node-after),Operators (op-*),Node and set operators
+qt3,op-(to|concat|concatenate|bang|same-key),Operators (op-*),"Range; string concatenation; sequence and simple-map operators"
+qt3,xs-.*,Types and constructors,Atomic types and constructor functions (xs-*)
+qt3,app-.*,Applications and miscellaneous,"Use cases; spec examples and application tests (app-*)"
+qt3,misc-.*,Applications and miscellaneous,"Miscellaneous: error codes; static context; Unicode; XML edition"
+xslt,(template|apply-templates|call-template|apply-imports|next-match|built-in-templates|mode|initial-mode|initial-template|initial-function),Instructions,Template rules; modes and invocation
+xslt,(attribute|element|construct-node|copy|sequence|xsl-document|lre|where-populated|on-empty|on-non-empty),Instructions,Result-tree construction
+xslt,(choose|iterate|try|assert|evaluate|message),Instructions,"Control flow; iteration; error handling; evaluate"
+xslt,(for-each-group|sort|merge),Instructions,"Grouping; sorting and merging"
+xslt,(number|analyze-string),Instructions,xsl:number and xsl:analyze-string
+xslt,(result-document|source-document),Instructions,Result documents and source documents
+xslt,(accept|expose|override|package|use-package|import|include|package-version),Declarations and packages,Packages and modules
+xslt,(variable|param|function|context-item|global-context-item|static),Declarations and packages,"Variables; parameters; functions and context declarations"
+xslt,(attribute-set|character-map|namespace-alias|strip-space|accumulator|declared-modes),Declarations and packages,"Other declarations: attribute sets; character maps; accumulators; whitespace"
+xslt,(output|disable-output-escaping),Serialization,Output declaration and serialization control
+xslt,(import-schema|validation|strip-type-annotations),Schema-aware features,Schema import; validation and type annotations
+xslt,(key|document|format-number|format-date|format-date-en|system-property|function-available|type-available|unparsed-entity-uri|unparsed-text|current|core-function|extension-functions),Functions,XSLT 2.0 functions
+xslt,(snapshot|copy-of|available-system-properties|stream-available|transform|unparsed-text-lines|current-output-uri|load-xquery-module),Functions,XSLT 3.0 functions
+xslt,(accessor|base-uri|collection|deep-equal|function-lookup|id|innermost|outermost|json-to-xml|xml-to-json|normalize-unicode|position|resolve-uri|root),Functions,F&O functions as used from XSLT
+xslt,(axes|castable|data-manipulation|expression|for|higher-order-functions|math|nodetest|path|predicate|treat-as|type-expr|type-functions|xpath-compat),XPath expressions in XSLT,XPath expressions evaluated by stylesheets
+xslt,(arrays|maps|boolean|date|namespace|node|notation|string|type),Types and data model,"Types: atomic; node; map; array; namespace; QName"
+xslt,(as|avt|expand-text|match|select|shadow|tunnel|use-when|version|xpath-default-namespace),Standard attributes and expressions,"Standard attributes; AVTs; text value templates; use-when; patterns"
+xslt,(regex|regex-classes|regex-syntax|regex-syntax-xslt20|unicode-90),Regular expressions,Regular-expression syntax and character classes
+xslt,(error|bug|backwards|forwards|xslt-compat),Errors and compatibility,"Error codes; regression tests; backwards- and forwards-compatible mode"
+xslt,(collations|whitespace|xml-version|catalog|docbook|embedded-stylesheet|seqtor|aspiring),Environment and miscellaneous,"Collations; whitespace; XML 1.1; embedded stylesheets; large stylesheets"
+xslt,(streamable|streaming-fallback),Streaming,Streaming: streamable attributes and fallback
+xslt,sf-.*,Streaming,Streaming: standard functions (sf-*)
+xslt,si-.*,Streaming,Streaming: instructions (si-*)
+xslt,su-.*,Streaming,Streaming: usage classification (su-*)
+xslt,sx-.*,Streaming,Streaming: XPath expression rules (sx-*)

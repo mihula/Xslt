@@ -1,0 +1,2 @@
+suite,measurement,tests,passing,disagreeing,cause,source
+xslt30-test (XSLT 3.0),Streaming: sweep-and-posture tests of tests/sandp (bucket S; XsltRunner --xslt 30 --include-sandp),919,797,122,TEST-OR-SPEC-DISAGREEMENT,"docs/streaming-analysis.md section 5: 21 missed rejections (roaming-free-rangingC001..025 treat an empty step as reaching a document node) and 101 attribute/namespace-axis cases (climbing-consumingA 35, climbing-motionlessB 33, climbing-motionlessC 32 contradict the axis table of 19.8.8.9); 0 false rejections"

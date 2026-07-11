@@ -1,0 +1,58 @@
+id,kind,suite,level,pattern,cause,subcause,features,note
+q-spec-xquery,skip,qt3,*,dep:spec=(XQ\d\d\+?)( XQ\d\d\+?)*,NOT-APPLICABLE,XQuery only,,Test needs XQuery (the XQuery 3.1 level is a separate run: see the XQuery section).
+q-spec-other,skip,qt3,*,dep:spec=(?!(XQ\d\d\+?)( XQ\d\d\+?)*$).*,NOT-APPLICABLE,other spec or version,,Test is limited to another language level (XPath 3.x for the 2.0 run; XPath 1.0 or 2.0 only for the 3.1 run).
+q-xquery-prolog,skip,qt3,*,xquery-prolog,NOT-APPLICABLE,XQuery only,,Expression starts with an XQuery prolog.
+q20-hof,skip,qt3,20,dep:feature=higherOrderFunctions,NOT-APPLICABLE,XPath 3.x feature in the 2.0 run,,Function items are XPath 3.0; not part of XPath 2.0.
+q20-serialization,skip,qt3,20,dep:feature=serialization,NOT-APPLICABLE,XPath 3.x feature in the 2.0 run,,fn:serialize and the serialization methods are F&O 3.0.
+q20-uca,skip,qt3,20,dep:feature=advanced-uca-fallback,NOT-APPLICABLE,XPath 3.x feature in the 2.0 run,,UCA collation fallback is F&O 3.0.
+q20-collection,skip,qt3,20,dep:feature=non_empty_sequence_collection,NOT-APPLICABLE,XPath 3.x feature in the 2.0 run,,Collections that return sequences are F&O 3.0.
+q20-xsd11,skip,qt3,20,dep:xsd-version=1\.1,NOT-APPLICABLE,XPath 3.x feature in the 2.0 run,,XSD 1.1 is outside XPath 2.0.
+q31-xsd10,skip,qt3,31,dep:xsd-version=1\.0,NOT-APPLICABLE,test targets a different processor profile,,Test needs XSD 1.0 semantics; the 3.1 engine implements the XSD 1.1 atomic types.
+q-xml10-4,skip,qt3,*,dep:xml-version=1\.0:4-,NOT-APPLICABLE,test targets a different processor profile,,Test needs XML 1.0 fourth-edition character rules; the engine uses the fifth edition.
+q31-fn-transform-absent,skip,qt3,31,dep:feature=fn-transform-XSLT(30)? \(satisfied=false\),NOT-APPLICABLE,test targets a different processor profile,,Test is for processors WITHOUT fn:transform; the engine provides it.
+q-schema-env,skip,qt3,*,env: environment imports a schema \(unsupported\),UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Environment imports an XSD schema.
+q-schemaimport,skip,qt3,*,dep:feature=schemaImport,UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Schema import feature.
+q-schemavalidation,skip,qt3,*,dep:feature=schemaValidation,UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Schema validation feature.
+q-statictyping,skip,qt3,*,dep:feature=staticTyping,UNSUPPORTED-OPTIONAL,static typing,static-typing,Static typing feature.
+q-xml11,skip,qt3,*,dep:xml-version=1\.1,UNSUPPORTED-OPTIONAL,XML 1.1,xml-1.1,XML 1.1 documents or names.
+q-noncodepoint,skip,qt3,*,dep:feature=non_unicode_codepoint_collation,UNSUPPORTED-OPTIONAL,non-codepoint default collation,non-codepoint-default-collation,Test needs a default collation other than codepoint.
+q-noncodepoint-env,skip,qt3,*,env: environment sets a non-codepoint default collation \(unsupported\),UNSUPPORTED-OPTIONAL,non-codepoint default collation,non-codepoint-default-collation,Environment sets a default collation other than codepoint.
+q-fully-normalized,skip,qt3,*,dep:unicode-normalization-form=FULLY-NORMALIZED,UNSUPPORTED-OPTIONAL,FULLY-NORMALIZED normalization,unicode-normalization-fully,Normalization form FULLY-NORMALIZED.
+q-norm-forms,skip,qt3,*,dep:unicode-normalization-form=(NFD|NFKD|NFKC),ENVIRONMENT,runner profile lists only NFC,,The engine implements NFD/NFKC/NFKD (QNameUriFunctions.cs) but the runner's SupportTable names NFC only: a tooling gap.
+q-unicode-version,skip,qt3,*,dep:unicode-version=.*,ENVIRONMENT,Unicode data version,,Test pins a Unicode version (7.0); the engine uses the .NET Unicode data.
+q-dir-collection,skip,qt3,*,dep:feature=directory-as-collection-uri,UNSUPPORTED-OPTIONAL,directory collection URI,directory-as-collection-uri,Directory URIs as collection URIs.
+q-remote-http,skip,qt3,*,dep:feature=remote_http,ENVIRONMENT,network access,,The runner does not use the network.
+q31-load-xquery,skip,qt3,31,dep:feature=fn-load-xquery-module,UNSUPPORTED-OPTIONAL,fn:load-xquery-module,fn-load-xquery-module,Needs an XQuery processor behind the function.
+q31-xp10-compat,skip,qt3,31,dep:feature=xpath-1\.0-compatibility,ENVIRONMENT,runner does not enable compatibility mode,,The engine has XPath 1.0 compatibility mode; the default run does not switch it on (probe: Qt3Runner --xp10-compat).
+q31-limits,skip,qt3,31,dep:limits=year_lt_0,ENVIRONMENT,runner profile conservative,,The runner's SupportTable lists no limits; the engine accepts negative years.
+q31-cldr,skip,qt3,31,dep:feature=fn-format-integer-CLDR,UNSUPPORTED-OPTIONAL,CLDR numbering,format-integer-cldr,CLDR ordinal names.
+q31-language,skip,qt3,31,dep:(default-)?language=.*,UNSUPPORTED-OPTIONAL,language other than en/de/it,language-support,Language not implemented.
+q31-arbdec,skip,qt3,31,dep:feature=arbitraryPrecisionDecimal,UNSUPPORTED-OPTIONAL,arbitrary-precision decimal,arbitrary-precision-decimal,More than 28 decimal digits.
+x-excluded,skip,xslt,*,excluded: --exclude-set,TIMEOUT/LOAD,heavy set misc/unicode-90 excluded from the default run,,Generated documents of 6 to 54 MB; the verdict depends on machine load (docs/testing.md). Run it with --set misc/unicode-90 and long timeouts for a verdict.
+x20-bucket-c,skip,xslt,20,bucket C: XSLT 3\.0 only,NOT-APPLICABLE,XSLT 3.0 only (2.0 run),,Test requires XSLT 3.0.
+x30-bucket-d,skip,xslt,30,bucket D: XSLT 1\.0 only.*,NOT-APPLICABLE,XSLT 1.0 only,,Test requires XSLT 1.0 or 2.0 semantics and excludes 3.0.
+x-bucket-e,skip,xslt,*,bucket E: contradictory spec dependencies,TEST-OR-SPEC-DISAGREEMENT,catalog metadata contradictory,,The test's merged spec dependencies exclude every version: a catalog defect.
+x-b-schema,skip,xslt,*,bucket B: needs schema_aware,UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Dependency schema_aware.
+x-b-schema-streaming,skip,xslt,30,bucket B: needs schema_aware\+streaming,UNSUPPORTED-OPTIONAL,schema-aware and streaming,schema-aware;streaming,Needs both optional features.
+x-b-streaming,skip,xslt,30,bucket B: needs streaming,UNSUPPORTED-OPTIONAL,streaming,streaming,Dependency streaming together with a feature outside the in-memory fallback.
+x-b-xml11,skip,xslt,*,bucket B: needs XML_1\.1,UNSUPPORTED-OPTIONAL,XML 1.1,xml-1.1,Dependency XML_1.1.
+x-b-xml11-schema,skip,xslt,30,bucket B: needs XML_1\.1\+schema_aware,UNSUPPORTED-OPTIONAL,XML 1.1 and schema-aware,xml-1.1;schema-aware,Needs both optional features.
+x-b-xsd11,skip,xslt,*,bucket B: needs XSD_1\.1,UNSUPPORTED-OPTIONAL,XSD 1.1,xsd-1.1,Dependency XSD_1.1.
+x-b-xsd11-schema,skip,xslt,*,bucket B: needs XSD_1\.1\+schema_aware,UNSUPPORTED-OPTIONAL,XSD 1.1 and schema-aware,xsd-1.1;schema-aware,Needs both optional features.
+x20-b-hof,skip,xslt,20,bucket B: needs higher_order_functions,NOT-APPLICABLE,XSLT 3.0 feature in the 2.0 run,,Higher-order functions are XPath 3.0.
+x-dep-backcompat-absent,skip,xslt,*,dependency: backwards_compatibility \(absent required\),NOT-APPLICABLE,test targets a processor without an optional feature,,Test is for processors WITHOUT backwards-compatible behaviour; the engine provides it.
+x-dep-doe-absent,skip,xslt,*,dependency: disabling_output_escaping \(absent required\),NOT-APPLICABLE,test targets a processor without an optional feature,,Test is for processors WITHOUT disable-output-escaping; the engine provides it.
+x-dep-year-absent,skip,xslt,*,dependency: year_component_values=.* \(absent required\),NOT-APPLICABLE,test targets a processor without an optional feature,,Test expects an error for years the engine accepts (negative; above 9999; zero).
+x-dep-ignore-doc-failure,skip,xslt,*,dependency: ignore_doc_failure \(absent required\),NOT-APPLICABLE,test targets a processor without an optional feature,,Test is for processors that do not ignore document() failures.
+x30-dep-xpath31-absent,skip,xslt,30,dependency: XPath_3\.1 \(absent required\),NOT-APPLICABLE,test targets a processor without an optional feature,,Test is for processors WITHOUT XPath 3.1; the engine provides it.
+x30-dep-html5,skip,xslt,30,dependency: default_html_version=5,UNSUPPORTED-OPTIONAL,HTML 5 default,html5-default,The engine defaults to HTML 4.01 rules.
+x30-dep-extfn,skip,xslt,30,dependency: extension-function=.*,UNSUPPORTED-OPTIONAL,vendor extension function,extension-functions,RelaxNG schema-report extension function.
+x-dep-network,skip,xslt,*,dependency: available_documents=.*,ENVIRONMENT,network access,,The runner has no network access.
+x20-env-packages,skip,xslt,20,env: packages are not supported,NOT-APPLICABLE,XSLT 3.0 only (2.0 run),,Packages are XSLT 3.0.
+x20-env-parse-xml,skip,xslt,20,env: environment expression 'parse-xml.*,NOT-APPLICABLE,XSLT 3.0 only (2.0 run),,The environment uses fn:parse-xml (XPath 3.0).
+x30-env-validated,skip,xslt,30,env: validated source \(unsupported\),UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Source document validated against a schema.
+x30-env-xinclude,skip,xslt,30,env: xinclude source \(unsupported\),UNSUPPORTED-OPTIONAL,XInclude,xinclude,XInclude source.
+x-skiplist,skip,xslt,*,skip-list: .*,TIMEOUT/LOAD,quarantined (kills or stalls the process),,Entry of tools/XsltRunner/skiplist.txt: a regular expression over a huge Unicode class exceeds the timeout.
+x30-unsupported-assert,skip,xslt,30,unsupported-assert: .*,ENVIRONMENT,assertion kind the runner cannot evaluate,,The runner lacks the assertion kind (assert-type).
+auto-timeout,status,*,*,timeout,TIMEOUT/LOAD,per-test timeout,,Thread abandoned after the timeout; the verdict depends on load.
+auto-not-implemented,detail,*,*,(?s).*not implemented.*,UNSUPPORTED-MANDATORY,engine reports a construct as not implemented,,The engine says it has not implemented a construct the test needs.

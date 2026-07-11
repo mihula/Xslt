@@ -143,6 +143,7 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 
 | Claim area | Where to look |
 | --- | --- |
+| Complete conformance report (all runs, per feature category, optional features separated from defects) | [conformance.md](conformance.md) (generated) |
 | XPath and F&O conformance numbers | [qt3-status.md](qt3-status.md) (generated); run `tools/Qt3Runner` as described in [testing.md](testing.md) |
 | XSLT 2.0 numbers and documented failures | [xslt-status.md](xslt-status.md) (generated), [xslt-support.md](xslt-support.md#documented-failures) |
 | Per-feature status | [spec-coverage.md](spec-coverage.md) |

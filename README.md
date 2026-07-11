@@ -4,7 +4,7 @@ A managed XSLT 3.0 / XSLT 2.0 processor for .NET 10, written from scratch in C# 
 
 ## Status
 
-- **XPath and F&O** (`src/Xslt.XPath`): XPath 2.0 (strictly 2.0 by default) and XPath 3.1 with maps, arrays, function items, higher-order functions, JSON functions and serialization, selected per `StaticContext`. Measured against QT3; the generated report is [docs/qt3-status.md](docs/qt3-status.md).
+- **XPath and F&O** (`src/Xslt.XPath`): XPath 2.0 (strictly 2.0 by default) and XPath 3.1 with maps, arrays, function items, higher-order functions, JSON functions and serialization, selected per `StaticContext`. Measured against QT3; the generated reports are [docs/conformance.md](docs/conformance.md) (every non-passing test classified, pass rates per feature category) and [docs/qt3-status.md](docs/qt3-status.md).
 - **XSLT** (`src/Xslt.Transform`): XSLT 2.0 and XSLT 3.0 with streaming execution only partial and opt-in. A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. XSLT 3.0 includes modes, `xsl:iterate`, `xsl:try`, maps, accumulators, `xsl:merge`, `xsl:evaluate`, packages, text value templates and the `json` and `adaptive` serialization methods. Streamable constructs run through the in-memory fallback unless the opt-in `StreamingExecution` option applies; an optional static streamability analysis exists and is off by default. The generated XSLT 2.0 report is [docs/xslt-status.md](docs/xslt-status.md).
 - **Not supported today**: schema awareness and XSD validation (planned, foundation in progress: [roadmap](docs/roadmap.md#schema-awareness-and-xsd-validation)), host extension functions (planned, in design), XQuery (in progress, a foundation project `src/Xslt.XQuery` exists, prolog-free queries only: [roadmap](docs/roadmap.md#xquery)), complete streaming execution (partial and opt-in through `StreamingExecution`; the default is the in-memory fallback), XML 1.1 and the static typing feature (not planned for now). Details: [docs/spec-coverage.md](docs/spec-coverage.md); plan: [docs/roadmap.md](docs/roadmap.md).
 - **Limits worth knowing**: `xs:decimal` division and double-to-decimal casts are limited to `System.Decimal` precision; the message handler receives the string value of `xsl:message`, not its markup; Unicode category data in regexes is pinned to Unicode 9.0. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
@@ -175,6 +175,7 @@ tools/
   Qt3Runner/  XsltRunner/  the W3C QT3 and xslt30-test runners (see docs/testing.md)
   qt3-status.py            generates docs/qt3-status.md and docs/xslt-status.md
   xslt-support-report.py   generates the documented-failures part of docs/xslt-support.md
+  conformance-report.py    generates docs/conformance.md (model in tools/conformance/)
 docs/                      documentation (index: docs/README.md)
 ```
 
