@@ -688,14 +688,17 @@ internal static class CoreFunctions
     private static XPathException RaiseError(ISequence[] a, bool optionalCode)
     {
         string code = "FOER0000";
+        QName? codeName = null;
         // 2.0: fn:error#1 takes a required xs:QName; only #2 and #3 declare xs:QName?. From 3.1 the code is optional in every arity.
         if (a.Length == 1 && a[0].Count == 0 && !optionalCode) return Conv.TypeError("fn:error", "the error code must not be the empty sequence");
         if (a.Length > 0 && a[0].Count > 0)
         {
             var v = Atomics.AtomizeItem(a[0][0]);
-            code = v is XsQName q ? q.Value.Local : throw Conv.TypeError("fn:error", "the error code must be an xs:QName");
+            if (v is not XsQName q) throw Conv.TypeError("fn:error", "the error code must be an xs:QName");
+            code = q.Value.Local;
+            codeName = q.Value;
         }
         string desc = a.Length > 1 ? Conv.StringOrEmpty(a[1], "fn:error") : "Error raised by fn:error()";
-        return new XPathException(code, desc);
+        return new XPathException(code, desc) { ErrorName = codeName ?? new QName("http://www.w3.org/2005/xqt-errors", code, "err"), Value = a.Length > 2 ? a[2] : null };
     }
 }

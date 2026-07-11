@@ -28,6 +28,8 @@ public sealed class Measurement
     /// <summary>Streamed mode only: the streaming executor ran at least one construct (false: the run fell back to memory, see <see cref="Refused"/>).</summary>
     public bool Streamed { get; set; }
     public string? Refused { get; set; }
+    /// <summary>Streamed mode: the principal result was serialized while the transformation ran (T11), not built as a tree first.</summary>
+    public bool OutputStreamed { get; set; }
     public long ResultBytes { get; set; }
 }
 
@@ -83,7 +85,7 @@ public static class Program
         try
         {
             var shape = Shapes.All.First(s => s.Id == m.Shape);
-            var opts = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = m.Mode == "streamed" };
+            var opts = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = m.Mode is "streamed" or "exec" };
             var exe = new XsltCompiler(opts).Compile(new Uri("file:///streambench/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(Shapes.Stylesheet(shape))));
             GC.Collect();
             long a0 = GC.GetTotalAllocatedBytes(true);
@@ -94,11 +96,16 @@ public static class Program
             var t = exe.CreateTransformation();
             t.Security = XsltSecurityOptions.Permissive;
             t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
-            var result = t.Transform();
+            // memory: Transform() builds the result tree, then it is serialized; exec: streamed input, the result tree is still built (T3 alone);
+            // streamed: streamed input and the result serialized while it is produced (T11, TransformTo), no result tree.
+            using var hash = new HashStream();
+            using (var tw = new StreamWriter(hash, new UTF8Encoding(false), 1 << 16, leaveOpen: true))
+            {
+                if (m.Mode == "streamed") m.OutputStreamed = t.TransformTo(tw).Streamed;
+                else t.Transform().Serialize(tw);
+            }
             m.Streamed = t.StreamingStats.Streamed;
             m.Refused = t.StreamingStats.RefusedReasons.Count == 0 ? null : string.Join(",", t.StreamingStats.RefusedReasons.Keys);
-            using var hash = new HashStream();
-            using (var tw = new StreamWriter(hash, new UTF8Encoding(false), 1 << 16, leaveOpen: true)) result.Serialize(tw);
             sw.Stop();
             m.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 1);
             m.ResultSha = hash.Final(); m.ResultBytes = hash.Length;

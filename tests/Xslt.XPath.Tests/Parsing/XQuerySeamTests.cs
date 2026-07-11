@@ -42,7 +42,6 @@ public class XQuerySeamTests
     }
 
     [Theory]
-    [InlineData("typeswitch (1) case xs:integer return 1 default return 2", XPathLanguageVersion.XQuery31)]
     [InlineData("<a/>", XPathLanguageVersion.XQuery31)]
     [InlineData("typeswitch (1) case xs:integer return 1 default return 2", XPathLanguageVersion.XPath31)]
     public void UnimplementedXQuerySyntaxIsXpst0003AtEveryLevel(string q, XPathLanguageVersion v)
@@ -56,9 +55,6 @@ public class XQuerySeamTests
     {
         Expr[] nodes =
         [
-            new Typeswitch(new Literal(Literals.Integer(1)), [], null, new Literal(Literals.Integer(1))),
-            new TryCatch(new Literal(Literals.Integer(1)), []),
-            new OrderedExpr(true, new Literal(Literals.Integer(1))),
             new DirElem(new QName("", "a"), [], [], []),
             new ComputedConstructor(ComputedKind.Text, null, null, null),
         ];

@@ -46,7 +46,7 @@ internal sealed partial class ParserCore
         _src = src;
         _ns = ns;
         Features = features;
-        _lex = new XPathLexer(src, (features & LanguageFeatures.BracedUriLiteral) != 0);
+        _lex = new XPathLexer(src, (features & LanguageFeatures.BracedUriLiteral) != 0, (features & LanguageFeatures.XQueryLexical) != 0);
         _cur = _lex.Next();
     }
 
@@ -91,6 +91,7 @@ internal sealed partial class ParserCore
             case "math" when Has(LanguageFeatures.Library30): uri = "http://www.w3.org/2005/xpath-functions/math"; return true;
             case "map" when Has(LanguageFeatures.MapConstructor): uri = "http://www.w3.org/2005/xpath-functions/map"; return true;
             case "array" when Has(LanguageFeatures.ArrayConstructor): uri = "http://www.w3.org/2005/xpath-functions/array"; return true;
+            case "err" when Has(LanguageFeatures.XQueryExpressions): uri = XQueryErrorNamespace; return true;
         }
         uri = "";
         return false;
@@ -677,6 +678,7 @@ internal sealed partial class ParserCore
                 if (next.Kind == TokenKind.LParen && !IsKindTestName(NameSpan())) return ParsePrimaryWithPredicates();
                 if (next.Kind == TokenKind.Hash && Has(LanguageFeatures.NamedFunctionRef)) return ParsePrimaryWithPredicates();
                 if (next.Kind == TokenKind.LBrace && IsCurlyConstructorName()) return ParsePrimaryWithPredicates();
+                if (Has(LanguageFeatures.XQueryExpressions) && IsXQueryMiscPrimaryStart(next)) return ParsePrimaryWithPredicates();
                 return ParseAbbreviatedStep();
             }
             case TokenKind.Star:
@@ -996,7 +998,7 @@ internal sealed partial class ParserCore
             }
             case TokenKind.String:
                 Advance();
-                return new Literal(Literals.String(XPathLexer.UnescapeString(_src, t)));
+                return new Literal(Literals.String(StringLiteralValue(t)));
             case TokenKind.Dollar:
             {
                 Advance();
