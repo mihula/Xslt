@@ -22,6 +22,7 @@ internal sealed partial class ParserCore
     /// <summary>Entry of all XQuery <c>PrimaryExpr</c> forms (constructors).</summary>
     private bool TryParseXQueryPrimary(out Expr expr)
     {
+        if (TryParseXQueryMiscPrimary(out expr)) return true;
         if (TryParseDirectConstructor(out expr)) return true;
         if (TryParseComputedConstructor(out expr)) return true;
         return false;

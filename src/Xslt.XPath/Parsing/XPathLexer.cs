@@ -7,11 +7,13 @@ internal struct XPathLexer
 {
     private readonly string _s;
     private readonly bool _bracedUri;
+    private readonly bool _xqueryLexical;
     private int _pos;
 
     /// <param name="source">The expression text.</param>
     /// <param name="bracedUri">True when <c>Q{uri}local</c> is a name (XPath 3.0 and later); at level 2.0 a <c>Q</c> is an ordinary name and <c>{</c> a syntax error.</param>
-    public XPathLexer(string source, bool bracedUri = false) { _s = source; _bracedUri = bracedUri; _pos = 0; }
+    /// <param name="xqueryLexical">XQuery lexical states: the opening <c>``[</c> of a string constructor is a token (<see cref="TokenKind.StringConstructorStart"/>); the parser scans its content itself.</param>
+    public XPathLexer(string source, bool bracedUri = false, bool xqueryLexical = false) { _s = source; _bracedUri = bracedUri; _xqueryLexical = xqueryLexical; _pos = 0; }
 
     public readonly string Source => _s;
 
@@ -81,6 +83,9 @@ internal struct XPathLexer
             case '"':
             case '\'':
                 return ScanString(c);
+            case '`':
+                if (_xqueryLexical && Peek(1) == '`' && Peek(2) == '[') return Make(TokenKind.StringConstructorStart, 3);
+                break;
         }
         if (IsDigit(c)) return ScanNumber();
         if (IsNameStart(c)) return ScanName();
