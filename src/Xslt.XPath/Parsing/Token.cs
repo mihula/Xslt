@@ -28,6 +28,8 @@ internal enum TokenKind : byte
     Arrow,
     /// <summary>Q{uri}* (wildcard in a braced namespace).</summary>
     BracedUriStar,
+    /// <summary>XQuery <c>``[</c> (start of a string constructor; only produced when the lexer has the XQuery lexical states).</summary>
+    StringConstructorStart,
 }
 
 /// <summary>Lexical token: kind plus a span into the source. Text is materialized lazily by the consumer.</summary>
