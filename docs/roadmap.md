@@ -68,6 +68,15 @@ Measure first, then optimize in independent streams, each justified by a measure
 | Remaining streams: compiled evaluation of hot paths; regex caching; allocation-free serialization; arbitrary-precision numerics with a small-value fast path; persistent map and array structures | open |
 | Exit: published baseline and final numbers, no known O(N^2) hot path, documented memory and throughput characteristics, a clear statement of the enforced limits | open |
 
+## Security
+
+Existing: security defaults for DTDs and entities, file and network read policy, result-document path policy and a switch for dynamic evaluation ([security.md](security.md)). Open: a full security analysis and a secure-by-default policy review.
+
+| Feature | Status | Reference |
+| --- | --- | --- |
+| **Security analysis and default-policy review:** every capability that reaches outside the transformation (URI access by `document()`, `doc()`, `collection()`, `unparsed-text`, `xsl:include`/`xsl:import`/`xsl:use-package`, `xsl:result-document`, schema location hints, `fn:transform`, `xsl:evaluate`, `fn:load-xquery-module`, host extension functions, DTD and entity processing) is reviewed for abuse (SSRF, local file disclosure, path traversal, resource exhaustion, XXE, injection through dynamic evaluation); decide per capability whether it is available without an explicit switch, behind a switch, or limited by an allow-list (for example URI access limited to an allow-list of schemes, hosts and base directories wherever the specifications do not forbid it); resource limits (recursion depth, output size, time, memory); documented threat model and tests | in design | [security.md](security.md) |
+| Implementation of the agreed policy (allow-lists, defaults, limits, tests) | open | [security.md](security.md) |
+
 ## Release
 
 | Feature | Status |
@@ -86,7 +95,7 @@ Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE165
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
-| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values | in progress |
+| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values (SC0: wrapper `XsAnnotated`, option B, chosen on allocation measurements, see [schema-design.md](schema-design.md) section 3a) | done |
 | 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
 | 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
 | 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |
