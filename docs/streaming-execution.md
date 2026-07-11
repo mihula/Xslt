@@ -145,3 +145,24 @@ Code: `src/Xslt.Transform/Streaming/Execution/` (`StreamPlan`, `StreamPlanBuilde
 | apply-templates, iterate | | | | | fallback (shapes 3 and 4 are not implemented yet), identical to memory |
 
 Hashes of the serialized results are equal to the in-memory run for every shape and size. So the bounded-memory target is met for grounded-consuming bodies (shape 1 aggregates); for result-producing bodies (copy-of, for-each) the input part is bounded but the result tree is built in memory ("Output sinks that hold everything", section 7), so peak memory still grows with the output; a streaming result sink is the missing piece, not the executor.
+
+## 9. T11: streaming result sink (implemented)
+
+Code: `Output/StreamingResultSink.cs`, `XsltTransformation.T11.cs`, `Serialization/Serializer.cs` (loop split into `Begin`/`Step`/`Finish`, shared by the batch and the incremental path), hooks in `ResultDocumentInstruction` and `XdmResult.IsStreamed`. Tests: `tests/Xslt.Transform.Tests/Streaming/StreamedResultTests.cs`.
+
+- **How a host asks.** New overloads, existing ones untouched: `XsltTransformation.TransformTo(TextWriter)` and `TransformTo(Stream)` (encoding from the `encoding` parameter, UTF-8 without BOM by default). Both return a `StreamedTransformResult { Streamed, FallbackReason }`. With `StreamingExecution` on (XSLT 3.0) and an eligible output definition the principal result is serialized while the transformation runs and no result tree is built; otherwise the result is built and serialized afterwards, with the same characters, and `FallbackReason` says why. Secondary results (`xsl:result-document`) stream the same way: to `XsltTransformation.ResultDocumentWriter` (host writer per URI and parameters, null means "handle as before"), or, with no `ResultDocumentHandler`, straight into the `file:` target. A result for the principal URI (an `xsl:result-document` without href) is always built in memory. No XmlWriter overload (the serializer writes text).
+- **How it works.** The sink is a `FixupSink` (fixup and atomic separation unchanged) that feeds the same `Serializer` code as the in-memory path through `Step`, so output is identical by construction. Bounded buffering only: adjacent text is merged, one start tag waits for the next event (empty-element form), and events before the first element or non-whitespace text are held while the method is undecided (auto-detection of html/xhtml/xml). Character maps, normalization, cdata-section-elements, doctype, byte-order-mark, item-separator and disable-output-escaping need nothing beyond the current text node and stay eligible.
+- **Eligibility** (`StreamingResultSink.Eligibility`, reason strings in `FallbackReason`): not eligible are `indent="yes"` for every method except `text` (`indent`: whether an element has text children must be known before its start tag, unbounded lookahead), the `json` and `adaptive` methods and `build-tree="no"` (`item-method`, `build-tree-no`: the result is a sequence of items), an invalid parameter value (`invalid-parameter`), the call-function entry point (`initial-function`), and compile without `StreamingExecution` or at XSLT 2.0 (`streaming-execution-off`). The result is never available as a variable or readable back (`doc()` of a written URI is XTDE1500), so no further rule is needed. `xsl:try` and conditional-content buffers replay into the sink unchanged.
+- **Behaviour difference (the only one).** A dynamic error after output has started leaves what was already written in the writer or file; the in-memory path writes nothing. Serialization errors (SEPM*, SERE*) surface while writing instead of at the end.
+
+### Measured (StreamBench, Release, one run; peak working set MB, memory / exec = T3 with the result tree / streamed = T3 + T11)
+
+| Shape | 4 MB | 16 MB | 64 MB | streamed growth 4 to 64 MB |
+| --- | --- | --- | --- | --- |
+| sum | 77 / 49 / 49 | 162 / 49 / 50 | 503 / 50 / 50 | 1.02x |
+| count | 76 / 39 / 39 | 161 / 42 / 41 | 487 / 49 / 49 | 1.25x (noise on a 39 MB base, as in section 8) |
+| copy-of | 169 / 160 / 50 | 516 / 469 / 57 | 1572 / 1376 / 56 | 1.13x (exec alone 8.6x) |
+| for-each | 101 / 77 / 49 | 254 / 147 / 57 | 686 / 478 / 57 | 1.16x (exec alone 6.2x) |
+| apply-templates, iterate | | | | fallback (shapes 3 and 4 not implemented), identical to memory |
+
+The goal (growth at most 1.25x for 16x input) is met for copy-of and for-each; the remaining 50 MB is the runtime baseline (max managed heap 9 MB). Result hashes are identical to the in-memory run for all shapes and sizes.

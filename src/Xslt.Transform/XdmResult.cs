@@ -32,6 +32,17 @@ public sealed class XdmResult
     /// <summary>True for a result that was not built as a tree (<c>build-tree="no"</c>, the json and adaptive methods): <see cref="ResultSequence"/> holds the items and <see cref="Document"/> only a wrapper.</summary>
     internal bool ItemMode { get; init; }
 
+    /// <summary>
+    /// True for a result that was serialized incrementally while the transformation ran (<see cref="XsltTransformation.TransformTo(TextWriter)"/>, T11):
+    /// <see cref="Document"/> is then empty and <see cref="Serialize()"/> is not available because the text has already been written.
+    /// </summary>
+    public bool IsStreamed { get; internal init; }
+
+    private void ThrowIfStreamed()
+    {
+        if (IsStreamed) throw new InvalidOperationException("This result was written to the output while the transformation ran (XsltTransformation.TransformTo); it holds no tree to serialize");
+    }
+
     /// <summary>Serializes with the stylesheet's xsl:output parameters.</summary>
     public string Serialize()
     {
@@ -44,6 +55,7 @@ public sealed class XdmResult
 
     private void Write(SerializationParameters parameters, TextWriter writer)
     {
+        ThrowIfStreamed();
         if (ItemMode && ResultSequence != null) ItemSerialization.Write(ResultSequence, parameters, writer);
         else if (parameters.IsItemMethod) ItemSerialization.Write(XdmSequence.Of(Root), parameters, writer);
         else if (Events != null) Serializer.Write(Events, parameters, writer);
