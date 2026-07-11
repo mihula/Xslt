@@ -66,6 +66,14 @@ public sealed class StylesheetRef
     public string Role { get; init; } = "";
 }
 
+/// <summary>A <c>schema</c> element of an environment: the schema document (file, relative to the catalog), the namespace uri it declares and its role.</summary>
+public sealed class SchemaRef
+{
+    public string? File { get; init; }
+    public string? Uri { get; init; }
+    public string Role { get; init; } = "";
+}
+
 public sealed class XsltEnvironment
 {
     public string? Name { get; init; }
@@ -80,6 +88,8 @@ public sealed class XsltEnvironment
     public string? ContextItemSelect { get; set; }
     public Dictionary<string, string> ContextItemNamespaces { get; set; } = [];
     public bool HasSchema { get; set; }
+    /// <summary>The environment's <c>schema</c> elements (file, namespace uri, role); <see cref="HasSchema"/> is true when there is at least one.</summary>
+    public List<SchemaRef> Schemas { get; } = [];
     public bool HasPackage { get; set; }
     public List<PackageRef> Packages { get; } = [];
 }
@@ -281,7 +291,7 @@ public static class Catalog
                     break;
                 }
                 case "stylesheet": e.Stylesheets.Add(ParseStylesheet(c)); break;
-                case "schema": e.HasSchema = true; break;
+                case "schema": e.HasSchema = true; e.Schemas.Add(new SchemaRef { File = (string?)c.Attribute("file"), Uri = (string?)c.Attribute("uri"), Role = (string?)c.Attribute("role") ?? "" }); break;
                 case "package": e.HasPackage = true; e.Packages.Add(ParsePackage(c)); break;
             }
         }
