@@ -150,6 +150,13 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         }
         var sc = sb.Build();
         var assertSc = sc; // assertions always run under the standard rules
+        if (support.XQueryLevel)
+        {
+            // Assertion expressions are XPath 3.1. A test whose spec names no XQuery version is an XPath test (the lexical rules differ: XQuery
+            // resolves entity references in string literals), so its query is compiled as XPath 3.1 even at the XQuery level.
+            assertSc = assertSc.WithLanguageVersion(XPathLanguageVersion.XPath31);
+            if (!XQueryLevel.NamesXQuery(set, tc)) sc = sc.WithLanguageVersion(XPathLanguageVersion.XPath31);
+        }
         if (support.UsesCompatibilityMode(set, tc)) sc = sc.WithXPath10Compatibility();
 
         var dyn = new DynamicContext(contextItem);

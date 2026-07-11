@@ -165,14 +165,34 @@ public sealed class DynamicContext
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
-        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
+        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, GlobalVariables = GlobalVariables, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>
-    internal DynamicContext CloneWithStatic(StaticContext sc)
+    public DynamicContext CloneWithStatic(StaticContext sc)
     {
         var c = Clone();
         c._static = sc;
+        return c;
+    }
+
+    /// <summary>
+    /// Variable resolution fallback of XQuery: consulted when a variable is not in the local scope (global and external variables of a query
+    /// module, which function bodies see although they run in a fresh local scope). Returns null when the name is not a global variable.
+    /// </summary>
+    public Func<QName, DynamicContext, ISequence?>? GlobalVariables { get; set; }
+
+    /// <summary>
+    /// Copy for running a function body or a global variable initializer: static context <paramref name="sc"/>, no focus, a local scope that
+    /// holds only the given bindings (the caller's local variables are not visible); everything else, including <see cref="GlobalVariables"/>, is kept.
+    /// </summary>
+    public DynamicContext ForBody(StaticContext sc, IReadOnlyList<QName> names, IReadOnlyList<ISequence> values)
+    {
+        var c = Clone();
+        c._static = sc;
+        c.Scope = null;
+        c.ContextItem = null; c.Position = 1; c.Size = 1;
+        for (int i = 0; i < names.Count; i++) c.Scope = new VarScope(names[i], values[i], c.Scope);
         return c;
     }
 }

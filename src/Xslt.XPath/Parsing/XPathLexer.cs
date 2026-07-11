@@ -7,11 +7,13 @@ internal struct XPathLexer
 {
     private readonly string _s;
     private readonly bool _bracedUri;
+    private readonly bool _prolog;
     private int _pos;
 
     /// <param name="source">The expression text.</param>
     /// <param name="bracedUri">True when <c>Q{uri}local</c> is a name (XPath 3.0 and later); at level 2.0 a <c>Q</c> is an ordinary name and <c>{</c> a syntax error.</param>
-    public XPathLexer(string source, bool bracedUri = false) { _s = source; _bracedUri = bracedUri; _pos = 0; }
+    /// <param name="prolog">True at the XQuery level: <c>;</c> (prolog separator) and <c>%</c> (annotations) are tokens instead of lexical errors.</param>
+    public XPathLexer(string source, bool bracedUri = false, bool prolog = false) { _s = source; _bracedUri = bracedUri; _prolog = prolog; _pos = 0; }
 
     public readonly string Source => _s;
 
@@ -39,6 +41,8 @@ internal struct XPathLexer
             case '{': return Single(TokenKind.LBrace);
             case '}': return Single(TokenKind.RBrace);
             case '#': return Single(TokenKind.Hash);
+            case ';' when _prolog: return Single(TokenKind.Semicolon);
+            case '%' when _prolog: return Single(TokenKind.Percent);
             case '|':
                 if (Peek(1) == '|') return Make(TokenKind.DoublePipe, 2);
                 return Single(TokenKind.Pipe);

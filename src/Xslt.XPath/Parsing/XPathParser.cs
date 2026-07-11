@@ -46,7 +46,7 @@ internal sealed partial class ParserCore
         _src = src;
         _ns = ns;
         Features = features;
-        _lex = new XPathLexer(src, (features & LanguageFeatures.BracedUriLiteral) != 0);
+        _lex = new XPathLexer(src, (features & LanguageFeatures.BracedUriLiteral) != 0, (features & LanguageFeatures.XQueryProlog) != 0);
         _cur = _lex.Next();
     }
 
@@ -996,7 +996,7 @@ internal sealed partial class ParserCore
             }
             case TokenKind.String:
                 Advance();
-                return new Literal(Literals.String(XPathLexer.UnescapeString(_src, t)));
+                return new Literal(Literals.String(StringLiteralValue(t)));
             case TokenKind.Dollar:
             {
                 Advance();

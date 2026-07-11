@@ -35,6 +35,19 @@ public sealed class XPathExpression
         return new XPathExpression(xpath, ast, sc);
     }
 
+    /// <summary>
+    /// Statically checks an already parsed tree (an XQuery module body, function body or variable initializer) with the same checks as
+    /// <see cref="Compile"/>: unknown functions (XPST0017), unknown types (XPST0051) and, when <paramref name="variables"/> or the static context
+    /// declare their variables, undeclared variables (XPST0008).
+    /// </summary>
+    public static XPathExpression CompileParsed(string source, Expr ast, StaticContext sc, IReadOnlySet<QName>? variables = null)
+    {
+        ArgumentNullException.ThrowIfNull(ast);
+        ArgumentNullException.ThrowIfNull(sc);
+        new Checker(sc).Check(ast, variables ?? sc.VariableNames);
+        return new XPathExpression(source, ast, sc);
+    }
+
     /// <summary>Evaluates against <paramref name="ctx"/>. A context without its own static settings runs under this expression's static context.</summary>
     public XdmSequence Evaluate(DynamicContext ctx)
     {

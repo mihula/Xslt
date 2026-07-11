@@ -1,38 +1,134 @@
+using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XQuery;
 
 /// <summary>
-/// Compiles XQuery 3.1 queries (package XQ0: shell). Today only prolog-free queries compile (through the XPath front end at
-/// <see cref="XPathLanguageVersion.XQuery31"/>); anything the grammar does not know yet raises XPST0003 exactly as the XPath parser does.
-/// Packages XQ1 (prolog, <c>QueryModule</c>) and XQ6 (modules) fill this class in.
+/// Compiles XQuery 3.1 main modules (package XQ1): the optional prolog (version, namespaces, defaults, setters, decimal formats, options,
+/// variables, functions, context item declaration) and the query body. Library modules and module imports are package XQ6.
+/// Static errors surface as <see cref="XPathStaticException"/> (XPST, XQST codes).
 /// </summary>
 public sealed class XQueryCompiler
 {
-    /// <summary>The static context the query body is compiled under (namespaces, base URI, collations, declared external variables).</summary>
+    /// <summary>
+    /// The static context the module is compiled under: host namespace bindings, base URI, collations, and the variables the host binds at
+    /// run time (<see cref="StaticContext.VariableNames"/>; in XQuery every variable must be declared, so null means none besides the prolog's).
+    /// </summary>
     public StaticContext StaticContext { get; set; } = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XQuery31).Build();
 
-    /// <summary>Compiles <paramref name="query"/>. Throws <see cref="XPathStaticException"/> (XPST0003 for unsupported syntax).</summary>
+    /// <summary>The static base URI (a shortcut for the same property of <see cref="StaticContext"/>); a <c>declare base-uri</c> overrides it.</summary>
+    public string? StaticBaseUri
+    {
+        get => StaticContext.BaseUri;
+        set => StaticContext = StaticContext.WithBaseUri(value);
+    }
+
+    /// <summary>Declares a variable the host supplies at run time without a prolog declaration (visible to the whole module).</summary>
+    public XQueryCompiler DeclareVariable(QName name)
+    {
+        var names = StaticContext.VariableNames is { } existing ? new HashSet<QName>(existing) : [];
+        names.Add(name);
+        StaticContext = StaticContext.WithVariables(names);
+        return this;
+    }
+
+    /// <summary>Compiles <paramref name="query"/>. Throws <see cref="XPathStaticException"/> for static errors.</summary>
     public XQueryExecutable Compile(string query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var sc = StaticContext.LanguageVersion == XPathLanguageVersion.XQuery31 ? StaticContext : StaticContext.WithLanguageVersion(XPathLanguageVersion.XQuery31);
-        return new XQueryExecutable(XPathExpression.Compile(query, sc));
+        var ns = StaticContext.Namespaces.Clone();
+        var ast = XQueryParser.ParseModule(query, ns);
+        if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
+        return new XQueryExecutable(QueryModule.Compile(query, ast, StaticContext, ns));
     }
 }
 
 /// <summary>A compiled query; immutable, evaluated with one <see cref="DynamicContext"/> per thread.</summary>
 public sealed class XQueryExecutable
 {
-    private readonly XPathExpression _body;
+    private readonly QueryModule _module;
 
-    internal XQueryExecutable(XPathExpression body) { _body = body; }
+    internal XQueryExecutable(QueryModule module) { _module = module; }
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
     public bool IsUpdating => false;
 
-    /// <summary>Evaluates the query. Dynamic errors surface as <see cref="XPathException"/>.</summary>
-    public XdmSequence Evaluate(DynamicContext context) => _body.Evaluate(context);
+    /// <summary>The static context of the module after its prolog (namespaces, base URI, default collation, ...).</summary>
+    public StaticContext StaticContext => _module.Static;
+
+    /// <summary>The external variables the prolog declares (name and declared type, null when untyped).</summary>
+    public IReadOnlyList<(QName Name, SequenceType? Type, bool HasDefault)> ExternalVariables =>
+        _module.Variables.Values.Where(v => v.External).Select(v => (v.Name, v.Type, v.Value != null)).ToArray();
+
+    /// <summary>The options of the <c>declare option</c> declarations, in order.</summary>
+    public IReadOnlyList<OptionDeclaration> Options => _module.Options;
+
+    /// <summary>
+    /// Evaluates the query. The context item, its position and size and the variable bindings of <paramref name="context"/> are the dynamic
+    /// context supplied by the host (external variables are taken from its bindings). Dynamic errors surface as <see cref="XPathException"/>.
+    /// </summary>
+    public XdmSequence Evaluate(DynamicContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var m = _module;
+        var run = new QueryRun(m, context);
+        var root = context.CloneWithStatic(m.Static);
+        root.GlobalVariables = run.Resolve;
+
+        if (m.ContextItem is { } ci)
+        {
+            IItem? item = null;
+            if (ci.External && context.ContextItem != null) item = context.ContextItem;
+            else if (ci.Value != null)
+            {
+                var v = run.Initialize(ci.Value, m.Static, root);
+                if (v.Count != 1) throw new XPathException("XPTY0004", "The value of the context item declaration is not a single item");
+                item = v[0];
+            }
+            else throw new XPathException("XPDY0002", "The context item is declared external but no context item was supplied");
+            if (ci.Type != null && !QueryModule.Matches(item, ci.Type))
+                throw new XPathException("XPTY0004", "The context item does not match the type of the context item declaration");
+            root.ContextItem = item;
+            if (!ReferenceEquals(item, context.ContextItem)) { root.Position = 1; root.Size = 1; }
+        }
+        run.SetFocus(root.ContextItem);
+
+        using var formats = m.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(m.DecimalFormats) : null;
+        return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);
+    }
+
+    /// <summary>Evaluates with <paramref name="contextItem"/> as the context item and <paramref name="externals"/> bound as external variables.</summary>
+    public XdmSequence Evaluate(IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? externals = null) =>
+        Evaluate(new XQueryContext { ContextItem = contextItem, Variables = externals });
+
+    /// <summary>Evaluates against an <see cref="XQueryContext"/>.</summary>
+    public XdmSequence Evaluate(XQueryContext context) => Evaluate(context.CreateDynamicContext());
+}
+
+/// <summary>The run-time inputs of a query: the context item, external variable values and the document and collection resolvers.</summary>
+public sealed class XQueryContext
+{
+    /// <summary>The initial context item; null when the query has none.</summary>
+    public IItem? ContextItem { get; set; }
+
+    /// <summary>Values of external variables by expanded name.</summary>
+    public IReadOnlyDictionary<QName, ISequence>? Variables { get; set; }
+
+    /// <summary>Resolver of <c>fn:doc</c> (see <see cref="DynamicContext.DocumentResolver"/>).</summary>
+    public Func<string, INode?>? DocumentResolver { get; set; }
+
+    /// <summary>Resolver of <c>fn:collection</c> (see <see cref="DynamicContext.CollectionResolver"/>).</summary>
+    public Func<string?, ISequence?>? CollectionResolver { get; set; }
+
+    /// <summary>The dynamic context this wrapper stands for.</summary>
+    public DynamicContext CreateDynamicContext()
+    {
+        var dc = new DynamicContext(ContextItem) { DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver };
+        if (Variables != null)
+            foreach (var kv in Variables) dc.SetVariable(kv.Key, kv.Value);
+        return dc;
+    }
 }
