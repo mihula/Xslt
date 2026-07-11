@@ -143,6 +143,7 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 
 | Claim area | Where to look |
 | --- | --- |
+| Complete conformance report (all runs, per feature category, optional features separated from defects) | [conformance.md](conformance.md) (generated) |
 | XPath and F&O conformance numbers | [qt3-status.md](qt3-status.md) (generated); run `tools/Qt3Runner` as described in [testing.md](testing.md) |
 | XSLT 2.0 numbers and documented failures | [xslt-status.md](xslt-status.md) (generated), [xslt-support.md](xslt-support.md#documented-failures) |
 | Per-feature status | [spec-coverage.md](spec-coverage.md) |
@@ -158,9 +159,10 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 
 Open work and its status are in [roadmap.md](roadmap.md).
 
-- Schema-aware processing and XSD validation (`xsl:import-schema`, typed nodes): design in [schema-design.md](schema-design.md).
-- XQuery (only a foundation project exists): [xquery-design.md](xquery-design.md).
-- XML 1.1, the static typing feature, extension functions and instructions (EXSLT, vendor namespaces).
+- Schema-aware processing and XSD validation (`xsl:import-schema`, typed nodes): planned, foundation in progress; design in [schema-design.md](schema-design.md), plan in [roadmap.md](roadmap.md#schema-awareness-and-xsd-validation).
+- XQuery: in progress; only a foundation project (`Xslt.XQuery`, prolog-free queries) exists. Design in [xquery-design.md](xquery-design.md), plan in [roadmap.md](roadmap.md#xquery).
+- Host extension functions: planned, in design (see [roadmap.md](roadmap.md)). Extension instructions and vendor namespaces (EXSLT, `saxon:`) are not planned.
+- XML 1.1 and the static typing feature: not planned for now.
 - HTML5 serialization rules beyond the DOCTYPE and version check.
 - Arbitrary-precision `xs:decimal` (`div` and double casts are limited to `System.Decimal` precision).
 - Streaming execution of the remaining constructs, a streaming result sink, and streaming on by default.
