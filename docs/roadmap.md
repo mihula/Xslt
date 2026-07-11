@@ -95,7 +95,7 @@ Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE165
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
-| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values | in progress |
+| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values (SC0: wrapper `XsAnnotated`, option B, chosen on allocation measurements, see [schema-design.md](schema-design.md) section 3a) | done |
 | 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
 | 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
 | 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |

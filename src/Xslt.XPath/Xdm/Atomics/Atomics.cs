@@ -35,6 +35,12 @@ public static partial class Atomics
         return (IAtomicValue)s[0];
     }
 
+    /// <summary>
+    /// Appends the typed value of a node to <paramref name="b"/>: one value for an untyped node (what <see cref="INode.TypedValue"/> returns), and, once
+    /// schema-aware atomization lands, several for list types and none for empty content. Used by callers that accept a sequence of atomic values per node.
+    /// </summary>
+    public static void AtomizeInto(INode node, ref Seq.Builder b) => b.Add(node.TypedValue);
+
     public static IAtomicValue[] Atomize(ISequence seq)
     {
         int n = seq.Count;

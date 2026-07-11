@@ -1,5 +1,6 @@
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
+using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
@@ -53,6 +54,11 @@ public sealed class StaticContext
     /// operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
     /// </summary>
     public bool StrictQNameConstructor { get; private set; }
+    /// <summary>
+    /// The in-scope schema components (types and global element/attribute declarations). Never null: the default is
+    /// <see cref="BuiltInSchemaContext.Instance"/> (untyped processing, built-in types only), which keeps the untyped fast paths.
+    /// </summary>
+    public ISchemaContext Schema { get; private set; } = BuiltInSchemaContext.Instance;
 
     /// <summary>
     /// The XPath language level (default <see cref="XPathLanguageVersion.XPath20"/>). It is part of the compiled expression: the parser and the
@@ -117,6 +123,9 @@ public sealed class StaticContext
 
     /// <summary>A copy with the XSD 1.1 rules switched on or off (see <see cref="Xsd11"/>).</summary>
     public StaticContext WithXsd11(bool enabled = true) => With(c => c.Xsd11 = enabled);
+
+    /// <summary>A copy with the given schema context in scope (null restores the built-in one); see <see cref="Schema"/>.</summary>
+    public StaticContext WithSchema(ISchemaContext? schema) => With(c => c.Schema = schema ?? BuiltInSchemaContext.Instance);
 
     /// <summary>Returns a copy with the XPath 2.0 rule for <c>xs:QName()</c> switched on (default) or off (see <see cref="StrictQNameConstructor"/>).</summary>
     public StaticContext WithStrictQNameConstructor(bool enabled = true) => With(c => c.StrictQNameConstructor = enabled);
