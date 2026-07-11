@@ -25,7 +25,7 @@ public class XQuerySeamTests
     [Fact]
     public void XQueryLevelParsesPlainXPathLikeLevel31()
     {
-        const string q = "for $i in (1, 2, 3) return $i * 2";
+        const string q = "(1, 2, 3) ! (. * 2) + count((4, 5))";
         Assert.Equal(XPathParser.Parse(q, null, false, XPathLanguageVersion.XPath31).ToString(),
             XPathParser.Parse(q, null, false, XPathLanguageVersion.XQuery31).ToString());
     }
@@ -56,7 +56,6 @@ public class XQuerySeamTests
     {
         Expr[] nodes =
         [
-            new Flwor([], new Literal(Literals.Integer(1))),
             new Typeswitch(new Literal(Literals.Integer(1)), [], null, new Literal(Literals.Integer(1))),
             new TryCatch(new Literal(Literals.Integer(1)), []),
             new OrderedExpr(true, new Literal(Literals.Integer(1))),
