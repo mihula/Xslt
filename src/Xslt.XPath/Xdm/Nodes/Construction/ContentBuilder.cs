@@ -21,7 +21,7 @@ public sealed record ConstructionOptions(bool PreserveNamespaces = true, bool In
 /// precede all other content (XQTY0024), duplicate attributes raise XQDY0025, function items XQTY0105. Atomic values of different calls are not
 /// separated; literal text of a direct constructor goes through <see cref="AddText"/>.</item>
 /// <item>Namespace fixup: the element name, copied and constructed attribute names and (copy-namespaces <c>preserve</c>) the in-scope namespaces of
-/// copied elements get declarations as needed; conflicting prefixes raise XQDY0102, an attribute whose prefix is taken receives a generated one.</item>
+/// copied elements get declarations as needed; an element or attribute whose prefix a namespace node of the content binds to another URI receives a generated prefix; two namespace nodes binding one prefix to different URIs raise XQDY0102.</item>
 /// </list>
 /// A builder produces exactly one node. Use <see cref="ForElement"/> or <see cref="ForDocument"/>, then
 /// <see cref="StartElement"/> ... <see cref="EndElement"/> (an element builder: exactly one root element), then <see cref="Complete"/>. The static
@@ -285,8 +285,20 @@ public sealed class ContentBuilder
             if (!scope.TryGetValue(p, out var cur) || cur != name.Namespace)
             {
                 if (f.Explicit.TryGetValue(p, out var ex) && ex != name.Namespace)
-                    throw new XPathException("XQDY0102", $"The namespace of the element {name} conflicts with a namespace declaration of the constructor");
-                Declare(p, name.Namespace);
+                {
+                    // a namespace node of the content binds the element's prefix to another URI: the element gets another prefix
+                    string? chosen = null;
+                    foreach (var kv in scope)
+                        if (kv.Key.Length > 0 && kv.Value == name.Namespace) { chosen = kv.Key; break; }
+                    if (chosen == null)
+                    {
+                        for (int n = 1; ; n++)
+                            if (!scope.ContainsKey("ns" + n)) { chosen = "ns" + n; break; }
+                        Declare(chosen, name.Namespace);
+                    }
+                    name = new QName(name.Namespace, name.Local, chosen);
+                }
+                else Declare(p, name.Namespace);
             }
         }
 

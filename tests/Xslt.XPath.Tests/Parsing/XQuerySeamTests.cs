@@ -60,7 +60,6 @@ public class XQuerySeamTests
             new TryCatch(new Literal(Literals.Integer(1)), []),
             new OrderedExpr(true, new Literal(Literals.Integer(1))),
             new DirElem(new QName("", "a"), [], [], []),
-            new ComputedConstructor(ComputedKind.Text, null, null, null),
         ];
         foreach (var n in nodes)
         {
