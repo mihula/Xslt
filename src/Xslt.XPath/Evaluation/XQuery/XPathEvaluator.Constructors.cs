@@ -5,6 +5,10 @@ namespace Xslt.XPath.Evaluation;
 
 public static partial class XPathEvaluator
 {
-    /// <summary>Packages XQ3 (computed) and XQ5 (direct) replace this stub.</summary>
-    private static ISequence EvalConstructor(XQueryExpr e, DynamicContext c) => throw NotImplementedXQuery(e);
+    /// <summary>Computed constructors are package XQ3 (XPathEvaluator.Computed.cs); package XQ5 replaces the fallback for the direct constructors.</summary>
+    private static ISequence EvalConstructor(XQueryExpr e, DynamicContext c) => e switch
+    {
+        ComputedConstructor cc => EvalComputed(cc, c),
+        _ => throw NotImplementedXQuery(e),
+    };
 }
