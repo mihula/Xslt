@@ -172,7 +172,16 @@ public sealed class XPathExpression
             if ((AtomicTypes.IsNumericUnion(target) || AtomicTypes.IsErrorType(target) || AtomicTypes.IsStampType(target)) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {target}");
             if (sc.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(target, out _)) return;
-            if (AtomicTypes.CastTargetError(target) is var (code, message)) throw new XPathStaticException(code, message);
+            if (AtomicTypes.CastTargetError(target) is var (code, message))
+            {
+                // XQuery reports an unknown cast target as XQST0052 and xs:anySimpleType as unsupported (XPST0080), as the XQuery test suite expects.
+                if (sc.LanguageVersion == XPathLanguageVersion.XQuery31)
+                {
+                    if (target.Namespace == AtomicTypes.XsNamespace && target.Local == "anySimpleType") code = "XPST0080";
+                    else if (code == "XPST0051") code = "XQST0052";
+                }
+                throw new XPathStaticException(code, message);
+            }
         }
 
         private void CheckBindings(ForBinding[] bindings, Expr body, IReadOnlySet<QName>? vars)

@@ -114,6 +114,7 @@ public static class Coercion
         }
         if (!AtomicTypes.TryResolve(typeName, out var target))
         {
+            if (v.Count == 0) return v; // xs:error? and xs:NOTATION? accept the empty sequence
             if (AtomicTypes.IsNotation(typeName)) throw TypeError(what, "xs:NOTATION has no instances");
             if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
             throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");

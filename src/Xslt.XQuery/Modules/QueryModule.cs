@@ -33,6 +33,10 @@ internal sealed class UserFunction(FunctionDeclaration decl)
         for (int i = 0; i < args.Length; i++)
         {
             var t = decl.Params[i].Type;
+            if (t?.AtomicType is { } an && an.Namespace == "http://www.w3.org/2001/XMLSchema" && an.Local is "QName" or "NOTATION")
+                for (int k = 0; k < args[i].Count; k++)
+                    if (args[i][k] is XsUntypedAtomic or INode)
+                        throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type {an} in argument {i + 1} of {decl.Name}");
             values[i] = t == null ? args[i] : Coercion.Coerce(args[i], t, ctx, $"argument {i + 1} of the function {decl.Name}");
         }
         var inner = ctx.ForBody(Static, ParamNames, values);
@@ -120,6 +124,8 @@ internal sealed class QueryModule
         foreach (var v in variables.Values) v.Static = sc;
 
         // Static checks of the declarations and bodies.
+        // Every global variable is in scope everywhere (forward references are allowed) except in its own initializer (XPST0008); cycles
+        // through other variables or functions are found at run time (XQDY0054).
         var globalNames = new HashSet<QName>(variables.Keys);
         if (sc.VariableNames != null) globalNames.UnionWith(sc.VariableNames);
         foreach (var d in ast.Declarations)
@@ -128,7 +134,7 @@ internal sealed class QueryModule
             {
                 case VariableDeclaration v:
                     if (v.Type != null) CheckType(v.Type, sc);
-                    if (v.Value != null) XPathExpression.CompileParsed("", v.Value, sc, globalNames);
+                    if (v.Value != null) XPathExpression.CompileParsed("", v.Value, sc, globalNames.Where(n => n != v.Name).ToHashSet());
                     break;
                 case ContextItemDeclaration ci:
                     if (ci.Type != null) CheckType(ci.Type, sc);
@@ -148,8 +154,6 @@ internal sealed class QueryModule
         }
         if (ast.Body != null) XPathExpression.CompileParsed(source, ast.Body, sc, globalNames);
 
-        CheckVariableCycles(variables, functions);
-
         return new QueryModule
         {
             Static = sc, Ast = ast, Source = source, Functions = functions, Variables = variables, ContextItem = contextItem,
@@ -165,34 +169,6 @@ internal sealed class QueryModule
     {
         if (current != null && Uri.TryCreate(current, UriKind.Absolute, out var b) && Uri.TryCreate(b, uri, out var r)) return r.OriginalString;
         return uri;
-    }
-
-    /// <summary>XQST0054: a variable whose initializer depends on itself, directly or through functions or other variables.</summary>
-    private static void CheckVariableCycles(Dictionary<QName, GlobalVariable> variables, List<UserFunction> functions)
-    {
-        var varRefs = new Dictionary<QName, (HashSet<QName> Vars, HashSet<(QName, int)> Funcs)>();
-        foreach (var v in variables.Values.Where(v => v.Value != null)) varRefs[v.Name] = AstWalker.References(v.Value);
-        var funcRefs = new Dictionary<(QName, int), (HashSet<QName> Vars, HashSet<(QName, int)> Funcs)>();
-        foreach (var f in functions) funcRefs[(f.Name, f.Params.Length)] = AstWalker.References(f.Body, f.Params.Select(p => p.Name));
-
-        foreach (var start in varRefs.Keys)
-        {
-            var seenVars = new HashSet<QName>();
-            var seenFuncs = new HashSet<(QName, int)>();
-            var work = new Stack<(HashSet<QName> Vars, HashSet<(QName, int)> Funcs)>();
-            work.Push(varRefs[start]);
-            while (work.Count > 0)
-            {
-                var (vs, fs) = work.Pop();
-                foreach (var v in vs)
-                {
-                    if (v == start) throw Err("XQST0054", $"The variable ${start} depends on itself");
-                    if (seenVars.Add(v) && varRefs.TryGetValue(v, out var next)) work.Push(next);
-                }
-                foreach (var f in fs)
-                    if (seenFuncs.Add(f) && funcRefs.TryGetValue(f, out var next)) work.Push(next);
-            }
-        }
     }
 
     private static readonly string[] CharProperties =
@@ -218,6 +194,8 @@ internal sealed class QueryModule
             throw Err("XQST0097", $"The zero-digit '{zd}' is not a digit with the value zero");
         var signs = new[] { f.DecimalSeparator, f.GroupingSeparator, f.ExponentSeparator, f.Percent, f.PerMille, f.ZeroDigit, f.Digit, f.PatternSeparator };
         if (signs.Distinct().Count() != signs.Length) throw Err("XQST0098", "The characters of the decimal format are not distinct");
+        foreach (var sign in signs)
+            if (sign != f.ZeroDigit && sign >= f.ZeroDigit && sign <= f.ZeroDigit + 9) throw Err("XQST0098", "A decimal format character is a digit of the zero-digit family");
         return f;
     }
 
@@ -248,6 +226,9 @@ internal sealed class QueryRun
             if (v.External && supplied.TryGetVariable(v.Name, out var value)) _externals[v.Name] = value;
     }
 
+    /// <summary>True when the host supplied a value for the declared external variable <paramref name="name"/>.</summary>
+    public bool IsSupplied(QName name) => _externals.ContainsKey(name);
+
     /// <summary>Sets the initial focus (the context item all global variable initializers see).</summary>
     public void SetFocus(IItem? item) => _focus = item;
 
@@ -267,6 +248,7 @@ internal sealed class QueryRun
             {
                 if (!gv.External) throw new XPathException("XPTY0004", $"The value of the variable ${name} does not match its declared type");
                 value = Coercion.Coerce(value, gv.Type, c, $"the external variable ${name}");
+                if (!QueryModule.Matches(value, gv.Type)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
             }
             _values[name] = value;
             return value;

@@ -39,6 +39,7 @@ public sealed class XQueryCompiler
     public XQueryExecutable Compile(string query)
     {
         ArgumentNullException.ThrowIfNull(query);
+        query = query.Replace("\r\n", "\n").Replace('\r', '\n'); // XML end-of-line handling
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
@@ -95,6 +96,10 @@ public sealed class XQueryExecutable
             if (!ReferenceEquals(item, context.ContextItem)) { root.Position = 1; root.Size = 1; }
         }
         run.SetFocus(root.ContextItem);
+        // A supplied value of a declared external variable replaces the host's raw binding: it is checked against the declared type, and the
+        // body and the functions see the same value.
+        foreach (var v in m.Variables.Values)
+            if (v.External && run.IsSupplied(v.Name)) root.SetVariable(v.Name, run.Resolve(v.Name, root)!);
 
         using var formats = m.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(m.DecimalFormats) : null;
         return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);

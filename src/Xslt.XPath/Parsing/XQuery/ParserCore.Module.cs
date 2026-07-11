@@ -108,7 +108,24 @@ internal sealed partial class ParserCore
         return s;
     }
 
-    private string UriLiteral() => StringLit();
+    /// <summary>A URI literal: a string literal with xs:anyURI whitespace handling (leading and trailing whitespace removed, inner runs collapsed).</summary>
+    private string UriLiteral()
+    {
+        int pos = _cur.Start;
+        var s = StringLit();
+        if (s.AsSpan().IndexOfAny(" \t\r\n") >= 0) s = string.Join(' ', s.Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        for (int i = s.IndexOf('%'); i >= 0; i = s.IndexOf('%', i + 1))
+            if (i + 2 >= s.Length || !char.IsAsciiHexDigit(s[i + 1]) || !char.IsAsciiHexDigit(s[i + 2]))
+                throw new XPathStaticException("XQST0046", $"'{s}' is not a valid URI (bad percent escape)", pos);
+        return s;
+    }
+
+    /// <summary>Annotations in front of a function test (<c>%private function(*)</c>): validated like declaration annotations, then ignored.</summary>
+    private void SkipTypeAnnotations()
+    {
+        while (_cur.Kind == TokenKind.Percent) ParseAnnotation();
+        if (!(IsKw("function") && Peek().Kind == TokenKind.LParen)) throw Fail($"expected a function test after the annotations but found {Describe(_cur)}", _cur.Start);
+    }
 
     private string EncodingName()
     {
@@ -123,10 +140,13 @@ internal sealed partial class ParserCore
     /// The value of a string literal token: doubled quotes collapsed and, at the XQuery level, the predefined entity references and character
     /// references resolved (an unknown entity or a bare ampersand is XPST0003, a character reference to a non-XML character XQST0090).
     /// </summary>
-    private string StringLiteralValue(Token t)
+    private string StringLiteralValue(Token t) => ResolveReferences(XPathLexer.UnescapeString(_src, t), t.Start);
+
+    /// <summary>Resolves entity and character references at the XQuery level (string literals and the URI of a braced name); other levels keep the text.</summary>
+    private string ResolveReferences(string s, int pos)
     {
-        var s = XPathLexer.UnescapeString(_src, t);
         if (!Has(LanguageFeatures.XQueryLexical) || s.IndexOf('&') < 0) return s;
+        var t = new Token(TokenKind.String, pos, 0);
         var sb = new StringBuilder(s.Length);
         for (int i = 0; i < s.Length; i++)
         {
@@ -175,9 +195,8 @@ internal sealed partial class ParserCore
     /// <summary>Binds a prefix declared in the prolog (XQST0033 on a repeated prefix, XQST0070 for the reserved prefixes and namespaces).</summary>
     private void BindPrefix(string prefix, string uri, int pos)
     {
-        if (prefix == "xmlns") throw new XPathStaticException("XQST0070", "The prefix xmlns cannot be declared", pos);
-        if (prefix == "xml" ? uri != XmlNamespace : uri == XmlNamespace)
-            throw new XPathStaticException("XQST0070", "The prefix xml and the XML namespace can only be bound to each other", pos);
+        if (prefix is "xmlns" or "xml") throw new XPathStaticException("XQST0070", $"The prefix {prefix} cannot be declared in the prolog", pos);
+        if (uri == XmlNamespace) throw new XPathStaticException("XQST0070", "The XML namespace can only be bound to the prefix xml", pos);
         if (uri == XmlnsNamespace) throw new XPathStaticException("XQST0070", "The namespace http://www.w3.org/2000/xmlns/ cannot be bound to a prefix", pos);
         if (!_declaredPrefixes.Add(prefix)) throw new XPathStaticException("XQST0033", $"The prefix '{prefix}' is declared more than once in the prolog", pos);
         if (uri.Length == 0) _ns.Remove(prefix);
@@ -374,11 +393,13 @@ internal sealed partial class ParserCore
                 Advance();
                 if (_cur.Kind != TokenKind.Name) throw Fail($"expected an option name but found {Describe(_cur)}", _cur.Start);
                 var text = Text(_cur);
-                if (text.IndexOf(':') < 0 && !text.StartsWith("Q{", StringComparison.Ordinal))
-                    throw new XPathStaticException("XPST0081", "The name of an option declaration must have a namespace prefix", _cur.Start);
-                var name = Resolve(text, "", _cur.Start);
+                int opos = _cur.Start;
+                bool unprefixed = text.IndexOf(':') < 0 && !text.StartsWith("Q{", StringComparison.Ordinal);
+                var name = unprefixed ? new QName("", text) : Resolve(text, "", opos);
                 Advance();
-                return new OptionDeclaration(name, StringLit());
+                var value = StringLit();
+                if (unprefixed) throw new XPathStaticException("XQST0123", "The name of an option declaration must have a namespace prefix", opos);
+                return new OptionDeclaration(name, value);
             }
             case "revalidation":
                 throw Fail("revalidation declarations are not supported", _cur.Start);
@@ -455,7 +476,7 @@ internal sealed partial class ParserCore
             if (a.Name.Local == "public") publicCount++; else privateCount++;
         }
         if (publicCount + privateCount > 1)
-            throw new XPathStaticException("XQST0106", "A declaration can have at most one of the annotations %public and %private", pos);
+            throw new XPathStaticException(IsKw("variable") ? "XQST0116" : "XQST0106", "A declaration can have at most one of the annotations %public and %private", pos);
         if (IsKw("variable")) return ParseVariableDeclaration(annotations.ToArray());
         if (IsKw("function")) return ParseFunctionDeclaration(annotations.ToArray());
         throw Fail($"expected 'variable' or 'function' after the annotations but found {Describe(_cur)}", _cur.Start);
@@ -508,12 +529,10 @@ internal sealed partial class ParserCore
         if (_cur.Kind != TokenKind.Name) throw Fail($"expected a function name but found {Describe(_cur)}", _cur.Start);
         int npos = _cur.Start;
         var text = Text(_cur);
-        if (text.IndexOf(':') < 0 && !text.StartsWith("Q{", StringComparison.Ordinal) && IsReservedFunctionName(text))
+        if (text.IndexOf(':') < 0 && !text.StartsWith("Q{", StringComparison.Ordinal) && (IsReservedFunctionName(text) || IsKindTestName(text)))
             throw Fail($"'{text}' is a reserved function name", npos);
         var name = Resolve(text, _ns.DefaultFunctionNamespace, npos);
         Advance();
-        if (name.Namespace.Length == 0) throw new XPathStaticException("XQST0060", "The name of a declared function must be in a namespace", npos);
-        if (IsReservedFunctionNamespace(name.Namespace)) throw new XPathStaticException("XQST0045", $"The function {name} is in a reserved namespace", npos);
         Expect(TokenKind.LParen, "'('");
         var ps = new List<FunctionParam>();
         if (_cur.Kind != TokenKind.RParen)
@@ -537,8 +556,6 @@ internal sealed partial class ParserCore
         Expect(TokenKind.RParen, "')'");
         SequenceType? ret = null;
         if (IsKw("as")) { Advance(); ret = ParseSequenceType(); }
-        if (!_declaredFunctions.Add((name, ps.Count)))
-            throw new XPathStaticException("XQST0034", $"The function {name}#{ps.Count} is declared more than once", npos);
         Expr? body = null;
         bool external = false;
         if (IsKw("external")) { Advance(); external = true; }
@@ -548,6 +565,10 @@ internal sealed partial class ParserCore
             body = _cur.Kind == TokenKind.RBrace ? new Sequence([]) : ParseExpr();
             Expect(TokenKind.RBrace, "'}'");
         }
+        if (name.Namespace.Length == 0) throw new XPathStaticException("XQST0060", "The name of a declared function must be in a namespace", npos);
+        if (IsReservedFunctionNamespace(name.Namespace)) throw new XPathStaticException("XQST0045", $"The function {name} is in a reserved namespace", npos);
+        if (!_declaredFunctions.Add((name, ps.Count)))
+            throw new XPathStaticException("XQST0034", $"The function {name}#{ps.Count} is declared more than once", npos);
         return new FunctionDeclaration(name, ps.ToArray(), ret, body, external, annotations);
     }
 
@@ -576,9 +597,11 @@ internal sealed partial class ParserCore
     {
         Advance(); // schema
         string? prefix = null;
+        int ppos = _cur.Start;
         if (IsKw("namespace"))
         {
             Advance();
+            ppos = _cur.Start;
             prefix = NCNameToken("a namespace prefix");
             Expect(TokenKind.Eq, "'='");
         }
@@ -589,6 +612,8 @@ internal sealed partial class ParserCore
             ExpectKw("namespace");
         }
         var uri = UriLiteral();
+        if (prefix is "xml" or "xmlns") throw new XPathStaticException("XQST0070", $"The prefix {prefix} cannot be declared in the prolog", ppos);
+        if (prefix != null && uri.Length == 0) throw new XPathStaticException("XQST0057", "A schema import that binds a prefix needs a target namespace", ppos);
         ParseLocationHints();
         throw new XPathStaticException("XQST0009", $"Schema import of '{uri}' is not supported (the engine is not schema aware)", pos);
     }

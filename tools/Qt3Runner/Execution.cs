@@ -138,7 +138,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             foreach (var p in env.Params)
             {
                 if (p.Select == null) continue;
-                var q = new QName("", p.Name);
+                var q = p.Namespace.Length > 0 ? new QName(p.Namespace, p.Name[(p.Name.IndexOf(':') + 1)..]) : new QName("", p.Name);
                 var v = Evaluate(p.Select, staticNoVars, new DynamicContext());
                 vars.Add((q, v)); varNames.Add(q); sb.AddVariable(q);
             }

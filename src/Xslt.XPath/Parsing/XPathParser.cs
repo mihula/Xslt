@@ -101,6 +101,7 @@ internal sealed partial class ParserCore
         if (text.Length > 2 && text[0] == 'Q' && text[1] == '{')
         {
             var (braced, local) = XPathLexer.SplitBraced(text);
+            braced = ResolveReferences(braced, pos);
             if (braced == "http://www.w3.org/2000/xmlns/") throw new XPathStaticException("XQST0070", "The namespace URI http://www.w3.org/2000/xmlns/ cannot be used in an EQName", pos);
             return new QName(braced, local!);
         }
@@ -490,6 +491,7 @@ internal sealed partial class ParserCore
 
     private SequenceType ParseSequenceType()
     {
+        if (_cur.Kind == TokenKind.Percent) SkipTypeAnnotations(); // XQuery 3.0 annotated function tests (the lexer only yields '%' at the XQuery level)
         if (_cur.Kind == TokenKind.LParen && Has(LanguageFeatures.InlineFunction))
         {
             // ParenthesizedItemType (XPath 3.0): '(' ItemType ')' followed by an occurrence indicator.
@@ -868,7 +870,7 @@ internal sealed partial class ParserCore
             }
             case TokenKind.BracedUriStar:
                 Advance();
-                return new NodeTest(NodeTestKind.PrefixWildcard, Namespace: XPathLexer.SplitBraced(_src.AsSpan(t.Start, t.Length)).Uri);
+                return new NodeTest(NodeTestKind.PrefixWildcard, Namespace: ResolveReferences(XPathLexer.SplitBraced(_src.AsSpan(t.Start, t.Length)).Uri, t.Start));
             case TokenKind.Name:
             {
                 if (Peek().Kind == TokenKind.LParen)
