@@ -1,3 +1,4 @@
+using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
@@ -62,6 +63,11 @@ public sealed class StaticContext
     /// <summary>The syntax and semantics switches of <see cref="LanguageVersion"/> (see <see cref="LanguageFeatureTable"/>).</summary>
     public LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
 
+    private IReadOnlyList<ExtensionFunctionSet>? _extensionSets;
+
+    /// <summary>The host extension function sets registered with <see cref="WithExtensionFunctions"/> / the builder (empty when none).</summary>
+    public IReadOnlyList<ExtensionFunctionSet> ExtensionFunctions => _extensionSets ?? [];
+
     private StaticContext(StaticNamespaces ns, FunctionLibrary fns) { Namespaces = ns; Functions = fns; }
 
     private StaticContext With(Action<StaticContext> change)
@@ -95,7 +101,20 @@ public sealed class StaticContext
     public StaticContext WithFunctions(FunctionLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
-        return With(c => c.Functions = library);
+        return With(c => { c.Functions = library; c._extensionSets = null; });
+    }
+
+    /// <summary>Adds the functions of a host extension function set (with their signatures) to a private copy of the current library.</summary>
+    public StaticContext WithExtensionFunctions(ExtensionFunctionSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        return With(c =>
+        {
+            var lib = Functions.Clone();
+            set.RegisterInto(lib);
+            c.Functions = lib;
+            c._extensionSets = [.. ExtensionFunctions, set];
+        });
     }
 
     /// <summary>Adds one function to a private copy of the current library.</summary>
@@ -109,7 +128,13 @@ public sealed class StaticContext
     public StaticContext WithLanguageVersion(XPathLanguageVersion version)
     {
         LanguageFeatureTable.For(version); // validates
-        return With(c => { c.LanguageVersion = version; c.Functions = Functions.WithVersion(version); });
+        return With(c =>
+        {
+            c.LanguageVersion = version;
+            c.Functions = Functions.WithVersion(version);
+            // A library rebuilt for another version replays the host functions but not their signatures.
+            if (_extensionSets != null && !ReferenceEquals(c.Functions, Functions)) foreach (var set in _extensionSets) set.RegisterSignaturesInto(c.Functions);
+        });
     }
 
     /// <summary>Returns a copy with XPath 1.0 compatibility mode switched on (default) or off.</summary>
@@ -203,6 +228,14 @@ public sealed class StaticContext
             _fns.Register(name, minArgs, maxArgs, fn);
             return this;
         }
+        /// <summary>Makes the functions of a host extension function set callable (registered with their signatures when the context is built).</summary>
+        public Builder AddExtensionFunctions(ExtensionFunctionSet set)
+        {
+            ArgumentNullException.ThrowIfNull(set);
+            (_extSets ??= []).Add(set);
+            return this;
+        }
+        private List<ExtensionFunctionSet>? _extSets;
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
         public Builder AddVariable(string localName) => AddVariable(new QName("", localName));
         /// <summary>The registry collation URIs are resolved in (default: <see cref="CollationRegistry.Default"/>).</summary>
@@ -217,8 +250,15 @@ public sealed class StaticContext
 
         public StaticContext Build()
         {
-            var sc = new StaticContext(_ns.Clone(), (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version))
+            var lib = (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version);
+            if (_extSets != null)
             {
+                lib = lib.Clone();
+                foreach (var set in _extSets) set.RegisterInto(lib);
+            }
+            var sc = new StaticContext(_ns.Clone(), lib)
+            {
+                _extensionSets = _extSets == null ? null : [.. _extSets],
                 LanguageVersion = _version,
                 BaseUri = _baseUri,
                 VariableNames = _vars == null ? null : new HashSet<QName>(_vars),

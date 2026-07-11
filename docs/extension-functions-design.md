@@ -1,6 +1,17 @@
 # Host extension functions: design (EX1)
 
-Status: design, no engine code yet. Roadmap row: "Host extension functions" in [roadmap.md](roadmap.md). Facts below were checked against the code of this branch; anything not checked is marked *(unverified)*. Task ids EX0..EX9 are implementation tasks; "EX1" as a package name is this analysis only.
+Status: design; EX0 (core model) is implemented, the other packages are not. Roadmap row: "Host extension functions" in [roadmap.md](roadmap.md). Facts below were checked against the code of this branch; anything not checked is marked *(unverified)*. Task ids EX0..EX9 are implementation tasks; "EX1" as a package name is this analysis only.
+
+## Decisions (owner, 2026-11-12)
+
+These answer open questions 2, 3, 4, 9, 10 and 11 of section 11 and override the proposals above where they differ. Questions 1, 5, 6, 7, 8, 12 and 13 stay open.
+
+1. **Object lifetime (question 2).** The host supplies instances. Lifetime beyond that is per transformation, through a service provider the host passes in (`ExtensionContext.Services`, set per transformation by the XSLT integration). The engine never creates objects by reflection on its own: there is no factory type, no activator, no `Type<T>()` that instantiates. Static methods and singletons (a delegate bound to a host instance) work without a provider. Thread-safety of host objects stays with the host.
+2. **Async and node mapping (questions 3, 4).** Methods returning `Task` or `ValueTask` (also `Task<T>`, `ValueTask<T>`) are rejected at registration with a clear error (`XEXT0011`); the engine does not block on them. XDM nodes (`INode`, `XdmNode`, `XdmDocument`) are the default node mapping. `System.Xml.Linq` types (`XElement`, `XNode`) are mapped only through explicit converters the host asks for.
+3. **Errors and `use-when` (questions 10, 11).** A host exception becomes `XEXT0001` (no stack trace by default; `ExceptionDetail` raises it) and is catchable by `xsl:try`/`xsl:catch` and XQuery `try/catch`. The code family stays `XEXT*`. Extension functions in `use-when` are allowed only for functions the host marks deterministic (and that do not use the focus); availability checks (`function-available`) work for every registered function.
+4. **NativeAOT (question 9).** Not a target. JIT expression-tree invokers as designed; a reflection invoker is kept as a fallback (selected by `ExtensionInvokerMode.Reflection`, and used automatically when dynamic code is not available) because it is cheap.
+
+EX0 (core model, implemented) follows these decisions: `Xslt.XPath.Extensions` (`ExtensionFunctionSetBuilder`, `ExtensionFunctionSet`, `ExtensionFunctionDescriptor`, `ExtensionContext`, `ExtensionErrorCodes`), delegate registration for string, double, long, int, decimal, bool, `IItem`, `ISequence`, `XdmSequence` and arrays or sequences of the scalar ones, `RawFunction`, `StaticContext.AddExtensionFunctions` / `WithExtensionFunctions` and `XsltCompilerOptions.ExtensionFunctions` (data only until EX3). The error codes in use: `XEXT0001` host failure, `XEXT0002` result not convertible, `XEXT0003` denied (EX3/EX4), `XEXT0010` unsupported type, `XEXT0011` async, `XEXT0012` reserved namespace, `XEXT0013` duplicate, `XEXT0014` not in the allow-list, `XEXT0015` invalid registration.
 
 ## 1. Requirements and use cases
 
@@ -197,15 +208,15 @@ Sizes: S under 300 changed lines, M 300 to 900, L 900 to 2000. Files are new unl
 ## 11. Open questions for the owner
 
 1. **Reserved set**: is it acceptable that a host can never override a built-in or a W3C namespace (also not `exsl`)? Alternative: allow replacing `exsl:node-set` and vendor namespaces explicitly.
-2. **Lifetimes**: default lifetime of an instance passed to `Type<T>(instance)` is singleton and thread-safe-by-contract; should the default instead be per transformation through a factory?
-3. **Async**: reject `Task` methods (proposed) or block on them (`GetAwaiter().GetResult()`, deadlock risk on single-threaded sync contexts)?
-4. **LINQ to XML / `XmlNode`**: map them (copy in, copy out) or require XDM nodes and `XdmTreeBuilder` (proposed)?
+2. *(Decided 2026-11-12, see Decisions.)* **Lifetimes**: default lifetime of an instance passed to `Type<T>(instance)` is singleton and thread-safe-by-contract; should the default instead be per transformation through a factory?
+3. *(Decided 2026-11-12, see Decisions.)* **Async**: reject `Task` methods (proposed) or block on them (`GetAwaiter().GetResult()`, deadlock risk on single-threaded sync contexts)?
+4. *(Decided 2026-11-12, see Decisions.)* **LINQ to XML / `XmlNode`**: map them (copy in, copy out) or require XDM nodes and `XdmTreeBuilder` (proposed)?
 5. **Streaming**: do hosts need node arguments in streamed mode, i.e. is materialising a subtree for a host call acceptable?
 6. **Per-transformation function replacement** (same signature, different implementation, e.g. per tenant) or only per-transformation services (proposed)?
 7. **Variadic bound**: is a registered bound of 16 arities plus an untyped open-ended registration fine, or must function items exist for every arity?
 8. **Cancellation and timeouts**: add a general `CancellationToken` to the whole run (loop and recursion checkpoints) as part of EX4, or keep it to extension calls only?
-9. **AOT / trimming**: is NativeAOT or trimming a target? If yes, expression-tree compilation needs the reflection or source-generated fallback as the default.
-10. **Error-code namespace**: `XEXT0001..0010` as proposed (like `XSEC0001`), or codes in an `err`-style namespace? Should `XEXT0001` be catchable by `xsl:try` (proposed yes)?
-11. **`use-when` calls**: allow calls of deterministic host functions at compile time (proposed), or availability only?
+9. *(Decided 2026-11-12, see Decisions.)* **AOT / trimming**: is NativeAOT or trimming a target? If yes, expression-tree compilation needs the reflection or source-generated fallback as the default.
+10. *(Decided 2026-11-12, see Decisions.)* **Error-code namespace**: `XEXT0001..0010` as proposed (like `XSEC0001`), or codes in an `err`-style namespace? Should `XEXT0001` be catchable by `xsl:try` (proposed yes)?
+11. *(Decided 2026-11-12, see Decisions.)* **`use-when` calls**: allow calls of deterministic host functions at compile time (proposed), or availability only?
 12. **Date mapping**: `DateOnly` drops the timezone of `xs:date`; accept, or map dates to a library struct that keeps it?
 13. **Extension instructions** (`extension-element-prefixes`) for hosts: wanted as a follow-up package on the same registry?

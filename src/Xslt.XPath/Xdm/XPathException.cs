@@ -6,4 +6,9 @@ public class XPathException : XPathErrorException
     public XPathException(string errorCode, string message) : base(errorCode, $"{errorCode}: {message}")
     {
     }
+
+    /// <summary>As above, keeping the exception that caused the error (for example the exception a host extension function threw).</summary>
+    public XPathException(string errorCode, string message, Exception? innerException) : base(errorCode, $"{errorCode}: {message}", innerException)
+    {
+    }
 }
