@@ -1,0 +1,238 @@
+using System.Xml;
+using Xslt.XPath.Extensions.Invoker;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.XPath.Extensions;
+
+/// <summary>
+/// Collects host functions and produces an immutable <see cref="ExtensionFunctionSet"/>. A builder is not thread-safe; the set it builds is.
+/// Rules checked at registration (an <see cref="ExtensionRegistrationException"/> with an <see cref="ExtensionErrorCodes"/> code): the
+/// namespace must be non-empty and not reserved, and inside the allow-list when <see cref="AllowNamespaces"/> was called; a (namespace, name,
+/// arity) is registered once; every .NET type in a signature must be mapped; <c>Task</c> and <c>ValueTask</c> methods are rejected. The engine never creates
+/// objects of its own accord: the host passes delegates (bound to host instances) or static methods.
+/// </summary>
+public sealed class ExtensionFunctionSetBuilder
+{
+    /// <summary>Namespaces a host can never register functions in: the standard ones and the engine's own (the same reserved set as XTSE0080, plus <c>err</c>, <c>map</c>, <c>array</c>, <c>local</c> and EXSLT common).</summary>
+    public static IReadOnlySet<string> ReservedNamespaces { get; } = new HashSet<string>(StringComparer.Ordinal)
+    {
+        StaticNamespaces.XPathFunctionsNamespace,
+        "http://www.w3.org/2001/XMLSchema",
+        "http://www.w3.org/2001/XMLSchema-instance",
+        "http://www.w3.org/2005/xpath-functions/math",
+        "http://www.w3.org/2005/xpath-functions/map",
+        "http://www.w3.org/2005/xpath-functions/array",
+        "http://www.w3.org/1999/XSL/Transform",
+        "http://www.w3.org/2005/xqt-errors",
+        "http://www.w3.org/XML/1998/namespace",
+        "http://www.w3.org/2005/xquery-local-functions",
+        "http://exslt.org/common",
+    };
+
+    private sealed record Pending(string Namespace, string Local, int Min, int Max, DelegatePlan? Plan, Func<ExtensionContext, ISequence[], ISequence>? Raw,
+        FunctionSignature? Signature, ExtensionFunctionOptions Options);
+
+    private readonly List<Pending> _pending = [];
+    private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
+    private HashSet<string>? _allowed;
+    private IServiceProvider? _services;
+    private ExtensionExceptionDetail _detail = ExtensionExceptionDetail.Type;
+    private ExtensionInvokerMode _mode = ExtensionInvokerMode.Compiled;
+
+    /// <summary>
+    /// Restricts the namespaces functions may be registered in to exactly these (a host policy on top of the reserved set; a registration outside it is
+    /// <see cref="ExtensionErrorCodes.NamespaceNotAllowed"/>). Without a call every non-reserved namespace is allowed. Calling it again replaces the list.
+    /// </summary>
+    public ExtensionFunctionSetBuilder AllowNamespaces(params string[] namespaceUris)
+    {
+        ArgumentNullException.ThrowIfNull(namespaceUris);
+        _allowed = new HashSet<string>(namespaceUris, StringComparer.Ordinal);
+        foreach (var ns in _namespaces) CheckAllowed(ns);
+        return this;
+    }
+
+    /// <summary>Registers functions in one namespace (the allow-list unit).</summary>
+    public ExtensionFunctionSetBuilder Namespace(string namespaceUri, Action<ExtensionNamespaceBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        CheckNamespace(namespaceUri);
+        _namespaces.Add(namespaceUri);
+        configure(new ExtensionNamespaceBuilder(this, namespaceUri));
+        return this;
+    }
+
+    /// <summary>The service provider reachable through <see cref="ExtensionContext.Services"/> (the host's own services; a per-transformation scope is supplied by the XSLT integration).</summary>
+    public ExtensionFunctionSetBuilder Services(IServiceProvider? services) { _services = services; return this; }
+
+    /// <summary>How much of a host exception reaches the XPath error (default: function name and exception type, no message and no stack trace).</summary>
+    public ExtensionFunctionSetBuilder ExceptionDetail(ExtensionExceptionDetail detail) { _detail = detail; return this; }
+
+    /// <summary>Selects compiled expression trees (default; falls back to reflection where dynamic code is not available) or the reflection invoker.</summary>
+    public ExtensionFunctionSetBuilder InvokerMode(ExtensionInvokerMode mode) { _mode = mode; return this; }
+
+    /// <summary>
+    /// Registers a typed function: the .NET signature of <paramref name="function"/> is the XPath signature. Supported types: <see cref="string"/>,
+    /// <see cref="double"/>, <see cref="long"/>, <see cref="int"/>, <see cref="decimal"/>, <see cref="bool"/>, <see cref="IItem"/>, <see cref="ISequence"/>,
+    /// <see cref="XdmSequence"/>, <c>Nullable&lt;T&gt;</c> and nullable-annotated <c>string?</c> (occurrence <c>?</c>), and arrays or sequences
+    /// (<c>IEnumerable&lt;T&gt;</c>, <c>IReadOnlyList&lt;T&gt;</c>, <c>List&lt;T&gt;</c> ...) of the scalar ones (occurrence <c>*</c>). A first parameter of
+    /// type <see cref="ExtensionContext"/> is injected and is not an XPath parameter.
+    /// </summary>
+    public ExtensionFunctionSetBuilder Function(string namespaceUri, string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        string display = Validate(namespaceUri, name);
+        var options = Configure(configure);
+        var plan = DelegatePlan.Analyze(function, display);
+        if (options.ReturnTypeText != null && plan.Result.Shape is not (Shape.RawSequence or Shape.RawXdm))
+            throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: Returns(...) applies only to results of type ISequence or XdmSequence");
+        if (options.ReturnTypeText != null) ParseType(display, options.ReturnTypeText);
+        int arity = plan.Parameters.Length;
+        Add(new Pending(namespaceUri, name, arity, arity, plan, null, null, options));
+        return this;
+    }
+
+    /// <summary>
+    /// Registers a function with full control: it receives the unconverted arguments (<paramref name="min"/>..<paramref name="max"/> of them, a negative
+    /// maximum means variadic) and returns the result. A <paramref name="signature"/> (only for one arity) makes function items typed; without one the
+    /// function item is untyped (<c>item()*</c>).
+    /// </summary>
+    public ExtensionFunctionSetBuilder RawFunction(string namespaceUri, string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
+        FunctionSignature? signature = null, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        string display = Validate(namespaceUri, name);
+        if (min < 0 || (max >= 0 && max < min)) throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: invalid arity range {min}..{max}");
+        if (signature != null && (min != max || signature.ParamTypes.Length != min))
+            throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: a signature requires a single arity equal to its number of parameters");
+        var options = Configure(configure);
+        if (options.ReturnTypeText != null) ParseType(display, options.ReturnTypeText);
+        Add(new Pending(namespaceUri, name, min, max, null, function, signature, options));
+        return this;
+    }
+
+    internal void AddDelegate(string ns, string name, Delegate function, Action<ExtensionFunctionOptions>? configure) => Function(ns, name, function, configure);
+
+    internal void AddRaw(string ns, string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function, FunctionSignature? signature, Action<ExtensionFunctionOptions>? configure) =>
+        RawFunction(ns, name, min, max, function, signature, configure);
+
+    private static ExtensionFunctionOptions Configure(Action<ExtensionFunctionOptions>? configure)
+    {
+        var o = new ExtensionFunctionOptions();
+        configure?.Invoke(o);
+        return o;
+    }
+
+    private static Ast.SequenceType ParseType(string display, string text)
+    {
+        try { return Functions.Signatures.SignatureParser.Type(text); }
+        catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException)
+        {
+            throw new ExtensionRegistrationException(ExtensionErrorCodes.UnsupportedType, $"Extension function {display}: unknown or invalid XDM type '{text}'");
+        }
+    }
+
+    private void CheckNamespace(string namespaceUri)
+    {
+        ArgumentNullException.ThrowIfNull(namespaceUri);
+        if (namespaceUri.Length == 0) throw new ExtensionRegistrationException(ExtensionErrorCodes.ReservedNamespace, "Extension functions must be in a non-empty namespace");
+        if (ReservedNamespaces.Contains(namespaceUri)) throw new ExtensionRegistrationException(ExtensionErrorCodes.ReservedNamespace, $"The namespace '{namespaceUri}' is reserved and cannot hold extension functions");
+        CheckAllowed(namespaceUri);
+    }
+
+    private void CheckAllowed(string namespaceUri)
+    {
+        if (_allowed != null && !_allowed.Contains(namespaceUri))
+            throw new ExtensionRegistrationException(ExtensionErrorCodes.NamespaceNotAllowed, $"The namespace '{namespaceUri}' is not in the allow-list of this builder");
+    }
+
+    private string Validate(string namespaceUri, string name)
+    {
+        CheckNamespace(namespaceUri);
+        ArgumentNullException.ThrowIfNull(name);
+        try { XmlConvert.VerifyNCName(name); }
+        catch (XmlException) { throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"'{name}' is not a valid function name (an NCName is required)"); }
+        return $"Q{{{namespaceUri}}}{name}";
+    }
+
+    private void Add(Pending p)
+    {
+        foreach (var other in _pending)
+        {
+            if (other.Namespace != p.Namespace || other.Local != p.Local) continue;
+            if (p.Min <= (other.Max < 0 ? int.MaxValue : other.Max) && other.Min <= (p.Max < 0 ? int.MaxValue : p.Max))
+                throw new ExtensionRegistrationException(ExtensionErrorCodes.Duplicate, $"Extension function Q{{{p.Namespace}}}{p.Local} is already registered for an overlapping arity");
+        }
+        _namespaces.Add(p.Namespace);
+        _pending.Add(p);
+    }
+
+    /// <summary>Produces the immutable set; the builder can be reused (later registrations do not affect sets built earlier).</summary>
+    public ExtensionFunctionSet Build()
+    {
+        var runtime = new ExtensionRuntime(_services, _detail);
+        bool reflection = _mode == ExtensionInvokerMode.Reflection || !System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeCompiled;
+        var ordered = _pending.OrderBy(p => p.Namespace, StringComparer.Ordinal).ThenBy(p => p.Local, StringComparer.Ordinal).ThenBy(p => p.Min).ToArray();
+        var descriptors = new ExtensionFunctionDescriptor[ordered.Length];
+        var adapters = new ExtensionFunctionAdapter[ordered.Length];
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            var p = ordered[i];
+            var name = new QName(p.Namespace, p.Local);
+            string display = $"Q{{{p.Namespace}}}{p.Local}#{p.Min}" + (p.Max == p.Min ? "" : p.Max < 0 ? "..*" : ".." + p.Max);
+            Ast.SequenceType? resultCheck = p.Options.ReturnTypeText is { } rt ? ParseType(display, rt) : null;
+            ExtensionFunctionAdapter adapter;
+            FunctionSignature? signature = p.Signature;
+            IReadOnlyList<string>? paramTypes = null;
+            string? returnType = p.Options.ReturnTypeText;
+            bool usesContext;
+            if (p.Plan is { } plan)
+            {
+                usesContext = plan.UsesContext;
+                var paramSeq = plan.Parameters.Select(c => c.Type!).ToArray();
+                paramTypes = plan.Parameters.Select(c => c.XdmType).ToArray();
+                returnType ??= plan.Result.XdmType;
+                signature = new FunctionSignature(paramSeq, resultCheck ?? plan.Result.Type!);
+                adapter = new ExtensionFunctionAdapter(name, display, usesContext, () => reflection ? plan.CreateReflectionInvoker(display) : plan.CompileExpressionTree(display), resultCheck, runtime);
+            }
+            else
+            {
+                usesContext = true;
+                var raw = p.Raw!;
+                if (signature != null && resultCheck != null) signature = new FunctionSignature(signature.ParamTypes, resultCheck);
+                adapter = new ExtensionFunctionAdapter(name, display, true, () => (_, ec, args) => raw(ec!, args), resultCheck, runtime);
+            }
+            adapters[i] = adapter;
+            descriptors[i] = new ExtensionFunctionDescriptor(name, p.Min, p.Max, paramTypes, p.Plan != null ? returnType : null, signature, p.Plan?.UsesContext ?? false, p.Plan == null, p.Options, adapter.Invoke);
+        }
+        return new ExtensionFunctionSet(descriptors, adapters, _services, _detail, _namespaces);
+    }
+}
+
+/// <summary>Registers functions inside one namespace block of <see cref="ExtensionFunctionSetBuilder.Namespace"/>.</summary>
+public sealed class ExtensionNamespaceBuilder
+{
+    private readonly ExtensionFunctionSetBuilder _owner;
+    private readonly string _namespace;
+
+    internal ExtensionNamespaceBuilder(ExtensionFunctionSetBuilder owner, string ns) { _owner = owner; _namespace = ns; }
+
+    /// <summary>The namespace URI of this block.</summary>
+    public string NamespaceUri => _namespace;
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function"/>.</summary>
+    public ExtensionNamespaceBuilder Function(string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.RawFunction"/>.</summary>
+    public ExtensionNamespaceBuilder RawFunction(string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
+        FunctionSignature? signature = null, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddRaw(_namespace, name, min, max, function, signature, configure);
+        return this;
+    }
+}

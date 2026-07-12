@@ -17,7 +17,7 @@ public enum Status
 
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE").</param>
 /// <param name="Actual">For failures: "error:CODE", "value", "not-implemented", "crash: Type: message" or "timeout".</param>
-public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "")
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string SchemaClass = "")
 {
     public string Key => Set + "/" + Test;
 }
