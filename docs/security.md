@@ -3,7 +3,8 @@
 The processor is safe by default: it never reads or writes outside the directories it was given and never touches the network
 unless the host opts in. All knobs live in one public class, `XsltSecurityOptions`
 (`XsltCompilerOptions.Security`, copied into the `XsltExecutable`, overridable per run with `XsltTransformation.Security`).
-nSee [security-analysis.md](security-analysis.md) for the threat model review, known gaps and the planned unified policy.
+
+See [security-analysis.md](security-analysis.md) for the threat model review, known gaps and the planned unified policy.
 
 ## Threat model
 
