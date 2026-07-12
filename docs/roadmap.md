@@ -58,6 +58,7 @@ Measure first, then optimize in independent streams, each justified by a measure
 | Feature | Status |
 | --- | --- |
 | Benchmark project with realistic stylesheets and inputs, a deterministic large-document generator, memory and GC measurement, JSON baseline with compare command ([benchmarking.md](benchmarking.md), `tools/Benchmarks`) and a streaming memory harness (`tools/StreamBench`) | done |
+| **Quick benchmark profile:** a short deterministic run (about a minute, allocation-focused plus a few timing scenarios) usable on every change; committed baseline, per-package increments measured against it and reported with every merge (the full suite stays for periodic runs) | in progress |
 | Stress tests, run on demand: deep recursion, 500,000-item grouping/keys/sort, document batches, wide documents, concurrency (one executable shared across threads) | partial: scenarios exist; leak check and a statement of enforced limits open |
 | Edge-case catalogue with explicit limits or error codes (pathological regexes, huge `xsl:number` ranges, deep include/import chains, very large sorts) | open |
 | `xsl:number level="any"` made near-linear | done |
@@ -66,6 +67,7 @@ Measure first, then optimize in independent streams, each justified by a measure
 | Function-call and template-application hot path (allocation per call and per `apply-templates`); name interning and template-rule indexing | open |
 | Memory of large documents: tree build cost, span-based tokenizing and parsing (including the UTF-8 token source of the cursor), node-tree memory model (namespace storage, string sharing) | open |
 | Remaining streams: compiled evaluation of hot paths; regex caching; allocation-free serialization; arbitrary-precision numerics with a small-value fast path; persistent map and array structures | open |
+| **Cost evaluation of the XQuery front end** (parser and evaluator extensions live in `Xslt.XPath`): at the end of the XQuery work measure assembly size, startup, allocations and throughput of the XPath and XSLT default paths against the baseline, and decide whether to split the XQuery front end into `Xslt.XQuery` | open (planned for the end) |
 | Exit: published baseline and final numbers, no known O(N^2) hot path, documented memory and throughput characteristics, a clear statement of the enforced limits | open |
 
 ## Security
@@ -75,7 +77,7 @@ Existing: security defaults for DTDs and entities, file and network read policy,
 | Feature | Status | Reference |
 | --- | --- | --- |
 | **Security analysis and default-policy review:** every capability that reaches outside the transformation (URI access by `document()`, `doc()`, `collection()`, `unparsed-text`, `xsl:include`/`xsl:import`/`xsl:use-package`, `xsl:result-document`, schema location hints, `fn:transform`, `xsl:evaluate`, `fn:load-xquery-module`, host extension functions, DTD and entity processing) is reviewed for abuse (SSRF, local file disclosure, path traversal, resource exhaustion, XXE, injection through dynamic evaluation); decide per capability whether it is available without an explicit switch, behind a switch, or limited by an allow-list (for example URI access limited to an allow-list of schemes, hosts and base directories wherever the specifications do not forbid it); resource limits (recursion depth, output size, time, memory); documented threat model and tests | in design | [security.md](security.md) |
-| Implementation of the agreed policy (allow-lists, defaults, limits, tests) | open | [security.md](security.md) |
+| Implementation of the agreed policy (allow-lists, defaults, limits, tests); the owner's task specification is [security-task-suggestion.md](security-task-suggestion.md) | open | [security.md](security.md) |
 
 ## Release
 
