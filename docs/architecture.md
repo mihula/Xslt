@@ -26,6 +26,12 @@ flowchart LR
 
 `XPathExpression.Compile(xpath, sc)` runs steps 1-4 once; `Evaluate(ctx)` runs step 5 any number of times. `XPathEvaluator.Evaluate(string, ...)` is a convenience that parses and evaluates without the checker.
 
+## Goal and cost principle
+
+Goal: a standard, native (fully managed) XSLT/XPath library that covers the specifications, is fast, secure and economical with memory, and has no external package dependencies (the `src` projects have no `PackageReference`; only the in-box .NET libraries are used).
+
+Cost principle for every change: the default path of an ordinary stylesheet or expression must not pay for a feature that most users do not use. A marginal feature that raises complexity or memory, or adds steps to the common run, ships **opt-in** (an option, a language-version flag or a separate project) and must show that the default path is unchanged. Existing examples: schema awareness (annotation storage stays null for untyped documents, measured at +16 bytes per document), streamability analysis and streaming execution (off by default), host extension functions (null by default), dynamic evaluation (a switch), XQuery syntax (only under the XQuery language version). Evidence is required, not assumed: `tools/Benchmarks` (`compare --metric alloc` against the committed baseline must show no regression on the default scenarios) next to the conformance gates, see [benchmarking.md](benchmarking.md).
+
 ## Layering and namespaces
 
 ```
