@@ -43,6 +43,7 @@ public static partial class XPathEvaluator
             case ComputedKind.Text:
             {
                 var content = ConstructorContent(cc, c);
+                if (content.Count > 0 && Atomics.ContainsArray(content)) content = Atomics.AtomizeToSequence(content);
                 return content.Count == 0 ? Seq.Empty : ContentBuilder.NewText(ContentBuilder.JoinAtomized(content));
             }
             case ComputedKind.Comment:

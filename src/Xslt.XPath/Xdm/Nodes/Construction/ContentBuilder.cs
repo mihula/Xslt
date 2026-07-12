@@ -184,7 +184,11 @@ public sealed class ContentBuilder
                 break;
             case NodeKind.Element: CopyElement(n, top: true); break;
             case NodeKind.Attribute: AddAttribute(n.Name, n.StringValue); break;
-            case NodeKind.Namespace: AddNamespaceDeclaration(n.Name.Local, n.StringValue); break;
+            case NodeKind.Namespace:
+                // the xml prefix is implicitly bound on every element: it needs no declaration
+                if (n.Name.Local == "xml") { if (_frames.Count == 0) AddNamespaceDeclaration("xml", n.StringValue); else if (_frames.Peek().HasContent) throw new XPathException("XQTY0024", "A namespace node follows other content in an element constructor"); }
+                else AddNamespaceDeclaration(n.Name.Local, n.StringValue);
+                break;
             case NodeKind.Text: AddText(n.StringValue); break;
             case NodeKind.Comment: AddComment(n.StringValue); break;
             case NodeKind.ProcessingInstruction: AddProcessingInstruction(n.Name.Local, n.StringValue); break;

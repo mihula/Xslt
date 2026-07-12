@@ -192,6 +192,22 @@ public class ComputedConstructorTests
     }
 
     [Fact]
+    public void ParentlessNamespaceNodeDoesNotLeakItsScratchElement()
+    {
+        Assert.Equal("1", Eval("count(namespace p { 'urn:p' }/ancestor-or-self::node())"));
+        Assert.Equal("true", Eval("let $n := namespace p { 'urn:p' } return root($n) is $n"));
+    }
+
+    [Fact]
+    public void XmlNamespaceNodesNeedNoDeclarationAndEmptyArraysGiveNoText()
+    {
+        // copying the namespace nodes of an element does not declare the implicit xml prefix
+        Assert.Equal("x,xml", Eval("string-join(sort(in-scope-prefixes(element e { /r/namespace::* })), ',')", null, "<r xmlns:x='urn:x'/>"));
+        Assert.Equal("0", Eval("count(text { [] })"));
+        Assert.Equal("xml", Eval("string-join(in-scope-prefixes(element e { namespace xml { 'http://www.w3.org/XML/1998/namespace' } }), ',')"));
+    }
+
+    [Fact]
     public void NamespaceNodeInContentDeclaresTheNamespace()
     {
         Assert.Equal("urn:p", Eval("namespace-uri-for-prefix('p', element e { namespace p { 'urn:p' } })"));
