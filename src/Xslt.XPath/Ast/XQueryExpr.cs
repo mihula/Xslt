@@ -73,7 +73,8 @@ public sealed record DirPI(string Target, string Content) : XQueryExpr;
 public enum ComputedKind { Element, Attribute, Document, Text, Comment, ProcessingInstruction, Namespace }
 
 /// <summary><c>element name { content }</c> and friends: <c>Name</c> for a literal name, <c>NameExpr</c> for <c>{ expr }</c> (both null for document/text/comment).</summary>
-public sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content) : XQueryExpr;
+/// <remarks><c>InScope</c> is a snapshot of the parse-time namespaces (prolog declarations and enclosing direct-constructor <c>xmlns</c> scopes) taken when <c>NameExpr</c> is present: a string name is resolved with it at run time.</remarks>
+public sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content, Xslt.XPath.Parsing.StaticNamespaces? InScope = null) : XQueryExpr;
 
 /// <summary>String constructor <c>``[ text `{ expr }` text ]``</c> (the parser may desugar it to concatenation).</summary>
 public sealed record StringConstructor(Expr[] Parts) : XQueryExpr;

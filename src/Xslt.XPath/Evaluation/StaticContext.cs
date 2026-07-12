@@ -1,5 +1,7 @@
+using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
+using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
@@ -53,6 +55,11 @@ public sealed class StaticContext
     /// operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
     /// </summary>
     public bool StrictQNameConstructor { get; private set; }
+    /// <summary>
+    /// The in-scope schema components (types and global element/attribute declarations). Never null: the default is
+    /// <see cref="BuiltInSchemaContext.Instance"/> (untyped processing, built-in types only), which keeps the untyped fast paths.
+    /// </summary>
+    public ISchemaContext Schema { get; private set; } = BuiltInSchemaContext.Instance;
 
     /// <summary>
     /// The XPath language level (default <see cref="XPathLanguageVersion.XPath20"/>). It is part of the compiled expression: the parser and the
@@ -61,6 +68,11 @@ public sealed class StaticContext
     public XPathLanguageVersion LanguageVersion { get; private set; } = XPathLanguageVersion.XPath20;
     /// <summary>The syntax and semantics switches of <see cref="LanguageVersion"/> (see <see cref="LanguageFeatureTable"/>).</summary>
     public LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
+
+    private IReadOnlyList<ExtensionFunctionSet>? _extensionSets;
+
+    /// <summary>The host extension function sets registered with <see cref="WithExtensionFunctions"/> / the builder (empty when none).</summary>
+    public IReadOnlyList<ExtensionFunctionSet> ExtensionFunctions => _extensionSets ?? [];
 
     private StaticContext(StaticNamespaces ns, FunctionLibrary fns) { Namespaces = ns; Functions = fns; }
 
@@ -95,7 +107,20 @@ public sealed class StaticContext
     public StaticContext WithFunctions(FunctionLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
-        return With(c => c.Functions = library);
+        return With(c => { c.Functions = library; c._extensionSets = null; });
+    }
+
+    /// <summary>Adds the functions of a host extension function set (with their signatures) to a private copy of the current library.</summary>
+    public StaticContext WithExtensionFunctions(ExtensionFunctionSet set)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        return With(c =>
+        {
+            var lib = Functions.Clone();
+            set.RegisterInto(lib);
+            c.Functions = lib;
+            c._extensionSets = [.. ExtensionFunctions, set];
+        });
     }
 
     /// <summary>Adds one function to a private copy of the current library.</summary>
@@ -109,7 +134,13 @@ public sealed class StaticContext
     public StaticContext WithLanguageVersion(XPathLanguageVersion version)
     {
         LanguageFeatureTable.For(version); // validates
-        return With(c => { c.LanguageVersion = version; c.Functions = Functions.WithVersion(version); });
+        return With(c =>
+        {
+            c.LanguageVersion = version;
+            c.Functions = Functions.WithVersion(version);
+            // A library rebuilt for another version replays the host functions but not their signatures.
+            if (_extensionSets != null && !ReferenceEquals(c.Functions, Functions)) foreach (var set in _extensionSets) set.RegisterSignaturesInto(c.Functions);
+        });
     }
 
     /// <summary>Returns a copy with XPath 1.0 compatibility mode switched on (default) or off.</summary>
@@ -118,10 +149,23 @@ public sealed class StaticContext
     /// <summary>A copy with the XSD 1.1 rules switched on or off (see <see cref="Xsd11"/>).</summary>
     public StaticContext WithXsd11(bool enabled = true) => With(c => c.Xsd11 = enabled);
 
+    /// <summary>A copy with the given schema context in scope (null restores the built-in one); see <see cref="Schema"/>.</summary>
+    public StaticContext WithSchema(ISchemaContext? schema) => With(c => c.Schema = schema ?? BuiltInSchemaContext.Instance);
+
     /// <summary>Returns a copy with the XPath 2.0 rule for <c>xs:QName()</c> switched on (default) or off (see <see cref="StrictQNameConstructor"/>).</summary>
     public StaticContext WithStrictQNameConstructor(bool enabled = true) => With(c => c.StrictQNameConstructor = enabled);
 
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
+
+    /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
+    public Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
+
+    /// <summary>A copy with other XQuery construction settings (the prolog processor of the XQuery module sets them).</summary>
+    public StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return With(c => c.Construction = options);
+    }
 
     /// <summary>Declares the statically known variables (enables XPST0008 detection at compile time). Replaces earlier declarations.</summary>
     public StaticContext WithVariables(IEnumerable<QName> names) => With(c => c.VariableNames = new HashSet<QName>(names));
@@ -203,6 +247,14 @@ public sealed class StaticContext
             _fns.Register(name, minArgs, maxArgs, fn);
             return this;
         }
+        /// <summary>Makes the functions of a host extension function set callable (registered with their signatures when the context is built).</summary>
+        public Builder AddExtensionFunctions(ExtensionFunctionSet set)
+        {
+            ArgumentNullException.ThrowIfNull(set);
+            (_extSets ??= []).Add(set);
+            return this;
+        }
+        private List<ExtensionFunctionSet>? _extSets;
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
         public Builder AddVariable(string localName) => AddVariable(new QName("", localName));
         /// <summary>The registry collation URIs are resolved in (default: <see cref="CollationRegistry.Default"/>).</summary>
@@ -217,8 +269,15 @@ public sealed class StaticContext
 
         public StaticContext Build()
         {
-            var sc = new StaticContext(_ns.Clone(), (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version))
+            var lib = (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version);
+            if (_extSets != null)
             {
+                lib = lib.Clone();
+                foreach (var set in _extSets) set.RegisterInto(lib);
+            }
+            var sc = new StaticContext(_ns.Clone(), lib)
+            {
+                _extensionSets = _extSets == null ? null : [.. _extSets],
                 LanguageVersion = _version,
                 BaseUri = _baseUri,
                 VariableNames = _vars == null ? null : new HashSet<QName>(_vars),

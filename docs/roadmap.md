@@ -1,6 +1,6 @@
 # Roadmap
 
-The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). The owner's original performance requirements (translated from Czech), with their current status: [performance-optimization-notes.md](performance-optimization-notes.md).
+The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). **Guiding principle:** the default path stays small, fast and safe; a marginal feature that adds complexity, memory or steps to the common run is opt-in and must prove the default path is unchanged (benchmark allocation compare plus conformance gates on every change; see [architecture.md](architecture.md#goal-and-cost-principle)). The owner's original performance requirements (translated from Czech), with their current status: [performance-optimization-notes.md](performance-optimization-notes.md).
 
 ## XPath, XDM and F&O
 
@@ -95,7 +95,7 @@ Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE165
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
-| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values | in progress |
+| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values (SC0: wrapper `XsAnnotated`, option B, chosen on allocation measurements, see [schema-design.md](schema-design.md) section 3a) | done |
 | 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
 | 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
 | 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |
