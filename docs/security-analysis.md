@@ -177,3 +177,52 @@ Streaming, schema and extension-function designs consume the policy through SEC4
 7. Should limit errors be catchable by `xsl:try`/`fn:error` handlers (convenient, but lets a stylesheet suppress DoS protection)?
 8. Is the host-extension author really out of scope, or should extension functions run with a restricted `IExtensionContext` (no raw `File`/`HttpClient` guarantees are possible in .NET anyway)?
 9. Which spec sections should be re-verified before release? Unverified here: XSLT 3.0 10.4/27.6/4.7 wording, F&O 14.6 (fn:doc, unparsed-text), 16.3 (fn:transform), 5.6 regex limits; the fetch tool could not reach them.
+10. The spec asks for deliverables in `docs/security/`; is splitting this file there (SEC12) acceptable, or should it stay one document?
+
+## 7. Alignment with the owner's specification (`security-task-suggestion.md`)
+
+This file is the SEC1 baseline for the specification's sections 1-9. SEC12 later splits it into the four `docs/security/` documents once the code facts have settled. "Out of scope" means design only.
+
+| Spec section | Status | Evidence / task |
+|---|---|---|
+| 1 Assessment | done (1, 2) | No cancellation or timeout exists (no `CancellationToken` in `src`); only `RecursionGuard` (`Errors.cs:35`). Trusted vs untrusted stylesheet/source: profiles in 3.2. |
+| 2 Policy, common authorization | designed (3) | Choke point is `AccessScope.Open` plus the XML reader settings; every bypass found (F1, F2, F9, F12) skips it. SEC4, SEC7, SEC8; nested runs F6/SEC9; SEC11 adds an inventory test failing on any `File.*`, `XmlReader.Create`, `HttpClient` use outside the policy classes. |
+| 3 XML parser | covered | External DTD/entities safe by default (F15), entity cap verified but `parse-xml` has its own settings (F9). `XmlReader` nesting is iterative (100 000 deep loads, F10); the XPath parser is not (F3). Input size limit: SEC5. |
+| 4 SSRF / filesystem | covered (matrix 1-15; F1, F2, F7, F8, F11, F14) | Redirects, private ranges, metadata address, URI normalisation, alternate schemes (only file/http/https handled), indirect loading through included stylesheets (same `AccessScope`, `ModuleLoader.cs:75`). `xsl:stream` is the old draft name; the engine has `xsl:source-document` (row 29). SEC7. |
+| 5 Extension functions / code execution | satisfied by design | `XsltCompilerOptions.ExtensionFunctions` (`XsltCompilerOptions.EX0.cs`) is null by default, an immutable explicitly registered set. No `Assembly.Load`, `Activator`, `Reflection.Emit`, `Process`, method lookup or script support in `src` (grep). Open for EX3: nested `fn:transform`/`xsl:evaluate` must inherit the set (added to SEC9); registration by delegate, never by type scan. |
+| 6 DoS | covered (matrix 19-25; F3-F5, F10) | Reliable in the runtime: depth counters, entity cap, regex timeout, pre-checks, output counter, cooperative token/deadline. Not reliable: a hard memory cap and preemption of blocking host calls; documented, process isolation recommended for hostile tenants. |
+| 7 Test suite | planned (SEC11) | Subfolders as the spec; each finding a test with threat/context/expected/observed/mechanism; mock HTTP via loopback `HttpListener`; crash tests (F3) in a child process. |
+| 8 Fuzzing | planned (SEC13) | XPath parser, stylesheet compile, URI/path normalisation; conformance corpora as seeds. |
+| 9 CVE review | SEC12; identifiers **unverified** (recollection only) | See 7.1. |
+| 10 Deliverables | A/B/F: SEC12 (+SEC10); C: SEC12; D: SEC11; E: SEC2..SEC10 | |
+
+### 7.1 CVE applicability (verify against advisories in SEC12)
+
+| CVE | Root cause as recalled | Applicability | Test |
+|---|---|---|---|
+| CVE-2022-34169 Xalan-J | XSLTC bytecode generation, integer truncation | Not applicable: interpreted model, no IL; keep (grep gate for `Reflection.Emit`) | gate |
+| CVE-2019-11068 libxslt | read/write security checks bypassed by another URI form | Potentially applicable: lexical path checks (F11), check on string rather than opened resource | SEC7 alias tests (`..`, `%2e`, junction, 8.3, `\\?\`, UNC, redirect) |
+| CVE-2025-24855, CVE-2024-55549, CVE-2021-30560 | native use-after-free | Not applicable to managed code; lesson: caches outliving their tree (F2 static cache) | none |
+| CVE-2026-58400 GeoNetwork/Saxon | unsafe integration, dynamic features on untrusted input | Potentially applicable: `xsl:evaluate`, `fn:transform`, `ExtensionFunctions` enabled by the host | SEC9 gates |
+
+## 8. Cost principle (docs/architecture.md "Goal and cost principle")
+
+Checks sit at boundaries and add nothing to the default path of a stylesheet that does not cross them.
+
+- Always on, once per resource or compile: document open, result-document, HTTP, reader settings, parse-time nesting counter.
+- Per-item enforcement (fuel tick, deadline poll, output and node counters, string pre-checks) is the only measurable cost, so it is **opt-in**: active only when a limit or `CancellationToken` is set (the evaluator reads one nullable `Run.Budget`; null means no tick). SEC6 compares (a) a local counter checked at call/iteration boundaries every 1024 ticks with (b) a separate budgeted evaluator chosen at construction (zero cost unused, duplicated code, rejected unless (a) regresses). The output counter piggybacks on the sink's chunk flush.
+- Amends 3.2: fuel, node and output limits belong to the `Restricted` preset, not to the library default. The default stays boundary-only (today's defaults plus F1, F2, F9 fixes), which is allocation-neutral. `Regex.MatchTimeout` is measured before becoming default.
+- Gate of every task: `tools/Benchmarks compare --metric alloc` shows no regression on the default scenarios without a policy (and is reported with `Restricted`), plus unchanged conformance gates.
+
+### 8.1 Added and amended tasks
+
+| Task | Goal | Depends | Wave |
+|---|---|---|---|
+| SEC4 (amended) | API follows existing conventions: `XsltCompilerOptions.Security` stays; presets `Restricted`/`Permissive`; spec flags map: `AllowFileAccess`/`AllowNetworkAccess` to `Read.Schemes`, `AllowExtensionFunctions` to `Features`, `MaxExecutionTime` to `WallClockTimeout`, `MaxOutputBytes` to `MaxOutputCharacters` (bytes are known only after encoding; documented) | SEC2, SEC3 | 2 |
+| SEC6 (amended) | Budget opt-in per section 8; alloc benchmark is the acceptance gate | SEC4 | 3 |
+| SEC9 (amended) | Also: nested runs inherit `ExtensionFunctions` and the budget | SEC5, SEC6 | 4 |
+| SEC11 (amended) | Spec layout, positive tests (authorised access still works), bypass-inventory test | SEC4.. | continuous |
+| SEC12 | Split docs into `docs/security/` (assessment, policy, CVE review verified against advisories, summary) | SEC10 | 5 |
+| SEC13 | Fuzzing harness (XPath parser, stylesheet compile, URI/path normalisation); minimised crashes become SEC11 tests | SEC3, SEC4 | 3-4, parallel |
+
+Out of scope: preemptive time and hard memory guarantees (not achievable in managed code), reflection hardening (no reflection exists; only a regression gate), script execution (not implemented, stays so).
