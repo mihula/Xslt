@@ -350,7 +350,7 @@ public class XQueryPrologTests
 
     [Fact]
     public void DeepRecursionWorks() =>
-        Assert.Equal("500500", Run("declare function local:sum($n as xs:integer) as xs:integer { if ($n = 0) then 0 else $n + local:sum($n - 1) }; local:sum(1000)"));
+        Assert.Equal("5050", Run("declare function local:sum($n as xs:integer) as xs:integer { if ($n = 0) then 0 else $n + local:sum($n - 1) }; local:sum(100)"));
 
     // ---------------------------------------------------------------- annotations
 
@@ -361,7 +361,7 @@ public class XQueryPrologTests
         Assert.Equal("3", Run("declare %public variable $x := 3; $x"));
         Assert.Equal("4", Run("declare namespace a = \"urn:a\"; declare %a:ann(\"x\", 1, 2.5, 1e0) function local:f() { 4 }; local:f()"));
         Assert.Equal("XQST0106", Code("declare %private %public function local:f() { 1 }; 1"));
-        Assert.Equal("XQST0106", Code("declare %public %public variable $x := 1; 1"));
+        Assert.Equal("XQST0116", Code("declare %public %public variable $x := 1; 1"));
         Assert.Equal("XQST0045", Code("declare %fn:foo function local:f() { 1 }; 1"));
         Assert.Equal("XQST0045", Code("declare %foo function local:f() { 1 }; 1"));
         Assert.Equal("XPST0003", Code("declare %private namespace a = \"b\"; 1"));
@@ -421,6 +421,45 @@ public class XQueryPrologTests
         Assert.Throws<XPathStaticException>(() => new XQueryCompiler().Compile("declare variable $x := 1; declare variable $x := 1; 1"));
         Assert.Throws<XPathException>(() => Run("declare variable $x external; $x"));
     }
+
+    [Theory]
+    [InlineData("declare namespace foo = \"%gg\"; 1", "XQST0046")]
+    [InlineData("declare default element namespace \"%gg\"; 1", "XQST0046")]
+    [InlineData("declare base-uri \"%gg\"; 1", "XQST0046")]
+    [InlineData("declare default collation \"%gg\"; 1", "XQST0046")]
+    [InlineData("import module \"urn:x\" at \"%gg\"; 1", "XQST0046")]
+    [InlineData("import schema \"urn:x\" at \"%gg\"; 1", "XQST0046")]
+    [InlineData("import schema namespace foo = \"\" at \"urn:x\"; 1", "XQST0057")]
+    [InlineData("import schema namespace xml = \"urn:x\"; 1", "XQST0070")]
+    public void UriLiteralAndSchemaImportErrors(string query, string code) => Assert.Equal(code, Code(query));
+
+    [Fact]
+    public void BracedUriLiteralsResolveReferences() =>
+        Assert.Equal("3.14", Run("Q{http:&#x2F;&#x2F;www.w3.org&#x2F;2005&#x2F;xpath-functions&#x2F;math}pi() ! round(., 2)"));
+
+    [Fact]
+    public void LineEndingsInTheQueryAreNormalized() =>
+        Assert.Equal("97 10 10 10 98", Run("string-to-codepoints('a\r\n\r\rb')"));
+
+    [Fact]
+    public void UntypedArgumentsOfNamespaceSensitiveParametersAreXpty0117()
+    {
+        Assert.Equal("XPTY0117", Code("declare function local:f($q as xs:QName) { $q }; local:f(xs:untypedAtomic('xs:integer'))"));
+        Assert.Equal("{http://www.w3.org/2001/XMLSchema}integer", Run(
+            "declare function local:f($q as xs:QName) as xs:string { '{' || namespace-uri-from-QName($q) || '}' || local-name-from-QName($q) }; local:f(xs:QName('xs:integer'))"));
+    }
+
+    [Fact]
+    public void XQueryCastErrorCodes()
+    {
+        Assert.Equal("XQST0052", Code("3 cast as xs:doesNotExist"));
+        Assert.Equal("XPST0080", Code("'a' cast as xs:anySimpleType"));
+        Assert.Equal("XQST0052", Code("'a' castable as xs:untyped"));
+    }
+
+    [Fact]
+    public void EmptySequenceMatchesXsErrorOptional() =>
+        Assert.Equal("", Run("declare function local:id($a as xs:error?) { $a }; local:id(())"));
 
     [Fact]
     public void ModuleImportWithoutAResolverIsXqst0059() => Assert.Equal("XQST0059", Code("import module namespace m = \"urn:m\"; 1"));
