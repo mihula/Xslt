@@ -278,6 +278,23 @@ public sealed class XdmTreeBuilder
         _end[i] = i + 1;
     }
 
+    /// <summary>
+    /// Adds the free-standing text node of a <see cref="XdmTreeBuilderOptions.StandaloneRoot"/> tree; unlike <see cref="Text"/> the value may be empty
+    /// (an empty text node is a node, XQuery <c>text { "" }</c>).
+    /// </summary>
+    public void FreeText(string value)
+    {
+        if (!_standalone || _open.Count != 1 || _count != 1) throw new InvalidOperationException("FreeText needs an empty standalone builder");
+        _attrsAllowed = false;
+        EnsureText(value.Length);
+        int i = NewNode(NodeKind.Text, -1, _open.Peek());
+        _vStart[i] = _textLen;
+        _vLen[i] = value.Length;
+        value.CopyTo(0, _text, _textLen, value.Length);
+        _textLen += value.Length;
+        _end[i] = i + 1;
+    }
+
     public void Comment(string value)
     {
         _attrsAllowed = false;

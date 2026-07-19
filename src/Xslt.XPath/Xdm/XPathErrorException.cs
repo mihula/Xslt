@@ -21,6 +21,8 @@ public abstract class XPathErrorException : Exception
     public ErrorLocation? Location { get; set; }
 
     protected XPathErrorException(string errorCode, string message) : base(message) { ErrorCode = errorCode; }
+
+    protected XPathErrorException(string errorCode, string message, Exception? innerException) : base(message, innerException) { ErrorCode = errorCode; }
 }
 
 /// <summary>Source position of an error: module URI (null for the main module), 1-based line and column (0 = unknown).</summary>

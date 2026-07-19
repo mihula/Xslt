@@ -673,6 +673,7 @@ internal sealed partial class ParserCore
         {
             case TokenKind.Name:
             {
+                if (Has(LanguageFeatures.XQueryExpressions) && LooksLikeComputedConstructor()) return ParsePrimaryWithPredicates();
                 var next = Peek();
                 if (next.Kind == TokenKind.ColonColon) return ParseExplicitAxisStep();
                 if (next.Kind == TokenKind.LParen && !IsKindTestName(NameSpan())) return ParsePrimaryWithPredicates();
