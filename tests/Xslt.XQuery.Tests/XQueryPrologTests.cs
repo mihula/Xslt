@@ -245,6 +245,19 @@ public class XQueryPrologTests
     }
 
     [Fact]
+    public void HostDeclaredVariablesAreVisibleInFunctionsAndInitializers()
+    {
+        var c = new XQueryCompiler().DeclareVariable(new QName("", "h"));
+        var vars = new Dictionary<QName, ISequence> { [new QName("", "h")] = XsInteger.Of(2) };
+        Assert.Equal("4", Run("declare function local:f() { $h * 2 }; local:f()", externals: vars, compiler: c));
+        Assert.Equal("3", Run("declare variable $y := $h + 1; $y", externals: vars, compiler: c));
+    }
+
+    [Fact]
+    public void RunawayRecursionIsADynamicErrorNotAStackOverflow() =>
+        Assert.Equal("XQDY9001", Code("declare function local:f($n) { local:f($n + 1) + 1 }; local:f(1)"));
+
+    [Fact]
     public void ExternalValuesCanComeFromTheDynamicContextBindings()
     {
         var exe = new XQueryCompiler().Compile("declare variable $x external; $x");

@@ -29,6 +29,9 @@ internal sealed class UserFunction(FunctionDeclaration decl)
     /// <summary>Applies the function conversion rules to the arguments, runs the body in a fresh local scope and converts the result.</summary>
     public ISequence Invoke(DynamicContext ctx, ISequence[] args)
     {
+        // Engine limit: runaway recursion becomes a dynamic error instead of a process-killing stack overflow (as in Xslt.Transform).
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XPathException("XQDY9001", $"Recursion is too deep in the function {decl.Name}: the execution stack is exhausted (probable infinite recursion)");
         var values = new ISequence[args.Length];
         for (int i = 0; i < args.Length; i++)
         {
@@ -214,6 +217,7 @@ internal sealed class QueryModule
 internal sealed class QueryRun
 {
     private readonly QueryModule _module;
+    private readonly DynamicContext _supplied;
     private readonly Dictionary<QName, ISequence> _externals = [];
     private readonly Dictionary<QName, ISequence> _values = [];
     private readonly HashSet<QName> _computing = [];
@@ -222,6 +226,7 @@ internal sealed class QueryRun
     public QueryRun(QueryModule module, DynamicContext supplied)
     {
         _module = module;
+        _supplied = supplied;
         foreach (var v in module.Variables.Values)
             if (v.External && supplied.TryGetVariable(v.Name, out var value)) _externals[v.Name] = value;
     }
@@ -236,7 +241,11 @@ internal sealed class QueryRun
     public ISequence? Resolve(QName name, DynamicContext c)
     {
         if (_values.TryGetValue(name, out var done)) return done;
-        if (!_module.Variables.TryGetValue(name, out var gv)) return null;
+        if (!_module.Variables.TryGetValue(name, out var gv))
+        {
+            // A variable the host declared (StaticContext.VariableNames) and bound is visible in function bodies and initializers too.
+            return _module.Static.VariableNames?.Contains(name) == true && _supplied.TryGetVariable(name, out var hostValue) ? hostValue : null;
+        }
         if (!_computing.Add(name)) throw new XPathException("XQDY0054", $"The variable ${name} depends on itself");
         try
         {
