@@ -13,12 +13,31 @@ public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
     public string Prefix { get; }
     public string Uri { get; }
 
+    private bool _parentless;
+
     internal NamespaceNode(XdmNode element, string prefix, string uri) { Element = element; Prefix = prefix; Uri = uri; }
+
+    /// <summary>
+    /// A namespace node without a parent (XQuery <c>namespace p { "uri" }</c>). The tree does not store namespace nodes, so it is materialised on
+    /// a private scratch element that stays reachable through <see cref="Element"/> but is not reported as the parent.
+    /// </summary>
+    internal static NamespaceNode CreateParentless(string prefix, string uri)
+    {
+        var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true });
+        // A default namespace declaration cannot sit on an element in no namespace, so the scratch element takes that namespace.
+        b.StartElement(new QName(prefix.Length == 0 ? uri : "", "scratch"));
+        b.Namespace(prefix, uri);
+        b.EndElement();
+        var element = b.Complete().Root;
+        foreach (var n in Of(element))
+            if (n is NamespaceNode ns && ns.Prefix == prefix) { ns._parentless = true; return ns; }
+        throw new InvalidOperationException("Cannot materialise a namespace node");
+    }
 
     public NodeKind Kind => NodeKind.Namespace;
     public QName Name => new("", Prefix);
     public bool HasName => Prefix.Length > 0;
-    public INode? Parent => Element;
+    public INode? Parent => _parentless ? null : Element;
     public IEnumerable<INode> Children => [];
     public IEnumerable<INode> Attributes => [];
     public override string StringValue => Uri;
