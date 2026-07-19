@@ -66,9 +66,12 @@ public static class SchemaErrors
         new("XSEC0001", SchemaErrorFamily.Security, "Xslt.Transform security options", "Loading the schema document '{0}' is denied by the security options"),
     ];
 
-    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = Table.ToDictionary(e => e.Code, StringComparer.Ordinal);
+    // Tables of the implementing packages are appended here (SC2: simple types).
+    private static readonly SchemaErrorInfo[] AllEntries = [.. Table, .. SimpleTypes.SimpleTypeErrors.Entries];
 
-    public static IReadOnlyList<SchemaErrorInfo> All => Table;
+    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = AllEntries.ToDictionary(e => e.Code, StringComparer.Ordinal);
+
+    public static IReadOnlyList<SchemaErrorInfo> All => AllEntries;
 
     public static bool TryGet(string code, out SchemaErrorInfo info) => ByCode.TryGetValue(code, out info!);
 
