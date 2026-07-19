@@ -22,6 +22,8 @@ dotnet test tests/Xslt.XPath.Tests --list-tests          # enumerate
 
 The streaming memory tests (`StreamingMemoryTests`) allocate and measure on the current thread and call `GC.Collect`; run them without other heavy work on the machine. They assert generous ratios rather than exact byte counts. To see the numbers they print: `dotnet test tests/Xslt.XPath.Tests --filter "FullyQualifiedName~StreamingMemoryTests" --logger "console;verbosity=detailed"`.
 
+Performance gate: before reporting a change to `Xslt.XPath`, `Xslt.Transform` or `Xdm`, run `dotnet run -c Release --project tools/Benchmarks -- quick --compare` (about 10 to 60 s, 0 allocation regressions required; see [benchmarking.md](benchmarking.md)).
+
 ### Conventions for adding tests
 
 - Put the test in the folder matching the code under test; one class per area, named `<Subject>Tests`, file-scoped namespace.
