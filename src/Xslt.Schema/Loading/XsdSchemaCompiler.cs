@@ -1,0 +1,100 @@
+using System.Xml;
+using System.Xml.Linq;
+
+namespace Xslt.Schema.Loading;
+
+/// <summary>
+/// Loads XSD 1.0 schema documents and compiles them into an immutable <see cref="XsdSchemaSet"/>. Usage: configure (<see cref="Security"/>,
+/// <see cref="Resolver"/>, <see cref="Catalog"/>), add documents with <see cref="Load(Uri)"/>, <see cref="Load(Stream, Uri?)"/>, <see cref="Load(XmlReader)"/>
+/// or <see cref="Add(XElement, string?)"/>, then <see cref="Compile"/>. Problems in the schema are diagnostics with a location, never exceptions
+/// (<see cref="SchemaCompilationResult.GetSchemaOrThrow"/> converts them when wanted). <see cref="Compile"/> can be called repeatedly (it re-reads nothing: the added documents are kept as XML trees).
+/// </summary>
+public sealed class XsdSchemaCompiler
+{
+    private readonly record struct Root(XElement Element, string? Uri, string? Namespace);
+
+    private readonly List<Root> _roots = [];
+    private readonly List<SchemaDiagnostic> _pending = [];
+
+    /// <summary>Policy of the built-in loader for <c>import</c>, <c>include</c> and <c>redefine</c> locations (default: restrictive, see <see cref="SchemaSecurityOptions"/>).</summary>
+    public SchemaSecurityOptions Security { get; set; } = new();
+    /// <summary>Host hook that opens referenced schema documents; trusted, tried before the built-in loader.</summary>
+    public SchemaResolver? Resolver { get; set; }
+    /// <summary>Namespace and location redirections, consulted before the location written in the schema.</summary>
+    public SchemaCatalog Catalog { get; } = new();
+    /// <summary>When false, <c>schemaLocation</c> hints of <c>xs:import</c> are ignored (the catalog and <see cref="Resolver"/> still apply to <see cref="LoadNamespace"/>); <c>include</c> and <c>redefine</c> always load.</summary>
+    public bool FollowImportHints { get; set; } = true;
+
+    /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c>; the default is the data-only <see cref="LoaderBuiltInTypes"/>.</summary>
+    public IBuiltInTypeProvider? BuiltInTypes { get; set; } = new LoaderBuiltInTypes();
+    /// <summary>SC2 seam.</summary>
+    public ISimpleTypeCompleter? SimpleTypeCompleter { get; set; }
+    /// <summary>SC4 seam.</summary>
+    public IComplexTypeCompleter? ComplexTypeCompleter { get; set; }
+    /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
+    public IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
+
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: trusted, its directory becomes readable for its own references).</summary>
+    public void Load(Uri location)
+    {
+        if (!location.IsAbsoluteUri) location = new Uri(Path.GetFullPath(location.OriginalString));
+        try
+        {
+            using var stream = Resolver?.Invoke(location, null) ?? (location.IsFile ? File.OpenRead(location.LocalPath) : new SchemaAccess(Security).Open(location))
+                ?? throw new FileNotFoundException("not found", location.ToString());
+            Load(stream, location);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _pending.Add(new("schema_reference.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("schema_reference.4", location), location.AbsoluteUri, 0, 0));
+        }
+    }
+
+    /// <summary>Reads a schema document from <paramref name="stream"/> (closed afterwards). <paramref name="baseUri"/> resolves relative <c>schemaLocation</c> values.</summary>
+    public void Load(Stream stream, Uri? baseUri = null)
+    {
+        var settings = new SchemaAccess(Security).ReaderSettings();
+        try
+        {
+            using var reader = XmlReader.Create(stream, settings, baseUri?.AbsoluteUri);
+            Load(reader);
+        }
+        catch (XmlException e) { Parse(e, baseUri?.AbsoluteUri); }
+    }
+
+    /// <summary>Reads a schema document from <paramref name="reader"/> (not closed). The reader should have DTD processing prohibited.</summary>
+    public void Load(XmlReader reader)
+    {
+        try
+        {
+            var doc = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri);
+            string? uri = string.IsNullOrEmpty(reader.BaseURI) ? doc.Root?.BaseUri : reader.BaseURI;
+            if (doc.Root != null) _roots.Add(new(doc.Root, string.IsNullOrEmpty(uri) ? null : uri, null));
+        }
+        catch (XmlException e) { Parse(e, reader.BaseURI); }
+    }
+
+    /// <summary>Adds an <c>xs:schema</c> element (for example the inline schema of <c>xsl:import-schema</c>); <paramref name="baseUri"/> resolves its relative locations.</summary>
+    public void Add(XElement schema, string? baseUri = null) => _roots.Add(new(schema, baseUri ?? (string.IsNullOrEmpty(schema.BaseUri) ? null : schema.BaseUri), null));
+
+    public void Add(XDocument document, string? baseUri = null) { if (document.Root != null) Add(document.Root, baseUri); }
+
+    /// <summary>Loads the schema for <paramref name="namespaceUri"/> through the <see cref="Catalog"/> or the <see cref="Resolver"/> (<c>xsl:import-schema namespace=""</c> without a location).</summary>
+    public void LoadNamespace(string namespaceUri) => _roots.Add(new(null!, null, namespaceUri));
+
+    private void Parse(XmlException e, string? uri) =>
+        _pending.Add(new("src-parse", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("src-parse", e.Message), uri ?? e.SourceUri, e.LineNumber, e.LinePosition));
+
+    /// <summary>Resolves, checks and builds every component of the added documents.</summary>
+    public SchemaCompilationResult Compile()
+    {
+        var run = new SchemaCompilation(this);
+        foreach (var d in _pending) run.AddDiagnostic(d);
+        foreach (var r in _roots)
+        {
+            if (r.Namespace != null) run.LoadNamespaceRoot(r.Namespace);
+            else run.AddRoot(r.Element, r.Uri);
+        }
+        return run.Run();
+    }
+}

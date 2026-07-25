@@ -23,7 +23,7 @@ public sealed record SchemaErrorInfo(string Code, SchemaErrorFamily Family, stri
 /// XSD ids are asserted only in the unit tests of this package; the conformance suites assert the XSLT and XPath codes. The table is seeded with the codes the
 /// existing engine already raises for schema constructs and the XSD ids the design names; the implementing tasks (SC2 to SC9) add the rest from the specifications.
 /// </summary>
-public static class SchemaErrors
+public static partial class SchemaErrors
 {
     private static readonly SchemaErrorInfo[] Table =
     [
@@ -66,9 +66,17 @@ public static class SchemaErrors
         new("XSEC0001", SchemaErrorFamily.Security, "Xslt.Transform security options", "Loading the schema document '{0}' is denied by the security options"),
     ];
 
-    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = Table.ToDictionary(e => e.Code, StringComparer.Ordinal);
+    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = IndexAll();
 
-    public static IReadOnlyList<SchemaErrorInfo> All => Table;
+    /// <summary>Indexes <see cref="Table"/> and the entries of the other partial files (first definition of a code wins).</summary>
+    private static Dictionary<string, SchemaErrorInfo> IndexAll()
+    {
+        var d = new Dictionary<string, SchemaErrorInfo>(StringComparer.Ordinal);
+        foreach (var e in Table.Concat(LoadingEntries())) d.TryAdd(e.Code, e);
+        return d;
+    }
+
+    public static IReadOnlyList<SchemaErrorInfo> All => ByCode.Values.ToArray();
 
     public static bool TryGet(string code, out SchemaErrorInfo info) => ByCode.TryGetValue(code, out info!);
 
