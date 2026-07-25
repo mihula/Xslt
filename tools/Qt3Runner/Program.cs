@@ -119,7 +119,11 @@ public static class Program
 
         IQueryEngine engine = (o.Engine ?? (support.XQueryLevel ? "xquery" : "expression")) == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
         var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine);
-        TestResult Tag(TestSet s, TestCase c, TestResult r) => support.XQueryLevel ? r with { Bucket = XQueryLevel.Classify(s, c, support, r) } : r;
+        TestResult Tag(TestSet s, TestCase c, TestResult r)
+        {
+            r = r with { SchemaClass = SchemaClasses.Of(catalog, s, c) };
+            return support.XQueryLevel ? r with { Bucket = XQueryLevel.Classify(s, c, support, r) } : r;
+        }
         var results = new ConcurrentBag<TestResult>();
         int done = 0;
         var timedOut = new ConcurrentBag<(TestSet Set, TestCase Case)>();

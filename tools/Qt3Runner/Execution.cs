@@ -11,7 +11,7 @@ public enum Status { Pass, Fail, Skip, Crash, Timeout }
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE"). </param>
 /// <param name="Actual">For failures: "error:CODE", "value", "crash: Type: message" or "timeout".</param>
 /// <param name="Bucket">XQuery level only (see <see cref="XQueryLevel"/>): Q, Q-accidental, R, S, M, L or X; empty at the XPath levels.</param>
-public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string Bucket = "")
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string Bucket = "", string SchemaClass = "")
 {
     public string Key => Set + "/" + Test;
 }

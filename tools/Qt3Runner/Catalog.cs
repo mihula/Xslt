@@ -32,6 +32,14 @@ public sealed class EnvParam
     public string? As { get; init; }
 }
 
+/// <summary>A <c>schema</c> element of an environment: the schema document (file, relative to the catalog), the namespace uri it declares and its role.</summary>
+public sealed class SchemaRef
+{
+    public string? File { get; init; }
+    public string? Uri { get; init; }
+    public string Role { get; init; } = "";
+}
+
 public sealed class QtEnvironment
 {
     public string? Name { get; init; }
@@ -43,6 +51,8 @@ public sealed class QtEnvironment
     public List<(string Uri, bool IsDefault)> Collations { get; } = [];
     public string? ContextItemSelect { get; set; }
     public bool HasSchema { get; set; }
+    /// <summary>The environment's <c>schema</c> elements (file, namespace uri); <see cref="HasSchema"/> is true when there is at least one.</summary>
+    public List<SchemaRef> Schemas { get; } = [];
     public bool HasResources { get; set; }
     public List<(string Uri, string File, string? Encoding)> Resources { get; } = [];
     public List<EnvCollection> Collections { get; } = [];
@@ -197,7 +207,7 @@ public sealed class Catalog
                 case "context-item":
                     env.ContextItemSelect = (string?)c.Attribute("select");
                     break;
-                case "schema": env.HasSchema = true; break;
+                case "schema": env.HasSchema = true; env.Schemas.Add(new SchemaRef { File = (string?)c.Attribute("file"), Uri = (string?)c.Attribute("uri"), Role = (string?)c.Attribute("role") ?? "" }); break;
                 case "resource":
                     env.HasResources = true;
                     if ((string?)c.Attribute("uri") is { } ru && (string?)c.Attribute("file") is { } rf) env.Resources.Add((ru, rf, (string?)c.Attribute("encoding")));

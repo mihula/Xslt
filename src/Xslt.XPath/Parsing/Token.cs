@@ -30,6 +30,8 @@ internal enum TokenKind : byte
     BracedUriStar,
     /// <summary>; and % (XQuery prolog separator and annotation marker; only lexed when the lexer is created for a prolog-capable level).</summary>
     Semicolon, Percent,
+    /// <summary>XQuery <c>``[</c> (start of a string constructor; only produced when the lexer has the XQuery lexical states).</summary>
+    StringConstructorStart,
 }
 
 /// <summary>Lexical token: kind plus a span into the source. Text is materialized lazily by the consumer.</summary>

@@ -136,11 +136,7 @@ internal sealed partial class ParserCore
         return s;
     }
 
-    /// <summary>
-    /// The value of a string literal token: doubled quotes collapsed and, at the XQuery level, the predefined entity references and character
-    /// references resolved (an unknown entity or a bare ampersand is XPST0003, a character reference to a non-XML character XQST0090).
-    /// </summary>
-    private string StringLiteralValue(Token t) => ResolveReferences(XPathLexer.UnescapeString(_src, t), t.Start);
+    // StringLiteralValue (string literals with entity and character references) lives in ParserCore.Misc.cs.
 
     /// <summary>Resolves entity and character references at the XQuery level (string literals and the URI of a braced name); other levels keep the text.</summary>
     private string ResolveReferences(string s, int pos)

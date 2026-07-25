@@ -6,7 +6,7 @@ Everything in the first sections was checked against the source, not against int
 
 ## Scope
 
-A non-schema-aware XSLT 2.0 and 3.0 processor (3.0 without streaming execution, see Known limits) with XPath 1.0 backwards-compatible mode, serialization (xml, xhtml, html 4.01, text; json and adaptive at 3.0), `xsl:result-document`, `xsl:character-map`, `xsl:function`, grouping, keys, regular-expression instructions, `xsl:number`, decimal formats and the date and time formatting functions. The sections below list the XSLT 2.0 inventory first and the XSLT 3.0 additions after it.
+A non-schema-aware XSLT 2.0 and 3.0 processor (3.0 with streaming execution only partial and opt-in, see Known limits) with XPath 1.0 backwards-compatible mode, serialization (xml, xhtml, html 4.01, text; json and adaptive at 3.0), `xsl:result-document`, `xsl:character-map`, `xsl:function`, grouping, keys, regular-expression instructions, `xsl:number`, decimal formats and the date and time formatting functions. The sections below list the XSLT 2.0 inventory first and the XSLT 3.0 additions after it.
 
 ## Instructions
 
@@ -59,22 +59,22 @@ XSLT 2.0 leaves these to the implementation (appendix D of the specification). C
 | Messages | The message handler receives the string value of the message (markup is not delivered); `terminate="yes"` ends the transformation with XTMM9000. |
 | `generate-id` | `d<docId>n<index>` (namespace nodes add `ns<prefix>`). |
 | Stack depth | Templates recurse on the native stack; `Transform()` runs on a worker thread with a 256 MB stack. |
-| Extension elements | None are implemented; they compile to their `xsl:fallback` children or to an instruction that raises XTDE1450 when evaluated. Calls of unknown functions outside the standard namespace in backwards-compatible mode raise XTDE1425 when evaluated. |
+| Extension elements | None are implemented (not planned); they compile to their `xsl:fallback` children or to an instruction that raises XTDE1450 when evaluated. Calls of unknown functions outside the standard namespace in backwards-compatible mode raise XTDE1425 when evaluated. |
 | `use-when` | Evaluated without focus; `system-property`, `element-available`, `function-available`, `type-available` are answered from compile-time knowledge; `doc-available` and `unparsed-text-available` are false. |
 
 ## Known limits
 
 | Area | Limit |
 | --- | --- |
-| Schema awareness | None. `xsl:import-schema` is XTSE1650, `type` attributes and any validation other than `strip` are rejected (XTSE1660), and all typed-value behaviour is that of untyped data. Tests that need it are bucket B and are not run. |
+| Schema awareness | None today; planned, foundation in progress ([roadmap](roadmap.md#schema-awareness-and-xsd-validation)). `xsl:import-schema` is XTSE1650, `type` attributes and any validation other than `strip` are rejected (XTSE1660), and all typed-value behaviour is that of untyped data. Tests that need it are bucket B and are not run. |
 | XML 1.1 | Not supported (`undeclare-prefixes` namespace undeclarations are never written; XML 1.1 documents are not read). Bucket B. |
-| Streaming | Streamable constructs run in memory (the fallback); `xsl:mode streamable`, `xsl:source-document streamable` and `xsl:accumulator streamable` are accepted but the source tree is built. The streaming cursor of the XPath library is not yet used by the processor, and the static streamability analysis is optional and off by default ([streaming-analysis.md](streaming-analysis.md)). |
-| XSLT 3.0 | Everything except streaming execution, `xsl:import-schema` and schema-aware processing is registered (see the 3.0 additions above). Where 2.0 and 3.0 differ and 3.0 is a superset, the engine follows 3.0 by default; `XsltCompilerOptions.ProcessorVersion = Xslt20` (used by the 2.0 conformance run) applies the 2.0 rules instead (table in [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour)). |
+| Streaming | Streamable constructs run in memory (the fallback); `xsl:mode streamable`, `xsl:source-document streamable` and `xsl:accumulator streamable` are accepted but the source tree is built. The opt-in `StreamingExecution` option runs a few constructs on the streaming cursor ([streaming-execution.md](streaming-execution.md)); the static streamability analysis is optional and off by default ([streaming-analysis.md](streaming-analysis.md)). |
+| XSLT 3.0 | Everything except complete streaming execution (partial, opt-in), `xsl:import-schema` and schema-aware processing is registered (see the 3.0 additions above). Where 2.0 and 3.0 differ and 3.0 is a superset, the engine follows 3.0 by default; `XsltCompilerOptions.ProcessorVersion = Xslt20` (used by the 2.0 conformance run) applies the 2.0 rules instead (table in [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour)). |
 | Serialization | `json` and `adaptive` methods exist for 3.0; no full HTML5 rules, no XML 1.1 output. |
 | Base URI of copies | A copied element gets a per-tree override of the original's base URI (the XDM itself keeps one base URI per document). External-entity base URIs are not tracked (resolve-uri-021). |
 | Unparsed entities | The XDM tree has no DTD data, so the declarations are re-read from the file the document was loaded from. |
 | Messages | The handler gets a string, so a test that inspects the markup of a message cannot pass. |
-| Extension functions | None (no EXSLT, no `saxon:`); `function-available` is false for them. |
+| Extension functions | None today (no EXSLT, no `saxon:`); `function-available` is false for them. Host extension functions are planned, in design ([roadmap](roadmap.md)). |
 | Unicode data | Character class tests (`\p{..}`, `\w`) follow the .NET Unicode version (16.0 declared in the runner's `SupportTable`), not the version a test was written for. |
 | Performance | Unmeasured (roadmap: benchmarking and optimization); `misc/unicode-90` is excluded from the baseline runs because its verdicts depend on machine load (the generated documents are 6 to 54 MB). |
 

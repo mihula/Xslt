@@ -3,6 +3,7 @@
     <Project Path="src/Xslt.XPath/Xslt.XPath.csproj" />
     <Project Path="src/Xslt.Transform/Xslt.Transform.csproj" />
     <Project Path="src/Xslt.XQuery/Xslt.XQuery.csproj" />
+    <Project Path="src/Xslt.Schema/Xslt.Schema.csproj" />
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/Benchmarks/Benchmarks.csproj" />
@@ -15,5 +16,6 @@
     <Project Path="tests/XsltRunner.Tests/XsltRunner.Tests.csproj" />
     <Project Path="tests/Xslt.Transform.Tests/Xslt.Transform.Tests.csproj" />
     <Project Path="tests/Xslt.XQuery.Tests/Xslt.XQuery.Tests.csproj" />
+    <Project Path="tests/Xslt.Schema.Tests/Xslt.Schema.Tests.csproj" />
   </Folder>
 </Solution>

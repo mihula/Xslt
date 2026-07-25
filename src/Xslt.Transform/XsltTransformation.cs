@@ -69,14 +69,16 @@ public sealed partial class XsltTransformation
     public Action<string>? WarningHandler { get; set; }
 
     /// <summary>Runs the transformation. Dynamic errors raise <see cref="XsltDynamicException"/> with the W3C code.</summary>
-    public XdmResult Transform()
+    public XdmResult Transform() => OnLargeStack(Run);
+
+    // Templates recurse on the native stack: run on a thread with a large stack so that deep (but legitimate) recursion works.
+    private static T OnLargeStack<T>(Func<T> body)
     {
-        // Templates recurse on the native stack: run on a thread with a large stack so that deep (but legitimate) recursion works.
-        XdmResult? result = null;
+        T? result = default;
         ExceptionDispatchInfo? error = null;
         var thread = new Thread(() =>
         {
-            try { result = Run(); }
+            try { result = body(); }
             catch (Exception e) { error = ExceptionDispatchInfo.Capture(e); }
         }, 256 * 1024 * 1024);
         thread.Start();
@@ -192,7 +194,7 @@ public sealed partial class XsltTransformation
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         if (RawResult) output = output with { BuildTreeRaw = false };
-        var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
+        var sink = CreatePrincipalSink(model, output);
         // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
         QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
@@ -256,6 +258,7 @@ public sealed partial class XsltTransformation
         var args = InitialFunctionArguments.ToArray();
         if (!model.UserFunctions.TryGetValue((name, args.Length), out var slot) || slot.Winner is not { IsPublic: true } function)
             throw new XsltDynamicException("XTDE0041", $"The initial function {name}#{args.Length} does not exist or is not public");
+        _principalFallback = "initial-function";
         var result = function.Call(run, args, "XPTY0004");
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
