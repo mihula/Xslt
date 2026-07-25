@@ -66,17 +66,18 @@ public static partial class SchemaErrors
         new("XSEC0001", SchemaErrorFamily.Security, "Xslt.Transform security options", "Loading the schema document '{0}' is denied by the security options"),
     ];
 
-    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = IndexAll();
+    // Tables of the implementing packages are appended here (SC2: simple types; SC3: loader, in Loading/LoadingErrors.cs). The first definition of a code wins.
+    private static readonly SchemaErrorInfo[] AllEntries = IndexAll();
 
-    /// <summary>Indexes <see cref="Table"/> and the entries of the other partial files (first definition of a code wins).</summary>
-    private static Dictionary<string, SchemaErrorInfo> IndexAll()
+    private static readonly Dictionary<string, SchemaErrorInfo> ByCode = AllEntries.ToDictionary(e => e.Code, StringComparer.Ordinal);
+
+    private static SchemaErrorInfo[] IndexAll()
     {
-        var d = new Dictionary<string, SchemaErrorInfo>(StringComparer.Ordinal);
-        foreach (var e in Table.Concat(LoadingEntries())) d.TryAdd(e.Code, e);
-        return d;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return [.. Table.Concat(SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Where(e => seen.Add(e.Code))];
     }
 
-    public static IReadOnlyList<SchemaErrorInfo> All => ByCode.Values.ToArray();
+    public static IReadOnlyList<SchemaErrorInfo> All => AllEntries;
 
     public static bool TryGet(string code, out SchemaErrorInfo info) => ByCode.TryGetValue(code, out info!);
 

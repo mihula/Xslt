@@ -10,11 +10,10 @@ namespace Xslt.Schema.Loading;
 // What the components hold after loading ("declared" versus "effective"):
 //   XsdSimpleType      effective: Variety, Derivation, BaseType, ItemType, Members and PrimitiveType (copied from the base for a restriction) are set;
 //                      Facets holds only the facets written in THIS derivation step (Patterns gets one entry for the step); no facet is validated or applicable-checked.
-//   XsdComplexType     declared: Particle is the content model written in this type (null when it writes none), AttributeUses are the uses written in this type
-//                      with xs:attributeGroup references expanded, AttributeWildcard is the declared xs:anyAttribute intersected with the wildcards of the referenced
-//                      attribute groups. Nothing is inherited from the base type: merging for extension and restriction (effective content, attribute inheritance,
-//                      wildcard union) is SC4. Content/Mixed are set from the declaration (for an extension that writes no particle Content is the base's kind);
-//                      SimpleContentType is effective (the restricted or extended simple type).
+//   XsdComplexType     effective (the form SC4's ComplexTypeChecker works on): Particle is the effective content model (for an extension the base particle followed by the
+//                      declared one, DerivationBuilders.ExtendParticle), AttributeUses and AttributeWildcard are complete (inherited uses, attribute groups expanded, wildcards
+//                      intersected/united: DerivationBuilders.ResolveAttributes). Content/Mixed follow the declaration (an extension that writes no particle takes the base's kind);
+//                      SimpleContentType is the restricted or extended simple type. Base types are made effective before derived ones.
 //   XsdElementDecl     Type is set (anyType when unspecified, the substitution group head's type when that is inherited); IdentityConstraints are parsed only.
 //   XsdParticle        the Term of a group reference is the referenced XsdModelGroup (shared), min/maxOccurs are those of the reference; particles with maxOccurs 0 are dropped.
 //   Anonymous and local components are created too; they are listed in the SchemaCompilationContext (base before derived), the builder only holds named globals.
@@ -66,5 +65,7 @@ public sealed class SchemaCompilationContext
 
     /// <summary>Reports an error with a code of <see cref="SchemaErrors"/> (message from the table, <paramref name="args"/> fill it); the location is taken from <paramref name="component"/>.</summary>
     public void Error(string code, SchemaComponent? component, params object?[] args) => _report(code, SchemaDiagnosticSeverity.Error, SchemaErrors.Format(code, args), component);
+    /// <summary>Reports a diagnostic with a ready message (for packages whose codes and messages come from their own tables).</summary>
+    public void Report(string code, string message, SchemaComponent? component, SchemaDiagnosticSeverity severity = SchemaDiagnosticSeverity.Error) => _report(code, severity, message, component);
     public void Warning(string code, SchemaComponent? component, params object?[] args) => _report(code, SchemaDiagnosticSeverity.Warning, SchemaErrors.Format(code, args), component);
 }

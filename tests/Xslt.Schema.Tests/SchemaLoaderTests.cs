@@ -135,7 +135,11 @@ public class SchemaLoaderTests
         var e = (XsdComplexType)ext;
         Assert.Equal(DerivationMethod.Extension, e.Derivation);
         Assert.Equal("Base", e.BaseType!.Name.Local);
-        Assert.Single(e.AttributeUses); // declared content only: inheritance is SC4
+        Assert.Equal(["x", "y"], e.AttributeUses.Select(u => u.Declaration.Name.Local).Order()); // effective: inherited use first
+        var extSeq = Assert.IsType<XsdModelGroup>(e.Particle!.Term);
+        Assert.Equal(2, extSeq.Particles.Count); // base particle followed by the declared one
+        s.TryGetType(new QName("", "Res"), out var res);
+        Assert.Equal(["x"], ((XsdComplexType)res).AttributeUses.Select(u => u.Declaration.Name.Local)); // restriction keeps the base use it does not redeclare
         s.TryGetType(new QName("", "SC"), out var sc);
         Assert.Equal(ComplexContentKind.Simple, ((XsdComplexType)sc).Content);
         Assert.Equal("decimal", ((XsdComplexType)sc).SimpleContentType!.Name.Local);

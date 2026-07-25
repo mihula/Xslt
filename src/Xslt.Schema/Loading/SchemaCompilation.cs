@@ -86,8 +86,14 @@ internal sealed partial class SchemaCompilation
         _diagnostics.Add(new SchemaDiagnostic(code, severity, SchemaErrors.Format(code, args), string.IsNullOrEmpty(uri) ? null : uri, line, col));
     }
 
-    private void ReportComponent(string code, SchemaDiagnosticSeverity severity, string message, SchemaComponent? c) =>
-        _diagnostics.Add(new SchemaDiagnostic(code, severity, message, c?.SourceUri, c?.Line ?? 0, 0));
+    private readonly HashSet<string> _componentReports = [];
+
+    private void ReportComponent(string code, SchemaDiagnosticSeverity severity, string message, SchemaComponent? c)
+    {
+        // The seam packages repeat some structural checks of the loader; the same finding is reported once.
+        if (_componentReports.Add($"{code}|{c?.SourceUri}|{c?.Line}|{message}"))
+            _diagnostics.Add(new SchemaDiagnostic(code, severity, message, c?.SourceUri, c?.Line ?? 0, 0));
+    }
 
     private static void Locate(SchemaComponent c, SchemaDoc doc, XElement el)
     {

@@ -35,6 +35,15 @@ public class SuiteSchemaLoadTests
         ["qt3tests/prod/SchemaImport/qischema042.xsd"] = ("src-resolve", "restricts hats:hatsize, which only a second schema document defines"),
     };
 
+    /// <summary>Extra findings of the SC2/SC4 checks (<c>UseFullChecking</c>) on top of <see cref="ExpectedFailures"/>; they belong to those packages, not to the loader.</summary>
+    internal static readonly Dictionary<string, (string Codes, string Reason)> FullExtra = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["xslt30-test/tests/attr/validation/gedSchema.xsd"] = ("cos-particle-restrict", "SC4: particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
+        ["xslt30-test/tests/attr/validation/validation-0004.xsd"] = ("cos-particle-restrict", "SC4: particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
+        ["qt3tests/fn/data/mixedcontent.xsd"] = ("derivation-ok-restriction.5.2", "restricts a mixed type to element-only content, which XSD 1.0 forbids (processors differ)"),
+        ["qt3tests/prod/SchemaImport/hats.xsd"] = ("cos-nonambig", "array3 inside an unbounded choice with maxOccurs 4 violates UPA in XSD 1.0 (processors differ)"),
+    };
+
     internal static IEnumerable<(string Suite, string Root, string File)> AllSchemas()
     {
         foreach (var (suite, env, dflt) in new[] { ("xslt30-test", "XSLT30_PATH", @"C:\Projects\_github\xslt30-test"), ("qt3tests", "QT3_PATH", @"C:\Projects\_github\qt3tests") })
@@ -45,9 +54,10 @@ public class SuiteSchemaLoadTests
         }
     }
 
-    internal static SchemaCompilationResult Load(string file)
+    internal static SchemaCompilationResult Load(string file, bool full = false)
     {
         var c = new XsdSchemaCompiler { Security = SchemaSecurityOptions.Permissive };
+        if (full) c.UseFullChecking();
         c.Load(new Uri(Path.GetFullPath(file)));
         return c.Compile();
     }
@@ -76,7 +86,12 @@ public class SuiteSchemaLoadTests
     }
 
     [Fact]
-    public void SuiteSchemasLoad()
+    public void SuiteSchemasLoad() => RunSuite(false);
+
+    [Fact]
+    public void SuiteSchemasLoadWithSimpleTypeAndContentModelChecks() => RunSuite(true);
+
+    private static void RunSuite(bool full)
     {
         var failures = new List<string>();
         int total = 0, ok = 0, fragments = 0;
@@ -87,14 +102,16 @@ public class SuiteSchemaLoadTests
         {
             total++;
             if (fragmentSet.Contains(Path.GetFullPath(file))) { fragments++; continue; }
-            var r = Load(file);
+            var r = Load(file, full);
             string rel = suite + "/" + Path.GetRelativePath(root, file).Replace('\\', '/');
             if (!r.HasErrors) { ok++; continue; }
             string codes = string.Join(",", r.Errors.Select(e => e.Code).Distinct().Order());
             report.Add($"{rel}\t{codes}\t{r.Errors.First().Message}");
+            if (full && FullExtra.TryGetValue(rel, out var extra)) { if (extra.Codes != codes) failures.Add($"{rel}: {codes}: {r.Errors.First()}"); continue; }
+            if (full && ExpectedFailures.TryGetValue(rel, out var e2) && codes.Split(',').Except(e2.Codes.Split(',')).All(c => c is "cos-applicable-facets" or "cos-st-restricts.1.1" or "cos-ct-extends" or "derivation-ok-restriction.2.2" or "derivation-ok-restriction.4.1" or "derivation-ok-restriction.5.2" or "cos-particle-restrict")) continue;
             if (!ExpectedFailures.TryGetValue(rel, out var expected) || expected.Codes != codes) failures.Add($"{rel}: {codes}: {r.Errors.First()}");
         }
-        if (Environment.GetEnvironmentVariable("SUITE_SCHEMA_REPORT") is { Length: > 0 } path) File.WriteAllLines(path, [$"total {total} fragments {fragments} roots {total - fragments} ok {ok}", .. report]);
+        if (Environment.GetEnvironmentVariable("SUITE_SCHEMA_REPORT") is { Length: > 0 } path) File.WriteAllLines(full ? path + ".full" : path, [$"total {total} fragments {fragments} roots {total - fragments} ok {ok}", .. report]);
         Assert.True(failures.Count == 0, $"{ok} of {total - fragments} root schemas load ({fragments} fragments are verified through their masters); unexpected: \n" + string.Join("\n", failures));
     }
 }

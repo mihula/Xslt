@@ -9,11 +9,22 @@ internal sealed partial class SchemaCompilation
 {
     private static bool IsXs(XElement e, string local) => e.Name.Namespace == Xs && e.Name.LocalName == local;
 
+    /// <summary>True for xs:ID and the types derived from it. Walks the base chain by hand: components built elsewhere may carry a default (null-named) QName, which the <c>IsDerivedFrom</c> extension does not tolerate.</summary>
     private static bool IsIdType(ISchemaType? t)
     {
-        if (t == null) return false;
-        BuiltInSchemaContext.Instance.TryGetType(new QName(XsNs, "ID"), out var id);
-        return t.IsDerivedFrom(id);
+        for (int guard = 0; t != null && guard < 1000; t = t.BaseType, guard++)
+            if (t.Name.Local == "ID" && t.Name.Namespace == XsNs) return true;
+        return false;
+    }
+
+    private static bool SameType(ISchemaType a, ISchemaType b) =>
+        ReferenceEquals(a, b) || (!string.IsNullOrEmpty(a.Name.Local) && !string.IsNullOrEmpty(b.Name.Local) && a.Name == b.Name);
+
+    private static bool Derived(ISchemaType t, ISchemaType ancestor)
+    {
+        for (int guard = 0; t != null && guard < 1000; t = t.BaseType!, guard++)
+            if (SameType(t, ancestor)) return true;
+        return false;
     }
 
     // ---------------------------------------------------------------- simple types
@@ -77,7 +88,7 @@ internal sealed partial class SchemaCompilation
             Report("src-redefine.5", doc, r, d.Name.Local);
         if (bt != null && bt.Kind != SchemaTypeKind.Simple)
         {
-            Report("cos-st-restricts.1.1", doc, r, bt.Name.Local);
+            Report("cos-st-restricts.1.1", doc, r, $"The type \'{bt.Name.Local}\' is not a simple type");
             bt = null;
         }
         bt ??= AnySimpleType;
@@ -104,7 +115,7 @@ internal sealed partial class SchemaCompilation
         t.Derivation = DerivationMethod.List;
         t.Variety = SimpleTypeVariety.List;
         t.ItemType = item?.Kind == SchemaTypeKind.Simple ? item : AnySimpleType;
-        if (item != null && item.Kind != SchemaTypeKind.Simple) Report("cos-st-restricts.1.1", doc, l, item.Name.Local);
+        if (item != null && item.Kind != SchemaTypeKind.Simple) Report("cos-st-restricts.1.1", doc, l, $"The type \'{item.Name.Local}\' is not a simple type");
     }
 
     private void DefineUnion(SchemaDoc doc, XElement u, XsdSimpleType t)
@@ -129,7 +140,7 @@ internal sealed partial class SchemaCompilation
                     m = (ISchemaType)md.Component;
                 }
                 else { Report("src-resolve", doc, mt, tok); continue; }
-                if (m.Kind != SchemaTypeKind.Simple) { Report("cos-st-restricts.1.1", doc, u, m.Name.Local); continue; }
+                if (m.Kind != SchemaTypeKind.Simple) { Report("cos-st-restricts.1.1", doc, u, $"The type \'{m.Name.Local}\' is not a simple type"); continue; }
                 t.Members.Add(m);
             }
         }
@@ -152,7 +163,7 @@ internal sealed partial class SchemaCompilation
             var va = f.Attribute("value");
             if (va == null) continue;
             string raw = va.Value;
-            if (!multi && !seen.Add(local)) { Report("src-single-facet-value", doc, f, local); continue; }
+            if (!multi && !seen.Add(local)) { Report("src-single-facet-value", doc, f, $"The facet '{local}' is specified more than once"); continue; }
             if (!multi && ParseBool(doc, f, "fixed", false)) fs.Fixed.Add(local);
             switch (local)
             {

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xslt.Schema.Components;
+using Xslt.Schema.ContentModels;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
@@ -101,7 +102,7 @@ internal sealed partial class SchemaCompilation
         ISchemaType? type = null;
         if (hasType) type = ResolveType(doc, el, "type", false, out _);
         else if (inline != null) type = DefineLocalSimple(doc, inline);
-        if (type != null && type.Kind != SchemaTypeKind.Simple) { Report("cos-st-restricts.1.1", doc, el, type.Name.Local); type = null; }
+        if (type != null && type.Kind != SchemaTypeKind.Simple) { Report("cos-st-restricts.1.1", doc, el, $"The type \'{type.Name.Local}\' is not a simple type"); type = null; }
         decl.Type = type ?? AnySimpleType;
         decl.Default = el.Attribute("default")?.Value;
         decl.Fixed = el.Attribute("fixed")?.Value;
@@ -221,7 +222,13 @@ internal sealed partial class SchemaCompilation
         }
         if (own != null) wildcards.Insert(0, own);
         wildcard = null;
-        foreach (var w in wildcards) wildcard = wildcard == null ? w : IntersectWildcards(wildcard, w);
+        foreach (var w in wildcards)
+        {
+            if (wildcard == null) { wildcard = w; continue; }
+            var both = WildcardOperations.Intersect(wildcard, w);
+            if (both == null) ReportComponent(ContentModelCodes.WildcardIntersect, SchemaDiagnosticSeverity.Error, "The attribute wildcards cannot be intersected", owner);
+            else wildcard = both;
+        }
         _idChecks.Add((label, uses, kind, owner ?? new XsdAttributeGroup()));
     }
 
@@ -357,30 +364,6 @@ internal sealed partial class SchemaCompilation
             }
         }
         return w;
-    }
-
-    /// <summary>Intersection of two attribute wildcards (XSD 1.0 3.10.6); the process contents come from the first.</summary>
-    private static XsdWildcard IntersectWildcards(XsdWildcard a, XsdWildcard b)
-    {
-        var r = new XsdWildcard { ProcessContents = a.ProcessContents, SourceUri = a.SourceUri, Line = a.Line };
-        if (a.Variety == NamespaceConstraintVariety.Any) Copy(b);
-        else if (b.Variety == NamespaceConstraintVariety.Any) Copy(a);
-        else if (a.Variety == NamespaceConstraintVariety.Enumeration && b.Variety == NamespaceConstraintVariety.Enumeration)
-        {
-            r.Variety = NamespaceConstraintVariety.Enumeration;
-            r.Namespaces.AddRange(a.Namespaces.Where(b.Namespaces.Contains));
-        }
-        else if (a.Variety == NamespaceConstraintVariety.Enumeration || b.Variety == NamespaceConstraintVariety.Enumeration)
-        {
-            var en = a.Variety == NamespaceConstraintVariety.Enumeration ? a : b;
-            var not = en == a ? b : a;
-            r.Variety = NamespaceConstraintVariety.Enumeration;
-            r.Namespaces.AddRange(en.Namespaces.Where(n => !not.Namespaces.Contains(n)));
-        }
-        else Copy(a); // two "not" constraints: equal ones intersect to themselves; the unequal case is not expressible and is left to SC4's wildcard operations
-        return r;
-
-        void Copy(XsdWildcard w) { r.Variety = w.Variety; r.Namespaces.AddRange(w.Namespaces); }
     }
 
     // ---------------------------------------------------------------- identity constraints

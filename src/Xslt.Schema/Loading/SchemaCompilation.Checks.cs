@@ -1,4 +1,5 @@
 using Xslt.Schema.Components;
+using Xslt.Schema.ContentModels;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
@@ -32,16 +33,6 @@ internal sealed partial class SchemaCompilation
                 ReportComponent("e-props-correct.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("e-props-correct.4", decl.Name, head.Name), decl);
         }
 
-        // An extension that writes no particle takes the content kind of its base; the base may have been unfinished when a nested type was defined.
-        for (int pass = 0; pass < 2; pass++)
-            foreach (var ct in _complexTypes)
-                if (ct.Derivation == DerivationMethod.Extension && ct.Particle == null && ct.Content == ComplexContentKind.Empty
-                    && ct.BaseType is { Kind: SchemaTypeKind.Complex, ContentKind: ComplexContentKind.ElementOnly or ComplexContentKind.Mixed } b)
-                {
-                    ct.Content = b.ContentKind;
-                    ct.Mixed = ct.Content == ComplexContentKind.Mixed;
-                }
-
         // Model group definitions: a cycle through directly contained groups.
         foreach (var d in _allDefs.Where(d => d.Kind == "group"))
         {
@@ -62,6 +53,9 @@ internal sealed partial class SchemaCompilation
         }
         foreach (var d in _allDefs.Where(d => d.Kind == "group"))
             WalkAll(((XsdGroupDefinition)d.Component).Group, []);
+
+        // Effective content of every complex type (inheritance from the base type), the form the content model package works on.
+        foreach (var ct in _complexTypes.ToArray()) MakeEffective(ct);
 
         // At most one attribute of type ID.
         foreach (var (label, uses, kind, owner) in _idChecks)
@@ -98,6 +92,35 @@ internal sealed partial class SchemaCompilation
         }
     }
 
+    private readonly HashSet<XsdComplexType> _effective = [];
+
+    /// <summary>
+    /// Turns the declared content of <paramref name="ct"/> into the effective content (XSD 1.0 3.4.2): for an extension the base particle followed by the declared one,
+    /// attribute uses and wildcard merged with the base's by the rules of <see cref="DerivationBuilders"/>. Base types first.
+    /// </summary>
+    private void MakeEffective(XsdComplexType ct)
+    {
+        if (!_effective.Add(ct)) return;
+        var bt = ct.BaseType as XsdComplexType;
+        if (bt != null) MakeEffective(bt);
+        if (ct.Derivation == DerivationMethod.Extension && bt != null && ct.Content != ComplexContentKind.Simple)
+        {
+            bool declaredNothing = ct.Particle == null;
+            ct.Particle = DerivationBuilders.ExtendParticle(bt.Particle, ct.Particle);
+            if (declaredNothing && ct.Particle != null && ct.Content == ComplexContentKind.Empty && bt.Content is ComplexContentKind.ElementOnly or ComplexContentKind.Mixed)
+            {
+                ct.Content = bt.Content;
+                ct.Mixed = ct.Content == ComplexContentKind.Mixed;
+            }
+        }
+        var res = DerivationBuilders.ResolveAttributes(ct.AttributeUses, [], ct.AttributeWildcard, bt, ct.Derivation);
+        ct.AttributeUses.Clear();
+        ct.AttributeUses.AddRange(res.Uses);
+        ct.AttributeWildcard = res.Wildcard;
+        foreach (var d in res.Diagnostics)
+            if (d.Code != ContentModelCodes.CtPropsDuplicateAttribute) ReportComponent(d.Code, SchemaDiagnosticSeverity.Error, d.Message, ct);
+    }
+
     private static bool Reaches(XsdModelGroup from, XsdModelGroup target, HashSet<XsdModelGroup> seen)
     {
         foreach (var p in from.Particles)
@@ -108,8 +131,6 @@ internal sealed partial class SchemaCompilation
             }
         return false;
     }
-
-    private static bool Derived(ISchemaType t, ISchemaType ancestor) => t.IsDerivedFrom(ancestor);
 
     private static bool DerivedOrMember(ISchemaType t, ISchemaType head)
     {

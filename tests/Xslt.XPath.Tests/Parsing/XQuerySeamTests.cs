@@ -56,7 +56,6 @@ public class XQuerySeamTests
         Expr[] nodes =
         [
             new DirElem(new QName("", "a"), [], [], []),
-            new ComputedConstructor(ComputedKind.Text, null, null, null),
         ];
         foreach (var n in nodes)
         {

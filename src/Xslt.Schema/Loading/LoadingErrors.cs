@@ -46,8 +46,6 @@ public static partial class SchemaErrors
             new("src-simple-type.4", F, "XSD 2 4.1.2", "A union needs memberTypes or simpleType children"),
             new("st-props-correct.2", F, "XSD 2 4.1.5", "The definition of simple type '{0}' is circular"),
             new("st-props-correct.3", F, "XSD 2 4.1.5", "Simple type '{0}' cannot be derived from '{1}': the base type is final for this derivation"),
-            new("cos-st-restricts.1.1", F, "XSD 2 4.1.5", "The base type '{0}' of the restriction must be a simple type"),
-            new("src-single-facet-value", F, "XSD 2 4.3", "The facet '{0}' is specified more than once"),
 
             // complex types
             new("src-ct.1", F, "XSD 1 3.4.3", "The base type '{0}' of a complexContent derivation must be a complex type"),

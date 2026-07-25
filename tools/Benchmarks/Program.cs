@@ -11,6 +11,9 @@ public static class Program
         dotnet run -c Release --project tools/Benchmarks -- <command> [options]
 
           run       [--filter a,b] [--group g] [--scale 1] [--budget 1.5] [--max-iter 25] [--big-mb 0] [--out results.json]
+          quick     [--compare] [--update-baseline] [--baseline f.json] [--threshold 0.05] [--floor 4096] [--out r.json]
+                    quick per-merge profile (allocation gate, exit 1 on regression or failure)
+          compare-quick <baseline-quick.json> <new.json> [--threshold 0.05] [--floor 4096]   compare two saved quick runs
           list      [--scale 1]
           compare   <baseline.json> <new.json> [--threshold 0.25] [--metric both|alloc|time]   exit code 1 on regressions
           generate  --kind invoice|flat|deep|wide --mb 100 [--dir <temp>] [--seed 42] [--depth 1000]
@@ -39,6 +42,11 @@ public static class Program
             case "compare":
                 if (pos.Count != 2) { Console.Error.WriteLine("compare needs <baseline.json> <new.json>"); return 2; }
                 return Compare.Run(pos[0], pos[1], D("threshold", 0.25), o.GetValueOrDefault("metric", "both")) > 0 ? 1 : 0;
+            case "quick":
+                return Quick.Run(o);
+            case "compare-quick":
+                if (pos.Count != 2) { Console.Error.WriteLine("compare-quick needs <baseline.json> <new.json>"); return 2; }
+                return Compare.RunQuick(pos[0], BaselineFile.Load(pos[1]), D("threshold", 0.05), (long)D("floor", 4096)) > 0 ? 1 : 0;
             case "generate":
             {
                 var kind = o.GetValueOrDefault("kind", "flat");

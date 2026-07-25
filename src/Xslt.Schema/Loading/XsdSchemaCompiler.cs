@@ -25,12 +25,22 @@ public sealed class XsdSchemaCompiler
     /// <summary>When false, <c>schemaLocation</c> hints of <c>xs:import</c> are ignored (the catalog and <see cref="Resolver"/> still apply to <see cref="LoadNamespace"/>); <c>include</c> and <c>redefine</c> always load.</summary>
     public bool FollowImportHints { get; set; } = true;
 
-    /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c>; the default is the data-only <see cref="LoaderBuiltInTypes"/>.</summary>
-    public IBuiltInTypeProvider? BuiltInTypes { get; set; } = new LoaderBuiltInTypes();
+    /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c> (NMTOKENS, IDREFS, ENTITIES, NOTATION); the default is the simple-type package.</summary>
+    public IBuiltInTypeProvider? BuiltInTypes { get; set; } = new SimpleTypesSeam();
     /// <summary>SC2 seam.</summary>
     public ISimpleTypeCompleter? SimpleTypeCompleter { get; set; }
     /// <summary>SC4 seam.</summary>
     public IComplexTypeCompleter? ComplexTypeCompleter { get; set; }
+    /// <summary>Installs the simple-type package (SC2: built-ins, facet checks, validators) and the content-model package (SC4: effective content, UPA, derivation checks) behind the seams.</summary>
+    public XsdSchemaCompiler UseFullChecking()
+    {
+        var simple = new SimpleTypesSeam();
+        BuiltInTypes = simple;
+        SimpleTypeCompleter = simple;
+        ComplexTypeCompleter = new ContentModelsSeam();
+        return this;
+    }
+
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     public IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
