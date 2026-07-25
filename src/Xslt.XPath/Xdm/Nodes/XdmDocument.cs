@@ -1,3 +1,6 @@
+using System.Collections;
+using Xslt.XPath.Schema;
+
 namespace Xslt.XPath.Xdm.Nodes;
 
 /// <summary>
@@ -29,6 +32,18 @@ public sealed class XdmDocument
     /// <summary>Elements read from an external entity, by node index: the entity's URI is their base URI (before any xml:base); null when there are none.</summary>
     public IReadOnlyDictionary<int, string>? EntityBaseUris { get; internal set; }
 
+    /// <summary>
+    /// Schema type annotations (see <see cref="XdmAnnotations"/>): one reference that is null for every document built without a schema, so
+    /// untyped documents pay eight bytes and no per-node storage; the builder only creates it when the first annotated node is added.
+    /// </summary>
+    internal XdmAnnotations? Annotations { get; set; }
+    /// <summary>True when any node carries a schema type annotation.</summary>
+    public bool HasTypeAnnotations => Annotations != null;
+    /// <summary>The schema type of a node, or null when it is not annotated (untyped).</summary>
+    public ISchemaType? GetTypeAnnotation(int index) => Annotations is { } a ? a.Types[a.Ids[index]] : null;
+    /// <summary>True when the element is nilled.</summary>
+    public bool IsNilled(int index) => Annotations?.Nilled is { } n && n[index];
+
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }
     public string? BaseUri { get; set; }
@@ -48,4 +63,17 @@ public sealed class XdmDocument
     }
 
     public XdmNode GetNode(int index) => new(this, index);
+}
+
+/// <summary>
+/// Annotation storage of a validated <see cref="XdmDocument"/>: <see cref="Ids"/> has one entry per node, an index into <see cref="Types"/>
+/// where 0 (a null type) means not annotated (xs:untyped for elements, xs:untypedAtomic for attributes), so a zero-initialised array is the untyped state.
+/// </summary>
+internal sealed class XdmAnnotations(int[] ids, ISchemaType?[] types, BitArray? nilled)
+{
+    public readonly int[] Ids = ids;
+    /// <summary>The distinct annotation types; entry 0 is null.</summary>
+    public readonly ISchemaType?[] Types = types;
+    /// <summary>Nilled elements (xsi:nil true) by node index; null when none.</summary>
+    public readonly BitArray? Nilled = nilled;
 }

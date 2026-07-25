@@ -1,0 +1,110 @@
+using System.Collections.ObjectModel;
+using System.Text;
+using Xslt.XPath.Extensions.Invoker;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.XPath.Extensions;
+
+/// <summary>
+/// The host functions a host exposes to XPath, XSLT and XQuery code: immutable and safe to share between threads and transformations. Build it
+/// with <see cref="ExtensionFunctionSetBuilder"/>; give it to a <see cref="Evaluation.StaticContext"/> (<c>AddExtensionFunctions</c> /
+/// <c>WithExtensionFunctions</c>) or to a compiler option. Functions are registered into a <see cref="FunctionLibrary"/> together with their
+/// signatures, so a call, <c>function-lookup</c>, <c>function-arity</c> and <c>function-available</c> see them like any other function.
+/// </summary>
+public sealed class ExtensionFunctionSet
+{
+    private readonly ExtensionFunctionDescriptor[] _functions;
+    private readonly Dictionary<QName, ExtensionFunctionDescriptor[]> _byName;
+    private readonly string[] _namespaces;
+    private readonly ExtensionFunctionAdapter[] _adapters;
+
+    internal ExtensionFunctionSet(ExtensionFunctionDescriptor[] functions, ExtensionFunctionAdapter[] adapters, IServiceProvider? services, ExtensionExceptionDetail detail,
+        IEnumerable<string> namespaces)
+    {
+        _functions = functions; _adapters = adapters; Services = services; ExceptionDetail = detail;
+        _byName = functions.GroupBy(f => f.Name).ToDictionary(g => g.Key, g => g.ToArray());
+        _namespaces = [.. namespaces.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        Functions = new ReadOnlyCollection<ExtensionFunctionDescriptor>(_functions);
+        Namespaces = new ReadOnlyCollection<string>(_namespaces);
+    }
+
+    /// <summary>A set without functions.</summary>
+    public static ExtensionFunctionSet Empty { get; } = new ExtensionFunctionSetBuilder().Build();
+
+    /// <summary>All registered functions, ordered by namespace, local name and arity.</summary>
+    public IReadOnlyList<ExtensionFunctionDescriptor> Functions { get; }
+
+    /// <summary>The allow-listed namespaces: exactly the namespaces the host registered functions or namespace blocks in.</summary>
+    public IReadOnlyList<string> Namespaces { get; }
+
+    /// <summary>The service provider the host supplied, if any (reachable through <see cref="ExtensionContext.Services"/>).</summary>
+    public IServiceProvider? Services { get; }
+
+    /// <summary>What an error raised for a host exception contains.</summary>
+    public ExtensionExceptionDetail ExceptionDetail { get; }
+
+    /// <summary>True when the host registered the namespace (the allow-list test).</summary>
+    public bool IsNamespaceAllowed(string namespaceUri) => Array.BinarySearch(_namespaces, namespaceUri, StringComparer.Ordinal) >= 0;
+
+    /// <summary>True when a function with this name is registered for the arity.</summary>
+    public bool Contains(QName name, int arity) => TryGetDescriptor(name, arity, out _);
+
+    /// <summary>The descriptor covering the name and arity.</summary>
+    public bool TryGetDescriptor(QName name, int arity, out ExtensionFunctionDescriptor descriptor)
+    {
+        if (_byName.TryGetValue(name, out var list))
+            foreach (var d in list)
+                if (d.Covers(arity)) { descriptor = d; return true; }
+        descriptor = null!;
+        return false;
+    }
+
+    /// <summary>Builds every invoker now (otherwise each is built on its first call), so the first call pays no expression-tree compile.</summary>
+    public void Warmup()
+    {
+        foreach (var a in _adapters) a.Warmup();
+    }
+
+    /// <summary>
+    /// Registers the functions and their signatures in <paramref name="library"/> (a private, modifiable library such as a clone of a standard
+    /// one). A later registration of the same name and arity replaces an earlier one.
+    /// </summary>
+    public void RegisterInto(FunctionLibrary library)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        foreach (var f in _functions)
+        {
+            library.Register(f.Name, f.MinArity, f.MaxArity, f.Function);
+            if (f.Signature != null) library.RegisterSignature(f.Name, f.MinArity, f.Signature);
+        }
+    }
+
+    /// <summary>Registers the signatures only (a library rebuilt for another language version keeps the host functions but not their signatures).</summary>
+    internal void RegisterSignaturesInto(FunctionLibrary library)
+    {
+        foreach (var f in _functions)
+            if (f.Signature != null) library.RegisterSignature(f.Name, f.MinArity, f.Signature);
+    }
+
+    /// <summary>A deterministic text listing of the set for audit and golden tests: one line per function, sorted.</summary>
+    public string Describe()
+    {
+        var sb = new StringBuilder();
+        foreach (var f in _functions)
+        {
+            sb.Append("Q{").Append(f.Namespace).Append('}').Append(f.LocalName);
+            if (f.ParameterTypes != null) sb.Append('(').Append(string.Join(", ", f.ParameterTypes)).Append(") as ").Append(f.ReturnType);
+            else sb.Append('#').Append(f.MinArity).Append(f.MaxArity == f.MinArity ? "" : f.MaxArity < 0 ? "..*" : ".." + f.MaxArity).Append(" (raw)");
+            var flags = new List<string>();
+            if (f.Deterministic) flags.Add("deterministic");
+            if (f.UsesContext) flags.Add("context");
+            if (f.VisibleInDynamicEvaluation) flags.Add("dynamic");
+            if (f.AvailableInUseWhen) flags.Add("use-when");
+            if (flags.Count > 0) sb.Append(" [").Append(string.Join(", ", flags)).Append(']');
+            if (f.Description != null) sb.Append(" - ").Append(f.Description);
+            sb.Append('\n');
+        }
+        return sb.ToString();
+    }
+}

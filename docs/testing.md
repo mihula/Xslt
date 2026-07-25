@@ -22,6 +22,8 @@ dotnet test tests/Xslt.XPath.Tests --list-tests          # enumerate
 
 The streaming memory tests (`StreamingMemoryTests`) allocate and measure on the current thread and call `GC.Collect`; run them without other heavy work on the machine. They assert generous ratios rather than exact byte counts. To see the numbers they print: `dotnet test tests/Xslt.XPath.Tests --filter "FullyQualifiedName~StreamingMemoryTests" --logger "console;verbosity=detailed"`.
 
+Performance gate: before reporting a change to `Xslt.XPath`, `Xslt.Transform` or `Xdm`, run `dotnet run -c Release --project tools/Benchmarks -- quick --compare` (about 10 to 60 s, 0 allocation regressions required; see [benchmarking.md](benchmarking.md)).
+
 ### Conventions for adding tests
 
 - Put the test in the folder matching the code under test; one class per area, named `<Subject>Tests`, file-scoped namespace.
@@ -55,7 +57,7 @@ The suite path defaults to `$QT3_PATH`, then `C:\Projects\_github\qt3tests` (`--
 
 Scope: at the XPath levels, tests that need XQuery (in progress, see the XQuery level below), schema awareness and XSD 1.1 (planned, see [roadmap](roadmap.md#schema-awareness-and-xsd-validation)), XML 1.1, static typing or the other features in `SupportTable` (`tools/Qt3Runner/Applicability.cs`) are skipped with a reason. Environment plumbing (`source`, `collection`) is wired to `DynamicContext.DocumentResolver` / `CollectionResolver`; the runner never decides a verdict from it. `assert-xml` is evaluated by the runner (canonicalised). Caveat: `assert-eq`, `assert-deep-eq`, `assert` and `assert-type` are evaluated by this same engine, so an engine bug can change a verdict; error-code, count, string-value and boolean checks are done by the runner.
 
-Output in `--out`: `results.csv`, `results.json` (per test: set, test, status, expected, actual, detail) and `failures-summary.md`.
+Output in `--out`: `results.csv`, `results.json` (per test: set, test, status, expected, actual, detail) and `failures-summary.md`. `results.csv` ends with a `schema` column and `results.json` carries `schema` when the test needs schema machinery (QT3: `typed`, `import`, `validate`, `static`, `xsd`; XSLT: `xsd11`, `typed`, `import`, `aware`; see `SchemaClasses.cs` in each runner; the XSLT runner writes the same column); `failures-summary.md` has a `Schema classes` table. Reporting only.
 
 Status report: `python -I tools/qt3-status.py` turns `qt3-results/results.csv` (the XPath 2.0 gate) into [qt3-status.md](qt3-status.md). It covers XPath 2.0 scope only; the XPath 3.1 run (`--xpath 31`) is gated by `baseline-31.json` and has no generated report. Regenerate after every conformance change and commit it with the baseline. Do not edit it by hand.
 

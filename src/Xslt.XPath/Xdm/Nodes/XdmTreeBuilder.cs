@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Xml;
+using Xslt.XPath.Schema;
 
 
 namespace Xslt.XPath.Xdm.Nodes;
@@ -41,6 +43,8 @@ public sealed class XdmTreeBuilder
     private bool _attrsAllowed;
     private int _currentElement = -1;
     private HashSet<int>? _idAttrs, _idrefAttrs;
+    // Schema type annotations (sparse while building; null for every tree built without a schema, so untyped building pays nothing).
+    private AnnotationSet? _ann;
 
     private readonly bool _standalone;
 
@@ -274,6 +278,23 @@ public sealed class XdmTreeBuilder
         _end[i] = i + 1;
     }
 
+    /// <summary>
+    /// Adds the free-standing text node of a <see cref="XdmTreeBuilderOptions.StandaloneRoot"/> tree; unlike <see cref="Text"/> the value may be empty
+    /// (an empty text node is a node, XQuery <c>text { "" }</c>).
+    /// </summary>
+    public void FreeText(string value)
+    {
+        if (!_standalone || _open.Count != 1 || _count != 1) throw new InvalidOperationException("FreeText needs an empty standalone builder");
+        _attrsAllowed = false;
+        EnsureText(value.Length);
+        int i = NewNode(NodeKind.Text, -1, _open.Peek());
+        _vStart[i] = _textLen;
+        _vLen[i] = value.Length;
+        value.CopyTo(0, _text, _textLen, value.Length);
+        _textLen += value.Length;
+        _end[i] = i + 1;
+    }
+
     public void Comment(string value)
     {
         _attrsAllowed = false;
@@ -306,6 +327,7 @@ public sealed class XdmTreeBuilder
         doc.IdRefAttributes = _idrefAttrs;
         doc.NoInheritNamespaces = _noInherit;
         doc.EntityBaseUris = _entityBases;
+        if (_ann != null) ApplyAnnotations(doc, 0);
         return doc;
     }
 
@@ -328,7 +350,61 @@ public sealed class XdmTreeBuilder
         if (_idAttrs != null) doc.IdAttributes = [.. _idAttrs.Select(i => i - 1)];
         if (_idrefAttrs != null) doc.IdRefAttributes = [.. _idrefAttrs.Select(i => i - 1)];
         if (_noInherit != null) doc.NoInheritNamespaces = [.. _noInherit.Where(i => i > 0).Select(i => i - 1)];
+        if (_ann != null) ApplyAnnotations(doc, 1);
         return doc;
+    }
+
+    /// <summary>
+    /// Annotates the element that is currently open (the last <see cref="StartElement"/> not yet ended) with the schema type it was validated against,
+    /// and records whether it is nilled (xsi:nil). Only schema-aware callers use this; a tree without annotations keeps no annotation storage.
+    /// </summary>
+    public void AnnotateCurrentElement(ISchemaType type, bool nilled = false)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        int el = _open.Peek();
+        if (_kind[el] != (byte)NodeKind.Element) throw new InvalidOperationException("No open element to annotate");
+        var a = _ann ??= new AnnotationSet();
+        a.Types[el] = type;
+        if (nilled) (a.Nilled ??= []).Add(el);
+    }
+
+    /// <summary>Annotates the attribute added last (it must be the most recently added node) with its schema type.</summary>
+    public void AnnotateLastAttribute(ISchemaType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        int a = _count - 1;
+        if (a < 1 || _kind[a] != (byte)NodeKind.Attribute) throw new InvalidOperationException("The last node is not an attribute");
+        (_ann ??= new AnnotationSet()).Types[a] = type;
+    }
+
+    /// <summary>Sparse annotations while building (one reference in the builder, null for untyped trees).</summary>
+    private sealed class AnnotationSet
+    {
+        public readonly Dictionary<int, ISchemaType> Types = [];
+        public HashSet<int>? Nilled;
+    }
+
+    private void ApplyAnnotations(XdmDocument doc, int shift)
+    {
+        int n = doc.NodeCount;
+        var set = _ann!;
+        var types = new List<ISchemaType?> { null };   // id 0 = not annotated (xs:untyped / xs:untypedAtomic)
+        var ids = new Dictionary<ISchemaType, int>(ReferenceEqualityComparer.Instance);
+        var ann = new int[n];
+        foreach (var (node, type) in set.Types)
+        {
+            int i = node - shift;
+            if (i < 0 || i >= n) continue;
+            if (!ids.TryGetValue(type, out int id)) { id = types.Count; types.Add(type); ids[type] = id; }
+            ann[i] = id;
+        }
+        BitArray? bits = null;
+        if (set.Nilled != null)
+        {
+            bits = new BitArray(n);
+            foreach (int node in set.Nilled) { int i = node - shift; if (i >= 0 && i < n) bits[i] = true; }
+        }
+        doc.Annotations = new XdmAnnotations(ann, types.ToArray(), bits);
     }
 
     private int TopLevelCount()

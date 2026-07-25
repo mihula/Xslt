@@ -58,6 +58,7 @@ public static class Reporting
                 w.WriteString("detail", r.Detail);
                 if (r.Expected.Length > 0) w.WriteString("expected", r.Expected);
                 if (r.Actual.Length > 0) w.WriteString("actual", r.Actual);
+                if (r.SchemaClass.Length > 0) w.WriteString("schema", r.SchemaClass);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -65,12 +66,26 @@ public static class Reporting
 
         using (var w = new StreamWriter(Path.Combine(dir, "results.csv"), false, new UTF8Encoding(false)))
         {
-            w.WriteLine("set,test,status,expected,actual,detail");
+            w.WriteLine("set,test,status,expected,actual,detail,schema");
             foreach (var r in ordered)
-                w.WriteLine(string.Join(',', Csv(r.Set), Csv(r.Test), r.Status.ToString().ToLowerInvariant(), Csv(r.Expected), Csv(r.Actual), Csv(r.Detail.Split('\n')[0])));
+                w.WriteLine(string.Join(',', Csv(r.Set), Csv(r.Test), r.Status.ToString().ToLowerInvariant(), Csv(r.Expected), Csv(r.Actual), Csv(r.Detail.Split('\n')[0]), r.SchemaClass));
         }
 
         File.WriteAllText(Path.Combine(dir, "failures-summary.md"), FailuresMarkdown(ordered, buckets, level),new UTF8Encoding(false));
+    }
+
+    /// <summary>Counts per schema class (see <see cref="SchemaClasses"/>): total, passed, skipped, failed. Empty when no test belongs to a class.</summary>
+    public static string SchemaClassTable(IReadOnlyCollection<TestResult> rs)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"{"schema class",-12} {"total",6} {"pass",6} {"skip",6} {"fail",6}");
+        bool any = false;
+        foreach (var g in rs.Where(r => r.SchemaClass.Length > 0).GroupBy(r => r.SchemaClass).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            any = true;
+            sb.AppendLine($"{g.Key,-12} {g.Count(),6} {g.Count(r => r.Status is Status.Pass or Status.ExpectedFail),6} {g.Count(r => r.Status == Status.Skip),6} {g.Count(r => r.Status is Status.Fail or Status.Crash or Status.Timeout),6}");
+        }
+        return any ? sb.ToString() : "";
     }
 
     private static string Csv(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
@@ -81,6 +96,7 @@ public static class Reporting
         sb.AppendLine("# XSLT failures summary").AppendLine();
         sb.AppendLine("`" + BucketLine(buckets, level) + "`").AppendLine();
         sb.AppendLine("`" + SummaryLine(rs, level) + "`").AppendLine();
+        if (SchemaClassTable(rs) is { Length: > 0 } classes) sb.AppendLine("## Schema classes").AppendLine().AppendLine("```").Append(classes).AppendLine("```").AppendLine();
 
         var failures = rs.Where(r => r.Status is Status.Fail or Status.Crash or Status.Timeout).ToList();
         sb.AppendLine("## Top 50 failure buckets (expected -> actual)").AppendLine();
