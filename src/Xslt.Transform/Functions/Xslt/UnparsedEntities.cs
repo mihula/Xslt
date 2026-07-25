@@ -19,13 +19,18 @@ internal static partial class XsltFunctionSet
 
     private static readonly ConditionalWeakTable<XdmDocument, Dictionary<string, UnparsedEntity>> EntityCache = new();
 
+    /// <summary>The DOCTYPE precedes the root element: only this many characters of the document are scanned for declarations (SEC2, F12).</summary>
+    private const int MaxDeclarationScanCharacters = 4 * 1024 * 1024;
+
+    private static readonly TimeSpan DeclarationScanTimeout = TimeSpan.FromSeconds(5);
+
     private static readonly Regex DoctypeRegex = new(
         @"<!DOCTYPE\s+[^\s\[>]+(?:\s+(?:SYSTEM\s+(?<q1>[""'])(?<sys>.*?)\k<q1>|PUBLIC\s+(?<q2>[""'])(?<pub>.*?)\k<q2>\s+(?<q3>[""'])(?<sys2>.*?)\k<q3>))?\s*(?:\[(?<internal>.*?)\]\s*)?>",
-        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        RegexOptions.Singleline | RegexOptions.CultureInvariant, DeclarationScanTimeout);
 
     private static readonly Regex EntityRegex = new(
         @"<!ENTITY\s+(?<name>[^\s%]+)\s+(?:SYSTEM\s+(?<q1>[""'])(?<sys>.*?)\k<q1>|PUBLIC\s+(?<q2>[""'])(?<pub>.*?)\k<q2>\s+(?<q3>[""'])(?<sys2>.*?)\k<q3>)\s+NDATA\s+[^\s>]+\s*>",
-        RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        RegexOptions.Singleline | RegexOptions.CultureInvariant, DeclarationScanTimeout);
 
     /// <summary>New document nodes made by copying a document node keep the unparsed entities of the document they were copied from.</summary>
     private static readonly ConditionalWeakTable<XdmDocument, XdmDocument> CopiedFrom = new();
@@ -84,20 +89,34 @@ internal static partial class XsltFunctionSet
     private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri, Security.AccessScope access)
     {
         var result = new Dictionary<string, UnparsedEntity>(StringComparer.Ordinal);
-        if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile || !File.Exists(docUri.LocalPath)) return result;
+        if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile) return result;
         try
         {
-            string text = File.ReadAllText(docUri.LocalPath);
+            // The document is re-read through the access policy like every other built-in load (SEC2, F12): a denied file has no unparsed entities.
+            string text = ReadDeclarations(docUri, access);
             var m = DoctypeRegex.Match(text);
             if (!m.Success) return result;
             // The first declaration of an entity is binding, and the internal subset is read before the external one.
             Collect(m.Groups["internal"].Value, docUri, result);
             string? dtd = m.Groups["sys"].Success ? m.Groups["sys"].Value : m.Groups["sys2"].Success ? m.Groups["sys2"].Value : null;
-            if (dtd != null && access.Options.Dtd == DtdMode.ExternalSubset && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile && access.DenyRead(dtdUri) == null && File.Exists(dtdUri.LocalPath))
-                Collect(File.ReadAllText(dtdUri.LocalPath), dtdUri, result);
+            if (dtd != null && access.Options.Dtd == DtdMode.ExternalSubset && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile)
+                Collect(ReadDeclarations(dtdUri, access), dtdUri, result);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* unreadable: no unparsed entities */ }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Security.AccessDeniedException or RegexMatchTimeoutException) { /* unreadable, denied or hostile: no (more) unparsed entities */ }
         return result;
+    }
+
+    /// <summary>The first <see cref="MaxDeclarationScanCharacters"/> characters of the file, opened through <paramref name="access"/>; empty when it does not exist.</summary>
+    private static string ReadDeclarations(Uri file, Security.AccessScope access)
+    {
+        using var stream = access.Open(file);
+        if (stream == null) return "";
+        using var reader = new StreamReader(stream, detectEncodingFromByteOrderMarks: true);
+        var text = new System.Text.StringBuilder();
+        var chunk = new char[16 * 1024];
+        int n;
+        while (text.Length < MaxDeclarationScanCharacters && (n = reader.Read(chunk, 0, chunk.Length)) > 0) text.Append(chunk, 0, n);
+        return text.ToString();
     }
 
     private static void Collect(string declarations, Uri declaredIn, Dictionary<string, UnparsedEntity> into)
