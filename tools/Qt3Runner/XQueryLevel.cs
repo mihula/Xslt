@@ -52,6 +52,19 @@ public static class XQueryLevel
         return text != null && support.XQueryProlog.IsMatch(text);
     }
 
+    /// <summary>
+    /// True when the spec dependencies name an XQuery version (<c>XQ10+</c>, <c>XP31 XQ31</c>, ...) or no spec is stated at all. A spec dependency of
+    /// the test case narrows the one of its set, so when the test states its own, only that one counts.
+    /// </summary>
+    public static bool NamesXQuery(TestSet set, TestCase tc)
+    {
+        var own = tc.Dependencies.Where(d => d.Type == "spec" && d.Satisfied).ToList();
+        var specs = own.Count > 0 ? own : set.Dependencies.Where(d => d.Type == "spec" && d.Satisfied).ToList();
+        if (specs.Count == 0) return true;
+        return specs.Any(d => d.Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Any(t => SpecToken.Match(t) is { Success: true } m && m.Groups["fam"].Value == "XQ"));
+    }
+
     private static string? QueryText(TestCase tc)
     {
         if (tc.Test != null) return tc.Test;

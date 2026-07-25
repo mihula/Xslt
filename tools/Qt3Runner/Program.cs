@@ -21,8 +21,8 @@ public sealed class CliOptions
     public Xp10Mode Xp10 { get; set; }
     /// <summary>XPath level to run (20, 30 or 31). 20 reproduces the frozen XPath 2.0 gate.</summary>
     public XPathLanguageVersion LanguageVersion { get; set; } = XPathLanguageVersion.XPath20;
-    /// <summary>Engine behind the level: <c>expression</c> (XPathExpression, default) or <c>xquery</c> (Xslt.XQuery adapter).</summary>
-    public string Engine { get; set; } = "expression";
+    /// <summary>Engine behind the level: <c>expression</c> (XPathExpression; the default at the XPath levels) or <c>xquery</c> (Xslt.XQuery adapter; the default at the XQuery level, where prolog-bearing queries need it).</summary>
+    public string? Engine { get; set; }
     private bool _outGiven;
     /// <summary>Run test sets of work packages that have not landed too (raw state at levels 30 and 31).</summary>
     public bool IncludeUnlanded { get; set; }
@@ -117,7 +117,7 @@ public static class Program
         var sets = catalog.Sets.Where(s => setGlob == null || setGlob.IsMatch(s.Name) || setGlob.IsMatch(s.File)).ToList();
         var skipList = LoadSkipList(o.SkipList);
 
-        IQueryEngine engine = o.Engine == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
+        IQueryEngine engine = (o.Engine ?? (support.XQueryLevel ? "xquery" : "expression")) == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
         var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine);
         TestResult Tag(TestSet s, TestCase c, TestResult r)
         {

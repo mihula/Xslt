@@ -28,6 +28,8 @@ internal enum TokenKind : byte
     Arrow,
     /// <summary>Q{uri}* (wildcard in a braced namespace).</summary>
     BracedUriStar,
+    /// <summary>; and % (XQuery prolog separator and annotation marker; only lexed when the lexer is created for a prolog-capable level).</summary>
+    Semicolon, Percent,
     /// <summary>XQuery <c>``[</c> (start of a string constructor; only produced when the lexer has the XQuery lexical states).</summary>
     StringConstructorStart,
 }

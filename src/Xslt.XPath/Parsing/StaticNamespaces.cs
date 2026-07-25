@@ -31,6 +31,14 @@ public sealed class StaticNamespaces
         return this;
     }
 
+    /// <summary>Removes the binding of <paramref name="prefix"/> (XQuery <c>declare namespace p = ""</c>); no effect when it is not bound.</summary>
+    public StaticNamespaces Remove(string prefix)
+    {
+        ArgumentNullException.ThrowIfNull(prefix);
+        _map.Remove(prefix);
+        return this;
+    }
+
     /// <summary>
     /// Removes the predeclared binding of <paramref name="prefix"/> (xs, xsi, fn, local; <c>xml</c> can never be removed) unless it has been
     /// rebound to another namespace in the meantime (call it before adding the host's own declarations). Used by hosts such as XSLT where only the namespaces declared in the stylesheet
