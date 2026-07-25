@@ -22,7 +22,7 @@ internal static class Consuming
             bool first = true;
             while (select.MoveNext())
             {
-                if (!first) sb.Append(' ');
+                if (!first) sb.Append(item.Separator ?? " ");
                 first = false;
                 ReadValue(cursor, select, sb);
             }
@@ -32,6 +32,28 @@ internal static class Consuming
 
     /// <summary><c>xsl:value-of select="f(P)"</c>: counts nodes, or folds the values one at a time (memory does not grow with the document).</summary>
     public static void ValueOfAggregate(StreamScope scope, ValueOfInstruction instruction, PlanItem item, ExecContext ctx, IResultSink output)
+    {
+        string s = Util.JoinAtomized(Aggregate(scope, item, ctx), " ");
+        if (instruction.DisableEscaping) output.RawText(s); else output.Text(s);
+    }
+
+    /// <summary><c>xsl:sequence select="f(P)"</c>: the aggregate value is the one item returned.</summary>
+    public static void SequenceAggregate(StreamScope scope, PlanItem item, ExecContext ctx, IResultSink output)
+    {
+        foreach (var value in Aggregate(scope, item, ctx)) output.Item(value);
+    }
+
+    /// <summary>The aggregate over the cursor, then its wrapper functions (inner to outer) through the library.</summary>
+    private static ISequence Aggregate(StreamScope scope, PlanItem item, ExecContext ctx)
+    {
+        var result = Fold(scope, item, ctx);
+        if (item.Wrappers != null)
+            foreach (var w in item.Wrappers)
+                result = Functions.Defined.XsltFunctionSet.CallLibrary(ctx.Dc, w.Function, [result, .. w.ExtraArgs]);
+        return result;
+    }
+
+    private static ISequence Fold(StreamScope scope, PlanItem item, ExecContext ctx)
     {
         var dc = ctx.Dc;
         ISequence result;
@@ -72,8 +94,7 @@ internal static class Consuming
                 }
             }
         }
-        string s = Util.JoinAtomized(result, " ");
-        if (instruction.DisableEscaping) output.RawText(s); else output.Text(s);
+        return result;
     }
 
     private static void ReadValue(StreamingCursor cursor, StreamSelect select, StringBuilder into)
@@ -95,6 +116,46 @@ internal static class Windows
         {
             var window = cursor.MaterializeWindow(new StreamWindowOptions { WithAncestors = true });
             instruction.CopyItem(ctx, output, window.Element);
+        }
+    }
+
+    /// <summary><c>xsl:sequence select="P"</c>: every selected child element (a window root) is returned as an item.</summary>
+    public static void SequenceElements(StreamScope scope, PlanItem item, IResultSink output)
+    {
+        using var cursor = scope.OpenCursor(windows: true);
+        var select = StreamSelect.FromPath(cursor, item.Path);
+        while (select.MoveNext())
+        {
+            var window = cursor.MaterializeWindow(new StreamWindowOptions { WithAncestors = true });
+            output.Item(window.Element);
+        }
+    }
+
+    /// <summary>Shape 3: <c>xsl:apply-templates</c> over the selected child elements; each window root is handed to the rule selection of the mode (position counts the selected nodes, the size is unavailable).</summary>
+    public static void ApplyTemplates(StreamScope scope, PlanItem item, ExecContext ctx, IResultSink output)
+    {
+        var dc = ctx.Dc;
+        var holder = ctx.Run.Current;
+        var savedItem = dc.ContextItem; int savedPos = dc.Position, savedSize = dc.Size;
+        var savedCurrent = holder.Value;
+        var inner = ctx.WithoutCurrentRule();
+        try
+        {
+            using var cursor = scope.OpenCursor(windows: true);
+            var select = StreamSelect.FromPath(cursor, item.Path);
+            int position = 0;
+            while (select.MoveNext())
+            {
+                var window = cursor.MaterializeWindow(new StreamWindowOptions { WithAncestors = true });
+                var element = window.Element;
+                dc.ContextItem = element; dc.Position = ++position; dc.Size = 0;
+                Templates.TemplateExecution.ApplyToWindowRoot(inner, element, position, item.Mode!.Value, output);
+            }
+        }
+        finally
+        {
+            dc.ContextItem = savedItem; dc.Position = savedPos; dc.Size = savedSize;
+            holder.Value = savedCurrent;
         }
     }
 
