@@ -4,8 +4,10 @@ using Xslt.Transform.Compilation;
 using Xslt.Transform.Instructions;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Streaming.Analysis;
+using Xslt.Transform.Templates;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Functions;
+using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Streaming;
 using Path = Xslt.XPath.Ast.Path;
 
@@ -40,7 +42,7 @@ internal static class StreamPlanBuilder
             return Refuse(out reason, "source-document-attribute:" + a.Name.LocalName);
         }
         var items = new Dictionary<Instruction, PlanItem>(ReferenceEqualityComparer.Instance);
-        string? why = Walk(sd, items);
+        string? why = Walk(sd, items, model);
         if (why != null) return Refuse(out reason, why);
         if (items.Count == 0) return Refuse(out reason, "nothing-to-stream");
         return new StreamPlan(items) { StripWhitespace = model.Whitespace != null };
@@ -49,7 +51,7 @@ internal static class StreamPlanBuilder
     private static StreamPlan? Refuse(out string reason, string why) { reason = why; return null; }
 
     /// <summary>Walks the content of the body: literal result elements and text stay, value-of/copy-of/for-each are recognised, everything else is refused.</summary>
-    private static string? Walk(XElement parent, Dictionary<Instruction, PlanItem> items)
+    private static string? Walk(XElement parent, Dictionary<Instruction, PlanItem> items, StylesheetModel model)
     {
         foreach (var node in parent.Nodes())
         {
@@ -68,7 +70,9 @@ internal static class StreamPlanBuilder
                         break;
                     case "value-of": { var why = ValueOf(e, items); if (why != null) return why; break; }
                     case "copy-of": { var why = CopyOf(e, items); if (why != null) return why; break; }
+                    case "sequence": { var why = Sequence(e, items); if (why != null) return why; break; }
                     case "for-each": { var why = ForEach(e, items); if (why != null) return why; break; }
+                    case "apply-templates": { var why = ApplyTemplates(e, items, model); if (why != null) return why; break; }
                     default: return "instruction:xsl:" + e.Name.LocalName;
                 }
                 continue;
@@ -80,32 +84,86 @@ internal static class StreamPlanBuilder
                 if (a.Name.Namespace == XsltNs.Xsl) return "literal-result-xsl-attribute";
                 if (a.Value.Contains('{') || a.Value.Contains('}')) return "literal-result-avt";
             }
-            var inner = Walk(e, items);
+            var inner = Walk(e, items, model);
             if (inner != null) return inner;
         }
+        return null;
+    }
+
+    private static readonly string[] Wrapped = ["round", "abs", "ceiling", "floor", "string", "number", "boolean", "not"];
+
+    /// <summary>
+    /// A grounded aggregate over a path the cursor drives, possibly wrapped in pure library functions with literal further arguments:
+    /// <c>count(P)</c>, <c>sum(P)</c>, ..., <c>boolean(P)</c> (exists), <c>not(P)</c> (empty), <c>round(sum(P), 2)</c>, <c>string(count(P))</c>.
+    /// Returns null on success, else the refusal reason (<c>value-of-expression</c> when the shape is not recognised).
+    /// </summary>
+    private static string? Aggregate(Expr ast, out Path path, out string function, out List<PlanWrapper> wrappers)
+    {
+        path = null!; function = ""; wrappers = [];
+        var e = ast;
+        while (e is FunctionCall { Name.Namespace: FunctionLibrary.FnNamespace, Args.Length: >= 1 } fc && Array.IndexOf(Wrapped, fc.Name.Local) >= 0 && fc.Args[0] is not Path)
+        {
+            var extra = new List<ISequence>();
+            for (int i = 1; i < fc.Args.Length; i++)
+            {
+                if (fc.Args[i] is not Literal lit) return "value-of-expression";
+                extra.Add(lit.Value);
+            }
+            wrappers.Insert(0, new PlanWrapper(fc.Name.Local, extra.ToArray()));
+            e = fc.Args[0];
+        }
+        if (e is not FunctionCall { Name.Namespace: FunctionLibrary.FnNamespace, Args: [Path arg] } call) return "value-of-expression";
+        string f = call.Name.Local;
+        if (f is "boolean" or "not") f = f == "boolean" ? "exists" : "empty";   // the effective boolean value of a node sequence is "not empty"
+        else if (Array.IndexOf(Aggregates, f) < 0) return "value-of-expression";
+        if (!Drivable(arg, out var why)) return why;
+        // count/exists/empty only count nodes; the others read each value, which needs peers (nested elements would be read twice or skipped).
+        if (f is not ("count" or "exists" or "empty") && !Peers(arg)) return "select-not-peers";
+        path = arg; function = f;
         return null;
     }
 
     private static string? ValueOf(XElement e, Dictionary<Instruction, PlanItem> items)
     {
         if (StreamLinks.Find(e) is not ValueOfInstruction vo) return "not-linked";
-        if (vo.Select == null || vo.HasSeparatorOrBody) return "value-of-form";
+        if (vo.Select == null || vo.HasBodyOrFirstItemOnly || vo.HasComputedSeparator) return "value-of-form";
         switch (vo.Select.Ast)
         {
             case Path p:
                 if (!Drivable(p, out var why)) return why;
                 if (!Peers(p)) return "select-not-peers";
-                items[vo] = new PlanItem(PlanKind.ValueOfPath, p);
+                items[vo] = new PlanItem(PlanKind.ValueOfPath, p, Separator: vo.ConstantSeparator);
                 return null;
-            case FunctionCall { Name.Namespace: FunctionLibrary.FnNamespace, Args: [Path arg] } call when Array.IndexOf(Aggregates, call.Name.Local) >= 0:
-                if (!Drivable(arg, out why)) return why;
-                // count/exists/empty only count nodes; the others read each value, which needs peers (nested elements would be read twice or skipped).
-                if (call.Name.Local is not ("count" or "exists" or "empty") && !Peers(arg)) return "select-not-peers";
-                items[vo] = new PlanItem(PlanKind.ValueOfAggregate, arg, call.Name.Local);
+            case FunctionCall { Name.Namespace: FunctionLibrary.FnNamespace, Name.Local: "string-join", Args: [Path sp, ..] } sj
+                when sj.Args.Length == 1 || (sj.Args.Length == 2 && sj.Args[1] is Literal { Value: XsString }):
+                if (!Drivable(sp, out why)) return why;
+                if (!Peers(sp)) return "select-not-peers";
+                items[vo] = new PlanItem(PlanKind.ValueOfPath, sp, Separator: sj.Args.Length == 2 ? ((Literal)sj.Args[1]).Value.StringValue : "", Joined: true);
                 return null;
             default:
-                return "value-of-expression";
+                var bad = Aggregate(vo.Select.Ast, out var arg, out var function, out var wrappers);
+                if (bad == null) { items[vo] = new PlanItem(PlanKind.ValueOfAggregate, arg, function, Wrappers: wrappers); return null; }
+                return Debug(bad, "value-of-expression", vo.Select.Source);
         }
+    }
+
+    private static string Debug(string reason, string tag, string source) =>
+        reason;   // the source text is not part of the reason (reasons are counted by kind)
+
+    private static string? Sequence(XElement e, Dictionary<Instruction, PlanItem> items)
+    {
+        if (StreamLinks.Find(e) is not SequenceInstruction si) return "not-linked";
+        if (si.Select.Ast is Path p)
+        {
+            if (!Drivable(p, out var why)) return why;
+            if (!ChildElements(p)) return "sequence-not-child-elements";
+            items[si] = new PlanItem(PlanKind.SequenceElements, p);
+            return null;
+        }
+        var bad = Aggregate(si.Select.Ast, out var arg, out var function, out var wrappers);
+        if (bad != null) return Debug(bad == "value-of-expression" ? "sequence-expression" : bad, "sequence-expression", si.Select.Source);
+        items[si] = new PlanItem(PlanKind.SequenceAggregate, arg, function, Wrappers: wrappers);
+        return null;
     }
 
     private static string? CopyOf(XElement e, Dictionary<Instruction, PlanItem> items)
@@ -128,6 +186,32 @@ internal static class StreamPlanBuilder
         if (!Drivable(p, out var why)) return why;
         if (!ChildElements(p)) return "for-each-select-not-striding";
         return WindowBody.Scan(e) ?? Add(items, fe, new PlanItem(PlanKind.ForEach, p));
+    }
+
+    /// <summary>
+    /// Shape 3 (T4): <c>apply-templates select="P" mode="m"</c> with P child steps. Every window root goes through the ordinary rule selection of the
+    /// mode (so built-in rules, priorities and the rules' own <c>apply-templates</c> into the same mode behave as in memory), which is only sound when
+    /// every rule of the mode is window-safe: the analysis accepted it, its pattern and body need nothing outside the window (see <see cref="WindowBody"/>).
+    /// </summary>
+    private static string? ApplyTemplates(XElement e, Dictionary<Instruction, PlanItem> items, StylesheetModel model)
+    {
+        if (StreamLinks.Find(e) is not ApplyTemplatesInstruction at) return "not-linked";
+        if (at.HasParamsOrSort) return "apply-templates-params-or-sort";
+        if (at.Mode is not { } mode) return "apply-templates-current-mode";
+        if (at.Select?.Ast is not Path p) return "apply-templates-select";
+        if (!Drivable(p, out var why)) return why;
+        if (!ChildElements(p)) return "apply-templates-select-not-striding";
+        var info = model.ModeTable.Get(mode);
+        if (info.UseAllAccumulators || info.UseAccumulators.Count > 0) return "mode-accumulators";
+        foreach (var rule in model.RulesFor(mode).All.Select(r => r.Rule).Distinct())
+        {
+            if (StreamLinks.FindTemplate(rule) is not { } template) return "rule-not-linked";
+            if (model.Streamability.Get(template) != StreamabilityStatus.Accepted) return "rule-not-accepted";
+            var bad = WindowBody.ScanRule(template, mode);
+            if (bad != null) return bad;
+        }
+        items[at] = new PlanItem(PlanKind.ApplyTemplates, p, Mode: mode);
+        return null;
     }
 
     private static string? Add(Dictionary<Instruction, PlanItem> items, Instruction i, PlanItem item) { items[i] = item; return null; }
@@ -179,16 +263,40 @@ internal static partial class WindowBody
     [GeneratedRegex(@"(?<![\w.-])(?!(?:fn|xs|math|map|array)\b)[A-Za-z_][\w.-]*:[A-Za-z_][\w.-]*\s*\(|(^|[\s(,\[=<>!|+])/", RegexOptions.CultureInvariant)]
     private static partial Regex UserCallOrRootedPath();
 
+    // a predicate other than [@a] / [@a='v'] may depend on the position among siblings, which a window root does not know
+    [GeneratedRegex(@"\[(?!\s*@[\w:.-]+\s*(=\s*('[^']*'|""[^""]*""))?\s*\])", RegexOptions.CultureInvariant)]
+    private static partial Regex NonAttributePredicate();
+
+    [GeneratedRegex(@"\.\.|ancestor|parent\s*::|(^|[\s(,\[=<>!|+])/", RegexOptions.CultureInvariant)]
+    private static partial Regex Upward();
+
+    /// <summary>
+    /// A template rule of a streamed mode: its pattern may test names and attributes only (no positions among siblings), its body is scanned like a
+    /// window body, except that <c>apply-templates</c> into the same mode is allowed when it selects downwards (the window holds the whole subtree).
+    /// </summary>
+    public static string? ScanRule(XElement template, QName mode)
+    {
+        if (template.Attribute("match") is { } m && NonAttributePredicate().IsMatch(m.Value)) return "rule-pattern-predicate";
+        return Scan(template, mode, isRule: true);
+    }
+
     /// <summary>Null when the body is acceptable, else the refusal reason.</summary>
-    public static string? Scan(XElement forEach)
+    public static string? Scan(XElement forEach) => Scan(forEach, null, isRule: false);
+
+    private static string? Scan(XElement forEach, QName? mode, bool isRule)
     {
         foreach (var d in forEach.DescendantsAndSelf())
         {
-            if (d.Name.Namespace == XsltNs.Xsl && d != forEach && Array.IndexOf(RefusedInstructions, d.Name.LocalName) >= 0) return "window-body:xsl:" + d.Name.LocalName;
+            if (isRule && d.Name == XsltNs.Xsl + "apply-templates")
+            {
+                if (StreamLinks.Find(d) is not Templates.ApplyTemplatesInstruction inner || (inner.Mode != null && inner.Mode != mode)) return "window-body:xsl:apply-templates-mode";
+                if (d.Attribute("select") is { } sel && Upward().IsMatch(sel.Value)) return "window-body:apply-templates-upward";
+            }
+            else if (d.Name.Namespace == XsltNs.Xsl && d != forEach && Array.IndexOf(RefusedInstructions, d.Name.LocalName) >= 0) return "window-body:xsl:" + d.Name.LocalName;
             foreach (var a in d.Attributes())
             {
                 if (a.IsNamespaceDeclaration) continue;
-                if (d == forEach && a.Name.LocalName == "select") continue;   // evaluated from the document node by the cursor (checked as a path)
+                if (d == forEach && a.Name.LocalName == "select" && !isRule) continue;   // evaluated from the document node by the cursor (checked as a path)
                 if (a.Name.LocalName is "copy-accumulators" or "use-accumulators") return "window-body:accumulators";
                 if (Forbidden().IsMatch(a.Value)) return "window-body:" + Forbidden().Match(a.Value).Value.Trim();
                 if (UserCallOrRootedPath().IsMatch(a.Value)) return "window-body:user-function-or-rooted-path";

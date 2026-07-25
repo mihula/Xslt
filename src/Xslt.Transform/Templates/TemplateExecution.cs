@@ -38,6 +38,28 @@ internal static class TemplateExecution
     }
 
     /// <summary>
+    /// T4: applies the templates of <paramref name="mode"/> to one node of a streamed selection, the root of a window: the focus is the node at
+    /// <paramref name="position"/> with an unknown size (the plan builder refuses rules that ask for <c>last()</c>).
+    /// </summary>
+    internal static void ApplyToWindowRoot(ExecContext ctx, IItem item, int position, QName mode, IResultSink output)
+    {
+        RecursionGuard.Check();
+        var run = ctx.Run;
+        var info = run.Model.ModeTable.Get(mode);
+        bool failOnMultiple = run.Model.FailOnMultipleMatch || info.FailOnMultipleMatch;
+        var holder = run.Current;
+        var saved = holder.Value;
+        try
+        {
+            holder.Value = item;
+            var entry = Select(run, run.Model.RulesFor(mode).Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple, info.WarnOnMultipleMatch);
+            if (entry != null) entry.Rule.Invoke(run, item, position, 0, mode, null, output, entry);
+            else BuiltIn(ctx, item, position, 0, mode, null, output);
+        }
+        finally { holder.Value = saved; }
+    }
+
+    /// <summary>
     /// <c>xsl:apply-imports</c> (<paramref name="importsOnly"/>) and <c>xsl:next-match</c>: chooses the next template rule for the context node
     /// after the current template rule, or the built-in rule when there is none.
     /// </summary>

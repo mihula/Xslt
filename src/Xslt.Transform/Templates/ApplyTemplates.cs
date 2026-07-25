@@ -48,7 +48,9 @@ internal sealed class ApplyTemplatesInstruction : Instruction
             else throw new XsltStaticException("XTSE0010", "Only xsl:sort and xsl:with-param are allowed in xsl:apply-templates");
         }
         CheckDuplicateParams(ps);
-        return new ApplyTemplatesInstruction(select, mode, ps.ToArray(), sorter);
+        var instruction = new ApplyTemplatesInstruction(select, mode, ps.ToArray(), sorter);
+        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
+        return instruction;
     }
 
     private static QName ModeQName(Scope scope, string lexical, XElement el, bool v30)
@@ -66,8 +68,15 @@ internal sealed class ApplyTemplatesInstruction : Instruction
             if (!seen.Add(p.Name)) throw new XsltStaticException("XTSE0670", $"Duplicate xsl:with-param '{p.Name}'");
     }
 
+    /// <summary>T4: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
+    internal XPathExpression? Select => _select;
+    /// <summary>The mode, null for <c>#current</c>.</summary>
+    internal QName? Mode => _mode;
+    internal bool HasParamsOrSort => _params.Length > 0 || _sorter != null;
+
     public override void Execute(ExecContext ctx, IResultSink output)
     {
+        if (ctx.Run.Stream is { } stream && stream.TryExecute(this, ctx, output)) return;   // T4
         ISequence items;
         if (_select != null) items = _select.Evaluate(ctx.Dc);
         else
