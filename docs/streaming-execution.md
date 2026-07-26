@@ -166,3 +166,21 @@ Code: `Output/StreamingResultSink.cs`, `XsltTransformation.T11.cs`, `Serializati
 | apply-templates, iterate | | | | fallback (shapes 3 and 4 not implemented), identical to memory |
 
 The goal (growth at most 1.25x for 16x input) is met for copy-of and for-each; the remaining 50 MB is the runtime baseline (max managed heap 9 MB). Result hashes are identical to the in-memory run for all shapes and sizes.
+
+## 10. T4: shape 3 and wider expression forms (implemented)
+
+Code: `Streaming/Execution/StreamPlanBuilder.cs` (`ApplyTemplates`, `Aggregate`, `Sequence`, `WindowBody.ScanRule`), `Windows.ApplyTemplates`, `TemplateExecution.ApplyToWindowRoot`, `StreamLinks.RegisterTemplate`. Tests: `tests/Xslt.Transform.Tests/Streaming/StreamingTemplatesTests.cs`.
+
+- **Shape 3.** `xsl:apply-templates select="P" mode="m"` directly in a streamed `xsl:source-document` body, P child element steps (`[@a]`/`[@a='v']` allowed), no `with-param`/`xsl:sort`, an explicit mode (not `#current`). Each selected element becomes a window and goes through the ordinary rule selection of the mode (priorities, built-in rules of every `on-no-match` family, position of the window root among the selected nodes); the rules' own `apply-templates` into the same mode run on the window (it holds the whole subtree). Streamed only if every rule of the mode is window-safe: analysis map `Accepted` for the template, pattern predicates only `[@a]`/`[@a='v']` (no positions among siblings), body passes the `WindowBody` guard (no `last()`, `preceding*`/`following*`, `generate-id`, rooted paths, stylesheet functions, `call-template`, ...), inner `apply-templates` only into the same mode and not upward, and the mode has no accumulators. Otherwise the whole `source-document` runs in memory with the reason recorded.
+- **Expression forms.** `value-of` with a constant `separator`; `string-join(P, 'lit')`; `boolean(P)`/`not(P)` (exists/empty); aggregates wrapped in `round, abs, ceiling, floor, string, number, boolean, not` with literal extra arguments (`round(sum(P))`, `string(count(P))`); `xsl:sequence select="P"` (child elements, one window each) and `xsl:sequence select="f(P)"`. The remaining refusals are a long tail of one-off expressions (unions with variables, `!` maps, `outermost`, `insert-before`, ...).
+- **Measured** (`XsltRunner --xslt 30 --streaming-execution --exclude-set misc/unicode-90 --check-baseline`): `identical=2494 differing=0 ran-streamed=101` (was 74), 0 regressions. Top refusal reasons by tests: value-of-expression 823, copy-of-expression 333, cursor-cannot-drive 179, for-each-expression 93, sequence-expression 91, instruction:xsl:try 81, instruction:xsl:variable 78, apply-templates-select 51.
+- **StreamBench** (peak working set MB, memory / streamed; result hashes identical for all):
+
+| Shape | 4 MB | 16 MB | 64 MB | streamed growth 4 to 64 MB |
+| --- | --- | --- | --- | --- |
+| apply-templates | 108 / 51 | 268 / 58 | 686 / 58 | 1.14x |
+| sum | 76 / 49 | 162 / 49 | 503 / 51 | 1.04x |
+| count | 76 / 40 | 161 / 42 | 487 / 50 | 1.25x (noise on a 40 MB base) |
+| copy-of | 170 / 53 | 517 / 57 | 1572 / 57 | 1.08x |
+| for-each | 101 / 49 | 255 / 51 | 687 / 58 | 1.18x |
+| iterate | 84 / 86 | 188 / 187 | 559 / 560 | fallback (shape 4 not implemented) |

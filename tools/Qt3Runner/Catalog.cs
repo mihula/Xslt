@@ -25,6 +25,8 @@ public sealed class EnvCollection
 public sealed class EnvParam
 {
     public string Name { get; init; } = "";
+    /// <summary>Namespace URI of a prefixed <see cref="Name"/> (resolved with the in-scope namespaces of the param element), else empty.</summary>
+    public string Namespace { get; init; } = "";
     public string? Select { get; init; }
     public bool Declared { get; init; }
     public string? As { get; init; }
@@ -91,6 +93,14 @@ public sealed class Catalog
     public List<(string Name, string File)> Sets { get; } = [];
 
     public static readonly XNamespace Ns = "http://www.w3.org/2010/09/qt-fots-catalog";
+
+    /// <summary>The namespace of a param whose name has a prefix (declared on or above the param element); empty otherwise.</summary>
+    private static string ParamNamespace(XElement param)
+    {
+        var name = (string?)param.Attribute("name") ?? "";
+        int colon = name.IndexOf(':');
+        return colon < 0 ? "" : param.GetNamespaceOfPrefix(name[..colon])?.NamespaceName ?? "";
+    }
 
     public static Catalog Load(string suiteDir) => Parse(LoadXml(Path.Combine(suiteDir, "catalog.xml")), suiteDir);
 
@@ -181,6 +191,7 @@ public sealed class Catalog
                     env.Params.Add(new EnvParam
                     {
                         Name = (string?)c.Attribute("name") ?? "", Select = (string?)c.Attribute("select"),
+                        Namespace = ParamNamespace(c),
                         Declared = (string?)c.Attribute("declared") == "true", As = (string?)c.Attribute("as"),
                     });
                     break;

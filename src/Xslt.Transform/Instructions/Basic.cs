@@ -47,6 +47,11 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
     /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
     internal XPathExpression? Select => select;
     internal bool HasSeparatorOrBody => body != null || separator != null || firstItemOnly;
+    /// <summary>T4: true for content instead of <c>select</c>, or the backwards-compatible first-item rule.</summary>
+    internal bool HasBodyOrFirstItemOnly => body != null || firstItemOnly;
+    /// <summary>T4: the separator when it is a constant, else null.</summary>
+    internal string? ConstantSeparator => separator is { IsConstant: true } ? separator.Constant : null;
+    internal bool HasComputedSeparator => separator is { IsConstant: false };
     internal bool DisableEscaping => disableEscaping;
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -163,11 +168,17 @@ internal sealed class SequenceInstruction(XPathExpression select) : Instruction
     {
         if (el.Elements().Any(e => e.Name != XsltNs.Xsl + "fallback") || el.Nodes().OfType<XText>().Any())
             throw new XsltStaticException("XTSE0010", "xsl:sequence may only contain xsl:fallback");
-        return new SequenceInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el));
+        var instruction = new SequenceInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el));
+        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
+        return instruction;
     }
+
+    /// <summary>T4: the select the streamed executor reads.</summary>
+    internal XPathExpression Select => select;
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {
+        if (ctx.Run.Stream is { } stream && stream.TryExecute(this, ctx, output)) return;   // T4
         foreach (var item in select.Evaluate(ctx.Dc)) output.Item(item);
     }
 }

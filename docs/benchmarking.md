@@ -4,6 +4,8 @@ Phase 7a of the [roadmap](roadmap.md): a measure-only harness, `tools/Benchmarks
 
 ## Run
 
+The per-merge gate is the [quick profile](#quick-profile-the-per-merge-performance-gate). The full harness:
+
 ```
 dotnet run -c Release --project tools/Benchmarks -- run --out results.json
 dotnet run -c Release --project tools/Benchmarks -- compare tools/Benchmarks/baseline.json results.json --threshold 0.25 --metric alloc
@@ -14,6 +16,37 @@ dotnet run -c Release --project tools/Benchmarks -- generate --kind flat --mb 10
 `run` options: `--filter a,b` (name substrings), `--group g` (`xpath`, `parse`, `compile`, `xslt`, `realistic`, `serialize`, `stress`, `big`), `--scale 1` (multiplies document sizes; 1 is about 2 MB documents and 500,000 items for the grouping/keys/sort stress cases), `--budget 1.5` (seconds of measured iterations per scenario), `--max-iter 25`, `--big-mb N` (adds `big-file-parse-Nmb`: generate an N MB file in the temp directory and parse it from disk; the file is not deleted, remove `xslt-bench-big-*.xml` from the temp directory afterwards). A full run at scale 1 takes about 3 minutes. Scenarios run on one thread with a 1 GB stack, so deep recursion is measured, not the default stack limit of an application thread.
 
 `generate` writes a deterministic document (same kind, size, seed and depth give the same bytes) to a temp directory outside the repository (`%TEMP%/xslt-bench-data`), never to the repo. Kinds: `invoice` (orders with line items), `flat` (500,000-item class lists), `deep` (chains of `--depth` nested elements), `wide` (one parent, many tiny children). Sizes from 1 MB to 1 GB and beyond are only limited by disk and, for in-memory scenarios, RAM.
+
+## Quick profile: the per-merge performance gate
+
+The full run takes minutes and its timings are noisy, so it cannot run on every change. The `quick` profile is the gate for every package and merge: 53 scenarios at scale 0.1, about 8 seconds on an idle machine and 40 to 90 seconds when other work is running. It follows the cost principle of [architecture.md](architecture.md) ("Goal and cost principle"): the default paths must not get slower or fatter, and an opt-in feature costs nothing when it is off.
+
+```
+dotnet run -c Release --project tools/Benchmarks -- quick --compare          # everyone: run, compare with baseline-quick.json, exit 1 on regression
+dotnet run -c Release --project tools/Benchmarks -- quick --update-baseline  # orchestrator only
+dotnet run -c Release --project tools/Benchmarks -- quick --out q.json       # save a run; compare-quick <baseline-quick.json> q.json compares two saved runs
+```
+
+Options: `--threshold 0.05` (allocation growth that fails), `--floor 4096` (absolute bytes below which growth is ignored, so tiny scenarios do not flap), `--baseline f.json`.
+
+- **Coverage.** XPath path, predicate, string, regex and sequence evaluation and expression compile; parse (flat, invoice, deep, wide); stylesheet compile; XSLT templates and modes, `for-each`, sort, grouping (three kinds), keys, `xsl:number`, `format-number/-dateTime/-integer`, `analyze-string`/`replace`, maps and arrays, `xsl:iterate`, `xsl:merge`, a realistic invoice report; serialization (XML, indented, HTML, text, JSON); stress: recursion 5,000 deep (template and function), a 1,000-level tree, a wide document, 1,000 templates. Scenarios that are single-run slow at full size (`format-dateTime`, `format-integer`, maps) use 2,000 items instead of 20,000.
+- **Opt-in cost, default off.** `optin-off-plain` compiles and runs a stylesheet with default options; `optin-off-explicit` does the same with every opt-in compiler option set to its off value (streaming execution, streamability analysis, assertions, extension functions, package resolver). `quick` fails when their allocations differ by more than 0.5 % (or 1 KB). A package that adds an opt-in option (schema, security profile, XQuery, and so on) adds its off value to `optin-off-explicit` in `tools/Benchmarks/Quick.cs`; that pair must stay equal.
+- **Metric.** The gate is allocated bytes per iteration (median of 3 measured iterations after 2 warm-ups; counts are fixed and do not depend on time). Time is recorded (median, min in `--out`) and shown only as a warning when it grows more than 2x and 2 ms; ignore time warnings unless they repeat on an idle machine.
+- **Determinism.** The project runs Workstation non-concurrent GC with `TieredCompilation` and `TieredPGO` off, so the JIT does not allocate inside measured windows; documents are generated with fixed seeds; the quick scenarios use one thread (no concurrent scenario). Two consecutive idle runs gave byte-identical allocations for all 53 scenarios; under load, runs differed by at most a few hundred bytes in about a quarter of the scenarios (largest difference 0.00 %), far below the floor.
+- **Reading the output.** `compare` lists only scenarios whose allocation changed (before KB, after KB, delta %, verdict), the total over all scenarios, and the count of byte-identical ones. `REGRESSION alloc` means growth above 5 % and 4 KB.
+
+### Merge gate policy
+
+- Every package that touches `Xslt.XPath`, `Xslt.Transform` or `Xdm` runs `quick --compare` before reporting and states the result (regressions, the largest deltas) in its report. 0 regressions is required. An intentional increase (a new feature on the default path) must be named and justified in the report; the orchestrator decides.
+- Only the orchestrator refreshes `tools/Benchmarks/baseline-quick.json` (`quick --update-baseline`), after a merge, on an idle machine, and adds a row to the table below. Packages never commit a changed baseline.
+- New default-path behaviour needs a quick scenario in `Quick.cs` (add the name to `Selected` or a quick-sized scenario); new opt-in options extend the zero-cost pair.
+- The full `run`/`compare` and `baseline.json` stay for deeper investigation (Phase 7b); `tools/StreamBench` is separate.
+
+### Baseline history
+
+| Date | Commit | Machine | Headline |
+| --- | --- | --- | --- |
+| 2026-11-12 | `3a6715e` | 24 cores, Windows 11, .NET 10.0.13 | first quick baseline: 53 scenarios, 374.9 MB allocated in total per round, zero-cost pair 6,405,008 B both, 8.5 s idle |
 
 ## Scenarios (70)
 

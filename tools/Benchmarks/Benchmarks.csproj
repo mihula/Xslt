@@ -10,6 +10,9 @@
     <!-- Workstation, non-concurrent GC: the least noisy configuration for allocation and timing measurements. -->
     <ServerGarbageCollector>false</ServerGarbageCollector>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Stable JIT: no background tier-up or PGO instrumentation allocating inside a measured window (quick profile determinism). -->
+    <TieredPGO>false</TieredPGO>
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
 
   <ItemGroup>

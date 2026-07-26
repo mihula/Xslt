@@ -58,6 +58,50 @@ public static class Harness
     }
 }
 
+/// <summary>Fixed-iteration measurement of the quick profile: warm-up and iteration counts never depend on timing, so allocated bytes are reproducible.</summary>
+public static class QuickHarness
+{
+    public const int Warmups = 2, Iterations = 3;
+
+    public static ScenarioResult Measure(Scenario s)
+    {
+        var result = new ScenarioResult { Name = s.Name, Group = s.Group, Iterations = Iterations };
+        try
+        {
+            var action = s.Setup();
+            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            for (int i = 0; i < Warmups; i++) action();
+            var times = new List<double>(Iterations);
+            var allocs = new List<long>(Iterations);
+            var sw = new Stopwatch();
+            int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
+            for (int i = 0; i < Iterations; i++)
+            {
+                long a0 = GC.GetTotalAllocatedBytes(true);
+                sw.Restart();
+                action();
+                sw.Stop();
+                allocs.Add(GC.GetTotalAllocatedBytes(true) - a0);
+                times.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            times.Sort(); allocs.Sort();
+            result.MedianMs = Math.Round(times[times.Count / 2], 3);
+            result.MinMs = Math.Round(times[0], 3);
+            result.AllocBytes = allocs[allocs.Count / 2];
+            result.Gen0 = (int)Math.Round((GC.CollectionCount(0) - g0) / (double)Iterations);
+            result.Gen1 = (int)Math.Round((GC.CollectionCount(1) - g1) / (double)Iterations);
+            result.Gen2 = (int)Math.Round((GC.CollectionCount(2) - g2) / (double)Iterations);
+        }
+        catch (Exception e)
+        {
+            result.Ok = false;
+            result.Error = e.GetType().Name + ": " + e.Message.Split('\n')[0];
+        }
+        using (var p = Process.GetCurrentProcess()) result.PeakWsMb = Math.Round(p.PeakWorkingSet64 / 1048576.0, 1);
+        return result;
+    }
+}
+
 /// <summary>Input data and engine entry points shared by the scenarios. Documents are cached per (kind, size).</summary>
 public static class Data
 {

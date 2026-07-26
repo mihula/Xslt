@@ -12,7 +12,7 @@ internal struct XPathLexer
 
     /// <param name="source">The expression text.</param>
     /// <param name="bracedUri">True when <c>Q{uri}local</c> is a name (XPath 3.0 and later); at level 2.0 a <c>Q</c> is an ordinary name and <c>{</c> a syntax error.</param>
-    /// <param name="xqueryLexical">XQuery lexical states: the opening <c>``[</c> of a string constructor is a token (<see cref="TokenKind.StringConstructorStart"/>); the parser scans its content itself.</param>
+    /// <param name="xqueryLexical">XQuery lexical states: the opening <c>``[</c> of a string constructor is a token (<see cref="TokenKind.StringConstructorStart"/>); the parser scans its content itself. <c>;</c> (prolog separator) and <c>%</c> (annotations) are tokens instead of lexical errors.</param>
     public XPathLexer(string source, bool bracedUri = false, bool xqueryLexical = false) { _s = source; _bracedUri = bracedUri; _xqueryLexical = xqueryLexical; _pos = 0; }
 
     public readonly string Source => _s;
@@ -41,6 +41,8 @@ internal struct XPathLexer
             case '{': return Single(TokenKind.LBrace);
             case '}': return Single(TokenKind.RBrace);
             case '#': return Single(TokenKind.Hash);
+            case ';' when _xqueryLexical: return Single(TokenKind.Semicolon);
+            case '%' when _xqueryLexical: return Single(TokenKind.Percent);
             case '|':
                 if (Peek(1) == '|') return Make(TokenKind.DoublePipe, 2);
                 return Single(TokenKind.Pipe);
