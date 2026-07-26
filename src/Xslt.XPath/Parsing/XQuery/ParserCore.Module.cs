@@ -18,18 +18,35 @@ internal sealed partial class ParserCore
     private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
     private const string XQueryAnnotationNamespace = "http://www.w3.org/2012/xquery";
 
-    private XQueryStaticSettings _settings = XQueryStaticSettings.Default;
+    // All prolog bookkeeping lives in one object created on first use: the XPath and XSLT default paths never allocate it (quick benchmark gate).
+    private sealed class PrologState
+    {
+        public XQueryStaticSettings Settings = XQueryStaticSettings.Default;
+        public readonly HashSet<string> DeclaredPrefixes = new(StringComparer.Ordinal), SeenOnce = new(StringComparer.Ordinal), ImportedModules = new(StringComparer.Ordinal);
+        public readonly HashSet<QName> DeclaredVariables = [], DecimalFormats = [];
+        public readonly HashSet<(QName, int)> DeclaredFunctions = [];
+        public bool UnnamedDecimalFormat;
+    }
+
+    private PrologState? _prologState;
+    private PrologState Prolog => _prologState ??= new();
+
+    private XQueryStaticSettings _settings
+    {
+        get => _prologState?.Settings ?? XQueryStaticSettings.Default;
+        set => Prolog.Settings = value;
+    }
 
     /// <summary>The prolog settings seen so far (boundary-space for direct constructors is applied from here at parse time by package XQ5).</summary>
     internal XQueryStaticSettings Settings => _settings;
 
-    private readonly HashSet<string> _declaredPrefixes = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _seenOnce = new(StringComparer.Ordinal);
-    private readonly HashSet<QName> _declaredVariables = [];
-    private readonly HashSet<(QName, int)> _declaredFunctions = [];
-    private readonly HashSet<string> _importedModules = new(StringComparer.Ordinal);
-    private readonly HashSet<QName> _decimalFormats = [];
-    private bool _unnamedDecimalFormat;
+    private HashSet<string> _declaredPrefixes => Prolog.DeclaredPrefixes;
+    private HashSet<string> _seenOnce => Prolog.SeenOnce;
+    private HashSet<QName> _declaredVariables => Prolog.DeclaredVariables;
+    private HashSet<(QName, int)> _declaredFunctions => Prolog.DeclaredFunctions;
+    private HashSet<string> _importedModules => Prolog.ImportedModules;
+    private HashSet<QName> _decimalFormats => Prolog.DecimalFormats;
+    private bool _unnamedDecimalFormat { get => _prologState?.UnnamedDecimalFormat ?? false; set => Prolog.UnnamedDecimalFormat = value; }
 
     /// <summary>Parses a main module (prolog and body) or a library module.</summary>
     public ModuleAst ParseModule()
