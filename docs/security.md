@@ -20,7 +20,7 @@ resolvers supplied by the host.
 |---|---|---|
 | `Dtd` | `InternalSubset` | `Prohibit`: a DOCTYPE is an error. `InternalSubset`: the internal subset is parsed (entities, ID attributes), no external DTD/entity is ever loaded. `ExternalSubset`: external DTD subset and external entities are loaded through the access policy below (`file:` only unless `AllowNetwork`). |
 | `MaxCharactersFromEntities` | 1 000 000 | Cap on characters produced by entity expansion per document (billion-laughs guard). |
-| `FileAccess` | `BaseRelative` | Read access to `file:` resources for `doc()`, `document()`, `unparsed-text*()`, `xsl:include`/`xsl:import`, external DTDs. `Deny`: no file reads. `BaseRelative`: only files under the stylesheet's directory, the directory of the initial context document and `AllowedDirectories`. `Unrestricted`: any local file. UNC/remote-host file URIs only with `Unrestricted`. |
+| `FileAccess` | `BaseRelative` | Read access to `file:` resources for `doc()`, `document()`, `unparsed-text*()`, `json-doc()`, `unparsed-entity-uri()` (the document is re-read), `xsl:include`/`xsl:import`, external DTDs. `Deny`: no file reads. `BaseRelative`: only files under the stylesheet's directory, the directory of the initial context document and `AllowedDirectories`. `Unrestricted`: any local file. UNC/remote-host file URIs only with `Unrestricted`. |
 | `AllowedDirectories` | empty | Extra read roots for `BaseRelative`. |
 | `AllowNetwork` | `false` | Permit `http:`/`https:` reads (30 s timeout, 50 MB cap) for the same inputs. Other schemes are never loaded by the built-in loaders. |
 | `ResultDocumentAccess` | `BaseRelative` | Where `xsl:result-document` may write when no `ResultDocumentHandler` is set. `Deny`, `BaseRelative` (under the directory of `BaseOutputUri`, or of the working directory when unset, plus `AllowedOutputDirectories`) or `Unrestricted`. |
@@ -31,7 +31,7 @@ resolvers supplied by the host.
 
 ## Dynamic evaluation
 
-`xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the default is `true`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`XsltSecurityOptions`), so file and network access stay under the same policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope.
+`xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the default is `true`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`XsltSecurityOptions`), so file and network access stay under the same policy; a nested stylesheet also inherits `AllowDynamicEvaluation` (it cannot run `xsl:evaluate` when the caller may not). `parse-xml()` and `stream-available()` use the DTD mode and the entity expansion limit of the policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope.
 
 ## Resolvers supplied by the host
 

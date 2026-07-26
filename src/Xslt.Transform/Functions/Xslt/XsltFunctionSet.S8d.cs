@@ -55,9 +55,10 @@ internal static partial class XsltFunctionSet
         if (!Uri.TryCreate(absolute, UriKind.Absolute, out var uri)) return XsBoolean.False;
         try
         {
-            using var stream = Holder(c).Run.Access.Open(uri);
+            var access = Holder(c).Run.Access;
+            using var stream = access.Open(uri);
             if (stream == null) return XsBoolean.False;
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
+            var settings = access.ReaderSettings();   // DTD policy and entity limit of the transformation (SEC2, F9)
             using var reader = XmlReader.Create(stream, settings, uri.AbsoluteUri);
             while (reader.Read())
                 if (reader.NodeType == XmlNodeType.Element) return XsBoolean.True;
