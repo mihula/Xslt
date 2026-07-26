@@ -99,6 +99,7 @@ public static partial class XPathEvaluator
     {
         for (var s = c.Scope; s != null; s = s.Parent)
             if (s.Name == name) return s.Value;
+        if (c.GlobalVariables is { } g && g(name, c) is { } gv) return gv;
         throw new XPathException("XPST0008", $"Variable ${name} is not declared");
     }
 

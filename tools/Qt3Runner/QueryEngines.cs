@@ -40,6 +40,8 @@ public sealed class XQueryEngineAdapter : IQueryEngine
     {
         try
         {
+            // A test compiled at XPath level (see TestExecutor: tests that name no XQuery version) takes the expression path.
+            if (sc.LanguageVersion != XPathLanguageVersion.XQuery31) return new ExpressionEngine().Run(text, sc, dyn, tc);
             var exe = new Xslt.XQuery.XQueryCompiler { StaticContext = sc }.Compile(text);
             return new ActualResult { Sequence = exe.Evaluate(dyn) };
         }

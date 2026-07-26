@@ -117,6 +117,9 @@ internal sealed class StreamScope(StreamPlan plan, RunState run, string absolute
                 case PlanKind.ValueOfAggregate: Consuming.ValueOfAggregate(this, (ValueOfInstruction)instruction, item, ctx, output); break;
                 case PlanKind.CopyOf: Windows.CopyOf(this, (CopyOfInstruction)instruction, item, ctx, output); break;
                 case PlanKind.ForEach: Windows.ForEach(this, (ForEachInstruction)instruction, item, ctx, output); break;
+                case PlanKind.SequenceElements: Windows.SequenceElements(this, item, output); break;
+                case PlanKind.SequenceAggregate: Consuming.SequenceAggregate(this, item, ctx, output); break;
+                case PlanKind.ApplyTemplates: Windows.ApplyTemplates(this, item, ctx, output); break;
             }
         }
         catch (XmlException e)
