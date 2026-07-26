@@ -217,6 +217,7 @@ internal sealed class Scope
         b.DefaultElementNamespace(Ns.XPathDefaultNamespace);
         b.XPath10Compatibility(Ns.Backwards);
         b.StrictQNameConstructor(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20);
+        b.MaxExpressionDepth(_cc.Options.MaxExpressionDepth);
         // XPath language level of every expression of the stylesheet follows the processor mode (docs/xpath31-plan.md, decision 1).
         b.LanguageVersion(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 ? XPathLanguageVersion.XPath20 : XPathLanguageVersion.XPath31);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).

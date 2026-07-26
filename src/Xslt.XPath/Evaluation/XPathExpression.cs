@@ -30,7 +30,7 @@ public sealed class XPathExpression
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
-        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion);
+        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth);
         new Checker(sc).Check(ast, sc.VariableNames);
         return new XPathExpression(xpath, ast, sc);
     }

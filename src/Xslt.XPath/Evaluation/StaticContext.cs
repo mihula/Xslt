@@ -55,6 +55,8 @@ public sealed class StaticContext
     /// operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
     /// </summary>
     public bool StrictQNameConstructor { get; private set; }
+    /// <summary>Maximum nesting depth of an expression (SEC3); a deeper expression is rejected with XSEC0002 instead of exhausting the stack. Default 500.</summary>
+    public int MaxExpressionDepth { get; private set; } = ParserCore.DefaultMaxDepth;
     /// <summary>
     /// The in-scope schema components (types and global element/attribute declarations). Never null: the default is
     /// <see cref="BuiltInSchemaContext.Instance"/> (untyped processing, built-in types only), which keeps the untyped fast paths.
@@ -155,6 +157,9 @@ public sealed class StaticContext
     /// <summary>Returns a copy with the XPath 2.0 rule for <c>xs:QName()</c> switched on (default) or off (see <see cref="StrictQNameConstructor"/>).</summary>
     public StaticContext WithStrictQNameConstructor(bool enabled = true) => With(c => c.StrictQNameConstructor = enabled);
 
+    /// <summary>Returns a copy with the given expression nesting limit (see <see cref="MaxExpressionDepth"/>).</summary>
+    public StaticContext WithMaxExpressionDepth(int depth) => With(c => c.MaxExpressionDepth = depth);
+
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
     /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
@@ -215,6 +220,7 @@ public sealed class StaticContext
         private bool _xp10;
         private XPathLanguageVersion _version = XPathLanguageVersion.XPath20;
         private bool _strictQName;
+        private int _maxDepth = ParserCore.DefaultMaxDepth;
         private HashSet<QName>? _vars;
         private CollationRegistry _collations = CollationRegistry.Default;
         private string? _defaultCollationList;
@@ -240,6 +246,9 @@ public sealed class StaticContext
         /// <summary>Sets the XPath language level (see <see cref="StaticContext.LanguageVersion"/>); standard function libraries follow it.</summary>
         public Builder LanguageVersion(XPathLanguageVersion version) { LanguageFeatureTable.For(version); _version = version; return this; }
         public Builder StrictQNameConstructor(bool enabled = true) { _strictQName = enabled; return this; }
+
+        /// <summary>Sets the expression nesting limit (see <see cref="StaticContext.MaxExpressionDepth"/>).</summary>
+        public Builder MaxExpressionDepth(int depth) { _maxDepth = depth; return this; }
         public Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
         public Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
         {
@@ -284,6 +293,7 @@ public sealed class StaticContext
                 XPath10Compatibility = _xp10,
                 Xsd11 = _xsd11,
                 StrictQNameConstructor = _strictQName,
+                MaxExpressionDepth = _maxDepth,
                 Collations = _collations,
             };
             if (_defaultCollation != null) sc.DefaultCollationInstance = _defaultCollation;

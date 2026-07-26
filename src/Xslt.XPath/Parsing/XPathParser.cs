@@ -14,12 +14,13 @@ public static class XPathParser
     /// Throws <see cref="XPathStaticException"/> on static errors.
     /// </summary>
     public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
-        XPathLanguageVersion version = XPathLanguageVersion.XPath20)
+        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return new ParserCore(expression, ns ?? new StaticNamespaces(), LanguageFeatureTable.For(version))
         {
             StrictQNameConstructor = strictQNameConstructor,
+            MaxDepth = maxDepth,
         }.ParseTop();
     }
 }
@@ -38,6 +39,33 @@ internal sealed partial class ParserCore
 
     /// <summary>The syntax switches of the language level; read from the caller's static context, never from ambient state.</summary>
     public LanguageFeatures Features { get; }
+
+    /// <summary>Maximum nesting depth of the recursive-descent entry points (SEC3); exceeding it raises XSEC0002 instead of overflowing the stack.</summary>
+    public int MaxDepth { get; init; } = DefaultMaxDepth;
+
+    /// <summary>Default nesting limit of the parser (expression levels, not characters).</summary>
+    public const int DefaultMaxDepth = 500;
+
+    private int _depth;
+
+    private void EnterDepth()
+    {
+        // The counter is not unwound on a thrown error: a static error aborts the whole parse.
+        if (++_depth > MaxDepth || ((_depth & 15) == 0 && !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()))
+            throw new XPathStaticException("XSEC0002", $"The expression is nested too deeply (limit {MaxDepth}); depth limit exceeded", _cur.Start);
+    }
+
+    private int _chain;
+
+    /// <summary>
+    /// Left-associative operator chains (<c>1+1+1+...</c>, <c>a[1][1]...</c>) are parsed by loops, so they do not deepen the call stack here, but they build
+    /// an AST as deep as the chain and every later recursive pass (checks, evaluation, analysis) walks it. The links of one expression share a budget.
+    /// </summary>
+    private void ChainLink()
+    {
+        if (++_chain > MaxDepth * 8)
+            throw new XPathStaticException("XSEC0002", $"The expression has too many chained operators (limit {MaxDepth * 8}); depth limit exceeded", _cur.Start);
+    }
 
     private bool Has(LanguageFeatures f) => (Features & f) != 0;
 
@@ -136,6 +164,14 @@ internal sealed partial class ParserCore
     }
 
     private Expr ParseExprSingle()
+    {
+        EnterDepth();
+        var e = ParseExprSingleCore();
+        _depth--;
+        return e;
+    }
+
+    private Expr ParseExprSingleCore()
     {
         // XQuery extension point (package XQ0): FLWOR, typeswitch, try/catch, ... Never taken at the XPath levels (flag off).
         if (Has(LanguageFeatures.XQueryExpressions) && TryParseXQueryExprSingle(out var xq)) return xq;
@@ -244,14 +280,14 @@ internal sealed partial class ParserCore
     private Expr ParseOr()
     {
         var l = ParseAnd();
-        while (IsKw("or")) { Advance(); l = new Binary(BinaryOp.Or, l, ParseAnd()); }
+        while (IsKw("or")) { ChainLink(); Advance(); l = new Binary(BinaryOp.Or, l, ParseAnd()); }
         return l;
     }
 
     private Expr ParseAnd()
     {
         var l = ParseComparison();
-        while (IsKw("and")) { Advance(); l = new Binary(BinaryOp.And, l, ParseComparison()); }
+        while (IsKw("and")) { ChainLink(); Advance(); l = new Binary(BinaryOp.And, l, ParseComparison()); }
         return l;
     }
 
@@ -300,6 +336,7 @@ internal sealed partial class ParserCore
         var l = ParseRange();
         while (_cur.Kind == TokenKind.DoublePipe && (Features & LanguageFeatures.StringConcat) != 0)
         {
+            ChainLink();
             Advance();
             l = new FunctionCall(FnConcat, [l, ParseRange()]);
         }
@@ -318,6 +355,7 @@ internal sealed partial class ParserCore
         var l = ParseMultiplicative();
         while (_cur.Kind is TokenKind.Plus or TokenKind.Minus)
         {
+            ChainLink();
             var op = _cur.Kind == TokenKind.Plus ? BinaryOp.Add : BinaryOp.Sub;
             Advance();
             l = new Binary(op, l, ParseMultiplicative());
@@ -336,6 +374,7 @@ internal sealed partial class ParserCore
             else if (IsKw("idiv")) op = BinaryOp.IDiv;
             else if (IsKw("mod")) op = BinaryOp.Mod;
             else return l;
+            ChainLink();
             Advance();
             l = new Binary(op, l, ParseUnion());
         }
@@ -346,6 +385,7 @@ internal sealed partial class ParserCore
         var l = ParseIntersectExcept();
         while (_cur.Kind == TokenKind.Pipe || IsKw("union"))
         {
+            ChainLink();
             Advance();
             l = new Binary(BinaryOp.Union, l, ParseIntersectExcept());
         }
@@ -361,6 +401,7 @@ internal sealed partial class ParserCore
             if (IsKw("intersect")) op = BinaryOp.Intersect;
             else if (IsKw("except")) op = BinaryOp.Except;
             else return l;
+            ChainLink();
             Advance();
             l = new Binary(op, l, ParseInstanceOf());
         }
@@ -422,6 +463,7 @@ internal sealed partial class ParserCore
         var e = ParseUnary();
         while (_cur.Kind == TokenKind.Arrow && Has(LanguageFeatures.ArrowOperator))
         {
+            ChainLink();
             Advance();
             QName? name = null;
             Expr? target = null;
@@ -460,7 +502,10 @@ internal sealed partial class ParserCore
         {
             bool neg = _cur.Kind == TokenKind.Minus;
             Advance();
-            return new Unary(neg, ParseUnary());
+            EnterDepth();
+            var operand = ParseUnary();
+            _depth--;
+            return new Unary(neg, operand);
         }
         return ParseSimpleMap();
     }
@@ -471,6 +516,7 @@ internal sealed partial class ParserCore
         var l = ParsePath();
         while (_cur.Kind == TokenKind.Bang && (Features & LanguageFeatures.SimpleMap) != 0)
         {
+            ChainLink();
             Advance();
             l = new SimpleMap(l, ParsePath());
         }
@@ -490,6 +536,14 @@ internal sealed partial class ParserCore
     }
 
     private SequenceType ParseSequenceType()
+    {
+        EnterDepth();
+        var t = ParseSequenceTypeCore();
+        _depth--;
+        return t;
+    }
+
+    private SequenceType ParseSequenceTypeCore()
     {
         if (_cur.Kind == TokenKind.LParen && Has(LanguageFeatures.InlineFunction))
         {
@@ -739,6 +793,7 @@ internal sealed partial class ParserCore
         var e = ParsePrimary();
         while (true)
         {
+            ChainLink();
             if (_cur.Kind == TokenKind.LBracket)
             {
                 e = new Filter(e, ParsePredicates());

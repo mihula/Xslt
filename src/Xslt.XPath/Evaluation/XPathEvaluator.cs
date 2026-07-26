@@ -47,6 +47,8 @@ public static partial class XPathEvaluator
 
     internal static ISequence Eval(Expr e, DynamicContext c)
     {
+        // SEC3: nesting that the parser limit does not bound (long operator chains, recursive inline functions) ends in XSEC0002, not a stack overflow.
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw TooDeep();
         switch (e)
         {
             case Literal l: return l.Value;
@@ -92,6 +94,8 @@ public static partial class XPathEvaluator
             default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
         }
     }
+
+    private static XPathException TooDeep() => new("XSEC0002", "Evaluation is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
 
     internal static XPathException NoContext() => new("XPDY0002", "The context item is absent");
 
