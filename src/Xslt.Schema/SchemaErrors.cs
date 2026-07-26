@@ -74,7 +74,7 @@ public static partial class SchemaErrors
     private static SchemaErrorInfo[] IndexAll()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return [.. Table.Concat(SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Where(e => seen.Add(e.Code))];
+        return [.. Table.Concat(SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Concat(ValidationEntries()).Where(e => seen.Add(e.Code))];
     }
 
     public static IReadOnlyList<SchemaErrorInfo> All => AllEntries;
