@@ -49,9 +49,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             stream.CopyTo(buffer);
             buffer.Position = 0;
             XDocument doc;
-            using (var probe = XmlReader.Create(buffer, settings, systemId)) CheckNesting(probe, options.MaxExpressionDepth);
-            buffer.Position = 0;
-            using (var reader = XmlReader.Create(buffer, settings, systemId))
+            using (var reader = new DepthLimitingReader(XmlReader.Create(buffer, settings, systemId), options.MaxExpressionDepth))
                 doc = XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
             buffer.Position = 0;
             using (var second = XmlReader.Create(buffer, settings, systemId)) WrittenPrefix.Annotate(doc, second);
@@ -66,17 +64,6 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         {
             throw new XsltStaticException("XSEC0001", $"Access denied: {e.Message}");
         }
-    }
-
-    /// <summary>
-    /// SEC3: element nesting limit of a stylesheet module (XSEC0002). A cheap forward-only pass before the tree is built: building a very deep tree
-    /// is itself slow (minutes at 100 000 levels) and the compiler recurses over it.
-    /// </summary>
-    private static void CheckNesting(XmlReader reader, int limit)
-    {
-        while (reader.Read())
-            if (reader.NodeType == XmlNodeType.Element && reader.Depth >= limit)
-                throw new XsltStaticException("XSEC0002", $"The stylesheet module is nested too deeply (limit {limit} elements); depth limit exceeded");
     }
 
     private Stream Open(Uri target, string code)
