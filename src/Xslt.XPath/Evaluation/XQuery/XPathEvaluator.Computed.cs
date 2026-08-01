@@ -23,7 +23,7 @@ public static partial class XPathEvaluator
                 ContentBuilder.CheckElementName(name);
                 var content = ConstructorContent(cc, c);
                 var b = ContentBuilder.ForElement(sc.Construction, sc.BaseUri);
-                b.StartElement(name);
+                b.StartElement(name, cc.EnclosingScope == null ? null : EnclosingNamespaces(cc.EnclosingScope));
                 b.AddContent(content);
                 b.EndElement();
                 return b.Complete();

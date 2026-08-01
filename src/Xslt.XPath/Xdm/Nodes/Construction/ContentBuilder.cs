@@ -68,11 +68,17 @@ public sealed class ContentBuilder
     // ------------------------------------------------------------------ element structure
 
     /// <summary>Starts an element. Nested starts are children (a nested element is NOT copied: it inherits like a copied child under <c>no-inherit</c>).</summary>
-    public void StartElement(QName name)
+    public void StartElement(QName name) => StartElement(name, null);
+
+    /// <summary>
+    /// Starts an element that also has the namespace bindings <paramref name="staticNamespaces"/> in scope: the namespaces declared by the direct
+    /// element constructors that lexically enclose a constructor evaluated inside an enclosed expression (XQuery 3.1 section 3.9.1.2).
+    /// </summary>
+    public void StartElement(QName name, IEnumerable<(string Prefix, string Uri)>? staticNamespaces)
     {
         if (_frames.Count == 0 && (_rootDone || _rootStarted)) throw new InvalidOperationException("An element builder produces exactly one root element");
         if (_frames.Count == 0) _rootStarted = true;
-        StartCore(name, noInherit: !_opt.InheritNamespaces, implicitNs: null);
+        StartCore(name, noInherit: !_opt.InheritNamespaces, implicitNs: staticNamespaces);
     }
 
     /// <summary>Declares a namespace on the element just started (direct constructor <c>xmlns</c> attribute, or a namespace node). XQDY0102 when the prefix is bound to another URI; XQTY0024 after content.</summary>

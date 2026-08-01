@@ -113,6 +113,7 @@ internal sealed class QueryModule
             }
         }
         sc = sc.WithXQuerySettings(settings);
+        sc = sc.WithConstruction(new Xslt.XPath.Xdm.Nodes.ConstructionOptions(settings.CopyNamespacesPreserve, settings.CopyNamespacesInherit, !settings.ConstructionPreserve));
 
         // All function signatures are registered before any body is compiled: forward references and recursion work.
         var lib = sc.Functions.Clone();

@@ -69,7 +69,7 @@ internal sealed partial class ParserCore
         Expect(TokenKind.LBrace, "'{'");
         Expr? content = _cur.Kind == TokenKind.RBrace ? null : ParseExpr();
         Expect(TokenKind.RBrace, "'}'");
-        expr = new ComputedConstructor(kind, name, nameExpr, content, scope);
+        expr = new ComputedConstructor(kind, name, nameExpr, content, scope, kind == ComputedKind.Element ? SnapshotDirScope() : null);
         return true;
     }
 

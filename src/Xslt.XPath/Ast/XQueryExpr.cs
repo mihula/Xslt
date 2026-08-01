@@ -65,7 +65,8 @@ public sealed record DirAttribute(QName Name, Expr[] Parts);
 public readonly record struct NamespaceDecl(string Prefix, string Uri);
 
 /// <summary><c>&lt;name attrs&gt;content&lt;/name&gt;</c>: content items are literal text (<see cref="Literal"/>), nested constructors or enclosed expressions.</summary>
-public sealed record DirElem(QName Name, NamespaceDecl[] NamespaceDecls, DirAttribute[] Attributes, Expr[] Content) : XQueryExpr;
+/// <remarks><c>EnclosingScope</c> holds the namespaces declared by the direct constructors that lexically enclose this one (null when none; the prolog ones are not included). They are in scope for the new element even under copy-namespaces no-inherit, and also when the constructor sits in an enclosed expression.</remarks>
+public sealed record DirElem(QName Name, NamespaceDecl[] NamespaceDecls, DirAttribute[] Attributes, Expr[] Content, NamespaceDecl[]? EnclosingScope = null) : XQueryExpr;
 public sealed record DirComment(string Text) : XQueryExpr;
 public sealed record DirPI(string Target, string Content) : XQueryExpr;
 
@@ -73,8 +74,8 @@ public sealed record DirPI(string Target, string Content) : XQueryExpr;
 public enum ComputedKind { Element, Attribute, Document, Text, Comment, ProcessingInstruction, Namespace }
 
 /// <summary><c>element name { content }</c> and friends: <c>Name</c> for a literal name, <c>NameExpr</c> for <c>{ expr }</c> (both null for document/text/comment).</summary>
-/// <remarks><c>InScope</c> is a snapshot of the parse-time namespaces (prolog declarations and enclosing direct-constructor <c>xmlns</c> scopes) taken when <c>NameExpr</c> is present: a string name is resolved with it at run time.</remarks>
-public sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content, Xslt.XPath.Parsing.StaticNamespaces? InScope = null) : XQueryExpr;
+/// <remarks><c>EnclosingScope</c> (element constructors) is the namespaces declared by the enclosing direct constructors, as for <see cref="DirElem"/>. <c>InScope</c> is a snapshot of the parse-time namespaces (prolog declarations and enclosing direct-constructor <c>xmlns</c> scopes) taken when <c>NameExpr</c> is present: a string name is resolved with it at run time.</remarks>
+public sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content, Xslt.XPath.Parsing.StaticNamespaces? InScope = null, NamespaceDecl[]? EnclosingScope = null) : XQueryExpr;
 
 /// <summary>String constructor <c>``[ text `{ expr }` text ]``</c> (the parser may desugar it to concatenation).</summary>
 public sealed record StringConstructor(Expr[] Parts) : XQueryExpr;
