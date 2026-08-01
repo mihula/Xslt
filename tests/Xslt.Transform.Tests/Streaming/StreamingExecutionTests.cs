@@ -119,7 +119,7 @@ public class StreamingExecutionTests : IDisposable
     [InlineData("<xsl:for-each select='//m'><x/></xsl:for-each>", "for-each-select-not-striding")]
     [InlineData("<xsl:for-each select='root/rec[position() = 2]'><x/></xsl:for-each>", "cursor-cannot-drive")]
     [InlineData("<xsl:value-of select='sum(//rec/b) + 1'/>", "value-of-expression")]
-    [InlineData("<xsl:value-of select='root/rec/a' separator='-'/>", "value-of-form")]
+    [InlineData("<xsl:value-of select='root/rec/a' separator='{string(1)}'/>", "value-of-form")]
     [InlineData("<xsl:copy-of select='//m'/>", "copy-of-not-child-elements")]
     [InlineData("<xsl:variable name='v' select='1'/><xsl:value-of select='$v'/>", "instruction:xsl:variable")]
     [InlineData("<out a='{1}'><xsl:value-of select='count(root/rec)'/></out>", "literal-result-avt")]

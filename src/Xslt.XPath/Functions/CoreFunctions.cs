@@ -625,13 +625,17 @@ internal static class CoreFunctions
         var (ids, root) = IdArguments(c, a, "fn:id");
         if (root == null) return Seq.Empty;
         var res = new List<INode>();
+        // a schema-validated tree has exact is-id properties: the name-based fallback (xml:id, "id") only applies to untyped trees
+        bool typed = root is XdmNode { Document.HasTypeAnnotations: true };
         foreach (var e in NodeAxes.Descendant(root))
         {
             if (e.Kind != NodeKind.Element) continue;
+            // an element whose typed value is xs:ID (schema validation)
+            if (typed && e is XdmNode xe && xe.Document.IdAttributes?.Contains(xe.Index) == true && ids.Remove(e.StringValue.Trim())) { res.Add(e); continue; }
             foreach (var at in e.Attributes)
             {
                 bool isId = (at is XdmNode xa && xa.Document.IdAttributes?.Contains(xa.Index) == true)
-                    || (at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace"));
+                    || (!typed && at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace"));
                 if (isId && ids.Remove(at.StringValue.Trim())) { res.Add(e); break; }
             }
         }

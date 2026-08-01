@@ -11,7 +11,7 @@ public enum Status { Pass, Fail, Skip, Crash, Timeout }
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE"). </param>
 /// <param name="Actual">For failures: "error:CODE", "value", "crash: Type: message" or "timeout".</param>
 /// <param name="Bucket">XQuery level only (see <see cref="XQueryLevel"/>): Q, Q-accidental, R, S, M, L or X; empty at the XPath levels.</param>
-public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string Bucket = "")
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string Bucket = "", string SchemaClass = "")
 {
     public string Key => Set + "/" + Test;
 }
@@ -138,7 +138,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             foreach (var p in env.Params)
             {
                 if (p.Select == null) continue;
-                var q = new QName("", p.Name);
+                var q = p.Namespace.Length > 0 ? new QName(p.Namespace, p.Name[(p.Name.IndexOf(':') + 1)..]) : new QName("", p.Name);
                 var v = Evaluate(p.Select, staticNoVars, new DynamicContext());
                 vars.Add((q, v)); varNames.Add(q); sb.AddVariable(q);
             }
@@ -150,6 +150,13 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         }
         var sc = sb.Build();
         var assertSc = sc; // assertions always run under the standard rules
+        if (support.XQueryLevel)
+        {
+            // Assertion expressions are XPath 3.1. A test whose spec names no XQuery version is an XPath test (the lexical rules differ: XQuery
+            // resolves entity references in string literals), so its query is compiled as XPath 3.1 even at the XQuery level.
+            assertSc = assertSc.WithLanguageVersion(XPathLanguageVersion.XPath31);
+            if (!XQueryLevel.NamesXQuery(set, tc)) sc = sc.WithLanguageVersion(XPathLanguageVersion.XPath31);
+        }
         if (support.UsesCompatibilityMode(set, tc)) sc = sc.WithXPath10Compatibility();
 
         var dyn = new DynamicContext(contextItem);

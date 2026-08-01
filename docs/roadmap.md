@@ -1,6 +1,6 @@
 # Roadmap
 
-The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). The owner's original performance requirements (translated from Czech), with their current status: [performance-optimization-notes.md](performance-optimization-notes.md).
+The single plan of the project: a feature list, big picture only. Goal: a universal, fully managed C# (.NET 10) XSLT 3.0 / XPath 3.1 library without a native or Java dependency, then the best available processor in memory, throughput and robustness under extreme inputs. Status values: **done**, **partial**, **open**. What is available per specification is in [spec-coverage.md](spec-coverage.md); measured conformance is in the generated reports ([qt3-status.md](qt3-status.md), [xslt-status.md](xslt-status.md)) and is described in [testing.md](testing.md). **Guiding principle:** the default path stays small, fast and safe; a marginal feature that adds complexity, memory or steps to the common run is opt-in and must prove the default path is unchanged (benchmark allocation compare plus conformance gates on every change; see [architecture.md](architecture.md#goal-and-cost-principle)). The owner's original performance requirements (translated from Czech), with their current status: [performance-optimization-notes.md](performance-optimization-notes.md).
 
 ## XPath, XDM and F&O
 
@@ -58,6 +58,7 @@ Measure first, then optimize in independent streams, each justified by a measure
 | Feature | Status |
 | --- | --- |
 | Benchmark project with realistic stylesheets and inputs, a deterministic large-document generator, memory and GC measurement, JSON baseline with compare command ([benchmarking.md](benchmarking.md), `tools/Benchmarks`) and a streaming memory harness (`tools/StreamBench`) | done |
+| **Quick benchmark profile:** a short deterministic run (about a minute, allocation-focused plus a few timing scenarios) usable on every change; committed baseline, per-package increments measured against it and reported with every merge (the full suite stays for periodic runs) | in progress |
 | Stress tests, run on demand: deep recursion, 500,000-item grouping/keys/sort, document batches, wide documents, concurrency (one executable shared across threads) | partial: scenarios exist; leak check and a statement of enforced limits open |
 | Edge-case catalogue with explicit limits or error codes (pathological regexes, huge `xsl:number` ranges, deep include/import chains, very large sorts) | open |
 | `xsl:number level="any"` made near-linear | done |
@@ -66,7 +67,17 @@ Measure first, then optimize in independent streams, each justified by a measure
 | Function-call and template-application hot path (allocation per call and per `apply-templates`); name interning and template-rule indexing | open |
 | Memory of large documents: tree build cost, span-based tokenizing and parsing (including the UTF-8 token source of the cursor), node-tree memory model (namespace storage, string sharing) | open |
 | Remaining streams: compiled evaluation of hot paths; regex caching; allocation-free serialization; arbitrary-precision numerics with a small-value fast path; persistent map and array structures | open |
+| **Cost evaluation of the XQuery front end** (parser and evaluator extensions live in `Xslt.XPath`): at the end of the XQuery work measure assembly size, startup, allocations and throughput of the XPath and XSLT default paths against the baseline, and decide whether to split the XQuery front end into `Xslt.XQuery` | open (planned for the end) |
 | Exit: published baseline and final numbers, no known O(N^2) hot path, documented memory and throughput characteristics, a clear statement of the enforced limits | open |
+
+## Security
+
+Existing: security defaults for DTDs and entities, file and network read policy, result-document path policy and a switch for dynamic evaluation ([security.md](security.md)). Open: a full security analysis and a secure-by-default policy review.
+
+| Feature | Status | Reference |
+| --- | --- | --- |
+| **Security analysis and default-policy review:** every capability that reaches outside the transformation (URI access by `document()`, `doc()`, `collection()`, `unparsed-text`, `xsl:include`/`xsl:import`/`xsl:use-package`, `xsl:result-document`, schema location hints, `fn:transform`, `xsl:evaluate`, `fn:load-xquery-module`, host extension functions, DTD and entity processing) is reviewed for abuse (SSRF, local file disclosure, path traversal, resource exhaustion, XXE, injection through dynamic evaluation); decide per capability whether it is available without an explicit switch, behind a switch, or limited by an allow-list (for example URI access limited to an allow-list of schemes, hosts and base directories wherever the specifications do not forbid it); resource limits (recursion depth, output size, time, memory); documented threat model and tests | in design | [security.md](security.md) |
+| Implementation of the agreed policy (allow-lists, defaults, limits, tests); the owner's task specification is [security-task-suggestion.md](security-task-suggestion.md) | open | [security.md](security.md) |
 
 ## Release
 
@@ -86,7 +97,7 @@ Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE165
 | Step | Scope | Status |
 | --- | --- | --- |
 | 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
-| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values | in progress |
+| 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values (SC0: wrapper `XsAnnotated`, option B, chosen on allocation measurements, see [schema-design.md](schema-design.md) section 3a) | done |
 | 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
 | 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
 | 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |

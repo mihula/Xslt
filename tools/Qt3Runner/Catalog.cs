@@ -25,9 +25,19 @@ public sealed class EnvCollection
 public sealed class EnvParam
 {
     public string Name { get; init; } = "";
+    /// <summary>Namespace URI of a prefixed <see cref="Name"/> (resolved with the in-scope namespaces of the param element), else empty.</summary>
+    public string Namespace { get; init; } = "";
     public string? Select { get; init; }
     public bool Declared { get; init; }
     public string? As { get; init; }
+}
+
+/// <summary>A <c>schema</c> element of an environment: the schema document (file, relative to the catalog), the namespace uri it declares and its role.</summary>
+public sealed class SchemaRef
+{
+    public string? File { get; init; }
+    public string? Uri { get; init; }
+    public string Role { get; init; } = "";
 }
 
 public sealed class QtEnvironment
@@ -41,6 +51,8 @@ public sealed class QtEnvironment
     public List<(string Uri, bool IsDefault)> Collations { get; } = [];
     public string? ContextItemSelect { get; set; }
     public bool HasSchema { get; set; }
+    /// <summary>The environment's <c>schema</c> elements (file, namespace uri); <see cref="HasSchema"/> is true when there is at least one.</summary>
+    public List<SchemaRef> Schemas { get; } = [];
     public bool HasResources { get; set; }
     public List<(string Uri, string File, string? Encoding)> Resources { get; } = [];
     public List<EnvCollection> Collections { get; } = [];
@@ -81,6 +93,14 @@ public sealed class Catalog
     public List<(string Name, string File)> Sets { get; } = [];
 
     public static readonly XNamespace Ns = "http://www.w3.org/2010/09/qt-fots-catalog";
+
+    /// <summary>The namespace of a param whose name has a prefix (declared on or above the param element); empty otherwise.</summary>
+    private static string ParamNamespace(XElement param)
+    {
+        var name = (string?)param.Attribute("name") ?? "";
+        int colon = name.IndexOf(':');
+        return colon < 0 ? "" : param.GetNamespaceOfPrefix(name[..colon])?.NamespaceName ?? "";
+    }
 
     public static Catalog Load(string suiteDir) => Parse(LoadXml(Path.Combine(suiteDir, "catalog.xml")), suiteDir);
 
@@ -171,6 +191,7 @@ public sealed class Catalog
                     env.Params.Add(new EnvParam
                     {
                         Name = (string?)c.Attribute("name") ?? "", Select = (string?)c.Attribute("select"),
+                        Namespace = ParamNamespace(c),
                         Declared = (string?)c.Attribute("declared") == "true", As = (string?)c.Attribute("as"),
                     });
                     break;
@@ -186,7 +207,7 @@ public sealed class Catalog
                 case "context-item":
                     env.ContextItemSelect = (string?)c.Attribute("select");
                     break;
-                case "schema": env.HasSchema = true; break;
+                case "schema": env.HasSchema = true; env.Schemas.Add(new SchemaRef { File = (string?)c.Attribute("file"), Uri = (string?)c.Attribute("uri"), Role = (string?)c.Attribute("role") ?? "" }); break;
                 case "resource":
                     env.HasResources = true;
                     if ((string?)c.Attribute("uri") is { } ru && (string?)c.Attribute("file") is { } rf) env.Resources.Add((ru, rf, (string?)c.Attribute("encoding")));

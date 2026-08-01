@@ -56,7 +56,6 @@ public class XQuerySeamTests
         Expr[] nodes =
         [
             new DirElem(new QName("", "a"), [], [], []),
-            new ComputedConstructor(ComputedKind.Text, null, null, null),
         ];
         foreach (var n in nodes)
         {
@@ -67,9 +66,13 @@ public class XQuerySeamTests
     }
 
     [Fact]
-    public void ParseModuleStubRaisesXpst0003()
+    public void ParseModuleParsesPrologAndBody()
     {
-        var ex = Assert.Throws<XPathStaticException>(() => XQueryParser.ParseModule("1"));
+        var ast = XQueryParser.ParseModule("xquery version \"3.1\"; declare variable $x := 1; $x");
+        Assert.Equal("3.1", ast.Version);
+        Assert.IsType<VariableDeclaration>(Assert.Single(ast.Declarations));
+        Assert.IsType<VarRef>(ast.Body);
+        var ex = Assert.Throws<XPathStaticException>(() => XQueryParser.ParseModule("declare variable $x := 1;"));
         Assert.Equal("XPST0003", ex.ErrorCode);
     }
 

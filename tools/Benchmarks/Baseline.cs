@@ -28,6 +28,10 @@ public sealed class BaselineFile
     public string Created { get; set; } = "";
     public string Machine { get; set; } = "";
     public double Scale { get; set; } = 1;
+    /// <summary>Set for the quick profile ("quick"); null for a full run.</summary>
+    public string? Profile { get; set; }
+    /// <summary>Git commit the numbers were taken from (quick profile baseline).</summary>
+    public string? Commit { get; set; }
     public List<ScenarioResult> Results { get; set; } = [];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
@@ -58,6 +62,41 @@ public static class Compare
         }
         foreach (var o in b.Values.Where(o => n.Results.All(r => r.Name != o.Name))) Console.WriteLine($"{o.Name,-36} (missing in new run)");
         Console.WriteLine($"{regressions} regression(s) beyond {threshold:P0}.");
+        return regressions;
+    }
+
+    /// <summary>
+    /// Quick-profile gate: a regression is an allocation increase beyond <paramref name="threshold"/> and <paramref name="floorBytes"/>. Time ratios (above 2x and 2 ms) are warnings only.
+    /// Prints the scenarios that changed (before, after, delta) and returns the number of regressions.
+    /// </summary>
+    public static int RunQuick(string basePath, BaselineFile n, double threshold, long floorBytes)
+    {
+        if (!File.Exists(basePath)) { Console.Error.WriteLine($"baseline not found: {basePath}"); return 1; }
+        var bf = BaselineFile.Load(basePath);
+        var b = bf.Results.ToDictionary(r => r.Name);
+        Console.WriteLine($"baseline: commit {bf.Commit ?? "?"}, {bf.Created}, {bf.Machine}");
+        Console.WriteLine($"{"scenario",-36} {"before KB",11} {"after KB",11} {"delta %",8}  verdict");
+        int regressions = 0, warnings = 0, unchanged = 0;
+        long sumB = 0, sumA = 0;
+        foreach (var r in n.Results)
+        {
+            if (!b.TryGetValue(r.Name, out var o)) { Console.WriteLine($"{r.Name,-36} (new scenario, not in baseline)"); continue; }
+            if (!r.Ok) { Console.WriteLine($"{r.Name,-36} FAILED: {r.Error}"); regressions++; continue; }
+            if (!o.Ok) continue;
+            sumB += o.AllocBytes; sumA += r.AllocBytes;
+            double a = Ratio(o.AllocBytes, r.AllocBytes);
+            bool fat = a > 1 + threshold && r.AllocBytes - o.AllocBytes > floorBytes;
+            bool slow = o.MedianMs > 0 && r.MedianMs / o.MedianMs > 2 && r.MedianMs - o.MedianMs > 2;
+            string verdict = fat ? "REGRESSION alloc" : a < 1 - threshold && o.AllocBytes - r.AllocBytes > floorBytes ? "improved" : "ok";
+            if (slow) { verdict += $" (time warning {r.MedianMs / o.MedianMs:F1}x, noise?)"; warnings++; }
+            if (fat) regressions++;
+            if (r.AllocBytes != o.AllocBytes || slow)
+                Console.WriteLine($"{r.Name,-36} {o.AllocBytes / 1024.0,11:F1} {r.AllocBytes / 1024.0,11:F1} {(a - 1) * 100,8:F2}  {verdict}");
+            else unchanged++;
+        }
+        foreach (var o in b.Values.Where(o => n.Results.All(r => r.Name != o.Name))) Console.WriteLine($"{o.Name,-36} (missing in new run)");
+        Console.WriteLine($"{"TOTAL allocated",-36} {sumB / 1024.0,11:F1} {sumA / 1024.0,11:F1} {(sumB > 0 ? (sumA / (double)sumB - 1) * 100 : 0),8:F2}");
+        Console.WriteLine($"{regressions} allocation regression(s) beyond {threshold:P0} (floor {floorBytes} B); {unchanged} scenario(s) byte-identical (not listed); {warnings} time warning(s), informational only.");
         return regressions;
     }
 

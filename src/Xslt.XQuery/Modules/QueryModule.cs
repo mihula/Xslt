@@ -1,0 +1,275 @@
+using System.Globalization;
+using Xslt.XPath.Ast;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Functions;
+using Xslt.XPath.Functions.Formatting;
+using Xslt.XPath.Parsing;
+using Xslt.XPath.Xdm;
+
+namespace Xslt.XQuery;
+
+/// <summary>A function declared in a module prolog; callable through the function library of its module's static context.</summary>
+internal sealed class UserFunction(FunctionDeclaration decl)
+{
+    public QName Name => decl.Name;
+    public FunctionParam[] Params => decl.Params;
+    public SequenceType? ReturnType => decl.ReturnType;
+    public Expr Body => decl.Body!;
+    public bool IsPrivate => decl.Annotations.Any(a => a.Name.Namespace == "http://www.w3.org/2012/xquery" && a.Name.Local == "private");
+
+    /// <summary>The static context of the declaring module (set once the module's function library is complete).</summary>
+    public StaticContext Static { get; set; } = null!;
+
+    private QName[]? _names;
+    private QName[] ParamNames => _names ??= decl.Params.Select(p => p.Name).ToArray();
+
+    public FunctionSignature Signature => new(
+        decl.Params.Select(p => p.Type ?? FunctionSignature.Any).ToArray(), decl.ReturnType ?? FunctionSignature.Any);
+
+    /// <summary>Applies the function conversion rules to the arguments, runs the body in a fresh local scope and converts the result.</summary>
+    public ISequence Invoke(DynamicContext ctx, ISequence[] args)
+    {
+        // Engine limit: runaway recursion becomes a dynamic error instead of a process-killing stack overflow (as in Xslt.Transform).
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XPathException("XQDY9001", $"Recursion is too deep in the function {decl.Name}: the execution stack is exhausted (probable infinite recursion)");
+        var values = new ISequence[args.Length];
+        for (int i = 0; i < args.Length; i++)
+        {
+            var t = decl.Params[i].Type;
+            if (t?.AtomicType is { } an && an.Namespace == "http://www.w3.org/2001/XMLSchema" && an.Local is "QName" or "NOTATION")
+                for (int k = 0; k < args[i].Count; k++)
+                    if (args[i][k] is XsUntypedAtomic or INode)
+                        throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type {an} in argument {i + 1} of {decl.Name}");
+            values[i] = t == null ? args[i] : Coercion.Coerce(args[i], t, ctx, $"argument {i + 1} of the function {decl.Name}");
+        }
+        var inner = ctx.ForBody(Static, ParamNames, values);
+        var result = XPathEvaluator.Evaluate(decl.Body!, inner);
+        return decl.ReturnType == null ? result : Coercion.Coerce(result, decl.ReturnType, inner, $"the result of the function {decl.Name}");
+    }
+}
+
+/// <summary>A variable declared in a module prolog (internal, or external with an optional default).</summary>
+internal sealed class GlobalVariable(VariableDeclaration decl)
+{
+    public QName Name => decl.Name;
+    public SequenceType? Type => decl.Type;
+    public Expr? Value => decl.Value;
+    public bool External => decl.External;
+    public StaticContext Static { get; set; } = null!;
+}
+
+/// <summary>
+/// A compiled main module: the static context after the prolog, the function library, the global variable and context item declarations
+/// and the checked query body. Immutable; every evaluation gets its own <see cref="QueryRun"/>.
+/// </summary>
+internal sealed class QueryModule
+{
+    public required StaticContext Static { get; init; }
+    public required ModuleAst Ast { get; init; }
+    public required string Source { get; init; }
+    public required IReadOnlyList<UserFunction> Functions { get; init; }
+    public required IReadOnlyDictionary<QName, GlobalVariable> Variables { get; init; }
+    public ContextItemDeclaration? ContextItem { get; init; }
+    public IReadOnlyList<OptionDeclaration> Options { get; init; } = [];
+    public IReadOnlyDictionary<string, DecimalFormat> DecimalFormats { get; init; } = new Dictionary<string, DecimalFormat>();
+
+    private static readonly QName VarQName = new("urn:xslt-xquery:internal", "value");
+
+    private static XPathStaticException Err(string code, string message) => new(code, message);
+
+    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns)
+    {
+        var sc = host.WithLanguageVersion(XPathLanguageVersion.XQuery31).WithNamespaces(ns);
+        var settings = XQueryStaticSettings.Default;
+        var formats = new Dictionary<string, DecimalFormat>(StringComparer.Ordinal);
+        var options = new List<OptionDeclaration>();
+        ContextItemDeclaration? contextItem = null;
+        var functions = new List<UserFunction>();
+        var variables = new Dictionary<QName, GlobalVariable>();
+
+        foreach (var d in ast.Declarations)
+        {
+            switch (d)
+            {
+                case BaseUriDeclaration b: sc = sc.WithBaseUri(ResolveBaseUri(b.Uri, sc.BaseUri)); break;
+                case DefaultCollationDeclaration c:
+                    try { sc = sc.WithDefaultCollation(c.Uri); }
+                    catch (ArgumentException) { throw Err("XQST0038", $"The default collation '{c.Uri}' is not supported"); }
+                    break;
+                case BoundarySpaceDeclaration b: settings = settings with { BoundarySpacePreserve = b.Preserve }; break;
+                case OrderingDeclaration o: settings = settings with { OrderingOrdered = o.Ordered }; break;
+                case EmptyOrderDeclaration e: settings = settings with { EmptyGreatest = e.Greatest }; break;
+                case ConstructionDeclaration c: settings = settings with { ConstructionPreserve = c.Preserve }; break;
+                case CopyNamespacesDeclaration c: settings = settings with { CopyNamespacesPreserve = c.PreserveNamespaces, CopyNamespacesInherit = c.InheritNamespaces }; break;
+                case DecimalFormatDeclaration f:
+                    formats[f.Name is { } n ? $"Q{{{n.Namespace}}}{n.Local}" : ""] = BuildDecimalFormat(f.Properties);
+                    break;
+                case OptionDeclaration o: options.Add(o); break;
+                case ContextItemDeclaration ci: contextItem = ci; break;
+                case VariableDeclaration v: variables[v.Name] = new GlobalVariable(v); break;
+                case FunctionDeclaration f when f.Body != null: functions.Add(new UserFunction(f)); break;
+                case ModuleImport m:
+                    throw Err("XQST0059", $"The module '{m.Uri}' cannot be found (module import is not available yet)");
+            }
+        }
+        sc = sc.WithXQuerySettings(settings);
+
+        // All function signatures are registered before any body is compiled: forward references and recursion work.
+        var lib = sc.Functions.Clone();
+        foreach (var f in functions)
+        {
+            var fn = f;
+            lib.Register(f.Name, f.Params.Length, (ctx, args) => fn.Invoke(ctx, args));
+            lib.RegisterSignature(f.Name, f.Params.Length, f.Signature);
+        }
+        sc = sc.WithFunctions(lib);
+        foreach (var f in functions) f.Static = sc;
+        foreach (var v in variables.Values) v.Static = sc;
+
+        // Static checks of the declarations and bodies.
+        // Every global variable is in scope everywhere (forward references are allowed) except in its own initializer (XPST0008); cycles
+        // through other variables or functions are found at run time (XQDY0054).
+        var globalNames = new HashSet<QName>(variables.Keys);
+        if (sc.VariableNames != null) globalNames.UnionWith(sc.VariableNames);
+        foreach (var d in ast.Declarations)
+        {
+            switch (d)
+            {
+                case VariableDeclaration v:
+                    if (v.Type != null) CheckType(v.Type, sc);
+                    if (v.Value != null) XPathExpression.CompileParsed("", v.Value, sc, globalNames.Where(n => n != v.Name).ToHashSet());
+                    break;
+                case ContextItemDeclaration ci:
+                    if (ci.Type != null) CheckType(ci.Type, sc);
+                    if (ci.Value != null) XPathExpression.CompileParsed("", ci.Value, sc, globalNames);
+                    break;
+                case FunctionDeclaration f:
+                    foreach (var p in f.Params) if (p.Type != null) CheckType(p.Type, sc);
+                    if (f.ReturnType != null) CheckType(f.ReturnType, sc);
+                    if (f.Body != null)
+                    {
+                        var scope = new HashSet<QName>(globalNames);
+                        foreach (var p in f.Params) scope.Add(p.Name);
+                        XPathExpression.CompileParsed("", f.Body, sc, scope);
+                    }
+                    break;
+            }
+        }
+        if (ast.Body != null) XPathExpression.CompileParsed(source, ast.Body, sc, globalNames);
+
+        return new QueryModule
+        {
+            Static = sc, Ast = ast, Source = source, Functions = functions, Variables = variables, ContextItem = contextItem,
+            Options = options, DecimalFormats = formats,
+        };
+    }
+
+    /// <summary>An unknown atomic type in a declared type is XPST0051 (the same check an <c>instance of</c> expression gets).</summary>
+    private static void CheckType(SequenceType t, StaticContext sc) =>
+        XPathExpression.CompileParsed("", new InstanceOf(new Sequence([]), t), sc);
+
+    private static string ResolveBaseUri(string uri, string? current)
+    {
+        if (current != null && Uri.TryCreate(current, UriKind.Absolute, out var b) && Uri.TryCreate(b, uri, out var r)) return r.OriginalString;
+        return uri;
+    }
+
+    private static readonly string[] CharProperties =
+        ["decimal-separator", "grouping-separator", "exponent-separator", "minus-sign", "percent", "per-mille", "zero-digit", "digit", "pattern-separator"];
+
+    private static DecimalFormat BuildDecimalFormat(IReadOnlyDictionary<string, string> props)
+    {
+        var d = DecimalFormat.Default;
+        int Cp(string key, int dflt)
+        {
+            if (!props.TryGetValue(key, out var s)) return dflt;
+            if (s.Length == 0 || s.Length != (char.IsHighSurrogate(s[0]) ? 2 : 1) || (char.IsSurrogate(s[0]) && !char.IsHighSurrogate(s[0])))
+                throw Err("XQST0097", $"The decimal format property '{key}' must be a single character");
+            return char.ConvertToUtf32(s, 0);
+        }
+        string Str(string key, string dflt) => props.TryGetValue(key, out var s) ? s : dflt;
+        var f = new DecimalFormat(
+            Cp("decimal-separator", d.DecimalSeparator), Cp("grouping-separator", d.GroupingSeparator), Str("infinity", d.Infinity),
+            Cp("minus-sign", d.MinusSign), Str("NaN", d.NaN), Cp("percent", d.Percent), Cp("per-mille", d.PerMille),
+            Cp("zero-digit", d.ZeroDigit), Cp("digit", d.Digit), Cp("pattern-separator", d.PatternSeparator), Cp("exponent-separator", d.ExponentSeparator));
+        string zd = DecimalFormat.Str(f.ZeroDigit);
+        if (CharUnicodeInfo.GetUnicodeCategory(f.ZeroDigit) != UnicodeCategory.DecimalDigitNumber || CharUnicodeInfo.GetDecimalDigitValue(zd, 0) != 0)
+            throw Err("XQST0097", $"The zero-digit '{zd}' is not a digit with the value zero");
+        var signs = new[] { f.DecimalSeparator, f.GroupingSeparator, f.ExponentSeparator, f.Percent, f.PerMille, f.ZeroDigit, f.Digit, f.PatternSeparator };
+        if (signs.Distinct().Count() != signs.Length) throw Err("XQST0098", "The characters of the decimal format are not distinct");
+        foreach (var sign in signs)
+            if (sign != f.ZeroDigit && sign >= f.ZeroDigit && sign <= f.ZeroDigit + 9) throw Err("XQST0098", "A decimal format character is a digit of the zero-digit family");
+        return f;
+    }
+
+    /// <summary>True when <paramref name="value"/> matches <paramref name="type"/> (sequence type matching, no conversion).</summary>
+    internal static bool Matches(ISequence value, SequenceType type)
+    {
+        if (type is { IsAnyItem: true, Occurrence: '*' }) return true;
+        var c = new DynamicContext();
+        c.SetVariable(VarQName, value);
+        var r = XPathEvaluator.Evaluate(new InstanceOf(new VarRef(VarQName), type), c);
+        return r.Count == 1 && r[0].StringValue == "true";
+    }
+}
+
+/// <summary>The state of one evaluation of a module: external values, lazily initialised globals, the initial focus.</summary>
+internal sealed class QueryRun
+{
+    private readonly QueryModule _module;
+    private readonly DynamicContext _supplied;
+    private readonly Dictionary<QName, ISequence> _externals = [];
+    private readonly Dictionary<QName, ISequence> _values = [];
+    private readonly HashSet<QName> _computing = [];
+    private IItem? _focus;
+
+    public QueryRun(QueryModule module, DynamicContext supplied)
+    {
+        _module = module;
+        _supplied = supplied;
+        foreach (var v in module.Variables.Values)
+            if (v.External && supplied.TryGetVariable(v.Name, out var value)) _externals[v.Name] = value;
+    }
+
+    /// <summary>True when the host supplied a value for the declared external variable <paramref name="name"/>.</summary>
+    public bool IsSupplied(QName name) => _externals.ContainsKey(name);
+
+    /// <summary>Sets the initial focus (the context item all global variable initializers see).</summary>
+    public void SetFocus(IItem? item) => _focus = item;
+
+    /// <summary>The <see cref="DynamicContext.GlobalVariables"/> hook: the value of a declared variable, null when the name is not a global variable.</summary>
+    public ISequence? Resolve(QName name, DynamicContext c)
+    {
+        if (_values.TryGetValue(name, out var done)) return done;
+        if (!_module.Variables.TryGetValue(name, out var gv))
+        {
+            // A variable the host declared (StaticContext.VariableNames) and bound is visible in function bodies and initializers too.
+            return _module.Static.VariableNames?.Contains(name) == true && _supplied.TryGetVariable(name, out var hostValue) ? hostValue : null;
+        }
+        if (!_computing.Add(name)) throw new XPathException("XQDY0054", $"The variable ${name} depends on itself");
+        try
+        {
+            ISequence value;
+            if (gv.External && _externals.TryGetValue(name, out var supplied)) value = supplied;
+            else if (gv.Value != null) value = Initialize(gv.Value, gv.Static, c);
+            else throw new XPathException("XPDY0002", $"No value was supplied for the external variable ${name}");
+            if (gv.Type != null && !QueryModule.Matches(value, gv.Type))
+            {
+                if (!gv.External) throw new XPathException("XPTY0004", $"The value of the variable ${name} does not match its declared type");
+                value = Coercion.Coerce(value, gv.Type, c, $"the external variable ${name}");
+                if (!QueryModule.Matches(value, gv.Type)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
+            }
+            _values[name] = value;
+            return value;
+        }
+        finally { _computing.Remove(name); }
+    }
+
+    /// <summary>Evaluates an initializer or default value with the initial focus and no local variables.</summary>
+    public ISequence Initialize(Expr expr, StaticContext sc, DynamicContext c)
+    {
+        var inner = c.ForBody(sc, [], []);
+        inner.ContextItem = _focus;
+        return XPathEvaluator.Evaluate(expr, inner);
+    }
+}

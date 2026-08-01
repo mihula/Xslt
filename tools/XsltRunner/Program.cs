@@ -151,6 +151,7 @@ public static class Program
                     r = (IsHeavy(s) ? heavyExecutor : executor).Run(set, tc);
                     if (o.Verbose && started.ElapsedMilliseconds > 3000) Console.WriteLine($"SLOW    {r.Key} {started.ElapsedMilliseconds} ms");
                 }
+                r = r with { SchemaClass = SchemaClasses.Of(set, tc) };
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
