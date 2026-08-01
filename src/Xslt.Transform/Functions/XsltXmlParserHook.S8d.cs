@@ -19,10 +19,13 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
     {
         try
         {
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
+            // The DTD policy and the entity expansion limit of the running transformation apply (SEC2, F9); a string has no external resources to load.
+            var access = context.TryGetVariable(Defined.RunStateHolder.VariableName, out var seq) && seq is Defined.RunStateHolder h ? h.Run.Access : null;
+            var settings = access?.ReaderSettings() ?? new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
+            settings.XmlResolver = null;
             using var sr = new StringReader(text);
             using var reader = XmlReader.Create(sr, settings, baseUri ?? "");
-            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = true });
+            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit });
             doc.NoDocumentUri = true;
             return doc.Root;
         }

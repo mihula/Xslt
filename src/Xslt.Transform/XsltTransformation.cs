@@ -154,7 +154,7 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, Security) };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, Security), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);

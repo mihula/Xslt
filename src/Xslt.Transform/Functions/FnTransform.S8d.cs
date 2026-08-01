@@ -269,6 +269,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOption
             Security = security,
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
+            AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)
             PackageResolver = parent?.Options?.PackageResolver,
             StylesheetResolver = uri => OpenStylesheet(uri, c, access),
         };

@@ -32,7 +32,7 @@ internal static partial class XsltFunctionSet
     /// deterministic. The transformation's <c>UnparsedTextResolver</c> supplies the text when set (it has chosen the encoding);
     /// otherwise <c>file:</c> URIs are read from disk.
     /// </summary>
-    private static string ReadUnparsedText(DynamicContext c, string href, string? encodingName, string fn)
+    internal static string ReadUnparsedText(DynamicContext c, string href, string? encodingName, string fn)
     {
         if (href.Contains('#')) throw new XPathException("FOUT1170", $"{fn}: the URI '{href}' contains a fragment identifier");
         string absolute = href;

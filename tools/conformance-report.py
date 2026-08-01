@@ -34,12 +34,17 @@ SHORT = {"INCORRECT-IMPLEMENTATION": "incorrect", "UNSUPPORTED-MANDATORY": "mand
          "UNSUPPORTED-OPTIONAL": "optional unsupported", "TEST-OR-SPEC-DISAGREEMENT": "test/spec",
          "ENVIRONMENT": "environment", "TIMEOUT/LOAD": "timeout/load", "NOT-APPLICABLE": "n/a"}
 
+UNICODE_SNAPSHOT = "@unicode90.csv"  # tools/conformance/unicode90.csv: results.csv rows of the dedicated misc/unicode-90 run
+UNICODE_SET = "unicode-90"
+
 # (key, title, suite, level, results directory, optional)
 RUNS = [
     ("xp20", "XPath 2.0 and F&O 2.0 (QT3, `--xpath 20`)", "qt3", "20", "qt3-results", False),
     ("xp31", "XPath 3.1 and F&O 3.1 (QT3, `--xpath 31`)", "qt3", "31", "qt3-results-31", False),
-    ("xs20", "XSLT 2.0 (`xslt30-test`, `--xslt 20`)", "xslt", "20", "xslt-results", False),
-    ("xs30", "XSLT 3.0 (`xslt30-test`, `--xslt 30`)", "xslt", "30", "xslt-results-30", False),
+    ("xs20", "XSLT 2.0 default run (`xslt30-test`, `--xslt 20`, `misc/unicode-90` excluded)", "xslt", "20", "xslt-results", False),
+    ("xs20u", "XSLT 2.0 `misc/unicode-90` (dedicated run, derived from the level-30 run)", "xslt", "20", UNICODE_SNAPSHOT, False),
+    ("xs30", "XSLT 3.0 default run (`xslt30-test`, `--xslt 30`, `misc/unicode-90` excluded)", "xslt", "30", "xslt-results-30", False),
+    ("xs30u", "XSLT 3.0 `misc/unicode-90` (dedicated run, `--set misc/unicode-90`)", "xslt", "30", UNICODE_SNAPSHOT, False),
     ("xq31", "XQuery 3.1 (QT3, `--xquery 31`): foundation, in progress", "qt3", "xq31", "qt3-results-xq31", True),
 ]
 
@@ -102,10 +107,11 @@ def classify_skip(suite, level, detail):
 def classify_fail(suite, level, set_name, test, status, detail, actual):
     key = f"{set_name}/{test}"
     direct = [r for r in failures if not r["test"].startswith("@known:") and r["suite"] in (suite, "*")
-              and level_ok(r["level"], level) and fnmatch.fnmatchcase(key, r["test"])]
+              and level_ok(r["level"], level) and fnmatch.fnmatchcase(key, r["test"])
+              and (not r.get("status") or r["status"] == status)]
     if direct:
         return direct, None
-    if suite == "xslt":
+    if suite == "xslt" and set_name != UNICODE_SET:  # misc/unicode-90 is judged per cluster in failures.csv, not by the blanket known-failures row
         cats = {k["category"] for k in known if fnmatch.fnmatchcase(key, k["test"])}
         if cats:
             hits = []
@@ -138,13 +144,17 @@ class Run:
 def load_run(key, title, suite, level, directory, root):
     run = Run()
     run.key, run.title, run.suite, run.level, run.dir = key, title, suite, level, directory
-    path = os.path.join(root, directory, "results.csv")
+    run.unicode = directory == UNICODE_SNAPSHOT
+    path = os.path.join(MODEL, directory[1:]) if run.unicode else os.path.join(root, directory, "results.csv")
     run.present = os.path.exists(path)
     run.tests = []
     if not run.present:
         return run
     with open(path, encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
+    if not run.unicode and os.path.exists(os.path.join(MODEL, UNICODE_SNAPSHOT[1:])):
+        # the default runs exclude the heavy set (skip 'excluded: --exclude-set'): its verdicts come from the dedicated run
+        rows = [r for r in rows if not (r["set"] == UNICODE_SET and r["status"] == "skip")]
     seen_skip = {}
     for row in rows:
         status = row["status"]
@@ -291,7 +301,7 @@ def build(root):
     w("| INCORRECT-IMPLEMENTATION | The engine runs the test and gets it wrong. Grouped by root-cause cluster below. |")
     w("| TEST-OR-SPEC-DISAGREEMENT | The test, its catalog metadata or the specification is at fault (evidence in the cluster note). |")
     w("| ENVIRONMENT | The runner or its environment cannot judge the test (assertion kind, network, collection resolver, Unicode data version, runner profile). |")
-    w("| TIMEOUT/LOAD | Excluded, quarantined or timed out; the verdict depends on machine load (`misc/unicode-90`). |")
+    w("| TIMEOUT/LOAD | Quarantined, or a genuine timeout whose verdict depends on machine load (a timeout is reclassified when the test passes alone with a longer timeout). |")
     w("")
     w("Definitions (exact):")
     w("")
@@ -300,7 +310,7 @@ def build(root):
     w("- **Pass rate, required (strict)** = passing / required population.")
     w("- **Pass rate, required (judgeable)** = passing / (required population minus ENVIRONMENT, TEST-OR-SPEC-DISAGREEMENT and TIMEOUT/LOAD): the tests on which the engine can be fairly judged.")
     w("- **Pass rate, including optional** = passing / in scope: optional-feature tests the engine does not support count as misses.")
-    w("- A passing test counts as passing in every rate, also when it needs an optional feature the engine does have (namespace axis, serialization, higher-order functions at 3.x). Streaming tests that pass run the stylesheet in memory: that says the stylesheet works, not that the engine streams.")
+    w("- A passing test counts as passing in every rate, also when it needs an optional feature the engine does have (namespace axis: implementation-defined in XPath 3.1 section 3.3.2.1 when XPath 1.0 compatibility mode is off; serialization: XSLT 3.0 section 27.3; higher-order functions: optional in XSLT 3.0 section 27.8, but part of XPath 3.1 itself). Streaming tests that pass run the stylesheet in memory: that says the stylesheet works, not that the engine streams.")
     w("")
     w("| Run | Tests | N/A | In scope | Passing | Required (strict) | Required (judgeable) | Including optional |")
     w("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
@@ -314,12 +324,20 @@ def build(root):
           f"{pct(h['passing'], h['fair'])} ({h['passing']} / {h['fair']}) | "
           f"{pct(h['passing'], h['inscope'])} ({h['passing']} / {h['inscope']}) |")
     w("")
-    for run in runs:
-        if run.present:
-            n = sum(1 for t in run.tests if t["cause"] == "TIMEOUT/LOAD")
-            if n > 100:
-                w(f"The strict rate of `{run.key}` is dominated by TIMEOUT/LOAD ({n} tests): the heavy set `misc/unicode-90` is excluded from the baseline runs because its verdict depends on machine load; the judgeable rate leaves it out.")
-                w("")
+    byk = {r.key: r for r in runs}
+    for a, b, title in (("xs20", "xs20u", "XSLT 2.0 total (default run + `misc/unicode-90`)"),
+                        ("xs30", "xs30u", "XSLT 3.0 total (default run + `misc/unicode-90`)")):
+        if byk[a].present and byk[b].present:
+            h = headline(counts(byk[a].tests + byk[b].tests))
+            w(f"| {title} | {h['total']} | {h['na']} | {h['inscope']} | {h['passing']} | "
+              f"{pct(h['passing'], h['required'])} ({h['passing']} / {h['required']}) | "
+              f"{pct(h['passing'], h['fair'])} ({h['passing']} / {h['fair']}) | "
+              f"{pct(h['passing'], h['inscope'])} ({h['passing']} / {h['inscope']}) |")
+    w("")
+    w("The default XSLT runs exclude the heavy set `misc/unicode-90` (1,460 generated tests, documents of 6 to 54 MB), exactly as the baselines (`tools/XsltRunner/baseline.json`, `baseline-30.json`) do, so their rows are comparable with the baseline gates. The set is judged by its own line (`xs20u`, `xs30u`) from the dedicated run stored in `tools/conformance/unicode90.csv`; the totals are listed separately.")
+    w("")
+    w("How the `misc/unicode-90` verdicts were obtained: `XsltRunner --xslt 30 --set \"misc/unicode-90\" --timeout-ms 30000 --heavy-timeout-ms 30000`, one run of 2,252 s on a machine saturated by other jobs (started 2026-11-12 23:27), then the 16 `Ll` tests that had timed out and all 38 `C` tests re-run alone with 240 s and 120 s timeouts (the `Ll` timeouts all passed, 4 of the 20 `C` timeouts passed, 16 timed out again). The run at level 2.0 did not finish in 42 minutes and was stopped, so level 2.0 reuses the level-30 verdicts of the same tests (`xs20u` equals `xs30u`). The other 291 timeouts of the 30 s run were not re-run: they stay TIMEOUT/LOAD (verdict open, not an engine defect), as do the 16 genuine `C` timeouts; the judgeable rate leaves all 307 out.")
+    w("")
     w("Non-passing tests in scope, by cause:")
     w("")
     w("| Run | " + " | ".join(SHORT[c] for c in CAUSES[:-1]) + " |")
@@ -500,13 +518,14 @@ def build(root):
     w("| `categories.csv` | Test-set name (regular expression) to specification area and feature category. |")
     w("| `features.csv` | The optional features with the specification's wording. |")
     w("| `supplementary.csv` | Measurements outside `results.csv` (sweep-and-posture). |")
+    w("| `unicode90.csv` | The `results.csv` rows of the dedicated `misc/unicode-90` run (detail text shortened); replaces the excluded rows of the default XSLT runs. |")
     w("")
     w("Inputs of this report:")
     w("")
     w("| Results directory | Tests |")
     w("| --- | ---: |")
     for run in runs:
-        w(f"| `{run.dir}` | {len(run.tests) if run.present else 'absent'} |")
+        w(f"| `{'tools/conformance/' + run.dir[1:] if run.unicode else run.dir}` | {len(run.tests) if run.present else 'absent'} |")
     w("")
     return "\n".join(L) + "\n", runs
 
