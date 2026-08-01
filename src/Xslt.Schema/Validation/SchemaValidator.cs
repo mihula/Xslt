@@ -47,14 +47,14 @@ public sealed class SchemaValidator : IValidationErrorSink
         public int MatcherGeneration;
         public NsScope Scope = null!;
         public StringBuilder? Text;
-        public bool HasChildren, HasText, Nilled, Invalid, Assessed, ReportedContent;
+        public bool HasChildren, HasText, Nilled, Invalid, Assessed, ReportedContent, WantText;
         public string? Default, Fixed;
         public Dictionary<QName, int>? Counts;
 
         public void Reset(QName name)
         {
             Name = name; Index = 1; Line = Column = 0; Kind = FrameKind.Skip; Content = ContentClass.None; Decl = null; Type = null; Complex = null; TextType = null;
-            Matcher = null; Scope = null!; Text?.Clear(); HasChildren = HasText = Nilled = Invalid = Assessed = ReportedContent = false; Default = Fixed = null; Counts?.Clear();
+            Matcher = null; Scope = null!; Text?.Clear(); HasChildren = HasText = Nilled = Invalid = Assessed = ReportedContent = WantText = false; Default = Fixed = null; Counts?.Clear();
         }
 
         public int NextIndex(QName n)
@@ -205,29 +205,26 @@ public sealed class SchemaValidator : IValidationErrorSink
         if (_pending) OpenElement();
         if (text.Length == 0 || _depth == 0) return;
         var f = _frames[_depth - 1];
-        if (f.Kind == FrameKind.Typed)
+        if (f.Kind != FrameKind.Skip)
         {
             if (f.Nilled)
             {
                 if (!f.ReportedContent) { f.ReportedContent = true; Fail(f, "cvc-elt.3.2.1", f.Name); }
             }
-            else switch (f.Content)
+            else if (f.Kind == FrameKind.Typed)
             {
-                case ContentClass.Empty:
-                    if (!f.ReportedContent) { f.ReportedContent = true; Fail(f, "cvc-complex-type.2.1", f.Name, "character content"); }
-                    break;
-                case ContentClass.ElementOnly:
-                    if (!f.ReportedContent && !IsWhitespace(text)) { f.ReportedContent = true; Fail(f, "cvc-complex-type.2.3", f.Name); }
-                    break;
-                case ContentClass.Simple:
-                    (f.Text ??= new StringBuilder()).Append(text);
-                    break;
-                case ContentClass.Mixed:
-                    if (_tracker != null) (f.Text ??= new StringBuilder()).Append(text);
-                    break;
+                switch (f.Content)
+                {
+                    case ContentClass.Empty:
+                        if (!f.ReportedContent) { f.ReportedContent = true; Fail(f, "cvc-complex-type.2.1", f.Name, "character content"); }
+                        break;
+                    case ContentClass.ElementOnly:
+                        if (!f.ReportedContent && !IsWhitespace(text)) { f.ReportedContent = true; Fail(f, "cvc-complex-type.2.3", f.Name); }
+                        break;
+                }
             }
+            if (f.WantText) (f.Text ??= new StringBuilder()).Append(text);
         }
-        else if (_tracker != null && f.Kind == FrameKind.Lax) (f.Text ??= new StringBuilder()).Append(text);
         f.HasText = true;
         _sink?.Text(text);
     }
@@ -347,18 +344,18 @@ public sealed class SchemaValidator : IValidationErrorSink
         else
         {
             if (_options.AllowSchemaLocationHints) ProcessHints(xsiLocation, xsiNoNsLocation, f.Scope);
-            switch (parent.Kind)
+            if (parent.Nilled)
+            {
+                if (!parent.ReportedContent) { parent.ReportedContent = true; Fail(parent, "cvc-elt.3.2.1", parent.Name); }
+                skip = true;
+            }
+            else switch (parent.Kind)
             {
                 case FrameKind.Lax:
                     decl = FindElement(name);
                     break;
                 default:
-                    if (parent.Nilled)
-                    {
-                        if (!parent.ReportedContent) { parent.ReportedContent = true; Fail(parent, "cvc-elt.3.2.1", parent.Name); }
-                        skip = true;
-                    }
-                    else if (parent.Complex == null)
+                    if (parent.Complex == null)
                     {
                         Fail(parent, "cvc-type.3.1.2", parent.Name, name);
                         skip = true;
@@ -430,6 +427,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         }
         if (f.Assessed) _anyAssessed = true;
         if (decl != null && f.Kind != FrameKind.Skip) { f.Default = decl.Default; f.Fixed = decl.Fixed; }
+        f.WantText = f.Content == ContentClass.Simple || _tracker != null || (f.Fixed != null && f.Kind != FrameKind.Skip);
 
         // 4. xsi:nil
         if (xsiNil != null && !skip)
@@ -600,16 +598,12 @@ public sealed class SchemaValidator : IValidationErrorSink
                         AddError(new ValidationError("cvc-complex-type.2.4.b", $"The content of element '{f.Name}' is not complete" + (expected.Length > 0 ? $"; one of {expected} is expected" : ""), PathOf(_depth), Line, Column));
                         f.Invalid = true;
                     }
-                    else if (f.Content == ContentClass.Mixed && !f.HasChildren && !f.HasText && (f.Fixed ?? f.Default) is { } mv && _options.InsertDefaults)
-                    {
-                        defaulted = true;
-                        text = mv;
-                        _sink?.Text(mv);
-                    }
+                    else if (f.Content == ContentClass.Mixed) ValueConstraintOfMixed(f, ref text, ref defaulted);
                     break;
                 }
             }
         }
+        else if (f.Kind == FrameKind.Lax && f.Decl != null && !f.Nilled && f.Assessed) ValueConstraintOfMixed(f, ref text, ref defaulted);
 
         var validity = f.Kind == FrameKind.Skip ? Validity.NotKnown
             : f.Invalid ? Validity.Invalid
@@ -624,6 +618,21 @@ public sealed class SchemaValidator : IValidationErrorSink
             Name = f.Name, Declaration = f.Decl, Type = f.Kind == FrameKind.Skip ? null : f.Type, Nilled = f.Nilled,
             Text = text, TypedValue = typed, Validity = validity, Depth = _depth,
         }, this);
+    }
+
+    /// <summary>Default and fixed values of an element with mixed content (or the ur-type): an empty element receives the value, otherwise a fixed value must be matched by the character content as a string.</summary>
+    private void ValueConstraintOfMixed(Frame f, ref string text, ref bool defaulted)
+    {
+        if (f.Fixed is { } fx)
+        {
+            if (f.HasChildren) Fail(f, "cvc-elt.5.2.2.1", f.Name);
+            else if (!f.HasText && _options.InsertDefaults) { defaulted = true; text = fx; _sink?.Text(fx); }
+            else if (text != fx) Fail(f, "cvc-elt.5.2.2.2.2", text, f.Name, fx);
+        }
+        else if (f.Default is { } dv && !f.HasChildren && !f.HasText && _options.InsertDefaults)
+        {
+            defaulted = true; text = dv; _sink?.Text(dv);
+        }
     }
 
     // ------------------------------------------------------------------ errors
@@ -717,11 +726,14 @@ public sealed class SchemaValidator : IValidationErrorSink
         return null;
     }
 
+    /// <summary>Type Derivation OK (XSD Part 1, 3.4.6 and 3.14.6) for <c>xsi:type</c>: only the derivation methods used on the way are tested against the declaration's block and the declared type's block (not the block of intermediate types), a union accepts types derived from its members.</summary>
     private static bool DerivationOk(ISchemaType derived, ISchemaType declared, DerivationSet block)
     {
-        if (TypeDerivation.IsDerivationAllowed(derived, declared, block)) return true;
-        // a union-typed declaration accepts xsi:type naming (a type derived from) one of its member types
-        return declared.Variety == SimpleTypeVariety.Union && derived.Kind == SchemaTypeKind.Simple && TypeDerivation.IsValidlyDerivedSimple(derived, declared);
+        if (TypeDerivation.TryGetMethods(derived, declared, out var methods, out _) && (methods & (block | TypeDerivation.BlockOf(declared))) == 0) return true;
+        if (declared.Variety == SimpleTypeVariety.Union && derived.Kind == SchemaTypeKind.Simple)
+            foreach (var m in declared.MemberTypes)
+                if (DerivationOk(derived, m, block)) return true;
+        return false;
     }
 
     private static bool TryResolveQName(string value, NsScope scope, out QName name)

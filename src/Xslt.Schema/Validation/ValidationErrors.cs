@@ -14,6 +14,7 @@ public static partial class SchemaErrors
             new("cvc-elt.3.2.2", F, "XSD 1 3.3.4", "Element '{0}' is nilled but its declaration has a fixed value"),
             new("cvc-elt.4.1", F, "XSD 1 3.3.4", "The xsi:type value '{0}' is not a valid QName"),
             new("cvc-elt.4.2", F, "XSD 1 3.3.4", "The xsi:type '{0}' does not resolve to a type definition"),
+            new("cvc-elt.5.2.2.1", F, "XSD 1 3.3.4", "Element '{0}' has a fixed value but has element children"),
             new("cvc-elt.5.2.2.2.2", F, "XSD 1 3.3.4", "The value '{0}' of element '{1}' does not match its fixed value '{2}'"),
             new("cvc-type.2", F, "XSD 1 3.3.4", "The type definition '{0}' of element '{1}' is abstract"),
             new("cvc-type.3.1.1", F, "XSD 1 3.3.4", "Element '{0}' has a simple type and must not have attributes other than xsi:*, found '{1}'"),

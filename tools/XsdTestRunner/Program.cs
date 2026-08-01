@@ -40,7 +40,7 @@ internal static class Program
         string? setFilter = null, checkBaseline = null, writeBaseline = null;
         int limit = int.MaxValue;
         var statuses = new HashSet<string>(["accepted", "stable"]);
-        bool hints = false, verbose = false;
+        bool hints = true, verbose = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -50,7 +50,7 @@ internal static class Program
                 case "--set": setFilter = args[++i]; break;
                 case "--limit": limit = int.Parse(args[++i]); break;
                 case "--status": statuses = [.. args[++i].Split(',')]; break;
-                case "--hints": hints = true; break;
+                case "--no-hints": hints = false; break;
                 case "--check-baseline": checkBaseline = args[++i]; break;
                 case "--write-baseline": writeBaseline = args[++i]; break;
                 case "-v": verbose = true; break;
