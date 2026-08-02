@@ -85,6 +85,9 @@ public sealed class SchemaValidator : IValidationErrorSink
         public Func<string, string?> Resolver => _resolver ??= Resolve;
     }
 
+    // Compiled content models are per schema set and thread-safe: validators of the same set (many documents) share them.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<XsdSchemaSet, ContentModelFactory> SharedFactories = new();
+
     private readonly List<XsdSchemaSet> _sets;
     private readonly SchemaValidatorOptions _options;
     private IValidatedContentSink? _sink;
@@ -124,7 +127,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         _sets = [schemas];
         _options = options ?? new SchemaValidatorOptions();
         _sink = sink;
-        _factory = new ContentModelFactory(CollectElements());
+        _factory = SharedFactories.GetValue(schemas, set => new ContentModelFactory(set));
         _baseUri = _options.BaseUri;
         _skipRun = _options.Mode == ValidationMode.Skip;
     }
