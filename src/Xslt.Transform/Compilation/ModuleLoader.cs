@@ -49,7 +49,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             stream.CopyTo(buffer);
             buffer.Position = 0;
             XDocument doc;
-            using (var reader = XmlReader.Create(buffer, settings, systemId))
+            using (var reader = new DepthLimitingReader(XmlReader.Create(buffer, settings, systemId), options.MaxExpressionDepth))
                 doc = XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
             buffer.Position = 0;
             using (var second = XmlReader.Create(buffer, settings, systemId)) WrittenPrefix.Annotate(doc, second);
