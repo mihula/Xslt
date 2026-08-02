@@ -26,6 +26,9 @@ internal sealed partial class ParserCore
         public readonly HashSet<QName> DeclaredVariables = [], DecimalFormats = [];
         public readonly HashSet<(QName, int)> DeclaredFunctions = [];
         public bool UnnamedDecimalFormat;
+        public int DirDepth;
+        public Dictionary<string, string>? DirScope;
+        public NamespaceDecl[]? DirSnapshot;
     }
 
     private PrologState? _prologState;

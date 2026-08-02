@@ -13,11 +13,13 @@ namespace Xslt.XPath.Parsing;
 internal sealed partial class ParserCore
 {
     private const int MaxDirectNesting = 512;
-    private int _dirDepth;
+
+    // Direct-constructor parse state lives in the lazily created PrologState, so ParserCore itself stays the same size for XPath and XSLT.
+    private int _dirDepth { get => _prologState?.DirDepth ?? 0; set => Prolog.DirDepth = value; }
 
     // Namespaces declared by the direct element constructors that enclose the current position (prefix "" = default namespace); null outside any.
-    private Dictionary<string, string>? _dirScope;
-    private NamespaceDecl[]? _dirSnapshot;
+    private Dictionary<string, string>? _dirScope { get => _prologState?.DirScope; set => Prolog.DirScope = value; }
+    private NamespaceDecl[]? _dirSnapshot { get => _prologState?.DirSnapshot; set => Prolog.DirSnapshot = value; }
 
     /// <summary>The namespaces of the enclosing direct constructors, for a constructor that sits in an enclosed expression (null when there are none).</summary>
     private NamespaceDecl[]? SnapshotDirScope()

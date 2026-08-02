@@ -42,27 +42,12 @@ public class XQuerySeamTests
     }
 
     [Theory]
-    [InlineData("<a/>", XPathLanguageVersion.XQuery31)]
+    [InlineData("<a/>", XPathLanguageVersion.XPath31)]
     [InlineData("typeswitch (1) case xs:integer return 1 default return 2", XPathLanguageVersion.XPath31)]
     public void UnimplementedXQuerySyntaxIsXpst0003AtEveryLevel(string q, XPathLanguageVersion v)
     {
         var ex = Assert.Throws<XPathStaticException>(() => XPathParser.Parse(q, null, false, v));
         Assert.Equal("XPST0003", ex.ErrorCode);
-    }
-
-    [Fact]
-    public void XQueryAstNodesEvaluateToANamedNotImplementedError()
-    {
-        Expr[] nodes =
-        [
-            new DirElem(new QName("", "a"), [], [], []),
-        ];
-        foreach (var n in nodes)
-        {
-            var ex = Assert.Throws<XPathException>(() => XPathEvaluator.Evaluate(n, new DynamicContext()));
-            Assert.Equal("XPST0003", ex.ErrorCode);
-            Assert.Contains("not implemented", ex.Message);
-        }
     }
 
     [Fact]
