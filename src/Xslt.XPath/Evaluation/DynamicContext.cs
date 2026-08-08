@@ -101,7 +101,15 @@ public sealed class DynamicContext
     public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
 
     /// <summary>The security policy of this evaluation, or null when the host set none (no allocation on the default path). Honoured by loaders as they are wired in SEC5 to SEC10.</summary>
-    public Xslt.XPath.Security.SecurityPolicy? Security { get; set; }
+    public Xslt.XPath.Security.SecurityPolicy? Security
+    {
+        get => _hasSecurity && SecurityTable.TryGetValue(this, out var p) ? p : null;
+        set { if (value == null) { if (_hasSecurity) { SecurityTable.Remove(this); _hasSecurity = false; } } else { SecurityTable.AddOrUpdate(this, value); _hasSecurity = true; } }
+    }
+
+    // Kept out of the instance (a field would add 8 bytes to every context and clone); one flag byte packs into existing padding.
+    private bool _hasSecurity;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, Xslt.XPath.Security.SecurityPolicy> SecurityTable = new();
 
     /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
     public bool InDynamicInvocation { get; set; }
