@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -14,12 +16,18 @@ internal static class AnalyzeString
     private static readonly QName GroupName = new(FunctionLibrary.FnNamespace, "group");
     private static readonly QName NrName = new("", "nr");
 
-    public static ISequence Run(ISequence[] a)
+    public static ISequence Run(DynamicContext c, ISequence[] a)
+    {
+        try { return RunCore(c, a); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+    }
+
+    private static ISequence RunCore(DynamicContext c, ISequence[] a)
     {
         string input = Conv.StringOrEmpty(a[0], Fn);
         string pattern = Conv.StringReq(a[1], Fn);
         string flags = a.Length > 2 ? Conv.StringReq(a[2], Fn) : "";
-        var rx = RegexTranslator.Get(pattern, flags);
+        var rx = RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
         if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
 
         var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true });

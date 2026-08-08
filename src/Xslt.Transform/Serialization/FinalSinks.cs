@@ -20,6 +20,10 @@ internal interface IFinalResultSink : IResultSink
 /// <summary>Chooses the sink for a final result (work package S7).</summary>
 internal static class FinalSinks
 {
+    /// <summary>SEC5: wraps <paramref name="sink"/> so that <c>MaxOutputCharacters</c> is enforced; returns the sink itself (no wrapper, no counter) when the limit is unset.</summary>
+    public static IFinalResultSink Limit(IFinalResultSink sink, long? maxOutputCharacters) =>
+        maxOutputCharacters is { } max ? new LimitedFinalSink(sink, max) : sink;
+
     /// <summary>
     /// XSLT 2.0 mode: the plain tree-building <see cref="FinalResultSink"/> (the 2.0 behaviour is unchanged). XSLT 3.0 mode: a sink that keeps the
     /// items (<see cref="ItemResultSink"/>) when the result is not built as a tree (<c>build-tree="no"</c>, or the <c>json</c> and

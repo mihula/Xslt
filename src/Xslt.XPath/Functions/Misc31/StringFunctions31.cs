@@ -1,4 +1,5 @@
 using System.Text;
+using Xslt.XPath.Security;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
@@ -58,11 +59,13 @@ internal static class StringFunctions31
         string sep = a.Length > 1 ? Conv.StringReq(a[1], fn) : "";
         var items = a[0];
         var sb = new StringBuilder();
+        long max = LimitChecks.MaxString(c) ?? long.MaxValue;   // one null test, hoisted out of the loop
         for (int i = 0; i < items.Count; i++)
         {
             if (i > 0) sb.Append(sep);
             var v = Atomics.AtomizeItem(items[i]);
             sb.Append(v.StringValue);
+            if (sb.Length > max) LimitChecks.String(sb.Length, max);
         }
         return XsString.Of(sb.ToString());
     }

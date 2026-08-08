@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -18,8 +19,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
 
     public void Register(FunctionRegistry r)
     {
-        r.RegisterFn("matches", 2, 3, static (c, a) =>
-            XsBoolean.Of(Rx(c, a, "fn:matches", 2).IsMatch(Conv.StringOrEmpty(a[0], "fn:matches"))), V30);
+        r.RegisterFn("matches", 2, 3, static (c, a) => Matches(c, a), V30);
         r.RegisterFn("replace", 3, 4, static (c, a) => Replace(c, a), V30);
         r.RegisterFn("tokenize", 1, 3, static (c, a) => Tokenize(c, a), V30);
         r.RegisterFn("analyze-string", 2, 3, static (c, a) => AnalyzeString(c, a), V30);
@@ -31,20 +31,56 @@ public sealed class RegexFunctionsModule : IFunctionModule
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11);
+        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11, LimitChecks.RegexTimeout(c));
+    }
+
+    private static ISequence Matches(DynamicContext c, ISequence[] a)
+    {
+        var rx = Rx(c, a, "fn:matches", 2);
+        string input = Conv.StringOrEmpty(a[0], "fn:matches");
+        try { return XsBoolean.Of(rx.IsMatch(input)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
     }
 
     private static ISequence Replace(DynamicContext c, ISequence[] a)
+    {
+        try { return ReplaceCore(c, a); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+    }
+
+    private static ISequence ReplaceCore(DynamicContext c, ISequence[] a)
     {
         string input = Conv.StringOrEmpty(a[0], "fn:replace");
         var rx = Rx(c, a, "fn:replace", 3);
         string repl = Conv.StringReq(a[2], "fn:replace");
         if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
         // Flag q: the replacement is a literal string as well ($ and \ have no special meaning).
-        if (HasQ(a, 3, "fn:replace")) return XsString.Of(rx.Replace(input, _ => repl));
-        ValidateReplacement(repl);
+        bool literal = HasQ(a, 3, "fn:replace");
+        if (!literal) ValidateReplacement(repl);
+        if (LimitChecks.MaxString(c) is { } max) return XsString.Of(ReplaceLimited(rx, input, repl, literal, max));
+        if (literal) return XsString.Of(rx.Replace(input, _ => repl));
         int groups = rx.GetGroupNumbers().Length - 1;
         return XsString.Of(rx.Replace(input, m => Expand(m, repl, groups)));
+    }
+
+    /// <summary>Replace with a string length limit: the growing result is checked before each piece is appended (XSEC0002).</summary>
+    internal static string ReplaceLimited(Regex rx, string input, string repl, bool literal, long max)
+    {
+        LimitChecks.String(input.Length, max);
+        int groups = rx.GetGroupNumbers().Length - 1;
+        var sb = new StringBuilder();
+        int last = 0;
+        for (var m = rx.Match(input); m.Success; m = m.NextMatch())
+        {
+            sb.Append(input, last, m.Index - last);
+            string piece = literal ? repl : Expand(m, repl, groups);
+            LimitChecks.String((long)sb.Length + piece.Length, max);
+            sb.Append(piece);
+            last = m.Index + m.Length;
+        }
+        sb.Append(input, last, input.Length - last);
+        LimitChecks.String(sb.Length, max);
+        return sb.ToString();
     }
 
     private static void ValidateReplacement(string r)
@@ -85,6 +121,12 @@ public sealed class RegexFunctionsModule : IFunctionModule
 
     private static ISequence Tokenize(DynamicContext c, ISequence[] a)
     {
+        try { return TokenizeCore(c, a); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+    }
+
+    private static ISequence TokenizeCore(DynamicContext c, ISequence[] a)
+    {
         if (a.Length == 1) // tokenize#1 (3.0): the whitespace-normalized input split at single spaces
         {
             string norm = string.Join(' ', Conv.StringOrEmpty(a[0], "fn:tokenize").Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries));
@@ -99,17 +141,26 @@ public sealed class RegexFunctionsModule : IFunctionModule
         if (input.Length == 0) return Seq.Empty;
         var b = new Seq.Builder();
         int last = 0;
+        long maxSeq = LimitChecks.MaxSequence(c) ?? long.MaxValue, produced = 0;
         for (var m = rx.Match(input); m.Success; m = m.NextMatch())
         {
+            if (++produced > maxSeq) LimitChecks.Sequence(produced, maxSeq);
             b.Add(XsString.Of(input.Substring(last, m.Index - last)));
             last = m.Index + m.Length;
         }
+        if (produced + 1 > maxSeq) LimitChecks.Sequence(produced + 1, maxSeq);
         b.Add(XsString.Of(input.Substring(last)));
         return b.ToSequence();
     }
 
     /// <summary>fn:analyze-string (F&amp;O 3.1 5.6.5): a parentless fn:analyze-string-result element with fn:match / fn:non-match children and nested fn:group elements.</summary>
     private static ISequence AnalyzeString(DynamicContext c, ISequence[] a)
+    {
+        try { return AnalyzeStringCore(c, a); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+    }
+
+    private static ISequence AnalyzeStringCore(DynamicContext c, ISequence[] a)
     {
         string input = Conv.StringOrEmpty(a[0], "fn:analyze-string");
         var rx = Rx(c, a, "fn:analyze-string", 2);

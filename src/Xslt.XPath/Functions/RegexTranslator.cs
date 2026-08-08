@@ -23,7 +23,7 @@ namespace Xslt.XPath.Functions;
 /// </summary>
 public static class RegexTranslator
 {
-    private static readonly ConcurrentDictionary<(string, string, bool, bool, bool, bool), Regex> Cache = new();
+    private static readonly ConcurrentDictionary<(string, string, bool, bool, bool, bool, long), Regex> Cache = new();
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Regex, int[]> GroupParentTable = new();
 
     /// <summary>
@@ -45,14 +45,26 @@ public static class RegexTranslator
     /// the base syntax), so a <c>-</c> inside a class is only literal when first or last (<c>[a-d-b-c]</c> is an error). The 2.0 level keeps
     /// the established lenient reading of a hyphen directly before another range (<c>[a-c-1-4]</c>), which XSD 1.1 permits.
     /// </summary>
-    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false)
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false, TimeSpan? matchTimeout = null)
     {
-        if (Cache.TryGetValue((pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11), out var rx)) return rx;
-        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11);
+        long ticks = matchTimeout is { } t && t > TimeSpan.Zero ? t.Ticks : 0;
+        var key = (pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks);
+        if (Cache.TryGetValue(key, out var rx)) return rx;
+        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout);
         if (Cache.Count > 512) Cache.Clear();
-        Cache[(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11)] = rx;
+        Cache[key] = rx;
         return rx;
     }
+
+    /// <summary>
+    /// As the version overload, with a match time limit (<c>SecurityLimits.RegexMatchTimeout</c>; null = none). A match that exceeds it throws
+    /// <see cref="RegexMatchTimeoutException"/>, which the XPath/XSLT callers map to XSEC0006. Regexes with different limits are cached separately.
+    /// </summary>
+    public static Regex Get(string pattern, string flags, XPathLanguageVersion version, bool xsd11, TimeSpan? matchTimeout) =>
+        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, xsd11 && version >= XPathLanguageVersion.XPath31, matchTimeout);
+
+    /// <summary>The 2.0 syntax with a match time limit.</summary>
+    public static Regex Get(string pattern, string flags, TimeSpan? matchTimeout) => Get(pattern, flags, false, false, false, false, matchTimeout);
 
     /// <summary>
     /// For a regex built by this class: element g is the number of the capturing group that directly encloses group g (0 = top level);
@@ -60,7 +72,7 @@ public static class RegexTranslator
     /// </summary>
     public static int[]? GroupParents(Regex rx) => GroupParentTable.TryGetValue(rx, out var g) ? g : null;
 
-    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11)
+    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11, TimeSpan timeout)
     {
         bool dotAll = false, multi = false, ignoreWs = false, ci = false, literal = false;
         foreach (char f in flags)
@@ -77,13 +89,13 @@ public static class RegexTranslator
         }
         // XPath 3.0 flag q: the pattern is a literal string; s, m and x have no effect, i still applies.
         if (literal)
-            return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant);
+            return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant, timeout);
         if (ignoreWs) pattern = StripWhitespace(pattern);
         var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10, xsd11);
         string translated = parser.Run();
         try
         {
-            var rx = new Regex(translated, RegexOptions.CultureInvariant);
+            var rx = new Regex(translated, RegexOptions.CultureInvariant, timeout);
             GroupParentTable.AddOrUpdate(rx, parser.GroupParents());
             return rx;
         }

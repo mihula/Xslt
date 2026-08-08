@@ -178,6 +178,7 @@ public sealed class DynamicContext
     {
         var c = CloneCore();
         if (_hasGlobals) c.GlobalVariables = GlobalVariables;
+        if (_hasSecurity && SecurityTable.TryGetValue(this, out var policy)) c.Security = policy;   // SEC5: a focus/variable/function-body copy keeps the policy (a flag test only without one)
         return c;
     }
 

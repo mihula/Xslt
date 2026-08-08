@@ -223,11 +223,12 @@ public static partial class XPathEvaluator
         var f = AtomizeOpt(fs);
         var t = AtomizeOpt(ts);
         if (f == null || t == null) return Seq.Empty;
-        if (f is XsBigInteger || t is XsBigInteger) return BigRange(f, t);
+        if (f is XsBigInteger || t is XsBigInteger) return BigRange(f, t, c);
         long from = RangeBound(f), to = RangeBound(t);
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
+        if (c.Security?.Limits.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // SEC5: the policy limit comes first (XSEC0002)
         if (count > int.MaxValue || count <= 0) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         return new RangeSequence(from, (int)count);
     }
@@ -266,7 +267,7 @@ public static partial class XPathEvaluator
     }
 
     /// <summary>Range with an operand beyond 64 bits: materialised (the count must stay small).</summary>
-    private static ISequence BigRange(IAtomicValue f, IAtomicValue t)
+    private static ISequence BigRange(IAtomicValue f, IAtomicValue t, DynamicContext c)
     {
         if (!Atomics.IsIntegerFamily(f.Type) || !Atomics.IsIntegerFamily(t.Type))
             throw new XPathException("XPTY0004", "Range operand must be xs:integer");
@@ -274,6 +275,7 @@ public static partial class XPathEvaluator
         System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
         if (from > to) return Seq.Empty;
         var count = to - from + 1;
+        if (c.Security?.Limits.MaxSequenceLength is { } maxSeq && count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(long.MaxValue, maxSeq);
         if (count > 10_000_000) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         var items = new IItem[(int)count];
         for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);

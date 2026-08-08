@@ -207,7 +207,7 @@ public sealed partial class XsltTransformation
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         if (RawResult) output = output with { BuildTreeRaw = false };
-        var sink = CreatePrincipalSink(model, output);
+        var sink = FinalSinks.Limit(CreatePrincipalSink(model, output), policy.Limits.MaxOutputCharacters);   // SEC5
         // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
         QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
@@ -274,7 +274,7 @@ public sealed partial class XsltTransformation
         _principalFallback = "initial-function";
         var result = function.Call(run, args, "XPTY0004");
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
-        var sink = FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30);
+        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30), Policy.Limits.MaxOutputCharacters);   // SEC5
         foreach (var item in result) sink.Item(item);
         var wrapped = sink.Complete(output);
         wrapped.ResultSequence = result;
