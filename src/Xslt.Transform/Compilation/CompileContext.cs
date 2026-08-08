@@ -67,6 +67,7 @@ internal sealed class CompileContext
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
         if (options.ProcessorVersion == XsltProcessorVersion.Xslt30) Formatting.FormattingAdapter.Register30(Functions, DecimalFormats);   // S4a
+        if (options.ActiveExtensionFunctions is { } ext) global::Xslt.Transform.Functions.User.ExtensionFunctionBinding.Bind(ext, Functions, StaticFunctions);   // EX3: host extension functions
     }
 
     public Scope RootScopeFor(XElement el)

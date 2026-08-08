@@ -1,6 +1,6 @@
 # Host extension functions: design (EX1)
 
-Status: design; EX0 (core model) is implemented, the other packages are not. Roadmap row: "Host extension functions" in [roadmap.md](roadmap.md). Facts below were checked against the code of this branch; anything not checked is marked *(unverified)*. Task ids EX0..EX9 are implementation tasks; "EX1" as a package name is this analysis only.
+Status: design; EX0 (core model) and EX3 (XSLT integration) are implemented, the other packages are not (EX3 listed below). Roadmap row: "Host extension functions" in [roadmap.md](roadmap.md). Facts below were checked against the code of this branch; anything not checked is marked *(unverified)*. Task ids EX0..EX9 are implementation tasks; "EX1" as a package name is this analysis only.
 
 ## Decisions (owner, 2026-11-12)
 
@@ -220,3 +220,7 @@ Sizes: S under 300 changed lines, M 300 to 900, L 900 to 2000. Files are new unl
 11. *(Decided 2026-11-12, see Decisions.)* **`use-when` calls**: allow calls of deterministic host functions at compile time (proposed), or availability only?
 12. **Date mapping**: `DateOnly` drops the timezone of `xs:date`; accept, or map dates to a library struct that keeps it?
 13. **Extension instructions** (`extension-element-prefixes`) for hosts: wanted as a follow-up package on the same registry?
+
+## EX3 status (XSLT integration, implemented)
+
+Done: `XsltCompilerOptions.ExtensionFunctions` (EX0) is now bound by the compiler. `CompileContext` registers the set (functions and signatures) into the run-time library and into `StaticFunctions` (the `use-when` library), so calls, `function-available` (in `use-when` and at run time), `function-lookup` and `f#n` see the functions. In `use-when` and static variables a call is allowed only for functions with `AvailableInUseWhen` (deterministic, no focus, or the explicit override); any other registered function is available but raises `XEXT0003` when called there. Backwards-compatible mode keeps `XTDE1425` for unknown names and wrong arities; registered ones are called normally. `override-extension-function` (and the 2.0 `override`) works in `UserFunctions`: `yes` (default) the stylesheet function wins, `no` makes a host function with the same name and arity win and the declaration is dropped (the decision lives in `FunctionSlot.HostWins`, so a package that acquires the function sees it too). Packages need no extra code: every package compilation builds its `CompileContext` from the same options. The `exsl` conflict rule is the builder's reserved namespace check (`XEXT0012`), so no host function can collide with `exsl:node-set`. Host exceptions are `XEXT0001` and catchable by `xsl:try`. With no set (or an empty set) nothing is registered or allocated. Tests: `tests/Xslt.Transform.Tests/Extensions/ExtensionIntegrationTests.cs`. Not in EX3: `xsl:evaluate` visibility, `Services`, cancellation (EX4).
