@@ -1,5 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions;
@@ -9,17 +11,19 @@ internal static class StringFunctions
 {
     public static void Register(FunctionLibrary l)
     {
-        l.RegisterFn("concat", 2, -1, static (_, a) =>
+        l.RegisterFn("concat", 2, -1, static (c, a) =>
         {
+            if (LimitChecks.MaxString(c) is { } max) return ConcatLimited(a, max);
             if (a.Length == 2) return XsString.Of(ConcatArg(a[0]) + ConcatArg(a[1]));
             var sb = new StringBuilder();
             foreach (var s in a) sb.Append(ConcatArg(s));
             return XsString.Of(sb.ToString());
         });
-        l.RegisterFn("string-join", 2, 2, static (_, a) =>
+        l.RegisterFn("string-join", 2, 2, static (c, a) =>
         {
             var parts = Conv.Strings(a[0], "fn:string-join");
             string sep = Conv.StringReq(a[1], "fn:string-join");
+            if (LimitChecks.MaxString(c) is { } max) CheckJoin(parts, sep, max);
             return XsString.Of(string.Join(sep, parts));
         });
         l.RegisterFn("string-length", 0, 1, static (c, a) =>
@@ -58,10 +62,23 @@ internal static class StringFunctions
         });
         l.RegisterFn("codepoints-to-string", 1, 1, static (_, a) => CodepointsToString(a[0]));
         l.RegisterFn("string-to-codepoints", 1, 1, static (_, a) => StringToCodepoints(Conv.StringOrEmpty(a[0], "fn:string-to-codepoints")));
-        l.RegisterFn("matches", 2, 3, static (_, a) =>
-            XsBoolean.Of(Rx(a, "fn:matches", 2).IsMatch(Conv.StringOrEmpty(a[0], "fn:matches"))));
-        l.RegisterFn("replace", 3, 4, static (_, a) => Replace(a));
-        l.RegisterFn("tokenize", 2, 3, static (_, a) => Tokenize(a));
+        l.RegisterFn("matches", 2, 3, static (c, a) =>
+        {
+            var rx = Rx(c, a, "fn:matches", 2);
+            string input = Conv.StringOrEmpty(a[0], "fn:matches");
+            try { return XsBoolean.Of(rx.IsMatch(input)); }
+            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        });
+        l.RegisterFn("replace", 3, 4, static (c, a) =>
+        {
+            try { return Replace(c, a); }
+            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        });
+        l.RegisterFn("tokenize", 2, 3, static (c, a) =>
+        {
+            try { return Tokenize(c, a); }
+            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        });
     }
 
     private static string ConcatArg(ISequence s)
@@ -207,20 +224,43 @@ internal static class StringFunctions
     // ------------------------------------------------------------------ regex functions
 
     /// <summary>The pattern is always argument 1; the optional flags are at <paramref name="flagsIndex"/>.</summary>
-    private static Regex Rx(ISequence[] a, string fn, int flagsIndex)
+    private static Regex Rx(DynamicContext c, ISequence[] a, string fn, int flagsIndex)
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags);
+        return RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
     }
 
-    private static ISequence Replace(ISequence[] a)
+    /// <summary>concat with a string length limit: the total is checked before the result is built (XSEC0002).</summary>
+    private static ISequence ConcatLimited(ISequence[] a, long max)
+    {
+        var parts = new string[a.Length];
+        long total = 0;
+        for (int i = 0; i < a.Length; i++) { parts[i] = ConcatArg(a[i]); total += parts[i].Length; }
+        LimitChecks.String(total, max);
+        return XsString.Of(string.Concat(parts));
+    }
+
+    /// <summary>string-join with a string length limit: the length of the result is computed before it is built (XSEC0002).</summary>
+    internal static void CheckJoin(IReadOnlyList<string> parts, string sep, long max)
+    {
+        long total = parts.Count > 1 ? (long)sep.Length * (parts.Count - 1) : 0;
+        foreach (var p in parts)
+        {
+            total += p.Length;
+            if (total > max) LimitChecks.String(total, max);
+        }
+        LimitChecks.String(total, max);
+    }
+
+    private static ISequence Replace(DynamicContext c, ISequence[] a)
     {
         string input = Conv.StringOrEmpty(a[0], "fn:replace");
-        var rx = Rx(a, "fn:replace", 3);
+        var rx = Rx(c, a, "fn:replace", 3);
         string repl = Conv.StringReq(a[2], "fn:replace");
         if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
         ValidateReplacement(repl);
+        if (LimitChecks.MaxString(c) is { } max) return XsString.Of(RegexFunctionsModule.ReplaceLimited(rx, input, repl, false, max));
         int groups = rx.GetGroupNumbers().Length - 1;
         return XsString.Of(rx.Replace(input, m => Expand(m, repl, groups)));
     }
@@ -261,19 +301,22 @@ internal static class StringFunctions
         return sb.ToString();
     }
 
-    private static ISequence Tokenize(ISequence[] a)
+    private static ISequence Tokenize(DynamicContext c, ISequence[] a)
     {
         string input = Conv.StringOrEmpty(a[0], "fn:tokenize");
-        var rx = Rx(a, "fn:tokenize", 2);
+        var rx = Rx(c, a, "fn:tokenize", 2);
         if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
         if (input.Length == 0) return Seq.Empty;
         var b = new Seq.Builder();
         int last = 0;
+        long maxSeq = LimitChecks.MaxSequence(c) ?? long.MaxValue, produced = 0;
         for (var m = rx.Match(input); m.Success; m = m.NextMatch())
         {
+            if (++produced > maxSeq) LimitChecks.Sequence(produced, maxSeq);
             b.Add(XsString.Of(input.Substring(last, m.Index - last)));
             last = m.Index + m.Length;
         }
+        if (produced + 1 > maxSeq) LimitChecks.Sequence(produced + 1, maxSeq);
         b.Add(XsString.Of(input.Substring(last)));
         return b.ToSequence();
     }

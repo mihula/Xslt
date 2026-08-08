@@ -24,7 +24,7 @@ public sealed class Misc31FunctionsModule : IFunctionModule
         r.RegisterFn("string-join", 1, 2, static (c, a) => StringFunctions31.StringJoin(c, a), V30);
         r.RegisterFn("default-language", 0, 0, static (_, _) => StringFunctions31.DefaultLanguage(), V30);
         r.RegisterFn("generate-id", 0, 1, static (c, a) => StringFunctions31.GenerateId(c, a), V30);
-        r.RegisterFn("analyze-string", 2, 3, static (_, a) => AnalyzeString.Run(a), V30);
+        r.RegisterFn("analyze-string", 2, 3, static (c, a) => AnalyzeString.Run(c, a), V30);
 
         // ---- zero-argument forms (context item)
         r.RegisterFn("data", 0, 0, static (c, _) => Atomics.AtomizeItem(Conv.ContextItem(c)), V30);

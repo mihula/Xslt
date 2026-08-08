@@ -43,6 +43,9 @@ public static class Seq
 
         public void AddRange(ISequence s) { foreach (var i in s) Add(i); }
 
+        /// <summary>Number of items added so far.</summary>
+        public readonly int Count => _list != null ? _list.Count : _single != null ? 1 : 0;
+
         public ISequence ToSequence() => _list != null ? new ArraySequence(_list.ToArray()) : _single ?? Empty;
     }
 }

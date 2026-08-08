@@ -85,21 +85,25 @@ internal sealed class AnalyzeStringInstruction(
         string pattern = regex.Evaluate(ctx);
         string flagText = flags?.Evaluate(ctx) ?? "";
         Regex rx;
-        try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31) : RegexTranslator.Get(pattern, flagText); }   // S4a: 3.0 regex syntax in 3.0 mode
+        var timeout = global::Xslt.XPath.Security.LimitChecks.RegexTimeout(ctx.Dc);   // null unless the policy sets RegexMatchTimeout
+        try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31, false, timeout) : RegexTranslator.Get(pattern, flagText, timeout); }   // S4a: 3.0 regex syntax in 3.0 mode
         catch (XPathException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
         catch (XPathException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
-        if (!v30 && rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
-
         // Split the input into the sequence of matching and non-matching substrings.
         var parts = new List<(string Text, Match? Match)>();
-        int last = 0;
-        for (var m = rx.Match(input); m.Success; m = m.NextMatch())
+        try
         {
-            if (m.Index > last) parts.Add((input.Substring(last, m.Index - last), null));
-            parts.Add((m.Value, m));
-            last = m.Index + m.Length;
+            if (!v30 && rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
+            int last = 0;
+            for (var m = rx.Match(input); m.Success; m = m.NextMatch())
+            {
+                if (m.Index > last) parts.Add((input.Substring(last, m.Index - last), null));
+                parts.Add((m.Value, m));
+                last = m.Index + m.Length;
+            }
+            if (last < input.Length) parts.Add((input.Substring(last), null));
         }
-        if (last < input.Length) parts.Add((input.Substring(last), null));
+        catch (RegexMatchTimeoutException e) { throw global::Xslt.XPath.Security.LimitChecks.RegexBudget(e); }
         if (parts.Count == 0) return;
 
         var dc = ctx.Dc;

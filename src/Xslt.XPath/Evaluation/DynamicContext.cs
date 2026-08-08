@@ -178,6 +178,7 @@ public sealed class DynamicContext
     {
         var c = CloneCore();
         if (_hasGlobals) c.GlobalVariables = GlobalVariables;
+        if (_hasSecurity && SecurityTable.TryGetValue(this, out var policy) && policy.Limits.HasEvaluationLimits) c.Security = policy;   // SEC5: copies keep a policy that sets limits; without limits nothing is allocated
         return c;
     }
 
