@@ -157,7 +157,7 @@ internal sealed class EvaluateInstruction : Instruction
         // The reserved variables stay declared so that the functions that use them keep working; of the stylesheet's own variables only the parameters are visible.
         sc = sc.WithVariables([Runtime.CurrentHolder.VariableName, Text.RegexGroupHolder.VariableName, RunStateHolder.VariableName, .. parameterNames]);
         try { return XPathExpression.Compile(text, sc); }
-        catch (XPathStaticException e) when (e.ErrorCode == "XPST0008") { throw new XsltDynamicException("XPST0008", e.Message); }
+        catch (XPathStaticException e) when (e.ErrorCode is "XPST0008" or "XSEC0002") { throw new XsltDynamicException(e.ErrorCode, e.Message); }
         catch (XPathStaticException e) { throw new XsltDynamicException("XTDE3160", $"xsl:evaluate: the expression '{text}' is not valid: {e.Message}"); }
     }
 

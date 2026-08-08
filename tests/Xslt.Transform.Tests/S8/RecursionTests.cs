@@ -24,13 +24,13 @@ public class RecursionTests
 
     [Fact]
     public void InfiniteTemplateRecursion_IsAnErrorNotACrash() =>
-        Assert.Equal("XTDE9001", Code(
+        Assert.Equal("XSEC0002", Code(
             "<xsl:template match=\"/\"><xsl:call-template name=\"r\"/></xsl:template>" +
             "<xsl:template name=\"r\"><xsl:call-template name=\"r\"/><x/></xsl:template>"));
 
     [Fact]
     public void InfiniteFunctionRecursion_IsAnErrorNotACrash() =>
-        Assert.Equal("XTDE9001", Code(
+        Assert.Equal("XSEC0002", Code(
             "<xsl:function name=\"f:r\"><xsl:param name=\"n\"/><xsl:sequence select=\"f:r($n + 1) + 1\"/></xsl:function>" +
             "<xsl:template match=\"/\"><xsl:value-of select=\"f:r(1)\"/></xsl:template>"));
 }

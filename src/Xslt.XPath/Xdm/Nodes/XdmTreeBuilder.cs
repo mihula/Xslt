@@ -377,6 +377,22 @@ public sealed class XdmTreeBuilder
         (_ann ??= new AnnotationSet()).Types[a] = type;
     }
 
+    /// <summary>Marks the attribute added last as an ID (<paramref name="idRef"/> false: is-id) or as IDREF/IDREFS (true: is-idrefs); used by schema validation for xs:ID / xs:IDREF typed attributes.</summary>
+    public void MarkLastAttributeIdKind(bool idRef)
+    {
+        int a = _count - 1;
+        if (a < 1 || _kind[a] != (byte)NodeKind.Attribute) throw new InvalidOperationException("The last node is not an attribute");
+        (idRef ? _idrefAttrs ??= [] : _idAttrs ??= []).Add(a);
+    }
+
+    /// <summary>Marks the open element as an ID (is-id) or IDREF/IDREFS (is-idrefs) because its typed value is of type xs:ID / xs:IDREF; call before <see cref="EndElement"/>.</summary>
+    public void MarkCurrentElementIdKind(bool idRef)
+    {
+        int el = _open.Peek();
+        if (_kind[el] != (byte)NodeKind.Element) throw new InvalidOperationException("No open element to mark");
+        (idRef ? _idrefAttrs ??= [] : _idAttrs ??= []).Add(el);
+    }
+
     /// <summary>Sparse annotations while building (one reference in the builder, null for untyped trees).</summary>
     private sealed class AnnotationSet
     {

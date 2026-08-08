@@ -66,7 +66,9 @@ public sealed class SchemaValidatorOptions
     public string? BaseUri { get; set; }
     /// <summary>Insert default and fixed attribute and element values (default true).</summary>
     public bool InsertDefaults { get; set; } = true;
-    /// <summary>Creates the identity-constraint and ID/IDREF tracker of a run; null (default) disables it. Every call into the tracker is null-safe.</summary>
+    /// <summary>Check identity constraints (unique, key, keyref) and ID/IDREF with the default <see cref="IdentityConstraintTracker"/> (default true).</summary>
+    public bool CheckIdentityConstraints { get; set; } = true;
+    /// <summary>Creates the tracker of a run instead of the default one; a factory returning null disables identity checking. Every use of the tracker is null-safe.</summary>
     public Func<XsdSchemaSet, IIdentityConstraintTracker?>? IdentityTrackerFactory { get; set; }
     /// <summary>Stop recording errors after this many (0 = unlimited); validation continues so that the result stays correct.</summary>
     public int MaxErrors { get; set; }
@@ -86,6 +88,8 @@ public sealed class ValidatedAttribute
     public bool Defaulted { get; init; }
     public Validity Validity { get; init; }
     public XsdAttributeDecl? Declaration { get; init; }
+    /// <summary>The ID role the identity tracker assigned (xs:ID, xs:IDREF(S)); the tree sink marks the XDM id tables from it.</summary>
+    public IdentityIdKind IdKind { get; set; }
 }
 
 /// <summary>The assessed start tag of an element.</summary>
@@ -116,6 +120,8 @@ public sealed class ValidatedElementEnd
     /// <summary>True when the element had no content and its default value was delivered through <see cref="IValidatedContentSink.Text"/> just before the end.</summary>
     public bool DefaultInserted { get; init; }
     public XsdElementDecl? Declaration { get; init; }
+    /// <summary>The ID role of the element itself (an element of type xs:ID or xs:IDREF).</summary>
+    public IdentityIdKind IdKind { get; init; }
 }
 
 /// <summary>
@@ -133,12 +139,4 @@ public interface IValidatedContentSink
     void ProcessingInstruction(string target, string data);
     void EndElement(ValidatedElementEnd element);
     void EndDocument();
-}
-
-/// <summary>Where trackers and sinks add errors; the error is attached to the node the validator is currently positioned on.</summary>
-public interface IValidationErrorSink
-{
-    /// <summary>Location path of the current element.</summary>
-    string CurrentPath { get; }
-    void Report(string code, string message);
 }

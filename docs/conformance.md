@@ -14,7 +14,7 @@ Every test of a suite ends in exactly one class: **passing**, or one cause of no
 | INCORRECT-IMPLEMENTATION | The engine runs the test and gets it wrong. Grouped by root-cause cluster below. |
 | TEST-OR-SPEC-DISAGREEMENT | The test, its catalog metadata or the specification is at fault (evidence in the cluster note). |
 | ENVIRONMENT | The runner or its environment cannot judge the test (assertion kind, network, collection resolver, Unicode data version, runner profile). |
-| TIMEOUT/LOAD | Excluded, quarantined or timed out; the verdict depends on machine load (`misc/unicode-90`). |
+| TIMEOUT/LOAD | Quarantined, or a genuine timeout whose verdict depends on machine load (a timeout is reclassified when the test passes alone with a longer timeout). |
 
 Definitions (exact):
 
@@ -23,19 +23,24 @@ Definitions (exact):
 - **Pass rate, required (strict)** = passing / required population.
 - **Pass rate, required (judgeable)** = passing / (required population minus ENVIRONMENT, TEST-OR-SPEC-DISAGREEMENT and TIMEOUT/LOAD): the tests on which the engine can be fairly judged.
 - **Pass rate, including optional** = passing / in scope: optional-feature tests the engine does not support count as misses.
-- A passing test counts as passing in every rate, also when it needs an optional feature the engine does have (namespace axis, serialization, higher-order functions at 3.x). Streaming tests that pass run the stylesheet in memory: that says the stylesheet works, not that the engine streams.
+- A passing test counts as passing in every rate, also when it needs an optional feature the engine does have (namespace axis: implementation-defined in XPath 3.1 section 3.3.2.1 when XPath 1.0 compatibility mode is off; serialization: XSLT 3.0 section 27.3; higher-order functions: optional in XSLT 3.0 section 27.8, but part of XPath 3.1 itself). Streaming tests that pass run the stylesheet in memory: that says the stylesheet works, not that the engine streams.
 
 | Run | Tests | N/A | In scope | Passing | Required (strict) | Required (judgeable) | Including optional |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | XPath 2.0 and F&O 2.0 (QT3, `--xpath 20`) | 31821 | 16479 | 15342 | 15212 | 99.9 % (15212 / 15217) | 100.0 % (15212 / 15212) | 99.1 % (15212 / 15342) |
 | XPath 3.1 and F&O 3.1 (QT3, `--xpath 31`) | 31821 | 9348 | 22473 | 22049 | 99.9 % (22049 / 22064) | 99.9 % (22049 / 22050) | 98.1 % (22049 / 22473) |
-| XSLT 2.0 (`xslt30-test`, `--xslt 20`) | 14601 | 6545 | 8056 | 5904 | 79.4 % (5904 / 7427) | 100.0 % (5904 / 5904) | 73.2 % (5904 / 8056) |
-| XSLT 3.0 (`xslt30-test`, `--xslt 30`) | 14601 | 1146 | 13455 | 10877 | 87.6 % (10877 / 12416) | 99.7 % (10877 / 10901) | 80.8 % (10877 / 13455) |
+| XSLT 2.0 default run (`xslt30-test`, `--xslt 20`, `misc/unicode-90` excluded) | 13141 | 6545 | 6596 | 5904 | 98.9 % (5904 / 5967) | 100.0 % (5904 / 5904) | 89.5 % (5904 / 6596) |
+| XSLT 2.0 `misc/unicode-90` (dedicated run, derived from the level-30 run) | 1460 | 0 | 1460 | 1004 | 68.7 % (1004 / 1460) | 99.2 % (1004 / 1012) | 68.7 % (1004 / 1460) |
+| XSLT 3.0 default run (`xslt30-test`, `--xslt 30`, `misc/unicode-90` excluded) | 13141 | 1146 | 11995 | 10877 | 99.2 % (10877 / 10956) | 99.8 % (10877 / 10890) | 90.6 % (10877 / 11995) |
+| XSLT 3.0 `misc/unicode-90` (dedicated run, `--set misc/unicode-90`) | 1460 | 0 | 1460 | 1004 | 68.7 % (1004 / 1460) | 99.2 % (1004 / 1012) | 68.7 % (1004 / 1460) |
 | XQuery 3.1 (QT3, `--xquery 31`): foundation, in progress | not run | | | | | | |
 
-The strict rate of `xs20` is dominated by TIMEOUT/LOAD (1461 tests): the heavy set `misc/unicode-90` is excluded from the baseline runs because its verdict depends on machine load; the judgeable rate leaves it out.
+| XSLT 2.0 total (default run + `misc/unicode-90`) | 14601 | 6545 | 8056 | 6908 | 93.0 % (6908 / 7427) | 99.8 % (6908 / 6916) | 85.7 % (6908 / 8056) |
+| XSLT 3.0 total (default run + `misc/unicode-90`) | 14601 | 1146 | 13455 | 11881 | 95.6 % (11881 / 12416) | 99.8 % (11881 / 11902) | 88.3 % (11881 / 13455) |
 
-The strict rate of `xs30` is dominated by TIMEOUT/LOAD (1461 tests): the heavy set `misc/unicode-90` is excluded from the baseline runs because its verdict depends on machine load; the judgeable rate leaves it out.
+The default XSLT runs exclude the heavy set `misc/unicode-90` (1,460 generated tests, documents of 6 to 54 MB), exactly as the baselines (`tools/XsltRunner/baseline.json`, `baseline-30.json`) do, so their rows are comparable with the baseline gates. The set is judged by its own line (`xs20u`, `xs30u`) from the dedicated run stored in `tools/conformance/unicode90.csv`; the totals are listed separately.
+
+How the `misc/unicode-90` verdicts were obtained: `XsltRunner --xslt 30 --set "misc/unicode-90" --timeout-ms 30000 --heavy-timeout-ms 30000`, one run of 2,252 s on a machine saturated by other jobs (started 2026-11-12 23:27), then the 16 `Ll` tests that had timed out and all 38 `C` tests re-run alone with 240 s and 120 s timeouts (the `Ll` timeouts all passed, 4 of the 20 `C` timeouts passed, 16 timed out again). The run at level 2.0 did not finish in 42 minutes and was stopped, so level 2.0 reuses the level-30 verdicts of the same tests (`xs20u` equals `xs30u`). The other 291 timeouts of the 30 s run were not re-run: they stay TIMEOUT/LOAD (verdict open, not an engine defect), as do the 16 genuine `C` timeouts; the judgeable rate leaves all 307 out.
 
 Non-passing tests in scope, by cause:
 
@@ -43,8 +48,10 @@ Non-passing tests in scope, by cause:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | XPath 2.0 and F&O 2.0 (QT3, `--xpath 20`) | 0 | 0 | 125 | 0 | 5 | 0 |
 | XPath 3.1 and F&O 3.1 (QT3, `--xpath 31`) | 1 | 0 | 409 | 0 | 14 | 0 |
-| XSLT 2.0 (`xslt30-test`, `--xslt 20`) | 0 | 0 | 629 | 25 | 37 | 1461 |
-| XSLT 3.0 (`xslt30-test`, `--xslt 30`) | 24 | 0 | 1039 | 21 | 33 | 1461 |
+| XSLT 2.0 default run (`xslt30-test`, `--xslt 20`, `misc/unicode-90` excluded) | 0 | 0 | 629 | 25 | 37 | 1 |
+| XSLT 2.0 `misc/unicode-90` (dedicated run, derived from the level-30 run) | 8 | 0 | 0 | 141 | 0 | 307 |
+| XSLT 3.0 default run (`xslt30-test`, `--xslt 30`, `misc/unicode-90` excluded) | 13 | 0 | 1039 | 32 | 33 | 1 |
+| XSLT 3.0 `misc/unicode-90` (dedicated run, `--set misc/unicode-90`) | 8 | 0 | 0 | 141 | 0 | 307 |
 
 ## Pass rates by feature category
 
@@ -154,7 +161,7 @@ One table per run. Categories group the QT3 test sets (`prod-*` by grammar produ
 | &nbsp;&nbsp;Miscellaneous: error codes; static context; Unicode; XML edition | 335 | 301 | 34 | 33 | 97.0 % | 100.0 % | 0 | 0 | 1 | 0 | 0 | 0 |
 | **All categories** | **31821** | **9348** | **22473** | **22049** | **98.1 %** | **99.9 %** | **1** | **0** | **409** | **0** | **14** | **0** |
 
-### XSLT 2.0 (`xslt30-test`, `--xslt 20`)
+### XSLT 2.0 default run (`xslt30-test`, `--xslt 20`, `misc/unicode-90` excluded)
 
 | Category | Tests | N/A | In scope | Passing | Pass rate (in scope) | Pass rate (required) | Incorrect | Mandatory missing | Optional unsupported | Test/spec | Environment | Timeout/load |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -183,8 +190,8 @@ One table per run. Categories group the QT3 test sets (`prod-*` by grammar produ
 | &nbsp;&nbsp;Types: atomic; node; map; array; namespace; QName | 856 | 171 | 685 | 637 | 92.9 % | 99.6 % | 0 | 0 | 46 | 1 | 1 | 0 |
 | **Standard attributes and expressions** | **982** | **216** | **766** | **582** | **75.9 %** | **99.1 %** | **0** | **0** | **179** | **4** | **1** | **0** |
 | &nbsp;&nbsp;Standard attributes; AVTs; text value templates; use-when; patterns | 982 | 216 | 766 | 582 | 75.9 % | 99.1 % | 0 | 0 | 179 | 4 | 1 | 0 |
-| **Regular expressions** | **3622** | **1006** | **2616** | **1125** | **43.0 %** | **43.0 %** | **0** | **0** | **0** | **0** | **30** | **1461** |
-| &nbsp;&nbsp;Regular-expression syntax and character classes | 3622 | 1006 | 2616 | 1125 | 43.0 % | 43.0 % | 0 | 0 | 0 | 0 | 30 | 1461 |
+| **Regular expressions** | **2162** | **1006** | **1156** | **1125** | **97.3 %** | **97.3 %** | **0** | **0** | **0** | **0** | **30** | **1** |
+| &nbsp;&nbsp;Regular-expression syntax and character classes | 2162 | 1006 | 1156 | 1125 | 97.3 % | 97.3 % | 0 | 0 | 0 | 0 | 30 | 1 |
 | **Errors and compatibility** | **748** | **186** | **562** | **538** | **95.7 %** | **100.0 %** | **0** | **0** | **24** | **0** | **0** | **0** |
 | &nbsp;&nbsp;Error codes; regression tests; backwards- and forwards-compatible mode | 748 | 186 | 562 | 538 | 95.7 % | 100.0 % | 0 | 0 | 24 | 0 | 0 | 0 |
 | **Environment and miscellaneous** | **220** | **92** | **128** | **89** | **69.5 %** | **96.7 %** | **0** | **0** | **36** | **2** | **1** | **0** |
@@ -195,23 +202,31 @@ One table per run. Categories group the QT3 test sets (`prod-*` by grammar produ
 | &nbsp;&nbsp;Streaming: instructions (si-*) | 903 | 903 | 0 | 0 | n/a | n/a | 0 | 0 | 0 | 0 | 0 | 0 |
 | &nbsp;&nbsp;Streaming: usage classification (su-*) | 77 | 77 | 0 | 0 | n/a | n/a | 0 | 0 | 0 | 0 | 0 | 0 |
 | &nbsp;&nbsp;Streaming: XPath expression rules (sx-*) | 829 | 829 | 0 | 0 | n/a | n/a | 0 | 0 | 0 | 0 | 0 | 0 |
-| **All categories** | **14601** | **6545** | **8056** | **5904** | **73.2 %** | **79.4 %** | **0** | **0** | **629** | **25** | **37** | **1461** |
+| **All categories** | **13141** | **6545** | **6596** | **5904** | **89.5 %** | **98.9 %** | **0** | **0** | **629** | **25** | **37** | **1** |
 
-### XSLT 3.0 (`xslt30-test`, `--xslt 30`)
+### XSLT 2.0 `misc/unicode-90` (dedicated run, derived from the level-30 run)
 
 | Category | Tests | N/A | In scope | Passing | Pass rate (in scope) | Pass rate (required) | Incorrect | Mandatory missing | Optional unsupported | Test/spec | Environment | Timeout/load |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Instructions** | **1937** | **49** | **1888** | **1814** | **96.0 %** | **99.3 %** | **4** | **0** | **63** | **4** | **3** | **0** |
+| **Regular expressions** | **1460** | **0** | **1460** | **1004** | **68.7 %** | **68.7 %** | **8** | **0** | **0** | **141** | **0** | **307** |
+| &nbsp;&nbsp;Regular-expression syntax and character classes | 1460 | 0 | 1460 | 1004 | 68.7 % | 68.7 % | 8 | 0 | 0 | 141 | 0 | 307 |
+| **All categories** | **1460** | **0** | **1460** | **1004** | **68.7 %** | **68.7 %** | **8** | **0** | **0** | **141** | **0** | **307** |
+
+### XSLT 3.0 default run (`xslt30-test`, `--xslt 30`, `misc/unicode-90` excluded)
+
+| Category | Tests | N/A | In scope | Passing | Pass rate (in scope) | Pass rate (required) | Incorrect | Mandatory missing | Optional unsupported | Test/spec | Environment | Timeout/load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Instructions** | **1937** | **49** | **1888** | **1814** | **96.0 %** | **99.3 %** | **3** | **0** | **63** | **5** | **3** | **0** |
 | &nbsp;&nbsp;Template rules; modes and invocation | 365 | 20 | 345 | 343 | 99.4 % | 100.0 % | 0 | 0 | 2 | 0 | 0 | 0 |
 | &nbsp;&nbsp;Result-tree construction | 506 | 4 | 502 | 475 | 94.6 % | 99.1 % | 2 | 0 | 23 | 2 | 0 | 0 |
 | &nbsp;&nbsp;Control flow; iteration; error handling; evaluate | 253 | 5 | 248 | 231 | 93.1 % | 99.5 % | 0 | 0 | 16 | 1 | 0 | 0 |
 | &nbsp;&nbsp;Grouping; sorting and merging | 271 | 4 | 267 | 260 | 97.3 % | 98.4 % | 0 | 0 | 3 | 1 | 3 | 0 |
 | &nbsp;&nbsp;xsl:number and xsl:analyze-string | 329 | 5 | 324 | 323 | 99.6 % | 99.6 % | 1 | 0 | 0 | 0 | 0 | 0 |
-| &nbsp;&nbsp;Result documents and source documents | 213 | 11 | 202 | 182 | 90.0 % | 99.4 % | 1 | 0 | 19 | 0 | 0 | 0 |
-| **Declarations and packages** | **1016** | **14** | **1002** | **978** | **97.6 %** | **98.7 %** | **8** | **0** | **12** | **4** | **0** | **0** |
-| &nbsp;&nbsp;Packages and modules | 416 | 6 | 410 | 400 | 97.5 % | 98.2 % | 5 | 0 | 3 | 2 | 0 | 0 |
-| &nbsp;&nbsp;Variables; parameters; functions and context declarations | 344 | 6 | 338 | 336 | 99.4 % | 99.7 % | 1 | 0 | 1 | 0 | 0 | 0 |
-| &nbsp;&nbsp;Other declarations: attribute sets; character maps; accumulators; whitespace | 256 | 2 | 254 | 242 | 95.2 % | 98.3 % | 2 | 0 | 8 | 2 | 0 | 0 |
+| &nbsp;&nbsp;Result documents and source documents | 213 | 11 | 202 | 182 | 90.0 % | 99.4 % | 0 | 0 | 19 | 1 | 0 | 0 |
+| **Declarations and packages** | **1016** | **14** | **1002** | **978** | **97.6 %** | **98.7 %** | **2** | **0** | **12** | **10** | **0** | **0** |
+| &nbsp;&nbsp;Packages and modules | 416 | 6 | 410 | 400 | 97.5 % | 98.2 % | 1 | 0 | 3 | 6 | 0 | 0 |
+| &nbsp;&nbsp;Variables; parameters; functions and context declarations | 344 | 6 | 338 | 336 | 99.4 % | 99.7 % | 0 | 0 | 1 | 1 | 0 | 0 |
+| &nbsp;&nbsp;Other declarations: attribute sets; character maps; accumulators; whitespace | 256 | 2 | 254 | 242 | 95.2 % | 98.3 % | 1 | 0 | 8 | 3 | 0 | 0 |
 | **Serialization** | **264** | **11** | **253** | **252** | **99.6 %** | **100.0 %** | **0** | **0** | **1** | **0** | **0** | **0** |
 | &nbsp;&nbsp;Output declaration and serialization control | 264 | 11 | 253 | 252 | 99.6 % | 100.0 % | 0 | 0 | 1 | 0 | 0 | 0 |
 | **Schema-aware features** | **299** | **4** | **295** | **10** | **3.3 %** | **100.0 %** | **0** | **0** | **285** | **0** | **0** | **0** |
@@ -226,19 +241,29 @@ One table per run. Categories group the QT3 test sets (`prod-*` by grammar produ
 | &nbsp;&nbsp;Types: atomic; node; map; array; namespace; QName | 856 | 10 | 846 | 788 | 93.1 % | 100.0 % | 0 | 0 | 58 | 0 | 0 | 0 |
 | **Standard attributes and expressions** | **982** | **21** | **961** | **757** | **78.7 %** | **99.7 %** | **0** | **0** | **202** | **2** | **0** | **0** |
 | &nbsp;&nbsp;Standard attributes; AVTs; text value templates; use-when; patterns | 982 | 21 | 961 | 757 | 78.7 % | 99.7 % | 0 | 0 | 202 | 2 | 0 | 0 |
-| **Regular expressions** | **3622** | **987** | **2635** | **1141** | **43.3 %** | **43.3 %** | **2** | **0** | **3** | **0** | **28** | **1461** |
-| &nbsp;&nbsp;Regular-expression syntax and character classes | 3622 | 987 | 2635 | 1141 | 43.3 % | 43.3 % | 2 | 0 | 3 | 0 | 28 | 1461 |
+| **Regular expressions** | **2162** | **987** | **1175** | **1141** | **97.1 %** | **97.3 %** | **2** | **0** | **3** | **0** | **28** | **1** |
+| &nbsp;&nbsp;Regular-expression syntax and character classes | 2162 | 987 | 1175 | 1141 | 97.1 % | 97.3 % | 2 | 0 | 3 | 0 | 28 | 1 |
 | **Errors and compatibility** | **748** | **36** | **712** | **682** | **95.7 %** | **100.0 %** | **0** | **0** | **30** | **0** | **0** | **0** |
 | &nbsp;&nbsp;Error codes; regression tests; backwards- and forwards-compatible mode | 748 | 36 | 712 | 682 | 95.7 % | 100.0 % | 0 | 0 | 30 | 0 | 0 | 0 |
 | **Environment and miscellaneous** | **220** | **0** | **220** | **168** | **76.3 %** | **98.8 %** | **0** | **0** | **50** | **1** | **1** | **0** |
 | &nbsp;&nbsp;Collations; whitespace; XML 1.1; embedded stylesheets; large stylesheets | 220 | 0 | 220 | 168 | 76.3 % | 98.8 % | 0 | 0 | 50 | 1 | 1 | 0 |
-| **Streaming** | **2687** | **0** | **2687** | **2412** | **89.7 %** | **99.3 %** | **7** | **0** | **259** | **9** | **0** | **0** |
+| **Streaming** | **2687** | **0** | **2687** | **2412** | **89.7 %** | **99.3 %** | **3** | **0** | **259** | **13** | **0** | **0** |
 | &nbsp;&nbsp;Streaming: streamable attributes and fallback | 145 | 0 | 145 | 68 | 46.8 % | 100.0 % | 0 | 0 | 77 | 0 | 0 | 0 |
 | &nbsp;&nbsp;Streaming: standard functions (sf-*) | 733 | 0 | 733 | 722 | 98.4 % | 98.6 % | 1 | 0 | 1 | 9 | 0 | 0 |
-| &nbsp;&nbsp;Streaming: instructions (si-*) | 903 | 0 | 903 | 732 | 81.0 % | 99.5 % | 3 | 0 | 168 | 0 | 0 | 0 |
-| &nbsp;&nbsp;Streaming: usage classification (su-*) | 77 | 0 | 77 | 75 | 97.4 % | 97.4 % | 2 | 0 | 0 | 0 | 0 | 0 |
+| &nbsp;&nbsp;Streaming: instructions (si-*) | 903 | 0 | 903 | 732 | 81.0 % | 99.5 % | 1 | 0 | 168 | 2 | 0 | 0 |
+| &nbsp;&nbsp;Streaming: usage classification (su-*) | 77 | 0 | 77 | 75 | 97.4 % | 97.4 % | 0 | 0 | 0 | 2 | 0 | 0 |
 | &nbsp;&nbsp;Streaming: XPath expression rules (sx-*) | 829 | 0 | 829 | 815 | 98.3 % | 99.8 % | 1 | 0 | 13 | 0 | 0 | 0 |
-| **All categories** | **14601** | **1146** | **13455** | **10877** | **80.8 %** | **87.6 %** | **24** | **0** | **1039** | **21** | **33** | **1461** |
+| **All categories** | **13141** | **1146** | **11995** | **10877** | **90.6 %** | **99.2 %** | **13** | **0** | **1039** | **32** | **33** | **1** |
+
+Streaming rows: a passing test ran in memory (bucket G) or passed its streamability-error check (bucket H); neither claims bounded-memory execution. See [streaming-analysis.md](streaming-analysis.md).
+
+### XSLT 3.0 `misc/unicode-90` (dedicated run, `--set misc/unicode-90`)
+
+| Category | Tests | N/A | In scope | Passing | Pass rate (in scope) | Pass rate (required) | Incorrect | Mandatory missing | Optional unsupported | Test/spec | Environment | Timeout/load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Regular expressions** | **1460** | **0** | **1460** | **1004** | **68.7 %** | **68.7 %** | **8** | **0** | **0** | **141** | **0** | **307** |
+| &nbsp;&nbsp;Regular-expression syntax and character classes | 1460 | 0 | 1460 | 1004 | 68.7 % | 68.7 % | 8 | 0 | 0 | 141 | 0 | 307 |
+| **All categories** | **1460** | **0** | **1460** | **1004** | **68.7 %** | **68.7 %** | **8** | **0** | **0** | **141** | **0** | **307** |
 
 Streaming rows: a passing test ran in memory (bucket G) or passed its streamability-error check (bucket H); neither claims bounded-memory execution. See [streaming-analysis.md](streaming-analysis.md).
 
@@ -250,25 +275,25 @@ No results in `qt3-results-xq31/` when this report was generated. Produce them w
 
 Tests gated by each optional feature the engine does not provide, per run (a test that needs two features counts under both; the specification's wording is paraphrased, with the section named). Features are the `features` of the UNSUPPORTED-OPTIONAL rules in `classification.csv` and `failures.csv`.
 
-| Feature | xp20 | xp31 | xs20 | xs30 | Specification | Wording |
-| --- | ---: | ---: | ---: | ---: | --- | --- |
-| Schema awareness (xsl:import-schema; validation; typed data; schema-typed environments) | 94 | 246 | 584 | 934 | XPath 3.1 (Schema Import / Schema Validation / typed data); XSLT 2.0 and 3.0 | Optional: "Schema-Aware XSLT Processor" is a separate conformance level (XSLT 2.0 section 21.2; XSLT 3.0 section 27.2). A basic processor reports XTSE1650 for xsl:import-schema and rejects validation other than strip (paraphrase). |
-| Streaming execution (streamable=yes with bounded memory) | 0 | 0 | 0 | 279 | XSLT 3.0 | Optional "streaming feature" (XSLT 3.0 section 27 Conformance; section 19 Streaming). Without it xsl:mode/xsl:source-document streamable is processed in memory and system-property('xsl:supports-streaming') is 'no' (paraphrase). |
-| XML 1.1 and Namespaces in XML 1.1 | 8 | 18 | 44 | 65 | XPath 3.1; XSLT 2.0 and 3.0 | Optional: processors may support XML 1.1 documents and namespace undeclaration (paraphrase of the Conformance sections; the QT3 and XSLT catalogs gate it with xml-version / XML_1.1). |
-| fn:load-xquery-module (needs an XQuery processor) | 0 | 84 | 0 | 0 | XPath 3.1 (F&O 3.1) | F&O 3.1 on fn:load-xquery-module: loads an XQuery library module; FOQM0006 when no suitable processor is available (paraphrase). Gated by the XQuery level (roadmap: foundation in progress). |
-| Static typing | 15 | 46 | 0 | 0 | XPath 3.1; XQuery 3.1 | Optional "static typing feature": type errors are raised during static analysis. A processor without it evaluates dynamically and reports type errors only when they happen (paraphrase of the Conformance section). |
-| Default collation other than the Unicode codepoint collation | 5 | 7 | 0 | 0 | XPath 3.1; XSLT | Implementation-defined: the default collation may be any collation the processor supports; the codepoint collation is the required one (paraphrase). |
-| XSD 1.1 type system (xs:dateTimeStamp; xs:error; assertions) | 0 | 0 | 4 | 8 | XPath 3.1; XSLT 3.0 | Optional: XSD 1.1 support is implementation-defined; a processor reports which XSD version it uses (xsl:xsd-version). The 3.1 level of this engine implements the XSD 1.1 atomic types without schema awareness (paraphrase). |
-| Normalization form FULLY-NORMALIZED (fn:normalize-unicode) | 2 | 2 | 0 | 0 | F&O 2.0 and 3.1 | Required form is NFC (and the empty string); NFD, NFKC, NFKD and FULLY-NORMALIZED are implementation-defined (paraphrase of fn:normalize-unicode). |
-| fn:collection / fn:uri-collection over a directory URI | 1 | 1 | 0 | 0 | F&O 3.1 | Implementation-defined: the URI forms accepted by fn:collection and fn:uri-collection are implementation-defined (paraphrase). |
-| CLDR-based numbering (fn:format-integer ordinal=CLDR names) | 0 | 2 | 0 | 0 | F&O 3.1 | Implementation-defined: the names of ordinal schemes and the use of CLDR are optional (paraphrase). |
-| HTML 5 as the default html-version | 0 | 0 | 0 | 2 | XSLT 3.0 / Serialization 3.1 | Optional: Serialization 3.1 defaults html-version to 5.0; a processor may implement only HTML 4.01 rules (paraphrase). |
-| Languages other than the implemented ones (number and date words; fn:format-* languages) | 0 | 2 | 0 | 0 | F&O 3.1; XSLT 2.0 and 3.0 | Languages for fn:format-date and fn:format-integer and xsl:number are implementation-defined; an unsupported language falls back to the default language (paraphrase). |
-| Arbitrary-precision xs:decimal | 0 | 1 | 0 | 0 | F&O 3.1 (implementation-defined limits) | A processor must support at least 18 decimal digits; more is implementation-defined (paraphrase). The engine uses System.Decimal (28 digits). |
-| Vendor extension functions and instructions (EXSLT; saxon:; rng:) | 0 | 0 | 0 | 1 | XSLT 2.0 and 3.0 | Extension functions and instructions are implementation-defined; a processor need not provide any (XSLT 3.0 section 24 Extensibility, paraphrase). |
-| XInclude processing of source documents | 0 | 0 | 0 | 1 | XSLT 2.0 and 3.0 | Optional: XInclude support is implementation-defined (paraphrase). |
+| Feature | xp20 | xp31 | xs20 | xs20u | xs30 | xs30u | Specification | Wording |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| Schema awareness (xsl:import-schema; validation; typed data; schema-typed environments) | 94 | 246 | 584 | 0 | 934 | 0 | XSLT 2.0 (section 21: basic vs schema-aware processor); XSLT 3.0 (section 27.2 Schema-Awareness Conformance Feature) | Verified. XSLT 3.0 27.2: "A conformant processor must either be a conformant schema-aware XSLT processor or a conformant non-schema-aware processor." A non-schema-aware processor signals XTSE1650 for xsl:import-schema and XTSE1660 for [xsl:]type, strict validation and typed modes; it treats validation=preserve/lax as strip. XSLT 2.0 21.1 (basic) and 21.2 (schema-aware) are the equivalent levels. XPath 3.1 itself defines no schema feature (its only optional feature is static typing, section 4.1); schema-typed data comes from the host language. |
+| Streaming execution (streamable=yes with bounded memory) | 0 | 0 | 0 | 0 | 279 | 0 | XSLT 3.0 (section 27.5 Streaming Feature; the streaming rules are section 18) | Verified. XSLT 3.0 27.5: a processor that does not claim the streaming feature "is not required to use streamed processing and is not required to determine whether any construct is guaranteed streamable" but must implement the semantics of all constructs given enough memory; it must return "no" for system-property('xsl:supports-streaming'). (XSLT 2.0 has no streaming.) |
+| XML 1.1 and Namespaces in XML 1.1 | 8 | 18 | 44 | 0 | 65 | 0 | XSLT 2.0 and 3.0 (section 4.1 XML Versions); XPath 3.1 and F&O 3.1 leave the XML version to the host language | Verified. XSLT 2.0 4.1: it is implementation-defined whether the processor supports XML 1.0 with Namespaces 1.0, XML 1.1 with Namespaces 1.1, or both at user option. XSLT 3.0 4.1: the specification places no formal requirement to accept XML 1.0 or XML 1.1 input; the XDM is the same for both. Not a conformance feature with a name; the QT3 and XSLT catalogs gate it with xml-version / XML_1.1. |
+| fn:load-xquery-module (needs an XQuery processor) | 0 | 84 | 0 | 0 | 0 | 0 | F&O 3.1 (section 16.3.1 fn:load-xquery-module; higher-order function); XSLT 3.0 (section 27.7 XPath 3.1 Feature note) | Verified for the section numbers. XSLT 3.0 27.7: if both the XPath 3.1 feature and the higher-order functions feature are available, load-xquery-module is available, "however ... it has the option of returning a dynamic error if no suitable XQuery processor is available." The error code FOQM0006 was not re-checked against F&O 3.1 16.3.1. Gated here by the XQuery level (roadmap: foundation in progress). |
+| Static typing | 15 | 46 | 0 | 0 | 0 | 0 | XPath 3.1 (section 4.1 Static Typing Feature); XQuery 3.1 (not re-checked) | Verified. XPath 3.1 4.1: "The Static Typing Feature is an optional feature of XPath that provides support for static semantics, and requires implementations to detect and report type errors during the static analysis phase." XSLT 2.0 section 21 and XSLT 3.0 section 27 state that no conformance level or feature requires the static typing features of XPath. Without the feature type errors are raised when the offending expression is evaluated. |
+| Default collation other than the Unicode codepoint collation | 5 | 7 | 0 | 0 | 0 | 0 | F&O 3.1 (section 5.3.1 Collations, section 5.3.2 The Unicode Codepoint Collation); XSLT 3.0 (section 13.4 The Unicode Collation Algorithm) | Verified. F&O 3.1 5.3.2: the codepoint collation URI "identifies a collation which must be recognized by every implementation"; if the default collation is not specified by the user or the system it is the Unicode codepoint collation. Which other collations exist is implementation-defined (F&O 3.1 5.3.1); the UCA collation URI of XSLT 3.0 13.4 is optional in the sense that support is implementation-defined. |
+| XSD 1.1 type system (xs:dateTimeStamp; xs:error; assertions) | 0 | 0 | 4 | 0 | 8 | 0 | XSLT 3.0 (system property xsl:xsd-version, section 20.4; section 3.14 built-in types); XPath 3.1 depends on the host language's XSD version | Partly verified. XSLT 3.0 system-property: "xsl:xsd-version, a number giving the version of XSD (XML Schema) implemented by the processor ... Typical values are 1.0 or 1.1" and the XSLT 3.0 text notes that xs:dateTimeStamp is added by XSD 1.1. No conformance feature is named for XSD 1.1: support is implementation-defined. The engine's 3.1 level implements the XSD 1.1 atomic types without schema awareness. F&O 3.1 section 4.2 gives the minimum decimal precision as 18 digits for XSD 1.0 and 16 digits for XSD 1.1. |
+| Normalization form FULLY-NORMALIZED (fn:normalize-unicode) | 2 | 2 | 0 | 0 | 0 | 0 | F&O 3.1 (section 5.4.6 fn:normalize-unicode) | Verified. F&O 3.1 5.4.6: "Conforming implementations must support normalization form NFC and may support normalization forms NFD, NFKC, NFKD, and FULLY-NORMALIZED. They may also support other normalization forms with implementation-defined semantics." (F&O 2.0 wording not re-checked.) |
+| fn:collection / fn:uri-collection over a directory URI | 1 | 1 | 0 | 0 | 0 | 0 | F&O 3.1 (section 14.6.3 fn:collection, section 14.6.4 fn:uri-collection) | Unverified wording. Section numbers verified against the F&O 3.1 table of contents; that the accepted URI forms are implementation-defined is a paraphrase (the default collection is described in F&O 3.1 appendix C.2 as defined by the dynamic context). |
+| CLDR-based numbering (fn:format-integer ordinal=CLDR names) | 0 | 2 | 0 | 0 | 0 | 0 | F&O 3.1 (section 4.6.1 fn:format-integer) | Unverified wording. The sections are those of the F&O 3.1 table of contents; that the ordinal names and the use of CLDR are optional is a paraphrase not checked against the text. |
+| HTML 5 as the default html-version | 0 | 0 | 0 | 0 | 2 | 0 | Serialization 3.1 (section 7 HTML output method; section 12 Conformance) | Corrected and partly unverified. Serialization 3.1 section 12 delegates conformance to the host-language specification: it states that conformance criteria for serialization are determined by the specifications that refer to it. The html-version parameter is honoured by the html and xhtml methods (value 5.0 selects HTML5 rules; absent or below 5.0 selects the earlier rules); a default of 5.0 when the parameter is absent was not found in the text and is unverified. Whether a host language must provide the HTML 5 rules is set by XSLT 3.0 27.3 (serialization feature) and not by this document. |
+| Languages other than the implemented ones (number and date words; fn:format-* languages) | 0 | 2 | 0 | 0 | 0 | 0 | F&O 3.1 (section 4.6.1 fn:format-integer, section 9.8 Formatting dates and times); XSLT 2.0 and 3.0 (xsl:number) | Unverified wording. The sections are those of the F&O 3.1 table of contents; the statement that supported languages are implementation-defined with fallback to the default language is a paraphrase and was not checked against the text of fn:format-date or xsl:number. |
+| Arbitrary-precision xs:decimal | 0 | 1 | 0 | 0 | 0 | 0 | F&O 3.1 (section 4.2 Arithmetic operators on numeric values) | Verified and corrected. F&O 3.1 4.2: for xs:decimal let N be the digits of precision supported and M (M <= N) the minimum limit for conformance, "18 digits for XSD 1.0, 16 digits for XSD 1.1"; addition, subtraction and multiplication should be accurate to N digits, division and modulus to at least M digits; the actual precision is implementation-defined. The engine uses System.Decimal (28 digits). |
+| Vendor extension functions and instructions (EXSLT; saxon:; rng:) | 0 | 0 | 0 | 0 | 1 | 0 | XSLT 2.0 and 3.0 (XSLT 3.0 section 24 Extensibility and Fallback: 24.1 Extension Functions, 24.2 Extension Instructions) | Verified for the section numbers. Extension functions and extension instructions are implementation-defined; a processor need not provide any (paraphrase of 24.1 and 24.2; fallback behaviour for unavailable extension instructions is in 24). |
+| XInclude processing of source documents | 0 | 0 | 0 | 0 | 1 | 0 | XSLT 2.0 and 3.0 | Unverified. Neither the XSLT 2.0 nor the XSLT 3.0 text found in the Conformance sections requires or mentions XInclude processing of source documents (XSLT 3.0 mentions XInclude only as a model for resolving relative URIs). Treated as implementation-defined because how source documents are built is outside the specification. |
 
-Run keys: `xp20` = XPath 2.0 and F&O 2.0 (QT3, `--xpath 20`), `xp31` = XPath 3.1 and F&O 3.1 (QT3, `--xpath 31`), `xs20` = XSLT 2.0 (`xslt30-test`, `--xslt 20`), `xs30` = XSLT 3.0 (`xslt30-test`, `--xslt 30`).
+Run keys: `xp20` = XPath 2.0 and F&O 2.0 (QT3, `--xpath 20`), `xp31` = XPath 3.1 and F&O 3.1 (QT3, `--xpath 31`), `xs20` = XSLT 2.0 default run (`xslt30-test`, `--xslt 20`, `misc/unicode-90` excluded), `xs20u` = XSLT 2.0 `misc/unicode-90` (dedicated run, derived from the level-30 run), `xs30` = XSLT 3.0 default run (`xslt30-test`, `--xslt 30`, `misc/unicode-90` excluded), `xs30u` = XSLT 3.0 `misc/unicode-90` (dedicated run, `--set misc/unicode-90`).
 
 ### Optional-feature tests by run and reason
 
@@ -314,7 +339,8 @@ The engine runs these tests and gets them wrong, grouped by root-cause cluster (
 
 | Run | Cluster | Tests | Examples |
 | --- | --- | ---: | --- |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | 11 | accumulator/accumulator-054, function/function-1701, si-copy-of/si-copy-of-801, si-for-each/si-for-each-807 ... |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | 8 | unicode-90/unicode90-100, unicode-90/unicode90-101, unicode-90/unicode90-102, unicode-90/unicode90-103 ... |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | 8 | unicode-90/unicode90-100, unicode-90/unicode90-101, unicode-90/unicode90-102, unicode-90/unicode90-103 ... |
 | xs30 | wrong error code | 4 | accumulator/accumulator-038, extension-functions/extension-functions-0105, json-to-xml/json-to-xml-typed-010, package/package-022err |
 | xs30 | streamable-function results differ in memory | 3 | sf-reverse/sf-reverse-001, si-fork/si-fork-115, sx-UnionExpr/sx-union-102 |
 | xs30 | dynamic call of regex-group#1 gives a wrong result | 2 | regex/regex-090, regex/regex-091 |
@@ -323,23 +349,28 @@ The engine runs these tests and gets them wrong, grouped by root-cause cluster (
 | xs30 | current-output-uri() in patterns and initial template | 1 | current-output-uri/current-output-uri-008 |
 | xs30 | xsl:number with very large integers | 1 | number/number-0111 |
 
-Total in INCORRECT-IMPLEMENTATION: 25.
+Total in INCORRECT-IMPLEMENTATION: 30.
 
 Every test of these clusters, with the one-line cause where known:
 
 | Run | Cluster | Test | Cause |
 | --- | --- | --- | --- |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | accumulator/accumulator-054 | First difference is whitespace only; not yet determined whether the engine or the test is at fault. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | function/function-1701 | Expected result is indented; not individually verified against the stylesheet. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | si-copy-of/si-copy-of-801 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | si-for-each/si-for-each-807 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | source-document/stream-210 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | su-absorbing/su-absorbing-201 | Source whitespace is copied by the shallow-copy mode; expected result is compact. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | su-absorbing/su-absorbing-204 | Source whitespace is copied by the shallow-copy mode; expected result is compact. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | use-package/use-package-170 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | use-package/use-package-171 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | use-package/use-package-172 | First difference is whitespace only. |
-| xs30 | assert-xml differs only in whitespace-only text nodes (triage pending) | use-package/use-package-173 | First difference is whitespace only. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-100 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-101 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-102 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-103 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-104 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-105 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-106 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs20u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-107 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-100 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-101 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-102 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-103 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-104 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-105 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-106 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
+| xs30u | regex: \p{Is...} block names added after the .NET block table (Adlam, Bhaiksuki, Marchen, Tangut) | unicode-90/unicode90-107 | \p{IsAdlam}, \p{IsBhaiksuki}, \p{IsMarchen}, \p{IsTangut} (Unicode 9.0 blocks) and their \P forms are rejected with FORX0002 although the engine documents Unicode 9.0 data: the regex translation passes the block name to System.Text.RegularExpressions, which has no such block. |
 | xs30 | wrong error code | accumulator/accumulator-038 | Expected XPTY0004 for a type error in an accumulator; the engine reports XTDE0040. |
 | xs30 | wrong error code | extension-functions/extension-functions-0105 | Reserved namespace in an extension instruction name: expected XTSE0800; the engine reports XTSE0085. |
 | xs30 | wrong error code | json-to-xml/json-to-xml-typed-010 | Test for processors that are not schema-aware: type annotation request expected as dynamic error XTDE3245; the engine reports the static XTSE1650. |
@@ -371,10 +402,23 @@ The test, its catalog metadata or the specification is at fault. Evidence per en
 | xs20 | expected result is indented or compacted in a way the stylesheet and source cannot produce | 7 | Per-test evidence: tools/XsltRunner/known-failures.csv (category test-data). |
 | xs20 | catalog metadata contradictory | 2 | The test's merged spec dependencies exclude every version: a catalog defect. |
 | xs20 | test needs vendor extensions without declaring the dependency | 1 | Per-test evidence: tools/XsltRunner/known-failures.csv (category engine-limit). |
+| xs20u | unicode-90: fn-replace3 and fn-replace5 compare against string-join(*/c) | 71 | The generated stylesheet compares the replaced characters with string-join(*/c, '') where the c elements are empty (the character is in the attribute @c, e.g. <c cp="2028" cat="Zl" c="&#x2028;"/>), so the right-hand side is the empty string and the assertion is false for any non-empty category (the same 2 tests fail in every category). |
+| xs20u | unicode-90: categories Cs and LC are not XSD regex categories | 41 | XML Schema Part 2 (XSD 1.0) appendix F.1.1: the category escapes are L, M, N, P, Z, S, C and their listed subcategories; the note states 'The properties mentioned above exclude the Cs property' and the grammar [27] Letters is 'L' [ultmo]? has no LC. F&O takes the regex syntax from XSD, so \p{Cs} and \p{LC} must raise FORX0002, as the engine does. |
+| xs20u | unicode-90: data for C and Cn contains U+FFFE and U+FFFF | 15 | unicode-C.xml and unicode-Cn.xml contain the code points FFFE and FFFF as character references; XML 1.0 well-formedness constraint 'Legal Character' requires references to match production Char, which excludes them, so the documents are not well-formed and a conforming processor cannot pass tests that read all of */c (the same tests are absent from the failures of every other category). The stylesheet's own validrange excludes them. The engine accepts the ill-formed reference (a leniency, not judged here). |
+| xs20u | unicode-90: expected counts are for the BMP only, the stylesheet counts all planes | 8 | unicode90-001 expects \d = 370 and \D = 63084: together 63454, the BMP size (370 is the BMP count of Nd). The stylesheet enumerates (9, 10, 13, 32 to 55295, 57344 to 65533, 65537 to 1114111), i.e. 1.1 million code points, so no conforming engine yields these counts. |
+| xs20u | unicode-90: the stylesheet range excludes U+10000 which the data contains | 4 | The stylesheet's validrange is (9, 10, 13, 32 to 55295, 57344 to 65533, 65537 to 1114111); its comment says 65536 == U+FFFF, but 65535 is U+FFFF and 65536 is U+10000, so U+10000 (a Lo character present in unicode-L.xml and unicode-Lo.xml) is never generated and the counts (fn-matches17) and replace results (fn-replace8) differ by one character. |
+| xs20u | unicode-90: fn-matches23 builds the quantifier {-1} | 2 | The regex is ^\p{X}(%%%)(:?\p{X}\1){Y}\p{X}$ with Y = count(*/c) - 2; Zl and Zp have one character, so Y = -1 and the regex is invalid: FORX0002 is the required outcome (the test expects true). |
 | xs30 | expected result is indented or compacted in a way the stylesheet and source cannot produce | 17 | Per-test evidence: tools/XsltRunner/known-failures.csv (category test-data). |
+| xs30 | assert-xml expects a result without the whitespace-only text nodes that the source or stylesheet puts into the result | 11 | accumulator-054: mode on-no-match=shallow-copy copies the whitespace text nodes of the indented source (no xsl:strip-space) between the item elements; the expected result is compact. The engine output is '<root>' + newline + indent + '<item ...'. Engine output reproduced with XsltRunner --xslt 30 --test <name>; all 11 differ only in whitespace-only text nodes. Caveat: the repository's runner/compare.xsl compares text nodes strictly, so these expected results pass only under a whitespace-insensitive assert-xml comparison (the comparison rule of assert-xml is not specified in the catalog schema); no engine defect found. |
 | xs30 | catalog metadata contradictory | 2 | The test's merged spec dependencies exclude every version: a catalog defect. |
 | xs30 | spec bug acknowledged by the test | 1 | Test description: a dynamic call to fn:document() may or may not succeed (spec bug 30049). |
 | xs30 | test needs vendor extensions without declaring the dependency | 1 | Per-test evidence: tools/XsltRunner/known-failures.csv (category engine-limit). |
+| xs30u | unicode-90: fn-replace3 and fn-replace5 compare against string-join(*/c) | 71 | The generated stylesheet compares the replaced characters with string-join(*/c, '') where the c elements are empty (the character is in the attribute @c, e.g. <c cp="2028" cat="Zl" c="&#x2028;"/>), so the right-hand side is the empty string and the assertion is false for any non-empty category (the same 2 tests fail in every category). |
+| xs30u | unicode-90: categories Cs and LC are not XSD regex categories | 41 | XML Schema Part 2 (XSD 1.0) appendix F.1.1: the category escapes are L, M, N, P, Z, S, C and their listed subcategories; the note states 'The properties mentioned above exclude the Cs property' and the grammar [27] Letters is 'L' [ultmo]? has no LC. F&O takes the regex syntax from XSD, so \p{Cs} and \p{LC} must raise FORX0002, as the engine does. |
+| xs30u | unicode-90: data for C and Cn contains U+FFFE and U+FFFF | 15 | unicode-C.xml and unicode-Cn.xml contain the code points FFFE and FFFF as character references; XML 1.0 well-formedness constraint 'Legal Character' requires references to match production Char, which excludes them, so the documents are not well-formed and a conforming processor cannot pass tests that read all of */c (the same tests are absent from the failures of every other category). The stylesheet's own validrange excludes them. The engine accepts the ill-formed reference (a leniency, not judged here). |
+| xs30u | unicode-90: expected counts are for the BMP only, the stylesheet counts all planes | 8 | unicode90-001 expects \d = 370 and \D = 63084: together 63454, the BMP size (370 is the BMP count of Nd). The stylesheet enumerates (9, 10, 13, 32 to 55295, 57344 to 65533, 65537 to 1114111), i.e. 1.1 million code points, so no conforming engine yields these counts. |
+| xs30u | unicode-90: the stylesheet range excludes U+10000 which the data contains | 4 | The stylesheet's validrange is (9, 10, 13, 32 to 55295, 57344 to 65533, 65537 to 1114111); its comment says 65536 == U+FFFF, but 65535 is U+FFFF and 65536 is U+10000, so U+10000 (a Lo character present in unicode-L.xml and unicode-Lo.xml) is never generated and the counts (fn-matches17) and replace results (fn-replace8) differ by one character. |
+| xs30u | unicode-90: fn-matches23 builds the quantifier {-1} | 2 | The regex is ^\p{X}(%%%)(:?\p{X}\1){Y}\p{X}$ with Y = count(*/c) - 2; Zl and Zp have one character, so Y = -1 and the regex is invalid: FORX0002 is the required outcome (the test expects true). |
 
 ### ENVIRONMENT
 
@@ -403,10 +447,12 @@ Verdict depends on machine load or the test is quarantined or excluded.
 
 | Run | Reason | Tests | Note |
 | --- | --- | ---: | --- |
-| xs20 | heavy set misc/unicode-90 excluded from the default run | 1460 | Generated documents of 6 to 54 MB; the verdict depends on machine load (docs/testing.md). Run it with --set misc/unicode-90 and long timeouts for a verdict. |
 | xs20 | quarantined (kills or stalls the process) | 1 | Entry of tools/XsltRunner/skiplist.txt: a regular expression over a huge Unicode class exceeds the timeout. |
-| xs30 | heavy set misc/unicode-90 excluded from the default run | 1460 | Generated documents of 6 to 54 MB; the verdict depends on machine load (docs/testing.md). Run it with --set misc/unicode-90 and long timeouts for a verdict. |
+| xs20u | unicode-90: 30 s timeout under a saturated machine (not re-run) | 291 | The dedicated run used a 30 s per-test timeout while other agents kept every core busy; all 16 Ll timeouts passed when re-run alone, so most of these are load artifacts. Not re-run: the verdict is open, not an engine defect. |
+| xs20u | unicode-90: still times out at 120 s when re-run alone (category C) | 16 | Genuine timeout: category C has 137,721 characters (the generated document is 54 MB and the stylesheets are quadratic); of the 20 timeouts of the 30 s run, 4 passed in the 120 s re-run and 16 timed out again. |
 | xs30 | quarantined (kills or stalls the process) | 1 | Entry of tools/XsltRunner/skiplist.txt: a regular expression over a huge Unicode class exceeds the timeout. |
+| xs30u | unicode-90: 30 s timeout under a saturated machine (not re-run) | 291 | The dedicated run used a 30 s per-test timeout while other agents kept every core busy; all 16 Ll timeouts passed when re-run alone, so most of these are load artifacts. Not re-run: the verdict is open, not an engine defect. |
+| xs30u | unicode-90: still times out at 120 s when re-run alone (category C) | 16 | Genuine timeout: category C has 137,721 characters (the generated document is 54 MB and the stylesheets are quadratic); of the 20 timeouts of the 30 s run, 4 passed in the 120 s re-run and 16 timed out again. |
 
 ### NOT-APPLICABLE
 
@@ -452,6 +498,7 @@ The model, all in `tools/conformance/`:
 | `categories.csv` | Test-set name (regular expression) to specification area and feature category. |
 | `features.csv` | The optional features with the specification's wording. |
 | `supplementary.csv` | Measurements outside `results.csv` (sweep-and-posture). |
+| `unicode90.csv` | The `results.csv` rows of the dedicated `misc/unicode-90` run (detail text shortened); replaces the excluded rows of the default XSLT runs. |
 
 Inputs of this report:
 
@@ -459,7 +506,9 @@ Inputs of this report:
 | --- | ---: |
 | `qt3-results` | 31821 |
 | `qt3-results-31` | 31821 |
-| `xslt-results` | 14601 |
-| `xslt-results-30` | 14601 |
+| `xslt-results` | 13141 |
+| `tools/conformance/unicode90.csv` | 1460 |
+| `xslt-results-30` | 13141 |
+| `tools/conformance/unicode90.csv` | 1460 |
 | `qt3-results-xq31` | absent |
 

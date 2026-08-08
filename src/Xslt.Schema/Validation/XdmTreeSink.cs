@@ -31,6 +31,7 @@ public sealed class XdmTreeSink : IValidatedContentSink
         {
             _builder.Attribute(a.Name, a.Value);
             if (a.Type != null) _builder.AnnotateLastAttribute(a.Type);
+            if (a.IdKind != IdentityIdKind.None && a.IdKind != IdentityIdKind.Entity) _builder.MarkLastAttributeIdKind(a.IdKind == IdentityIdKind.IdRef);
         }
         if (element.Type != null) _builder.AnnotateCurrentElement(element.Type, element.Nilled);
     }
@@ -38,6 +39,11 @@ public sealed class XdmTreeSink : IValidatedContentSink
     public void Text(string value) { if (_depth > 0) _builder.Text(value); }
     public void Comment(string value) => _builder.Comment(value);
     public void ProcessingInstruction(string target, string data) => _builder.ProcessingInstruction(target, data);
-    public void EndElement(ValidatedElementEnd element) { _builder.EndElement(); _depth--; }
+    public void EndElement(ValidatedElementEnd element)
+    {
+        if (element.IdKind != IdentityIdKind.None && element.IdKind != IdentityIdKind.Entity) _builder.MarkCurrentElementIdKind(element.IdKind == IdentityIdKind.IdRef);
+        _builder.EndElement();
+        _depth--;
+    }
     public void EndDocument() { }
 }

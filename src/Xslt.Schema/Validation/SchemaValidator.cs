@@ -24,7 +24,7 @@ namespace Xslt.Schema.Validation;
 /// </para>
 /// A validator instance is single-threaded and runs one document (or one subtree after <see cref="BeginSubtree"/>) at a time; <see cref="StartDocument"/> resets it.
 /// </summary>
-public sealed class SchemaValidator : IValidationErrorSink
+public sealed class SchemaValidator
 {
     public const string XsiNamespace = "http://www.w3.org/2001/XMLSchema-instance";
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
@@ -157,8 +157,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         _anyAssessed = false; _rootInvalid = false;
         if (baseUri != null) _baseUri = baseUri;
         _documentOpen = true;
-        _tracker = _options.IdentityTrackerFactory?.Invoke(_sets[0]);
-        _tracker?.StartDocument(this);
+        _tracker = CreateTracker();
         _sink?.StartDocument(_baseUri);
     }
 
@@ -167,7 +166,11 @@ public sealed class SchemaValidator : IValidationErrorSink
     {
         if (_pending) OpenElement();
         while (_depth > 0) EndElement();
-        _tracker?.EndDocument(this);
+        if (_tracker != null)
+        {
+            foreach (var e in _tracker.EndDocument()) { AddError(new ValidationError(e.Code, e.Message, "/", Line, Column)); _rootInvalid = true; }
+            _tracker = null;
+        }
         _sink?.EndDocument();
         _documentOpen = false;
         return Result;
@@ -194,7 +197,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         if (_pending) OpenElement();
         _pending = true; _pName = name; _pLine = Line; _pColumn = Column;
         _pNs.Clear(); _pAttrs.Clear();
-        if (!_documentOpen) { _documentOpen = true; _tracker ??= _options.IdentityTrackerFactory?.Invoke(_sets[0]); if (_tracker != null && _depth == 0) _tracker.StartDocument(this); _sink?.StartDocument(_baseUri); }
+        if (!_documentOpen) { _documentOpen = true; _tracker ??= CreateTracker(); _sink?.StartDocument(_baseUri); }
     }
 
     public void Attribute(QName name, string value)
@@ -286,10 +289,8 @@ public sealed class SchemaValidator : IValidationErrorSink
         return new ValidatedAttribute { Name = name, Value = value, Type = t, TypedValue = r.Values, Validity = Validity.Valid, Declaration = decl };
     }
 
-    // ------------------------------------------------------------------ IValidationErrorSink
-
-    string IValidationErrorSink.CurrentPath => CurrentPath();
-    void IValidationErrorSink.Report(string code, string message) => AddError(new ValidationError(code, message, CurrentPath(), Line, Column));
+    private IIdentityConstraintTracker? CreateTracker() =>
+        _options.IdentityTrackerFactory is { } factory ? factory(_sets[0]) : _options.CheckIdentityConstraints ? new IdentityConstraintTracker() : null;
 
     // ------------------------------------------------------------------ opening an element
 
@@ -430,7 +431,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         }
         if (f.Assessed) _anyAssessed = true;
         if (decl != null && f.Kind != FrameKind.Skip) { f.Default = decl.Default; f.Fixed = decl.Fixed; }
-        f.WantText = f.Content == ContentClass.Simple || _tracker != null || (f.Fixed != null && f.Kind != FrameKind.Skip);
+        f.WantText = f.Content == ContentClass.Simple || (f.Fixed != null && f.Kind != FrameKind.Skip);
 
         // 4. xsi:nil
         if (xsiNil != null && !skip)
@@ -451,6 +452,7 @@ public sealed class SchemaValidator : IValidationErrorSink
         // 5. attributes
         var attrs = AssessAttributes(f);
 
+        if (_tracker != null) attrs = TrackStart(f, decl, attrs);
         var start = new ValidatedElementStart
         {
             Name = name,
@@ -462,10 +464,20 @@ public sealed class SchemaValidator : IValidationErrorSink
             Assessed = f.Assessed,
         };
         _sink?.StartElement(start);
-        _tracker?.StartElement(new IdentityElementStart
+    }
+
+    /// <summary>Reports the element and its attributes to the identity tracker (document order: element, then attributes) and records the ID roles it answers.</summary>
+    private List<ValidatedAttribute> TrackStart(Frame f, XsdElementDecl? decl, List<ValidatedAttribute> attrs)
+    {
+        _tracker!.StartElement(f.Name, f.Kind == FrameKind.Skip ? null : decl);
+        foreach (var a in attrs)
         {
-            Name = name, Declaration = decl, Type = f.Kind == FrameKind.Skip ? null : f.Type, Nilled = f.Nilled, Attributes = attrs, Depth = _depth,
-        }, this);
+            if (a.Name.Namespace == XsiNamespace && a.Name.Local is "type" or "nil" or "schemaLocation" or "noNamespaceSchemaLocation") continue;
+            var r = _tracker.Attribute(a.Name, a.Value, f.Kind == FrameKind.Skip ? null : a.Type);
+            a.IdKind = r.Kind;
+            foreach (var e in r.Errors) { f.Invalid = true; AddError(new ValidationError(e.Code, e.Message, PathOf(_depth) + "/@" + a.Name, f.Line, f.Column)); }
+        }
+        return attrs;
     }
 
     // ------------------------------------------------------------------ attributes
@@ -608,19 +620,22 @@ public sealed class SchemaValidator : IValidationErrorSink
         }
         else if (f.Kind == FrameKind.Lax && f.Decl != null && !f.Nilled && f.Assessed) ValueConstraintOfMixed(f, ref text, ref defaulted);
 
+        var idKind = IdentityIdKind.None;
+        if (_tracker != null)
+        {
+            bool simple = f.Kind == FrameKind.Typed && f.Content == ContentClass.Simple && !f.Nilled;
+            var r = _tracker.EndElement(simple ? text : null, simple ? f.TextType : null, f.Nilled);
+            idKind = r.Kind;
+            foreach (var e in r.Errors) { f.Invalid = true; AddError(new ValidationError(e.Code, e.Message, PathOf(_depth), Line, Column)); }
+        }
         var validity = f.Kind == FrameKind.Skip ? Validity.NotKnown
             : f.Invalid ? Validity.Invalid
             : f.Assessed ? Validity.Valid : Validity.NotKnown;
         var end = new ValidatedElementEnd
         {
-            Name = f.Name, Validity = validity, Type = f.Type, Nilled = f.Nilled, TypedValue = typed, DefaultInserted = defaulted, Declaration = f.Decl,
+            Name = f.Name, Validity = validity, Type = f.Type, Nilled = f.Nilled, TypedValue = typed, DefaultInserted = defaulted, Declaration = f.Decl, IdKind = idKind,
         };
         _sink?.EndElement(end);
-        _tracker?.EndElement(new IdentityElementEnd
-        {
-            Name = f.Name, Declaration = f.Decl, Type = f.Kind == FrameKind.Skip ? null : f.Type, Nilled = f.Nilled,
-            Text = text, TypedValue = typed, Validity = validity, Depth = _depth,
-        }, this);
     }
 
     /// <summary>Default and fixed values of an element with mixed content (or the ur-type): an empty element receives the value, otherwise a fixed value must be matched by the character content as a string.</summary>

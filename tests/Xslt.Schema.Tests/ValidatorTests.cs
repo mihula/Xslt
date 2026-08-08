@@ -2,6 +2,7 @@ using System.Xml.Linq;
 using Xslt.Schema.Components;
 using Xslt.Schema.Loading;
 using Xslt.Schema.Validation;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
@@ -556,35 +557,61 @@ public class ValidatorTests
 
     private sealed class CountingTracker : IIdentityConstraintTracker
     {
-        public int Docs, Starts, Ends, Finished;
+        public int Starts, Attributes, Ends, Finished;
         public readonly List<string> Names = [];
-        public void StartDocument(IValidationErrorSink errors) => Docs++;
-        public void StartElement(IdentityElementStart element, IValidationErrorSink errors) { Starts++; Names.Add(element.Name.Local + ":" + element.Depth); }
-        public void EndElement(IdentityElementEnd element, IValidationErrorSink errors)
+        public void StartElement(QName name, XsdElementDecl? declaration) { Starts++; Names.Add(name.Local + (declaration == null ? "?" : "")); }
+        public IdentityResult Attribute(QName name, string value, ISchemaType? type) { Attributes++; return IdentityResult.None; }
+        public IdentityResult EndElement(string? simpleContent, ISchemaType? simpleType, bool nilled)
         {
             Ends++;
-            if (element.Name.Local == "b" && element.Text == "bad") errors.Report("cvc-id.2", "reported by tracker at " + errors.CurrentPath);
+            return simpleContent == "bad" ? new IdentityResult(IdentityIdKind.None, [new IdentityError("cvc-id.2", "reported by tracker")]) : IdentityResult.None;
         }
-        public void EndDocument(IValidationErrorSink errors) => Finished++;
+        public IReadOnlyList<IdentityError> EndDocument() { Finished++; return []; }
     }
 
     [Fact]
-    public void TrackerSeesEveryElementAndCanReportErrors()
+    public void TrackerSeesEveryElementAndAttributeAndCanReportErrors()
     {
-        var s = Schema("<xs:element name='a'><xs:complexType><xs:sequence><xs:element name='b' type='xs:string' maxOccurs='2'/></xs:sequence></xs:complexType></xs:element>");
+        var s = Schema("<xs:element name='a'><xs:complexType><xs:sequence><xs:element name='b' type='xs:string' maxOccurs='2'/></xs:sequence><xs:attribute name='k' type='xs:string'/></xs:complexType></xs:element>");
         var t = new CountingTracker();
-        var r = Run(s, "<a><b>ok</b><b>bad</b></a>", configure: o => o.IdentityTrackerFactory = _ => t);
-        Assert.Equal((1, 3, 3, 1), (t.Docs, t.Starts, t.Ends, t.Finished));
-        Assert.Equal(["a:1", "b:2", "b:2"], t.Names);
+        var r = Run(s, "<a k='1'><b>ok</b><b>bad</b></a>", configure: o => o.IdentityTrackerFactory = _ => t);
+        Assert.Equal((3, 1, 3, 1), (t.Starts, t.Attributes, t.Ends, t.Finished));
+        Assert.Equal(["a", "b", "b"], t.Names);
         var e = Assert.Single(r.Errors);
         Assert.Equal("/a/b[2]", e.Path);
     }
 
     [Fact]
-    public void TrackerFactoryMayReturnNull()
+    public void TrackerFactoryMayReturnNullAndCheckingCanBeSwitchedOff()
     {
-        var s = Schema("<xs:element name='a'/>");
-        AssertValid(Run(s, "<a/>", configure: o => o.IdentityTrackerFactory = _ => null));
+        var s = Schema("<xs:element name='a'><xs:complexType><xs:sequence><xs:element name='i' type='xs:ID' maxOccurs='2'/></xs:sequence></xs:complexType></xs:element>");
+        const string dup = "<a><i>x</i><i>x</i></a>";
+        AssertCodes(Run(s, dup), "cvc-id.2");
+        AssertValid(Run(s, dup, configure: o => o.IdentityTrackerFactory = _ => null));
+        AssertValid(Run(s, dup, configure: o => o.CheckIdentityConstraints = false));
+    }
+
+    [Fact]
+    public void DefaultTrackerChecksIdIdrefAndKeys()
+    {
+        var s = Schema("<xs:element name='r'><xs:complexType><xs:sequence>" +
+                       "<xs:element name='item' maxOccurs='unbounded'><xs:complexType><xs:attribute name='id' type='xs:ID'/><xs:attribute name='ref' type='xs:IDREF'/><xs:attribute name='k' type='xs:string'/></xs:complexType></xs:element>" +
+                       "</xs:sequence></xs:complexType>" +
+                       "<xs:unique name='u'><xs:selector xpath='item'/><xs:field xpath='@k'/></xs:unique></xs:element>");
+        AssertValid(Run(s, "<r><item id='a' k='1'/><item id='b' ref='a' k='2'/></r>"));
+        AssertCodes(Run(s, "<r><item id='a'/><item id='a'/></r>"), "cvc-id.2");
+        AssertCodes(Run(s, "<r><item id='a' ref='zzz'/></r>"), "cvc-id.1");
+        AssertCodes(Run(s, "<r><item k='1'/><item k='1'/></r>"), "cvc-identity-constraint.4.1");
+    }
+
+    [Fact]
+    public void IdTablesOfTheBuiltTreeAreFilled()
+    {
+        var s = Schema("<xs:element name='r'><xs:complexType><xs:sequence><xs:element name='i' maxOccurs='unbounded'><xs:complexType><xs:attribute name='id' type='xs:ID'/></xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element>");
+        var r = Run(s, "<r><i id='one'/><i id='two'/></r>", tree: true);
+        AssertValid(r);
+        var found = XPathExpression.Compile("fn:id('two')", StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31)).Evaluate((IItem?)r.Document!.Root).ToArray();
+        Assert.Equal("i", ((INode)Assert.Single(found)).Name.Local);
     }
 
     // ---------------------------------------------------------------- helpers

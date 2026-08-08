@@ -110,7 +110,7 @@ public sealed class XsdValidator
     private static SchemaValidatorOptions Clone(SchemaValidatorOptions o, ValidationMode mode) => new()
     {
         Mode = mode, AllowSchemaLocationHints = o.AllowSchemaLocationHints, Security = o.Security, SchemaResolver = o.SchemaResolver, BaseUri = o.BaseUri,
-        InsertDefaults = o.InsertDefaults, IdentityTrackerFactory = o.IdentityTrackerFactory, MaxErrors = o.MaxErrors,
+        InsertDefaults = o.InsertDefaults, CheckIdentityConstraints = o.CheckIdentityConstraints, IdentityTrackerFactory = o.IdentityTrackerFactory, MaxErrors = o.MaxErrors,
     };
 
     private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";
