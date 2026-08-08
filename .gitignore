@@ -11,6 +11,7 @@ qt3-tmp/
 # Regenerable test and runner output
 xslt-results*/
 qt3-results*/
+xsd-results*/
 xslt-tmp/
 qt3-tmp/
 TestResults/

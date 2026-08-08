@@ -9,6 +9,7 @@
     <Project Path="tools/Benchmarks/Benchmarks.csproj" />
     <Project Path="tools/Qt3Runner/Qt3Runner.csproj" />
     <Project Path="tools/StreamBench/StreamBench.csproj" />
+    <Project Path="tools/XsdTestRunner/XsdTestRunner.csproj" />
     <Project Path="tools/XsltRunner/XsltRunner.csproj" />
   </Folder>
   <Folder Name="/tests/">
