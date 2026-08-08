@@ -35,7 +35,7 @@ the stylesheet logic itself and resolvers supplied by the host.
 Presets: `SecurityPolicy.Legacy` (today's defaults, still what you get without configuration), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set).
 The defaults are not flipped yet. Today the policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
-`MaxSteps`, `WallClockTimeout` and cancellation are enforced since SEC6 (see "Execution budget"); regex timeout, string, sequence and output limits are enforced since SEC5 (see "Resource limits"); `Features.FnTransform` and redaction are carried for SEC9/SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+`MaxSteps`, `WallClockTimeout` and cancellation are enforced since SEC6 (see "Execution budget"); regex timeout, string, sequence and output limits are enforced since SEC5 (see "Resource limits"); `Features.FnTransform` and redaction are carried for SEC9/SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it; since SEC8 it also governs `fn:doc`, `unparsed-text*` and `json-doc` outside XSLT (see "XPath-only and XQuery use").
 
 ## URI and path policy (SEC7)
 
@@ -81,6 +81,25 @@ Notes. NonBacktracking is not used: `RegexOptions.NonBacktracking` changes captu
 host decides what they return, the policy is not applied to what they load. When `DocumentResolver` returns null the built-in,
 policy-checked loader is used (never an unchecked file read). `collection()` has no built-in loader: without a resolver it fails with
 `FODC0002`.
+
+## XPath-only and XQuery use (SEC8)
+
+Outside XSLT the same policy applies through `DynamicContext.Security` (XQuery: `XQueryCompiler.Security`, overridable per run with `XQueryContext.Security`; a policy on a `DynamicContext` passed to `XQueryExecutable.Evaluate` wins over both).
+With a policy on the context:
+
+| Function | Behaviour |
+|---|---|
+| `fn:doc`, `fn:doc-available` | A host `DocumentResolver` is asked first (trusted, not checked). Otherwise the built-in loader reads through `AccessScope` (`PolicyAccess.LoadDocument`, the loader also used by XSLT): local files only where the policy allows (`BaseRelative` = below the directory of the static base URI plus `AllowedDirectories`), network per the allow-list, DTD per `Dtd`. Denied: `XSEC0001`, not catchable and not turned into `false` by `doc-available`; missing or not well-formed: `FODC0002` (`doc-available` false). |
+| `fn:unparsed-text`, `-lines`, `-available` | A host `UnparsedTextResolver` first; otherwise the built-in reader through `AccessScope` (UTF-8, BOM detection, `encoding` argument). Denied: `XSEC0001`; unreadable: `FOUT1170`; encoding or non-XML characters: `FOUT1190`. |
+| `fn:json-doc` | Same reader as `unparsed-text` (no XML character check). Denied: `XSEC0001`. |
+| `fn:collection`, `fn:uri-collection` | Unchanged: no built-in loader, only the host `CollectionResolver` (trusted), else `FODC0002`. |
+
+The documents and texts a policy-governed run reads are cached in the security state of the context (`SecurityState`, kept in a side table, so contexts without a policy do not grow). Copies of the context (focus, variables, function bodies, `for`) share it, which keeps `doc('a') is doc('a')` true within a run. A new state, and an empty cache, starts when the host assigns `DynamicContext.Security` again, for every `XQueryExecutable.Evaluate` that applies the compiler policy, and for every new context. The old process-wide `DocCache` is gone from this path; set a policy per run (or per tenant) and nothing is shared between runs.
+Because a host-assigned policy must hold in every copy of the context, such contexts carry it to their copies (a side-table entry per copy; contexts without a policy pay nothing). An XSLT run keeps its previous rule: copies carry the policy only when it sets limits, and the run applies the access rules in its own loaders.
+
+**Switch for SEC10.** With no policy and no resolver the behaviour is still the one before SEC8: `doc()` and `json-doc()` read any local file, `unparsed-text*` fail with `FOUT1170` (no text resolver), and a small legacy cache (`QNameUriFunctions.LegacyDocCache`, process-wide, weak references) remains for exactly that case; it holds only what the caller could read anyway. `PolicyAccess.PolicyRequiredWithoutHost` (internal, `false`) is the single switch: set to `true` such contexts behave as if they carried `SecurityPolicy.Legacy` (files below the base directory only, no network, `XSEC0001` otherwise) and the legacy branch and `LegacyDocCache` can be deleted.
+
+Not covered: `MaxNodes` and `MaxDocumentBytes` are not enforced yet for any loader, so the results of host resolvers are not limited either. The evaluation loop of the XPath/XQuery evaluator (`XPathEvaluator.Eval`) does not tick `ExecutionBudget`: a tick needs the budget from the context (a side-table lookup per evaluated node, not free on the default path), so `MaxSteps`, `WallClockTimeout` and cancellation bound only the XSLT steps listed under "Execution budget". Open for SEC9/SEC11 (a candidate is a counter that XQuery/XPath hosts opt into through a context-held budget object, measured with `quick --compare`). The `instance of` helper `QueryModule.Matches` builds its own context without a policy; it cannot load resources.
 
 ## Error codes
 

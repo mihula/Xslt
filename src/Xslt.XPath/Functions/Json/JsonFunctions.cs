@@ -33,7 +33,9 @@ internal static partial class JsonFunctions
         var o = JsonOptions.Read(a.Length > 1 ? a[1] : Seq.Empty, fn, ParseDuplicates);
         if (href == null) return Seq.Empty;
         string uri = Absolute(c, href, fn);
-        string text = ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText) ? ReadLocal(uri, fn) : c.UnparsedTextResolver.Retrieve(uri, null, c);
+        string text;
+        if (!ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText)) text = c.UnparsedTextResolver.Retrieve(uri, null, c);   // host resolver (the XSLT run installs the policy-checked one)
+        else if (!Xslt.XPath.Security.PolicyAccess.TryReadText(c, uri, null, fn, false, out text)) text = ReadLocal(uri, fn);   // SEC8: policy first; legacy without one
         return ToXdm(JsonParser.Parse(text, o, c), o);
     }
 

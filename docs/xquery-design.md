@@ -219,3 +219,5 @@ These questions are unanswered. Numbers are kept from the original list.
 8. **Update, Full-Text, Scripting.** Confirmed out of scope? (No QT3 tests; XUTS and FTTS are separate suites.)
 9. **Module resolution default.** File-system resolution relative to the base URI and the `at` hints, with an explicit opt-in (security policy, see [security.md](security.md)), or resolver-only (no implicit file access)?
 10. **Where do runner results go.** `qt3-results-xq31` / `baseline-xq31.json` as proposed, or fold the XQuery tests into `baseline-31.json`?
+
+**Security (SEC8).** `XQueryCompiler.Security` and `XQueryContext.Security` hand a `SecurityPolicy` to the run: `fn:doc`, `doc-available`, `unparsed-text*` and `json-doc` then read through the policy (XSEC0001 when denied, not catchable by `try/catch`), the document cache is per run, and a host `DocumentResolver` stays trusted. Without a policy nothing changes yet (SEC10 flips the default). See [security.md](security.md), section "XPath-only and XQuery use".

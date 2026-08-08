@@ -3,7 +3,6 @@ using System.Runtime.ExceptionServices;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
-using Xslt.Transform.Security;
 using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
@@ -149,7 +148,7 @@ public sealed partial class XsltTransformation
             // S6: the xsl:strip-space declarations are those of the package whose code calls doc() or document().
             var active = run.Model.Whitespace;
             if (cache.TryGetValue((uri, active), out var cached)) return cached;
-            var n = user?.Invoke(uri) ?? DefaultDocumentLoader.Load(uri, access);
+            var n = user?.Invoke(uri) ?? global::Xslt.XPath.Security.DefaultDocumentLoader.Load(uri, access);
             if (n != null && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 && Uri.TryCreate(uri, UriKind.Absolute, out var readUri))
             {
                 if (run.Results.Uris.Contains(readUri.AbsoluteUri)) throw new XsltDynamicException("XTDE1500", $"The URI {readUri} is both read and written by the transformation");
@@ -186,7 +185,8 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy), UnparsedTextResolver = Functions.PolicyTextResolver.Instance, Security = policy };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
+            c.SetRunSecurity(policy);
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);

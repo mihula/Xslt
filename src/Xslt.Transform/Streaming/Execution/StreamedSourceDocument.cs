@@ -6,7 +6,6 @@ using Xslt.Transform.Compilation;
 using Xslt.Transform.Instructions;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
-using Xslt.Transform.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;

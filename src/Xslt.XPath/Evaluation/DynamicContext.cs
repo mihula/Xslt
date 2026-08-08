@@ -100,16 +100,36 @@ public sealed class DynamicContext
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
     public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
 
-    /// <summary>The security policy of this evaluation, or null when the host set none (no allocation on the default path). Honoured by loaders as they are wired in SEC5 to SEC10.</summary>
+    /// <summary>
+    /// The security policy of this evaluation, or null when the host set none (no allocation on the default path). A host that evaluates XPath or XQuery sets it to put <c>fn:doc</c>, <c>fn:doc-available</c>,
+    /// <c>fn:unparsed-text*</c> and <c>fn:json-doc</c> under the access rules and the evaluation limits of the policy. Copies of the context keep it and share one cache of the
+    /// loaded documents and texts, which lasts as long as the policy stays set: assign a policy again (or use a new context) to start a run with an empty cache.
+    /// </summary>
     public Xslt.XPath.Security.SecurityPolicy? Security
     {
-        get => _hasSecurity && SecurityTable.TryGetValue(this, out var p) ? p : null;
-        set { if (value == null) { if (_hasSecurity) { SecurityTable.Remove(this); _hasSecurity = false; } } else { SecurityTable.AddOrUpdate(this, value); _hasSecurity = true; } }
+        get => SecurityState?.Policy;
+        set { if (value == null) ClearSecurity(); else AttachSecurity(new Xslt.XPath.Security.SecurityState(value, carry: true)); }
     }
+
+    /// <summary>XSLT runs: the policy is applied by the run itself (its own loaders); copies keep it only when it sets limits, because a copy then costs a side-table entry.</summary>
+    internal void SetRunSecurity(Xslt.XPath.Security.SecurityPolicy policy) => AttachSecurity(new Xslt.XPath.Security.SecurityState(policy, policy.Limits.HasEvaluationLimits, xsltRun: true));
+
+    internal Xslt.XPath.Security.SecurityState? SecurityState => _hasSecurity && SecurityTable.TryGetValue(this, out var s) ? s : null;
+
+    /// <summary>The state of this context, created with <paramref name="policy"/> when there is none (the context then carries it to its copies).</summary>
+    internal Xslt.XPath.Security.SecurityState EnsureSecurityState(Xslt.XPath.Security.SecurityPolicy policy)
+    {
+        var s = SecurityState;
+        if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy, carry: true));
+        return s;
+    }
+
+    private void AttachSecurity(Xslt.XPath.Security.SecurityState state) { SecurityTable.AddOrUpdate(this, state); _hasSecurity = true; }
+    private void ClearSecurity() { if (_hasSecurity) { SecurityTable.Remove(this); _hasSecurity = false; } }
 
     // Kept out of the instance (a field would add 8 bytes to every context and clone); one flag byte packs into existing padding.
     private bool _hasSecurity;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, Xslt.XPath.Security.SecurityPolicy> SecurityTable = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, Xslt.XPath.Security.SecurityState> SecurityTable = new();
 
     /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
     public bool InDynamicInvocation { get; set; }
@@ -178,7 +198,7 @@ public sealed class DynamicContext
     {
         var c = CloneCore();
         if (_hasGlobals) c.GlobalVariables = GlobalVariables;
-        if (_hasSecurity && SecurityTable.TryGetValue(this, out var policy) && policy.Limits.HasEvaluationLimits) c.Security = policy;   // SEC5: copies keep a policy that sets limits; without limits nothing is allocated
+        if (_hasSecurity && SecurityTable.TryGetValue(this, out var state) && state.Carry) c.AttachSecurity(state);   // SEC5/SEC8: copies keep the state when a host set it or the policy sets limits (and share its caches); an XSLT run without limits allocates nothing
         return c;
     }
 
