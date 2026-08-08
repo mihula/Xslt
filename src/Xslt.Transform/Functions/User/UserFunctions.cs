@@ -86,6 +86,9 @@ internal sealed class FunctionSlot
 
     /// <summary>S9b: the function that the current winner replaced through <c>xsl:override</c> (what a dynamic <c>function-lookup</c> in the overridden package finds).</summary>
     public UserFunction? Overridden { get; set; }
+
+    /// <summary>EX3: every declaration said <c>override-extension-function="no"</c> and a host function has this name and arity, so the host function is what a call finds.</summary>
+    public bool HostWins { get; set; }
 }
 
 /// <summary>Handling of the top-level <c>xsl:function</c> declaration.</summary>
@@ -114,11 +117,19 @@ internal static partial class UserFunctions
     /// <summary>Pass 1: makes the function known to every expression of the stylesheet (name and arity), before any expression is compiled.</summary>
     public static void Predeclare(CompileContext cc, XElement el)
     {
-        CompileContext.YesNo(el, "override", true); // validated (XTSE0020); stylesheet functions always override library functions of other namespaces
+        bool overrideLibrary = CompileContext.YesNo(el, "override", true); // validated (XTSE0020); stylesheet functions always override library functions of other namespaces
+        if (el.Attribute("override-extension-function") != null) overrideLibrary = CompileContext.YesNo(el, "override-extension-function", true);
         var (name, ps) = Header(cc.RootScopeFor(el), el);
         var key = (name, ps.Length);
-        if (cc.UserFunctions.ContainsKey(key)) return;
+        if (cc.UserFunctions.TryGetValue(key, out var known))
+        {
+            // Declarations of one name and arity share a slot; the host function stays in force only when every one of them asks for that.
+            if (overrideLibrary && known.HostWins) { known.HostWins = false; RegisterSlot(cc, name, ps.Length, known); }
+            return;
+        }
         var slot = new FunctionSlot();
+        // EX3: override-extension-function="no" (or override="no"): a host extension function of the same name and arity wins and the declaration is not callable.
+        if (!overrideLibrary && cc.Options.ActiveExtensionFunctions is { } ext && ext.Contains(name, ps.Length)) slot.HostWins = true;
         cc.UserFunctions[key] = slot;
         RegisterSlot(cc, name, ps.Length, slot);
     }
@@ -126,6 +137,7 @@ internal static partial class UserFunctions
     /// <summary>Makes the function that <paramref name="slot"/> holds callable from the expressions of <paramref name="cc"/> (S6 also does this for the functions that a package acquires from a used package).</summary>
     internal static void RegisterSlot(CompileContext cc, QName name, int arity, FunctionSlot slot)
     {
+        if (slot.HostWins) return;   // EX3: the host function keeps the name
         cc.Functions.Register(name, arity, (dc, args) =>
         {
             var fn = slot.Winner!;
@@ -168,6 +180,6 @@ internal static partial class UserFunctions
             if (existing.Precedence > d.Precedence) return;
         }
         slot.Winner = function;
-        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) Maps.FunctionSignatures.Register(cc, name, types, resultType);
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && !slot.HostWins) Maps.FunctionSignatures.Register(cc, name, types, resultType);
     }
 }
