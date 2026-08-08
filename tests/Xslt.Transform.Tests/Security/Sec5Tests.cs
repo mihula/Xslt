@@ -98,6 +98,41 @@ public sealed class Sec5Tests
     }
 
     [Fact]
+    public void OutputLimit_CountsMarkup_EmptyElementsAreNotFree()
+    {
+        var l = new SecurityLimits { MaxOutputCharacters = 1000 };
+        Assert.Equal("XSEC0002", Code("<xsl:for-each select=\"1 to 100000\"><a/></xsl:for-each>", l));
+        Assert.Equal("XSEC0002", Code("<xsl:for-each select=\"1 to 100000\"><xsl:comment/></xsl:for-each>", l));
+        Assert.Equal("XSEC0002", Code("<xsl:variable name=\"n\" select=\"/doc\"/><xsl:for-each select=\"1 to 100000\"><xsl:copy-of select=\"$n\"/></xsl:for-each>", l));
+        Assert.Contains("<a/>", Run("<xsl:for-each select=\"1 to 10\"><a/></xsl:for-each>", l));
+    }
+
+    [Fact]
+    public void Limits_ApplyInsideFunctionsPatternsKeysAndSorts()
+    {
+        string evil = $"matches({Evil}, '^(a+)+$')";
+        var o = new XsltCompilerOptions();
+        o.Security.Limits = Rx;
+        string decls = $"<xsl:function name=\"f:x\"><xsl:sequence select=\"{evil}\"/></xsl:function><xsl:key name=\"k\" match=\"doc\" use=\"{evil}\"/>"
+            + $"<xsl:template match=\"doc[{evil}]\" mode=\"p\">m</xsl:template>";
+        string[] bodies =
+        [
+            "<xsl:value-of select=\"f:x()\"/>",
+            "<xsl:value-of select=\"count(key('k', 'true'))\"/>",
+            $"<xsl:for-each select=\"(1,2)\"><xsl:sort select=\"{evil}\"/>x</xsl:for-each>",
+            "<xsl:apply-templates select=\"doc\" mode=\"p\"/>",
+        ];
+        foreach (var body in bodies)
+        {
+            string sheet = T.Body(body, "xmlns:f=\"urn:f\"").Replace("</xsl:stylesheet>", decls + "</xsl:stylesheet>");
+            var t = T.Compile(sheet, o).CreateTransformation();
+            t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
+            string code = "NO-ERROR"; try { t.Transform(); } catch (XPathErrorException ex) { code = ex.ErrorCode; }
+            Assert.True(code == "XSEC0006", body + " -> " + code);
+        }
+    }
+
+    [Fact]
     public void Permissive_IsUnchanged()
     {
         const string body = "<xsl:for-each select=\"1 to 100\"><xsl:text>0123456789</xsl:text></xsl:for-each>";

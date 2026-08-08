@@ -108,6 +108,27 @@ public class Sec5LimitTests
     }
 
     [Fact]
+    public void SequenceLimit_AggregatingExpressions()
+    {
+        var p = WithLimits(new SecurityLimits { MaxSequenceLength = 100 });
+        Assert.Equal("XSEC0002", Code("count(for $i in 1 to 100, $j in 1 to 100 return $i)", p));
+        Assert.Equal("XSEC0002", Code("count((1 to 100) ! (1 to 100))", p));
+        Assert.Equal("XSEC0002", Code("count(((1 to 60), (1 to 60)))", p));
+        Assert.Equal("100", Eval("count(for $i in 1 to 10, $j in 1 to 10 return $i)", p));
+        Assert.Equal("100", Eval("count((1 to 10) ! (1 to 10))", p));
+        Assert.Equal("10000", Eval("count((1 to 100) ! (1 to 100))", null));
+    }
+
+    [Fact]
+    public void F5Reproducer_IsRejectedQuickly()
+    {
+        var p = WithLimits(new SecurityLimits { MaxSequenceLength = 1_000_000, MaxStringLength = 1_000_000 });
+        var sw = Stopwatch.StartNew();
+        Assert.Equal("XSEC0002", Code("string-join((1 to 2000000000) ! 'x')", p));
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5), sw.Elapsed.ToString());
+    }
+
+    [Fact]
     public void SequenceLimit_Unset_IsUnchanged()
     {
         Assert.Equal("100000", Eval("count(1 to 100000)", null));

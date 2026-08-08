@@ -66,7 +66,7 @@ public static partial class XPathEvaluator
             case For f:
                 {
                     var b = new Seq.Builder();
-                    EvalFor(f, 0, c, ref b);
+                    EvalFor(f, 0, c, ref b, c.Security?.Limits.MaxSequenceLength ?? long.MaxValue);
                     return b.ToSequence();
                 }
             case Quantified q: return XsBoolean.Of(EvalQuantified(q, 0, c));
@@ -120,7 +120,12 @@ public static partial class XPathEvaluator
         if (items.Length == 0) return Seq.Empty;
         if (items.Length == 1) return Eval(items[0], c);
         var b = new Seq.Builder();
-        for (int i = 0; i < items.Length; i++) AddAll(ref b, Eval(items[i], c));
+        long maxSeq = c.Security?.Limits.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
+        for (int i = 0; i < items.Length; i++)
+        {
+            AddAll(ref b, Eval(items[i], c));
+            if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
+        }
         return b.ToSequence();
     }
 
@@ -432,11 +437,12 @@ public static partial class XPathEvaluator
 
     // ------------------------------------------------------------------ for / quantified
 
-    private static void EvalFor(For f, int idx, DynamicContext c, ref Seq.Builder b)
+    private static void EvalFor(For f, int idx, DynamicContext c, ref Seq.Builder b, long maxSeq)
     {
         if (idx == f.Bindings.Length)
         {
             AddAll(ref b, Eval(f.Return, c));
+            if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
             return;
         }
         ref readonly var bind = ref f.Bindings[idx];
@@ -446,7 +452,7 @@ public static partial class XPathEvaluator
         for (int i = 0; i < n; i++)
         {
             c.Scope = new VarScope(bind.Var, seq[i], saved);
-            EvalFor(f, idx + 1, c, ref b);
+            EvalFor(f, idx + 1, c, ref b, maxSeq);
         }
         c.Scope = saved;
     }
@@ -519,12 +525,14 @@ public static partial class XPathEvaluator
         if (n == 0) return Seq.Empty;
         var item = c.ContextItem; int pos = c.Position, size = c.Size;
         var b = new Seq.Builder();
+        long maxSeq = c.Security?.Limits.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
         try
         {
             for (int i = 0; i < n; i++)
             {
                 c.ContextItem = left[i]; c.Position = i + 1; c.Size = n;
                 AddAll(ref b, Eval(m.Right, c));
+                if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
             }
         }
         finally { c.ContextItem = item; c.Position = pos; c.Size = size; }
