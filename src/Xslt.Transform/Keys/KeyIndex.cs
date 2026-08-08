@@ -116,6 +116,7 @@ internal sealed class KeyIndexes
 
     private static void Index(KeySet set, INode node, DynamicContext dc, ExecContext ctx, CurrentHolder holder, AtomicMap<KeyBucket> map, CompositeTrie? trie)
     {
+        ctx.Run.Budget?.Tick();
         foreach (var def in set.Definitions)
         {
             bool matches = false;

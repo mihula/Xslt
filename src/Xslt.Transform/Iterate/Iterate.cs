@@ -83,10 +83,12 @@ internal sealed class IterateInstruction(XPathExpression select, IterateParam[] 
         var savedCurrent = holder.Value;
         var outer = ctx.WithoutCurrentRule();   // no current template rule inside the loop, as in xsl:for-each
         bool broken = false;
+        var budget = ctx.Run.Budget;
         try
         {
             for (int i = 0; i < n && !broken; i++)
             {
+                budget?.Tick();
                 var item = items[i];
                 var it = outer.Fork();
                 it.Dc.ContextItem = item; it.Dc.Position = i + 1; it.Dc.Size = n;

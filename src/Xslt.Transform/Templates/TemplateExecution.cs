@@ -19,10 +19,12 @@ internal static class TemplateExecution
         var holder = run.Current;
         var saved = holder.Value;
         int n = nodes.Count;
+        var budget = run.Budget;
         try
         {
             for (int i = 0; i < n; i++)
             {
+                budget?.Tick();
                 var item = nodes[i];
                 if (item is not INode && !v30)
                     throw new XsltDynamicException("XTTE0520", "xsl:apply-templates selected an item that is not a node");
@@ -45,6 +47,7 @@ internal static class TemplateExecution
     {
         RecursionGuard.Check();
         var run = ctx.Run;
+        run.Budget?.Tick();
         var info = run.Model.ModeTable.Get(mode);
         bool failOnMultiple = run.Model.FailOnMultipleMatch || info.FailOnMultipleMatch;
         var holder = run.Current;

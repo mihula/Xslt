@@ -84,6 +84,23 @@ public sealed partial class XsltTransformation
     /// <summary>Runs the transformation. Dynamic errors raise <see cref="XsltDynamicException"/> with the W3C code.</summary>
     public XdmResult Transform() => OnLargeStack(Run);
 
+    /// <summary>Runs the transformation; cancelling <paramref name="cancellationToken"/> aborts it with XSEC0004 (see <see cref="CancellationToken"/>).</summary>
+    public XdmResult Transform(CancellationToken cancellationToken)
+    {
+        CancellationToken = cancellationToken;
+        return OnLargeStack(Run);
+    }
+
+    /// <summary>
+    /// Cooperative cancellation of this run (also honoured by <c>TransformTo</c>): polled every 1024 execution steps, so it works only together with a
+    /// token that can be cancelled; the run then fails with XSEC0004, which <c>xsl:try</c> does not catch. Default: none, and no cost.
+    /// Together with <c>SecurityLimits.MaxSteps</c> and <c>WallClockTimeout</c> it forms the <see cref="XPath.Security.ExecutionBudget"/> of the run.
+    /// </summary>
+    public CancellationToken CancellationToken { get; set; }
+
+    /// <summary>The budget shared with an enclosing run (for nested runs, SEC9); null: the run creates its own from the policy limits and <see cref="CancellationToken"/>.</summary>
+    internal XPath.Security.ExecutionBudget? SharedBudget { get; set; }
+
     // Templates recurse on the native stack: run on a thread with a large stack so that deep (but legitimate) recursion works.
     private static T OnLargeStack<T>(Func<T> body)
     {
@@ -103,6 +120,7 @@ public sealed partial class XsltTransformation
     private XdmResult Run()
     {
         try { return RunCore(); }
+        catch (OperationCanceledException) { throw XsltDynamicException.FromXPath(SecurityPolicyException.Cancelled("The transformation was cancelled")); }
         catch (XPathException e) { throw XsltDynamicException.FromXPath(e); }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
     }
@@ -112,6 +130,7 @@ public sealed partial class XsltTransformation
         var model = _executable.Model;
         var run = new RunState { Model = model, Transformation = this };
         var policy = Policy;
+        run.Budget = SharedBudget ?? ExecutionBudget.Create(policy.Limits, CancellationToken);   // null without a limit: no tick anywhere
         run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
 
         var rules = model.Whitespace;

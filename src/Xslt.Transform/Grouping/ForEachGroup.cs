@@ -123,6 +123,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
             int[]? order = _sorter?.Order(ctx, firstSeq, i => Enter(state, groups[i]));
             for (int k = 0; k < g; k++)
             {
+                ctx.Run.Budget?.Tick();
                 int gi = order == null ? k : order[k];
                 var group = groups[gi];
                 Enter(state, group);
