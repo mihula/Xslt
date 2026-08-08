@@ -25,15 +25,20 @@ public sealed class XsltSecurityOptions
     public IList<string> AllowedOutputDirectories { get; } = [];
 
     /// <summary>Resource limits carried into the policy (only <see cref="SecurityLimits.MaxEntityCharacters"/> is mirrored by <see cref="MaxCharactersFromEntities"/>; the other limits are not yet enforced).</summary>
-    public SecurityLimits Limits { get; set; } = new();
+    public SecurityLimits Limits { get; set; } = DefaultLimits;
     /// <summary>Enabled capabilities (default: dynamic evaluation and <c>fn:transform</c> on). <c>Network</c>, <c>ExternalDtd</c> and <c>ResultDocumentFiles</c> are derived by <see cref="Build"/>.</summary>
     public SecurityFeatures Features { get; set; } = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform;
     /// <summary>Message redaction.</summary>
-    public SecurityRedaction Redaction { get; set; } = new();
+    public SecurityRedaction Redaction { get; set; } = DefaultRedaction;
 
     // Settings of the policy that this builder has no property of its own for (hosts, ports, redirects, ...), carried through From/Build.
-    private UriPolicy _readExtras = new();
-    private UriPolicy _writeExtras = new();
+    private UriPolicy _readExtras = DefaultUri;
+    private UriPolicy _writeExtras = DefaultUri;
+    // Shared immutable defaults: a builder allocates none of them (the records are immutable).
+    private static readonly UriPolicy DefaultUri = new();
+    private static readonly SecurityLimits DefaultLimits = new();
+    private static readonly SecurityRedaction DefaultRedaction = new();
+    private SecurityPolicy? _source;   // the policy this builder was created from; returned by Build() while nothing was changed (no allocation)
 
     /// <summary>The preset <see cref="SecurityPolicy.Permissive"/> as a builder: everything local is allowed, DTDs with external subsets are loaded; the network stays off. For trusted inputs and conformance testing.</summary>
     public static XsltSecurityOptions Permissive => From(SecurityPolicy.Permissive);
@@ -54,6 +59,7 @@ public sealed class XsltSecurityOptions
             Redaction = policy.Redaction,
             _readExtras = policy.Read,
             _writeExtras = policy.Write,
+            _source = policy,
         };
         foreach (var d in policy.Read.BaseDirectories) o.AllowedDirectories.Add(d);
         foreach (var d in policy.Write.BaseDirectories) o.AllowedOutputDirectories.Add(d);
@@ -67,13 +73,15 @@ public sealed class XsltSecurityOptions
         if (AllowNetwork) features |= SecurityFeatures.Network;
         if (Dtd == DtdMode.ExternalSubset) features |= SecurityFeatures.ExternalDtd;
         if (ResultDocumentAccess != FileAccessMode.Deny) features |= SecurityFeatures.ResultDocumentFiles;
+        var schemes = AllowNetwork ? (_readExtras.AllowsNetwork ? _readExtras.Schemes : UriPolicy.NetworkSchemes) : UriPolicy.FileSchemes;
+        if (_source is { } src && Unchanged(src, features, schemes)) return src;
         return new SecurityPolicy
         {
             Dtd = Dtd,
             Read = _readExtras with
             {
                 Files = FileAccess,
-                Schemes = AllowNetwork ? (_readExtras.AllowsNetwork ? _readExtras.Schemes : UriPolicy.NetworkSchemes) : UriPolicy.FileSchemes,
+                Schemes = schemes,
                 BaseDirectories = [.. AllowedDirectories],
             },
             Write = _writeExtras with { Files = ResultDocumentAccess, BaseDirectories = [.. AllowedOutputDirectories] },
@@ -82,6 +90,14 @@ public sealed class XsltSecurityOptions
             Redaction = Redaction,
         };
     }
+
+    private bool Unchanged(SecurityPolicy s, SecurityFeatures features, object? schemes) =>
+        Dtd == s.Dtd && FileAccess == s.Read.Files && ResultDocumentAccess == s.Write.Files && features == s.Features
+        && ReferenceEquals(Limits, s.Limits) && ReferenceEquals(Redaction, s.Redaction)
+        && MaxCharactersFromEntities == (s.Limits.MaxEntityCharacters ?? 0)
+        && ReferenceEquals(_readExtras, s.Read) && ReferenceEquals(_writeExtras, s.Write)
+        && ReferenceEquals(schemes, s.Read.Schemes)
+        && AllowedDirectories.SequenceEqual(s.Read.BaseDirectories) && AllowedOutputDirectories.SequenceEqual(s.Write.BaseDirectories);
 
     /// <summary>An independent builder with the same settings (alias of <see cref="Clone"/>).</summary>
     public XsltSecurityOptions ToBuilder() => Clone();
