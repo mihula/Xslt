@@ -56,9 +56,13 @@ internal sealed class CompileContext
 
     public void NoteAttributeSetUse(IEnumerable<QName> names) => AttributeSetUses.AddRange(names);
 
-    public CompileContext(XsltCompilerOptions options)
+    /// <summary>False when <c>xsl:evaluate</c> is off, by <see cref="XsltCompilerOptions.AllowDynamicEvaluation"/> or by the security policy.</summary>
+    public bool DynamicEvaluationAllowed { get; }
+
+    public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.Security.SecurityPolicy? policy = null)
     {
         Options = options;
+        DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.XPath.Security.SecurityFeatures.DynamicEvaluation));
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);

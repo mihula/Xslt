@@ -74,7 +74,7 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "system-property"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1390");
-            return XsString.Of(name.Namespace == XsltNs.Uri ? Functions.Defined.XsltFunctionSet.XsltProperty(name.Local, cc.Options.ProcessorVersion, cc.Functions, !cc.Options.AllowDynamicEvaluation) : "");
+            return XsString.Of(name.Namespace == XsltNs.Uri ? Functions.Defined.XsltFunctionSet.XsltProperty(name.Local, cc.Options.ProcessorVersion, cc.Functions, !cc.DynamicEvaluationAllowed) : "");
         });
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "function-available"), 1, 2, (c, a) =>
         {

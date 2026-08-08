@@ -1,3 +1,4 @@
+using Xslt.XPath.Security;
 using System.Text;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Packages;
@@ -14,7 +15,7 @@ namespace Xslt.Transform.Functions;
 /// stylesheet and delivers the result map. Installed on the global context of every run and, for contexts the engine does not create (static
 /// evaluation), through <see cref="TransformHookRegistry.Default"/>.
 /// </summary>
-internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOptions? runSecurity = null) : ITransformHook
+internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
@@ -146,7 +147,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOption
 
         // ---- the run
         var t = executable.CreateTransformation();
-        t.Security = (runSecurity ?? parent?.Security)?.Clone() ?? t.Security;
+        if ((runSecurity ?? parent?.Policy) is { } inherited) t.SetPolicy(inherited);
         t.RawResult = delivery == "raw";
         t.DocumentResolver = c.DocumentResolver;
         t.CollectionResolver = c.CollectionResolver;
@@ -262,11 +263,11 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XsltSecurityOption
         if (node != null && !(node.Count == 1 && node[0] is INode)) throw TypeError("stylesheet-node", "a single node");
 
         // The nested stylesheet and its modules are read under the security policy of the running transformation (the policy of the caller).
-        var security = (runSecurity ?? parent?.Security)?.Clone() ?? new XsltSecurityOptions();
-        var access = new AccessScope(security.Clone(), [parent?.BaseUri, staticBase]);
+        var security = runSecurity ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Legacy;
+        var access = new AccessScope(security, [parent?.BaseUri, staticBase]);
         var options = new XsltCompilerOptions
         {
-            Security = security,
+            Security = XsltSecurityOptions.From(security),
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
             AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)

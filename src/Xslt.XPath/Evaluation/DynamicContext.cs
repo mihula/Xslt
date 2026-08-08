@@ -100,6 +100,9 @@ public sealed class DynamicContext
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
     public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
 
+    /// <summary>The security policy of this evaluation, or null when the host set none (no allocation on the default path). Honoured by loaders as they are wired in SEC5 to SEC10.</summary>
+    public Xslt.XPath.Security.SecurityPolicy? Security { get; set; }
+
     /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
     public bool InDynamicInvocation { get; set; }
 

@@ -13,6 +13,8 @@ are marked *(unverified)*.
 4. **Limit errors:** limit and policy violations (XSEC*) abort the run and are NOT catchable by `xsl:try`/`xsl:catch`; host extension function errors (XEXT0001) stay catchable.
 5. Cost principle: checks sit at boundaries and must not add measurable cost on the default path (`quick --compare` gate).
 
+**Naming note (SEC4):** the owner's "Secure" preset is named `SecurityPolicy.Restricted` in code (see the amended SEC4 row). `SecurityPolicy.Legacy` is the behaviour before the policy existed (the defaults of `new XsltSecurityOptions()`), `Permissive` the old `XsltSecurityOptions.Permissive`.
+
 ## 1. Threat model and trust boundaries
 
 | Actor | In scope | Notes |
@@ -151,7 +153,7 @@ because runners use the Permissive profile; new tests in `tests/Xslt.Transform.T
 |---|---|---|---|---|
 | SEC2 | Quick fixes F1, F9, F12, F6 (copy flags into nested fn:transform): json-doc via policy, parse-xml settings, unparsed-entities via `Access.Open`. Pure bug fixes, defaults unchanged for the policy-conforming cases. | `JsonFunctions.cs`, `XsltXmlParserHook.S8d.cs`, `XsltFunctionSet.S8d.cs`, `UnparsedEntities.cs`, `FnTransform.S8d.cs`, XSLT hook registration | none | 1 |
 | SEC3 | Parser and evaluator depth limits (F3): depth counters in `ParserCore`, XML nesting in the stylesheet reader, evaluator; `XSEC0002`. Tests: nesting 100 000 gives an error not a crash (run in a subprocess test). | `Xslt.XPath/Parsing/**`, `Evaluation/*`, `Errors.cs` | none | 1 |
-| SEC4 | `SecurityPolicy` type + `Limits`, move `AccessScope` to `Xslt.XPath`, keep `XsltSecurityOptions` as builder, `DynamicContext.Security`, error codes, `Secure`/`Permissive` presets (defaults not yet flipped). | `Security/*`, `DynamicContext.cs`, `XsltCompiler*`, `XsltTransformation*` | SEC2, SEC3 (touch same files) | 2 |
+| SEC4 (**done**: data model, presets `Restricted`/`Permissive`/`Legacy`, `DynamicContext.Security`, XSEC0002..0006, XSEC non-catchable; limits and features other than entity cap and `DynamicEvaluation` are carried but enforced by SEC5-SEC10) | `SecurityPolicy` type + `Limits`, move `AccessScope` to `Xslt.XPath`, keep `XsltSecurityOptions` as builder, `DynamicContext.Security`, error codes, `Secure`/`Permissive` presets (defaults not yet flipped). | `Security/*`, `DynamicContext.cs`, `XsltCompiler*`, `XsltTransformation*` | SEC2, SEC3 (touch same files) | 2 |
 | SEC5 | Regex budget (F4) and string/sequence/output limits (F5 part): `MatchTimeout`, pre-checks in concat, `string-join`, `replicate`-like ops, `MaxOutputCharacters` in sinks. | `RegexTranslator.cs`, string functions, `Output/*` | SEC4 | 3 (parallel with SEC6, SEC7) |
 | SEC6 | Fuel counter, wall-clock timeout, `CancellationToken` (F5 rest): tick in function calls, templates, iterate, loops, sort comparer; `Transform(CancellationToken)`; `XSEC0003/4`. | `Runtime/*`, `Iterate/`, `Sorting/`, `Keys/`, `Accumulators/` | SEC4 | 3 |
 | SEC7 | URI policy: host/port/scheme allow-list, redirects, private-address block, size/timeout from policy, path canonicalisation and symlink resolution (F8, F11, F14), write rules and no-overwrite (F7). | `Security/AccessScope.cs`, `ResultDocument.cs`, `T11` | SEC4 | 3 |

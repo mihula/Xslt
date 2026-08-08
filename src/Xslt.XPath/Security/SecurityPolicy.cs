@@ -1,0 +1,173 @@
+namespace Xslt.Transform
+{
+    /// <summary>How a DOCTYPE in a stylesheet, source or <c>document()</c> input is handled.</summary>
+    public enum DtdMode
+    {
+        /// <summary>A DOCTYPE is an error.</summary>
+        Prohibit,
+        /// <summary>The internal subset is processed (entities, ID attributes); external DTD subsets and external entities are never loaded. The default.</summary>
+        InternalSubset,
+        /// <summary>External DTD subsets and external entities are loaded, subject to the file and network policy.</summary>
+        ExternalSubset,
+    }
+
+    /// <summary>Which local files may be read or written.</summary>
+    public enum FileAccessMode
+    {
+        /// <summary>No access.</summary>
+        Deny,
+        /// <summary>Only below the base directories (see docs/security.md) and the explicitly allowed directories. The default.</summary>
+        BaseRelative,
+        /// <summary>Any local path.</summary>
+        Unrestricted,
+    }
+}
+
+namespace Xslt.XPath.Security
+{
+    using Xslt.Transform;
+
+    /// <summary>Capabilities the policy can switch on or off as a whole. The members <see cref="Network"/>, <see cref="ExternalDtd"/> and <see cref="ResultDocumentFiles"/> mirror other settings and are kept consistent by the builder.</summary>
+    [Flags]
+    public enum SecurityFeatures
+    {
+        /// <summary>Nothing enabled.</summary>
+        None = 0,
+        /// <summary><c>xsl:evaluate</c>.</summary>
+        DynamicEvaluation = 1,
+        /// <summary><c>fn:transform</c>.</summary>
+        FnTransform = 2,
+        /// <summary>Network reads (derived from <see cref="UriPolicy.Schemes"/> by the builder).</summary>
+        Network = 4,
+        /// <summary>External DTD subsets and entities (derived from <see cref="SecurityPolicy.Dtd"/> by the builder).</summary>
+        ExternalDtd = 8,
+        /// <summary>Writing <c>xsl:result-document</c> files (derived from <see cref="SecurityPolicy.Write"/> by the builder).</summary>
+        ResultDocumentFiles = 16,
+        /// <summary>Environment variables (not yet provided by the engine).</summary>
+        Environment = 32,
+        /// <summary>Host extension functions (not yet provided by the engine).</summary>
+        ExtensionFunctions = 64,
+    }
+
+    /// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Settings marked "not yet enforced" are carried for the work packages SEC5 to SEC10.</summary>
+    public sealed record UriPolicy
+    {
+        internal static readonly IReadOnlyList<string> FileSchemes = ["file"];
+        internal static readonly IReadOnlyList<string> NetworkSchemes = ["file", "http", "https"];
+
+        /// <summary>Local file access mode.</summary>
+        public FileAccessMode Files { get; init; } = FileAccessMode.BaseRelative;
+        /// <summary>Schemes the built-in loaders may handle (default <c>file</c>; <c>http</c>/<c>https</c> mean network access).</summary>
+        public IReadOnlyList<string> Schemes { get; init; } = FileSchemes;
+        /// <summary>Allowed hosts for network access, exact or <c>*.suffix</c> (not yet enforced).</summary>
+        public IReadOnlyList<string> Hosts { get; init; } = [];
+        /// <summary>Allowed ports for network access; empty means the scheme default (not yet enforced).</summary>
+        public IReadOnlyList<int> Ports { get; init; } = [];
+        /// <summary>Extra directories accessible under <see cref="FileAccessMode.BaseRelative"/>.</summary>
+        public IReadOnlyList<string> BaseDirectories { get; init; } = [];
+        /// <summary>Block loopback, link-local, private and metadata addresses (not yet enforced).</summary>
+        public bool DenyPrivateAddresses { get; init; } = true;
+        /// <summary>Maximum redirect hops, 0 = none (not yet enforced).</summary>
+        public int MaxRedirects { get; init; } = 3;
+        /// <summary>Maximum bytes read from one network resource.</summary>
+        public long MaxBytes { get; init; } = 50L * 1024 * 1024;
+        /// <summary>Network timeout (not yet enforced per policy).</summary>
+        public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
+        /// <summary>Optional extra rule evaluated last; returning false denies. It can only narrow the other rules.</summary>
+        public Func<Uri, bool>? Custom { get; init; }
+
+        /// <summary>True when <see cref="Schemes"/> contains <c>http</c> or <c>https</c>.</summary>
+        public bool AllowsNetwork
+        {
+            get
+            {
+                foreach (var s in Schemes) if (s is "http" or "https") return true;
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Resource limits; null means unlimited. Only <see cref="MaxEntityCharacters"/> is enforced today (the other limits arrive with SEC5 to SEC10).</summary>
+    public sealed record SecurityLimits
+    {
+        /// <summary>Characters one document may get from entity expansion.</summary>
+        public long? MaxEntityCharacters { get; init; } = 1_000_000;
+        /// <summary>Nesting depth of expressions and stylesheet elements (not yet enforced from the policy; see <c>XsltCompilerOptions.MaxExpressionDepth</c>).</summary>
+        public int? MaxExpressionDepth { get; init; }
+        /// <summary>Depth of template and function recursion (not yet enforced).</summary>
+        public int? MaxRecursionDepth { get; init; }
+        /// <summary>Nodes per document and run (not yet enforced).</summary>
+        public long? MaxNodes { get; init; }
+        /// <summary>Characters of output per run (not yet enforced).</summary>
+        public long? MaxOutputCharacters { get; init; }
+        /// <summary>Length of a string (not yet enforced).</summary>
+        public long? MaxStringLength { get; init; }
+        /// <summary>Length of a sequence (not yet enforced).</summary>
+        public long? MaxSequenceLength { get; init; }
+        /// <summary>Bytes of one input document (not yet enforced).</summary>
+        public long? MaxDocumentBytes { get; init; }
+        /// <summary>Regular expression match timeout (not yet enforced).</summary>
+        public TimeSpan? RegexMatchTimeout { get; init; }
+        /// <summary>Evaluation steps (not yet enforced).</summary>
+        public long? MaxSteps { get; init; }
+        /// <summary>Wall-clock time of a run (not yet enforced).</summary>
+        public TimeSpan? WallClockTimeout { get; init; }
+    }
+
+    /// <summary>What error messages may reveal.</summary>
+    public sealed record SecurityRedaction
+    {
+        /// <summary>Replace absolute host paths in error messages (not yet enforced).</summary>
+        public bool RedactPaths { get; init; }
+    }
+
+    /// <summary>
+    /// Immutable security policy shared by XPath, XQuery and XSLT: DTD handling, what the built-in loaders may read and write, resource limits,
+    /// feature switches and message redaction. Build one with <c>XsltSecurityOptions.Build()</c> or take a preset: <see cref="Restricted"/> (secure),
+    /// <see cref="Permissive"/> (trusted input, conformance runners) and <see cref="Legacy"/> (the behaviour before the policy existed). See docs/security.md.
+    /// </summary>
+    public sealed record SecurityPolicy
+    {
+        private const SecurityFeatures LegacyFeatures = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.ResultDocumentFiles;
+
+        /// <summary>DOCTYPE handling for every XML input.</summary>
+        public DtdMode Dtd { get; init; } = DtdMode.InternalSubset;
+        /// <summary>Rules for reading.</summary>
+        public UriPolicy Read { get; init; } = new();
+        /// <summary>Rules for writing result documents.</summary>
+        public UriPolicy Write { get; init; } = new();
+        /// <summary>Resource limits.</summary>
+        public SecurityLimits Limits { get; init; } = new();
+        /// <summary>Enabled capabilities.</summary>
+        public SecurityFeatures Features { get; init; } = LegacyFeatures;
+        /// <summary>Message redaction.</summary>
+        public SecurityRedaction Redaction { get; init; } = new();
+
+        /// <summary>The behaviour before the policy existed (the defaults of <c>new XsltSecurityOptions()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
+        public static SecurityPolicy Legacy { get; } = new();
+
+        /// <summary>Secure preset for untrusted stylesheets and documents: internal DTD subset, reads below the base directories without network, no result-document files, <c>xsl:evaluate</c> and <c>fn:transform</c> off, limits set (enforced progressively by SEC5 to SEC10), paths redacted.</summary>
+        public static SecurityPolicy Restricted { get; } = new()
+        {
+            Dtd = DtdMode.InternalSubset,
+            Read = new UriPolicy { Files = FileAccessMode.BaseRelative },
+            Write = new UriPolicy { Files = FileAccessMode.Deny },
+            Limits = new SecurityLimits
+            {
+                MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,
+                MaxOutputCharacters = 100_000_000, RegexMatchTimeout = TimeSpan.FromSeconds(2),
+            },
+            Features = SecurityFeatures.None,
+            Redaction = new SecurityRedaction { RedactPaths = true },
+        };
+
+        /// <summary>Trusted input and conformance testing: external DTD subsets, any local file for reading and writing, dynamic evaluation on, no limits except the entity cap; the network stays off.</summary>
+        public static SecurityPolicy Permissive { get; } = new()
+        {
+            Dtd = DtdMode.ExternalSubset,
+            Read = new UriPolicy { Files = FileAccessMode.Unrestricted },
+            Write = new UriPolicy { Files = FileAccessMode.Unrestricted },
+            Features = LegacyFeatures | SecurityFeatures.ExternalDtd,
+        };
+    }
+}

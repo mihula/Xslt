@@ -1,6 +1,8 @@
 using System.Xml;
 
-namespace Xslt.Transform.Security;
+using Xslt.Transform;
+
+namespace Xslt.XPath.Security;
 
 /// <summary>Raised inside resolvers (entity loading) when the policy denies an access; callers map it to <c>XSEC0001</c>.</summary>
 internal sealed class AccessDeniedException(string message) : Exception(message);
@@ -18,25 +20,25 @@ internal static class AccessDenial
 /// <summary>A security policy bound to the base directories of one compilation or run: decides and performs reads and writes of the built-in loaders.</summary>
 internal sealed class AccessScope
 {
-    private const int MaxNetworkBytes = 50 * 1024 * 1024;
+    private const int MaxNetworkBytes = 50 * 1024 * 1024;   // buffer cap of the shared HTTP client; the policy's MaxBytes can only lower the effective limit
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
     private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = MaxNetworkBytes });
 
     private readonly List<string> _readRoots = [];
     private readonly List<string> _writeRoots = [];
 
-    public XsltSecurityOptions Options { get; }
+    public SecurityPolicy Policy { get; }
 
-    /// <param name="options">The policy (not copied: pass a private copy).</param>
+    /// <param name="policy">The (immutable) policy.</param>
     /// <param name="baseUris">Locations (file URIs of documents or stylesheets) whose directories become readable roots.</param>
     /// <param name="outputBase">The base output URI whose directory becomes the writable root.</param>
-    public AccessScope(XsltSecurityOptions options, IEnumerable<string?> baseUris, Uri? outputBase = null)
+    public AccessScope(SecurityPolicy policy, IEnumerable<string?> baseUris, Uri? outputBase = null)
     {
-        Options = options;
+        Policy = policy;
         foreach (var b in baseUris) if (DirectoryOf(b) is { } d) _readRoots.Add(d);
-        foreach (var d in options.AllowedDirectories) if (FullDirectory(d) is { } f) _readRoots.Add(f);
+        foreach (var d in policy.Read.BaseDirectories) if (FullDirectory(d) is { } f) _readRoots.Add(f);
         if (outputBase != null && DirectoryOf(outputBase.AbsoluteUri) is { } o) _writeRoots.Add(o);
-        foreach (var d in options.AllowedOutputDirectories) if (FullDirectory(d) is { } f) _writeRoots.Add(f);
+        foreach (var d in policy.Write.BaseDirectories) if (FullDirectory(d) is { } f) _writeRoots.Add(f);
     }
 
     private static string? DirectoryOf(string? uri)
@@ -64,20 +66,23 @@ internal sealed class AccessScope
         return false;
     }
 
+    /// <summary>The optional extra rule of the policy (it can only narrow); null when it allows or is absent.</summary>
+    private static string? Custom(UriPolicy rules, Uri uri) => rules.Custom is { } f && !f(uri) ? $"'{uri}' is denied by the custom rule of the security policy" : null;
+
     private static bool IsNetwork(Uri u) => u.Scheme is "http" or "https";
 
     /// <summary>Null when the built-in loaders may read <paramref name="uri"/> (or do not handle its scheme at all), else the reason it is denied.</summary>
     public string? DenyRead(Uri uri)
     {
         if (!uri.IsAbsoluteUri) return null;
-        if (IsNetwork(uri)) return Options.AllowNetwork ? null : $"network access to '{uri}' is not enabled";
+        if (IsNetwork(uri)) return Policy.Read.AllowsNetwork ? Custom(Policy.Read, uri) : $"network access to '{uri}' is not enabled";
         if (!uri.IsFile) return null;
-        switch (Options.FileAccess)
+        switch (Policy.Read.Files)
         {
-            case FileAccessMode.Unrestricted: return null;
+            case FileAccessMode.Unrestricted: return Custom(Policy.Read, uri);
             case FileAccessMode.Deny: return $"file access to '{uri}' is denied";
             default:
-                if (uri.Host.Length == 0 && Under(uri.LocalPath, _readRoots)) return null;
+                if (uri.Host.Length == 0 && Under(uri.LocalPath, _readRoots)) return Custom(Policy.Read, uri);
                 return $"'{uri}' is outside the directories readable by the security policy";
         }
     }
@@ -85,12 +90,12 @@ internal sealed class AccessScope
     /// <summary>Null when a result document may be written to the file <paramref name="uri"/>, else the reason.</summary>
     public string? DenyWrite(Uri uri)
     {
-        switch (Options.ResultDocumentAccess)
+        switch (Policy.Write.Files)
         {
-            case FileAccessMode.Unrestricted: return null;
+            case FileAccessMode.Unrestricted: return Custom(Policy.Write, uri);
             case FileAccessMode.Deny: return $"writing result documents is denied ('{uri}')";
             default:
-                if (uri.Host.Length == 0 && Under(uri.LocalPath, _writeRoots)) return null;
+                if (uri.Host.Length == 0 && Under(uri.LocalPath, _writeRoots)) return Custom(Policy.Write, uri);
                 return $"'{uri}' is outside the directories writable by the security policy";
         }
     }
@@ -105,7 +110,8 @@ internal sealed class AccessScope
         {
             using var response = Http.Value.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxNetworkBytes) return null;
+            long cap = Math.Min(MaxNetworkBytes, Policy.Read.MaxBytes);
+            if (response.Content.Headers.ContentLength > cap) return null;
             var buffer = new MemoryStream();
             using (var s = response.Content.ReadAsStream())
             {
@@ -114,7 +120,7 @@ internal sealed class AccessScope
                 while ((n = s.Read(chunk, 0, chunk.Length)) > 0)
                 {
                     buffer.Write(chunk, 0, n);
-                    if (buffer.Length > MaxNetworkBytes) return null;
+                    if (buffer.Length > cap) return null;
                 }
             }
             buffer.Position = 0;
@@ -126,9 +132,9 @@ internal sealed class AccessScope
     /// <summary>Reader settings implementing the DTD policy; external loading is routed through this scope.</summary>
     public XmlReaderSettings ReaderSettings() => new()
     {
-        DtdProcessing = Options.Dtd == DtdMode.Prohibit ? DtdProcessing.Prohibit : DtdProcessing.Parse,
-        XmlResolver = Options.Dtd == DtdMode.ExternalSubset ? new PolicyResolver(this) : null,
-        MaxCharactersFromEntities = Options.MaxCharactersFromEntities,
+        DtdProcessing = Policy.Dtd == DtdMode.Prohibit ? DtdProcessing.Prohibit : DtdProcessing.Parse,
+        XmlResolver = Policy.Dtd == DtdMode.ExternalSubset ? new PolicyResolver(this) : null,
+        MaxCharactersFromEntities = Policy.Limits.MaxEntityCharacters ?? 0,
     };
 
     private sealed class PolicyResolver(AccessScope scope) : XmlResolver

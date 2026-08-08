@@ -86,7 +86,7 @@ internal static partial class XsltFunctionSet
         return entities.TryGetValue(name, out var e) ? e : null;
     }
 
-    private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri, Security.AccessScope access)
+    private static Dictionary<string, UnparsedEntity> LoadEntities(string? documentUri, global::Xslt.XPath.Security.AccessScope access)
     {
         var result = new Dictionary<string, UnparsedEntity>(StringComparer.Ordinal);
         if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile) return result;
@@ -99,15 +99,15 @@ internal static partial class XsltFunctionSet
             // The first declaration of an entity is binding, and the internal subset is read before the external one.
             Collect(m.Groups["internal"].Value, docUri, result);
             string? dtd = m.Groups["sys"].Success ? m.Groups["sys"].Value : m.Groups["sys2"].Success ? m.Groups["sys2"].Value : null;
-            if (dtd != null && access.Options.Dtd == DtdMode.ExternalSubset && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile)
+            if (dtd != null && access.Policy.Dtd == DtdMode.ExternalSubset && Uri.TryCreate(docUri, dtd, out var dtdUri) && dtdUri.IsFile)
                 Collect(ReadDeclarations(dtdUri, access), dtdUri, result);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Security.AccessDeniedException or RegexMatchTimeoutException) { /* unreadable, denied or hostile: no (more) unparsed entities */ }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or global::Xslt.XPath.Security.AccessDeniedException or RegexMatchTimeoutException) { /* unreadable, denied or hostile: no (more) unparsed entities */ }
         return result;
     }
 
     /// <summary>The first <see cref="MaxDeclarationScanCharacters"/> characters of the file, opened through <paramref name="access"/>; empty when it does not exist.</summary>
-    private static string ReadDeclarations(Uri file, Security.AccessScope access)
+    private static string ReadDeclarations(Uri file, global::Xslt.XPath.Security.AccessScope access)
     {
         using var stream = access.Open(file);
         if (stream == null) return "";

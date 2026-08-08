@@ -64,7 +64,7 @@ internal static partial class XsltFunctionSet
                 if (reader.NodeType == XmlNodeType.Element) return XsBoolean.True;
             return XsBoolean.False;
         }
-        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException or Security.AccessDeniedException or NotSupportedException or ArgumentException)
+        catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException or global::Xslt.XPath.Security.AccessDeniedException or NotSupportedException or ArgumentException)
         {
             return XsBoolean.False;
         }
