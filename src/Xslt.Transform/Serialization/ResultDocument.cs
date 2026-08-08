@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Serialization;
@@ -160,7 +161,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         else if (abs.IsFile)
         {
             if (run.Access.DenyWrite(abs) is { } reason) throw new XsltDynamicException("XSEC0001", $"Access denied: {reason}");
-            WriteFile(abs, result);
+            WriteFile(abs, result, run.Access);
         }
     }
 
@@ -169,19 +170,21 @@ internal sealed class ResultDocumentInstruction : Instruction
     internal static Encoding EncodingOf(SerializationParameters p) =>
         (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name)) ? Encoding.GetEncoding(name.Trim()) : new UTF8Encoding(false);
 
-    private static void WriteFile(Uri uri, XdmResult result)
+    private static void WriteFile(Uri uri, XdmResult result, AccessScope access)
     {
-        string path = uri.LocalPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string text = result.Serialize();
-        File.WriteAllText(path, text, EncodingOf(result.Serialization));
+        try
+        {
+            using var writer = new StreamWriter(access.OpenWrite(uri), EncodingOf(result.Serialization));
+            writer.Write(text);
+        }
+        catch (AccessDeniedException e) { throw new XsltDynamicException("XSEC0001", $"Access denied: {e.Message}"); }
     }
 
-    /// <summary>T11: opens the file of a streamed secondary result (same directory creation and encoding as <see cref="WriteFile"/>).</summary>
-    internal static TextWriter OpenFile(Uri uri, SerializationParameters p)
+    /// <summary>T11: opens the file of a streamed secondary result (same policy checks, directory creation and encoding as <see cref="WriteFile"/>).</summary>
+    internal static TextWriter OpenFile(Uri uri, SerializationParameters p, AccessScope access)
     {
-        string path = uri.LocalPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        return new StreamWriter(path, false, EncodingOf(p), 1 << 16);
+        try { return new StreamWriter(access.OpenWrite(uri), EncodingOf(p), 1 << 16); }
+        catch (AccessDeniedException e) { throw new XsltDynamicException("XSEC0001", $"Access denied: {e.Message}"); }
     }
 }

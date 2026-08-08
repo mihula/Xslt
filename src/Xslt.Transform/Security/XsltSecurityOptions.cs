@@ -24,6 +24,11 @@ public sealed class XsltSecurityOptions
     /// <summary>Additional directories writable under <see cref="FileAccessMode.BaseRelative"/>.</summary>
     public IList<string> AllowedOutputDirectories { get; } = [];
 
+    /// <summary>The remaining read rules of the policy (hosts, ports, private-address block, redirects, <c>MaxBytes</c>, <c>Timeout</c>, <c>Custom</c>). <c>Files</c>, <c>Schemes</c> and <c>BaseDirectories</c> of the value are ignored: <see cref="Build"/> takes them from the builder properties above. Network reads need <c>Hosts</c>.</summary>
+    public UriPolicy ReadRules { get => _readExtras; set => _readExtras = value ?? throw new ArgumentNullException(nameof(value)); }
+    /// <summary>The remaining write rules of the policy (<c>Overwrite</c>, <c>Custom</c>); <c>Files</c> and <c>BaseDirectories</c> are taken from the builder properties.</summary>
+    public UriPolicy WriteRules { get => _writeExtras; set => _writeExtras = value ?? throw new ArgumentNullException(nameof(value)); }
+
     /// <summary>Resource limits carried into the policy (only <see cref="SecurityLimits.MaxEntityCharacters"/> is mirrored by <see cref="MaxCharactersFromEntities"/>; the other limits are not yet enforced).</summary>
     public SecurityLimits Limits { get; set; } = DefaultLimits;
     /// <summary>Enabled capabilities (default: dynamic evaluation and <c>fn:transform</c> on). <c>Network</c>, <c>ExternalDtd</c> and <c>ResultDocumentFiles</c> are derived by <see cref="Build"/>.</summary>

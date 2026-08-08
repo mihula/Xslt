@@ -49,7 +49,7 @@ namespace Xslt.XPath.Security
         ExtensionFunctions = 64,
     }
 
-    /// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Settings marked "not yet enforced" are carried for the work packages SEC5 to SEC10.</summary>
+    /// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Settings marked "not yet enforced" are carried for the work packages SEC8 to SEC10.</summary>
     public sealed record UriPolicy
     {
         internal static readonly IReadOnlyList<string> FileSchemes = ["file"];
@@ -59,20 +59,24 @@ namespace Xslt.XPath.Security
         public FileAccessMode Files { get; init; } = FileAccessMode.BaseRelative;
         /// <summary>Schemes the built-in loaders may handle (default <c>file</c>; <c>http</c>/<c>https</c> mean network access).</summary>
         public IReadOnlyList<string> Schemes { get; init; } = FileSchemes;
-        /// <summary>Allowed hosts for network access, exact or <c>*.suffix</c> (not yet enforced).</summary>
+        /// <summary>Allowed hosts for network access, exact or <c>*.suffix</c> (<c>*.example.com</c> matches subdomains, not <c>example.com</c>). Empty: no host is allowed, so enabling the network schemes alone reads nothing.</summary>
         public IReadOnlyList<string> Hosts { get; init; } = [];
-        /// <summary>Allowed ports for network access; empty means the scheme default (not yet enforced).</summary>
+        /// <summary>Allowed ports for network access; empty means the scheme default only.</summary>
         public IReadOnlyList<int> Ports { get; init; } = [];
         /// <summary>Extra directories accessible under <see cref="FileAccessMode.BaseRelative"/>.</summary>
         public IReadOnlyList<string> BaseDirectories { get; init; } = [];
-        /// <summary>Block loopback, link-local, private and metadata addresses (not yet enforced).</summary>
+        /// <summary>Block loopback, link-local, private, multicast and metadata addresses; checked after DNS resolution on the address actually connected. Set false for intranet or local test servers.</summary>
         public bool DenyPrivateAddresses { get; init; } = true;
-        /// <summary>Maximum redirect hops, 0 = none (not yet enforced).</summary>
+        /// <summary>Maximum redirect hops, 0 = none; every hop is checked against the rules again.</summary>
         public int MaxRedirects { get; init; } = 3;
         /// <summary>Maximum bytes read from one network resource.</summary>
         public long MaxBytes { get; init; } = 50L * 1024 * 1024;
-        /// <summary>Network timeout (not yet enforced per policy).</summary>
+        /// <summary>Timeout of one network read, including redirects and the body.</summary>
         public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
+        /// <summary>Allow a redirect to another host (it must pass the host allow-list as well). Default false: same host only.</summary>
+        public bool FollowCrossHostRedirects { get; init; }
+        /// <summary>Writing only: replace an existing file. Default true (the behaviour before SEC7); <see cref="SecurityPolicy.Restricted"/> sets false (an existing file is never overwritten).</summary>
+        public bool Overwrite { get; init; } = true;
         /// <summary>Optional extra rule evaluated last; returning false denies. It can only narrow the other rules.</summary>
         public Func<Uri, bool>? Custom { get; init; }
 
@@ -151,7 +155,7 @@ namespace Xslt.XPath.Security
         {
             Dtd = DtdMode.InternalSubset,
             Read = new UriPolicy { Files = FileAccessMode.BaseRelative },
-            Write = new UriPolicy { Files = FileAccessMode.Deny },
+            Write = new UriPolicy { Files = FileAccessMode.Deny, Overwrite = false },
             Limits = new SecurityLimits
             {
                 MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,

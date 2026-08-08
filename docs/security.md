@@ -11,8 +11,7 @@ See [security-analysis.md](security-analysis.md) for the threat model review, kn
 Untrusted stylesheets and/or untrusted source documents. Attacks considered: XXE (external entities / external DTD subset reading
 local files or URLs), entity expansion ("billion laughs"), `document()`/`doc()`/`unparsed-text()`/`xsl:include`/`xsl:import`
 reading arbitrary files or doing SSRF, and `xsl:result-document` overwriting arbitrary files. Out of scope: CPU/memory exhaustion by
-the stylesheet logic itself, symbolic links and junctions inside an allowed directory (paths are compared lexically), and
-resolvers supplied by the host.
+the stylesheet logic itself and resolvers supplied by the host.
 
 ## Defaults and options
 
@@ -37,6 +36,27 @@ Presets: `SecurityPolicy.Legacy` (today's defaults, still what you get without c
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set).
 The defaults are not flipped yet. Today the policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
 the other limits, `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+
+## URI and path policy (SEC7)
+
+Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access is unchanged. The defaults are not flipped yet (SEC10).
+
+**Local paths** (`BaseRelative` read and write). The path is canonicalised (`Path.GetFullPath`: `.`/`..` removed, 8.3 names expanded), UNC and device paths (`\server\share`, `\?\`, `\.\`, `CON`/`NUL`) and NTFS streams (`file.xml:stream`) are refused, then every symbolic link and junction on the final path and on each existing parent is followed (`FileSystemInfo.ResolveLinkTarget(true)`) and the physical path is tested against the likewise resolved roots with the OS case rule. A link that leaves the roots is `XSEC0001`; a link that stays inside is followed. Files are opened by the resolved path with `FileShare.Read` and the resolution is repeated after the open (a swapped link gives `XSEC0001`). Roots are resolved lazily on the first check.
+
+**Writing** (`xsl:result-document` to a file, also the streamed variant). Directories are created only below the allowed root. `UriPolicy.Overwrite` (default `true`, `Restricted` sets `false`) controls replacing an existing file; with `false` the file is created with `FileMode.CreateNew` and an existing one is `XSEC0001`. With `ResultDocumentAccess = Deny` (the `Restricted` shape) nothing is written to files unless `AllowedOutputDirectories` names an output root (only those roots, not the directory of `BaseOutputUri`) or a `ResultDocumentHandler` is set.
+
+**Network** (needs `AllowNetwork`, i.e. `http`/`https` in `Read.Schemes`):
+
+| Rule | Behaviour |
+|---|---|
+| Host allow-list | `UriPolicy.Hosts`, exact or `*.suffix` (subdomains only). Empty means no host is allowed: enabling the network alone reads nothing. Credentials in the URI are refused. |
+| Ports | `UriPolicy.Ports`; empty means the scheme default only. |
+| Private addresses | `DenyPrivateAddresses` (default `true`) refuses loopback, unspecified, RFC 1918, 100.64/10, link-local (including 169.254.169.254), multicast/reserved, IPv6 ULA/link-local/site-local, IPv4-mapped, 6to4 and NAT64 forms. Checked after DNS resolution on the address actually connected (`SocketsHttpHandler.ConnectCallback`); set `false` for an intranet or a local test server. No proxy is used. |
+| Redirects | Handled manually, at most `MaxRedirects` (default 3, 0 = none); every hop runs the full check again (scheme, host, port, `Custom`). Same host only unless `FollowCrossHostRedirects`; never to a non-http(s) URI or from https to http. A violation is `XSEC0001`. |
+| Size and time | `MaxBytes` (a larger body is treated as not retrievable, `FODC0002`) and `Timeout` (whole read including redirects and body; expiry is `FODC0002`). |
+
+Builder access: `XsltSecurityOptions.ReadRules` / `WriteRules` carry `Hosts`, `Ports`, `DenyPrivateAddresses`, `MaxRedirects`, `FollowCrossHostRedirects`, `MaxBytes`, `Timeout`, `Overwrite`, `Custom` (the file mode, schemes and directories stay on the builder properties).
+Behaviour change of this package: with `AllowNetwork = true` and no `Hosts` the network used to be open to every host; it now reads nothing until a host is allowed.
 
 ## Dynamic evaluation
 
