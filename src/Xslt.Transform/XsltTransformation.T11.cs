@@ -97,6 +97,6 @@ public sealed partial class XsltTransformation
         if (ResultDocumentWriter?.Invoke(uri, p) is { } writer) return () => writer;
         if (ResultDocumentHandler != null || !uri.IsFile) return null;
         if (run.Access.DenyWrite(uri) is { } reason) throw new XsltDynamicException("XSEC0001", $"Access denied: {reason}");
-        return () => ResultDocumentInstruction.OpenFile(uri, p);
+        return () => ResultDocumentInstruction.OpenFile(uri, p, run.Access);
     }
 }

@@ -105,7 +105,11 @@ public sealed class SecurityTests : IDisposable
 
     [Fact]
     public void DocOfANetworkUriWithOptInReachesTheNetwork() =>
-        Assert.Equal("FODC0002", Code("<xsl:value-of select=\"doc('http://127.0.0.1:1/x.xml')\"/>", setup: t => t.Security.AllowNetwork = true));
+        Assert.Equal("FODC0002", Code("<xsl:value-of select=\"doc('http://127.0.0.1:1/x.xml')\"/>", setup: t =>
+        {
+            t.Security.AllowNetwork = true;
+            t.Security.ReadRules = new Xslt.XPath.Security.UriPolicy { Hosts = ["127.0.0.1"], Ports = [1], DenyPrivateAddresses = false };   // SEC7: the network needs an allow-list; loopback needs the opt-out
+        }));
 
     [Fact]
     public void ADocumentResolverIsTrustedAndFallsBackToThePolicyCheckedLoader()

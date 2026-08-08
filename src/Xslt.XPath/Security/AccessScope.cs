@@ -20,12 +20,11 @@ internal static class AccessDenial
 /// <summary>A security policy bound to the base directories of one compilation or run: decides and performs reads and writes of the built-in loaders.</summary>
 internal sealed class AccessScope
 {
-    private const int MaxNetworkBytes = 50 * 1024 * 1024;   // buffer cap of the shared HTTP client; the policy's MaxBytes can only lower the effective limit
-    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = MaxNetworkBytes });
-
     private readonly List<string> _readRoots = [];
-    private readonly List<string> _writeRoots = [];
+    private readonly List<string> _writeRoots = [];   // the directory of the base output URI first, then Write.BaseDirectories from index _writeExtraStart
+    private readonly int _writeExtraStart;
+    // The same roots with symbolic links and junctions resolved, computed on the first check that needs them (the default path allocates nothing).
+    private List<string>? _realRead, _realWrite, _realWriteExtra;
 
     public SecurityPolicy Policy { get; }
 
@@ -38,6 +37,7 @@ internal sealed class AccessScope
         foreach (var b in baseUris) if (DirectoryOf(b) is { } d) _readRoots.Add(d);
         foreach (var d in policy.Read.BaseDirectories) if (FullDirectory(d) is { } f) _readRoots.Add(f);
         if (outputBase != null && DirectoryOf(outputBase.AbsoluteUri) is { } o) _writeRoots.Add(o);
+        _writeExtraStart = _writeRoots.Count;
         foreach (var d in policy.Write.BaseDirectories) if (FullDirectory(d) is { } f) _writeRoots.Add(f);
     }
 
@@ -58,12 +58,22 @@ internal sealed class AccessScope
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
 
-    private static bool Under(string path, List<string> roots)
+    private static List<string> Resolved(List<string> roots, int from = 0)
     {
-        string full;
-        try { full = Path.GetFullPath(path); } catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
-        foreach (var r in roots) if (full.StartsWith(r, PathComparison)) return true;
-        return false;
+        var list = new List<string>(roots.Count - from);
+        for (int i = from; i < roots.Count; i++) list.Add(PathGuard.ResolveRoot(roots[i]));
+        return list;
+    }
+
+    private List<string> RealRead => _realRead ??= Resolved(_readRoots);
+    private List<string> RealWrite => _realWrite ??= Resolved(_writeRoots);
+    private List<string> RealWriteExtra => _realWriteExtra ??= Resolved(_writeRoots, _writeExtraStart);
+
+    /// <summary>Canonicalises <paramref name="localPath"/>, resolves links and tests it against the (resolved) roots. Null reason on success, with the physical path in <paramref name="real"/>.</summary>
+    private static string? Contain(string localPath, List<string> realRoots, string outside, out string real)
+    {
+        if (PathGuard.Resolve(localPath, out real) is { } why) return why;
+        return PathGuard.Under(real, realRoots) ? null : outside;
     }
 
     /// <summary>The optional extra rule of the policy (it can only narrow); null when it allows or is absent.</summary>
@@ -71,62 +81,106 @@ internal sealed class AccessScope
 
     private static bool IsNetwork(Uri u) => u.Scheme is "http" or "https";
 
-    /// <summary>Null when the built-in loaders may read <paramref name="uri"/> (or do not handle its scheme at all), else the reason it is denied.</summary>
-    public string? DenyRead(Uri uri)
+    /// <summary>Null when the allow-list of the policy admits the network <paramref name="uri"/> (scheme, host, port), else the reason.</summary>
+    private string? DenyNetwork(Uri uri)
     {
+        var rules = Policy.Read;
+        bool scheme = false;
+        foreach (var s in rules.Schemes) if (string.Equals(s, uri.Scheme, StringComparison.OrdinalIgnoreCase)) scheme = true;
+        if (!scheme) return $"network access to '{uri}' is not enabled";
+        if (uri.UserInfo.Length > 0) return $"'{uri}' carries credentials";
+        if (rules.Hosts.Count == 0) return $"network access to '{uri}' is not enabled: the security policy allows no host";
+        string host = uri.IdnHost;
+        bool hostOk = false;
+        foreach (var h in rules.Hosts)
+            if (h.StartsWith("*.", StringComparison.Ordinal)
+                    ? host.Length > h.Length - 1 && host.EndsWith(h.AsSpan(1), StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(host, h, StringComparison.OrdinalIgnoreCase)) { hostOk = true; break; }
+        if (!hostOk) return $"the host of '{uri}' is not in the allow-list of the security policy";
+        bool portOk = rules.Ports.Count == 0 ? uri.IsDefaultPort : rules.Ports.Contains(uri.Port);
+        if (!portOk) return $"the port of '{uri}' is not allowed by the security policy";
+        return Custom(rules, uri);
+    }
+
+    /// <summary>Null when the built-in loaders may read <paramref name="uri"/> (or do not handle its scheme at all), else the reason it is denied.</summary>
+    public string? DenyRead(Uri uri) => DenyRead(uri, out _);
+
+    private string? DenyRead(Uri uri, out string? real)
+    {
+        real = null;
         if (!uri.IsAbsoluteUri) return null;
-        if (IsNetwork(uri)) return Policy.Read.AllowsNetwork ? Custom(Policy.Read, uri) : $"network access to '{uri}' is not enabled";
+        if (IsNetwork(uri)) return Policy.Read.AllowsNetwork ? DenyNetwork(uri) : $"network access to '{uri}' is not enabled";
         if (!uri.IsFile) return null;
         switch (Policy.Read.Files)
         {
             case FileAccessMode.Unrestricted: return Custom(Policy.Read, uri);
             case FileAccessMode.Deny: return $"file access to '{uri}' is denied";
             default:
-                if (uri.Host.Length == 0 && Under(uri.LocalPath, _readRoots)) return Custom(Policy.Read, uri);
-                return $"'{uri}' is outside the directories readable by the security policy";
+                string outside = $"'{uri}' is outside the directories readable by the security policy";
+                if (uri.Host.Length != 0) return outside;
+                if (Contain(uri.LocalPath, RealRead, outside, out var r) is { } reason) return reason == outside ? reason : $"'{uri}': {reason}";
+                real = r;
+                return Custom(Policy.Read, uri);
         }
     }
 
     /// <summary>Null when a result document may be written to the file <paramref name="uri"/>, else the reason.</summary>
-    public string? DenyWrite(Uri uri)
+    public string? DenyWrite(Uri uri) => DenyWrite(uri, out _);
+
+    private string? DenyWrite(Uri uri, out string? real)
     {
-        switch (Policy.Write.Files)
+        real = null;
+        var rules = Policy.Write;
+        if (rules.Files == FileAccessMode.Unrestricted)
         {
-            case FileAccessMode.Unrestricted: return Custom(Policy.Write, uri);
-            case FileAccessMode.Deny: return $"writing result documents is denied ('{uri}')";
-            default:
-                if (uri.Host.Length == 0 && Under(uri.LocalPath, _writeRoots)) return Custom(Policy.Write, uri);
-                return $"'{uri}' is outside the directories writable by the security policy";
+            if (!rules.Overwrite && uri.IsFile && File.Exists(uri.LocalPath)) return $"'{uri}' exists and the security policy does not allow overwriting";
+            return Custom(rules, uri);
         }
+        // Deny still admits the explicitly configured output directories (and nothing else).
+        if (rules.Files == FileAccessMode.Deny && _writeRoots.Count == _writeExtraStart) return $"writing result documents is denied ('{uri}')";
+        string outside = $"'{uri}' is outside the directories writable by the security policy";
+        if (uri.Host.Length != 0) return outside;
+        if (Contain(uri.LocalPath, rules.Files == FileAccessMode.Deny ? RealWriteExtra : RealWrite, outside, out var r) is { } reason) return reason == outside ? reason : $"'{uri}': {reason}";
+        if (!rules.Overwrite && File.Exists(r)) return $"'{uri}' exists and the security policy does not allow overwriting";
+        real = r;
+        return Custom(rules, uri);
     }
 
     /// <summary>Opens a resource of a scheme the loaders handle (file, http, https) after the policy check; null for other schemes or a missing resource. Throws <see cref="AccessDeniedException"/>.</summary>
     public Stream? Open(Uri uri)
     {
-        if (DenyRead(uri) is { } reason) throw new AccessDeniedException(reason);
-        if (uri.IsFile) return File.Exists(uri.LocalPath) ? File.OpenRead(uri.LocalPath) : null;
-        if (!IsNetwork(uri)) return null;
-        try
+        if (DenyRead(uri, out var real) is { } reason) throw new AccessDeniedException(reason);
+        if (uri.IsFile)
         {
-            using var response = Http.Value.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
-            response.EnsureSuccessStatusCode();
-            long cap = Math.Min(MaxNetworkBytes, Policy.Read.MaxBytes);
-            if (response.Content.Headers.ContentLength > cap) return null;
-            var buffer = new MemoryStream();
-            using (var s = response.Content.ReadAsStream())
-            {
-                var chunk = new byte[81920];
-                int n;
-                while ((n = s.Read(chunk, 0, chunk.Length)) > 0)
-                {
-                    buffer.Write(chunk, 0, n);
-                    if (buffer.Length > cap) return null;
-                }
-            }
-            buffer.Position = 0;
-            return buffer;
+            if (real == null) return File.Exists(uri.LocalPath) ? File.OpenRead(uri.LocalPath) : null;   // unrestricted: as before
+            if (!File.Exists(real)) return null;
+            var stream = new FileStream(real, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (!Unchanged(uri.LocalPath, real)) { stream.Dispose(); throw new AccessDeniedException($"'{uri}' changed while it was being opened"); }
+            return stream;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { return null; }
+        return IsNetwork(uri) ? NetworkFetcher.Fetch(this, uri) : null;
+    }
+
+    /// <summary>True when resolving <paramref name="original"/> again still gives <paramref name="real"/> (no link was swapped in between).</summary>
+    private static bool Unchanged(string original, string real) => PathGuard.Resolve(original, out var again) == null && string.Equals(again, real, PathGuard.Comparison);
+
+    /// <summary>Opens the file <paramref name="uri"/> for writing a result document after the policy check (creating missing directories below the allowed root; an existing file only when <c>Write.Overwrite</c>). Throws <see cref="AccessDeniedException"/>.</summary>
+    public Stream OpenWrite(Uri uri)
+    {
+        if (DenyWrite(uri, out var real) is { } reason) throw new AccessDeniedException(reason);
+        string path = real ?? uri.LocalPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        bool create = !Policy.Write.Overwrite;
+        FileStream stream;
+        try { stream = new FileStream(path, create ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.Read); }
+        catch (IOException) when (create && File.Exists(path)) { throw new AccessDeniedException($"'{uri}' exists and the security policy does not allow overwriting"); }
+        if (real != null && !Unchanged(uri.LocalPath, real))
+        {
+            stream.Dispose();
+            if (create) try { File.Delete(path); } catch (IOException) { }
+            throw new AccessDeniedException($"'{uri}' changed while it was being opened");
+        }
+        return stream;
     }
 
     /// <summary>Reader settings implementing the DTD policy; external loading is routed through this scope.</summary>
