@@ -36,7 +36,20 @@ resolvers supplied by the host.
 Presets: `SecurityPolicy.Legacy` (today's defaults, still what you get without configuration), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set).
 The defaults are not flipped yet. Today the policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
-the other limits, `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+the other limits (except those listed under Resource limits), `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+
+## Resource limits (SEC5)
+
+Limits come from the active policy (`DynamicContext.Security`, set by the XSLT run; a host evaluating XPath sets it itself). With no policy, `Legacy` or `Permissive` nothing is checked and nothing is allocated for the checks: each site reads the limit once (a null test, hoisted out of loops) and only then measures. Violations are `SecurityPolicyException` and abort the run (`xsl:try`/`xsl:catch` do not catch them).
+
+| Limit | Enforced in | Error |
+|---|---|---|
+| `RegexMatchTimeout` | `fn:matches`, `replace`, `tokenize`, `analyze-string` (2.0 and 3.x syntax) and `xsl:analyze-string`: the regex is compiled with the timeout (cached per timeout) and a `RegexMatchTimeoutException` becomes `XSEC0006` | `XSEC0006` |
+| `MaxStringLength` | `concat` and `\|\|` and `string-join` (total length computed before the string is built), `replace` (result checked as it grows) | `XSEC0002` |
+| `MaxSequenceLength` | the range `a to b` (checked before the policy-independent XPDY0130 and before allocation), `tokenize` | `XSEC0002` |
+| `MaxOutputCharacters` | the principal result of an XSLT run: text, attribute values, comments and processing-instruction data written to it (tag markup is not counted; a node copied into the result counts its string value) | `XSEC0002` |
+
+Notes. NonBacktracking is not used: `RegexOptions.NonBacktracking` changes capture-group results and cannot be proved identical, so the timeout is the only budget. `MaxOutputCharacters` is counted per final result and is not yet applied to `xsl:result-document` results (that sink is created in `ResultDocument.cs`; the hook is `FinalSinks.Limit`). `DynamicContext` copies (focus, variables, function bodies) carry the policy only when it sets a limit other than the entity cap (`SecurityLimits.HasEvaluationLimits`), because a copy then costs a side-table entry; policies without such limits (`Legacy`, `Permissive`) allocate nothing extra.
 
 ## Dynamic evaluation
 

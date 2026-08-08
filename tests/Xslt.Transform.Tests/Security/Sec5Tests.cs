@@ -48,6 +48,20 @@ public sealed class Sec5Tests
     }
 
     [Fact]
+    public void Limits_ApplyInsideCalledTemplates()
+    {
+        // the body of a called template runs in a copy of the global context: the copy must carry the policy
+        string body = $"<xsl:call-template name=\"t\"/><xsl:apply-templates select=\"/doc\"/>";
+        var o = new XsltCompilerOptions();
+        o.Security.Limits = Rx;
+        string sheet = T.Body(body).Replace("</xsl:stylesheet>", $"<xsl:template name=\"t\"><xsl:value-of select=\"matches({Evil}, '^(a+)+$')\"/></xsl:template></xsl:stylesheet>");
+        var t = T.Compile(sheet, o).CreateTransformation();
+        t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
+        var e = Assert.ThrowsAny<XPathErrorException>(() => t.Transform());
+        Assert.Equal("XSEC0006", e.ErrorCode);
+    }
+
+    [Fact]
     public void Regex_WithoutTimeout_BehavesAsBefore()
     {
         const string body = "<xsl:value-of select=\"matches('aaaa', '^(a+)+$')\"/>";

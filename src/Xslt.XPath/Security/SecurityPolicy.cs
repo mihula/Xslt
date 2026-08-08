@@ -87,7 +87,7 @@ namespace Xslt.XPath.Security
         }
     }
 
-    /// <summary>Resource limits; null means unlimited. Only <see cref="MaxEntityCharacters"/> is enforced today (the other limits arrive with SEC5 to SEC10).</summary>
+    /// <summary>Resource limits; null means unlimited. Enforced today: <see cref="MaxEntityCharacters"/> and, since SEC5, <see cref="MaxOutputCharacters"/>, <see cref="MaxStringLength"/>, <see cref="MaxSequenceLength"/> and <see cref="RegexMatchTimeout"/> (the rest arrives with SEC6 to SEC10).</summary>
     public sealed record SecurityLimits
     {
         /// <summary>Characters one document may get from entity expansion.</summary>
@@ -98,20 +98,28 @@ namespace Xslt.XPath.Security
         public int? MaxRecursionDepth { get; init; }
         /// <summary>Nodes per document and run (not yet enforced).</summary>
         public long? MaxNodes { get; init; }
-        /// <summary>Characters of output per run (not yet enforced).</summary>
+        /// <summary>Characters of output per run (enforced by SEC5).</summary>
         public long? MaxOutputCharacters { get; init; }
-        /// <summary>Length of a string (not yet enforced).</summary>
+        /// <summary>Length of a string (enforced by SEC5).</summary>
         public long? MaxStringLength { get; init; }
-        /// <summary>Length of a sequence (not yet enforced).</summary>
+        /// <summary>Length of a sequence (enforced by SEC5).</summary>
         public long? MaxSequenceLength { get; init; }
         /// <summary>Bytes of one input document (not yet enforced).</summary>
         public long? MaxDocumentBytes { get; init; }
-        /// <summary>Regular expression match timeout (not yet enforced).</summary>
+        /// <summary>Regular expression match timeout (enforced by SEC5).</summary>
         public TimeSpan? RegexMatchTimeout { get; init; }
         /// <summary>Evaluation steps (not yet enforced).</summary>
         public long? MaxSteps { get; init; }
         /// <summary>Wall-clock time of a run (not yet enforced).</summary>
         public TimeSpan? WallClockTimeout { get; init; }
+
+        /// <summary>
+        /// True when any limit other than the entity cap is set. Only then do the copies that <see cref="Xslt.XPath.Evaluation.DynamicContext"/> makes (focus, variables,
+        /// function bodies) carry the policy: a copy costs a side-table entry, which the default path (no such limit) must not pay.
+        /// </summary>
+        internal bool HasEvaluationLimits =>
+            MaxExpressionDepth != null || MaxRecursionDepth != null || MaxNodes != null || MaxOutputCharacters != null || MaxStringLength != null
+            || MaxSequenceLength != null || MaxDocumentBytes != null || RegexMatchTimeout != null || MaxSteps != null || WallClockTimeout != null;
     }
 
     /// <summary>What error messages may reveal.</summary>
