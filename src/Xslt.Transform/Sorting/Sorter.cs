@@ -80,10 +80,12 @@ internal sealed partial class Sorter
         var holder = ctx.Run.Current;
         var savedItem = dc.ContextItem; int savedPos = dc.Position, savedSize = dc.Size;
         var savedCurrent = holder.Value;
+        var budget = ctx.Run.Budget;
         try
         {
             for (int i = 0; i < n; i++)
             {
+                budget?.Tick();
                 var item = focusItems[i];
                 dc.ContextItem = item; dc.Position = i + 1; dc.Size = n;
                 holder.Value = item;
@@ -110,6 +112,7 @@ internal sealed partial class Sorter
         for (int i = 0; i < n; i++) idx[i] = i;
         if (n > 1)
         {
+            budget?.Tick((long)n * System.Numerics.BitOperations.Log2((uint)n));   // the comparisons of the merge sort, charged up front (the comparer stays budget-free)
             if (nk == 1 && resolved[0].Kind == DataKind.Number)
                 MergeSort(idx, new NumberComparer(numbers[0], resolved[0].Descending));
             else

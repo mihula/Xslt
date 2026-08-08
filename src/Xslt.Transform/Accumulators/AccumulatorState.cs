@@ -185,6 +185,7 @@ internal sealed class AccumulatorState
             ISequence Apply(INode node, bool end, ISequence current)
             {
                 AccumulatorRule? rule = null;
+                run.Budget?.Tick();
                 holder.Value = node;   // current() in a match pattern is the node being matched
                 for (int i = def.Rules.Length - 1; i >= 0 && rule == null; i--)
                 {

@@ -53,6 +53,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     private ISequence Invoke(RunState run, ISequence[] args, string argumentError)
     {
         RecursionGuard.Check();
+        run.Budget?.Tick();
         if (IsAbstract) throw new XsltDynamicException("XTDE3052", $"The abstract function {Name} was called, but no package overrides it");
         using var inPackage = run.EnterPackage(Owner);
         var dc = run.GlobalContext.WithFocus(null, 0, 0);

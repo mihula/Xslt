@@ -42,6 +42,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     public void Invoke(RunState run, IItem? focus, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output, RuleEntry? matched = null)
     {
         RecursionGuard.Check();
+        run.Budget?.Tick();
         if (IsAbstract) throw new XsltDynamicException("XTDE3052", $"The abstract template {Name} was called, but no package overrides it");
         using var inPackage = run.EnterPackage(Owner);
         if (ContextItem != null) focus = ContextItem.Apply(focus, "the template");

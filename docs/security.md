@@ -35,7 +35,7 @@ the stylesheet logic itself and resolvers supplied by the host.
 Presets: `SecurityPolicy.Legacy` (today's defaults, still what you get without configuration), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set).
 The defaults are not flipped yet. Today the policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
-the other limits, `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+`MaxSteps`, `WallClockTimeout` and cancellation are enforced since SEC6 (see "Execution budget"); the other limits, `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
 
 ## URI and path policy (SEC7)
 
@@ -81,3 +81,21 @@ policy-checked loader is used (never an unchecked file read). `collection()` has
 ## Tests
 
 `tests/Xslt.Transform.Tests/Security/` covers each row above.
+
+## Execution budget (SEC6)
+
+Stylesheet logic can loop or recurse without bound, so a run can be given an execution budget. It has three independent parts, all opt-in:
+
+| Part | How to set | Error |
+|---|---|---|
+| Step budget ("fuel") | `SecurityLimits.MaxSteps` (policy `Limits`, `XsltSecurityOptions.Limits`) | `XSEC0003` when exhausted |
+| Wall-clock timeout | `SecurityLimits.WallClockTimeout`; the clock starts when the run starts | `XSEC0003` |
+| Cancellation | `XsltTransformation.Transform(CancellationToken)` or the `CancellationToken` property (also used by `TransformTo`) | `XSEC0004` (an `OperationCanceledException` from a host callback is mapped to it too) |
+
+Neither error can be caught by `xsl:try`/`xsl:catch`. The `Restricted` preset sets no step or time limit (the host chooses them); `Legacy` and `Permissive` have none.
+
+What counts as a step: a template rule invocation, a stylesheet function call, each item processed by `xsl:apply-templates`, `xsl:for-each`, `xsl:iterate` and `xsl:for-each-group` (per group), each sort key evaluation plus the comparisons of the sort (charged as n log n up front), each node visited while building a key index, and each node visited by an accumulator. The step counter is exact; the clock and the token are polled every 1024 steps, so cancellation and timeout take effect at that granularity and only between steps. A single long-running XPath expression or a host callback is not interrupted (the XPath evaluator loop is not ticked: the engine's `DynamicContext` has no per-run slot, adding one would cost the default path). Infinite recursion of functions and templates is covered because every call is a step.
+
+`ExecutionBudget` (`Xslt.XPath.Security`) is the shareable object: `ExecutionBudget.Create(limits, token)` returns null when nothing is limited, and a run without a budget executes `run.Budget?.Tick()` as one null check and allocates nothing. A budget may be shared by nested runs (`fn:transform`, `xsl:evaluate`, SEC9) so that they consume the same fuel and deadline (internal `XsltTransformation.SharedBudget`).
+
+Cost: one `Tick` is about 1 ns with all three parts on (a decrement, a mask test and a poll every 1024 steps), against 1 to 2 microseconds of engine work per template or function call; the quick benchmark gate shows the default path byte-identical in allocations.

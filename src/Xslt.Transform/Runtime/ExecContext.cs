@@ -64,6 +64,8 @@ internal sealed class RunState
     public required StylesheetModel Model { get; set; }
     public required XsltTransformation Transformation { get; init; }
     public CurrentHolder Current { get; } = new();
+    /// <summary>The step, deadline and cancellation budget of the run (SEC6); null when nothing is limited. Tick sites: <c>run.Budget?.Tick()</c>.</summary>
+    public global::Xslt.XPath.Security.ExecutionBudget? Budget;
     /// <summary>The security policy bound to this run's base directories.</summary>
     public global::Xslt.XPath.Security.AccessScope Access { get; set; } = null!;
     /// <summary>The current captured substrings (regex-group()), set by xsl:matching-substring.</summary>
