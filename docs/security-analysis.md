@@ -5,6 +5,14 @@ Design and analysis only; no engine code changed. Baseline: `docs/security.md` a
 Specification claims that could not be fetched (the W3C pages are too large for the fetch tool; only XSLT 3.0 section 2.3.2 and F&O 1.7.3/1.7.4 were read)
 are marked *(unverified)*.
 
+## Decisions (owner, 2026-11-13)
+
+1. **Target:** an embeddable library that may process untrusted stylesheets and documents, so the defaults are secure: the `Restricted` preset is the default for new users, `Permissive` (used by the conformance runners) is an explicit opt-in, with a documented migration switch for existing users.
+2. **Dynamic code:** `xsl:evaluate` and `fn:transform` are OFF in `Restricted` and ON in `Permissive`.
+3. **URI policy:** network access OFF by default; when enabled it needs a host/port allow-list, per-hop redirect checks, and blocked private/loopback/metadata ranges (opt-out for intranet); symlinks are resolved and re-checked; XPath-only `doc()` without configuration reads only below the base directory.
+4. **Limit errors:** limit and policy violations (XSEC*) abort the run and are NOT catchable by `xsl:try`/`xsl:catch`; host extension function errors (XEXT0001) stay catchable.
+5. Cost principle: checks sit at boundaries and must not add measurable cost on the default path (`quick --compare` gate).
+
 ## 1. Threat model and trust boundaries
 
 | Actor | In scope | Notes |
