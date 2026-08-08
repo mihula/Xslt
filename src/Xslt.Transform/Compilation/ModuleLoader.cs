@@ -9,9 +9,9 @@ namespace Xslt.Transform.Compilation;
 /// declarations. Handles simplified stylesheets, xml:base, stylesheet whitespace stripping, <c>xsl:include</c> (declarations are
 /// inlined at the position of the include) and <c>xsl:import</c> (imported declarations get a lower import precedence).
 /// </summary>
-internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions security)
+internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPolicy security)
 {
-    private Security.AccessScope _access = new(security, []);
+    private global::Xslt.XPath.Security.AccessScope _access = new(security, []);
     private readonly XsltCompilerOptions options = cc.Options;
     private readonly Static.StylesheetValidator _validator = new(cc);
     private int _nextPrecedence;
@@ -29,7 +29,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         // The principal module may itself be addressed by a fragment identifier (a stylesheet embedded in a source document).
         string? fragment = baseUri.IsAbsoluteUri && baseUri.Fragment.Length > 1 ? Uri.UnescapeDataString(baseUri.Fragment[1..]) : null;
         var moduleUri = WithoutFragment(baseUri);
-        _access = new Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
+        _access = new global::Xslt.XPath.Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
         var doc = Parse(moduleUri, stream);
         LoadModule(doc, moduleUri, [Key(baseUri) + (fragment == null ? "" : "#" + fragment)], fragment);
     }
@@ -57,10 +57,10 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
         }
         catch (XmlException e)
         {
-            if (Security.AccessDenial.Find(e) is { } denied) throw new XsltStaticException("XSEC0001", $"Access denied: {denied.Message}");
+            if (global::Xslt.XPath.Security.AccessDenial.Find(e) is { } denied) throw new XsltStaticException("XSEC0001", $"Access denied: {denied.Message}");
             throw new XsltStaticException("XTSE0010", $"The stylesheet is not well-formed XML: {e.Message}");
         }
-        catch (Security.AccessDeniedException e)
+        catch (global::Xslt.XPath.Security.AccessDeniedException e)
         {
             throw new XsltStaticException("XSEC0001", $"Access denied: {e.Message}");
         }
@@ -74,7 +74,7 @@ internal sealed class ModuleLoader(CompileContext cc, XsltSecurityOptions securi
             s = options.StylesheetResolver?.Invoke(target);
             if (s == null && target.IsAbsoluteUri) s = _access.Open(target);
         }
-        catch (Security.AccessDeniedException e) { throw new XsltStaticException("XSEC0001", $"Access denied to the stylesheet module '{target}': {e.Message}"); }
+        catch (global::Xslt.XPath.Security.AccessDeniedException e) { throw new XsltStaticException("XSEC0001", $"Access denied to the stylesheet module '{target}': {e.Message}"); }
         catch (IOException) { s = null; }
         catch (UnauthorizedAccessException) { s = null; }
         return s ?? throw new XsltStaticException(code, $"Cannot retrieve the stylesheet module '{target}'");

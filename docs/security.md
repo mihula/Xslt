@@ -29,6 +29,15 @@ resolvers supplied by the host.
 `XsltSecurityOptions.Permissive` returns `Dtd = ExternalSubset`, `FileAccess = Unrestricted`, `ResultDocumentAccess = Unrestricted`
 (network stays off); the W3C conformance runner opts in to it.
 
+## The policy object (SEC4)
+
+`XsltSecurityOptions` is a mutable builder; `Build()` freezes it into an immutable `SecurityPolicy` (`Xslt.XPath.Security`, in the `Xslt.XPath` assembly) with `Dtd`, `Read`/`Write` (`UriPolicy`), `Limits`, `Features` and `Redaction`;
+`XsltSecurityOptions.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` moved to the `Xslt.XPath` assembly but keep the namespace `Xslt.Transform`.
+Presets: `SecurityPolicy.Legacy` (today's defaults, still what you get without configuration), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
+and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set).
+The defaults are not flipped yet. Today the policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
+the other limits, `Features.FnTransform`, hosts/ports/redirects and redaction are carried for SEC5 to SEC10. `DynamicContext.Security` is null unless a host or the XSLT run sets it.
+
 ## Dynamic evaluation
 
 `xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the default is `true`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`XsltSecurityOptions`), so file and network access stay under the same policy; a nested stylesheet also inherits `AllowDynamicEvaluation` (it cannot run `xsl:evaluate` when the caller may not). `parse-xml()` and `stream-available()` use the DTD mode and the entity expansion limit of the policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope.
@@ -44,7 +53,8 @@ policy-checked loader is used (never an unchecked file read). `collection()` has
 
 | Code | When |
 |---|---|
-| `XSEC0001` | The security policy denied an access (file outside the allowed roots, network not enabled, unsupported scheme, result-document path outside the allowed roots). Static error for `xsl:include`/`xsl:import`, dynamic otherwise; never recovered by `document()` (unlike `FODC0002`). |
+| `XSEC0001` | The security policy denied an access (file outside the allowed roots, network not enabled, unsupported scheme, result-document path outside the allowed roots). Static error for `xsl:include`/`xsl:import`, dynamic otherwise; never recovered by `document()` (unlike `FODC0002`). Every `XSEC*` error aborts the run: `xsl:try`/`xsl:catch` and XQuery `try/catch` do not catch it (host extension errors, `XEXT0001`, stay catchable). |
+| `XSEC0002` to `XSEC0006` | Limit exceeded (0002, also depth), time or step budget (0003), cancelled (0004), feature disabled by policy (0005), regex budget (0006); see `SecurityErrorCodes` and `SecurityPolicyException`. |
 | `XTSE0010` | A stylesheet module is not well-formed, including a prohibited DOCTYPE or an exceeded entity limit. |
 | `FODC0002` | `doc()`/`document()`/source resource not found, not well-formed, or DTD prohibited/limit exceeded. |
 

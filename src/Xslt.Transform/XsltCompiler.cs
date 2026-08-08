@@ -42,7 +42,7 @@ public sealed class XsltCompiler
     {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var security = (_options.Security ?? new XsltSecurityOptions()).Clone();
+        var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Legacy;
         var model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet);
         return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };
     }

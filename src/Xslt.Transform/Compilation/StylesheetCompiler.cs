@@ -8,14 +8,14 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Compilation;
 
 /// <summary>Drives one compilation: load modules, collect declarations, build the immutable model.</summary>
-internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecurityOptions security)
+internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Security.SecurityPolicy security)
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
         // XSLT 3.0 (S6): the stylesheet is a package (implicit or explicit) that may use other packages, each compiled on its own.
         if (options.ProcessorVersion == XsltProcessorVersion.Xslt30)
             return new Packages.PackageCompiler(options, security).CompilePrincipal(baseUri, stylesheet);
-        var cc = new CompileContext(options);
+        var cc = new CompileContext(options, security);
         var loader = new ModuleLoader(cc, security);
         loader.Load(baseUri, stylesheet);
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
@@ -99,7 +99,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XsltSecuri
             Outputs = outputs,
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
-            DynamicEvaluationDisabled = !cc.Options.AllowDynamicEvaluation,
+            DynamicEvaluationDisabled = !cc.DynamicEvaluationAllowed,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,

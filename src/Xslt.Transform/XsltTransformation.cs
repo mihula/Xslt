@@ -1,3 +1,4 @@
+using Xslt.XPath.Security;
 using System.Runtime.ExceptionServices;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
@@ -19,10 +20,22 @@ public sealed partial class XsltTransformation
 {
     private readonly XsltExecutable _executable;
 
-    internal XsltTransformation(XsltExecutable executable) { _executable = executable; Security = executable.Security.Clone(); }
+    private XsltSecurityOptions? _security;
+    private SecurityPolicy _policy;
+
+    internal XsltTransformation(XsltExecutable executable) { _executable = executable; _policy = executable.Policy; }
+
+    /// <summary>The frozen policy of this run: the builder in <see cref="Security"/> when it was touched, else the compiler's policy (no allocation).</summary>
+    internal SecurityPolicy Policy => _security?.Build() ?? _policy;
+
+    internal void SetPolicy(SecurityPolicy policy) { _policy = policy; _security = null; }
 
     /// <summary>Security policy of this run (default: a copy of the compiler's). Applies to the built-in loaders only; supplied resolvers and handlers are trusted. See docs/security.md.</summary>
-    public XsltSecurityOptions Security { get; set; }
+    public XsltSecurityOptions Security
+    {
+        get => _security ??= XsltSecurityOptions.From(_policy);
+        set { _security = value; if (value == null) _policy = SecurityPolicy.Legacy; }
+    }
 
     /// <summary>The initial context item (usually a document node, but any item); may be null when <see cref="InitialTemplate"/> is used.</summary>
     public IItem? InitialContextItem { get; set; }
@@ -98,8 +111,8 @@ public sealed partial class XsltTransformation
     {
         var model = _executable.Model;
         var run = new RunState { Model = model, Transformation = this };
-        var security = Security ?? new XsltSecurityOptions();
-        run.Access = new AccessScope(security.Clone(), [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
+        var policy = Policy;
+        run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
 
         var rules = model.Whitespace;
         IItem? contextNode = InitialContextItem;
@@ -154,7 +167,7 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, Security), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy), UnparsedTextResolver = Functions.PolicyTextResolver.Instance, Security = policy };
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);

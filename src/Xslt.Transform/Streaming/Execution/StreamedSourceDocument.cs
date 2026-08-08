@@ -1,3 +1,4 @@
+using Xslt.XPath.Security;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;

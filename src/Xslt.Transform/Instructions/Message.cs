@@ -23,7 +23,9 @@ internal static class ErrorCodes
     /// <summary>Marks an error that xsl:try must not catch (an error in the evaluation of a global variable).</summary>
     public static void MarkUncatchable(Exception e) => Uncatchable.AddOrUpdate(e, e);
 
-    public static bool IsCatchable(Exception e) => !Uncatchable.TryGetValue(e, out _);
+    public static bool IsCatchable(Exception e) =>
+        !(e is XPathErrorException x && XPath.Security.SecurityErrorCodes.IsSecurityCode(x.ErrorCode))   // XSEC*: policy and limit violations abort the run
+        && !Uncatchable.TryGetValue(e, out _);
 
     private static readonly ConditionalWeakTable<Exception, ISequence> Values = [];
 
