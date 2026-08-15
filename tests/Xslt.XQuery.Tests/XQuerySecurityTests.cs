@@ -80,6 +80,29 @@ public sealed class XQuerySecurityTests : IDisposable
     }
 
     [Fact]
+    public void Denial_HoldsInGlobalVariableFunctionAndContextItemInitializers()
+    {
+        var c = Compiler(SecurityPolicy.Legacy);
+        Assert.Equal("XSEC0001", Code(() => Run(c.Compile($"declare variable $d := doc('{SecretUri}'); string($d/r)"))));
+        Assert.Equal("XSEC0001", Code(() => Run(c.Compile($"declare function local:f() {{ doc('{SecretUri}') }}; string(local:f()/r)"))));
+        Assert.Equal("XSEC0001", Code(() => Run(c.Compile($"declare context item := doc('{SecretUri}'); string(./r)"))));
+        // the same prolog is fine below the base directory
+        Assert.Equal("in", Run(c.Compile("declare variable $d := doc('a.xml'); declare function local:f() { doc('a.xml') }; string($d/r)")));
+        Assert.Equal("in", Run(c.Compile("declare function local:f() { doc('a.xml') }; string(local:f()/r)")));
+        Assert.Equal("in", Run(c.Compile("declare context item := doc('a.xml'); string(./r)")));
+    }
+
+    [Fact]
+    public void Limits_OfTheCompilerPolicy_ApplyToTheBodyAndToFunctions()
+    {
+        var c = Compiler(SecurityPolicy.Permissive with { Limits = new SecurityLimits { MaxStringLength = 10 } });
+        Assert.Equal("XSEC0002", Code(() => Run(c.Compile("string-join(for $i in 1 to 20 return 'a', '')"))));
+        Assert.Equal("XSEC0002", Code(() => Run(c.Compile("declare function local:f() { string-join(for $i in 1 to 20 return 'a', '') }; local:f()"))));
+        Assert.Equal("aaa", Run(c.Compile("string-join(for $i in 1 to 3 return 'a', '')")));
+        Assert.Equal("XSEC0002", Code(() => Run(Compiler(SecurityPolicy.Permissive with { Limits = new SecurityLimits { MaxSequenceLength = 5 } }).Compile("count(1 to 10) + count(tokenize('a b c d e f g', ' '))"))));
+    }
+
+    [Fact]
     public void WithoutPolicy_BehaviourIsUnchanged() =>
         Assert.Equal("secret", Run(Compiler(null).Compile($"string(doc('{SecretUri}')/r)")));
 
