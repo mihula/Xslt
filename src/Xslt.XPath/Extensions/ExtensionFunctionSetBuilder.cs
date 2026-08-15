@@ -1,5 +1,6 @@
 using System.Xml;
 using Xslt.XPath.Extensions.Invoker;
+using Xslt.XPath.Extensions.Mapping;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
@@ -32,7 +33,7 @@ public sealed class ExtensionFunctionSetBuilder
     };
 
     private sealed record Pending(string Namespace, string Local, int Min, int Max, DelegatePlan? Plan, Func<ExtensionContext, ISequence[], ISequence>? Raw,
-        FunctionSignature? Signature, ExtensionFunctionOptions Options);
+        FunctionSignature? Signature, ExtensionFunctionOptions Options, Ast.SequenceType? ResultCheck);
 
     private readonly List<Pending> _pending = [];
     private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
@@ -40,6 +41,30 @@ public sealed class ExtensionFunctionSetBuilder
     private IServiceProvider? _services;
     private ExtensionExceptionDetail _detail = ExtensionExceptionDetail.Type;
     private ExtensionInvokerMode _mode = ExtensionInvokerMode.Compiled;
+    private MapperRegistry? _mappers;
+    private int _maxVariadicArity = 16;
+
+    /// <summary>
+    /// Registers a mapper for a .NET type of the host so functions registered <b>afterwards</b> can use it as parameter and result type (analysis happens
+    /// at registration, so register mappers first). The mapper instance is the host's; the engine never creates one.
+    /// </summary>
+    public ExtensionFunctionSetBuilder AddTypeMapper<T>(ExtensionTypeMapper<T> mapper)
+    {
+        ArgumentNullException.ThrowIfNull(mapper);
+        (_mappers ??= new MapperRegistry()).Add(mapper);
+        return this;
+    }
+
+    /// <summary>
+    /// The number of arities a <c>params</c> function gets typed signatures for (function items, <c>function-lookup</c>): arities from the fixed parameter
+    /// count up to that many more. Calls with more arguments still work, but there is no function item for them. Default 16.
+    /// </summary>
+    public ExtensionFunctionSetBuilder MaxVariadicArity(int value)
+    {
+        if (value < 0 || value > 255) throw new ArgumentOutOfRangeException(nameof(value));
+        _maxVariadicArity = value;
+        return this;
+    }
 
     /// <summary>
     /// Restricts the namespaces functions may be registered in to exactly these (a host policy on top of the reserved set; a registration outside it is
@@ -84,12 +109,8 @@ public sealed class ExtensionFunctionSetBuilder
         ArgumentNullException.ThrowIfNull(function);
         string display = Validate(namespaceUri, name);
         var options = Configure(configure);
-        var plan = DelegatePlan.Analyze(function, display);
-        if (options.ReturnTypeText != null && plan.Result.Shape is not (Shape.RawSequence or Shape.RawXdm))
-            throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: Returns(...) applies only to results of type ISequence or XdmSequence");
-        if (options.ReturnTypeText != null) ParseType(display, options.ReturnTypeText);
-        int arity = plan.Parameters.Length;
-        Add(new Pending(namespaceUri, name, arity, arity, plan, null, null, options));
+        var plan = DelegatePlan.Analyze(function, display, _mappers, options.ReturnTypeText);
+        Add(new Pending(namespaceUri, name, plan.MinArity, plan.MaxArity, plan, null, null, options, plan.ResultCheck));
         return this;
     }
 
@@ -107,8 +128,8 @@ public sealed class ExtensionFunctionSetBuilder
         if (signature != null && (min != max || signature.ParamTypes.Length != min))
             throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: a signature requires a single arity equal to its number of parameters");
         var options = Configure(configure);
-        if (options.ReturnTypeText != null) ParseType(display, options.ReturnTypeText);
-        Add(new Pending(namespaceUri, name, min, max, null, function, signature, options));
+        var check = options.ReturnTypeText != null ? ParseType(display, options.ReturnTypeText) : null;
+        Add(new Pending(namespaceUri, name, min, max, null, function, signature, options, check));
         return this;
     }
 
@@ -124,14 +145,7 @@ public sealed class ExtensionFunctionSetBuilder
         return o;
     }
 
-    private static Ast.SequenceType ParseType(string display, string text)
-    {
-        try { return Functions.Signatures.SignatureParser.Type(text); }
-        catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException)
-        {
-            throw new ExtensionRegistrationException(ExtensionErrorCodes.UnsupportedType, $"Extension function {display}: unknown or invalid XDM type '{text}'");
-        }
-    }
+    private static Ast.SequenceType ParseType(string display, string text) => TypeMapper.ParseValidated(display, text);
 
     private void CheckNamespace(string namespaceUri)
     {
@@ -181,32 +195,36 @@ public sealed class ExtensionFunctionSetBuilder
             var p = ordered[i];
             var name = new QName(p.Namespace, p.Local);
             string display = $"Q{{{p.Namespace}}}{p.Local}#{p.Min}" + (p.Max == p.Min ? "" : p.Max < 0 ? "..*" : ".." + p.Max);
-            Ast.SequenceType? resultCheck = p.Options.ReturnTypeText is { } rt ? ParseType(display, rt) : null;
+            var resultCheck = p.ResultCheck;
             ExtensionFunctionAdapter adapter;
-            FunctionSignature? signature = p.Signature;
+            var signatures = new List<(int, FunctionSignature)>();
             IReadOnlyList<string>? paramTypes = null;
             string? returnType = p.Options.ReturnTypeText;
             bool usesContext;
             if (p.Plan is { } plan)
             {
                 usesContext = plan.UsesContext;
-                var paramSeq = plan.Parameters.Select(c => c.Type!).ToArray();
-                paramTypes = plan.Parameters.Select(c => c.XdmType).ToArray();
-                returnType ??= plan.Result.XdmType;
-                signature = new FunctionSignature(paramSeq, resultCheck ?? plan.Result.Type!);
+                paramTypes = plan.Parameters.Select(c => c.Shape == Shape.Params ? c.XdmType + "..." : c.XdmType).ToArray();
+                returnType = plan.Result.XdmType;
+                int last = p.Max < 0 ? p.Min + _maxVariadicArity : p.Max;
+                for (int a = p.Min; a <= last; a++) signatures.Add((a, plan.SignatureFor(a, resultCheck)));
                 adapter = new ExtensionFunctionAdapter(name, display, usesContext, () => reflection ? plan.CreateReflectionInvoker(display) : plan.CompileExpressionTree(display), resultCheck, runtime);
             }
             else
             {
                 usesContext = true;
                 var raw = p.Raw!;
-                if (signature != null && resultCheck != null) signature = new FunctionSignature(signature.ParamTypes, resultCheck);
+                if (p.Signature is { } sig) signatures.Add((p.Min, resultCheck != null ? new FunctionSignature(sig.ParamTypes, resultCheck) : sig));
                 adapter = new ExtensionFunctionAdapter(name, display, true, () => (_, ec, args) => raw(ec!, args), resultCheck, runtime);
             }
-            if (p.Options.StreamabilityValue == ExtensionStreamability.Motionless && ExtensionStreamabilityRules.CheckMotionless(signature) is { } bad)
-                throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: {bad}");
+            if (p.Options.StreamabilityValue == ExtensionStreamability.Motionless)
+            {
+                string? bad = signatures.Count == 0 ? ExtensionStreamabilityRules.CheckMotionless(null) : null;
+                foreach (var (_, sg) in signatures) { bad ??= ExtensionStreamabilityRules.CheckMotionless(sg); }
+                if (bad != null) throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: {bad}");
+            }
             adapters[i] = adapter;
-            descriptors[i] = new ExtensionFunctionDescriptor(name, p.Min, p.Max, paramTypes, p.Plan != null ? returnType : null, signature, p.Plan?.UsesContext ?? false, p.Plan == null, p.Options, adapter.Invoke);
+            descriptors[i] = new ExtensionFunctionDescriptor(name, p.Min, p.Max, paramTypes, p.Plan != null ? returnType : null, signatures, p.Plan?.UsesContext ?? false, p.Plan == null, p.Options, adapter.Invoke);
         }
         return new ExtensionFunctionSet(descriptors, adapters, _services, _detail, _namespaces);
     }
