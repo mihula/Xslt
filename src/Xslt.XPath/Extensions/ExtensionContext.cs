@@ -12,9 +12,23 @@ public sealed class ExtensionContext
 {
     private readonly DynamicContext _context;
 
+    private readonly IServiceProvider? _setServices;
+    private ExtensionRunHost? _host;
+    private ExtensionCallState? _call;
+    private bool _looked;
+
     internal ExtensionContext(DynamicContext context, QName functionName, IServiceProvider? services)
     {
-        _context = context; FunctionName = functionName; Services = services;
+        _context = context; FunctionName = functionName; _setServices = services;
+    }
+
+    // Looked up on first use: a function that never asks pays nothing.
+    private void Look()
+    {
+        if (_looked) return;
+        _looked = true;
+        if (_context.TryGetVariable(ExtensionCallState.VariableName, out var c)) _call = c as ExtensionCallState;
+        if (_context.TryGetVariable(ExtensionRunHost.VariableName, out var h)) _host = h as ExtensionRunHost;
     }
 
     /// <summary>The context item; throws XPDY0002 when it is absent.</summary>
@@ -31,8 +45,84 @@ public sealed class ExtensionContext
     public DateTimeOffset CurrentDateTime => _context.CurrentDateTime;
     /// <summary>The implicit timezone in minutes from UTC.</summary>
     public int ImplicitTimezoneMinutes => _context.ImplicitTimezoneMinutes;
-    /// <summary>The service provider of the function set (the per-transformation provider is added by the XSLT integration), or null.</summary>
-    public IServiceProvider? Services { get; }
+    /// <summary>The service provider of this call: the one the host set on the transformation (<c>XsltTransformation.Services</c>) when there is one, else the one of the function set, or null.</summary>
+    public IServiceProvider? Services { get { Look(); return _host?.Services ?? _setServices; } }
     /// <summary>The expanded name of the function being called.</summary>
     public QName FunctionName { get; }
+
+    /// <summary>
+    /// Cooperative cancellation of this call: the token of the transformation (<c>XsltTransformation.CancellationToken</c>), linked with the call
+    /// timeout of the function (<see cref="ExtensionFunctionOptions.CallTimeout"/>) when one is set. <c>CancellationToken.None</c> outside a transformation.
+    /// A host function that does I/O or loops is expected to observe it; throwing <see cref="OperationCanceledException"/> ends the run (XSEC0004) or,
+    /// when only the call timeout expired, fails with XSEC0003. Neither can be caught by <c>xsl:try</c>.
+    /// </summary>
+    public CancellationToken CancellationToken
+    {
+        get { Look(); return _call?.Token ?? _host?.Token ?? CancellationToken.None; }
+    }
+
+    /// <summary>True when the function was registered with <see cref="ExtensionFunctionOptions.Trusted"/>.</summary>
+    public bool IsTrusted { get { Look(); return _call?.Trusted ?? false; } }
+
+    /// <summary>
+    /// A service from the per-transformation provider, falling back to the provider of the function set. Instances obtained from the transformation
+    /// provider are kept for the rest of the run (one per type and transformation); the engine never creates instances itself. Null when unavailable.
+    /// </summary>
+    public object? GetService(Type serviceType)
+    {
+        ArgumentNullException.ThrowIfNull(serviceType);
+        Look();
+        return _host?.Resolve(serviceType) ?? _setServices?.GetService(serviceType);
+    }
+
+    /// <summary>See <see cref="GetService(Type)"/>.</summary>
+    public T? GetService<T>() where T : class => GetService(typeof(T)) as T;
+
+    /// <summary>Like <see cref="GetService{T}"/> but throws <see cref="InvalidOperationException"/> (reported as XEXT0001) when the service is missing.</summary>
+    public T GetRequiredService<T>() where T : class =>
+        GetService<T>() ?? throw new InvalidOperationException($"No service of type {typeof(T).FullName} is available");
+
+    /// <summary>Sends text to the message sink of the transformation, as if the stylesheet had run <c>xsl:message</c> (<c>XsltTransformation.MessageHandler</c>). Dropped outside a transformation.</summary>
+    public void Message(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        Look();
+        _host?.MessageSink?.Invoke(text);
+    }
+
+    /// <summary>
+    /// Checks a read of <paramref name="uri"/> against the security policy of the transformation and returns the absolute URI to read (a relative URI
+    /// is resolved against the static base URI). Only a function registered with <see cref="ExtensionFunctionOptions.Trusted"/> may read at all: any
+    /// other function, and any call outside a transformation, fails with XEXT0003 (catchable); a trusted function whose read the policy denies fails
+    /// with XSEC0001 (not catchable). The policy only governs what the host code asks it about: nothing forces host code to call this.
+    /// </summary>
+    public Uri ResolveReadAccess(Uri uri)
+    {
+        ArgumentNullException.ThrowIfNull(uri);
+        Look();
+        var access = Authorize();
+        if (!uri.IsAbsoluteUri)
+        {
+            if (StaticBaseUri is not { } b || !Uri.TryCreate(b, UriKind.Absolute, out var baseUri))
+                throw new XPathException(ExtensionErrorCodes.Denied, $"The relative URI '{uri}' cannot be resolved: there is no absolute static base URI");
+            uri = new Uri(baseUri, uri);
+        }
+        if (access.DenyRead(uri) is { } reason) throw Security.SecurityPolicyException.Denied(reason);
+        return uri;
+    }
+
+    /// <summary>Opens the resource <paramref name="uri"/> (file, http, https) for reading after <see cref="ResolveReadAccess"/>; the policy also governs redirects and links. Throws <see cref="FileNotFoundException"/> when it does not exist or its scheme is not handled.</summary>
+    public Stream OpenRead(Uri uri)
+    {
+        var resolved = ResolveReadAccess(uri);
+        try { return _host!.Access!.Open(resolved) ?? throw new FileNotFoundException($"'{resolved}' was not found or its scheme is not supported", resolved.ToString()); }
+        catch (Security.AccessDeniedException e) { throw Security.SecurityPolicyException.Denied(e.Message); }
+    }
+
+    private Security.AccessScope Authorize()
+    {
+        if (!(_call?.Trusted ?? false))
+            throw new XPathException(ExtensionErrorCodes.Denied, $"The extension function {FunctionName} is not registered as trusted and may not read resources through the engine");
+        return _host?.Access ?? throw new XPathException(ExtensionErrorCodes.Denied, "There is no security policy outside a transformation");
+    }
 }

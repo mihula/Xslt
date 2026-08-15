@@ -131,3 +131,15 @@ What counts as a step: a template rule invocation, a stylesheet function call, e
 `ExecutionBudget` (`Xslt.XPath.Security`) is the shareable object: `ExecutionBudget.Create(limits, token)` returns null when nothing is limited, and a run without a budget executes `run.Budget?.Tick()` as one null check and allocates nothing. A budget may be shared by nested runs (`fn:transform`, `xsl:evaluate`, SEC9) so that they consume the same fuel and deadline (internal `XsltTransformation.SharedBudget`).
 
 Cost: one `Tick` is about 1 ns with all three parts on (a decrement, a mask test and a poll every 1024 steps), against 1 to 2 microseconds of engine work per template or function call; the quick benchmark gate shows the default path byte-identical in allocations.
+
+## Host extension functions (EX4)
+
+Extension functions registered by the host (`XsltCompilerOptions.ExtensionFunctions`, see [extension-functions-design.md](extension-functions-design.md)) run as trusted host code: the file and network policy does not constrain what a function does on its own, and a stylesheet author can call anything registered, so an untrusted stylesheet should only run with a set the host is willing to expose. The engine gives the host these controls:
+
+- **Dynamic code.** `xsl:evaluate` sees only functions registered with `VisibleInDynamicEvaluation()` (default false); anything else is XTDE3160, also through `function-lookup`.
+- **Reads through the policy.** `ExtensionContext.ResolveReadAccess` and `OpenRead` apply the transformation's `FileAccess`, `AllowedDirectories`, network and redirect rules, but only for functions registered `Trusted()`. An untrusted function is denied with `XEXT0003` (catchable); a policy denial is `XSEC0001` (not catchable).
+- **Cancellation and time.** The run token and budget (`XsltTransformation.CancellationToken`, `MaxSteps`, `WallClockTimeout`) are checked before every extension call and reach the function as `ExtensionContext.CancellationToken`. `CallTimeout(TimeSpan)` adds a per-call cooperative limit; expiry is `XSEC0003`. Synchronous host code that ignores the token cannot be interrupted.
+- **Services.** `XsltTransformation.Services` supplies the host objects a function may use (kept once per run); the engine never creates instances or uses reflection to find them.
+- **Error classes.** `XSEC*` errors raised inside host code abort the run (not caught by `xsl:try`); `XEXT0001` (host exception) stays catchable. `ExtensionContext.Message` writes to the `xsl:message` sink.
+
+With no function set the run is unchanged and binds nothing.

@@ -132,6 +132,7 @@ public sealed partial class XsltTransformation
         run.Budget = SharedBudget ?? ExecutionBudget.Create(policy.Limits, CancellationToken);   // null without a limit: no tick anywhere
         run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
 
+        var extensionHost = CreateExtensionHost(run);   // EX4: null without an active extension function set
         var rules = model.Whitespace;
         IItem? contextNode = InitialContextItem;
         if (rules != null && contextNode is XdmNode xn) contextNode = SourceStripper.Strip(xn, rules);
@@ -193,6 +194,7 @@ public sealed partial class XsltTransformation
             c.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
             c.SetVariable(Grouping.DynamicState.VariableName, dynamicState);   // WP-B3: current group, key indexes
             c.SetVariable(RunHolder.VariableName, new RunHolder(run));
+            if (extensionHost != null) c.SetVariable(XPath.Extensions.ExtensionRunHost.VariableName, extensionHost);
             return c;
         }
         var gc = NewGlobalContext(contextNode, null);
