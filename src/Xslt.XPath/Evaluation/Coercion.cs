@@ -1,4 +1,5 @@
 using Xslt.XPath.Ast;
+using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
@@ -39,7 +40,7 @@ public static class Coercion
         {
             // map(K, V) and array(T) are matched as they are: the members are not coerced (XPath 3.1 section 3.4.3).
             for (int i = 0; i < n; i++)
-                if (!SequenceTypeModel.ItemMatches(v[i], t)) throw TypeError(what, "the value does not match the required map or array type");
+                if (!SequenceTypeModel.ItemMatches(v[i], t, ctx.Schema)) throw TypeError(what, "the value does not match the required map or array type");
         }
         else if (t.AtomicType is { } name)
         {
@@ -51,7 +52,7 @@ public static class Coercion
         {
             var test = t.KindNodeTest ?? new NodeTest(t.KindTest.Value);
             for (int i = 0; i < n; i++)
-                if (v[i] is not INode node || !AtomicTypes.MatchesKind(node, test)) throw TypeError(what, "an item of the required node kind is required");
+                if (v[i] is not INode node || !AtomicTypes.MatchesKind(node, test, ctx.Schema)) throw TypeError(what, "an item of the required node kind is required");
         }
         CheckOccurrence(result.Count, t.Occurrence, what);
         return result;
@@ -114,19 +115,46 @@ public static class Coercion
         }
         if (!AtomicTypes.TryResolve(typeName, out var target))
         {
+            if (AtomicTypes.TryResolveSchemaType(typeName, ctx.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType))
+                return CoerceSchemaAtomic(v, typeName, userType, ctx, what);
             if (v.Count == 0) return v; // xs:error? and xs:NOTATION? accept the empty sequence
             if (AtomicTypes.IsNotation(typeName)) throw TypeError(what, "xs:NOTATION has no instances");
             if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
             throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");
         }
         int n = v.Count;
-        var atoms = Atomics.AtomizeToSequence(v);
+        var atoms = Atomics.AtomizeToSequenceTyped(v);
         IItem[]? converted = null;
         for (int i = 0; i < n; i++)
         {
             var a = (IAtomicValue)atoms[i];
             var c = ConvertAtomic(a, target, ctx, what);
-            if (!AtomicTypes.IsInstance(c, target)) throw TypeError(what, $"{a.Type} is not an instance of {typeName}");
+            if (!AtomicTypes.IsInstance(c, target) && !(c is XsAnnotated labelled && AtomicTypes.AnnotatedIsInstance(labelled, target))) throw TypeError(what, $"{a.Type} is not an instance of {typeName}");
+            if (!ReferenceEquals(c, a)) converted ??= ToArray(atoms);
+            if (converted != null) converted[i] = c;
+        }
+        return converted != null ? Seq.Of(converted) : atoms;
+    }
+
+    /// <summary>
+    /// Function conversion to a user-defined atomic or union type: atomization, then every value must be an instance of the type; an
+    /// <c>xs:untypedAtomic</c> value is cast to it (a failing cast is a type error).
+    /// </summary>
+    private static ISequence CoerceSchemaAtomic(ISequence v, QName typeName, ISchemaType type, DynamicContext ctx, string what)
+    {
+        var atoms = Atomics.AtomizeToSequenceTyped(v);
+        int n = atoms.Count;
+        IItem[]? converted = null;
+        for (int i = 0; i < n; i++)
+        {
+            var a = (IAtomicValue)atoms[i];
+            IItem c = a;
+            if (!AtomicTypes.IsInstanceOfSchemaType(a, type, ctx.Schema))
+            {
+                if (a is not XsUntypedAtomic) throw TypeError(what, $"{a.Type} is not an instance of {typeName}");
+                try { c = SchemaCasting.Cast(a, type, ctx) is { Count: 1 } one ? one[0] : throw TypeError(what, $"the value cannot be converted to {typeName}"); }
+                catch (XPathException e) when (e.ErrorCode != "XPTY0004") { throw TypeError(what, e.Message); }
+            }
             if (!ReferenceEquals(c, a)) converted ??= ToArray(atoms);
             if (converted != null) converted[i] = c;
         }

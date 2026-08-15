@@ -18,8 +18,9 @@ public static partial class Atomics
     /// <summary>Atomizes one item (node -> TypedValue).</summary>
     public static IAtomicValue AtomizeItem(IItem item) => item switch
     {
-        IAtomicValue a => a,
-        INode n => n.TypedValue,
+        // A label (XsAnnotated, schema-aware processing only) is dropped: operators and functions work on the built-in value.
+        IAtomicValue a => a is Schema.XsAnnotated x ? x.Value : a,
+        INode n => n.TypedValue is var tv && tv is Schema.XsAnnotated x ? x.Value : tv,
         XdmArray arr => AtomizeSingleArray(arr),
         XdmFunctionItem => throw new XPathException("FOTY0013", "A function item cannot be atomized"),
         _ => throw new XPathException("XPTY0004", "Item cannot be atomized"),
@@ -39,37 +40,68 @@ public static partial class Atomics
     /// Appends the typed value of a node to <paramref name="b"/>: one value for an untyped node (what <see cref="INode.TypedValue"/> returns), and, once
     /// schema-aware atomization lands, several for list types and none for empty content. Used by callers that accept a sequence of atomic values per node.
     /// </summary>
-    public static void AtomizeInto(INode node, ref Seq.Builder b) => b.Add(node.TypedValue);
+    public static void AtomizeInto(INode node, ref Seq.Builder b)
+    {
+        if (node is Nodes.XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn)) Nodes.TypedAtomization.Append(xn, ref b);
+        else b.Add(node.TypedValue);
+    }
+
+    /// <summary>True for an element or attribute of a schema-annotated tree: its typed value can be several values (a list type) or none (nilled, empty content), so a caller that needs "one value per item" must use <see cref="AtomizeInto"/>.</summary>
+    internal static bool IsTyped(IItem item) => item is Nodes.XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn);
 
     public static IAtomicValue[] Atomize(ISequence seq)
     {
         int n = seq.Count;
         if (n == 0) return [];
         for (int i = 0; i < n; i++)
-            if (seq[i] is XdmArray) return AtomizeWithArrays(seq);
+            if (seq[i] is XdmArray || IsTyped(seq[i])) return AtomizeWithArrays(seq, keepLabels: false);
         var r = new IAtomicValue[n];
         for (int i = 0; i < n; i++) r[i] = AtomizeItem(seq[i]);
         return r;
     }
 
-    private static IAtomicValue[] AtomizeWithArrays(ISequence seq)
+    /// <summary>
+    /// Arrays and schema-annotated nodes atomize to zero or more values. <paramref name="keepLabels"/> keeps the schema type labels
+    /// (<see cref="Schema.XsAnnotated"/>) of typed values; otherwise they are unwrapped to the built-in values the operators work on.
+    /// </summary>
+    private static IAtomicValue[] AtomizeWithArrays(ISequence seq, bool keepLabels)
     {
         var b = new Seq.Builder();
         for (int i = 0; i < seq.Count; i++)
         {
-            if (seq[i] is XdmArray arr) arr.AtomizeInto(ref b);
-            else b.Add(AtomizeItem(seq[i]));
+            var item = seq[i];
+            if (item is XdmArray arr) arr.AtomizeInto(ref b);
+            else if (IsTyped(item)) AtomizeInto((INode)item, ref b);
+            else if (keepLabels && item is IAtomicValue) b.Add(item);
+            else b.Add(AtomizeItem(item));
         }
         var s = b.ToSequence();
         var r = new IAtomicValue[s.Count];
-        for (int i = 0; i < r.Length; i++) r[i] = (IAtomicValue)s[i];
+        for (int i = 0; i < r.Length; i++) r[i] = keepLabels ? (IAtomicValue)s[i] : Schema.XsAnnotated.Unwrap((IAtomicValue)s[i]);
         return r;
     }
 
-    /// <summary>True when the sequence holds an array (which atomizes to zero or more values).</summary>
+    /// <summary>
+    /// <c>fn:data</c> and function conversion: like <see cref="AtomizeToSequence"/> but a typed value keeps its schema type label
+    /// (<see cref="Schema.XsAnnotated"/>), so a later <c>instance of</c> can test it. Identical to <see cref="AtomizeToSequence"/> for untyped input.
+    /// </summary>
+    public static ISequence AtomizeToSequenceTyped(ISequence seq)
+    {
+        int n = seq.Count;
+        bool allAtomic = true, typed = false;
+        for (int i = 0; i < n; i++)
+        {
+            var item = seq[i];
+            if (item is not IAtomicValue) { allAtomic = false; if (IsTyped(item)) typed = true; else if (item is XdmArray) typed = true; }
+        }
+        if (allAtomic) return seq;
+        return typed ? new ArraySequence(AtomizeWithArrays(seq, keepLabels: true)) : new ArraySequence(Atomize(seq));
+    }
+
+    /// <summary>True when the sequence holds an array or an element or attribute of a schema-annotated tree (they atomize to zero or more values, so the caller must use <see cref="AtomizeToSequence"/>).</summary>
     public static bool ContainsArray(ISequence s)
     {
-        for (int i = 0; i < s.Count; i++) if (s[i] is XdmArray) return true;
+        for (int i = 0; i < s.Count; i++) if (s[i] is XdmArray || IsTyped(s[i])) return true;
         return false;
     }
 
@@ -79,7 +111,7 @@ public static partial class Atomics
         int n = seq.Count;
         bool allAtomic = true;
         for (int i = 0; i < n; i++)
-            if (seq[i] is not IAtomicValue) { allAtomic = false; break; }
+            if (seq[i] is not IAtomicValue || seq[i] is Schema.XsAnnotated) { allAtomic = false; break; }   // a labelled value is rebuilt without its label
         if (allAtomic) return seq;
         return new ArraySequence(Atomize(seq));
     }
@@ -104,6 +136,7 @@ public static partial class Atomics
             case XsDecimal d: return d.Sign != 0;
             case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
             case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
+            case Schema.XsAnnotated labelled: return EffectiveBooleanValue(labelled.Value);
             default: throw new XPathException("FORG0006", "Effective boolean value not defined for this item type");
         }
     }

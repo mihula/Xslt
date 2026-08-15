@@ -72,6 +72,14 @@ public sealed class BuiltInSchemaContext : ISchemaContext
     /// <summary>The built-in type for an atomic type tag (xs:untypedAtomic for <see cref="XsType.UntypedAtomic"/>).</summary>
     public ISchemaType Of(XsType tag) => _byTag[tag];
 
+    /// <summary>The built-in type for an atomic type tag; false for a tag without a schema type.</summary>
+    public bool TryOf(XsType tag, out ISchemaType type)
+    {
+        if (_byTag.TryGetValue(tag, out var t)) { type = t; return true; }
+        type = null!;
+        return false;
+    }
+
     public bool IsSchemaAware => false;
 
     public bool TryGetType(QName name, out ISchemaType type)
@@ -112,7 +120,23 @@ public sealed class BuiltInSchemaType : ISchemaType
         error = null;
         if (_tag is not { } tag) { error = $"{Name} has no lexical space"; return false; }
         // xs:QName needs the in-scope namespaces, which a plain cast cannot see.
-        if (tag == XsType.QName) { error = "xs:QName needs a namespace context"; return false; }
+        if (tag == XsType.QName)
+        {
+            if (prefixResolver == null) { error = "xs:QName needs a namespace context"; return false; }
+            var text = lexical.Trim(' ', (char)9, (char)10, (char)13);
+            int colon = text.IndexOf(':');
+            string prefix = colon < 0 ? "" : text[..colon], local = colon < 0 ? text : text[(colon + 1)..];
+            try
+            {
+                System.Xml.XmlConvert.VerifyNCName(local);
+                if (prefix.Length > 0) System.Xml.XmlConvert.VerifyNCName(prefix);
+            }
+            catch (System.Xml.XmlException) { error = $"'{lexical}' is not a valid {Name}"; return false; }
+            var uri = prefixResolver(prefix);
+            if (uri == null) { error = $"no namespace binding for the prefix '{prefix}'"; return false; }
+            values = [new XsQName(new QName(uri, local, prefix))];
+            return true;
+        }
         if (Atomics.TryCast(new XsUntypedAtomic(lexical), tag, out var v) && v != null) { values = [v]; return true; }
         error = $"'{lexical}' is not a valid {Name}";
         return false;

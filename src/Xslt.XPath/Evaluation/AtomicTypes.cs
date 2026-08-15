@@ -1,4 +1,5 @@
 using Xslt.XPath.Ast;
+using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
@@ -67,7 +68,7 @@ internal static partial class AtomicTypes
     public static bool IsNumeric(IAtomicValue v) => Atomics.IsIntegerFamily(v.Type) || v.Type is XsType.Decimal or XsType.Float or XsType.Double;
 
     /// <summary>Node-test matching for axis steps (principal node kind depends on the axis).</summary>
-    public static bool Matches(INode n, in NodeTest t, Axis axis)
+    public static bool Matches(INode n, in NodeTest t, Axis axis, ISchemaContext? schema = null)
     {
         NodeKind principal = axis switch { Axis.Attribute => NodeKind.Attribute, Axis.Namespace => NodeKind.Namespace, _ => NodeKind.Element };
         switch (t.Kind)
@@ -76,7 +77,7 @@ internal static partial class AtomicTypes
             case NodeTestKind.Wildcard: return n.Kind == principal;
             case NodeTestKind.NsWildcard: return n.Kind == principal && n.Name.Local == t.Local;
             case NodeTestKind.PrefixWildcard: return n.Kind == principal && n.Name.Namespace == t.Namespace;
-            default: return MatchesKind(n, t);
+            default: return MatchesKind(n, t, schema);
         }
     }
 
@@ -94,7 +95,7 @@ internal static partial class AtomicTypes
     }
 
     /// <summary><c>document-node(element(...))</c>: exactly one element child, no text children, and that element matches the inner test.</summary>
-    private static bool DocumentContentMatches(INode doc, in NodeTest inner)
+    private static bool DocumentContentMatches(INode doc, in NodeTest inner, ISchemaContext? schema)
     {
         INode? element = null;
         foreach (var c in doc.Children)
@@ -104,10 +105,13 @@ internal static partial class AtomicTypes
             if (element != null) return false;
             element = c;
         }
-        return element != null && MatchesKind(element, inner);
+        return element != null && MatchesKind(element, inner, schema);
     }
 
-    public static bool MatchesKind(INode n, in NodeTest t)
+    public static bool MatchesKind(INode n, in NodeTest t) => MatchesKind(n, t, null);
+
+    /// <summary>Kind-test matching; <paramref name="schema"/> (null = built-in types only) decides <c>element(N, T)</c> on annotated nodes and the schema kind tests.</summary>
+    public static bool MatchesKind(INode n, in NodeTest t, ISchemaContext? schema)
     {
         switch (t.Kind)
         {
@@ -116,9 +120,10 @@ internal static partial class AtomicTypes
             case NodeTestKind.Comment: return n.Kind == NodeKind.Comment;
             case NodeTestKind.NamespaceNode: return n.Kind == NodeKind.Namespace;
             case NodeTestKind.PI: return n.Kind == NodeKind.ProcessingInstruction && (t.Name.Local == null || n.Name.Local == t.Name.Local);
-            case NodeTestKind.Document: return n.Kind == NodeKind.Document && (t.ContentTest is not { } inner || DocumentContentMatches(n, inner));
-            case NodeTestKind.Element: return n.Kind == NodeKind.Element && (t.Name.Local == null || n.Name == t.Name) && TypeAllows(t, false);
-            case NodeTestKind.Attribute: return n.Kind == NodeKind.Attribute && (t.Name.Local == null || n.Name == t.Name) && TypeAllows(t, true);
+            case NodeTestKind.Document: return n.Kind == NodeKind.Document && (t.ContentTest is not { } inner || DocumentContentMatches(n, inner, schema));
+            case NodeTestKind.Element: return n.Kind == NodeKind.Element && (t.Name.Local == null || n.Name == t.Name) && (t.TypeName is null || NodeTypeAllows(n, t, false, schema));
+            case NodeTestKind.Attribute: return n.Kind == NodeKind.Attribute && (t.Name.Local == null || n.Name == t.Name) && (t.TypeName is null || NodeTypeAllows(n, t, true, schema));
+            case NodeTestKind.SchemaElement or NodeTestKind.SchemaAttribute: return SchemaDeclarationMatches(n, t, schema);
             case NodeTestKind.Name: return n.Kind == NodeKind.Element && n.Name == t.Name;
             case NodeTestKind.Wildcard: return n.Kind == NodeKind.Element;
             case NodeTestKind.NsWildcard: return n.Kind == NodeKind.Element && n.Name.Local == t.Local;

@@ -33,6 +33,8 @@ public interface ISchemaType
     /// <summary>Union types: the member types in declaration order; empty otherwise.</summary>
     IReadOnlyList<ISchemaType> MemberTypes { get; }
     bool IsAbstract { get; }
+    /// <summary>Complex types with simple content: the simple type of the character data (typed value of such an element); null otherwise (the default, so existing implementations stay valid).</summary>
+    ISchemaType? SimpleContentType => null;
     /// <summary>
     /// Validates a lexical form against a simple type and returns its typed value (atomic: one value; list: one per item; union: the value of the member type that accepted it).
     /// <paramref name="prefixResolver"/> resolves a namespace prefix (empty string = default namespace; null result = unbound) for xs:QName and xs:NOTATION values and may be null.

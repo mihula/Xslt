@@ -51,9 +51,11 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
-    public IAtomicValue TypedValue => Kind is NodeKind.Comment or NodeKind.ProcessingInstruction
-        ? new XsString(StringValue)
-        : new XsUntypedAtomic(StringValue);
+    public IAtomicValue TypedValue => Document.Annotations is not null && TypedAtomization.IsAnnotated(this)
+        ? TypedAtomization.Single(this)   // schema-annotated element or attribute (opt-in: untyped documents never take this branch)
+        : Kind is NodeKind.Comment or NodeKind.ProcessingInstruction
+            ? new XsString(StringValue)
+            : new XsUntypedAtomic(StringValue);
 
     /// <summary>The schema type annotation of this node, or null when it is not annotated (untyped: xs:untyped / xs:untypedAtomic).</summary>
     public Schema.ISchemaType? TypeAnnotation => Document.GetTypeAnnotation(Index);

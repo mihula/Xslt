@@ -58,6 +58,7 @@ public sealed class XdmArray : XdmFunctionItem
             {
                 var item = m[i];
                 if (item is XdmArray inner) inner.AtomizeInto(ref b);
+                else if (Atomics.IsTyped(item)) Atomics.AtomizeInto((INode)item, ref b);   // schema-annotated node: its typed value may be a list
                 else b.Add(Atomics.AtomizeItem(item));
             }
     }
