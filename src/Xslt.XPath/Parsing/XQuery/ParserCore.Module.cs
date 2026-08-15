@@ -86,6 +86,8 @@ internal sealed partial class ParserCore
             moduleNamespace = UriLiteral();
             if (moduleNamespace.Length == 0) throw new XPathStaticException("XQST0088", "The target namespace of a library module must not be the empty string", upos);
             BindPrefix(modulePrefix, moduleNamespace, ppos);
+            // The module declaration is not a prolog declaration: the prolog may bind the same prefix again (XQuery 3.0 allows import module namespace foo for the module's own namespace).
+            _declaredPrefixes.Remove(modulePrefix);
             ExpectSemicolon();
         }
 

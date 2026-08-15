@@ -112,6 +112,6 @@ Acceptance bar: 95% of the in-scope QT3 XQuery tests (schema import, static typi
 | --- | --- | --- |
 | XQ0. Foundation | Query-engine seam, `Xslt.XQuery` project shell, XQuery AST and parser extension points, `--xquery 31` test level, serialization assertions in the runner | done |
 | XQ1 to XQ4. Core language | Prolog and compiler API, FLWOR (including `order by`, `group by`, `count`, `window`), construction runtime and computed constructors, `typeswitch`, `try`/`catch`, string constructors, pragmas | in progress |
-| XQ5 to XQ7. Constructors, modules, output | Direct constructors, module system, query serialization | open |
+| XQ5 to XQ7. Constructors, modules, output | Direct constructors (done), module system (XQ6, done: library modules, `import module`, `IModuleResolver` plus policy-checked default file loading, visibility, XQST0034/0048/0049/0059/0093/0113, XQDY0054), query serialization (open) | in progress |
 | XQ8. `fn:load-xquery-module` and the XSLT hook | A module loader seam and the function (today a stub raising FOQM0006) | open |
 | XQ9 to XQ10. Long tail and baselines | Sweeps over the remaining conformance clusters, baselines and docs | open |

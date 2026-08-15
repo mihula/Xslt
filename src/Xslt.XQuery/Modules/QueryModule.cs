@@ -55,6 +55,7 @@ internal sealed class GlobalVariable(VariableDeclaration decl)
     public SequenceType? Type => decl.Type;
     public Expr? Value => decl.Value;
     public bool External => decl.External;
+    public bool IsPrivate => decl.Annotations.Any(a => a.Name.Namespace == "http://www.w3.org/2012/xquery" && a.Name.Local == "private");
     public StaticContext Static { get; set; } = null!;
 }
 
@@ -64,7 +65,7 @@ internal sealed class GlobalVariable(VariableDeclaration decl)
 /// </summary>
 internal sealed class QueryModule
 {
-    public required StaticContext Static { get; init; }
+    public StaticContext Static { get; private set; } = null!;
     public required ModuleAst Ast { get; init; }
     public required string Source { get; init; }
     public required IReadOnlyList<UserFunction> Functions { get; init; }
@@ -73,12 +74,29 @@ internal sealed class QueryModule
     public IReadOnlyList<OptionDeclaration> Options { get; init; } = [];
     public IReadOnlyDictionary<string, DecimalFormat> DecimalFormats { get; init; } = new Dictionary<string, DecimalFormat>();
 
+    /// <summary>Where the module text came from (null for a main module compiled from a string).</summary>
+    public string? Location { get; init; }
+    public string? TargetNamespace => Ast.ModuleNamespace;
+
+    /// <summary>The modules this module imports directly (the edges of the import graph, used for cycle detection).</summary>
+    public List<QueryModule> DirectImports { get; } = [];
+
+    /// <summary>The variables visible in this module: its own and the public ones of all loaded modules of the namespaces it imports.</summary>
+    public IReadOnlyDictionary<QName, GlobalVariable> VisibleVariables { get; private set; } = new Dictionary<QName, GlobalVariable>();
+
+    private StaticContext _prolog = null!;   // the static context after the prolog, before the function library is added
+
     private static readonly QName VarQName = new("urn:xslt-xquery:internal", "value");
 
     private static XPathStaticException Err(string code, string message) => new(code, message);
 
-    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns)
+    /// <summary>
+    /// First phase: applies the prolog's settings and collects the declared functions and variables (no body is compiled, no import resolved), so that the
+    /// modules of a program, cyclic imports included, can reference each other's declarations before any of them is checked.
+    /// </summary>
+    public static QueryModule Prepare(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns, string? location = null)
     {
+        if (location != null && !ast.Declarations.OfType<BaseUriDeclaration>().Any()) host = host.WithBaseUri(location);
         var sc = host.WithLanguageVersion(XPathLanguageVersion.XQuery31).WithNamespaces(ns);
         var settings = XQueryStaticSettings.Default;
         var formats = new Dictionary<string, DecimalFormat>(StringComparer.Ordinal);
@@ -105,32 +123,86 @@ internal sealed class QueryModule
                     formats[f.Name is { } n ? $"Q{{{n.Namespace}}}{n.Local}" : ""] = BuildDecimalFormat(f.Properties);
                     break;
                 case OptionDeclaration o: options.Add(o); break;
-                case ContextItemDeclaration ci: contextItem = ci; break;
-                case VariableDeclaration v: variables[v.Name] = new GlobalVariable(v); break;
-                case FunctionDeclaration f when f.Body != null: functions.Add(new UserFunction(f)); break;
-                case ModuleImport m:
-                    throw Err("XQST0059", $"The module '{m.Uri}' cannot be found (module import is not available yet)");
+                case ContextItemDeclaration ci:
+                    if (ast.IsLibrary && ci.Value != null) throw Err("XQST0113", "A context item declaration with a value is not allowed in a library module");
+                    contextItem = ci;
+                    break;
+                case VariableDeclaration v:
+                    if (ast.IsLibrary && v.Name.Namespace != ast.ModuleNamespace)
+                        throw Err("XQST0048", $"The variable ${v.Name} is not in the target namespace '{ast.ModuleNamespace}' of the library module");
+                    variables[v.Name] = new GlobalVariable(v);
+                    break;
+                case FunctionDeclaration f:
+                    if (ast.IsLibrary && f.Name.Namespace != ast.ModuleNamespace)
+                        throw Err("XQST0048", $"The function {f.Name} is not in the target namespace '{ast.ModuleNamespace}' of the library module");
+                    if (f.Body != null) functions.Add(new UserFunction(f));
+                    break;
             }
         }
         sc = sc.WithXQuerySettings(settings);
         sc = sc.WithConstruction(new Xslt.XPath.Xdm.Nodes.ConstructionOptions(settings.CopyNamespacesPreserve, settings.CopyNamespacesInherit, !settings.ConstructionPreserve));
 
-        // All function signatures are registered before any body is compiled: forward references and recursion work.
+        var module = new QueryModule
+        {
+            Ast = ast, Source = source, Functions = functions, Variables = variables, ContextItem = contextItem,
+            Options = options, DecimalFormats = formats, Location = location,
+        };
+        module._prolog = sc;
+        module.Static = sc;
+        return module;
+    }
+
+    /// <summary>
+    /// Second phase: builds the function library and the variable table of this module from its own declarations and the public declarations of
+    /// <paramref name="imported"/> (every loaded module of every namespace this module imports: XQuery 3.1 section 4.12.2). All function signatures are registered
+    /// before any body is compiled: forward references and recursion work.
+    /// </summary>
+    public void Link(IReadOnlyList<QueryModule> imported)
+    {
+        var sc = _prolog;
         var lib = sc.Functions.Clone();
-        foreach (var f in functions)
+        var seen = new HashSet<(QName, int)>();
+        var visible = new Dictionary<QName, GlobalVariable>(Variables);
+        foreach (var f in Functions)
         {
             var fn = f;
+            seen.Add((f.Name, f.Params.Length));
             lib.Register(f.Name, f.Params.Length, (ctx, args) => fn.Invoke(ctx, args));
             lib.RegisterSignature(f.Name, f.Params.Length, f.Signature);
         }
+        foreach (var m in imported)
+        {
+            if (ReferenceEquals(m, this)) continue;
+            foreach (var f in m.Functions)
+            {
+                if (f.IsPrivate) continue;
+                if (!seen.Add((f.Name, f.Params.Length))) throw Err("XQST0034", $"The function {f.Name}#{f.Params.Length} is declared or imported more than once");
+                var fn = f;
+                lib.Register(f.Name, f.Params.Length, (ctx, args) => fn.Invoke(ctx, args));
+                lib.RegisterSignature(f.Name, f.Params.Length, f.Signature);
+            }
+            foreach (var v in m.Variables.Values)
+            {
+                if (v.IsPrivate) continue;
+                if (!visible.TryAdd(v.Name, v)) throw Err("XQST0049", $"The variable ${v.Name} is declared or imported more than once");
+            }
+        }
         sc = sc.WithFunctions(lib);
-        foreach (var f in functions) f.Static = sc;
-        foreach (var v in variables.Values) v.Static = sc;
+        foreach (var f in Functions) f.Static = sc;
+        foreach (var v in Variables.Values) v.Static = sc;
+        Static = sc;
+        VisibleVariables = visible;
+    }
 
+    /// <summary>Third phase: the static checks of all declarations and the body (after every module of the program is linked).</summary>
+    public void Check()
+    {
+        var sc = Static;
+        var ast = Ast;
         // Static checks of the declarations and bodies.
         // Every global variable is in scope everywhere (forward references are allowed) except in its own initializer (XPST0008); cycles
         // through other variables or functions are found at run time (XQDY0054).
-        var globalNames = new HashSet<QName>(variables.Keys);
+        var globalNames = new HashSet<QName>(VisibleVariables.Keys);
         if (sc.VariableNames != null) globalNames.UnionWith(sc.VariableNames);
         foreach (var d in ast.Declarations)
         {
@@ -156,13 +228,7 @@ internal sealed class QueryModule
                     break;
             }
         }
-        if (ast.Body != null) XPathExpression.CompileParsed(source, ast.Body, sc, globalNames);
-
-        return new QueryModule
-        {
-            Static = sc, Ast = ast, Source = source, Functions = functions, Variables = variables, ContextItem = contextItem,
-            Options = options, DecimalFormats = formats,
-        };
+        if (ast.Body != null) XPathExpression.CompileParsed(Source, ast.Body, sc, globalNames);
     }
 
     /// <summary>An unknown atomic type in a declared type is XPST0051 (the same check an <c>instance of</c> expression gets).</summary>
@@ -214,22 +280,26 @@ internal sealed class QueryModule
     }
 }
 
-/// <summary>The state of one evaluation of a module: external values, lazily initialised globals, the initial focus.</summary>
+/// <summary>The state of one evaluation of a program: external values, lazily initialised globals of all its modules, the initial focus.</summary>
 internal sealed class QueryRun
 {
     private readonly QueryModule _module;
+    private readonly Dictionary<StaticContext, QueryModule>? _byStatic;
     private readonly DynamicContext _supplied;
     private readonly Dictionary<QName, ISequence> _externals = [];
-    private readonly Dictionary<QName, ISequence> _values = [];
-    private readonly HashSet<QName> _computing = [];
+    private readonly Dictionary<GlobalVariable, ISequence> _values = [];
+    private readonly HashSet<GlobalVariable> _computing = [];
     private IItem? _focus;
 
-    public QueryRun(QueryModule module, DynamicContext supplied)
+    public QueryRun(ModuleProgram program, DynamicContext supplied)
     {
-        _module = module;
+        _module = program.Main;
         _supplied = supplied;
-        foreach (var v in module.Variables.Values)
-            if (v.External && supplied.TryGetVariable(v.Name, out var value)) _externals[v.Name] = value;
+        if (program.Modules.Count > 1)
+            _byStatic = program.Modules.ToDictionary(m => m.Static, ReferenceEqualityComparer.Instance as IEqualityComparer<StaticContext>);
+        foreach (var m in program.Modules)
+            foreach (var v in m.Variables.Values)
+                if (v.External && supplied.TryGetVariable(v.Name, out var value)) _externals.TryAdd(v.Name, value);
     }
 
     /// <summary>True when the host supplied a value for the declared external variable <paramref name="name"/>.</summary>
@@ -238,16 +308,24 @@ internal sealed class QueryRun
     /// <summary>Sets the initial focus (the context item all global variable initializers see).</summary>
     public void SetFocus(IItem? item) => _focus = item;
 
-    /// <summary>The <see cref="DynamicContext.GlobalVariables"/> hook: the value of a declared variable, null when the name is not a global variable.</summary>
+    /// <summary>The <see cref="DynamicContext.GlobalVariables"/> hook: the value of a declared variable visible in the running module, null when the name is not a global variable.</summary>
     public ISequence? Resolve(QName name, DynamicContext c)
     {
-        if (_values.TryGetValue(name, out var done)) return done;
-        if (!_module.Variables.TryGetValue(name, out var gv))
+        var module = _byStatic != null && _byStatic.TryGetValue(c.Static, out var m) ? m : _module;
+        if (!module.VisibleVariables.TryGetValue(name, out var gv))
         {
             // A variable the host declared (StaticContext.VariableNames) and bound is visible in function bodies and initializers too.
-            return _module.Static.VariableNames?.Contains(name) == true && _supplied.TryGetVariable(name, out var hostValue) ? hostValue : null;
+            return module.Static.VariableNames?.Contains(name) == true && _supplied.TryGetVariable(name, out var hostValue) ? hostValue : null;
         }
-        if (!_computing.Add(name)) throw new XPathException("XQDY0054", $"The variable ${name} depends on itself");
+        return ResolveVariable(gv, c);
+    }
+
+    /// <summary>The value of the global variable <paramref name="gv"/>, initialised on first use (XQDY0054 when its initializer depends on it).</summary>
+    public ISequence ResolveVariable(GlobalVariable gv, DynamicContext c)
+    {
+        if (_values.TryGetValue(gv, out var done)) return done;
+        var name = gv.Name;
+        if (!_computing.Add(gv)) throw new XPathException("XQDY0054", $"The variable ${name} depends on itself");
         try
         {
             ISequence value;
@@ -260,10 +338,10 @@ internal sealed class QueryRun
                 value = Coercion.Coerce(value, gv.Type, c, $"the external variable ${name}");
                 if (!QueryModule.Matches(value, gv.Type)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
             }
-            _values[name] = value;
+            _values[gv] = value;
             return value;
         }
-        finally { _computing.Remove(name); }
+        finally { _computing.Remove(gv); }
     }
 
     /// <summary>Evaluates an initializer or default value with the initial focus and no local variables.</summary>

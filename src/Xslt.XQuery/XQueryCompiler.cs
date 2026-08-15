@@ -42,6 +42,24 @@ public sealed class XQueryCompiler
     /// </summary>
     public XPath.Security.SecurityPolicy? Security { get; set; }
 
+    private IModuleResolver? _moduleResolver;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParsedModule> _moduleCache = new();
+
+    /// <summary>
+    /// Finds the library modules of <c>import module</c> declarations (package XQ6). A host resolver is trusted (it is not checked against <see cref="Security"/>).
+    /// Null (the default): with a <see cref="Security"/> policy the location hints are read as files through the policy (<see cref="FileModuleResolver"/>);
+    /// without a policy no module can be located and every import is XQST0059. The parsed library modules are cached by location for the lifetime of the compiler
+    /// (<see cref="ClearModuleCache"/> drops them); setting the resolver also drops them.
+    /// </summary>
+    public IModuleResolver? ModuleResolver
+    {
+        get => _moduleResolver;
+        set { _moduleResolver = value; _moduleCache.Clear(); }
+    }
+
+    /// <summary>Drops the parsed library modules kept for reuse (use after a module file changed).</summary>
+    public void ClearModuleCache() => _moduleCache.Clear();
+
     /// <summary>Compiles <paramref name="query"/>. Throws <see cref="XPathStaticException"/> for static errors.</summary>
     public XQueryExecutable Compile(string query)
     {
@@ -50,7 +68,9 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
-        return new XQueryExecutable(QueryModule.Compile(query, ast, StaticContext, ns)) { Security = Security };
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        var main = ModuleProgram.Compile(query, ast, StaticContext, ns, resolver, _moduleCache, out var program);
+        return new XQueryExecutable(main, program) { Security = Security };
     }
 }
 
@@ -58,8 +78,9 @@ public sealed class XQueryCompiler
 public sealed class XQueryExecutable
 {
     private readonly QueryModule _module;
+    private readonly ModuleProgram _program;
 
-    internal XQueryExecutable(QueryModule module) { _module = module; }
+    internal XQueryExecutable(QueryModule module, ModuleProgram program) { _module = module; _program = program; }
 
     /// <summary>The policy of the compiler that made this query; applied to runs whose context carries none (each run gets its own document cache).</summary>
     public XPath.Security.SecurityPolicy? Security { get; internal init; }
@@ -85,7 +106,7 @@ public sealed class XQueryExecutable
     {
         ArgumentNullException.ThrowIfNull(context);
         var m = _module;
-        var run = new QueryRun(m, context);
+        var run = new QueryRun(_program, context);
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
         if (Security != null && root.Security == null) root.Security = Security;   // SEC8: a new state per run, so the document cache is per run
@@ -106,11 +127,16 @@ public sealed class XQueryExecutable
             root.ContextItem = item;
             if (!ReferenceEquals(item, context.ContextItem)) { root.Position = 1; root.Size = 1; }
         }
+        // A context item declaration of a library module constrains the context item of the whole program (its type must match too).
+        if (root.ContextItem is { } focusItem)
+            foreach (var lib in _program.Modules)
+                if (!ReferenceEquals(lib, m) && lib.ContextItem?.Type is { } libType && !QueryModule.Matches(focusItem, libType))
+                    throw new XPathException("XPTY0004", $"The context item does not match the type of the context item declaration of the module '{lib.TargetNamespace}'");
         run.SetFocus(root.ContextItem);
         // A supplied value of a declared external variable replaces the host's raw binding: it is checked against the declared type, and the
         // body and the functions see the same value.
         foreach (var v in m.Variables.Values)
-            if (v.External && run.IsSupplied(v.Name)) root.SetVariable(v.Name, run.Resolve(v.Name, root)!);
+            if (v.External && run.IsSupplied(v.Name)) root.SetVariable(v.Name, run.ResolveVariable(v, root));
 
         using var formats = m.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(m.DecimalFormats) : null;
         return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);
