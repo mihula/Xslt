@@ -35,7 +35,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "system-property") ?? throw TypeError("system-property", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
-        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.Model.DynamicEvaluationDisabled) : "");
+        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.DynamicEvaluationDisabled) : "");
     }
 
     /// <summary>The <c>xsl:</c> system properties by local name, in the order <c>available-system-properties()</c> reports them.</summary>

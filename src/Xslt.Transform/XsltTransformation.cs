@@ -120,8 +120,28 @@ public sealed partial class XsltTransformation
     {
         try { return RunCore(); }
         catch (OperationCanceledException) { throw XsltDynamicException.FromXPath(SecurityPolicyException.Cancelled("The transformation was cancelled")); }
-        catch (XPathException e) { throw XsltDynamicException.FromXPath(e); }
-        catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
+        catch (XPathException e) { throw RedactedDynamic(e); }
+        catch (XPathStaticException e) { throw RedactedStatic(e); }
+        catch (XPathErrorException e) when (Policy.Redaction.RedactPaths && !ReferenceEquals(Redacted(e), e)) { throw e is XsltStaticException ? RedactedStatic(e) : RedactedDynamic(e); }
+    }
+
+    /// <summary>The access scope of the running or last run (used to hide its directories in error texts, SEC9).</summary>
+    private AccessScope? _access;
+
+    /// <summary>Nesting depth of this run inside <c>fn:transform</c> runs (0 for a top-level run; SEC9, <c>SecurityLimits.MaxNestedTransforms</c>).</summary>
+    internal int NestingDepth { get; set; }
+
+    private XsltDynamicException RedactedDynamic(XPathErrorException e) => XsltDynamicException.FromXPath(Redacted(e));
+
+    private XsltStaticException RedactedStatic(XPathErrorException e) => XsltStaticException.FromXPath(Redacted(e));
+
+    /// <summary>SEC9: with <c>RedactPaths</c> an error that leaves the run carries no absolute host path (the error itself is returned when the policy does not ask).</summary>
+    private XPathErrorException Redacted(XPathErrorException e)
+    {
+        if (!Policy.Redaction.RedactPaths) return e;
+        string text = _access?.Redact(e.Message) ?? PathRedactor.Redact(e.Message);
+        if (text == e.Message) return e;
+        return new XPathException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { ErrorName = e.ErrorName, Value = e.Value };
     }
 
     private XdmResult RunCore()
@@ -130,7 +150,9 @@ public sealed partial class XsltTransformation
         var run = new RunState { Model = model, Transformation = this };
         var policy = Policy;
         run.Budget = SharedBudget ?? ExecutionBudget.Create(policy.Limits, CancellationToken);   // null without a limit: no tick anywhere
+        run.Policy = policy;
         run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
+        _access = run.Access;
 
         var extensionHost = CreateExtensionHost(run);   // EX4: null without an active extension function set
         var rules = model.Whitespace;
@@ -186,8 +208,8 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
-            c.SetRunSecurity(policy);
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy, run.Budget, NestingDepth), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
+            c.SetRunSecurity(policy, run.Budget);
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);

@@ -28,6 +28,10 @@ internal sealed class AccessScope
 
     public SecurityPolicy Policy { get; }
 
+    /// <summary>SEC9: <paramref name="text"/> with the absolute host paths removed when the policy sets <c>RedactPaths</c>; the text itself otherwise (no work on the default path).</summary>
+    public string Redact(string text) =>
+        Policy.Redaction.RedactPaths ? PathRedactor.Redact(text, _readRoots.Concat(_writeRoots)) : text;
+
     /// <param name="policy">The (immutable) policy.</param>
     /// <param name="baseUris">Locations (file URIs of documents or stylesheets) whose directories become readable roots.</param>
     /// <param name="outputBase">The base output URI whose directory becomes the writable root.</param>

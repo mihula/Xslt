@@ -1,3 +1,5 @@
+using Xslt.XPath.Security;
+using Xslt.XPath.Xdm;
 using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform;
@@ -43,7 +45,15 @@ public sealed class XsltCompiler
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
         var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Legacy;
-        var model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet);
+        StylesheetModel model;
+        try { model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet); }
+        catch (XPathErrorException e) when (security.Redaction.RedactPaths && PathRedactor.Redact(e.Message) != e.Message)
+        {
+            // SEC9: the error leaves the compiler without absolute host paths.
+            string text = PathRedactor.Redact(e.Message);
+            var redacted = new XPathException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { ErrorName = e.ErrorName, Value = e.Value };
+            throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
+        }
         return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };
     }
 }

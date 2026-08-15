@@ -112,7 +112,7 @@ public sealed class DynamicContext
     }
 
     /// <summary>XSLT runs: the policy is applied by the run itself (its own loaders); copies keep it only when it sets limits, because a copy then costs a side-table entry.</summary>
-    internal void SetRunSecurity(Xslt.XPath.Security.SecurityPolicy policy) => AttachSecurity(new Xslt.XPath.Security.SecurityState(policy, policy.Limits.HasEvaluationLimits, xsltRun: true));
+    internal void SetRunSecurity(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget? budget = null) => AttachSecurity(new Xslt.XPath.Security.SecurityState(policy, policy.Limits.HasEvaluationLimits || budget != null, xsltRun: true) { Budget = budget });
 
     internal Xslt.XPath.Security.SecurityState? SecurityState => _hasSecurity && SecurityTable.TryGetValue(this, out var s) ? s : null;
 
@@ -123,6 +123,18 @@ public sealed class DynamicContext
         if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy, carry: true));
         return s;
     }
+
+    /// <summary>
+    /// SEC9: counts one evaluation step against the execution budget of the XSLT run this context belongs to (<c>XSEC0003</c>/<c>XSEC0004</c> when exhausted or cancelled).
+    /// Costs one flag test when no policy is attached; only a context that carries a run budget does the table lookup.
+    /// </summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal void TickBudget()
+    {
+        if (_hasSecurity) TickBudgetSlow();
+    }
+
+    private void TickBudgetSlow() => SecurityState?.Budget?.Tick();
 
     private void AttachSecurity(Xslt.XPath.Security.SecurityState state) { SecurityTable.AddOrUpdate(this, state); _hasSecurity = true; }
     private void ClearSecurity() { if (_hasSecurity) { SecurityTable.Remove(this); _hasSecurity = false; } }

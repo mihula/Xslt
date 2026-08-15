@@ -14,7 +14,7 @@ namespace Xslt.Transform.Functions;
 /// stylesheet and delivers the result map. Installed on the global context of every run and, for contexts the engine does not create (static
 /// evaluation), through <see cref="TransformHookRegistry.Default"/>.
 /// </summary>
-internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null) : ITransformHook
+internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null, ExecutionBudget? budget = null, int depth = 0) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
@@ -23,7 +23,12 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     public ISequence Transform(XdmMap options, DynamicContext c)
     {
-        try { return Run(options, c); }
+        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Legacy;
+        // SEC9: the switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
+        if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
+        if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
+        budget?.Tick();
+        try { return Run(options, c, policy); }
         catch (XPathErrorException e) when (e is not XPathException) { throw new XPathException(e.ErrorCode, e.Message); }
     }
 
@@ -84,7 +89,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ the function
 
-    private ISequence Run(XdmMap o, DynamicContext c)
+    private ISequence Run(XdmMap o, DynamicContext c, XPath.Security.SecurityPolicy policy)
     {
         // ---- option validation
         decimal version = 3.0m;
@@ -142,11 +147,14 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         if (requested != null && !RequestedPropertiesAvailable(requested)) throw Invalid("the requested processor properties are not available", "FOXT0001");
 
         // ---- the stylesheet
-        var (executable, source) = Compile(o, c, staticBase, stylesheetBase, staticParams);
+        var (executable, source) = Compile(o, c, staticBase, stylesheetBase, staticParams, policy);
 
         // ---- the run
         var t = executable.CreateTransformation();
-        if ((runSecurity ?? parent?.Policy) is { } inherited) t.SetPolicy(inherited);
+        // SEC9: the nested run has the policy of its caller (narrowed by the executable's own, which is the same object today, so it can never widen), the SAME budget (fuel, deadline, token), and counts one level deeper.
+        t.SetPolicy(policy.NarrowedBy(executable.Policy));
+        t.SharedBudget = budget;
+        t.NestingDepth = depth + 1;
         t.RawResult = delivery == "raw";
         t.DocumentResolver = c.DocumentResolver;
         t.CollectionResolver = c.CollectionResolver;
@@ -250,7 +258,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ compiling the stylesheet
 
-    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams)
+    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams, XPath.Security.SecurityPolicy security)
     {
         string? location = StringOpt(o, "stylesheet-location") ?? StringOpt(o, "package-location");
         var node = Opt(o, "stylesheet-node") ?? Opt(o, "package-node");
@@ -262,7 +270,6 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         if (node != null && !(node.Count == 1 && node[0] is INode)) throw TypeError("stylesheet-node", "a single node");
 
         // The nested stylesheet and its modules are read under the security policy of the running transformation (the policy of the caller).
-        var security = runSecurity ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Legacy;
         var access = new AccessScope(security, [parent?.BaseUri, staticBase]);
         var options = new XsltCompilerOptions
         {
@@ -270,6 +277,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
             AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)
+            MaxExpressionDepth = parent?.Options?.MaxExpressionDepth ?? 500,   // SEC9: the depth limit of the caller (the policy limit narrows it further in the compiler)
             PackageResolver = parent?.Options?.PackageResolver,
             StylesheetResolver = uri => OpenStylesheet(uri, c, access),
         };
