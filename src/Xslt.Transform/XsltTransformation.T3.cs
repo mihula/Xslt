@@ -1,6 +1,5 @@
 using Xslt.XPath.Security;
 using Xslt.Transform.Runtime;
-using Xslt.Transform.Security;
 
 namespace Xslt.Transform;
 

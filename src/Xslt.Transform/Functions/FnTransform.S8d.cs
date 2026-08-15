@@ -2,7 +2,6 @@ using Xslt.XPath.Security;
 using System.Text;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Packages;
-using Xslt.Transform.Security;
 using Xslt.Transform.Serialization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;

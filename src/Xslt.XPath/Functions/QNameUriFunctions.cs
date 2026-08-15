@@ -125,7 +125,7 @@ internal static class QNameUriFunctions
             string? uri = Conv.StringOpt(a[0], "fn:doc-available");
             if (uri == null) return XsBoolean.False;
             try { return XsBoolean.Of(LoadDocument(c, uri, "fn:doc-available") != null); }
-            catch (XPathException) { return XsBoolean.False; }
+            catch (XPathException e) when (!Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode) || c.SecurityState is not { XsltRun: false }) { return XsBoolean.False; }   // XPath-only and XQuery: a policy denial aborts, it is not "unavailable"
         });
         l.RegisterFn("document-uri", 1, 1, static (_, a) =>
         {
@@ -314,22 +314,28 @@ internal static class QNameUriFunctions
         return (abs ? "/" : "") + string.Join('/', output);
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, WeakReference<XdmNode>> DocCache = new();
+    // Only the behaviour before SEC8 (no policy on the context, PolicyAccess.PolicyRequiredWithoutHost false) uses this process-wide cache; with a policy the documents are cached in the
+    // state of the context (per run). SEC10 removes this field together with the legacy branch of LoadDocument.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, WeakReference<XdmNode>> LegacyDocCache = new();
 
-    /// <summary>Loads a document via the context's resolver or, by default, from the local file system relative to the static base URI.</summary>
+    /// <summary>
+    /// Loads a document: a host <c>DocumentResolver</c> first (trusted); then, under the policy of the context (<see cref="Security.PolicyAccess"/>), through the access rules (XSEC0001 when denied,
+    /// FODC0002 when missing), cached per run; without a policy (legacy, see <see cref="Security.PolicyAccess.PolicyRequiredWithoutHost"/>) from the local file system relative to the static base URI.
+    /// </summary>
     private static INode? LoadDocument(DynamicContext c, string uri, string fn)
     {
         string abs;
         try { abs = IsValidUriText(uri) ? (UriParts.Match(uri).Groups[2].Success ? uri : c.Static.BaseUri is { } b ? ResolveUri(uri, b, fn) : uri) : throw new XPathException("FODC0005", $"{fn}: invalid URI"); }
         catch (XPathException ex) when (ex.ErrorCode == "FORG0002") { throw new XPathException("FODC0005", ex.Message); }
         if (c.DocumentResolver?.Invoke(abs) is { } resolved) return resolved;
-        if (DocCache.TryGetValue(abs, out var wr) && wr.TryGetTarget(out var cached)) return cached;
+        if (Security.PolicyAccess.Effective(c) is { } policy) return Security.PolicyAccess.LoadDocument(c, policy, abs);
+        if (LegacyDocCache.TryGetValue(abs, out var wr) && wr.TryGetTarget(out var cached)) return cached;
         try
         {
             if (!Uri.TryCreate(abs, UriKind.Absolute, out var u) || !u.IsFile) return null;
             using var fs = File.OpenRead(u.LocalPath);
             var doc = XdmTreeBuilder.Load(fs, u.AbsoluteUri).Root;
-            DocCache[abs] = new WeakReference<XdmNode>(doc);
+            LegacyDocCache[abs] = new WeakReference<XdmNode>(doc);
             return doc;
         }
         catch (Exception ex) when (ex is IOException or System.Xml.XmlException or UnauthorizedAccessException) { return null; }

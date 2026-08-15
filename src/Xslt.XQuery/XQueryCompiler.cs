@@ -35,6 +35,13 @@ public sealed class XQueryCompiler
         return this;
     }
 
+    /// <summary>
+    /// The security policy the compiled queries run under (SEC8), or null for none (today's behaviour: no restriction on <c>fn:doc</c> and friends, see docs/security.md). It governs
+    /// <c>fn:doc</c>, <c>fn:doc-available</c>, <c>fn:unparsed-text*</c> and <c>fn:json-doc</c> when no resolver answers, and the evaluation limits. A policy on the
+    /// <see cref="XQueryContext"/> or <see cref="DynamicContext"/> given to a run takes precedence. A host <see cref="XQueryContext.DocumentResolver"/> stays trusted.
+    /// </summary>
+    public XPath.Security.SecurityPolicy? Security { get; set; }
+
     /// <summary>Compiles <paramref name="query"/>. Throws <see cref="XPathStaticException"/> for static errors.</summary>
     public XQueryExecutable Compile(string query)
     {
@@ -43,7 +50,7 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
-        return new XQueryExecutable(QueryModule.Compile(query, ast, StaticContext, ns));
+        return new XQueryExecutable(QueryModule.Compile(query, ast, StaticContext, ns)) { Security = Security };
     }
 }
 
@@ -53,6 +60,9 @@ public sealed class XQueryExecutable
     private readonly QueryModule _module;
 
     internal XQueryExecutable(QueryModule module) { _module = module; }
+
+    /// <summary>The policy of the compiler that made this query; applied to runs whose context carries none (each run gets its own document cache).</summary>
+    public XPath.Security.SecurityPolicy? Security { get; internal init; }
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
     public bool IsUpdating => false;
@@ -78,6 +88,7 @@ public sealed class XQueryExecutable
         var run = new QueryRun(m, context);
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
+        if (Security != null && root.Security == null) root.Security = Security;   // SEC8: a new state per run, so the document cache is per run
 
         if (m.ContextItem is { } ci)
         {
@@ -128,10 +139,14 @@ public sealed class XQueryContext
     /// <summary>Resolver of <c>fn:collection</c> (see <see cref="DynamicContext.CollectionResolver"/>).</summary>
     public Func<string?, ISequence?>? CollectionResolver { get; set; }
 
+    /// <summary>The security policy of this run (overrides that of the compiler); null: the compiler's, if any. See <see cref="XQueryCompiler.Security"/>.</summary>
+    public XPath.Security.SecurityPolicy? Security { get; set; }
+
     /// <summary>The dynamic context this wrapper stands for.</summary>
     public DynamicContext CreateDynamicContext()
     {
         var dc = new DynamicContext(ContextItem) { DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver };
+        if (Security != null) dc.Security = Security;
         if (Variables != null)
             foreach (var kv in Variables) dc.SetVariable(kv.Key, kv.Value);
         return dc;

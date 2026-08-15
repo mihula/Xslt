@@ -36,7 +36,10 @@ internal static class ResourceFunctions
     {
         string href = Conv.StringReq(a[0], fn);
         string? enc = a.Length > 1 ? Conv.StringReq(a[1], fn) : null;
-        return c.UnparsedTextResolver.Retrieve(Absolute(c, href, fn), enc, c);
+        string abs = Absolute(c, href, fn);
+        // SEC8: without a host resolver, a policy on the context decides what the built-in reader may open.
+        if (ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText) && Xslt.XPath.Security.PolicyAccess.TryReadText(c, abs, enc, fn, true, out var text)) return text;
+        return c.UnparsedTextResolver.Retrieve(abs, enc, c);
     }
 
     public static ISequence UnparsedText(DynamicContext c, ISequence[] a)

@@ -1,12 +1,11 @@
-using Xslt.XPath.Security;
 using System.Xml;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
-namespace Xslt.Transform.Security;
+namespace Xslt.XPath.Security;
 
-/// <summary>The built-in loader behind <c>doc()</c>, <c>document()</c> and <c>collection()</c>-free source loading: policy-checked, never returns null.</summary>
+/// <summary>(Moved to Xslt.XPath by SEC8, shared by XSLT, XPath-only and XQuery.) The built-in loader behind <c>doc()</c>, <c>document()</c> and <c>collection()</c>-free source loading: policy-checked, never returns null.</summary>
 internal static class DefaultDocumentLoader
 {
     /// <summary>Loads the document at the absolute URI. Throws <c>XSEC0001</c> when denied and <c>FODC0002</c> when it cannot be retrieved or parsed.</summary>
