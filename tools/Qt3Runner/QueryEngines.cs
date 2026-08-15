@@ -31,7 +31,7 @@ public sealed class ExpressionEngine : IQueryEngine
     }
 }
 
-/// <summary>Adapter onto <c>Xslt.XQuery.XQueryCompiler</c> (<c>--engine xquery</c>). A shell until package XQ1 lands; module and output-option mapping come with XQ6/XQ7.</summary>
+/// <summary>Adapter onto <c>Xslt.XQuery.XQueryCompiler</c> (<c>--engine xquery</c>). Module registry (the catalog's module elements) since XQ6; output-option mapping comes with XQ7.</summary>
 public sealed class XQueryEngineAdapter : IQueryEngine
 {
     public string Name => "xquery";
@@ -42,7 +42,16 @@ public sealed class XQueryEngineAdapter : IQueryEngine
         {
             // A test compiled at XPath level (see TestExecutor: tests that name no XQuery version) takes the expression path.
             if (sc.LanguageVersion != XPathLanguageVersion.XQuery31) return new ExpressionEngine().Run(text, sc, dyn, tc);
-            var exe = new Xslt.XQuery.XQueryCompiler { StaticContext = sc }.Compile(text);
+            var compiler = new Xslt.XQuery.XQueryCompiler { StaticContext = sc };
+            if (tc.Modules.Count > 0)
+            {
+                // The catalog's <module> elements are the host's module registry (trusted, outside the security policy).
+                var resolver = new Xslt.XQuery.InMemoryModuleResolver();
+                foreach (var (uri, file, location) in tc.Modules)
+                    if (File.Exists(file)) resolver.Add(uri, File.ReadAllText(file), location ?? new Uri(file).AbsoluteUri);
+                compiler.ModuleResolver = resolver;
+            }
+            var exe = compiler.Compile(text);
             return new ActualResult { Sequence = exe.Evaluate(dyn) };
         }
         catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }

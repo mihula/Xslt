@@ -192,7 +192,12 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
         return Trunc(sb.ToString());
     }
 
-    private DynamicContext WithResult(XdmSequence result) => baseDynamic.WithVariable(ResultVar, result);
+    // A single result item is also the context item of the assertion expression when the environment has none (module tests assert with /result/...).
+    private DynamicContext WithResult(XdmSequence result)
+    {
+        var d = baseDynamic.WithVariable(ResultVar, result);
+        return result.Count == 1 && d.ContextItem == null ? d.WithFocus(result[0], 1, 1) : d;
+    }
 
     private StaticContext AssertStatic()
     {
