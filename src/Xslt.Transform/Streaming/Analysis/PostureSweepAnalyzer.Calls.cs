@@ -249,7 +249,7 @@ internal sealed partial class PostureSweepAnalyzer
     {
         int n = call.Args.Length;
         var info = FindStylesheetFunction?.Invoke(call.Name, n);
-        if (info == null && !env.Cc.UserFunctions.ContainsKey((call.Name, n))) return PostureSweep.Unknown; // extension function: implementation-defined
+        if (info == null && !env.Cc.UserFunctions.ContainsKey((call.Name, n))) return ApplyExtension(call, args, focus, env); // extension function: implementation-defined
         if (n == 0) return PostureSweep.GroundedMotionless;
         if (ClassifiedCall?.Invoke(call, focus, env, args) is { } classified) return classified;
 
@@ -266,6 +266,23 @@ internal sealed partial class PostureSweepAnalyzer
             else operands.Add(Op(args[i], CallSupport.UsageFromType(info.ParameterTypes[i]), type));
         }
         return GeneralRules.Apply(operands);
+    }
+
+    /// <summary>
+    /// A call of a host extension function (EX5). Anything not declared <see cref="Xslt.XPath.Extensions.ExtensionStreamability.Motionless"/> is Unknown (accepted by
+    /// the analysis, never executed streamed). A motionless function absorbs every argument (the call conversion atomizes) and gives a grounded, motionless
+    /// result; one that reads the focus (declares an ExtensionContext) is only classified over a grounded focus.
+    /// </summary>
+    private PostureSweep ApplyExtension(FunctionCall call, IReadOnlyList<PostureSweep> args, Focus focus, Env env)
+    {
+        var set = env.Cc.Options.ExtensionFunctions;
+        if (set == null || !set.TryGetDescriptor(call.Name, call.Args.Length, out var d) || d.Streamability != Xslt.XPath.Extensions.ExtensionStreamability.Motionless)
+            return PostureSweep.Unknown;
+        if (d.UsesContext && focus.Posture != Posture.Grounded) return PostureSweep.Unknown;
+        var operands = new List<Operand>();
+        for (int i = 0; i < call.Args.Length; i++)
+            operands.Add(Op(args[i], Usage.Absorption, CallSupport.EstimateType(call.Args[i], focus.ItemType)));
+        return call.Args.Length == 0 ? PostureSweep.GroundedMotionless : GeneralRules.Apply(operands);
     }
 
     // ---- dynamic calls, partial applications, named references
