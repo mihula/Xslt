@@ -1,8 +1,9 @@
+using System.Collections.Immutable;
 using System.Linq.Expressions;
 using System.Reflection;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
-using Xslt.XPath.Functions.Signatures;
+using Xslt.XPath.Extensions.Mapping;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Extensions.Invoker;
@@ -11,40 +12,53 @@ namespace Xslt.XPath.Extensions.Invoker;
 internal delegate ISequence InvokerDelegate(DynamicContext c, ExtensionContext? ec, ISequence[] args);
 
 /// <summary>How one .NET parameter or result relates to an XDM sequence.</summary>
-internal enum Shape { Scalar, NullableValue, OptionalRef, Many, ManyList, RawSequence, RawXdm, Void }
+internal enum Shape { Scalar, NullableValue, OptionalRef, Many, ManyList, ManyImmutable, ArrayMembers, ArrayMembersList, Params, RawSequence, RawXdm, Void }
 
-/// <summary>The conversion of one parameter or of the result: the closed helper method of <see cref="ExtConv"/> that does it.</summary>
-internal sealed record Conversion(Shape Shape, Type ClrType, MethodInfo? Helper, string XdmType, SequenceType? Type);
+/// <summary>The conversion of one parameter or of the result: the closed helper method of <see cref="ExtConv"/> that does it and the converter struct it receives.</summary>
+internal sealed record Conversion(Shape Shape, Type ClrType, MethodInfo? Helper, string XdmType, SequenceType? Type, object? Conv = null, Type? ConvType = null)
+{
+    /// <summary>The parameter has a default value: the arity without it exists.</summary>
+    public bool HasDefault { get; init; }
+    public object? DefaultValue { get; init; }
+    /// <summary>The result is declared with occurrence <c>+</c>: an empty result is an error.</summary>
+    public bool NonEmpty { get; init; }
+}
 
 /// <summary>
-/// The analysis of a delegate: for each XDM parameter its conversion, whether the first parameter is the <see cref="ExtensionContext"/>, and the
-/// conversion of the result. This simple mapping (string, double, long, int, decimal, bool, <see cref="IItem"/>, <see cref="ISequence"/>,
-/// <see cref="XdmSequence"/> and arrays or sequences of the scalar ones) is the table EX1' replaces with the full type mapper; the invokers
-/// only need a <see cref="Conversion"/> per parameter and result.
+/// The analysis of a delegate: for each XDM parameter its conversion (type table in <c>Mapping/TypeMapper</c>), whether the first parameter is the
+/// <see cref="ExtensionContext"/>, optional (default-valued) and <c>params</c> parameters (which give a range of arities), and the conversion of
+/// the result. The compiled and the reflection invoker are both generated from this one plan.
 /// </summary>
 internal sealed class DelegatePlan
 {
     public required Delegate Target { get; init; }
     public required bool UsesContext { get; init; }
+    /// <summary>One conversion per XDM parameter; a <c>params</c> parameter is the last one and stands for any number of arguments.</summary>
     public required Conversion[] Parameters { get; init; }
     public required Conversion Result { get; init; }
+    /// <summary>A result type declared with <c>[return: XPathType]</c> on an <see cref="ISequence"/> or <see cref="XdmSequence"/> result: checked against the returned value.</summary>
+    public SequenceType? ResultCheck { get; init; }
 
-    private static readonly Dictionary<Type, (Type Conv, string Xdm, bool IsRef)> Scalars = new()
-    {
-        [typeof(string)] = (typeof(StringConv), "xs:string", true),
-        [typeof(long)] = (typeof(LongConv), "xs:integer", false),
-        [typeof(int)] = (typeof(IntConv), "xs:integer", false),
-        [typeof(double)] = (typeof(DoubleConv), "xs:double", false),
-        [typeof(decimal)] = (typeof(DecimalConv), "xs:decimal", false),
-        [typeof(bool)] = (typeof(BoolConv), "xs:boolean", false),
-        [typeof(IItem)] = (typeof(ItemConv), "item()", true),
-    };
+    public bool HasParams => Parameters.Length > 0 && Parameters[^1].Shape == Shape.Params;
+    /// <summary>Number of leading parameters that are not <c>params</c>.</summary>
+    public int FixedCount => HasParams ? Parameters.Length - 1 : Parameters.Length;
+    /// <summary>The fewest arguments: parameters before the first default-valued one.</summary>
+    public int MinArity { get; private init; }
+    /// <summary>The most arguments, or -1 when the function has a <c>params</c> parameter.</summary>
+    public int MaxArity => HasParams ? -1 : Parameters.Length;
 
     private static MethodInfo Helper(string name, Type t, Type conv) => typeof(ExtConv).GetMethod(name)!.MakeGenericMethod(t, conv);
+    private static MethodInfo Raw(string name) => typeof(ExtConv).GetMethod(name)!;
 
-    public static DelegatePlan Analyze(Delegate d, string displayName)
+    private static readonly SequenceType AnyItems = TypeMapper.ParseValidated("", "item()*");
+
+    /// <param name="d">The host delegate (a lambda, a method group bound to a host instance, or a static method).</param>
+    /// <param name="displayName">The function name for error messages.</param>
+    /// <param name="mappers">The host mappers registered so far, or null.</param>
+    /// <param name="returnsOverride">The text of <c>Returns(...)</c>: overrides <c>[return: XPathType]</c>.</param>
+    public static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null)
     {
-        if (d.GetInvocationList().Length != 1) throw Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a multicast delegate cannot be registered");
+        if (d.GetInvocationList().Length != 1) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a multicast delegate cannot be registered");
         var invoke = d.GetType().GetMethod("Invoke")!;
         var types = invoke.GetParameters();
         var method = d.Method;
@@ -55,94 +69,237 @@ internal sealed class DelegatePlan
 
         bool usesContext = false;
         var list = new List<Conversion>();
+        int firstOptional = -1;
         for (int i = 0; i < types.Length; i++)
         {
             var pt = types[i].ParameterType;
-            if (pt.IsByRef || pt.IsPointer) throw Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"parameter {i + 1} is ref, out or a pointer");
+            if (pt.IsByRef || pt.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"parameter {i + 1} is ref, out or a pointer");
             if (pt == typeof(ExtensionContext))
             {
-                if (i != 0) throw Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "ExtensionContext is allowed only as the first parameter");
+                if (i != 0) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "ExtensionContext is allowed only as the first parameter");
                 usesContext = true;
                 continue;
             }
-            if (IsAsync(pt)) throw Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"parameter {i + 1} is asynchronous ({pt.Name})");
-            bool nullable = offset + i < methodParams.Length && nullability.Create(methodParams[offset + i]).ReadState == NullabilityState.Nullable;
-            list.Add(MapParameter(pt, nullable, displayName, i + 1));
+            if (IsAsync(pt)) throw TypeMapper.Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"parameter {i + 1} is asynchronous ({pt.Name})");
+            ParameterInfo? mp = offset + i < methodParams.Length ? methodParams[offset + i] : null;
+            bool nullable = mp != null && nullability.Create(mp).ReadState == NullabilityState.Nullable;
+            string? declared = mp?.GetCustomAttribute<XPathTypeAttribute>()?.Type;
+            bool isParams = mp != null && mp.IsDefined(typeof(ParamArrayAttribute), false) && pt.IsArray;
+            var conv = isParams
+                ? MapParams(pt, declared, displayName, i + 1, mappers)
+                : MapParameter(pt, nullable, declared, displayName, i + 1, mappers);
+            if (mp is { HasDefaultValue: true } && !isParams)
+            {
+                if (firstOptional < 0) firstOptional = list.Count;
+                conv = conv with { HasDefault = true, DefaultValue = mp.DefaultValue is DBNull or System.Reflection.Missing ? null : mp.DefaultValue };
+            }
+            else if (firstOptional >= 0 && !isParams)
+                throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"parameter {i + 1} follows an optional parameter and has no default value");
+            list.Add(conv);
         }
+        if (firstOptional >= 0 && list.Count > 0 && list[^1].Shape == Shape.Params)
+            throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a function cannot have both optional (default-valued) parameters and a params parameter");
 
         var rt = invoke.ReturnType;
-        if (rt.IsByRef || rt.IsPointer) throw Bad(ExtensionErrorCodes.UnsupportedType, displayName, "the return type is ref or a pointer");
-        if (IsAsync(rt)) throw Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"methods returning {rt.Name} are not supported: the engine calls host code synchronously, wrap the result with GetAwaiter().GetResult() on the host side if blocking is acceptable");
+        if (rt.IsByRef || rt.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, "the return type is ref or a pointer");
+        if (IsAsync(rt)) throw TypeMapper.Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"methods returning {rt.Name} are not supported: the engine calls host code synchronously, wrap the result with GetAwaiter().GetResult() on the host side if blocking is acceptable");
         bool retNullable = nullability.Create(method.ReturnParameter).ReadState == NullabilityState.Nullable;
-        return new DelegatePlan { Target = d, UsesContext = usesContext, Parameters = [.. list], Result = MapResult(rt, retNullable, displayName) };
+        string? retDeclared = returnsOverride ?? method.ReturnParameter.GetCustomAttribute<XPathTypeAttribute>()?.Type;
+        var result = MapResult(rt, retNullable, retDeclared, displayName, mappers);
+        SequenceType? check = result.Shape is Shape.RawSequence or Shape.RawXdm && retDeclared != null ? result.Type : null;
+        return new DelegatePlan
+        {
+            Target = d, UsesContext = usesContext, Parameters = [.. list], Result = result, ResultCheck = check,
+            MinArity = firstOptional >= 0 ? firstOptional : list.Count > 0 && list[^1].Shape == Shape.Params ? list.Count - 1 : list.Count,
+        };
     }
-
-    private static ExtensionRegistrationException Bad(string code, string function, string message) => new(code, $"Extension function {function}: {message}");
 
     private static bool IsAsync(Type t) =>
         t == typeof(Task) || t == typeof(ValueTask)
         || (t.IsGenericType && (t.GetGenericTypeDefinition() == typeof(Task<>) || t.GetGenericTypeDefinition() == typeof(ValueTask<>)))
         || typeof(Task).IsAssignableFrom(t);
 
-    private static Conversion Scalar(Type clr, Type t, bool nullable, bool param)
+    private const string SupportedParams = "string, bool, integer types, decimal, double, float, Uri, QName, DateTimeOffset, DateOnly, TimeOnly, TimeSpan, byte[], object, IItem, IAtomicValue, INode, XdmNode, XdmDocument, XdmMap, XdmArray, XdmFunctionItem, ISequence, XdmSequence, string-keyed dictionaries, Func callbacks, Nullable<T>, arrays and sequences of these";
+
+    private static Conversion RawParameter(Shape shape, Type pt, string? declared, string fn)
     {
-        var (conv, xdm, isRef) = Scalars[t];
-        if (isRef)
-        {
-            if (nullable) return new(Shape.OptionalRef, clr, Helper(param ? "OneRef" : "RetOptRef", t, conv), xdm + "?", SignatureParser.Type(xdm + "?"));
-            return new(Shape.Scalar, clr, Helper(param ? "One" : "Ret", t, conv), xdm, SignatureParser.Type(xdm));
-        }
-        return new(Shape.Scalar, clr, Helper(param ? "One" : "RetValue", t, conv), xdm, SignatureParser.Type(xdm));
+        var type = declared != null ? TypeMapper.ParseValidated(fn, declared) : AnyItems;
+        return new Conversion(shape, pt, Raw(shape == Shape.RawSequence ? nameof(ExtConv.RawSequence) : nameof(ExtConv.RawXdm)), declared ?? "item()*", type);
     }
 
-    private static Conversion MapParameter(Type pt, bool nullable, string fn, int index)
+    private static ExtensionRegistrationException OccurrenceError(string fn, string where, Type t, char occ, string hint) =>
+        TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: the occurrence indicator '{occ}' does not suit the .NET type {TypeMapper.Pretty(t)} ({hint})");
+
+    private static Conversion MapParams(Type pt, string? declared, string fn, int index, MapperRegistry? mappers)
     {
-        if (pt == typeof(ISequence)) return new(Shape.RawSequence, pt, typeof(ExtConv).GetMethod(nameof(ExtConv.RawSequence))!, "item()*", SignatureParser.Type("item()*"));
-        if (pt == typeof(XdmSequence)) return new(Shape.RawXdm, pt, typeof(ExtConv).GetMethod(nameof(ExtConv.RawXdm))!, "item()*", SignatureParser.Type("item()*"));
-        if (Scalars.ContainsKey(pt)) return Scalar(pt, pt, nullable, true);
-        if (Nullable.GetUnderlyingType(pt) is { } u && Scalars.TryGetValue(u, out var us) && !us.IsRef)
-            return new(Shape.NullableValue, pt, Helper("OneNullable", u, us.Conv), us.Xdm + "?", SignatureParser.Type(us.Xdm + "?"));
-        if (ElementOf(pt, out var elem, out bool isList, forParameter: true) && Scalars.TryGetValue(elem, out var es))
+        string where = $"parameter {index} (params)";
+        string? itemDecl = null;
+        if (declared != null)
         {
-            var many = SignatureParser.Type(es.Xdm + "*");
-            return new(isList ? Shape.ManyList : Shape.Many, pt, Helper(isList ? "ManyList" : "Many", elem, es.Conv), es.Xdm + "*", many);
+            var (item, occ) = TypeMapper.Split(declared);
+            if (occ != ' ') throw OccurrenceError(fn, where, pt, occ, "each argument of a params parameter is exactly one item");
+            itemDecl = item;
         }
-        throw Bad(ExtensionErrorCodes.UnsupportedType, fn, $"parameter {index} of type {pt.Name} cannot be mapped to an XDM type (supported: string, double, long, int, decimal, bool, IItem, ISequence, XdmSequence, arrays and sequences of the scalar types)");
+        var elem = pt.GetElementType()!;
+        var map = TypeMapper.Item(elem, itemDecl, mappers, fn, where, SupportedParams);
+        if (map.Clr != elem) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: use {TypeMapper.Pretty(map.Clr)} as the element type");
+        return new Conversion(Shape.Params, pt, Helper(nameof(ExtConv.ParamsArray), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
     }
 
-    private static Conversion MapResult(Type rt, bool nullable, string fn)
+    private static Conversion MapParameter(Type pt, bool nullable, string? declared, string fn, int index, MapperRegistry? mappers)
     {
-        if (rt == typeof(void)) return new(Shape.Void, rt, null, "empty-sequence()", SignatureParser.Type("empty-sequence()"));
-        if (rt == typeof(ISequence)) return new(Shape.RawSequence, rt, typeof(ExtConv).GetMethod(nameof(ExtConv.RetSequence))!, "item()*", SignatureParser.Type("item()*"));
-        if (rt == typeof(XdmSequence)) return new(Shape.RawXdm, rt, typeof(ExtConv).GetMethod(nameof(ExtConv.RetXdm))!, "item()*", SignatureParser.Type("item()*"));
-        if (Scalars.ContainsKey(rt)) return Scalar(rt, rt, nullable, false);
-        if (Nullable.GetUnderlyingType(rt) is { } u && Scalars.TryGetValue(u, out var us) && !us.IsRef)
-            return new(Shape.NullableValue, rt, Helper("RetNullable", u, us.Conv), us.Xdm + "?", SignatureParser.Type(us.Xdm + "?"));
-        if (ElementOf(rt, out var elem, out _, forParameter: false) && Scalars.TryGetValue(elem, out var es))
-            return new(Shape.Many, rt, Helper("RetMany", elem, es.Conv), es.Xdm + "*", SignatureParser.Type(es.Xdm + "*"));
-        throw Bad(ExtensionErrorCodes.UnsupportedType, fn, $"the return type {rt.Name} cannot be mapped to an XDM type (supported: void, string, double, long, int, decimal, bool, IItem, ISequence, XdmSequence, nullable forms, arrays and sequences of the scalar types)");
+        string where = $"parameter {index}";
+        if (pt == typeof(ISequence)) return RawParameter(Shape.RawSequence, pt, declared, fn);
+        if (pt == typeof(XdmSequence)) return RawParameter(Shape.RawXdm, pt, declared, fn);
+        string? itemDecl = null; char occ = ' ';
+        if (declared != null)
+        {
+            TypeMapper.ParseValidated(fn, declared);
+            (itemDecl, occ) = TypeMapper.Split(declared);
+        }
+
+        if (Nullable.GetUnderlyingType(pt) is { } u)
+        {
+            var nm = TypeMapper.Item(u, itemDecl, mappers, fn, where, SupportedParams);
+            if (occ is not (' ' or '?')) throw OccurrenceError(fn, where, pt, occ, "a Nullable<T> is an optional single item");
+            return new Conversion(Shape.NullableValue, pt, Helper(nameof(ExtConv.OneNullable), nm.Clr, nm.ConvType), nm.ItemType + "?", TypeMapper.Parse(nm.ItemType, '?'), nm.Conv, nm.ConvType);
+        }
+
+        if (TypeMapper.TryItem(pt, itemDecl, mappers, fn, where, out var map))
+        {
+            if (occ is '*' or '+') throw OccurrenceError(fn, where, pt, occ, "use a sequence type such as an array or IEnumerable<T>");
+            if (map.Clr.IsValueType)
+            {
+                if (occ == '?') throw OccurrenceError(fn, where, pt, occ, "use Nullable<T> for an optional value");
+                return new Conversion(Shape.Scalar, pt, Helper(nameof(ExtConv.One), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
+            }
+            bool optional = nullable || occ == '?';
+            return optional
+                ? new Conversion(Shape.OptionalRef, pt, Helper(nameof(ExtConv.OneRef), map.Clr, map.ConvType), map.ItemType + "?", TypeMapper.Parse(map.ItemType, '?'), map.Conv, map.ConvType)
+                : new Conversion(Shape.Scalar, pt, Helper(nameof(ExtConv.One), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
+        }
+
+        if (TypeMapper.ElementOf(pt, true, out var elem, out bool isList, out bool isImmutable))
+        {
+            if (itemDecl != null && TypeMapper.ParseValidated(fn, itemDecl) is { Array: not null } arrayType)
+            {
+                if (occ != ' ') throw OccurrenceError(fn, where, pt, occ, "an array(...) is exactly one item");
+                var member = TypeMapper.Item(elem, null, mappers, fn, where + " (array member)", SupportedParams);
+                if (isImmutable) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: ImmutableArray<T> cannot be declared as an array(...); use T[], List<T> or IReadOnlyList<T>");
+                return new Conversion(isList ? Shape.ArrayMembersList : Shape.ArrayMembers, pt, Helper(isList ? nameof(ExtConv.ArrayMembersList) : nameof(ExtConv.ArrayMembers), member.Clr, member.ConvType),
+                    itemDecl, arrayType, member.Conv, member.ConvType);
+            }
+            var em = TypeMapper.Item(elem, itemDecl, mappers, fn, where, SupportedParams);
+            if (em.Clr != elem) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: use {TypeMapper.Pretty(em.Clr)} as the element type");
+            if (occ is not (' ' or '*' or '+')) throw OccurrenceError(fn, where, pt, occ, "a sequence type allows * and +");
+            char o = occ == ' ' ? '*' : occ;
+            string helper = isImmutable ? nameof(ExtConv.ManyImmutable) : isList ? nameof(ExtConv.ManyList) : nameof(ExtConv.Many);
+            return new Conversion(isImmutable ? Shape.ManyImmutable : isList ? Shape.ManyList : Shape.Many, pt, Helper(helper, em.Clr, em.ConvType), em.ItemType + o, TypeMapper.Parse(em.ItemType, o), em.Conv, em.ConvType);
+        }
+        throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: the type {TypeMapper.Pretty(pt)} cannot be mapped to an XDM type (supported: {SupportedParams}; register an ExtensionTypeMapper for host types)");
     }
 
-    /// <summary>The element type of a supported sequence type: arrays and the collection interfaces an array satisfies (parameters), or any IEnumerable of T (results).</summary>
-    private static bool ElementOf(Type t, out Type elem, out bool isList, bool forParameter)
+    private static Conversion MapResult(Type rt, bool nullable, string? declared, string fn, MapperRegistry? mappers)
     {
-        elem = null!; isList = false;
-        if (t.IsArray) { if (t.GetArrayRank() != 1) return false; elem = t.GetElementType()!; return true; }
-        if (!t.IsGenericType) return false;
-        var def = t.GetGenericTypeDefinition();
-        if (forParameter)
+        const string where = "the return type";
+        if (rt == typeof(void))
         {
-            if (def == typeof(List<>)) { elem = t.GetGenericArguments()[0]; isList = true; return true; }
-            if (def == typeof(IEnumerable<>) || def == typeof(IReadOnlyList<>) || def == typeof(IReadOnlyCollection<>) || def == typeof(IList<>) || def == typeof(ICollection<>))
-            { elem = t.GetGenericArguments()[0]; return true; }
-            return false;
+            if (declared != null) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, fn, "[XPathType] cannot be applied to a void result");
+            return new Conversion(Shape.Void, rt, null, "empty-sequence()", TypeMapper.ParseValidated(fn, "empty-sequence()"));
         }
-        foreach (var i in t.IsInterface ? [t] : t.GetInterfaces())
-            if (i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>)) { elem = i.GetGenericArguments()[0]; return true; }
-        return false;
+        if (rt == typeof(ISequence))
+        {
+            var t = declared != null ? TypeMapper.ParseValidated(fn, declared) : AnyItems;
+            return new Conversion(Shape.RawSequence, rt, Raw(nameof(ExtConv.RetSequence)), declared ?? "item()*", t);
+        }
+        if (rt == typeof(XdmSequence))
+        {
+            var t = declared != null ? TypeMapper.ParseValidated(fn, declared) : AnyItems;
+            return new Conversion(Shape.RawXdm, rt, Raw(nameof(ExtConv.RetXdm)), declared ?? "item()*", t);
+        }
+        string? itemDecl = null; char occ = ' ';
+        if (declared != null)
+        {
+            TypeMapper.ParseValidated(fn, declared);
+            (itemDecl, occ) = TypeMapper.Split(declared);
+        }
+
+        if (Nullable.GetUnderlyingType(rt) is { } u)
+        {
+            var nm = TypeMapper.Item(u, itemDecl, mappers, fn, where, SupportedParams);
+            if (occ is not (' ' or '?')) throw OccurrenceError(fn, where, rt, occ, "a Nullable<T> is an optional single item");
+            return new Conversion(Shape.NullableValue, rt, Helper(nameof(ExtConv.RetNullable), nm.Clr, nm.ConvType), nm.ItemType + "?", TypeMapper.Parse(nm.ItemType, '?'), nm.Conv, nm.ConvType);
+        }
+
+        if (TypeMapper.TryItem(rt, itemDecl, mappers, fn, where, out var map))
+        {
+            if (occ is '*' or '+') throw OccurrenceError(fn, where, rt, occ, "use a sequence type such as an array or IEnumerable<T>");
+            if (map.Clr.IsValueType)
+            {
+                if (occ == '?') throw OccurrenceError(fn, where, rt, occ, "use Nullable<T> for an optional value");
+                return new Conversion(Shape.Scalar, rt, Helper(nameof(ExtConv.RetValue), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
+            }
+            bool optional = nullable || occ == '?';
+            return optional
+                ? new Conversion(Shape.OptionalRef, rt, Helper(nameof(ExtConv.RetOptRef), map.Clr, map.ConvType), map.ItemType + "?", TypeMapper.Parse(map.ItemType, '?'), map.Conv, map.ConvType)
+                : new Conversion(Shape.Scalar, rt, Helper(nameof(ExtConv.Ret), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
+        }
+
+        if (TypeMapper.ElementOf(rt, false, out var elem, out _, out bool isImmutable))
+        {
+            if (itemDecl != null && TypeMapper.ParseValidated(fn, itemDecl) is { Array: not null } arrayType)
+            {
+                if (occ != ' ') throw OccurrenceError(fn, where, rt, occ, "an array(...) is exactly one item");
+                var member = TypeMapper.Item(elem, null, mappers, fn, where + " (array member)", SupportedParams);
+                if (isImmutable) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: ImmutableArray<T> cannot be declared as an array(...)");
+                return new Conversion(Shape.ArrayMembers, rt, Helper(nameof(ExtConv.RetArray), member.Clr, member.ConvType), itemDecl, arrayType, member.Conv, member.ConvType);
+            }
+            var em = TypeMapper.Item(elem, itemDecl, mappers, fn, where, SupportedParams);
+            if (occ is not (' ' or '*' or '+')) throw OccurrenceError(fn, where, rt, occ, "a sequence type allows * and +");
+            char o = occ == ' ' ? '*' : occ;
+            return new Conversion(isImmutable ? Shape.ManyImmutable : Shape.Many, rt, Helper(isImmutable ? nameof(ExtConv.RetImmutable) : nameof(ExtConv.RetMany), em.Clr, em.ConvType),
+                em.ItemType + o, TypeMapper.Parse(em.ItemType, o), em.Conv, em.ConvType) { NonEmpty = o == '+' };
+        }
+        throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"the return type {TypeMapper.Pretty(rt)} cannot be mapped to an XDM type (supported: void, {SupportedParams}; register an ExtensionTypeMapper for host types)");
+    }
+
+    // ------------------------------------------------------------------ signatures
+
+    /// <summary>The XDM signature for one arity: the leading parameter types, a <c>params</c> parameter repeated, optional parameters cut off.</summary>
+    public FunctionSignature SignatureFor(int arity, SequenceType? resultOverride)
+    {
+        var types = new SequenceType[arity];
+        for (int i = 0; i < arity; i++) types[i] = Parameters[Math.Min(i, Parameters.Length - 1)].Type!;
+        return new FunctionSignature(types, resultOverride ?? Result.Type!);
     }
 
     // ------------------------------------------------------------------ invokers
+
+    private static string What(string name, int index) => $"argument {index + 1} of extension function {name}";
+
+    private Expression ParameterValue(int i, string name, ParameterExpression c, ParameterExpression args)
+    {
+        var p = Parameters[i];
+        var what = Expression.Constant(What(name, i));
+        var type = Expression.Constant(p.Type);
+        Expression conv;
+        if (p.Shape == Shape.Params)
+            conv = Expression.Call(p.Helper!, args, Expression.Constant(i), c, type, what, Expression.Constant(p.Conv, p.ConvType!));
+        else
+        {
+            var arg = Expression.ArrayIndex(args, Expression.Constant(i));
+            conv = p.Conv == null
+                ? Expression.Call(p.Helper!, arg, c, type, what)
+                : Expression.Call(p.Helper!, arg, c, type, what, Expression.Constant(p.Conv, p.ConvType!));
+        }
+        if (conv.Type != p.ClrType) conv = Expression.Convert(conv, p.ClrType);
+        if (p.HasDefault)
+        {
+            Expression def = p.DefaultValue == null ? Expression.Default(p.ClrType) : Expression.Constant(p.DefaultValue, p.ClrType);
+            conv = Expression.Condition(Expression.GreaterThan(Expression.ArrayLength(args), Expression.Constant(i)), conv, def);
+        }
+        return conv;
+    }
 
     public InvokerDelegate CompileExpressionTree(string name)
     {
@@ -151,22 +308,25 @@ internal sealed class DelegatePlan
         var args = Expression.Parameter(typeof(ISequence[]), "args");
         var call = new List<Expression>();
         if (UsesContext) call.Add(ec);
-        for (int i = 0; i < Parameters.Length; i++)
-        {
-            var p = Parameters[i];
-            var arg = Expression.ArrayIndex(args, Expression.Constant(i));
-            call.Add(Expression.Call(p.Helper!, arg, c, Expression.Constant(p.Type), Expression.Constant(What(name, i))));
-        }
+        for (int i = 0; i < Parameters.Length; i++) call.Add(ParameterValue(i, name, c, args));
         Expression invoke = Expression.Invoke(Expression.Constant(Target, Target.GetType()), call);
         var what = Expression.Constant($"result of extension function {name}");
+        var r = Result;
         Expression body;
-        switch (Result.Shape)
+        switch (r.Shape)
         {
             case Shape.Void: body = Expression.Block(invoke, Expression.Field(null, typeof(ExtConv).GetField(nameof(ExtConv.Empty))!)); break;
-            case Shape.Many:
-                body = Expression.Call(Result.Helper!, Expression.Convert(invoke, Result.Helper!.GetParameters()[0].ParameterType), what); break;
-            default: body = Expression.Call(Result.Helper!, invoke, what); break;
+            default:
+            {
+                var first = r.Helper!.GetParameters()[0].ParameterType;
+                if (invoke.Type != first) invoke = Expression.Convert(invoke, first);
+                body = r.Conv == null
+                    ? Expression.Call(r.Helper!, invoke, what)
+                    : Expression.Call(r.Helper!, invoke, what, Expression.Constant(r.Conv, r.ConvType!));
+                break;
+            }
         }
+        if (r.NonEmpty) body = Expression.Call(typeof(ExtConv).GetMethod(nameof(ExtConv.NonEmpty))!, body, what);
         return Expression.Lambda<InvokerDelegate>(body, c, ec, args).Compile();
     }
 
@@ -184,18 +344,17 @@ internal sealed class DelegatePlan
             for (int i = 0; i < plan.Parameters.Length; i++)
             {
                 var p = plan.Parameters[i];
-                values[k++] = Reflect(p.Helper!, [args[i], c, p.Type, whats[i]]);
+                if (p.HasDefault && args.Length <= i) { values[k++] = p.DefaultValue; continue; }
+                if (p.Shape == Shape.Params) values[k++] = Reflect(p.Helper!, [args, i, c, p.Type, whats[i], p.Conv]);
+                else values[k++] = p.Conv == null ? Reflect(p.Helper!, [args[i], c, p.Type, whats[i]]) : Reflect(p.Helper!, [args[i], c, p.Type, whats[i], p.Conv]);
             }
             object? result;
             try { result = plan.Target.DynamicInvoke(values); }
             catch (TargetInvocationException e) when (e.InnerException != null) { ExceptionDispatchInfoThrow(e.InnerException); throw; }
             var r = plan.Result;
-            switch (r.Shape)
-            {
-                case Shape.Void: return Seq.Empty;
-                default:
-                    return (ISequence)Reflect(r.Helper!, [result, resultWhat])!;
-            }
+            if (r.Shape == Shape.Void) return Seq.Empty;
+            var seq = (ISequence)(r.Conv == null ? Reflect(r.Helper!, [result, resultWhat]) : Reflect(r.Helper!, [result, resultWhat, r.Conv]))!;
+            return r.NonEmpty ? ExtConv.NonEmpty(seq, resultWhat) : seq;
         };
     }
 
@@ -206,6 +365,4 @@ internal sealed class DelegatePlan
     }
 
     private static void ExceptionDispatchInfoThrow(Exception e) => System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
-
-    private static string What(string name, int index) => $"argument {index + 1} of extension function {name}";
 }

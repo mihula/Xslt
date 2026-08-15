@@ -76,7 +76,7 @@ public sealed class ExtensionFunctionSet
         foreach (var f in _functions)
         {
             library.Register(f.Name, f.MinArity, f.MaxArity, f.Function);
-            if (f.Signature != null) library.RegisterSignature(f.Name, f.MinArity, f.Signature);
+            foreach (var (arity, sig) in f.Signatures) library.RegisterSignature(f.Name, arity, sig);
         }
     }
 
@@ -84,7 +84,7 @@ public sealed class ExtensionFunctionSet
     internal void RegisterSignaturesInto(FunctionLibrary library)
     {
         foreach (var f in _functions)
-            if (f.Signature != null) library.RegisterSignature(f.Name, f.MinArity, f.Signature);
+            foreach (var (arity, sig) in f.Signatures) library.RegisterSignature(f.Name, arity, sig);
     }
 
     /// <summary>A deterministic text listing of the set for audit and golden tests: one line per function, sorted.</summary>
@@ -99,6 +99,7 @@ public sealed class ExtensionFunctionSet
             var flags = new List<string>();
             if (f.Deterministic) flags.Add("deterministic");
             if (f.UsesContext) flags.Add("context");
+            if (f.ParameterTypes != null && f.MinArity != f.MaxArity) flags.Add("arity " + f.MinArity + ".." + (f.MaxArity < 0 ? "*" : f.MaxArity));
             if (f.VisibleInDynamicEvaluation) flags.Add("dynamic");
             if (f.AvailableInUseWhen) flags.Add("use-when");
             if (flags.Count > 0) sb.Append(" [").Append(string.Join(", ", flags)).Append(']');

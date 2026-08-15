@@ -34,10 +34,12 @@ public sealed class ExtensionFunctionOptions
 /// <summary>One registered extension function (a delegate, or a raw function that may cover several arities) as the set reports it.</summary>
 public sealed class ExtensionFunctionDescriptor
 {
-    internal ExtensionFunctionDescriptor(QName name, int minArity, int maxArity, IReadOnlyList<string>? parameterTypes, string? returnType, FunctionSignature? signature,
+    internal ExtensionFunctionDescriptor(QName name, int minArity, int maxArity, IReadOnlyList<string>? parameterTypes, string? returnType,
+        IReadOnlyList<(int Arity, FunctionSignature Signature)> signatures,
         bool usesContext, bool isRaw, ExtensionFunctionOptions options, XPathFunction function)
     {
-        Name = name; MinArity = minArity; MaxArity = maxArity; ParameterTypes = parameterTypes; ReturnType = returnType; Signature = signature;
+        Name = name; MinArity = minArity; MaxArity = maxArity; ParameterTypes = parameterTypes; ReturnType = returnType;
+        Signatures = signatures; Signature = signatures.Count > 0 ? signatures[^1].Signature : null;
         UsesContext = usesContext; IsRaw = isRaw; Function = function;
         Deterministic = options.IsDeterministic; VisibleInDynamicEvaluation = options.IsVisibleInDynamicEvaluation; Description = options.DescriptionText;
         AvailableInUseWhen = options.IsAvailableInUseWhen ?? (Deterministic && !UsesContext);
@@ -51,12 +53,15 @@ public sealed class ExtensionFunctionDescriptor
     public int MinArity { get; }
     /// <summary>The largest arity; negative for a variadic raw function.</summary>
     public int MaxArity { get; }
-    /// <summary>The XDM parameter types as text (<c>xs:string?</c>), without the <see cref="ExtensionContext"/>; null for a raw function without a signature.</summary>
+    /// <summary>The XDM parameter types as text (<c>xs:string?</c>) of the largest arity, without the <see cref="ExtensionContext"/>; a <c>params</c> parameter is its item type followed by <c>...</c>; null for a raw function without a signature.</summary>
     public IReadOnlyList<string>? ParameterTypes { get; }
     /// <summary>The XDM result type as text, or null for a raw function without a signature.</summary>
     public string? ReturnType { get; }
-    /// <summary>The signature registered with <see cref="FunctionLibrary.RegisterSignature"/>, or null (the function item is then untyped).</summary>
+    /// <summary>The signature of the largest typed arity registered with <see cref="FunctionLibrary.RegisterSignature"/>, or null (the function item is then untyped).</summary>
     public FunctionSignature? Signature { get; }
+
+    /// <summary>The signature of every typed arity (one per arity for optional and <c>params</c> functions); arities beyond them (a <c>params</c> function past <c>MaxVariadicArity</c>) are callable but untyped.</summary>
+    internal IReadOnlyList<(int Arity, FunctionSignature Signature)> Signatures { get; }
     /// <summary>The function receives an <see cref="ExtensionContext"/> and therefore depends on the focus.</summary>
     public bool UsesContext { get; }
     /// <summary>True for a function registered with <c>RawFunction</c>.</summary>
