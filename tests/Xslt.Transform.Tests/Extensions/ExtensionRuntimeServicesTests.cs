@@ -1,5 +1,4 @@
 using Xslt.Transform.Serialization;
-using Xslt.Transform.Security;
 using Xslt.XPath.Extensions;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
