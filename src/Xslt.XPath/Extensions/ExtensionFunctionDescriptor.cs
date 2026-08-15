@@ -9,6 +9,8 @@ public sealed class ExtensionFunctionOptions
     internal bool IsDeterministic;
     internal bool IsVisibleInDynamicEvaluation;
     internal bool? IsAvailableInUseWhen;
+    internal bool IsTrusted;
+    internal TimeSpan? CallTimeoutValue;
     internal string? DescriptionText;
     internal string? ReturnTypeText;
 
@@ -17,6 +19,22 @@ public sealed class ExtensionFunctionOptions
 
     /// <summary>The function can be called from dynamically evaluated code (<c>xsl:evaluate</c>, <c>fn:transform</c>). Default false. The XSLT integration reads it (package EX3/EX4).</summary>
     public ExtensionFunctionOptions VisibleInDynamicEvaluation(bool value = true) { IsVisibleInDynamicEvaluation = value; return this; }
+
+    /// <summary>
+    /// The function is trusted by the host to read resources through <see cref="ExtensionContext.ResolveReadAccess"/> and <see cref="ExtensionContext.OpenRead"/>,
+    /// which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false (EX4).
+    /// </summary>
+    public ExtensionFunctionOptions Trusted(bool value = true) { IsTrusted = value; return this; }
+
+    /// <summary>
+    /// A time limit for one call, delivered cooperatively through <see cref="ExtensionContext.CancellationToken"/> (linked with the run's token). Synchronous host
+    /// code that ignores the token cannot be interrupted; a function that throws <see cref="OperationCanceledException"/> because of it fails with XSEC0003. Default none (EX4).
+    /// </summary>
+    public ExtensionFunctionOptions CallTimeout(TimeSpan timeout)
+    {
+        if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout), "The call timeout must be positive");
+        CallTimeoutValue = timeout; return this;
+    }
 
     /// <summary>Overrides whether a call is allowed in <c>use-when</c>; the default is <c>Deterministic</c> and no use of the context.</summary>
     public ExtensionFunctionOptions AvailableInUseWhen(bool value) { IsAvailableInUseWhen = value; return this; }
@@ -40,6 +58,7 @@ public sealed class ExtensionFunctionDescriptor
         Name = name; MinArity = minArity; MaxArity = maxArity; ParameterTypes = parameterTypes; ReturnType = returnType; Signature = signature;
         UsesContext = usesContext; IsRaw = isRaw; Function = function;
         Deterministic = options.IsDeterministic; VisibleInDynamicEvaluation = options.IsVisibleInDynamicEvaluation; Description = options.DescriptionText;
+        Trusted = options.IsTrusted; CallTimeout = options.CallTimeoutValue;
         AvailableInUseWhen = options.IsAvailableInUseWhen ?? (Deterministic && !UsesContext);
     }
 
@@ -63,6 +82,10 @@ public sealed class ExtensionFunctionDescriptor
     public bool IsRaw { get; }
     public bool Deterministic { get; }
     public bool VisibleInDynamicEvaluation { get; }
+    /// <summary>The function may read through <see cref="ExtensionContext.ResolveReadAccess"/> (EX4).</summary>
+    public bool Trusted { get; }
+    /// <summary>The per-call time limit, or null (EX4).</summary>
+    public TimeSpan? CallTimeout { get; }
     /// <summary>A call is allowed in <c>use-when</c> (availability checks are always possible).</summary>
     public bool AvailableInUseWhen { get; }
     public string? Description { get; }

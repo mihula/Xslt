@@ -55,12 +55,14 @@ internal sealed class EvaluateInstruction : Instruction
         _params = ps.ToArray();
         var full = cc.Functions;
         var userFunctions = cc.UserFunctions;
-        _library = new Lazy<FunctionLibrary>(() => BuildLibrary(full, userFunctions));
+        var hostFunctions = cc.Options.ActiveExtensionFunctions;
+        _library = new Lazy<FunctionLibrary>(() => BuildLibrary(full, userFunctions, hostFunctions));
     }
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new EvaluateInstruction(cc, el, scope);
 
-    private static FunctionLibrary BuildLibrary(FunctionLibrary full, Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> userFunctions)
+    private static FunctionLibrary BuildLibrary(FunctionLibrary full, Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> userFunctions,
+        XPath.Extensions.ExtensionFunctionSet? hostFunctions)
     {
         var lib = FunctionLibrary.Default31.Clone();
         foreach (string local in AllowedFunctions)
@@ -69,9 +71,10 @@ internal sealed class EvaluateInstruction : Instruction
                 var name = new QName(FunctionLibrary.FnNamespace, local);
                 if (full.TryGet(name, arity, out var fn)) lib.Register(name, arity, fn);
             }
+        if (hostFunctions != null) Functions.User.ExtensionFunctionBinding.RegisterVisible(hostFunctions, lib, userFunctions);   // EX4: only functions flagged visible
         foreach (var ((name, arity), slot) in userFunctions)
         {
-            if (slot.Winner is not { IsPublic: true }) continue;   // a private function is not visible to dynamic code
+            if (slot.Winner is not { IsPublic: true } || slot.HostWins) continue;   // a private function is not visible to dynamic code; a slot that defers to a host function is not the function in the library
             if (full.TryGet(name, arity, out var fn))
             {
                 // Called from an XPath expression, an argument that does not match the declared type is an ordinary XPath type error.
