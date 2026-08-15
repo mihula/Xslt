@@ -15,6 +15,8 @@ internal sealed class SecurityState(SecurityPolicy policy, bool carry, bool xslt
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
     public SecurityPolicy Policy { get; } = policy;
+    /// <summary>SEC9: the execution budget of the XSLT run that owns this state, ticked by the evaluator at function-call and path-step boundaries; null without a limit.</summary>
+    public ExecutionBudget? Budget { get; init; }
     /// <summary>True when copies of the context keep this state (set by the host: access rules must hold in every copy); the XSLT run sets it only for limits (see <see cref="SecurityLimits.HasEvaluationLimits"/>).</summary>
     public bool Carry { get; } = carry;
     public Dictionary<string, INode>? Documents { get; set; }
@@ -59,7 +61,7 @@ internal static class PolicyAccess
     {
         text = "";
         if (Effective(c) is not { } policy) return false;
-        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) throw new XPathException("FOUT1170", $"{fn}: invalid URI '{uri}'");
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) throw new XPathException("FOUT1170", ScopeFor(c, policy).Redact($"{fn}: invalid URI '{uri}'"));
         Encoding? encoding = null;
         if (encodingName != null)
         {
@@ -69,22 +71,23 @@ internal static class PolicyAccess
         var state = StateFor(c, policy);
         var key = (u.AbsoluteUri, encodingName ?? "");
         if (state.Texts != null && state.Texts.TryGetValue(key, out var cached)) { text = cached; return true; }
+        var scope = ScopeFor(c, policy);
         try
         {
-            using var stream = ScopeFor(c, policy).Open(u) ?? throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}'");
+            using var stream = scope.Open(u) ?? throw new XPathException("FOUT1170", scope.Redact($"{fn}: cannot retrieve '{uri}'"));
             var bytes = new MemoryStream();
             stream.CopyTo(bytes);
             text = Decode(bytes.ToArray(), encoding);
         }
-        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", $"{fn}: access denied: {e.Message}"); }
-        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"{fn}: '{uri}' cannot be decoded"); }
+        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", scope.Redact($"{fn}: access denied: {e.Message}")); }
+        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", scope.Redact($"{fn}: '{uri}' cannot be decoded")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", $"{fn}: access denied: {denied.Message}");
-            throw new XPathException("FOUT1170", $"{fn}: cannot read '{uri}': {e.Message}");
+            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", scope.Redact($"{fn}: access denied: {denied.Message}"));
+            throw new XPathException("FOUT1170", scope.Redact($"{fn}: cannot read '{uri}': {e.Message}"));
         }
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
-        if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathException("FOUT1190", $"{fn}: '{uri}' contains characters that are not valid in XML");
+        if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathException("FOUT1190", scope.Redact($"{fn}: '{uri}' contains characters that are not valid in XML"));
         (state.Texts ??= [])[key] = text;
         return true;
     }

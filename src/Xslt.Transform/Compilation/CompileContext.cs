@@ -59,9 +59,13 @@ internal sealed class CompileContext
     /// <summary>False when <c>xsl:evaluate</c> is off, by <see cref="XsltCompilerOptions.AllowDynamicEvaluation"/> or by the security policy.</summary>
     public bool DynamicEvaluationAllowed { get; }
 
+    /// <summary>The nesting limit of expressions and stylesheet elements: <see cref="XsltCompilerOptions.MaxExpressionDepth"/>, narrowed by the policy limit (SEC9; a nested stylesheet cannot lift its caller's limit).</summary>
+    public int MaxExpressionDepth { get; }
+
     public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.Security.SecurityPolicy? policy = null)
     {
         Options = options;
+        MaxExpressionDepth = policy?.Limits.MaxExpressionDepth is { } policyDepth ? Math.Min(options.MaxExpressionDepth, policyDepth) : options.MaxExpressionDepth;
         DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.XPath.Security.SecurityFeatures.DynamicEvaluation));
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);

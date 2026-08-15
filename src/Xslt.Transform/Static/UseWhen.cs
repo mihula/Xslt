@@ -48,7 +48,7 @@ internal static class UseWhen
 
     private static XPathExpression Compile(CompileContext cc, string text, Scope scope, string baseUri)
     {
-        var b = StaticContext.CreateBuilder().Functions(cc.StaticFunctions).MaxExpressionDepth(cc.Options.MaxExpressionDepth);
+        var b = StaticContext.CreateBuilder().Functions(cc.StaticFunctions).MaxExpressionDepth(cc.MaxExpressionDepth);
         foreach (var (prefix, uri) in scope.Ns.Namespaces)
             if (prefix.Length > 0) b.AddNamespace(prefix, uri);
         b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);

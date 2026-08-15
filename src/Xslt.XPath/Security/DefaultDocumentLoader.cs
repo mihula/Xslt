@@ -12,21 +12,21 @@ internal static class DefaultDocumentLoader
     public static INode Load(string absoluteUri, AccessScope access)
     {
         if (!Uri.TryCreate(absoluteUri, UriKind.Absolute, out var uri))
-            throw new XPathException("FODC0002", $"The URI '{absoluteUri}' is not absolute and no resolver loaded it");
-        if (access.DenyRead(uri) is { } reason) throw new XPathException("XSEC0001", $"Access denied: {reason}");
+            throw new XPathException("FODC0002", access.Redact($"The URI '{absoluteUri}' is not absolute and no resolver loaded it"));
+        if (access.DenyRead(uri) is { } reason) throw new XPathException("XSEC0001", access.Redact($"Access denied: {reason}"));
         // The fragment is not part of the resource location.
         var location = uri.Fragment.Length > 0 ? new Uri(uri.GetLeftPart(UriPartial.Query)) : uri;
         try
         {
-            using var stream = access.Open(location) ?? throw new XPathException("FODC0002", $"Cannot retrieve the document '{absoluteUri}'");
+            using var stream = access.Open(location) ?? throw new XPathException("FODC0002", access.Redact($"Cannot retrieve the document '{absoluteUri}'"));
             using var reader = XmlReader.Create(stream, access.ReaderSettings(), location.AbsoluteUri);
             return XdmTreeBuilder.Load(reader, location.AbsoluteUri).Root;
         }
-        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", $"Access denied: {e.Message}"); }
+        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", access.Redact($"Access denied: {e.Message}")); }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
         {
-            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", $"Access denied: {denied.Message}");
-            throw new XPathException("FODC0002", $"Cannot load the document '{absoluteUri}': {e.Message}");
+            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", access.Redact($"Access denied: {denied.Message}"));
+            throw new XPathException("FODC0002", access.Redact($"Cannot load the document '{absoluteUri}': {e.Message}"));
         }
     }
 }

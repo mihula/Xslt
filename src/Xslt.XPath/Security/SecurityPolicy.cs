@@ -116,6 +116,12 @@ namespace Xslt.XPath.Security
         public long? MaxSteps { get; init; }
         /// <summary>Wall-clock time of a run (enforced since SEC6).</summary>
         public TimeSpan? WallClockTimeout { get; init; }
+        /// <summary>Number of <c>xsl:message</c> outputs (and extension-function messages) per run; exceeding it is XSEC0002 (enforced since SEC9).</summary>
+        public long? MaxMessages { get; init; }
+        /// <summary>Total characters of message text per run; exceeding it is XSEC0002 (enforced since SEC9).</summary>
+        public long? MaxMessageCharacters { get; init; }
+        /// <summary>Nesting depth of <c>fn:transform</c> runs inside one another; exceeding it is XSEC0002 (enforced since SEC9). Each nested run is a thread with a large stack, so a stylesheet that transforms itself must be bounded.</summary>
+        public int? MaxNestedTransforms { get; init; }
 
         /// <summary>
         /// True when any limit other than the entity cap is set. Only then do the copies that <see cref="Xslt.XPath.Evaluation.DynamicContext"/> makes (focus, variables,
@@ -129,7 +135,7 @@ namespace Xslt.XPath.Security
     /// <summary>What error messages may reveal.</summary>
     public sealed record SecurityRedaction
     {
-        /// <summary>Replace absolute host paths in error messages (not yet enforced).</summary>
+        /// <summary>Replace absolute host paths in error messages, warnings and <c>xsl:message</c> text that leave the engine (enforced since SEC9, see docs/security.md).</summary>
         public bool RedactPaths { get; init; }
     }
 
@@ -155,6 +161,26 @@ namespace Xslt.XPath.Security
         /// <summary>Message redaction.</summary>
         public SecurityRedaction Redaction { get; init; } = new();
 
+        /// <summary>
+        /// The intersection of this policy and <paramref name="other"/>: the result allows only what both allow (the more restrictive file mode, the smaller limit, the features both
+        /// enable, the intersection of schemes, hosts, ports and directories, path redaction if either asks). A nested run (<c>fn:transform</c>) uses the policy of its caller
+        /// narrowed by anything it brings of its own, so it can never widen it. Returns <c>this</c> when <paramref name="other"/> is the same object.
+        /// </summary>
+        public SecurityPolicy NarrowedBy(SecurityPolicy other)
+        {
+            ArgumentNullException.ThrowIfNull(other);
+            if (ReferenceEquals(this, other)) return this;
+            return new SecurityPolicy
+            {
+                Dtd = (DtdMode)Math.Min((int)Dtd, (int)other.Dtd),
+                Read = PolicyNarrowing.Narrow(Read, other.Read),
+                Write = PolicyNarrowing.Narrow(Write, other.Write),
+                Limits = PolicyNarrowing.Narrow(Limits, other.Limits),
+                Features = Features & other.Features,
+                Redaction = new SecurityRedaction { RedactPaths = Redaction.RedactPaths || other.Redaction.RedactPaths },
+            };
+        }
+
         /// <summary>The behaviour before the policy existed (the defaults of <c>new XsltSecurityOptions()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
         public static SecurityPolicy Legacy { get; } = new();
 
@@ -168,6 +194,7 @@ namespace Xslt.XPath.Security
             {
                 MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,
                 MaxOutputCharacters = 100_000_000, RegexMatchTimeout = TimeSpan.FromSeconds(2),
+                MaxMessages = 10_000, MaxMessageCharacters = 10_000_000, MaxNestedTransforms = 8,
             },
             Features = SecurityFeatures.None,
             Redaction = new SecurityRedaction { RedactPaths = true },

@@ -133,6 +133,7 @@ public static partial class XPathEvaluator
     {
         if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn))
             throw new XPathException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+        c.TickBudget();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise)
         int n = f.Args.Length;
         if (n == 0) return fn(c, NoArgs);
         var args = new ISequence[n];
@@ -441,6 +442,7 @@ public static partial class XPathEvaluator
     {
         if (idx == f.Bindings.Length)
         {
+            c.TickBudget();   // SEC9: one step per iteration of a for expression
             AddAll(ref b, Eval(f.Return, c));
             if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
             return;
@@ -586,6 +588,7 @@ public static partial class XPathEvaluator
         for (int i = 0; i < steps.Length; i++)
         {
             var step = steps[i];
+            c.TickBudget();   // SEC9: one step per path step
             if (step.AxisStep is { } ax)
             {
                 // '//name' (descendant-or-self::node()/child::name without predicates) == descendant::name
