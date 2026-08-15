@@ -11,6 +11,10 @@ public sealed class ExtensionFunctionOptions
     internal bool? IsAvailableInUseWhen;
     internal string? DescriptionText;
     internal string? ReturnTypeText;
+    internal ExtensionStreamability StreamabilityValue;
+
+    /// <summary>Declares the streamability for the streamability analysis (default <see cref="ExtensionStreamability.Unclassified"/>). <see cref="ExtensionStreamability.Motionless"/> requires atomic parameters.</summary>
+    public ExtensionFunctionOptions Streamability(ExtensionStreamability value) { StreamabilityValue = value; return this; }
 
     /// <summary>The function has no side effects and depends only on its arguments, so the engine may call it any number of times, in any order, at compile time. Default false.</summary>
     public ExtensionFunctionOptions Deterministic(bool value = true) { IsDeterministic = value; return this; }
@@ -39,7 +43,7 @@ public sealed class ExtensionFunctionDescriptor
     {
         Name = name; MinArity = minArity; MaxArity = maxArity; ParameterTypes = parameterTypes; ReturnType = returnType; Signature = signature;
         UsesContext = usesContext; IsRaw = isRaw; Function = function;
-        Deterministic = options.IsDeterministic; VisibleInDynamicEvaluation = options.IsVisibleInDynamicEvaluation; Description = options.DescriptionText;
+        Deterministic = options.IsDeterministic; VisibleInDynamicEvaluation = options.IsVisibleInDynamicEvaluation; Description = options.DescriptionText; Streamability = options.StreamabilityValue;
         AvailableInUseWhen = options.IsAvailableInUseWhen ?? (Deterministic && !UsesContext);
     }
 
@@ -66,6 +70,8 @@ public sealed class ExtensionFunctionDescriptor
     /// <summary>A call is allowed in <c>use-when</c> (availability checks are always possible).</summary>
     public bool AvailableInUseWhen { get; }
     public string? Description { get; }
+    /// <summary>The declared streamability (default <see cref="ExtensionStreamability.Unclassified"/>).</summary>
+    public ExtensionStreamability Streamability { get; }
 
     internal XPathFunction Function { get; }
 

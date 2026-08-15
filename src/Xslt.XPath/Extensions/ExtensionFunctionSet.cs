@@ -101,6 +101,7 @@ public sealed class ExtensionFunctionSet
             if (f.UsesContext) flags.Add("context");
             if (f.VisibleInDynamicEvaluation) flags.Add("dynamic");
             if (f.AvailableInUseWhen) flags.Add("use-when");
+            if (f.Streamability == ExtensionStreamability.Motionless) flags.Add("motionless");
             if (flags.Count > 0) sb.Append(" [").Append(string.Join(", ", flags)).Append(']');
             if (f.Description != null) sb.Append(" - ").Append(f.Description);
             sb.Append('\n');

@@ -203,6 +203,8 @@ public sealed class ExtensionFunctionSetBuilder
                 if (signature != null && resultCheck != null) signature = new FunctionSignature(signature.ParamTypes, resultCheck);
                 adapter = new ExtensionFunctionAdapter(name, display, true, () => (_, ec, args) => raw(ec!, args), resultCheck, runtime);
             }
+            if (p.Options.StreamabilityValue == ExtensionStreamability.Motionless && ExtensionStreamabilityRules.CheckMotionless(signature) is { } bad)
+                throw new ExtensionRegistrationException(ExtensionErrorCodes.InvalidRegistration, $"Extension function {display}: {bad}");
             adapters[i] = adapter;
             descriptors[i] = new ExtensionFunctionDescriptor(name, p.Min, p.Max, paramTypes, p.Plan != null ? returnType : null, signature, p.Plan?.UsesContext ?? false, p.Plan == null, p.Options, adapter.Invoke);
         }
