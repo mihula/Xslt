@@ -24,6 +24,8 @@ public sealed class CliOptions
     public bool CheckBaseline { get; set; }
     public bool CheckSurvey { get; set; }
     public bool Stub { get; set; }
+    /// <summary>EX7: register <see cref="ExtensionFunctionFixtures"/> with the engine, satisfy <c>extension-function</c> dependencies by value, and also run the runner-owned mini catalog (tools/XsltRunner/extension-catalog). Off by default; never used for baselines.</summary>
+    public bool ExtensionFixtures { get; set; }
     public string? ExcludeSet { get; set; }
     public int HeavyTimeoutMs { get; set; } = 2000;
     public int HeavyParallelism { get; set; } = Math.Min(8, Environment.ProcessorCount);
@@ -55,6 +57,7 @@ public sealed class CliOptions
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--check-survey": o.CheckSurvey = true; break;
                 case "--stub": o.Stub = true; break;
+                case "--extension-fixtures": o.ExtensionFixtures = true; break;
                 case "--exclude-set": o.ExcludeSet = Next(); break;
                 case "--heavy-parallel": o.HeavyParallelism = int.Parse(Next()); break;
                 case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
@@ -74,7 +77,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--streaming-execution] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--extension-fixtures] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -108,15 +111,17 @@ public static class Program
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
+        var extensions = o.ExtensionFixtures ? ExtensionFunctionFixtures.Set : null;   // EX7
+        if (o.ExtensionFixtures) sets.AddRange(ExtensionFixtureMode.Sets(ToolDir()).Where(s => setGlob == null || SetMatches(setGlob, s)));
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
         if (o.StreamingExecution && o.Level < Applicability.Level30) { Console.Error.WriteLine("--streaming-execution applies to --xslt 30 only"); return 2; }
         if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31;
-        var engine = EngineBinding.Create(o.Stub, o.Level);
+        var engine = EngineBinding.Create(o.Stub, o.Level, extensions);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
