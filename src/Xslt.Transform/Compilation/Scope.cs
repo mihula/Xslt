@@ -226,7 +226,8 @@ internal sealed class Scope
         b.AddVariable(Functions.Defined.RunStateHolder.VariableName);
         foreach (var g in _cc.GlobalVariableNames) if (_cc.GlobalUnderDeclaration is not { } own || g != own) b.AddVariable(g);
         for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
-        return b.Build();
+        var built = b.Build();
+        return _cc.SchemaSet is { } schema ? built.WithSchema(schema) : built;   // SC8: schema-aware stylesheets only
     }
 
     /// <summary>Resolves a lexical QName using the in-scope namespaces. Unprefixed names use the default namespace only when <paramref name="useDefaultNamespace"/> is true.</summary>

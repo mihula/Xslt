@@ -302,7 +302,7 @@ internal sealed partial class Sorter
         {
             ISequence value = _select != null ? _select.Evaluate(ctx.Dc) : _body != null ? _body.Evaluate(ctx) : ctx.Dc.ContextItem ?? Seq.Empty;
             int count = value.Count;
-            if (count == 1 && value[0] is not XdmArray) return Atomics.AtomizeItem(value[0]);
+            if (count == 1 && value[0] is not XdmArray && !Atomics.IsTyped(value[0])) return Atomics.AtomizeItem(value[0]);
             if (count == 0) return null;
             var atoms = Atomics.Atomize(value);
             if (atoms.Length > 1 && _compat) return atoms[0];

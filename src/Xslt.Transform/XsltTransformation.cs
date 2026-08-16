@@ -157,6 +157,8 @@ public sealed partial class XsltTransformation
         var extensionHost = CreateExtensionHost(run);   // EX4: null without an active extension function set
         var rules = model.Whitespace;
         IItem? contextNode = InitialContextItem;
+        if (model.StripInputAnnotations && contextNode is XdmNode { Document.HasTypeAnnotations: true } annotated)   // SC8: input-type-annotations="strip"
+            contextNode = annotated.Document.WithoutAnnotations().GetNode(annotated.Index);
         if (rules != null && contextNode is XdmNode xn) contextNode = SourceStripper.Strip(xn, rules);
         // xsl:global-context-item (S1): a required item that is missing is XTDE3086, one of the wrong type XTTE0590; use="absent" drops the supplied item.
         if (model.GlobalContextItem is { } globalContext) contextNode = globalContext.Apply(contextNode, "the stylesheet", "XTDE3086");

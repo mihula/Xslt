@@ -29,7 +29,7 @@ internal static class TemplateExecution
                 if (item is not INode && !v30)
                     throw new XsltDynamicException("XTTE0520", "xsl:apply-templates selected an item that is not a node");
                 holder.Value = item;
-                if (info.TypedStrict && item is INode)
+                if (info.TypedStrict && item is INode typedNode && !(run.Model.SchemaSet != null && (Atomics.IsTyped(typedNode) || typedNode.Kind is not (NodeKind.Element or NodeKind.Attribute))))   // SC8: with schemas an annotated element or attribute is typed
                     throw new XsltDynamicException("XTTE3100", "The mode is typed=\"strict\" but the node has no type annotation (this processor is not schema-aware)");
                 var entry = Select(run, rules.Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple, info.WarnOnMultipleMatch);
                 if (entry != null) entry.Rule.Invoke(run, item, i + 1, n, mode, passed, output, entry);

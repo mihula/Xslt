@@ -26,6 +26,10 @@ internal sealed class StylesheetModel
     public bool FailOnMultipleMatch { get; init; }
     /// <summary>S9b: xsl:evaluate is switched off (<see cref="XsltCompilerOptions.AllowDynamicEvaluation"/>): evaluating it is XTDE3175 and the system property says "no".</summary>
     public bool DynamicEvaluationDisabled { get; init; }
+    /// <summary>SC8: the schema components of a schema-aware compilation (the host's set plus the imported schemas); null for a basic compilation. <c>system-property('xsl:is-schema-aware')</c> is "yes" exactly when it is not null.</summary>
+    public global::Xslt.Schema.XsdSchemaSet? SchemaSet { get; init; }
+    /// <summary>SC8: <c>input-type-annotations="strip"</c> was specified by a module of a schema-aware compilation: the type annotations of source documents are removed.</summary>
+    public bool StripInputAnnotations { get; init; }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>

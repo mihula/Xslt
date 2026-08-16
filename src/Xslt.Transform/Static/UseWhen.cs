@@ -74,7 +74,7 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "system-property"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1390");
-            return XsString.Of(name.Namespace == XsltNs.Uri ? Functions.Defined.XsltFunctionSet.XsltProperty(name.Local, cc.Options.ProcessorVersion, cc.Functions, !cc.DynamicEvaluationAllowed) : "");
+            return XsString.Of(name.Namespace == XsltNs.Uri ? Functions.Defined.XsltFunctionSet.XsltProperty(name.Local, cc.Options.ProcessorVersion, cc.Functions, !cc.DynamicEvaluationAllowed, cc.Options.SchemaAware && (cc.SchemaSet ?? cc.Options.SchemaSet) != null) : "");
         });
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "function-available"), 1, 2, (c, a) =>
         {
@@ -103,9 +103,12 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "type-available"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1428", defaultNamespaceApplies: true);
-            return XsBoolean.Of(IsKnownType(name));
+            return XsBoolean.Of(HostSchema(cc) is { } schema ? schema.TryGetType(name, out _) : IsKnownType(name));   // SC8: imported schemas are in scope once resolved
         });
     }
+
+    /// <summary>The schema components visible to <c>type-available</c> in <c>use-when</c> (SC8): the resolved set, else the host's; null for a basic compilation. Typed as the interface so that the default path does not load Xslt.Schema.</summary>
+    private static Xslt.XPath.Schema.ISchemaContext? HostSchema(CompileContext cc) => cc.SchemaSet ?? (cc.Options.SchemaAware ? cc.Options.SchemaSet : null);
 
     private static string Arg(ISequence s)
     {

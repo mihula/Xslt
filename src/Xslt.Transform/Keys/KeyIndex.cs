@@ -132,7 +132,7 @@ internal sealed class KeyIndexes
             holder.Value = node;
             var values = def.Use != null ? def.Use.Evaluate(dc) : def.Body!.Evaluate(ctx);
             if (trie != null) { trie.Add(Atomics.Atomize(values), node); continue; }
-            if (values.Count == 1 && values[0] is not XdmArray)
+            if (values.Count == 1 && values[0] is not XdmArray && !Atomics.IsTyped(values[0]))
                 map.GetOrAdd(Atomics.AtomizeItem(values[0]), static () => new KeyBucket(), out _).Add(node);
             else
                 foreach (var v in Atomics.Atomize(values))
