@@ -18,11 +18,20 @@ public static class Serializer31
         switch (p.Method)
         {
             case "json": return Json(items, p);
-            case "adaptive": return Adaptive(items, p);
+            case "adaptive": return NormalizeText(Adaptive(items, p), p);
             default:
                 return new MarkupWriter(p).Write(Normalize(items, p));
         }
     }
+
+    private static string NormalizeText(string s, SerializationParameters p) => p.NormalizationForm switch
+    {
+        "NFC" => s.Normalize(NormalizationForm.FormC),
+        "NFD" => s.Normalize(NormalizationForm.FormD),
+        "NFKC" => s.Normalize(NormalizationForm.FormKC),
+        "NFKD" => s.Normalize(NormalizationForm.FormKD),
+        _ => s,
+    };
 
     /// <summary>Resolves the <c>$params</c> argument of <c>fn:serialize</c> (a map or an <c>output:serialization-parameters</c> element) and serializes.</summary>
     public static string Serialize(ISequence items, IItem? parameters)
@@ -113,7 +122,7 @@ public static class Serializer31
                     {
                         string key = e.Key.StringValue;
                         if (!seen.Add(key) && !p.AllowDuplicateNames) throw new XPathException("SERE0022", $"Duplicate key \"{key}\" in a JSON object");
-                        w.Key(JsonEscape.String(key, canEncode, Maps(p)));
+                        w.Key(JsonEscape.String(NormalizeText(key, p), canEncode, Maps(p)));
                         JsonSequence(e.Value, w, p, canEncode);
                     }
                     w.Close('}');
@@ -134,11 +143,11 @@ public static class Serializer31
                     w.Raw(atom.StringValue);
                     break;
                 }
-            case IAtomicValue atomic: w.QuotedString(JsonEscape.String(atomic.StringValue, canEncode, Maps(p))); break;
+            case IAtomicValue atomic: w.QuotedString(JsonEscape.String(NormalizeText(atomic.StringValue, p), canEncode, Maps(p))); break;
             case INode { Kind: NodeKind.Attribute or NodeKind.Namespace } bad:
                 throw new XPathException("SENR0001", $"A {bad.Kind} node cannot be serialized");
             case INode node:
-                w.QuotedString(JsonEscape.String(SerializeNode(node, p, p.JsonNodeOutputMethod), canEncode, Maps(p)));
+                w.QuotedString(JsonEscape.String(NormalizeText(SerializeNode(node, p, p.JsonNodeOutputMethod), p), canEncode, Maps(p)));
                 break;
             default: throw new XPathException("SERE0021", "Unsupported item in JSON output");
         }
@@ -158,7 +167,7 @@ public static class Serializer31
     private static string Adaptive(ISequence items, SerializationParameters p)
     {
         var sb = new StringBuilder();
-        string separator = p.ItemSeparator ?? " ";
+        string separator = p.ItemSeparator ?? "\n";
         bool first = true;
         foreach (var item in items)
         {
@@ -198,15 +207,25 @@ public static class Serializer31
             case XdmFunctionItem f:
                 sb.Append(f.Name is { } n ? (n.Namespace == "http://www.w3.org/2005/xpath-functions" ? "fn:" : "") + n.Local + "#" + f.Arity : "(anonymous-function)#" + f.Arity);
                 break;
-            case XsString s: sb.Append('"').Append(Mapped(s.Value.Replace("\"", "\"\""), p)).Append('"'); break;
+            case XsString or XsUntypedAtomic or XsAnyUri: sb.Append('"').Append(Mapped(item.StringValue.Replace("\"", "\"\""), p)).Append('"'); break;
+            case XsQName q: sb.Append("Q{").Append(q.Value.Namespace).Append('}').Append(q.Value.Local); break;
             case XsBoolean b: sb.Append(b.Value ? "true()" : "false()"); break;
             case XsInteger or XsBigInteger or XsDecimal: sb.Append(item.StringValue); break;
             case XsDouble { Value: var dv }:
-                sb.Append(double.IsNaN(dv) ? "xs:double('NaN')" : double.IsInfinity(dv) ? (dv > 0 ? "xs:double('INF')" : "xs:double('-INF')") : item.StringValue);
+                if (double.IsNaN(dv)) sb.Append("NaN");
+                else if (double.IsInfinity(dv)) sb.Append(dv > 0 ? "INF" : "-INF");
+                else
+                {
+                    // Serialization 3.1 section 8: a double always shows an exponent, so that it cannot be mistaken for a decimal ("1.0e0").
+                    string s = item.StringValue;
+                    int e = s.IndexOfAny(['E', 'e']);
+                    if (e >= 0) sb.Append(s[..e]).Append(s[..e].Contains('.') ? "" : ".0").Append('e').Append(s[(e + 1)..]);
+                    else sb.Append(s).Append(s.IndexOf('.') >= 0 ? "" : ".0").Append("e0");
+                }
                 break;
             case IAtomicValue atomic: sb.Append(AtomicConstructor(atomic)); break;
             case INode { Kind: NodeKind.Attribute } attr:
-                sb.Append(attr.Name.ToString()).Append("=\"").Append(attr.StringValue.Replace("&", "&amp;").Replace("\"", "&quot;")).Append('"');
+                sb.Append(attr.Name.ToString()).Append("=\"").Append(attr.StringValue.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;")).Append('"');
                 break;
             case INode { Kind: NodeKind.Namespace } ns:
                 sb.Append(ns.Name.Local.Length == 0 ? "xmlns" : "xmlns:" + ns.Name.Local).Append("=\"").Append(ns.StringValue).Append('"');
@@ -256,8 +275,7 @@ public static class Serializer31
             XsType.DateTime => "dateTime",
             XsType.Time => "time",
             XsType.Duration => "duration",
-            XsType.YearMonthDuration => "yearMonthDuration",
-            XsType.DayTimeDuration => "dayTimeDuration",
+            XsType.YearMonthDuration or XsType.DayTimeDuration => "duration",   // Serialization 3.1 section 8: the subtypes are written as xs:duration
             XsType.GYearMonth => "gYearMonth",
             XsType.GYear => "gYear",
             XsType.GMonthDay => "gMonthDay",

@@ -139,6 +139,7 @@ internal sealed class QueryModule
                     break;
             }
         }
+        XQueryOutput.ValidateDeclarations(options, ast.IsLibrary);   // XQST0108/0109/0110
         sc = sc.WithXQuerySettings(settings);
         sc = sc.WithConstruction(new Xslt.XPath.Xdm.Nodes.ConstructionOptions(settings.CopyNamespacesPreserve, settings.CopyNamespacesInherit, !settings.ConstructionPreserve));
 

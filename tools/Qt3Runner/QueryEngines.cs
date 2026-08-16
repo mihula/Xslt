@@ -52,7 +52,10 @@ public sealed class XQueryEngineAdapter : IQueryEngine
                 compiler.ModuleResolver = resolver;
             }
             var exe = compiler.Compile(text);
-            return new ActualResult { Sequence = exe.Evaluate(dyn) };
+            var seq = exe.Evaluate(dyn);
+            // XQ7: serialization is the executable's own (output declarations, parameter document, the shared serializer).
+            var serCtx = new Xslt.XQuery.XQueryContext { DocumentResolver = dyn.DocumentResolver, CollectionResolver = dyn.CollectionResolver };
+            return new ActualResult { Sequence = seq, Serializer = r => exe.Serialize(r, (XdmMap?)null, serCtx) };
         }
         catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
         catch (XPathException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }

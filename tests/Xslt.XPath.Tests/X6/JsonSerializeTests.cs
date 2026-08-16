@@ -153,7 +153,7 @@ public class JsonSerializeTests
     [InlineData("serialize(/a, map{'encoding':'US-ASCII'})", "<a>\u00e9</a>", "<a>&#xE9;</a>")]
     [InlineData("serialize(/a, map{'method':'html'})", "<a><br/><p/></a>", "<a><br><p></p></a>")]
     [InlineData("serialize(/a, map{'method':'xhtml'})", "<a><br/><p/></a>", "<a><br /><p></p></a>")]
-    [InlineData("serialize(/html, map{'method':'html'})", "<html><head/></html>", "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"></head></html>")]
+    [InlineData("serialize(/html, map{'method':'html'})", "<html><head/></html>", "<!DOCTYPE html><html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=UTF-8\"></head></html>")]
     [InlineData("serialize(/a/node())", "<a>t<!--c--><?p d?></a>", "t<!--c--><?p d?>")]
     [InlineData("serialize(/)", "<a>x</a>", "<a>x</a>")]
     public void SerializeNodes(string expr, string xml, string expected) => Assert.Equal(expected, V(expr, xml));
