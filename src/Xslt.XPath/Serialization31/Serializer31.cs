@@ -231,7 +231,7 @@ public static class Serializer31
                 sb.Append(ns.Name.Local.Length == 0 ? "xmlns" : "xmlns:" + ns.Name.Local).Append("=\"").Append(ns.StringValue).Append('"');
                 break;
             case INode node:
-                sb.Append(p.NodeSerializer != null ? p.NodeSerializer(node, "xml", false) : Serialize(node, p.With("xml")));
+                sb.Append(p.NodeSerializer != null ? p.NodeSerializer(node, "xml", false) : Serialize(node, p.With("xml", omitDeclaration: true)));
                 break;
         }
     }
