@@ -45,7 +45,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XPath.Securit
         CheckOwnRules(inst);
 
         var own = loader.Declarations.Where(d => d.Element.Name != XsltNs.Xsl + "use-package" && d.Element.Name != XsltNs.Xsl + "expose").ToList();
-        StylesheetCompiler.DeclareNames(cc, own);
+        StylesheetCompiler.DeclareNames(cc, own, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null);
         StylesheetCompiler.CompileDeclarations(cc, own);
         inst.OverridePrecedence = 1_000_000 + ++_precedenceCounter;
         MarkAbstract(inst);

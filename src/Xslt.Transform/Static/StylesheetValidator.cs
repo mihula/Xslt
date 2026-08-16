@@ -57,6 +57,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
             _inputTypeAnnotations.Add(ita.Value.Trim());
+            if (ita.Value.Trim() == "strip" && cc.Options.SchemaAware) cc.StripInputAnnotations = true;   // SC8
             if (_inputTypeAnnotations.Count > 1)
                 throw Err("XTSE0265", "One module specifies input-type-annotations=\"strip\" and another \"preserve\"");
         }
@@ -220,7 +221,12 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         var type = el.Attribute(xsl ? "type" : XsltNs.Xsl + "type");
         var validation = el.Attribute(xsl ? "validation" : XsltNs.Xsl + "validation");
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
-        if (type != null) throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
+        if (type != null)
+        {
+            // SC8: a schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530); annotating constructed nodes is SC9, so a valid name is still XTSE1660 there.
+            if (cc.Options.SchemaAware) { (cc.TypeAttributeUses ??= []).Add(el); return; }
+            throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
+        }
         if (validation != null && validation.Value.Trim() != "strip" && !(validation.Value.Trim() == "preserve" && PreserveAllowed(el)) && !(v30 && validation.Value.Trim() == "lax"))   // S8b: 3.0 basic processors accept preserve (there are no type annotations to preserve)
             throw Err("XTSE1660", $"A basic XSLT processor supports only validation=\"strip\", not '{validation.Value}'");
     }
@@ -600,7 +606,8 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 break;
             }
             case "import-schema":
-                throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
+                if (!cc.Options.SchemaAware) throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
+                break;   // SC8: the declaration is processed as a whole by SchemaImports once the modules are loaded
         }
     }
 

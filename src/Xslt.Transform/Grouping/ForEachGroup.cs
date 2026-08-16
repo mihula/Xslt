@@ -212,7 +212,7 @@ internal sealed partial class ForEachGroupInstruction : Instruction
                             continue;
                         }
                         var kv = _keyExpr!.Evaluate(dc);
-                        if (kv.Count == 1 && kv[0] is not XdmArray)
+                        if (kv.Count == 1 && kv[0] is not XdmArray && !Atomics.IsTyped(kv[0]))
                         {
                             AddToGroup(map, groups, Atomics.AtomizeItem(kv[0]), item, i, ref pending);
                             continue;

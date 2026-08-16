@@ -103,6 +103,13 @@ internal sealed class SeqType
         foreach (var item in value)
         {
             if (item is not (IAtomicValue or INode)) throw new XsltDynamicException(errorCode, $"{what} contains an item that cannot be atomized");
+            if (Atomics.IsTyped(item))
+            {
+                // SC8: a node of a schema-annotated tree: its typed values (several for a list type, none when nilled) keep their type labels.
+                var typed = Atomics.AtomizeToSequenceTyped(Seq.Of(item));
+                for (int k = 0; k < typed.Count; k++) b.Add(ConvertItem((IAtomicValue)typed[k], errorCode, what));
+                continue;
+            }
             var a = item as IAtomicValue ?? Atomics.AtomizeItem(item);
             b.Add(ConvertItem(a, errorCode, what));
         }

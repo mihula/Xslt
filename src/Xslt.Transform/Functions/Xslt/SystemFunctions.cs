@@ -35,7 +35,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "system-property") ?? throw TypeError("system-property", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
-        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.DynamicEvaluationDisabled) : "");
+        return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.DynamicEvaluationDisabled, Holder(c).Run.Model.SchemaSet != null) : "");
     }
 
     /// <summary>The <c>xsl:</c> system properties by local name, in the order <c>available-system-properties()</c> reports them.</summary>
@@ -51,7 +51,7 @@ internal static partial class XsltFunctionSet
     /// 3.1; <c>supports-higher-order-functions</c> is "yes" exactly when the function library has <c>fn:filter#2</c>, so it follows the XPath
     /// implementation by itself.
     /// </summary>
-    internal static string XsltProperty(string local, XsltProcessorVersion mode, FunctionLibrary? library = null, bool dynamicEvaluationDisabled = false)
+    internal static string XsltProperty(string local, XsltProcessorVersion mode, FunctionLibrary? library = null, bool dynamicEvaluationDisabled = false, bool schemaAware = false)
     {
         bool v30 = mode == XsltProcessorVersion.Xslt30;
         return local switch
@@ -61,7 +61,7 @@ internal static partial class XsltFunctionSet
             "vendor-url" => "https://example.org/xslt-transform",
             "product-name" => "Xslt.Transform",
             "product-version" => "0.1",
-            "is-schema-aware" => "no",
+            "is-schema-aware" => schemaAware ? "yes" : "no",   // SC8: yes only for a schema-aware compilation that has a schema set
             "supports-serialization" => "yes",
             "supports-backwards-compatibility" => "yes",
             "supports-namespace-axis" => "yes",
@@ -151,6 +151,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "type-available") ?? throw TypeError("type-available", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1428", $"type-available: '{lexical}' is not a valid QName with a declared prefix");
+        if (Holder(c).Run.Model.SchemaSet != null && c.Schema is { IsSchemaAware: true } schema) return XsBoolean.Of(schema.TryGetType(name, out _));   // SC8: every in-scope schema type, user-defined or built-in (an interface call: the default path does not load Xslt.Schema)
         return XsBoolean.Of(name.Namespace == FunctionLibrary.XsNamespace && BasicTypes.Contains(name.Local));
     }
 }

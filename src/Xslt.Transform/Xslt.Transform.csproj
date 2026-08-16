@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Xslt.XPath\Xslt.XPath.csproj" />
+    <ProjectReference Include="..\Xslt.Schema\Xslt.Schema.csproj" />
   </ItemGroup>
 
   <ItemGroup>

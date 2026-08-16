@@ -63,6 +63,12 @@ public sealed class XdmDocument
     }
 
     public XdmNode GetNode(int index) => new(this, index);
+
+    /// <summary>A document that shares this document's immutable node arrays but carries no schema type annotations (<c>input-type-annotations="strip"</c>); the node indexes are the same.</summary>
+    internal XdmDocument WithoutAnnotations() => new(Kind, Name, Parent, End, ValStart, ValLen, AttrCount, TextChars, MiscChars, Names, NsDecls, NsDeclList, BaseUri)
+    {
+        IdAttributes = IdAttributes, IdRefAttributes = IdRefAttributes, NoInheritNamespaces = NoInheritNamespaces, EntityBaseUris = EntityBaseUris, NoDocumentUri = NoDocumentUri,
+    };
 }
 
 /// <summary>

@@ -70,6 +70,9 @@ public static class Quick
             o.EnableAssertions = false;         // xsl:assert
             o.ExtensionFunctions = null;        // extension function set
             o.PackageResolver = null;           // package resolution
+            o.SchemaAware = false;              // schema awareness (SC8)
+            o.SchemaSet = null;
+            o.SchemaResolver = null;
             return o;
         })));
         return list;

@@ -36,6 +36,9 @@ public static class NodeAxes
     /// <summary>Does the node satisfy a kind test (<c>element(N, T)</c>, <c>document-node(element(N))</c>, <c>text()</c>, ...)? Name tests are not kind tests.</summary>
     public static bool MatchesKindTest(INode node, in NodeTest test) => Evaluation.AtomicTypes.MatchesKind(node, test);
 
+    /// <summary>As <see cref="MatchesKindTest(INode, in NodeTest)"/> with the in-scope schema components (<c>element(*, T)</c> of a user type, <c>schema-element(N)</c>, <c>schema-attribute(N)</c>); null or the built-in context behaves as without a schema.</summary>
+    public static bool MatchesKindTest(INode node, in NodeTest test, Schema.ISchemaContext? schema) => Evaluation.AtomicTypes.MatchesKind(node, test, schema);
+
     public static IEnumerable<INode> Self(INode node) { yield return node; }
 
     public static IEnumerable<INode> Parent(INode node)

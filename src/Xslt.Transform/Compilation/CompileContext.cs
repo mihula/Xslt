@@ -62,6 +62,15 @@ internal sealed class CompileContext
     /// <summary>The nesting limit of expressions and stylesheet elements: <see cref="XsltCompilerOptions.MaxExpressionDepth"/>, narrowed by the policy limit (SEC9; a nested stylesheet cannot lift its caller's limit).</summary>
     public int MaxExpressionDepth { get; }
 
+    /// <summary>SC8: the schema components in scope for every expression (the host's <see cref="XsltCompilerOptions.SchemaSet"/> plus the <c>xsl:import-schema</c> declarations); null unless schema awareness is on.</summary>
+    public global::Xslt.Schema.XsdSchemaSet? SchemaSet { get; set; }
+
+    /// <summary>SC8: a module of a schema-aware compilation says <c>input-type-annotations="strip"</c>.</summary>
+    public bool StripInputAnnotations { get; set; }
+
+    /// <summary>SC8: the instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
+    public List<XElement>? TypeAttributeUses { get; set; }
+
     public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.Security.SecurityPolicy? policy = null)
     {
         Options = options;

@@ -217,6 +217,7 @@ internal sealed partial class Pattern
         bool named(QName q) => !string.IsNullOrEmpty(q.Local);
         // element(N, T) / attribute(N, T): priority 0.25 (element(*, T): 0); document-node(element(...)) has the priority of the inner test.
         var test = st.Test.Kind == NodeTestKind.Document && st.Test.ContentTest is { } inner ? inner : st.Test;
+        if (test.Kind is NodeTestKind.SchemaElement or NodeTestKind.SchemaAttribute) return 0.25;   // SC8: schema-element(E) and schema-attribute(A) (XSLT 2.0 section 6.4)
         if (test.Kind is NodeTestKind.Element or NodeTestKind.Attribute && test.TypeName != null)
             return named(test.Name) ? 0.25 : 0;
         return test.Kind switch
@@ -238,9 +239,9 @@ internal sealed partial class Pattern
         var last = steps[^1];
         var principal = last.Axis == Axis.Attribute ? NodeKind.Attribute : NodeKind.Element;
         var t = last.Test;
-        if (last.Axis == Axis.Attribute && t.Kind is NodeTestKind.Element or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
+        if (last.Axis == Axis.Attribute && t.Kind is NodeTestKind.Element or NodeTestKind.SchemaElement or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
             return (Bit(NodeKind.Attribute), null);   // never matches: TestMatches rejects it
-        if (last.Axis != Axis.Attribute && t.Kind == NodeTestKind.Attribute) return (Bit(NodeKind.Element), null);   // likewise
+        if (last.Axis != Axis.Attribute && t.Kind is NodeTestKind.Attribute or NodeTestKind.SchemaAttribute) return (Bit(NodeKind.Element), null);   // likewise
         switch (t.Kind)
         {
             case NodeTestKind.Name: return (Bit(principal), t.Name);
@@ -257,6 +258,8 @@ internal sealed partial class Pattern
                 return (Bit(NodeKind.Element), !string.IsNullOrEmpty(t.Name.Local) ? t.Name : null);
             case NodeTestKind.Attribute:
                 return (Bit(NodeKind.Attribute), !string.IsNullOrEmpty(t.Name.Local) ? t.Name : null);
+            case NodeTestKind.SchemaElement: return (Bit(NodeKind.Element), null);     // SC8: substitution group members have other names
+            case NodeTestKind.SchemaAttribute: return (Bit(NodeKind.Attribute), null);
             default: return (AllKinds, null);
         }
     }
@@ -264,16 +267,16 @@ internal sealed partial class Pattern
     // ------------------------------------------------------------------ matching
 
     /// <summary>Does <paramref name="n"/> satisfy the node test of <paramref name="s"/>? (No predicates, no ancestors.)</summary>
-    private static bool TestMatches(PStep s, INode n)
+    private static bool TestMatches(PStep s, INode n, Xslt.XPath.Schema.ISchemaContext schema)
     {
         var t = s.Test;
         bool attr = s.Axis == Axis.Attribute;
         var principal = attr ? NodeKind.Attribute : NodeKind.Element;
         // On the attribute axis only attribute nodes are selected: element(), text(), comment(), processing-instruction() and
         // document-node() never match there.
-        if (attr && t.Kind is NodeTestKind.Element or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
+        if (attr && t.Kind is NodeTestKind.Element or NodeTestKind.SchemaElement or NodeTestKind.Text or NodeTestKind.Comment or NodeTestKind.PI or NodeTestKind.Document)
             return false;
-        if (!attr && t.Kind == NodeTestKind.Attribute) return false;   // attribute() on the child axis selects nothing
+        if (!attr && t.Kind is NodeTestKind.Attribute or NodeTestKind.SchemaAttribute) return false;   // attribute() on the child axis selects nothing
         switch (t.Kind)
         {
             case NodeTestKind.Name: return n.Kind == principal && n.Name == t.Name;
@@ -285,8 +288,8 @@ internal sealed partial class Pattern
             case NodeTestKind.Text: return n.Kind == NodeKind.Text;
             case NodeTestKind.Comment: return n.Kind == NodeKind.Comment;
             case NodeTestKind.PI: return n.Kind == NodeKind.ProcessingInstruction && (string.IsNullOrEmpty(t.Name.Local) || n.Name.Local == t.Name.Local);
-            case NodeTestKind.Document: return !s.NeverMatchesDocument && NodeAxes.MatchesKindTest(n, t);
-            case NodeTestKind.Element or NodeTestKind.Attribute: return NodeAxes.MatchesKindTest(n, t);
+            case NodeTestKind.Document: return !s.NeverMatchesDocument && NodeAxes.MatchesKindTest(n, t, schema);
+            case NodeTestKind.Element or NodeTestKind.Attribute or NodeTestKind.SchemaElement or NodeTestKind.SchemaAttribute: return NodeAxes.MatchesKindTest(n, t, schema);
             default: return false;
         }
     }
@@ -351,7 +354,7 @@ internal sealed partial class Pattern
         public bool Match(int i, INode n)
         {
             var s = p._steps[i];
-            if (!TestMatches(s, n)) return false;
+            if (!TestMatches(s, n, p._static.Schema)) return false;
             if (s.Predicates.Length > 0 && !PredicatesHold(s, n)) return false;
 
             if (i == 0)
@@ -429,7 +432,7 @@ internal sealed partial class Pattern
             if (parent == null) current.Add(n);
             else
                 foreach (var sib in s.Axis == Axis.Attribute ? parent.Attributes : parent.Children)
-                    if (TestMatches(s, sib)) current.Add(sib);
+                    if (TestMatches(s, sib, p._static.Schema)) current.Add(sib);
 
             foreach (var pred in s.Predicates)
             {

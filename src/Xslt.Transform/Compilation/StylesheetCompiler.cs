@@ -19,14 +19,15 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
         var loader = new ModuleLoader(cc, security);
         loader.Load(baseUri, stylesheet);
         cc.Outputs.PrincipalVersion = OutputCollector.PrincipalVersionOf(loader.Declarations);
-        DeclareNames(cc, loader.Declarations);
+        DeclareNames(cc, loader.Declarations, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null);
         CompileDeclarations(cc, loader.Declarations);
         return Build(cc, null, null, loader.Declarations);
     }
 
     /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
-    internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations)
+    internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations, XPath.Security.SecurityPolicy? security = null, string? principalBase = null)
     {
+        if (cc.Options.SchemaAware) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // SC8: the schema components must be known before any expression is compiled
         foreach (var d in declarations)
         {
             var el = d.Element;
@@ -100,6 +101,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             Keys = Keys.KeySet.Build(cc.Keys),
             FailOnMultipleMatch = cc.Options.OnMultipleMatch == MultipleMatchPolicy.Fail,
             DynamicEvaluationDisabled = !cc.DynamicEvaluationAllowed,
+            SchemaSet = cc.SchemaSet,
+            StripInputAnnotations = cc.StripInputAnnotations,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,

@@ -31,6 +31,32 @@ public sealed class XsdSchemaSet : ISchemaContext
 
     public bool IsSchemaAware => true;
 
+    /// <summary>
+    /// A set with the components of <paramref name="first"/> and, for names it does not define, those of <paramref name="second"/>
+    /// (SC8: the schemas of a host-supplied set plus the ones <c>xsl:import-schema</c> adds). The components are shared, not copied; a component of
+    /// <paramref name="second"/> that refers to one of <paramref name="first"/> was resolved when <paramref name="second"/> was compiled.
+    /// </summary>
+    public static XsdSchemaSet Merge(XsdSchemaSet first, XsdSchemaSet second)
+    {
+        var b = new XsdSchemaSetBuilder();
+        foreach (var set in new[] { first, second })
+        {
+            foreach (var t in set._types) b.Types.TryAdd(t.Key, t.Value);
+            foreach (var e in set._elements) b.Elements.TryAdd(e.Key, e.Value);
+            foreach (var a in set._attributes) b.Attributes.TryAdd(a.Key, a.Value);
+            foreach (var g in set._groups) b.Groups.TryAdd(g.Key, g.Value);
+            foreach (var g in set._attributeGroups) b.AttributeGroups.TryAdd(g.Key, g.Value);
+            foreach (var n in set._notations) b.Notations.TryAdd(n.Key, n.Value);
+            foreach (var c in set._constraints) b.IdentityConstraints.TryAdd(c.Key, c.Value);
+        }
+        return b.Build();
+    }
+
+    /// <summary>True when the set defines at least one global component in <paramref name="namespaceUri"/> (the empty string is no namespace).</summary>
+    public bool ContainsNamespace(string namespaceUri) =>
+        _types.Keys.Any(k => k.Namespace == namespaceUri) || _elements.Keys.Any(k => k.Namespace == namespaceUri) || _attributes.Keys.Any(k => k.Namespace == namespaceUri)
+        || _groups.Keys.Any(k => k.Namespace == namespaceUri) || _attributeGroups.Keys.Any(k => k.Namespace == namespaceUri) || _notations.Keys.Any(k => k.Namespace == namespaceUri);
+
     public IReadOnlyCollection<ISchemaType> Types => _types.Values;
     public IReadOnlyCollection<XsdElementDecl> Elements => _elements.Values;
     public IReadOnlyCollection<XsdAttributeDecl> Attributes => _attributes.Values;

@@ -1,0 +1,192 @@
+using System.Xml.Linq;
+using Xslt.Schema;
+using Xslt.Schema.Loading;
+using Xslt.Transform.Compilation;
+using Xslt.Transform.Functions.Defined;
+using Xslt.XPath.Security;
+
+namespace Xslt.Transform.Static;
+
+/// <summary>
+/// SC8: the schema components of a stylesheet. Runs once per compilation (per package) after the modules are flattened and before any expression is
+/// compiled: collects the <c>xsl:import-schema</c> declarations (namespace only, <c>schema-location</c>, inline <c>xs:schema</c>), applies the
+/// import precedence rule of XTSE0215, loads everything through <see cref="XsdSchemaCompiler"/> under the security policy of the compilation
+/// and merges the result with <see cref="XsltCompilerOptions.SchemaSet"/>. Does nothing unless <see cref="XsltCompilerOptions.SchemaAware"/> is true.
+/// </summary>
+internal static class SchemaImports
+{
+    private static readonly XNamespace Xs = "http://www.w3.org/2001/XMLSchema";
+
+    /// <summary>True for an <c>xsl:import-schema</c> declaration element.</summary>
+    internal static bool IsImport(XElement e) => e.Name == XsltNs.Xsl + "import-schema";
+
+    public static void Resolve(CompileContext cc, IEnumerable<Declaration> declarations, SecurityPolicy? security, string? principalBase)
+    {
+        var options = cc.Options;
+        if (!options.SchemaAware) return;
+        var host = options.SchemaSet;
+        var imports = new List<(Declaration Decl, string? Key, XElement? Inline)>();
+        foreach (var d in declarations)
+        {
+            if (!IsImport(d.Element)) continue;
+            var el = d.Element;
+            var inline = Inline(el);
+            string? ns = el.Attribute("namespace")?.Value.Trim();
+            if (ns is { Length: 0 }) throw new XsltStaticException("XTSE0020", "The zero-length string is not a valid value for the namespace attribute of xsl:import-schema");
+            string? location = el.Attribute("schema-location")?.Value.Trim();
+            string? key = ns;
+            if (inline != null)
+            {
+                if (location != null) throw new XsltStaticException("XTSE0215", "xsl:import-schema contains an xs:schema element and has a schema-location attribute");
+                string tns = inline.Attribute("targetNamespace")?.Value.Trim() ?? "";
+                if (ns != null && ns != tns) throw new XsltStaticException("XTSE0215", $"The namespace '{ns}' of xsl:import-schema conflicts with the target namespace '{tns}' of the contained schema");
+                key = tns;
+            }
+            else if (ns == null && location == null) key = "";   // no namespace, no location: a no-namespace schema is imported if one can be located
+            imports.Add((d, key, inline));
+        }
+
+        XsdSchemaSet? result = host;
+        if (imports.Count > 0)
+        {
+            // Two declarations for the same namespace: only the one with the highest import precedence is used (all of them when they tie).
+            var best = new Dictionary<string, int>();
+            foreach (var (d, key, _) in imports)
+                if (key != null) best[key] = best.TryGetValue(key, out int p) ? Math.Max(p, d.Precedence) : d.Precedence;
+            var active = imports.Where(i => i.Key == null || (i.Decl.Precedence == best[i.Key] && (host == null || !host.ContainsNamespace(i.Key)))).ToList();
+            if (active.Count > 0 && Load(cc, active.Select(a => (a.Decl.Element, a.Inline)).ToList(), security, principalBase) is { } added) result = host == null ? added : XsdSchemaSet.Merge(host, added);
+        }
+        cc.SchemaSet = result;
+        CheckTypeUses(cc);
+    }
+
+    /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is not supported yet (XTSE1660, until the annotation of constructed nodes of SC9).</summary>
+    private static void CheckTypeUses(CompileContext cc)
+    {
+        if (cc.TypeAttributeUses is not { } uses) return;
+        var schema = (Xslt.XPath.Schema.ISchemaContext?)cc.SchemaSet ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
+        foreach (var el in uses)
+        {
+            bool xsl = el.Name.Namespace == XsltNs.Xsl;
+            string text = el.Attribute(xsl ? "type" : XsltNs.Xsl + "type")!.Value.Trim();
+            var name = ResolveTypeName(el, text) ?? throw new XsltStaticException("XTSE1520", $"The type '{text}' is not a valid QName with a declared prefix");
+            if (!schema.TryGetType(name, out var type)) throw new XsltStaticException("XTSE1520", $"The type '{text}' is not a type definition of the in-scope schema components");
+            if (xsl && el.Name.LocalName == "attribute" && type.Kind == Xslt.XPath.Schema.SchemaTypeKind.Complex)
+                throw new XsltStaticException("XTSE1530", $"The type '{text}' of xsl:attribute is a complex type");
+            throw new XsltStaticException("XTSE1660", "Annotating constructed nodes with the type attribute is not supported yet");
+        }
+    }
+
+    private static Xslt.XPath.Xdm.QName? ResolveTypeName(XElement el, string text)
+    {
+        if (text.StartsWith("Q{", StringComparison.Ordinal))
+        {
+            int close = text.IndexOf('}');
+            return close < 0 || !XsltNs.IsNCName(text[(close + 1)..]) ? null : new Xslt.XPath.Xdm.QName(text[2..close].Trim(), text[(close + 1)..]);
+        }
+        int colon = text.IndexOf(':');
+        string prefix = colon < 0 ? "" : text[..colon], local = colon < 0 ? text : text[(colon + 1)..];
+        if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix))) return null;
+        if (colon < 0) return new Xslt.XPath.Xdm.QName("", local);
+        var ns = el.GetNamespaceOfPrefix(prefix);
+        return ns == null || ns.NamespaceName.Length == 0 ? null : new Xslt.XPath.Xdm.QName(ns.NamespaceName, local, prefix);
+    }
+
+    private static XElement? Inline(XElement el)
+    {
+        XElement? schema = null;
+        foreach (var child in el.Elements())
+        {
+            if (child.Name != Xs + "schema") throw new XsltStaticException("XTSE0010", $"xsl:import-schema may contain only an xs:schema element, found '{child.Name.LocalName}'");
+            if (schema != null) throw new XsltStaticException("XTSE0010", "xsl:import-schema may contain only one xs:schema element");
+            schema = child;
+        }
+        return schema;
+    }
+
+    /// <summary>
+    /// Compiles the declarations; null when no schema document was found (not an error by itself: only references to names that were not imported are,
+    /// XSLT 3.0 section 3.16). The read roots of the policy are the principal module only, as for <c>xsl:include</c>: an <c>xml:base</c> written in the
+    /// stylesheet resolves the location but never widens what may be read.
+    /// </summary>
+    private static XsdSchemaSet? Load(CompileContext cc, List<(XElement Element, XElement? Inline)> items, SecurityPolicy? security, string? principalBase)
+    {
+        var policy = security ?? SecurityPolicy.Legacy;
+        var access = new AccessScope(policy, [principalBase]);
+        var options = cc.Options;
+        var compiler = new XsdSchemaCompiler
+        {
+            // The XsltSecurityOptions of the stylesheet, copied: DOCTYPE handling and the entity limit apply to the schema documents. File and network
+            // reads go through the resolver below (which enforces the whole policy, including ReadRules), so the loader's own checks are not the gate:
+            // a read that the resolver declined (a missing file) must not turn into a bogus XSEC0001 there.
+            Security = new SchemaSecurityOptions
+            {
+                Dtd = policy.Dtd == DtdMode.Prohibit ? SchemaDtdMode.Prohibit : SchemaDtdMode.InternalSubset,
+                MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
+                FileAccess = SchemaFileAccess.Unrestricted,
+                AllowNetwork = policy.Read.AllowsNetwork,
+            },
+            Resolver = (location, ns) => Open(options, access, location, ns),
+        };
+        compiler.UseFullChecking();
+        bool any = false;
+        try
+        {
+            foreach (var (el, inline) in items)
+            {
+                string? baseUri = el.Attribute(XsltNs.XmlBase)?.Value;
+                string? ns = el.Attribute("namespace")?.Value.Trim();
+                if (inline != null) { compiler.Add(inline, baseUri); any = true; continue; }
+                Uri? uri;
+                string? location = el.Attribute("schema-location")?.Value.Trim();
+                if (location != null)
+                {
+                    string? absolute = baseUri != null ? BaseUris.TryResolve(baseUri, location) : BaseUris.IsAbsolute(location) ? location : null;
+                    if (absolute == null || !Uri.TryCreate(absolute, UriKind.Absolute, out uri)) continue;   // a hint that cannot be resolved locates nothing
+                }
+                else uri = new Uri("urn:x-schema:" + (ns ?? ""));
+                using var stream = Open(options, access, uri, ns);
+                if (stream == null) continue;   // no schema document found: not an error by itself
+                var buffer = new MemoryStream();
+                stream.CopyTo(buffer);
+                if (ns != null && TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != ns)
+                    throw new XsltStaticException("XTSE0220", $"The schema document '{uri}' has the target namespace '{declared}', not '{ns}' as xsl:import-schema says");
+                buffer.Position = 0;
+                compiler.Load(buffer, uri);
+                any = true;
+            }
+            if (!any) return null;
+            var compiled = compiler.Compile();
+            if (compiled.Errors.FirstOrDefault() is { } error)
+            {
+                if (error.Code == "XSEC0001") throw new XsltStaticException("XSEC0001", $"Access denied: {error.Message}");
+                throw new XsltStaticException("XTSE0220", $"The imported schema is not valid: {error.Code}: {error.Message}");
+            }
+            return compiled.Schemas;
+        }
+        catch (AccessDeniedException e)
+        {
+            throw new XsltStaticException("XSEC0001", $"Access denied: {e.Message}");
+        }
+    }
+
+    /// <summary>The <c>targetNamespace</c> of the root element of a schema document ("" when absent); null when the document cannot be read (the loader reports that).</summary>
+    private static string? TargetNamespaceOf(byte[] bytes)
+    {
+        try
+        {
+            using var reader = System.Xml.XmlReader.Create(new MemoryStream(bytes), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null });
+            if (!reader.ReadToFollowing("schema", "http://www.w3.org/2001/XMLSchema")) return null;
+            return reader.GetAttribute("targetNamespace") ?? "";
+        }
+        catch (System.Xml.XmlException) { return null; }
+    }
+
+    /// <summary>The host resolver first (trusted), then the security policy; the pseudo location of a namespace-only import has no content of its own.</summary>
+    private static Stream? Open(XsltCompilerOptions options, AccessScope access, Uri location, string? ns)
+    {
+        if (options.SchemaResolver?.Invoke(location, ns) is { } hosted) return hosted;
+        if (location.Scheme == "urn") return null;
+        return access.Open(location);
+    }
+}

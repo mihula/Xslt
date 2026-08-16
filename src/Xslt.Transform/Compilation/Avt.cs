@@ -131,7 +131,12 @@ internal sealed class Avt
 internal static class Util
 {
     /// <summary>The string value of the atomized first item (empty string for an empty sequence): XSLT 2.0 backwards-compatible behavior.</summary>
-    public static string FirstAtomized(ISequence seq) => seq.Count == 0 ? "" : Atomics.AtomizeItem(seq[0]).StringValue;
+    public static string FirstAtomized(ISequence seq)
+    {
+        if (seq.Count == 0) return "";
+        if (Atomics.IsTyped(seq[0])) return Atomics.Atomize(Seq.Of(seq[0])) is { Length: > 0 } typed ? typed[0].StringValue : "";   // SC8: a list-typed or nilled node of a schema-annotated tree
+        return Atomics.AtomizeItem(seq[0]).StringValue;
+    }
 
     /// <summary>
     /// Simple content (XSLT 2.0 section 5.7.2): zero-length text nodes are discarded, adjacent text nodes are merged, the sequence is
@@ -142,7 +147,7 @@ internal static class Util
         seq = Maps.ItemRules.ExpandArrays(seq);   // XSLT 3.0: arrays atomize to their members (never happens in 2.0 mode)
         int n = seq.Count;
         if (n == 0) return "";
-        if (n == 1) return Atomics.AtomizeItem(seq[0]).StringValue;
+        if (n == 1) return Atomics.IsTyped(seq[0]) ? string.Join(separator, Atomics.Atomize(seq).Select(a => a.StringValue)) : Atomics.AtomizeItem(seq[0]).StringValue;
         var sb = new StringBuilder();
         bool first = true;
         StringBuilder? text = null;     // the merged run of adjacent text nodes
@@ -166,6 +171,7 @@ internal static class Util
                 continue;
             }
             FlushText();
+            if (Atomics.IsTyped(item)) { foreach (var a in Atomics.Atomize(Seq.Of(item))) Emit(a.StringValue); continue; }   // SC8: typed values of a schema-annotated node (a list type gives several, a nilled element none)
             Emit(Atomics.AtomizeItem(item).StringValue);
         }
         FlushText();

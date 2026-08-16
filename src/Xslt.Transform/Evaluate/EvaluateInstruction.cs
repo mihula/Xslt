@@ -49,6 +49,8 @@ internal sealed class EvaluateInstruction : Instruction
         _namespaceContext = cc.OptionalXPath(el, "namespace-context", scope);
         _type = VariableValue.CompileType(cc, el, scope);
         _static = scope.Static;
+        // SC8: the dynamic expression sees the in-scope schema components only with schema-aware="yes" (default no); otherwise it has the built-in types.
+        if (cc.SchemaSet != null && !CompileContext.YesNo(el, "schema-aware", false)) _static = _static.WithSchema(null);
         _staticBaseUri = scope.Ns.BaseUri;
         var ps = new List<WithParam>();
         foreach (var child in el.Elements(XsltNs.Xsl + "with-param")) ps.Add(WithParam.Compile(cc, child, scope.Enter(child)));

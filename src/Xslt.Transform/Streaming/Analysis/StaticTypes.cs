@@ -135,8 +135,8 @@ internal static class StaticTypes
         NodeTestKind.Comment => UType.Comment,
         NodeTestKind.PI => UType.ProcessingInstruction,
         NodeTestKind.Document => UType.Document,
-        NodeTestKind.Element => UType.Element,
-        NodeTestKind.Attribute => UType.Attribute,
+        NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // SC8: the schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
+        NodeTestKind.Attribute or NodeTestKind.SchemaAttribute => UType.Attribute,
         NodeTestKind.NamespaceNode => UType.Namespace,
         _ => UType.Node,
     };
