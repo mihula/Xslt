@@ -9,9 +9,10 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 public sealed class NestingBombTests
 {
     // One child process per mode, shared by the theory rows below.
-    private static readonly Lazy<ProbeRun> RestrictedMain = new(() => ProbeRun.Execute("restricted", 0, quick: true), LazyThreadSafetyMode.ExecutionAndPublication);
-    private static readonly Lazy<ProbeRun> LegacyMain = new(() => ProbeRun.Execute("legacy", 0, quick: true), LazyThreadSafetyMode.ExecutionAndPublication);
-    private static readonly Lazy<ProbeRun> RestrictedSmallStack = new(() => ProbeRun.Execute("restricted", 1024, quick: true), LazyThreadSafetyMode.ExecutionAndPublication);
+    // The three children are started together (type initialisation) and run in parallel.
+    private static readonly Task<ProbeRun> RestrictedMain = Task.Run(() => ProbeRun.Execute("restricted", 0, quick: true));
+    private static readonly Task<ProbeRun> LegacyMain = Task.Run(() => ProbeRun.Execute("legacy", 0, quick: true));
+    private static readonly Task<ProbeRun> RestrictedSmallStack = Task.Run(() => ProbeRun.Execute("restricted", 1024, quick: true));
 
     public static IEnumerable<object[]> QuickProbes() =>
         Probes.All.Where(p => !p.Slow && p.Known == null).Select(p => new object[] { p.Name });
@@ -23,13 +24,13 @@ public sealed class NestingBombTests
     }
 
     [Theory, MemberData(nameof(QuickProbes))]
-    public void RestrictedPolicy_MainThread(string probe) => AssertPasses(RestrictedMain.Value, probe);
+    public void RestrictedPolicy_MainThread(string probe) => AssertPasses(RestrictedMain.Result, probe);
 
     [Theory, MemberData(nameof(QuickProbes))]
-    public void DefaultPolicy_MainThread(string probe) => AssertPasses(LegacyMain.Value, probe);
+    public void DefaultPolicy_MainThread(string probe) => AssertPasses(LegacyMain.Result, probe);
 
     [Theory, MemberData(nameof(QuickProbes))]
-    public void RestrictedPolicy_OneMegabyteThreadStack(string probe) => AssertPasses(RestrictedSmallStack.Value, probe);
+    public void RestrictedPolicy_OneMegabyteThreadStack(string probe) => AssertPasses(RestrictedSmallStack.Result, probe);
 
     [Fact]
     public void TheRunnerSurvivesAStackOverflowInTheChild()
@@ -93,9 +94,14 @@ public sealed class NestingBombTests
     [Fact(Skip = F1)] public void F1_AtomizeNestedArrays() => AssertKnownProbe("value-atomize-array");
     [Fact(Skip = F1)] public void F1_DeepEqualOfNestedMaps() => AssertKnownProbe("value-deep-equal-map");
     [Fact(Skip = F1)] public void F1_SerializeJsonOfNestedMaps() => AssertKnownProbe("value-serialize-json-map");
+    [Fact(Skip = F1 + " Inside an XSLT run (256 MB stack) the same operations survive 200 000 levels and overflow at 1 000 000, which fold-left builds in seconds when no MaxSteps is set.")]
+    public void F1_NestedArrays_InsideAnXsltRun_1MLevels() => AssertKnownProbe("xsl-deep-array-in-run-1m");
 
     [Fact(Skip = "SEC11-F2: the regex translator parser (RegexTranslator.Parser.ParseAtom/ParsePiece/ParseBranch) recurses once per group with no depth limit: matches('a', '((((...a))))') with 100 000 groups kills the process.")]
     public void F2_RegexGroupNesting() => AssertKnownProbe("regex-nested-groups");
+
+    [Fact(Skip = "SEC11-F2: also inside an XSLT run (256 MB stack): a stylesheet with a regex of 3 000 000 nested groups (6 MB of text) overflows the stack; 100 000 groups survive.")]
+    public void F2_RegexGroupNesting_InsideAnXsltRun_3MGroups() => AssertKnownProbe("xsl-regex-nested-groups-3m");
 
     [Fact(Skip = "SEC11-F3: a stylesheet with a chain of 20 000 local variables (each defined from the previous one, 400 KB of text) needs more than 3 GB and about a minute (OutOfMemoryException): memory is quadratic in the chain length.")]
     public void F3_VariableChainMemory() => AssertKnownProbe("xsl-variable-chain-large");

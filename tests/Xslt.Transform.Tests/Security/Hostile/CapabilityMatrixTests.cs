@@ -316,7 +316,7 @@ public sealed class CapabilityMatrixTests : IDisposable
         _tree.File("site/many.xml", "<r>" + H.Rep("<e/>", 5000) + "</r>");
         var policy = H.Limited(l => l with { MaxNodes = 1000 });
         Assert.Equal("XSEC0002", Val($"count(doc('{In("many.xml")}')//e)", policy));
-        Assert.Equal("XSEC0002", Val($"count(parse-xml('<r>{H.Rep("<e/>", 5000)}</r>')//e)", policy));
+        Assert.Equal("XSEC0002", Val($"count(parse-xml('{H.AttrEscape("<r>" + H.Rep("<e/>", 5000) + "</r>")}')//e)", policy));
     }
 
     [Fact]

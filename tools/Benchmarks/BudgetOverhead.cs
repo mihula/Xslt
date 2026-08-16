@@ -102,7 +102,9 @@ public static class BudgetOverhead
             double clkMed = withClock ? Med(sClk) : 0, clkMin = withClock ? sClk.Min() : 0;
             string clkText = (withClock ? $"{(clkMed / offMed - 1) * 100,13:F1}%  {(clkMin / offMin - 1) * 100,6:F1}%" : "") + $"   carry-only med {(Med(sCarry) / offMed - 1) * 100,6:F1}%  min {(sCarry.Min() / offMin - 1) * 100,6:F1}%";
             sumCarryMed += Med(sCarry); sumCarryMin += sCarry.Min();
-            Console.WriteLine($"{c.Name,-28} {offMed,10:F2} {onMed,10:F2} {(onMed / offMed - 1) * 100,6:F1}% {offMin,9:F2} {onMin,9:F2} {(onMin / offMin - 1) * 100,6:F1}%   {clkText}");
+            long Alloc(Action a) { GC.Collect(); long a0 = GC.GetTotalAllocatedBytes(true); a(); return GC.GetTotalAllocatedBytes(true) - a0; }   // load-independent confirmation
+            long aOff = Alloc(off), aOn = Alloc(on), aCarry = Alloc(carry);
+            Console.WriteLine($"{c.Name,-28} {offMed,10:F2} {onMed,10:F2} {(onMed / offMed - 1) * 100,6:F1}% {offMin,9:F2} {onMin,9:F2} {(onMin / offMin - 1) * 100,6:F1}%   {clkText}   alloc KB off {aOff / 1024.0:F0} on {aOn / 1024.0:F0} ({(double)aOn / aOff * 100 - 100:F1}%) carry {aCarry / 1024.0:F0} ({(double)aCarry / aOff * 100 - 100:F1}%)");
             sumOffMed += offMed; sumOnMed += onMed; sumOffMin += offMin; sumOnMin += onMin; sumClkMed += clkMed; sumClkMin += clkMin;
             perScenario.Add((c.Name, onMed / offMed - 1, onMin / offMin - 1));
         }

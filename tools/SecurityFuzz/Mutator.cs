@@ -12,7 +12,7 @@ internal static class Mutator
         "matches(", "replace(", "tokenize(", "analyze-string(", "string-join(", "serialize(", "parse-json(", "parse-xml(", "parse-xml-fragment(", "doc(", "document(", "unparsed-text(", "json-doc(", "transform(", "collection(",
         "format-number(", "format-dateTime(", "format-integer(", "xs:integer(", "xs:dateTime(", "codepoints-to-string(", "fold-left(", "for-each(", "function-lookup(", "load-xquery-module(", "environment-variable(",
         "'(a+)+$'", "'(a|aa)+$'", "'(.*)*x'", "'\\1'", "'[a-[b]]'", "'\\p{IsGreek}'", "'(?:'", "'\\'", "'{1000000,2000000}'", "'a{0,65535}'", "'$99'", "(.*?)(.*?)(.*?)(.*?)b",
-        "file:///", "file:///c:/windows/win.ini", "http://127.0.0.1/", "http://169.254.169.254/", "//server/share/x", "../../..", "%2e%2e/", "\\\\?\\c:\\", "nul", "con:",
+        "file:///", "file:///c:/windows/win.ini", "http://127.0.0.1/", "http://169.254.169.254/", "../../..", "%2e%2e/", "\\\\?\\c:\\", "nul", "con:",
         "<xsl:evaluate xpath=\"", "<xsl:result-document href=\"", "<xsl:message terminate=\"yes\">", "<xsl:value-of select=\"", "<xsl:for-each select=\"1 to 1000000\">", "<xsl:iterate select=\"1 to 1000000\">",
         "<xsl:call-template name=\"t\"/>", "<xsl:apply-templates select=\".//*\"/>", "<xsl:sort select=\"random-number-generator()?number\"/>", "<xsl:copy-of select=\"//*\"/>", "<xsl:import-schema schema-location=\"file:///x.xsd\"/>",
         "<xsl:source-document href=\"file:///x.xml\">", "<xsl:include href=\"file:///x.xsl\"/>", "<xsl:use-package name=\"urn:p\"/>", "<xsl:accumulator name=\"a\" initial-value=\"0\">", "<xsl:mode streamable=\"yes\"/>",

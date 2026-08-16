@@ -174,9 +174,16 @@ public static class Probes
             ["value-deep-equal-array"] = "SEC11-F1", ["value-flatten-array"] = "SEC11-F1", ["value-serialize-json-array"] = "SEC11-F1", ["value-serialize-adaptive-array"] = "SEC11-F1",
             ["value-atomize-array"] = "SEC11-F1", ["value-deep-equal-map"] = "SEC11-F1", ["value-serialize-json-map"] = "SEC11-F1", ["xsl-deep-array-in-run"] = "SEC11-F1",
             ["regex-nested-groups"] = "SEC11-F2", ["parse-json-deep-objects"] = "SEC11-F5",
-            ["xsl-variable-chain-large"] = "SEC11-F3", ["selftest-crash"] = "SELFTEST",
+            ["xsl-variable-chain-large"] = "SEC11-F3", ["xsl-deep-array-in-run-1m"] = "SEC11-F1", ["xsl-regex-nested-groups-3m"] = "SEC11-F2", ["selftest-crash"] = "SELFTEST",
         };
-        string[] slow = ["xml-result-tree-recursion", "xsl-variable-chain", "xsl-global-variable-chain", "xml-source-copy-of", "xml-source-copy-of-serialize", "xml-source-xpath-descendants", "value-map-to-string", "xml-source-wide-attributes", "xml-source-identity-templates"];
+        // regex-in-run and deep-array-in-run: the same bombs as value-*/regex-nested-groups, but inside an XSLT run (big stack); the array one needs 1 000 000 levels to say anything
+        Add("xsl-regex-nested-groups", "parser", depthOrOk, (n, p) => Classify(() => RunXslt(
+            Sheet("<xsl:value-of select=\"matches('a', '" + Rep("(", n) + "a" + Rep(")", n) + "')\"/>"), "<doc/>", p)));
+        Add("xsl-regex-nested-groups-3m", "parser", depthOrOk, (n, p) => Classify(() => RunXslt(
+            Sheet("<xsl:value-of select=\"matches('a', '" + Rep("(", n) + "a" + Rep(")", n) + "')\"/>"), "<doc/>", p)), 3_000_000);
+        Add("xsl-deep-array-in-run-1m", "recursion", depthOrOk, (n, p) => Classify(() => RunXslt(
+            Sheet($"<xsl:variable name=\"a\" select=\"fold-left(1 to {n}, [], function($a, $i) {{ [$a] }})\"/><xsl:value-of select=\"deep-equal($a, $a), string-length(serialize($a, map{{'method':'json'}})), count(data($a))\"/>"), "<doc/>", p)), 1_000_000);
+        string[] slow = ["xml-result-tree-recursion", "xsl-variable-chain", "xsl-global-variable-chain", "xsl-deep-array-in-run-1m", "xsl-regex-nested-groups-3m", "value-map-to-string"];
         for (int i = 0; i < l.Count; i++) if (slow.Contains(l[i].Name)) l[i] = l[i] with { Slow = true };
         for (int i = 0; i < l.Count; i++) if (known.TryGetValue(l[i].Name, out var id)) l[i] = l[i] with { Known = id };
         return l;

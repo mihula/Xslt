@@ -106,13 +106,18 @@ public sealed class ResourceLimitTests
     {
         string xml = "<r>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<i a='{i}'><c/></i>")) + "</r>";
         string sheet = H.Sheet("<xsl:apply-templates mode=\"id\"/>", "<xsl:template match=\"*\" mode=\"id\"><xsl:copy><xsl:apply-templates select=\"@*|node()\" mode=\"id\"/></xsl:copy></xsl:template><xsl:template match=\"@*\" mode=\"id\"/>");
+        var exe = T.Compile(sheet);   // compile and parse once: only the run is timed
+        var doc = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse(xml);
         double Min(SecurityPolicy policy)
         {
             var times = new List<double>();
             for (int i = 0; i < 9; i++)
             {
+                var t = exe.CreateTransformation();
+                t.Security = XsltSecurityOptions.From(policy);
+                t.InitialContextItem = doc.Root;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
-                H.Out(sheet, policy, xml);
+                H.Serialize(t.Transform());
                 times.Add(sw.Elapsed.TotalMilliseconds);
             }
             return times.Min();

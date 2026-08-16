@@ -112,15 +112,28 @@ public sealed class NestedRunHostileTests : IDisposable
     // ---------------------------------------------------------------- xsl:evaluate
 
     private const string EvaluateRecursion =
-        "<xsl:function name=\"f:r\"><xsl:param name=\"n\"/><xsl:param name=\"ns\"/><xsl:evaluate xpath=\"'f:r($n + 1, $ns)'\" namespace-context=\"$ns\" with-params=\"map{QName('', 'n'): $n, QName('', 'ns'): $ns}\"/></xsl:function>";
+        "<xsl:function name=\"f:r\" visibility=\"public\"><xsl:param name=\"n\"/><xsl:param name=\"ns\"/><xsl:evaluate xpath=\"'f:r($n + 1, $ns)'\" namespace-context=\"$ns\" with-params=\"map{QName('', 'n'): $n, QName('', 'ns'): $ns}\"/></xsl:function>";
+
+    private const string DocWithF = "<doc xmlns:f=\"urn:f\"/>";
 
     [Fact]
-    public void EvaluateCannotCallStylesheetFunctions_SoItCannotRecurseIntoItself()
+    public void EvaluateSelfRecursion_ThroughAPublicFunction_IsStoppedByTheSharedStepBudget()
     {
-        // The only way for xsl:evaluate to re-enter itself would be a stylesheet function: the dynamic expression does not see them (XTDE3160).
+        // A stylesheet function is visible to the evaluated expression only when it is public (the default, private, gives XTDE3160).
+        var policy = H.Limited(l => l with { MaxSteps = 20_000 }, H.RestrictedWithDynamic);
         string sheet = H.Sheet("<xsl:value-of select=\"f:r(1, /*)\"/>", EvaluateRecursion);
-        Assert.Equal("XTDE3160", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(sheet, H.RestrictedWithDynamic, "<doc xmlns:f=\"urn:f\"/>"), "evaluate recursion"));
+        Assert.Equal("XSEC0003", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(sheet, policy, DocWithF), "evaluate recursion"));
+        string tried = H.Sheet("<xsl:try><xsl:value-of select=\"f:r(1, /*)\"/><xsl:catch>caught</xsl:catch></xsl:try>", EvaluateRecursion);
+        Assert.Equal("XSEC0003", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(tried, policy, DocWithF), "evaluate recursion in try"));
     }
+
+    [Fact]
+    public void EvaluateRecursion_ThroughAPrivateFunction_CannotStart() =>
+        Assert.Equal("XTDE3160", H.Code(H.Sheet("<xsl:value-of select=\"f:r(1, /*)\"/>", EvaluateRecursion.Replace(" visibility=\"public\"", "")), H.RestrictedWithDynamic, DocWithF));
+
+    [SlowFact]
+    public void EvaluateSelfRecursion_WithoutABudget_EndsAtTheStackGuard_AfterAboutAMinute() =>
+        Assert.Equal("XSEC0002", H.TimeBoxed(TimeSpan.FromMinutes(3), () => H.Code(H.Sheet("<xsl:value-of select=\"f:r(1, /*)\"/>", EvaluateRecursion), H.RestrictedWithDynamic, DocWithF), "evaluate recursion, no budget"));
 
     [Fact]
     public void EvaluateOfADepthBomb_IsXSEC0002()
