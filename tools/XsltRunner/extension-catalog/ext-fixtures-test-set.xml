@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- EX7: runner-owned mini conformance catalog of host extension functions. Run with the XsltRunner flag extension-fixtures (the functions are tools/XsltRunner/ExtensionFunctionFixtures.cs). -->
+<test-set xmlns="http://www.w3.org/2012/10/xslt-test-catalog" name="extension-fixtures">
+  <description>Host extension functions registered by the runner (urn:xslt-runner:ext-fixtures)</description>
+  <environment name="doc"><source role="."><content><![CDATA[<doc/>]]></content></source></environment>
+  <environment name="lib"><package file="fx-lib.xsl" role="secondary" uri="urn:xslt-runner:ext-fixtures:lib" package-version="1.0"/></environment>
+
+  <test-case name="extfx-001">
+    <description>A typed deterministic function of one string argument.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-001.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>hello-world</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-002">
+    <description>Exact decimal arguments and results; the second argument is converted to xs:int.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}round-to#2"/>
+    </dependencies>
+    <test><stylesheet file="extfx-002.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>2.68 -3</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-003">
+    <description>An optional trailing parameter gives two arities; a sequence argument becomes an array.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}join#1"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}join#2"/>
+    </dependencies>
+    <test><stylesheet file="extfx-003.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>a+b+c a-b-c</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-004">
+    <description>function-available in use-when is true exactly for the registered name and arities.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-004.xsl"/></test>
+    <result><assert-xml><![CDATA[<out><a/></out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-005">
+    <description>A deterministic function is called at compile time inside use-when.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-005.xsl"/></test>
+    <result><assert-xml><![CDATA[<out><a/></out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-006">
+    <description>A function that reads the focus is available but not callable in use-when: XEXT0003.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}focus#0"/>
+    </dependencies>
+    <test><stylesheet file="extfx-006.xsl"/></test>
+    <result><error code="XEXT0003"/></result>
+  </test-case>
+
+  <test-case name="extfx-007">
+    <description>A function that declares an ExtensionContext sees context item, position and size.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}focus#0"/>
+    </dependencies>
+    <test><stylesheet file="extfx-007.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>a@1/2 b@2/2 </out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-008">
+    <description>A registered name with the wrong arity is XPST0017.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-008.xsl"/></test>
+    <result><error code="XPST0017"/></result>
+  </test-case>
+
+  <test-case name="extfx-009">
+    <description>An argument that does not satisfy the declared type is XPTY0004.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-009.xsl"/></test>
+    <result><error code="XPTY0004"/></result>
+  </test-case>
+
+  <test-case name="extfx-010">
+    <description>An integer that does not fit the .NET parameter type is FORG0001.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}to-int#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-010.xsl"/></test>
+    <result><error code="FORG0001"/></result>
+  </test-case>
+
+  <test-case name="extfx-011">
+    <description>A host exception is XEXT0001.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}fail#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-011.xsl"/></test>
+    <result><error code="XEXT0001"/></result>
+  </test-case>
+
+  <test-case name="extfx-012">
+    <description>A host exception that carries its own code passes through unchanged.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}fail-with-code#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-012.xsl"/></test>
+    <result><error code="FXTR0001"/></result>
+  </test-case>
+
+  <test-case name="extfx-013">
+    <description>A sequence of doubles; the function is flagged motionless (streamability metadata).</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}sum-weights#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-013.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>4</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-014">
+    <description>A sequence result.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT20+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}range#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-014.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>1 2 3 4</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-015">
+    <description>The error description of a host exception does not leak the exception message by default.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}fail#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-015.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>false</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-020">
+    <description>xsl:try catches a host exception (XEXT0001).</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}fail#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-020.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>XEXT0001</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-021">
+    <description>A dictionary result is a map(xs:string, xs:integer).</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}lengths#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-021.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>2 2 1</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-022">
+    <description>xsl:evaluate sees a function flagged visible to dynamic evaluation.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}upper#1"/>
+         <feature value="dynamic_evaluation"/>
+    </dependencies>
+    <test><stylesheet file="extfx-022.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>ABC</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-023">
+    <description>xsl:evaluate cannot reach a function that is not flagged visible: XTDE3160.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}hidden-from-evaluate#1"/>
+         <feature value="dynamic_evaluation"/>
+    </dependencies>
+    <test><stylesheet file="extfx-023.xsl"/></test>
+    <result><error code="XTDE3160"/></result>
+  </test-case>
+
+  <test-case name="extfx-024">
+    <description>function-lookup and a named function reference see the host function with its signature.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+         <feature value="higher_order_functions"/>
+    </dependencies>
+    <test><stylesheet file="extfx-024.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>a-b c-d 1 true</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-025">
+    <description>A host function is called from inside a used package (the set belongs to the compilation).</description>
+    <environment ref="lib"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><package file="extfx-025.xsl" role="principal"/><initial-template name="main"/></test>
+    <result><assert-xml><![CDATA[<ok>pkg-x!</ok>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-026">
+    <description>override-extension-function default: the stylesheet function wins over the host function.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-026.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>sheet</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-027">
+    <description>override-extension-function=no: the host function wins and the declaration is dropped.</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}slug#1"/>
+    </dependencies>
+    <test><stylesheet file="extfx-027.xsl"/></test>
+    <result><assert-xml><![CDATA[<out>a-b</out>]]></assert-xml></result>
+  </test-case>
+
+  <test-case name="extfx-028">
+    <description>A streaming construct calling a motionless host function runs in memory with the same result (streaming fallback).</description>
+    <environment ref="doc"/>
+    <dependencies>
+         <spec value="XSLT30+"/>
+         <extension-function value="Q{urn:xslt-runner:ext-fixtures}sum-weights#1"/>
+         <feature value="streaming"/>
+    </dependencies>
+    <test><stylesheet file="extfx-028.xsl"/><initial-template name="xsl:initial-template"/></test>
+    <result><assert-xml><![CDATA[<out>6</out>]]></assert-xml></result>
+  </test-case>
+
+</test-set>

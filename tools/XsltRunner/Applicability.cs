@@ -175,17 +175,28 @@ public sealed class SupportTable
 
     public static readonly IReadOnlyList<UnsupportedEntry> UnsupportedEntries =
     [
-        // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators, no extension functions.
+        // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators.
         new("available_documents", "never: the runner has no network"),
         // S6 (packages): at level 30 the compiler picks the highest matching version (see the value rule); at level 20 there are no packages.
         new("package_version_resolution", "S6: packages exist at level 30 only", Level20Only: true),
         // xsl:assert exists from XSLT 3.0 on (S1): enabled at level 30, there is no xsl:assert to enable at level 20.
         new("enable_assertions", "S1 (xsl:assert), XSLT 3.0 only", Level20Only: true),
-        new("extension-function", "S8 if decided"),
+        // EX7: the engine has host extension functions (XsltCompilerOptions.ExtensionFunctions), but a W3C test names a vendor function
+        // (Q{uri}name#arity) that the host must supply, and the runner registers none by default. The one suite test that needs one
+        // (misc/catalog/catalog-010) needs Saxon's RELAX NG schema-report function, which the fixtures do not provide. With --extension-fixtures the
+        // runner registers ExtensionFunctionFixtures and a value rule (ForXsltTransform(level, extensions)) satisfies the dependency per Q{uri}name#arity.
+        new("extension-function", "host-supplied: the runner registers no functions by default (--extension-fixtures registers the fixtures; the vendor RELAX NG function of catalog-010 is not one of them)"),
         new("sweep_and_posture", "Phase 6 (streaming)"),
     ];
 
-    public static SupportTable ForXsltTransform(int level)
+    public static SupportTable ForXsltTransform(int level) => ForXsltTransform(level, null);
+
+    /// <summary>
+    /// The profile at <paramref name="level"/>. With <paramref name="extensions"/> (the runner's fixture mode, <c>--extension-fixtures</c>) the
+    /// <c>extension-function</c> dependency is decided by a value rule: satisfied exactly when the set registers <c>Q{uri}name#arity</c>.
+    /// Without it (the default, and every baseline run) the dependency is unsupported whatever its value.
+    /// </summary>
+    public static SupportTable ForXsltTransform(int level, Xslt.XPath.Extensions.ExtensionFunctionSet? extensions)
     {
         var t = new SupportTable { Level = level };
 
@@ -221,6 +232,13 @@ public sealed class SupportTable
         // Environment and not-yet-implemented features: see UnsupportedEntries.
         foreach (var e in UnsupportedEntries)
             if ((!e.Level30Only || level >= Applicability.Level30) && (!e.Level20Only || level < Applicability.Level30)) t.Unsupported.Add(e.Name);
+
+        // Fixture mode (EX7): the value rule decides alone (a name with a rule is not looked up in Unsupported); an absent value is not satisfied.
+        if (extensions != null)
+        {
+            var keys = ExtensionFunctionFixtures.DependencyKeys(extensions);
+            t.ValueRules["extension-function"] = v => v != null && keys.Contains(v.Trim());
+        }
 
         // Deliberately not listed (assumed supported): additional_normalization_form (all of NFD, NFKC, NFKD are .NET's), ordinal_scheme_name
         // (both "inflection" and "CLDR" names are accepted), combinations_for_numbering, namespace_axis, recognize_id_as_uri_fragment,

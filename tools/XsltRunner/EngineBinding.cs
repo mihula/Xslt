@@ -12,11 +12,13 @@ public static class EngineBinding
 {
     /// <param name="stub">The stub engine instead of the real one.</param>
     /// <param name="level">The run level: 20 (XSLT 2.0 processor mode, the default) or 30 (XSLT 3.0 processor mode).</param>
-    public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20) => stub ? new StubEngine() : new RealEngine(level);
+    /// <param name="extensions">EX7 (<c>--extension-fixtures</c>): the host extension functions the engine is compiled with; null (the default) registers none.</param>
+    public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20, Xslt.XPath.Extensions.ExtensionFunctionSet? extensions = null) =>
+        stub ? new StubEngine() : new RealEngine(level, extensions);
 }
 
 /// <summary>Adapter from <see cref="TransformRequest"/> onto the <c>Xslt.Transform</c> public API, mapping its exceptions to the runner's error model.</summary>
-public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
+public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Extensions.ExtensionFunctionSet? extensions = null) : IXsltEngine
 {
     public string Name => "Xslt.Transform";
 
@@ -31,6 +33,7 @@ public sealed class RealEngine(int level = Applicability.Level20) : IXsltEngine
             // at level 30 (--xslt 30) the processor is in XSLT 3.0 mode.
             // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
             var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
+            if (extensions != null) options.ExtensionFunctions = extensions;
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             if (request.PackageVersionLowest) options.PackageVersionPolicy = PackageVersionPolicy.Lowest;
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
