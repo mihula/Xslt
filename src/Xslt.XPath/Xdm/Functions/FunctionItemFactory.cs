@@ -21,6 +21,9 @@ internal static class FunctionItemFactory
             lib.TryGetSignature(name, arity, out var sig);
             return new BuiltInFunctionItem(name, arity, fn, c, sig);
         }
-        return c.FunctionItemResolver.Resolve(name, arity, c);
+        var resolved = c.FunctionItemResolver.Resolve(name, arity, c);
+        if (resolved == null && SchemaCasting.TryGetConstructor(name, arity, c.Schema, c.Static.LanguageVersion, out var constructor))
+            return new BuiltInFunctionItem(name, arity, constructor, c, null);   // the constructor function of a user-defined simple type
+        return resolved;
     }
 }

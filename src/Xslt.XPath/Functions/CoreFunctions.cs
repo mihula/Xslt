@@ -30,7 +30,7 @@ internal static class CoreFunctions
             return XsString.Of(s[0].StringValue);
         });
         l.RegisterFn("number", 0, 1, static (c, a) => Number(a.Length == 0 ? Conv.ContextItem(c) : a[0]));
-        l.RegisterFn("data", 1, 1, static (_, a) => Atomics.AtomizeToSequence(a[0]));
+        l.RegisterFn("data", 1, 1, static (_, a) => Atomics.AtomizeToSequenceTyped(a[0]));
 
         // ---- sequences: cardinality
         l.RegisterFn("count", 1, 1, static (_, a) => XsInteger.Of(a[0].Count));
@@ -104,10 +104,10 @@ internal static class CoreFunctions
         l.RegisterFn("idref", 1, 2, static (c, a) => IdRef(c, a));
         l.RegisterFn("nilled", 1, 1, static (_, a) =>
         {
-            // No schema support: no element is ever nilled. Non-element nodes yield the empty sequence (F&O 14.1.8).
+            // Only a schema-validated element can be nilled (xsi:nil on a nillable declaration). Non-element nodes yield the empty sequence (F&O 14.1.8).
             if (a[0].Count == 0) return Seq.Empty;
             if (a[0].Count > 1 || a[0][0] is not INode n) throw Conv.TypeError("fn:nilled", "expected a single node");
-            return n.Kind == NodeKind.Element ? XsBoolean.False : Seq.Empty;
+            return n.Kind == NodeKind.Element ? XsBoolean.Of(n is Xdm.Nodes.XdmNode { IsNilled: true }) : Seq.Empty;
         });
         l.RegisterFn("lang", 1, 2, static (c, a) => Lang(c, a));
 
@@ -330,7 +330,7 @@ internal static class CoreFunctions
         if (x is XdmArray ax) return y is XdmArray ay && ArraysEqual(ax, ay, DeepEqualSeq);
         if (y is XdmMap or XdmArray) return false;
         if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
-        return AtomicEq((IAtomicValue)x, (IAtomicValue)y, true);
+        return AtomicEq(Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)x), Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)y), true);   // a schema type label does not take part in the comparison
     }
 
     private static List<INode> SignificantChildren(INode n)

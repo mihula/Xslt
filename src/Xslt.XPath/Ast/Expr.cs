@@ -42,7 +42,11 @@ public enum Axis { Child, Descendant, Attribute, Self, DescendantOrSelf, Followi
 public enum NodeTestKind
 {
     Name, Wildcard, NsWildcard /* *:local */, PrefixWildcard /* ns:* */,
-    AnyNode, Text, Comment, PI, Document, Element, Attribute, NamespaceNode
+    AnyNode, Text, Comment, PI, Document, Element, Attribute, NamespaceNode,
+    /// <summary><c>schema-element(N)</c>: <c>NodeTest.Name</c> is N. Only produced by a parser that was given a schema-aware context (<c>ParserCore.Schema</c>).</summary>
+    SchemaElement,
+    /// <summary><c>schema-attribute(N)</c>: <c>NodeTest.Name</c> is N. Only produced by a parser that was given a schema-aware context.</summary>
+    SchemaAttribute,
 }
 
 /// <summary>Name tests carry resolved expanded names (parser resolves prefixes via the static context).

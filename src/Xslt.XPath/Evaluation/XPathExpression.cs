@@ -30,7 +30,7 @@ public sealed class XPathExpression
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
-        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth);
+        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema);
         new Checker(sc).Check(ast, sc.VariableNames);
         return new XPathExpression(xpath, ast, sc);
     }
@@ -74,7 +74,7 @@ public sealed class XPathExpression
                         throw new XPathStaticException("XPST0008", $"Variable ${v.Name} is not declared");
                     break;
                 case FunctionCall f:
-                    if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _))
+                    if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _) && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, sc.Schema, sc.LanguageVersion, out _))
                         throw new XPathStaticException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
                     foreach (var a in f.Args) Check(a, vars);
                     break;
@@ -88,7 +88,7 @@ public sealed class XPathExpression
                 case Quantified q: CheckBindings(q.Bindings, q.Satisfies, vars); break;
                 case Let l: CheckBindings(l.Bindings, l.Return, vars); break;
                 case NamedFunctionRef nf:
-                    if (!sc.Functions.TryGet(nf.Name, nf.Arity, out _))
+                    if (!sc.Functions.TryGet(nf.Name, nf.Arity, out _) && !SchemaCasting.TryGetConstructor(nf.Name, nf.Arity, sc.Schema, sc.LanguageVersion, out _))
                         throw new XPathStaticException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
                     break;
                 case InlineFunction inl:
@@ -129,7 +129,11 @@ public sealed class XPathExpression
                     foreach (var st in p.Steps)
                     {
                         if (st.Expression != null) Check(st.Expression, vars);
-                        if (st.AxisStep is { } ax) foreach (var pr in ax.Predicates) Check(pr, vars);
+                        if (st.AxisStep is { } ax)
+                        {
+                            CheckNodeTestType(ax.Test);
+                            foreach (var pr in ax.Predicates) Check(pr, vars);
+                        }
                     }
                     break;
                 case MapConstructor mc:
@@ -152,8 +156,10 @@ public sealed class XPathExpression
         // Type names are always statically known: an unknown atomic type is XPST0051 (XPST0080 for a cast to an abstract type).
         private void CheckItemType(SequenceType t)
         {
-            if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31))
+            if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31)
+                && !(AtomicTypes.TryResolveSchemaType(name, sc.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType)))   // an atomic or union type of the in-scope schema
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
+            if (t.KindNodeTest is { } nodeTest) CheckNodeTestType(nodeTest);
             if (t.Function is { } fn)
             {
                 if (fn.Params != null) foreach (var p in fn.Params) CheckItemType(p);
@@ -167,11 +173,26 @@ public sealed class XPathExpression
             if (t.Array is { Member: { } member }) CheckItemType(member);
         }
 
+        /// <summary>XPST0008 for a type name in <c>element(N, T)</c> / <c>attribute(N, T)</c> (also inside <c>document-node(...)</c>) that the in-scope schema does not know; only with a schema-aware context (without one such a test never matches).</summary>
+        private void CheckNodeTestType(in NodeTest test)
+        {
+            if (!sc.Schema.IsSchemaAware) return;
+            if (test.TypeName is { } typeName && !sc.Schema.TryGetType(typeName, out _))
+                throw new XPathStaticException("XPST0008", $"The type {typeName} of the element or attribute test is not in the in-scope schema types");
+            if (test.ContentTest is { } inner) CheckNodeTestType(inner);
+        }
+
         private void CheckCastTarget(QName target)
         {
             if ((AtomicTypes.IsNumericUnion(target) || AtomicTypes.IsErrorType(target) || AtomicTypes.IsStampType(target)) && sc.LanguageVersion < XPathLanguageVersion.XPath31)
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {target}");
             if (sc.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(target, out _)) return;
+            if (AtomicTypes.TryResolveSchemaType(target, sc.Schema, out var userType))
+            {
+                if (SchemaCasting.TargetError(userType, sc.LanguageVersion) is var (userCode, userMessage))
+                    throw new XPathStaticException(sc.LanguageVersion == XPathLanguageVersion.XQuery31 && userCode == "XPST0051" ? "XQST0052" : userCode, userMessage);
+                return;
+            }
             if (AtomicTypes.CastTargetError(target) is var (code, message))
             {
                 // XQuery reports an unknown cast target as XQST0052 and xs:anySimpleType as unsupported (XPST0080), as the XQuery test suite expects.

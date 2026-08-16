@@ -3,6 +3,7 @@ using Xslt.XPath.Ast;
 using Path = Xslt.XPath.Ast.Path;
 using Range = Xslt.XPath.Ast.Range;
 using Xslt.XPath.Parsing;
+using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -70,11 +71,11 @@ public static partial class XPathEvaluator
                     return b.ToSequence();
                 }
             case Quantified q: return XsBoolean.Of(EvalQuantified(q, 0, c));
-            case InstanceOf io: return XsBoolean.Of(Matches(Eval(io.Operand, c), io.Type));
+            case InstanceOf io: return XsBoolean.Of(Matches(Eval(io.Operand, c), io.Type, c.Schema));
             case Treat t:
                 {
                     var v = Eval(t.Operand, c);
-                    if (!Matches(v, t.Type)) throw new XPathException("XPDY0050", "Value does not match the required type in 'treat as'");
+                    if (!Matches(v, t.Type, c.Schema)) throw new XPathException("XPDY0050", "Value does not match the required type in 'treat as'");
                     return v;
                 }
             case Cast cs: return EvalCast(cs, c);
@@ -131,7 +132,8 @@ public static partial class XPathEvaluator
 
     private static ISequence EvalCall(FunctionCall f, DynamicContext c)
     {
-        if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn))
+        if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn)
+            && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, c.Schema, c.Static.LanguageVersion, out fn))   // the constructor function of a user-defined type (schema-aware contexts only)
             throw new XPathException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
         c.TickBudget();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise)
         int n = f.Args.Length;
@@ -491,6 +493,7 @@ public static partial class XPathEvaluator
         XsDecimal d => !d.IsBig && d.Value == pos,
         XsDouble d => d.Value == pos,
         XsFloat f => f.Value == pos,
+        Xslt.XPath.Schema.XsAnnotated l => PositionMatches(l.Value, pos),   // a schema type label does not change the position
         _ => false,
     };
 
@@ -622,13 +625,14 @@ public static partial class XPathEvaluator
         var output = new List<INode>();
         var axis = st.Axis;
         var preds = st.Predicates;
+        var schema = AtomicTypes.UsesSchema(st.Test) ? c.Schema : null;   // read once per step: only typed and schema kind tests need it
         for (int i = 0; i < n; i++)
         {
             var node = input[i] as INode ?? throw new XPathException(badInputCode, "An axis step was applied to a non-node item");
             // Filter in place when this is the first result list; otherwise collect separately to keep positions per context node.
             var target = preds.Length == 0 || output.Count == 0 ? output : new List<INode>();
             foreach (var m in NodeAxes.Select(node, axis))
-                if (AtomicTypes.Matches(m, st.Test, axis)) target.Add(m);
+                if (AtomicTypes.Matches(m, st.Test, axis, schema)) target.Add(m);
             if (preds.Length > 0)
             {
                 var si = c.ContextItem; int sp = c.Position, ss = c.Size;
@@ -680,7 +684,7 @@ public static partial class XPathEvaluator
 
     // ------------------------------------------------------------------ sequence types
 
-    internal static bool Matches(ISequence v, SequenceType t) => SequenceTypeModel.Matches(v, t);
+    internal static bool Matches(ISequence v, SequenceType t, Xslt.XPath.Schema.ISchemaContext? schema = null) => SequenceTypeModel.Matches(v, t, schema);
 
     // ------------------------------------------------------------------ XPath 3.1: maps, arrays, lookup
 
@@ -783,7 +787,17 @@ public static partial class XPathEvaluator
             return AtomicTypes.CastToList(la, listItem, c);
         }
         bool numeric = AtomicTypes.IsNumericUnion(cs.Target);
-        var target = numeric ? XsType.Double : ResolveCastTarget(cs.Target);
+        XsType target = XsType.Double;
+        if (!numeric && !AtomicTypes.TryResolve(cs.Target, out target))
+        {
+            if (AtomicTypes.TryResolveSchemaType(cs.Target, c.Schema, out var userType))
+            {
+                var sa = AtomizeOpt(Eval(cs.Operand, c));
+                if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+                return SchemaCasting.Cast(sa, userType, c);
+            }
+            target = ResolveCastTarget(cs.Target);
+        }
         var v = Eval(cs.Operand, c);
         var a = AtomizeOpt(v);
         if (a == null)
@@ -818,7 +832,12 @@ public static partial class XPathEvaluator
             catch (XPathException) { return false; }
         }
         bool numeric = AtomicTypes.IsNumericUnion(ca.Target);
-        var target = numeric ? XsType.Double : ResolveCastTarget(ca.Target);
+        XsType target = XsType.Double;
+        ISchemaType? userTarget = null;
+        if (!numeric && !AtomicTypes.TryResolve(ca.Target, out target))
+        {
+            if (!AtomicTypes.TryResolveSchemaType(ca.Target, c.Schema, out userTarget)) target = ResolveCastTarget(ca.Target);
+        }
         var v = Eval(ca.Operand, c);
         if (Atomics.ContainsArray(v)) v = Atomics.AtomizeToSequence(v);
         if (v.Count == 0) return ca.AllowEmpty;
@@ -826,6 +845,7 @@ public static partial class XPathEvaluator
         try
         {
             var a = Atomics.AtomizeItem(v[0]);
+            if (userTarget != null) { SchemaCasting.Cast(a, userTarget, c); return true; }
             if (numeric && AtomicTypes.IsNumeric(a)) return true;
             if (c.Static.LanguageVersion < XPathLanguageVersion.XPath30) CheckQNameCastSource(ca.Operand, a, target);
             CastAtomic(a, target, c);

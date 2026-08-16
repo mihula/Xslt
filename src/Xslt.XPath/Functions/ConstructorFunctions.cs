@@ -26,6 +26,7 @@ internal static class ConstructorFunctions
         l.Register(new QName(FunctionLibrary.XsNamespace, local), 1, (c, a) =>
         {
             var s = a[0];
+            if (s.Count == 1 && Atomics.IsTyped(s[0])) s = Atomics.AtomizeToSequence(s);   // a schema-annotated node atomizes to zero, one or several values
             if (s.Count == 0) return Seq.Empty;
             if (s.Count > 1) throw Conv.TypeError("xs:" + local, "a sequence of more than one item is not allowed as the argument");
             return XPathEvaluator.CastAtomic(Atomics.AtomizeItem(s[0]), type, c);

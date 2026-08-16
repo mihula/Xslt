@@ -13,7 +13,7 @@ public static partial class XPathEvaluator
         {
             foreach (var t in cs.Types)
             {
-                if (!Matches(operand, t)) continue;
+                if (!Matches(operand, t, c.Schema)) continue;
                 return EvalWithOptionalVar(cs.Var, operand, cs.Return, c);
             }
         }

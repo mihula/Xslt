@@ -14,13 +14,14 @@ public static class XPathParser
     /// Throws <see cref="XPathStaticException"/> on static errors.
     /// </summary>
     public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
-        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth)
+        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return new ParserCore(expression, ns ?? new StaticNamespaces(), LanguageFeatureTable.For(version))
         {
             StrictQNameConstructor = strictQNameConstructor,
             MaxDepth = maxDepth,
+            SchemaContext = schema is { IsSchemaAware: true } ? schema : null,
         }.ParseTop();
     }
 }
@@ -36,6 +37,12 @@ internal sealed partial class ParserCore
 
     /// <summary>XPath 2.0: <c>xs:QName(x)</c> is <c>x cast as xs:QName?</c> (a string operand must be a literal).</summary>
     public bool StrictQNameConstructor { get; init; }
+
+    /// <summary>
+    /// The in-scope schema, or null (the default: no schema in scope, <c>schema-element()</c> and <c>schema-attribute()</c> are rejected with XPST0008 as they
+    /// always were). Only a schema-aware context makes the parser accept them, when the declaration exists.
+    /// </summary>
+    public Xslt.XPath.Schema.ISchemaContext? SchemaContext { get; init; }
 
     /// <summary>The syntax switches of the language level; read from the caller's static context, never from ambient state.</summary>
     public LanguageFeatures Features { get; }
@@ -1009,8 +1016,16 @@ internal sealed partial class ParserCore
                 // No schema support: the declaration can never be found. An unbound prefix is still reported first (XPST0081),
                 // then the missing element/attribute declaration (XPST0008, XPath 2.0 section 2.5.4).
                 if (_cur.Kind != TokenKind.Name) throw Fail("expected a QName", _cur.Start);
+                int declPos = _cur.Start;
                 var q = Resolve(Text(_cur), kw == "schema-attribute" ? "" : _ns.DefaultElementNamespace, _cur.Start);
-                throw new XPathStaticException("XPST0008", $"No {(kw == "schema-element" ? "element" : "attribute")} declaration for {q} in the in-scope schema (no schema is imported)", _cur.Start);
+                bool isElement = kw == "schema-element";
+                if (SchemaContext is { } schemaContext && (isElement ? schemaContext.TryGetElement(q, out _) : schemaContext.TryGetAttribute(q, out _)))
+                {
+                    Advance();
+                    result = new NodeTest(isElement ? NodeTestKind.SchemaElement : NodeTestKind.SchemaAttribute, q);
+                    break;
+                }
+                throw new XPathStaticException("XPST0008", $"No {(isElement ? "element" : "attribute")} declaration for {q} in the in-scope schema" + (SchemaContext == null ? " (no schema is imported)" : ""), declPos);
             }
             default: throw Fail($"unknown kind test '{kw}'", pos);
         }

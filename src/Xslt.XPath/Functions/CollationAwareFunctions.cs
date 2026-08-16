@@ -131,7 +131,7 @@ internal static class CollationAwareFunctions
 
     private static bool ItemEqual(IItem x, IItem y, XPathCollation k, AtomicMap<object> map)
     {
-        if (x is IAtomicValue ax) return y is IAtomicValue ay && map.SameKey(ax, ay);
+        if (x is IAtomicValue ax) return y is IAtomicValue ay && map.SameKey(Xslt.XPath.Schema.XsAnnotated.Unwrap(ax), Xslt.XPath.Schema.XsAnnotated.Unwrap(ay));   // a schema type label does not take part in the comparison
         if (y is IAtomicValue) return false;
         if (x is XdmMap mx) return y is XdmMap my && CoreFunctions.MapsEqual(mx, my, (p, q) => DeepEqual(p, q, k));
         if (x is XdmArray xa) return y is XdmArray ya && CoreFunctions.ArraysEqual(xa, ya, (p, q) => DeepEqual(p, q, k));
