@@ -1,3 +1,4 @@
+#pragma warning disable xUnit1031 // the probe child runs once per class via Lazy; blocking on it is deliberate
 using SecurityFuzz;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
