@@ -141,7 +141,93 @@ Not covered: `MaxNodes` and `MaxDocumentBytes` are not enforced yet for any load
 
 ## Tests
 
-`tests/Xslt.Transform.Tests/Security/` covers each row above.
+`tests/Xslt.Transform.Tests/Security/` covers each row above. The hostile-input suite (SEC11) is described next.
+
+## Hostile-input tests and fuzzing (SEC11)
+
+Tests and tools only: nothing in the engine changed for this package except the one-line stack-probe interval in `XPathParser.EnterDepth` (see "Findings" below). The suite assumes the `Restricted` preset where it tests a limit and states in each test which preset it uses.
+
+**Where.**
+
+| What | Where |
+|---|---|
+| Hostile-input tests, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `NestedRunHostileTests`, `RedactionTests`, `CapabilityMatrixTests`) |
+| XPath-only and XQuery side (module imports, `doc()` under Restricted, limits, try/catch) | `tests/Xslt.XPath.Tests/HostileXPathXQueryTests.cs` |
+| Depth bombs and the process-killing cases | `tools/SecurityFuzz` (`probe`), run by `NestingBombTests` in a child process |
+| Fuzz harness | `tools/SecurityFuzz` (`fuzz`) |
+| ExecutionBudget overhead | `tools/Benchmarks` command `budget` (opt-in, not part of `quick`) |
+
+**Running.** The normal run includes everything that takes a few seconds per test:
+
+```
+dotnet test Xslt.slnx -c Release                                              # hostile suite included (about 25 s in total)
+dotnet test tests/Xslt.Transform.Tests -c Release --filter "FullyQualifiedName~Security.Hostile"
+XSLT_SLOW_TESTS=1 dotnet test tests/Xslt.Transform.Tests -c Release --filter "FullyQualifiedName~Security.Hostile"   # adds the [SlowFact] tests
+```
+
+`[SlowFact]` (in `HostileSupport.cs`) is a `[Fact]` that is skipped unless `XSLT_SLOW_TESTS=1`: the full probe set of `NestingBombTests.AllProbes_Full` (adds the 3000-variable chains, the 1 000 000-deep recursion and the 1M-level array probe, about 15 s per policy), the three "infinite recursion under plain Restricted" tests (8 to 27 s each, see F6), `EvaluateSelfRecursion_WithoutABudget...` (about 50 s) and `FuzzHarness_Seed1_IsClean` (4000 fuzz cases in a child process). Tests that document a known vulnerability are `[Fact(Skip = "SEC11-Fn: ...")]`: the skip text names the finding, and removing the `Skip` shows the failure.
+
+**Subprocess tests.** A stack overflow ends the process, so every depth bomb runs in `dotnet SecurityFuzz.dll probe --policy restricted|legacy --quick --stack-kb N` (the test project references the tool; the build copies `SecurityFuzz.dll` and its runtime configuration next to the tests). `ProbeRun` in `HostileSupport.cs` starts it, reads the flushed `BEGIN name` / `END name PASS|FAIL result=CODE` lines, and when the child dies or hangs it records CRASH or HANG for the last `BEGIN` and restarts the child without that probe (so one crash does not hide the others). `TheRunnerSurvivesAStackOverflowInTheChild` proves the mechanism with a probe that overflows on purpose. The probes run on the main thread (the process default stack) with `Restricted` and `Legacy`, and on a 1 MB thread with `Restricted` (the typical stack of a host's worker thread). `probe` can be run by hand: `dotnet run -c Release --project tools/SecurityFuzz -- probe --policy restricted [--only name] [--include-known] [--quick]`; `list` prints the probes.
+
+**What the suite covers** (each test asserts the `XSEC` code, and where the code must not be recoverable it runs the same body inside `xsl:try` or XQuery `try/catch` and asserts that the code still comes out):
+
+| Area | Cases |
+|---|---|
+| Nesting | about 60 probes: XPath parser (parentheses, calls, predicates, `if`, unary, inline functions, sequence types, maps, arrays, `for`, quantified, comments, left-deep operator chains), XQuery (constructors, FLWOR, comments, enclosed expressions), stylesheet XML nesting, source XML (load, `copy-of`, serialization, identity templates, wide attributes), `parse-xml`, `parse-json`, regex groups/classes/alternations, deep arrays and maps (`deep-equal`, flatten, atomize, serialize), variable chains, recursion in XPath/XQuery/XSLT |
+| Entities | billion laughs and quadratic blowup through `doc()`, `parse-xml`, the stylesheet text; external entity and external DTD (file and http, never contacted); `Dtd = Prohibit`; configurable cap |
+| Resources | catastrophic regex in `matches/replace/tokenize/xsl:analyze-string` (`XSEC0006`), huge strings and sequences, infinite function/template recursion, iterate, nested loops, huge sort, wall clock, `CancellationToken`, message flood (count and size), output flood (principal and result documents) |
+| Network | local `HttpListener`: default off (server never contacted), host and port allow-list, loopback and private/metadata address block in every spelling (`127.1`, decimal, hex, octal, IPv6 and mapped forms), redirect to metadata/file/ftp/data/credentials/other host, redirect loops, endless body, trickled body, hanging server |
+| File system | traversal spellings (`%2e`, `%2f`, `%5c`, double encoding, 8.3 names, `::$DATA`, `:stream`, case, trailing dot), UNC and device paths, directory junctions (also chained, to the parent, loops, retargeted), file symlinks (skipped where not permitted), result-document writes (Deny, output root, no overwrite, junction, ADS, `NUL`), the same denial through `unparsed-text`, `json-doc`, `document`, `xsl:include/import`, `xsl:source-document` |
+| Nested runs | `fn:transform` that transforms itself (nesting limit, shared step budget, wall clock, fan-out), inherited file and network policy, depth bomb in nested text, `xsl:evaluate` of bombs and of reads, `xsl:evaluate` calling itself through a public stylesheet function (`XSEC0003` under a step budget, passes through `xsl:try`; a private function gives `XTDE3160`) |
+| XQuery/XPath-only | module imports (traversal, http, cycles, 150-module chain, 2000 hints, host resolver, no policy), `doc/doc-available/unparsed-text/json-doc` denial and non-catchability, no shared cache between policies, limits and regex timeout without XSLT |
+| Redaction | error and message texts under `Restricted` carry no host path (access denied, missing file, static errors, `xsl:message`) |
+| Matrix | `CapabilityMatrixTests`: one test per capability row (1 to 29) of `security-analysis.md` section 2 asserting Restricted, Permissive and, where the document says so, Legacy; `EveryRowOfTheDocumentIsCovered` reads that table and fails when a row has no test |
+
+**Fuzz harness** (`tools/SecurityFuzz`, `fuzz`):
+
+```
+dotnet run -c Release --project tools/SecurityFuzz -- fuzz --seed 1 --seconds 60            # time box
+dotnet run -c Release --project tools/SecurityFuzz -- fuzz --seed 3 --iterations 17000      # same seed and count: same cases
+```
+
+Run it under a hard timeout (`timeout 200 dotnet ...`); the harness has its own per-case timeout (`--case-timeout`, default 15 s) but cannot catch a stack overflow or a native hang. Seeds are the string literals of `tests/**/*.cs` that compile as XPath, XQuery, a stylesheet (full, declarations or template body) or XML (about 4000/1500/1100/600 after filtering), plus built-in hostile seeds and any files in `--corpus <dir>` (`.xsl`, `.xq`, `.xml`, `.xpath`). Mutations (all from the seeded `Random`): delete/insert/replace spans, token dictionary (limits, URIs, XXE, oversize numbers), span duplication, deep wrapping in brackets/elements (up to 5000 levels), number boundary values, swap, truncate, splice of two seeds. Four targets: `xpath`, `xquery`, `xslt` (compile and run with a source document), `xml` (parse, identity transform, serialize). Every case runs on a 128 MB-stack worker thread under one of three policies with limits (Permissive without file writes, Restricted with the dynamic features on, Restricted as shipped), a no-op `ResultDocumentHandler` and `MessageHandler`, so nothing is written. The oracle: success or an `XPathErrorException` (any code); a raw `XmlException` from the source reader counts for the `xml` target. Anything else (NullReference, InvalidCast, InvalidOperation, OutOfMemory, ...) or a hang beyond the case timeout is a finding, deduplicated by target, exception type and top engine frame, and written to `--crash-dir` (default `%TEMP%/securityfuzz-crashes`). A stack overflow kills the process; the case that was running is in `current-case.txt` (UTF-16, so lone surrogates survive). The process runs with a 3 GB heap limit so that runaway allocation shows up as `OutOfMemoryException` instead of a swapping machine. Exit code 0 is clean, 1 has findings. XPath-only and XQuery cases have no step budget (open item below), so a hang there is reported as such. Limits of the harness: the corpus is the live test source tree, so a seed reproduces its cases only on the same tree (a finding is also written out as its input, which is what to keep); `FuzzHarness_Seed1_IsClean` can turn red when tests are added or while F7/F8 stay unfixed, in which case pick another seed or re-baseline; the Permissive-based policy reads local files without restriction (no network, no writes; the UNC tokens were removed from the dictionary so the fuzzer does not start SMB lookups, but `file://host/` spellings can still arise from mutation of seeds).
+
+**Findings.** The findings of the first wave have ids `SEC11-Fn`; the failing-then-skipped tests carry them. See the report of the package and the table in [security-analysis.md](security-analysis.md) section 5 (SEC11 row).
+
+| Id | Severity | Finding | Test |
+|---|---|---|---|
+| SEC11-F1 | High (XPath-only/XQuery hosts) | Nested arrays or maps (about 2300 levels, built by `fold-left`) overflow the stack of the host thread in `deep-equal`, `array:flatten`, `data()`, `serialize(json/adaptive)`: no recursion guard for values. Inside an XSLT run (256 MB stack) 200 000 levels survive but 1 000 000 levels overflow, and `Restricted` sets no step limit. | `NestingBombTests.F1_*` (skipped) |
+| SEC11-F2 | High | `RegexTranslator.Parser` recurses once per group with no depth limit: `matches('a', '((((...a))))')` with 100 000 groups kills the process on a host thread; inside an XSLT run 100 000 groups survive and 3 000 000 groups (6 MB of stylesheet text) overflow the 256 MB stack. | `F2_RegexGroupNesting` (skipped) |
+| SEC11-F3 | Medium | A stylesheet with a chain of 20 000 local variables (400 KB) needs more than 3 GB and about a minute: memory is quadratic in the chain length. | `F3_VariableChainMemory` (skipped) |
+| SEC11-F4 | Medium | `Limits.MaxNodes` and `MaxDocumentBytes` are carried by the policy (`Restricted`: 10 000 000 nodes) but no loader enforces them. | `CapabilityMatrixTests.F4_MaxNodes_IsEnforced` (skipped) |
+| SEC11-F5 | Low | `JsonParser` nests to a fixed 2000 levels without a stack check; on a 1 MB thread stack 2000 nested objects overflow (intermittent). | `F5_JsonObjectNesting_SmallStack` (skipped) |
+| SEC11-F6 | Medium | `Limits.MaxRecursionDepth` (2000 in `Restricted`) is not enforced; infinite XSLT recursion ends after 8 to 27 s when the stack probe fires (F10 of the analysis). | `ResourceLimitTests.F6_MaxRecursionDepth_IsEnforced` (skipped) |
+| SEC11-F7 | Low | `substring('12345', 10^39)`: `InvalidOperationException` in `Conv.ToDouble` instead of an XPath error (fuzz seed 3). | `HostileXPathXQueryTests.F7_*` (skipped) |
+| SEC11-F8 | Low | `xs:dayTimeDuration('P1D') div 10^50`: `InvalidCastException` in `Atomics.ScaleDuration` (fuzz seed 6). | `F8_*` (skipped) |
+| SEC11-F9 | Low | The `CancellationToken` and the wall clock do not interrupt an HTTP read that is already in flight; only `UriPolicy.Timeout` (30 s) bounds it. | `NetworkHostileTests.F9_*` (skipped) |
+| SEC11-F10 | Fixed (one line) | The parser's stack probe ran every 16 nesting levels; for call and XQuery constructor nesting 16 levels use more than the 64 KB reserve, so `abs(` x 100 000 and `<a>{` x 100 000 overflowed the 1 MB stack of a worker or main thread two runs out of three. `XPathParser.EnterDepth` now probes every 4 levels. | `NestingBombTests` (`xpath-calls`, `xquery-enclosed-expressions`) |
+
+| SEC11-F11 | Medium (performance, any policy with a limit) | Setting any limit (`MaxSteps`, or just `MaxExpressionDepth`) makes the run carry the policy through the side table of every `DynamicContext` copy (SEC8/SEC9 design). A template- and function-heavy transform runs 20 to 130 percent slower (aggregate +44 percent over 13 stylesheets, three runs: +40 to +45 percent minimum-based); a policy that sets only `MaxExpressionDepth` is just as slow (carry-only +52 percent), so the cost is the carrying (lookups of the side table at the check sites), not the budget tick. Allocation barely moves (0 to 8 percent), so it is CPU, not memory. `Restricted` sets limits, so it should pay it (inferred: the profile uses `Permissive` plus limits, not `Restricted` itself). Far above the 3 percent goal. | `ResourceLimitTests.F11_*` (skipped, timing; fails with +46 percent) |
+
+Observations (decisions for the owner, not findings of this package):
+
+- `*-available` functions (`doc-available`, `unparsed-text-available`, `stream-available`) answer `false` for a URI the policy denies in an XSLT run (no oracle: the same answer as for a missing file), while the XPath-only reader raises `XSEC0001` and the text above says "not turned into `false`". The tests pin the XSLT behaviour; one of the two should change.
+- Entity-cap and DTD errors are ordinary, catchable `FODC0002` / `FODC0006` errors, while analysis 3.4 lists "entity" among the `XSEC0002` limit errors that are not catchable. The tests pin the catchable form (a hostile document inside `xsl:try` is recovered).
+- `xsl:result-document` accepts the DOS device names `CON`, `PRN`, `AUX`, `COM1`, `LPT1` as ordinary file names below an output root (.NET opens extended-length paths, so no device is touched; only `NUL` is refused).
+- `Restricted` sets no `MaxSequenceLength`, `MaxStringLength`, `MaxSteps` or `WallClockTimeout` (the host chooses), so `count(1 to 100000000)` allocates until the host's own limit stops it; `CapabilityMatrixTests` pins that.
+- A stylesheet function is visible to `xsl:evaluate` only when it is `visibility="public"`; with the default (private) the dynamic expression gets `XTDE3160`.
+
+**Overhead of the budget.** `dotnet run -c Release --project tools/Benchmarks -- budget` (opt-in; not part of `quick`) runs thirteen stylesheets (templates, for-each, functions, recursion, XPath calls, sort, group, keys, iterate, an invoice report) with the same compiled executable, OFF (no limits) against ON (`MaxSteps` set, and again with a wall-clock deadline), in alternating rounds. Run it on a quiet machine; the number printed at the end is the aggregate and the worst scenario, median-based and minimum-based, against the 3 percent target. A third variant ("carry-only") sets only `MaxExpressionDepth`: a limit exists, so the context copies carry the policy, but there is no budget and nothing is checked per item; it separates the carrying cost from the tick.
+
+Result (24 cores, shared with other agents' builds and test runs, so indicative only; the minimum over the rounds is the more reliable figure, the OFF medians varied by up to a factor of two between rounds). Three runs agreed:
+
+| Run | Aggregate ON vs OFF (median / minimum) | Carry-only (median / minimum) | Worst scenario (minimum) |
+|---|---|---|---|
+| 15 rounds, with deadline variant | +46 % / +42 % (deadline: +53 % / +44 %) | not measured | stylesheet function calls +89 %, identity templates +90 % |
+| 9 rounds | +48 % / +40 % | +57 % / +54 % | stylesheet function calls +101 % |
+| 7 rounds, with allocation | +44 % / +45 % | +52 % / +52 % | stylesheet function calls +113 % |
+
+Per scenario (third run, minimum-based, ON; allocated bytes of one run ON against OFF in brackets, a load-independent check): for-each +28 % (+6 %), identity apply-templates +41 % (+3 %), template modes +29 % (+8 %), stylesheet function calls +113 % (+3 %), function recursion +24 % (+4 %), XPath function calls -3 % (0 %), XPath path steps +2 % (0 %), XPath `for` loop +7 % (0 %), sort +28 % (0 %), group-by +21 % (0 %), keys +21 % (0 %), iterate +41 % (0 %), invoice report +20 % (0 %). The goal of below 3 percent is **not met** when a limit is set: the cost sits in the carried policy (F11), not in the budget (carry-only is as slow as the full budget), and it is CPU time, since allocation is almost unchanged. The pure-XPath scenarios (path steps, function calls, `for`) are the only ones near the goal (-3 to +7 percent, the evaluator ticks). This contradicts the "about 1 ns per tick" argument of the SEC6 note for the whole run: the tick is cheap, the lookups around it are not. Without limits (`Legacy`, `Permissive`) the default path is unchanged (`quick --compare`).
 
 ## Execution budget (SEC6)
 
@@ -159,7 +245,7 @@ What counts as a step: a template rule invocation, a stylesheet function call, e
 
 `ExecutionBudget` (`Xslt.XPath.Security`) is the shareable object: `ExecutionBudget.Create(limits, token)` returns null when nothing is limited, and a run without a budget executes `run.Budget?.Tick()` as one null check and allocates nothing. A budget is shared by nested runs: `xsl:evaluate` runs inside the run, `fn:transform` hands its budget to the nested run (internal `XsltTransformation.SharedBudget`), so both consume the same fuel, deadline and token (SEC9).
 
-Cost: one `Tick` is about 1 ns with all three parts on (a decrement, a mask test and a poll every 1024 steps), against 1 to 2 microseconds of engine work per template or function call; the quick benchmark gate shows the default path byte-identical in allocations.
+Cost: one `Tick` is about 1 ns with all three parts on (a decrement, a mask test and a poll every 1024 steps), against 1 to 2 microseconds of engine work per template or function call; the quick benchmark gate shows the default path byte-identical in allocations. That is the cost of the tick; the cost of having any limit set (the policy carried by the context copies) is much larger, see SEC11-F11 and the `budget` profile below.
 
 ## Host extension functions (EX4)
 

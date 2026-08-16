@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>SecurityFuzz</RootNamespace>
+    <AssemblyName>SecurityFuzz</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Workstation, non-concurrent GC like the other tools. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A hard heap limit turns runaway allocation into a catchable OutOfMemoryException (a finding) instead of a swapping machine. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="3221225472" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Xslt.XPath\Xslt.XPath.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.Transform\Xslt.Transform.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.XQuery\Xslt.XQuery.csproj" />
+  </ItemGroup>
+
+</Project>
