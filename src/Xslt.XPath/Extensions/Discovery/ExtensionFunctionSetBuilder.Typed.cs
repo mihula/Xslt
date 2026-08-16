@@ -1,0 +1,131 @@
+using System.Runtime.CompilerServices;
+
+namespace Xslt.XPath.Extensions;
+
+// EX2: typed delegate overloads, so a lambda with implicit parameter types can be registered (Function<string, string>(ns, "f", s => s + "!")).
+// Each one is the Delegate overload with the same analysis; the .NET signature is the XPath signature. They have lower overload priority: a lambda with
+// explicit parameter types (or defaults, params) keeps binding to the Delegate overload and its natural delegate type; these catch the implicit-typed lambdas.
+public sealed partial class ExtensionFunctionSetBuilder
+{
+    /// <summary>Registers a typed function with 0 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<TResult>(string namespaceUri, string name, Func<TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 1 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, TResult>(string namespaceUri, string name, Func<T1, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 2 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, TResult>(string namespaceUri, string name, Func<T1, T2, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 3 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, TResult>(string namespaceUri, string name, Func<T1, T2, T3, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 4 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 5 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 6 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 7 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, T7, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+    /// <summary>Registers a typed function with 8 parameter(s): see <see cref="Function(string, string, Delegate, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, T7, T8, TResult> function, Action<ExtensionFunctionOptions>? configure = null) =>
+        Function(namespaceUri, name, (Delegate)function, configure);
+
+}
+
+public sealed partial class ExtensionNamespaceBuilder
+{
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<TResult>(string name, Func<TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, TResult>(string name, Func<T1, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, TResult>(string name, Func<T1, T2, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, TResult>(string name, Func<T1, T2, T3, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, T4, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, TResult>(string name, Func<T1, T2, T3, T4, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, T4, T5, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, TResult>(string name, Func<T1, T2, T3, T4, T5, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, T4, T5, T6, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, T4, T5, T6, T7, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, T7, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function{T1, T2, T3, T4, T5, T6, T7, T8, TResult}"/>.</summary>
+    [OverloadResolutionPriority(-1)]
+    public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, T7, T8, TResult> function, Action<ExtensionFunctionOptions>? configure = null)
+    {
+        _owner.AddDelegate(_namespace, name, function, configure);
+        return this;
+    }
+
+}

@@ -14,7 +14,7 @@ namespace Xslt.XPath.Extensions;
 /// arity) is registered once; every .NET type in a signature must be mapped; <c>Task</c> and <c>ValueTask</c> methods are rejected. The engine never creates
 /// objects of its own accord: the host passes delegates (bound to host instances) or static methods.
 /// </summary>
-public sealed class ExtensionFunctionSetBuilder
+public sealed partial class ExtensionFunctionSetBuilder
 {
     /// <summary>Namespaces a host can never register functions in: the standard ones and the engine's own (the same reserved set as XTSE0080, plus <c>err</c>, <c>map</c>, <c>array</c>, <c>local</c> and EXSLT common).</summary>
     public static IReadOnlySet<string> ReservedNamespaces { get; } = new HashSet<string>(StringComparer.Ordinal)
@@ -203,7 +203,7 @@ public sealed class ExtensionFunctionSetBuilder
             bool usesContext;
             if (p.Plan is { } plan)
             {
-                usesContext = plan.UsesContext;
+                usesContext = plan.NeedsContext;
                 paramTypes = plan.Parameters.Select(c => c.Shape == Shape.Params ? c.XdmType + "..." : c.XdmType).ToArray();
                 returnType = plan.Result.XdmType;
                 int last = p.Max < 0 ? p.Min + _maxVariadicArity : p.Max;
@@ -231,7 +231,7 @@ public sealed class ExtensionFunctionSetBuilder
 }
 
 /// <summary>Registers functions inside one namespace block of <see cref="ExtensionFunctionSetBuilder.Namespace"/>.</summary>
-public sealed class ExtensionNamespaceBuilder
+public sealed partial class ExtensionNamespaceBuilder
 {
     private readonly ExtensionFunctionSetBuilder _owner;
     private readonly string _namespace;
