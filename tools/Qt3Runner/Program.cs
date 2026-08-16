@@ -26,6 +26,8 @@ public sealed class CliOptions
     private bool _outGiven;
     /// <summary>Run test sets of work packages that have not landed too (raw state at levels 30 and 31).</summary>
     public bool IncludeUnlanded { get; set; }
+    /// <summary>SC7: the schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, schema dependencies are applicable. Off by default.</summary>
+    public bool Schema { get; set; }
 
     public static CliOptions Parse(string[] args)
     {
@@ -66,6 +68,7 @@ public sealed class CliOptions
                     o.Engine = Next() switch { "expression" => "expression", "xquery" => "xquery", var bad => throw new ArgumentException($"--engine expects expression or xquery, not {bad}") };
                     break;
                 case "--include-unlanded": o.IncludeUnlanded = true; break;
+                case "--schema": o.Schema = true; break;
                 case "--xp10-compat": o.Xp10 = Xp10Mode.Tagged; break;
                 case "--xp10-compat-all": o.Xp10 = Xp10Mode.All; break;
                 default: throw new ArgumentException($"unknown argument {args[i]}");
@@ -73,6 +76,7 @@ public sealed class CliOptions
         }
         // one results directory per level: qt3-results (2.0), qt3-results-30, qt3-results-31, qt3-results-xq31
         if (!o._outGiven && o.LanguageVersion != XPathLanguageVersion.XPath20) o.Out = "qt3-results-" + Program.LevelName(o.LanguageVersion);
+        if (!o._outGiven && o.Schema) o.Out = (o.LanguageVersion == XPathLanguageVersion.XPath20 ? "qt3-results" : "qt3-results-" + Program.LevelName(o.LanguageVersion)) + "-schema";
         return o;
     }
 }
@@ -80,7 +84,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded] | --xquery 31 [--engine expression|xquery]]";
+        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded] | --xquery 31 [--engine expression|xquery]] [--schema]";
 
     /// <summary>The level's file-name stem: 30, 31 or xq31.</summary>
     public static string LevelName(XPathLanguageVersion level) => level == XPathLanguageVersion.XQuery31 ? "xq31" : ((int)level).ToString();
@@ -88,10 +92,10 @@ public static class Program
     public static Regex Glob(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.CultureInvariant);
 
-    /// <summary>baseline.json for the 2.0 gate, baseline-30.json / baseline-31.json for the other levels (a 3.x run never touches the 2.0 gate file).</summary>
-    private static string DefaultBaselinePath(XPathLanguageVersion level = XPathLanguageVersion.XPath20)
+    /// <summary>baseline.json for the 2.0 gate, baseline-30.json / baseline-31.json for the other levels (a 3.x run never touches the 2.0 gate file); the schema level has its own files, baseline-schema-20/30/31/xq31.json.</summary>
+    public static string DefaultBaselinePath(XPathLanguageVersion level = XPathLanguageVersion.XPath20, bool schema = false)
     {
-        var file = level == XPathLanguageVersion.XPath20 ? "baseline.json" : $"baseline-{LevelName(level)}.json";
+        var file = schema ? $"baseline-schema-{LevelName(level)}.json" : level == XPathLanguageVersion.XPath20 ? "baseline.json" : $"baseline-{LevelName(level)}.json";
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
             {
@@ -110,7 +114,7 @@ public static class Program
         if (!File.Exists(Path.Combine(o.Suite, "catalog.xml"))) { Console.Error.WriteLine($"catalog.xml not found in {o.Suite}"); return 2; }
         var sw = Stopwatch.StartNew();
         var catalog = Catalog.Load(o.Suite);
-        var support = new SupportTable { Xp10 = o.Xp10, LanguageVersion = o.LanguageVersion, IncludeUnlanded = o.IncludeUnlanded };
+        var support = new SupportTable { Xp10 = o.Xp10, LanguageVersion = o.LanguageVersion, IncludeUnlanded = o.IncludeUnlanded, SchemaLevel = o.Schema };
 
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
@@ -118,7 +122,8 @@ public static class Program
         var skipList = LoadSkipList(o.SkipList);
 
         IQueryEngine engine = (o.Engine ?? (support.XQueryLevel ? "xquery" : "expression")) == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
-        var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine);
+        var schemas = o.Schema ? new SchemaEnvironments() : null;   // SC7
+        var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine) { Schema = schemas };
         TestResult Tag(TestSet s, TestCase c, TestResult r)
         {
             r = r with { SchemaClass = SchemaClasses.Of(catalog, s, c) };
@@ -155,7 +160,7 @@ public static class Program
         // A test that is really too slow (or loops) still times out, so nothing is excused; only CPU contention is factored out.
         if (!timedOut.IsEmpty)
         {
-            var patient = new TestExecutor(catalog, support, o.TimeoutMs * 6, engine);
+            var patient = new TestExecutor(catalog, support, o.TimeoutMs * 6, engine) { Schema = schemas };
             foreach (var (set, tc) in timedOut.OrderBy(t => t.Set.Name).ThenBy(t => t.Case.Name))
             {
                 var r = Tag(set, tc, patient.Run(set, tc));
@@ -170,11 +175,12 @@ public static class Program
         Console.WriteLine();
         Console.WriteLine(Reporting.SummaryLine(all));
         if (support.XQueryLevel) { Console.WriteLine(); Console.Write(Reporting.BucketTable(all)); }
+        if (o.Schema) { Console.WriteLine(); Console.Write(Reporting.SchemaLevelTable(all)); }
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads}");
         Reporting.WriteOutputs(o.Out, all);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
-        var baselinePath = o.Baseline ?? DefaultBaselinePath(o.LanguageVersion);
+        var baselinePath = o.Baseline ?? DefaultBaselinePath(o.LanguageVersion, o.Schema);
         int exit = 0;
         if (o.UpdateBaseline)
         {

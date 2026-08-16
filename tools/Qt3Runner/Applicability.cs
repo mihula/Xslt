@@ -55,6 +55,27 @@ public sealed class SupportTable
         }
     }
 
+    /// <summary>The optional features of the schema level (SC7, <c>--schema</c>): the engine has a schema loader, a validator and typed XDM. <c>staticTyping</c> stays unsupported.</summary>
+    public static readonly string[] SchemaFeatures = ["schemaImport", "schemaValidation", "typedData", "schema-location-hint"];
+
+    private bool _schemaLevel;
+
+    /// <summary>
+    /// True for <c>--schema</c>: the dependencies <see cref="SchemaFeatures"/> count as supported, so tests that need schema import, validation or typed data
+    /// are applicable (the runner builds the environment's schema set and validates sources); a dependency with satisfied="false" on one of them is then
+    /// not satisfied and its test is skipped. Off by default: every existing number and baseline is produced with it off.
+    /// </summary>
+    public bool SchemaLevel
+    {
+        get => _schemaLevel;
+        set
+        {
+            _schemaLevel = value;
+            foreach (var f in SchemaFeatures)
+                if (value) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
+        }
+    }
+
     /// <summary>type -> supported values. Types not listed here are unsupported. An empty set means "nothing of that type is supported".</summary>
     public Dictionary<string, HashSet<string>> Supported { get; } = new(StringComparer.Ordinal)
     {

@@ -24,8 +24,8 @@ public static class Reporting
                $"skipped={c[Status.Skip]} (outside bucket {Applicability.RunnableBucket(level)}={bucketSkips}, bucket {Applicability.RunnableBucket(level)} not run={c[Status.Skip] - bucketSkips})";
     }
 
-    public static string BucketLine(IReadOnlyDictionary<Bucket, int> counts, int level = Applicability.Level20) =>
-        "buckets: " + string.Join(' ', Applicability.BucketsFor(level).Select(b => $"{b}={counts.GetValueOrDefault(b)}")) + $" total={counts.Values.Sum()}";
+    public static string BucketLine(IReadOnlyDictionary<Bucket, int> counts, int level = Applicability.Level20, bool schema = false) =>
+        "buckets: " + string.Join(' ', Applicability.BucketsFor(level, schema).Select(b => $"{b}={counts.GetValueOrDefault(b)}")) + $" total={counts.Values.Sum()}";
 
     public static string SetTable(IReadOnlyCollection<TestResult> rs)
     {
@@ -41,7 +41,7 @@ public static class Reporting
         return sb.ToString();
     }
 
-    public static void WriteOutputs(string dir, IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20)
+    public static void WriteOutputs(string dir, IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20, bool schema = false)
     {
         Directory.CreateDirectory(dir);
         var ordered = rs.OrderBy(r => r.Set, StringComparer.Ordinal).ThenBy(r => r.Test, StringComparer.Ordinal).ToList();
@@ -59,6 +59,7 @@ public static class Reporting
                 if (r.Expected.Length > 0) w.WriteString("expected", r.Expected);
                 if (r.Actual.Length > 0) w.WriteString("actual", r.Actual);
                 if (r.SchemaClass.Length > 0) w.WriteString("schema", r.SchemaClass);
+                if (r.Bucket.Length > 0) w.WriteString("bucket", r.Bucket);
                 w.WriteEndObject();
             }
             w.WriteEndArray();
@@ -71,7 +72,41 @@ public static class Reporting
                 w.WriteLine(string.Join(',', Csv(r.Set), Csv(r.Test), r.Status.ToString().ToLowerInvariant(), Csv(r.Expected), Csv(r.Actual), Csv(r.Detail.Split('\n')[0]), r.SchemaClass));
         }
 
-        File.WriteAllText(Path.Combine(dir, "failures-summary.md"), FailuresMarkdown(ordered, buckets, level),new UTF8Encoding(false));
+        File.WriteAllText(Path.Combine(dir, "failures-summary.md"), FailuresMarkdown(ordered, buckets, level, schema), new UTF8Encoding(false));
+    }
+
+    /// <summary>
+    /// The schema-level tables (<c>--schema</c>): the buckets SA/SB/SC with total, applicable (run), pass, fail and skipped, then the same per schema class,
+    /// then the skip reasons of the schema-dependent tests. Empty when no result carries a bucket (a run without <c>--schema</c>).
+    /// </summary>
+    public static string SchemaLevelTable(IReadOnlyCollection<TestResult> rs)
+    {
+        if (!rs.Any(r => r.Bucket.Length > 0)) return "";
+        var sb = new StringBuilder();
+        string Row(string name, IReadOnlyCollection<TestResult> g)
+        {
+            var c = Count(g);
+            return $"{name,-12} {g.Count,6} {g.Count - c[Status.Skip],10} {c[Status.Pass],6} {c[Status.Fail] + c[Status.Crash] + c[Status.Timeout],6} {c[Status.Skip],6}";
+        }
+        sb.AppendLine($"{"bucket",-12} {"total",6} {"applicable",10} {"pass",6} {"fail",6} {"skip",6}");
+        foreach (var b in new[] { "SA", "SB", "SC" })
+            sb.AppendLine(Row(b, rs.Where(r => r.Bucket == b).ToList()));
+        sb.AppendLine().AppendLine($"{"schema class",-12} {"total",6} {"applicable",10} {"pass",6} {"fail",6} {"skip",6}");
+        foreach (var g in rs.Where(r => r.SchemaClass.Length > 0).GroupBy(r => r.SchemaClass).OrderBy(g => g.Key, StringComparer.Ordinal))
+            sb.AppendLine(Row(g.Key, g.ToList()));
+        var skips = rs.Where(r => r.SchemaClass.Length > 0 && r.Status == Status.Skip).GroupBy(r => r.Detail.Split('\n')[0]).OrderByDescending(g => g.Count()).Take(15).ToList();
+        if (skips.Count > 0)
+        {
+            sb.AppendLine().AppendLine("skips of schema-class tests (top 15):");
+            foreach (var g in skips) sb.AppendLine($"  {g.Count(),5}  {(g.Key.Length > 140 ? g.Key[..140] : g.Key)}");
+        }
+        var fails = rs.Where(r => r.Bucket == "SA" && r.Status is Status.Fail or Status.Crash or Status.Timeout).GroupBy(r => r.Actual.Length > 0 ? r.Actual : r.Status.ToString()).OrderByDescending(g => g.Count()).Take(10).ToList();
+        if (fails.Count > 0)
+        {
+            sb.AppendLine().AppendLine("failures of SA tests by actual outcome (top 10):");
+            foreach (var g in fails) sb.AppendLine($"  {g.Count(),5}  {(g.Key.Length > 140 ? g.Key[..140] : g.Key)}");
+        }
+        return sb.ToString();
     }
 
     /// <summary>Counts per schema class (see <see cref="SchemaClasses"/>): total, passed, skipped, failed. Empty when no test belongs to a class.</summary>
@@ -90,12 +125,13 @@ public static class Reporting
 
     private static string Csv(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
-    public static string FailuresMarkdown(IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20)
+    public static string FailuresMarkdown(IReadOnlyCollection<TestResult> rs, IReadOnlyDictionary<Bucket, int> buckets, int level = Applicability.Level20, bool schema = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# XSLT failures summary").AppendLine();
-        sb.AppendLine("`" + BucketLine(buckets, level) + "`").AppendLine();
+        sb.AppendLine("`" + BucketLine(buckets, level, schema) + "`").AppendLine();
         sb.AppendLine("`" + SummaryLine(rs, level) + "`").AppendLine();
+        if (schema && SchemaLevelTable(rs) is { Length: > 0 } levelTable) sb.AppendLine("## Schema level (applicable / pass / fail per bucket and class)").AppendLine().AppendLine("```").Append(levelTable).AppendLine("```").AppendLine();
         if (SchemaClassTable(rs) is { Length: > 0 } classes) sb.AppendLine("## Schema classes").AppendLine().AppendLine("```").Append(classes).AppendLine("```").AppendLine();
 
         var failures = rs.Where(r => r.Status is Status.Fail or Status.Crash or Status.Timeout).ToList();

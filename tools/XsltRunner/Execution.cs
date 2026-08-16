@@ -17,7 +17,8 @@ public enum Status
 
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE").</param>
 /// <param name="Actual">For failures: "error:CODE", "value", "not-implemented", "crash: Type: message" or "timeout".</param>
-public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string SchemaClass = "")
+/// <param name="Bucket">Schema level only (SC7, <c>--schema</c>): the bucket the test belongs to (F, SA, SB, ...); empty otherwise.</param>
+public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string SchemaClass = "", string Bucket = "")
 {
     public string Key => Set + "/" + Test;
 }
@@ -27,6 +28,9 @@ public sealed class EnvError(string message) : Exception(message);
 
 public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int timeoutMs)
 {
+    /// <summary>SC7 (<c>--schema</c>): builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour.</summary>
+    public SchemaEnvironments? Schema { get; init; }
+
     /// <summary>P6.2-A4: also run the streamability analysis for tests outside bucket H (measures false rejections on bucket G).</summary>
     public bool StreamabilityAll { get; init; }
 
@@ -53,7 +57,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var skip = SkipReason(set, tc);
         if (skip != null) return new(set.Name, tc.Name, Status.Skip, skip);
 
-        var bucket = StreamingBucket.Classify(set, tc, support.Level);
+        var bucket = StreamingBucket.Classify(set, tc, support.Level, support.Schema);
         TestResult? result = null;
         Action? deferred = null;   // T9: the streamed run of the differential gate, run in its own worker with its own time limit
         var th = new Thread(() => result = Guard(set, tc, bucket, a => deferred = a), StackBytes) { IsBackground = true, Name = "xslt:" + tc.Name };
@@ -86,8 +90,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     public string? SkipReason(TestSet set, TestCase tc)
     {
         var merged = Applicability.Merge(set, tc).ToList();
-        var (_, excl) = Applicability.Classify(merged, support.Level);
-        var bucket = StreamingBucket.Classify(set, tc, support.Level);
+        var (_, excl) = Applicability.Classify(merged, support.Level, support.Schema);
+        var bucket = StreamingBucket.Classify(set, tc, support.Level, support.Schema);
         if (!StreamingBucket.IsRunnable(bucket, support.Level)) return Applicability.BucketReason(bucket, excl);
         var dep = Applicability.RuntimeSkipReason(merged, support);
         if (dep != null) return dep;
@@ -146,6 +150,12 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
     /// names (an <c>xml:id</c> or <c>id</c> attribute; used for collection members), or the document a <c>select</c> expression yields.
     /// </summary>
     private INode LoadSource(XsltEnvironment env, EnvSource s)
+    {
+        var node = LoadSourceUnvalidated(env, s);
+        return Schema != null && s.Validation is "strict" or "lax" ? Schema.Validate(env, s, node) : node;
+    }
+
+    private INode LoadSourceUnvalidated(XsltEnvironment env, EnvSource s)
     {
         if (s.Content != null)
         {
@@ -252,6 +262,8 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             // What the package says about itself decides; the catalog attributes are the fallback (override-f-024 lists version 1.0.0 for a package that declares 0.0.1).
             req.Packages.Add(new PackageResource(rootName ?? pkg.Name ?? "", rootVersion ?? pkg.Version ?? "1", new Uri(path), pkgBytes));
         }
+        if (Schema != null && env != null && Schema.ForStylesheet(env) is { } importedSchemas) req.SchemaSet = importedSchemas;
+        req.SchemaAware = Schema != null;
         req.FailOnMultipleMatch = Applicability.Merge(set, tc).Any(d => d is { Type: "on-multiple-match", Value: "error" });
 
         // ---- environment: sources, resources, collections
@@ -265,7 +277,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
             foreach (var s in env.Sources)
             {
                 if (s.Streaming && support.Level < Applicability.Level30) throw new EnvError("streaming source (unsupported)");
-                if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
+                if (s.Validation is "strict" or "lax" && Schema == null) throw new EnvError("validated source (unsupported)");
                 if (s.XInclude) throw new EnvError("xinclude source (unsupported)");
                 INode doc;
                 try { doc = LoadSource(env, s); }
