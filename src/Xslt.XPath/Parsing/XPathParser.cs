@@ -51,7 +51,7 @@ internal sealed partial class ParserCore
     private void EnterDepth()
     {
         // The counter is not unwound on a thrown error: a static error aborts the whole parse.
-        if (++_depth > MaxDepth || ((_depth & 15) == 0 && !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()))
+        if (++_depth > MaxDepth || ((_depth & 3) == 0 && !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()))
             throw new XPathStaticException("XSEC0002", $"The expression is nested too deeply (limit {MaxDepth}); depth limit exceeded", _cur.Start);
     }
 

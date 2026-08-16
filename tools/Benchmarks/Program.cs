@@ -16,6 +16,7 @@ public static class Program
           compare-quick <baseline-quick.json> <new.json> [--threshold 0.05] [--floor 4096]   compare two saved quick runs
           list      [--scale 1]
           compare   <baseline.json> <new.json> [--threshold 0.25] [--metric both|alloc|time]   exit code 1 on regressions
+          budget    [--rounds 21] [--scale 1] [--filter a,b] [--no-clock]   opt-in profile (not part of quick): ExecutionBudget overhead ON vs OFF, target below 3 percent
           generate  --kind invoice|flat|deep|wide --mb 100 [--dir <temp>] [--seed 42] [--depth 1000]
         """;
 
@@ -47,6 +48,8 @@ public static class Program
             case "compare-quick":
                 if (pos.Count != 2) { Console.Error.WriteLine("compare-quick needs <baseline.json> <new.json>"); return 2; }
                 return Compare.RunQuick(pos[0], BaselineFile.Load(pos[1]), D("threshold", 0.05), (long)D("floor", 4096)) > 0 ? 1 : 0;
+            case "budget":
+                return BudgetOverhead.Run(o);
             case "generate":
             {
                 var kind = o.GetValueOrDefault("kind", "flat");

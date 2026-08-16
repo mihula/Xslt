@@ -185,7 +185,7 @@ public static class Scenarios
     }
 
     /// <summary>A realistic invoice-to-report stylesheet: templates, grouping, keys, sorting, number formatting, string functions.</summary>
-    private static string InvoiceDecls() => """
+    internal static string InvoiceDecls() => """
         <xsl:output indent='yes'/>
         <xsl:key name='by-customer' match='invoice' use='@customer'/>
         <xsl:function name='f:total' as='xs:decimal'><xsl:param name='inv' as='element(invoice)'/><xsl:sequence select='sum($inv/line/(xs:decimal(@price) * xs:integer(@qty)))'/></xsl:function>
