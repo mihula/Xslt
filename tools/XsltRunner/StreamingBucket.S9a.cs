@@ -15,10 +15,26 @@ public static class StreamingBucket
         "XTSE3430", "XTSE3440", "XTSE3450", "XTSE3460", "XTSE3470", "XTSE3410", "XTSE3420", "XTSE3480",
     };
 
-    public static Bucket Classify(TestSet set, TestCase tc, int level)
+    public static Bucket Classify(TestSet set, TestCase tc, int level, bool schema = false)
     {
-        var (bucket, _) = Applicability.Classify(Applicability.Merge(set, tc), level);
+        var (bucket, excl) = Applicability.Classify(Applicability.Merge(set, tc), level, schema);
+        if (schema) return ClassifySchema(set, tc, level, bucket, excl);
         if (bucket == Bucket.G && ImportsSchema(set, tc)) return Bucket.B;
+        if (bucket == Bucket.G && ExpectsAnalysisError(tc.Result)) return Bucket.H;
+        return bucket;
+    }
+
+    /// <summary>
+    /// The schema level (SC7): a test that needs XSD 1.1 only is SC; a schema-dependent test (class typed, import or aware, or a stylesheet that
+    /// imports a schema) is SA when it is otherwise runnable, SB when it also needs streaming (the engine does not stream: not run); everything else keeps
+    /// the bucket of the plain level. <c>schema_aware</c> itself is not an exclusion here (<see cref="Applicability.ExcludedFor"/>).
+    /// </summary>
+    private static Bucket ClassifySchema(TestSet set, TestCase tc, int level, Bucket bucket, IReadOnlyList<string> excl)
+    {
+        if (bucket == Bucket.B && excl.Count == 1 && excl[0] == "XSD_1.1") return Bucket.SC;
+        bool dependent = SchemaClasses.Of(set, tc) is "typed" or "import" or "aware" || ImportsSchema(set, tc);
+        if (dependent && bucket == Bucket.G) return Bucket.SB;
+        if (dependent && bucket == Applicability.RunnableBucket(level)) return Bucket.SA;
         if (bucket == Bucket.G && ExpectsAnalysisError(tc.Result)) return Bucket.H;
         return bucket;
     }
@@ -59,7 +75,7 @@ public static class StreamingBucket
     /// F at 30 (A at 20), plus G and H at level 30. H (P6.2) runs with <c>XsltCompilerOptions.StreamabilityAnalysis</c> on; until the analysis is complete
     /// (end of P6.3) an H test that fails is reported as <see cref="Status.ExpectedFail"/> (see <see cref="IsExpectedFail"/>), not as a failure.
     /// </summary>
-    public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || (level >= Applicability.Level30 && b is Bucket.G or Bucket.H);
+    public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || b == Bucket.SA || (level >= Applicability.Level30 && b is Bucket.G or Bucket.H);
 
     /// <summary>
     /// True for the results of an H test that the analysis does not yet get right (fail, crash, timeout): the analysis lands in steps (P6.2, P6.3), so

@@ -35,6 +35,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
             if (extensions != null) options.ExtensionFunctions = extensions;
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
+            if (request.SchemaAware) ApplySchema(options, request);
             if (request.PackageVersionLowest) options.PackageVersionPolicy = PackageVersionPolicy.Lowest;
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
             options.AllowDynamicEvaluation = !request.DisableDynamicEvaluation;
@@ -88,6 +89,18 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
                 throw new EngineNotImplementedException(ex.Message);
             throw new EngineErrorException(ex.ErrorCode, ex.Message, ex is XsltStaticException or XPathStaticException);
         }
+    }
+
+    /// <summary>
+    /// SC7 seam for SC8: hands the schema level to the compiler options. <c>XsltCompilerOptions.SchemaAware</c> and <c>SchemaSet</c> are added by SC8
+    /// (docs/schema-design.md, section 3 "API"); until that lands the properties do not exist and this does nothing, so <c>--schema</c> runs still work
+    /// (<c>xsl:import-schema</c> then raises XTSE1650 and the tests report it). Reflection keeps this runner independent of the order the packages merge in;
+    /// replace it with the two assignments once SC8 is on main.
+    /// </summary>
+    private static void ApplySchema(XsltCompilerOptions options, TransformRequest request)
+    {
+        options.SchemaAware = true;
+        if (request.SchemaSet != null) options.SchemaSet = request.SchemaSet;
     }
 
     /// <summary>The serializer runs lazily (on assertion), so its errors must surface as <see cref="EngineErrorException"/> too.</summary>

@@ -96,6 +96,31 @@ public static class Reporting
         return any ? sb.ToString() : "";
     }
 
+    /// <summary>
+    /// The schema-level table (<c>--schema</c>): per schema class (see <see cref="SchemaClasses"/>) the number of tests, how many are applicable (run), pass,
+    /// fail (assert-fail, crash, timeout) and skipped, followed by the skip reasons of the schema-class tests. Empty when no test has a class.
+    /// </summary>
+    public static string SchemaLevelTable(IReadOnlyCollection<TestResult> rs)
+    {
+        var withClass = rs.Where(r => r.SchemaClass.Length > 0).ToList();
+        if (withClass.Count == 0) return "";
+        var sb = new StringBuilder();
+        sb.AppendLine($"{"schema class",-12} {"total",6} {"applicable",10} {"pass",6} {"fail",6} {"skip",6}");
+        foreach (var g in withClass.GroupBy(r => r.SchemaClass).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var c = Count(g);
+            int fail = c[Status.Fail] + c[Status.Crash] + c[Status.Timeout];
+            sb.AppendLine($"{g.Key,-12} {g.Count(),6} {g.Count() - c[Status.Skip],10} {c[Status.Pass],6} {fail,6} {c[Status.Skip],6}");
+        }
+        var skips = withClass.Where(r => r.Status == Status.Skip).GroupBy(r => r.Detail.Split('\n')[0]).OrderByDescending(g => g.Count()).Take(15).ToList();
+        if (skips.Count > 0)
+        {
+            sb.AppendLine().AppendLine("skips of schema-class tests (top 15):");
+            foreach (var g in skips) sb.AppendLine($"  {g.Count(),5}  {(g.Key.Length > 140 ? g.Key[..140] : g.Key)}");
+        }
+        return sb.ToString();
+    }
+
     private static string Csv(string s) => s.IndexOfAny([',', '"', '\n', '\r']) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 
     public static string FailuresMarkdown(IReadOnlyCollection<TestResult> rs)
@@ -104,6 +129,8 @@ public static class Reporting
         sb.AppendLine("# QT3 failures summary").AppendLine();
         sb.AppendLine("`" + SummaryLine(rs) + "`").AppendLine();
         if (SchemaClassTable(rs) is { Length: > 0 } classes) sb.AppendLine("## Schema classes").AppendLine().AppendLine("```").Append(classes).AppendLine("```").AppendLine();
+        if (rs.Any(r => r.SchemaClass.Length > 0 && r.Status != Status.Skip && r.Status != Status.Pass) && SchemaLevelTable(rs) is { Length: > 0 } level)
+            sb.AppendLine("## Schema level (applicable / pass / fail per class)").AppendLine().AppendLine("```").Append(level).AppendLine("```").AppendLine();
         if (rs.Any(r => r.Bucket.Length > 0))
         {
             sb.AppendLine("## XQuery buckets").AppendLine();

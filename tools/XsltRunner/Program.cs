@@ -26,6 +26,8 @@ public sealed class CliOptions
     public bool Stub { get; set; }
     /// <summary>EX7: register <see cref="ExtensionFunctionFixtures"/> with the engine, satisfy <c>extension-function</c> dependencies by value, and also run the runner-owned mini catalog (tools/XsltRunner/extension-catalog). Off by default; never used for baselines.</summary>
     public bool ExtensionFixtures { get; set; }
+    /// <summary>SC7: the schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, <c>schema_aware</c> tests are applicable (buckets SA, SB, SC). Off by default; never used for the existing baselines.</summary>
+    public bool Schema { get; set; }
     public string? ExcludeSet { get; set; }
     public int HeavyTimeoutMs { get; set; } = 2000;
     public int HeavyParallelism { get; set; } = Math.Min(8, Environment.ProcessorCount);
@@ -38,6 +40,7 @@ public sealed class CliOptions
     public static CliOptions Parse(string[] args)
     {
         var o = new CliOptions();
+        bool outGiven = false;
         for (int i = 0; i < args.Length; i++)
         {
             string Next() => i + 1 < args.Length ? args[++i] : throw new ArgumentException($"missing value for {args[i]}");
@@ -46,7 +49,7 @@ public sealed class CliOptions
                 case "--suite": o.Suite = Next(); break;
                 case "--set": o.Set = Next(); break;
                 case "--test": o.Test = Next(); break;
-                case "--out": o.Out = Next(); break;
+                case "--out": o.Out = Next(); outGiven = true; break;
                 case "--timeout-ms": o.TimeoutMs = int.Parse(Next()); break;
                 case "--verbose": o.Verbose = true; break;
                 case "--exclude-heavy": o.ExcludeHeavy = true; break;
@@ -58,6 +61,7 @@ public sealed class CliOptions
                 case "--check-survey": o.CheckSurvey = true; break;
                 case "--stub": o.Stub = true; break;
                 case "--extension-fixtures": o.ExtensionFixtures = true; break;
+                case "--schema": o.Schema = true; break;
                 case "--exclude-set": o.ExcludeSet = Next(); break;
                 case "--heavy-parallel": o.HeavyParallelism = int.Parse(Next()); break;
                 case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
@@ -70,6 +74,7 @@ public sealed class CliOptions
                 default: throw new ArgumentException($"unknown argument {args[i]}");
             }
         }
+        if (o.Schema && !outGiven) o.Out += "-schema";
         return o;
     }
 }
@@ -77,7 +82,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--streaming-execution] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--extension-fixtures] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30]";
+        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--extension-fixtures] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30] [--schema]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -118,10 +123,11 @@ public static class Program
         if (o.StreamingExecution && o.Level < Applicability.Level30) { Console.Error.WriteLine("--streaming-execution applies to --xslt 30 only"); return 2; }
         if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level, extensions);
-        Console.WriteLine($"engine: {engine.Name}; level {o.Level}; {sets.Count} test-sets");
-        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
+        Console.WriteLine($"engine: {engine.Name}; level {o.Level}{(o.Schema ? " (schema)" : "")}; {sets.Count} test-sets");
+        var schemas = o.Schema ? new SchemaEnvironments() : null;   // SC7
+        var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions, o.Schema), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution, Schema = schemas };
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
-        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution };
+        var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions, o.Schema), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution, Schema = schemas };
         var excludeGlob = o.ExcludeSet == null ? null : Glob(o.ExcludeSet);
         var results = new ConcurrentBag<TestResult>();
         var bucketCounts = new ConcurrentDictionary<Bucket, int>();
@@ -141,7 +147,7 @@ public static class Program
             // is spread over the cores instead, otherwise a full run takes the better part of an hour.
             void RunCase(TestCase tc)
             {
-                var bucket = StreamingBucket.Classify(set, tc, o.Level);
+                var bucket = StreamingBucket.Classify(set, tc, o.Level, o.Schema);
                 bucketCounts.AddOrUpdate(bucket, 1, (_, n) => n + 1);
                 Interlocked.Increment(ref counts[(int)bucket]);
                 if (testGlob != null && !testGlob.IsMatch(tc.Name)) return;
@@ -156,7 +162,7 @@ public static class Program
                     r = (IsHeavy(s) ? heavyExecutor : executor).Run(set, tc);
                     if (o.Verbose && started.ElapsedMilliseconds > 3000) Console.WriteLine($"SLOW    {r.Key} {started.ElapsedMilliseconds} ms");
                 }
-                r = r with { SchemaClass = SchemaClasses.Of(set, tc) };
+                r = r with { SchemaClass = SchemaClasses.Of(set, tc), Bucket = o.Schema ? bucket.ToString() : "" };
                 results.Add(r);
                 if (o.Verbose) Console.WriteLine($"{r.Status.ToString().ToUpperInvariant(),-7} {r.Key}  {r.Detail.Split('\n')[0]}");
             }
@@ -186,8 +192,9 @@ public static class Program
         Console.WriteLine();
         Console.Write(Reporting.SetTable(all));
         Console.WriteLine();
-        Console.WriteLine(Reporting.BucketLine(buckets, o.Level) + (o.IncludeSandp ? $" (includes bucket S sandp={buckets[Bucket.S]})" : ""));
+        Console.WriteLine(Reporting.BucketLine(buckets, o.Level, o.Schema) + (o.IncludeSandp ? $" (includes bucket S sandp={buckets[Bucket.S]})" : ""));
         Console.WriteLine(Reporting.SummaryLine(all, o.Level));
+        if (o.Schema) { Console.WriteLine(); Console.Write(Reporting.SchemaLevelTable(all)); }
         if (o.StreamingExecution)
         {
             var comparisons = executor.Comparisons.Concat(heavyExecutor.Comparisons).ToList();
@@ -197,7 +204,7 @@ public static class Program
             File.WriteAllText(Path.Combine(o.Out, "streaming-differences.txt"), StreamingDifferential.Report(comparisons), new System.Text.UTF8Encoding(false));
         }
         Console.WriteLine($"elapsed {sw.Elapsed.TotalSeconds:F1}s; abandoned (timed-out) threads: {executor.AbandonedThreads + heavyExecutor.AbandonedThreads}");
-        Reporting.WriteOutputs(o.Out, all, buckets, o.Level);
+        Reporting.WriteOutputs(o.Out, all, buckets, o.Level, o.Schema);
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
         int exit = 0;
@@ -216,7 +223,7 @@ public static class Program
             if (diffs.Count > 0) exit = 1;
         }
 
-        var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), o.Level == Applicability.Level20 ? "baseline.json" : "baseline-30.json");   // the XSLT 3.0 run has its own gate file
+        var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), o.Schema ? $"baseline-schema-{o.Level}.json" : o.Level == Applicability.Level20 ? "baseline.json" : "baseline-30.json");   // the XSLT 3.0 run has its own gate file
         if (o.UpdateBaseline)
         {
             Reporting.UpdateBaseline(baselinePath, all);

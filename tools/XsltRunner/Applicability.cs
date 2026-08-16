@@ -8,7 +8,8 @@ namespace XsltRunner;
 /// C is not used at level 30. A and F are the runnable bucket of their level.
 /// </summary>
 /// <remarks>S (P6.4b) = a sweep-and-posture test of tests/sandp (<c>--include-sandp</c>, level 30, not part of the catalog). H (S9a) = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
-public enum Bucket { A, B, C, D, E, F, G, H, S }
+/// <remarks>The schema level (SC7, <c>--schema</c>) adds SA = schema-dependent test that is applicable and run (<c>schema_aware</c>, a schema environment or a validated source, or a stylesheet with <c>xsl:import-schema</c>), SB = schema-dependent and needs streaming (not run), SC = needs XSD 1.1 (not run). The default levels never produce them.</remarks>
+public enum Bucket { A, B, C, D, E, F, G, H, S, SA, SB, SC }
 
 public static class Applicability
 {
@@ -45,15 +46,21 @@ public static class Applicability
         "schema_aware", "streaming", "streaming-fallback", "xquery_invocation", "XSD_1.1", "XML_1.1",
     };
 
-    /// <summary>The features excluded at <paramref name="level"/>.</summary>
-    public static IReadOnlySet<string> ExcludedFor(int level) => level >= Level30 ? ExcludedFeatures30 : ExcludedFeatures;
+    private static readonly IReadOnlySet<string> ExcludedFeaturesSchema = ExcludedFeatures.Where(f => f != "schema_aware").ToHashSet(StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> ExcludedFeatures30Schema = ExcludedFeatures30.Where(f => f != "schema_aware").ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The features excluded at <paramref name="level"/>. At the schema level (<paramref name="schema"/>, SC7) <c>schema_aware</c> is no longer excluded: the engine has a schema loader, validator and typed XDM.</summary>
+    public static IReadOnlySet<string> ExcludedFor(int level, bool schema = false) =>
+        level >= Level30 ? (schema ? ExcludedFeatures30Schema : ExcludedFeatures30) : (schema ? ExcludedFeaturesSchema : ExcludedFeatures);
 
     /// <summary>The bucket whose tests are run at <paramref name="level"/> (A at 20, F at 30).</summary>
     public static Bucket RunnableBucket(int level) => level >= Level30 ? Bucket.F : Bucket.A;
 
     /// <summary>The buckets that exist at <paramref name="level"/>, in report order.</summary>
-    public static IReadOnlyList<Bucket> BucketsFor(int level) =>
-        level >= Level30 ? [Bucket.F, Bucket.G, Bucket.H, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E];
+    public static IReadOnlyList<Bucket> BucketsFor(int level, bool schema = false) =>
+        schema
+            ? (level >= Level30 ? [Bucket.F, Bucket.SA, Bucket.G, Bucket.H, Bucket.SB, Bucket.SC, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.SA, Bucket.SC, Bucket.B, Bucket.C, Bucket.D, Bucket.E])
+            : level >= Level30 ? [Bucket.F, Bucket.G, Bucket.H, Bucket.B, Bucket.D, Bucket.E] : [Bucket.A, Bucket.B, Bucket.C, Bucket.D, Bucket.E];
 
     private static readonly HashSet<string> Streaming = new(StringComparer.Ordinal) { "streaming", "streaming-fallback" };
 
@@ -67,10 +74,10 @@ public static class Applicability
     /// Level 20 is the XSLT 2.0 classification (A to E). At level 30 a test whose spec dependency admits XSLT 3.0 is F (runnable), G if it needs
     /// streaming, B if it needs a feature that stays out; a test that does not admit 3.0 is D (or E if contradictory).
     /// </summary>
-    public static (Bucket Bucket, IReadOnlyList<string> ExcludedBy) Classify(IEnumerable<Dependency> merged, int level)
+    public static (Bucket Bucket, IReadOnlyList<string> ExcludedBy) Classify(IEnumerable<Dependency> merged, int level, bool schema = false)
     {
         int allowed = All;
-        var excluded = ExcludedFor(level);
+        var excluded = ExcludedFor(level, schema);
         var excl = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var d in merged)
         {
@@ -97,6 +104,8 @@ public static class Applicability
 
     public static string BucketReason(Bucket b, IReadOnlyList<string> excl) => b switch
     {
+        Bucket.SB => "bucket SB: schema-aware and needs streaming",
+        Bucket.SC => "bucket SC: needs XSD 1.1",
         Bucket.G => "bucket G: needs " + string.Join('+', excl),
         Bucket.H => "bucket G-analysis: expects a streamability error, needs " + string.Join('+', excl),
         Bucket.B => "bucket B: needs " + string.Join('+', excl),
@@ -132,6 +141,9 @@ public sealed class SupportTable
     /// <summary>The run level this table describes (<see cref="Applicability.Level20"/> or <see cref="Applicability.Level30"/>).</summary>
     public int Level { get; init; } = Applicability.Level20;
 
+    /// <summary>SC7 (<c>--schema</c>): the engine is schema-aware, so <c>schema_aware</c> is supported (and a test that requires its absence is not applicable). Off by default.</summary>
+    public bool Schema { get; init; }
+
     /// <summary>Dependency names ("feature" values or element names such as "unicode-version") the engine lacks, whatever the value.</summary>
     public HashSet<string> Unsupported { get; } = new(StringComparer.Ordinal);
 
@@ -150,7 +162,7 @@ public sealed class SupportTable
 
     public bool IsSupported(Dependency d)
     {
-        if (d.Type == "feature" && Applicability.ExcludedFor(Level).Contains(d.Name)) return false;
+        if (d.Type == "feature" && Applicability.ExcludedFor(Level, Schema).Contains(d.Name)) return false;
         if (ValueRules.TryGetValue(d.Name, out var rule)) return rule(d.Value);
         return !Unsupported.Contains(d.Name);
     }
@@ -196,9 +208,9 @@ public sealed class SupportTable
     /// <c>extension-function</c> dependency is decided by a value rule: satisfied exactly when the set registers <c>Q{uri}name#arity</c>.
     /// Without it (the default, and every baseline run) the dependency is unsupported whatever its value.
     /// </summary>
-    public static SupportTable ForXsltTransform(int level, Xslt.XPath.Extensions.ExtensionFunctionSet? extensions)
+    public static SupportTable ForXsltTransform(int level, Xslt.XPath.Extensions.ExtensionFunctionSet? extensions, bool schema = false)
     {
-        var t = new SupportTable { Level = level };
+        var t = new SupportTable { Level = level, Schema = schema };
 
         // Date and time formatting: the calendars are AD and ISO (an unknown designator falls back to AD with a [Calendar: AD] prefix),
         // the default calendar is AD. A test that requires another calendar (satisfied=true) is skipped; one that requires its absence

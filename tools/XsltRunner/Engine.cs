@@ -70,6 +70,12 @@ public sealed class TransformRequest
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }
 
+    /// <summary>SC7 (<c>--schema</c>): the stylesheet is compiled schema-aware (<c>XsltCompilerOptions.SchemaAware</c>). False (the default) leaves the engine untouched.</summary>
+    public bool SchemaAware { get; set; }
+
+    /// <summary>SC7 (<c>--schema</c>): the schemas the environment's <c>stylesheet-import</c> roles name, imported for every stylesheet (<c>XsltCompilerOptions.SchemaSet</c>); null when none.</summary>
+    public Xslt.Schema.XsdSchemaSet? SchemaSet { get; set; }
+
     /// <summary>The library packages that <c>xsl:use-package</c> can find (XSLT 3.0).</summary>
     public List<PackageResource> Packages { get; } = [];
 

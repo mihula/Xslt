@@ -22,6 +22,9 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
 {
     private readonly IQueryEngine _engine = engine ?? new ExpressionEngine();
 
+    /// <summary>SC7 (<c>--schema</c>): builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour: such tests are skipped.</summary>
+    public SchemaEnvironments? Schema { get; init; }
+
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
     private int _abandoned;
 
@@ -90,9 +93,17 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         }
     }
 
+    /// <summary>The document node of a source; at the schema level a source with <c>validation="strict|lax"</c> is the validated, annotated copy.</summary>
+    private XdmNode LoadNode(QtEnvironment env, EnvSource s, Xslt.Schema.XsdSchemaSet? schemaSet)
+    {
+        var root = LoadDoc(env, s).Root;
+        return Schema != null && s.Validation is "strict" or "lax" ? Schema.Validate(env, s, root, schemaSet) : root;
+    }
+
     private TestResult RunCore(TestSet set, TestCase tc)
     {
         var env = ResolveEnv(set, tc);
+        var schemaSet = env != null && Schema != null ? Schema.For(env) : null;
 
         // ---- static context + dynamic context from the environment
         var sb = StaticContext.CreateBuilder().LanguageVersion(support.LanguageVersion).Xsd11(support.LanguageVersion >= XPathLanguageVersion.XPath31);
@@ -101,7 +112,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var vars = new List<(QName, ISequence)>();
         if (env != null)
         {
-            if (env.HasSchema) throw new EnvError("environment imports a schema (unsupported)");
+            if (env.HasSchema && Schema == null) throw new EnvError("environment imports a schema (unsupported)");
             if (env.Collations.Any(c => c.IsDefault && c.Uri != DynamicContext.CodepointCollation))
                 throw new EnvError("environment sets a non-codepoint default collation (unsupported)");
             if (env.Collations.Any(c => c.Uri == CaseblindCollation.UriValue))
@@ -113,9 +124,9 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             if (env.StaticBaseUri != null && env.StaticBaseUri != "#UNDEFINED") sb.BaseUri(env.StaticBaseUri);
             foreach (var s in env.Sources)
             {
-                if (s.Validation is "strict" or "lax") throw new EnvError("validated source (unsupported)");
+                if (s.Validation is "strict" or "lax" && Schema == null) throw new EnvError("validated source (unsupported)");
                 XdmNode doc;
-                try { doc = LoadDoc(env, s).Root; }
+                try { doc = LoadNode(env, s, schemaSet); }
                 catch (EnvError) when (s.Uri != null)
                 {
                     // A document that is reachable by URI but not well-formed must surface as FODC0002 from fn:doc (fn-doc-27/28),
@@ -133,6 +144,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
 
         // params and context-item select are evaluated with the environment's namespaces but no variables/focus
         var staticNoVars = sb.Build();
+        if (schemaSet != null) staticNoVars = staticNoVars.WithSchema(schemaSet);
         if (env != null)
         {
             foreach (var p in env.Params)
@@ -149,6 +161,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             }
         }
         var sc = sb.Build();
+        if (schemaSet != null) sc = sc.WithSchema(schemaSet);
         var assertSc = sc; // assertions always run under the standard rules
         if (support.XQueryLevel)
         {
@@ -167,7 +180,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             var byUri = new Dictionary<string, INode>(StringComparer.Ordinal);
             foreach (var s in env.Sources.Where(x => x.Uri != null && x.File != null))
             {
-                try { byUri[s.Uri!] = LoadDoc(env, s).Root; }
+                try { byUri[s.Uri!] = LoadNode(env, s, schemaSet); }
                 catch (EnvError) { /* not well-formed: fn:doc reports FODC0002 */ }
             }
             dyn.DocumentResolver = abs => byUri.TryGetValue(abs, out var d) ? d
@@ -179,17 +192,17 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             var cols = new Dictionary<string, ISequence>(StringComparer.Ordinal);
             foreach (var col in env.Collections)
             {
-                if (col.Sources.Any(s => s.Validation is "strict" or "lax")) throw new EnvError("validated collection source (unsupported)");
+                if (Schema == null && col.Sources.Any(s => s.Validation is "strict" or "lax")) throw new EnvError("validated collection source (unsupported)");
                 ISequence items = col.Query != null
                     ? Evaluate(col.Query, staticNoVars, new DynamicContext())
-                    : new ArraySequence(col.Sources.Select(s => (IItem)LoadDoc(env, s).Root).ToArray());
+                    : new ArraySequence(col.Sources.Select(s => (IItem)LoadNode(env, s, schemaSet)).ToArray());
                 cols[col.Uri] = items;
             }
             dyn.CollectionResolver = uri => cols.TryGetValue(uri ?? "", out var s) ? s : null;
             // the documents of a collection are also reachable through fn:doc(document-uri($doc)): same instance, so node identity holds
             var byFile = new Dictionary<string, INode>(StringComparer.Ordinal);
             foreach (var src in env.Collections.SelectMany(cl => cl.Sources).Where(x => x.File != null))
-                byFile[new Uri(Path.GetFullPath(Path.Combine(env.BaseDir, src.File!.Replace('/', Path.DirectorySeparatorChar)))).AbsoluteUri] = LoadDoc(env, src).Root;
+                byFile[new Uri(Path.GetFullPath(Path.Combine(env.BaseDir, src.File!.Replace('/', Path.DirectorySeparatorChar)))).AbsoluteUri] = LoadNode(env, src, schemaSet);
             var previous = dyn.DocumentResolver;
             dyn.DocumentResolver = abs => previous?.Invoke(abs) ?? (byFile.TryGetValue(abs, out var d) ? d : null);
         }
