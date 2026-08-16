@@ -142,6 +142,74 @@ public sealed class XQueryExecutable
         return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);
     }
 
+    // ------------------------------------------------------------------ query-output serialization (XQ7)
+
+    /// <summary>
+    /// The serialization parameters of this query: Serialization 3.1 defaults (the XML declaration is written unless omitted), then <c>output:parameter-document</c>, then
+    /// the <c>declare option output:*</c> declarations, then <paramref name="parameters"/> (a parameter map of a host, which wins). Throws SEPM0016 for an invalid declared
+    /// value, XQST0119 when the parameter document cannot be read, and the serializer's SESU/SEPM codes. The parameter document is read as <c>fn:doc</c> does
+    /// (host <see cref="XQueryContext.DocumentResolver"/>, then the security policy).
+    /// </summary>
+    public Xslt.XPath.Serialization31.SerializationParameters GetSerializationParameters(XdmMap? parameters = null, XQueryContext? context = null) =>
+        XQueryOutput.Resolve(_module.Static, _module.Options, Dynamic(context), parameters);
+
+    /// <summary>Serializes <paramref name="result"/> (the value of <see cref="Evaluate(DynamicContext)"/>) as text with the parameters of <see cref="GetSerializationParameters"/>.</summary>
+    public string Serialize(XdmSequence result, XdmMap? parameters = null, XQueryContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var dyn = Dynamic(context);
+        return XQueryOutput.Serialize(result, XQueryOutput.Resolve(_module.Static, _module.Options, dyn, parameters), dyn.Security);
+    }
+
+    /// <summary>Serializes <paramref name="result"/> with explicit parameters, ignoring the query's output declarations.</summary>
+    public string Serialize(XdmSequence result, Xslt.XPath.Serialization31.SerializationParameters parameters, XQueryContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(parameters);
+        return XQueryOutput.Serialize(result, parameters, Dynamic(context).Security);
+    }
+
+    /// <summary>Serializes <paramref name="result"/> to <paramref name="writer"/> (the encoding parameter only decides which characters are written as references).</summary>
+    public void Serialize(XdmSequence result, TextWriter writer, XdmMap? parameters = null, XQueryContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.Write(Serialize(result, parameters, context));
+    }
+
+    /// <summary>Serializes <paramref name="result"/> to <paramref name="stream"/> in the encoding of the <c>encoding</c> parameter (UTF-8 by default), with a byte order mark when <c>byte-order-mark</c> is yes.</summary>
+    public void Serialize(XdmSequence result, Stream stream, XdmMap? parameters = null, XQueryContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var dyn = Dynamic(context);
+        var p = XQueryOutput.Resolve(_module.Static, _module.Options, dyn, parameters);
+        var text = XQueryOutput.Serialize(result, p, dyn.Security);
+        var enc = XQueryOutput.GetEncoding(p);
+        var preamble = enc.GetPreamble();
+        if (preamble.Length > 0) stream.Write(preamble);
+        stream.Write(enc.GetBytes(text));
+    }
+
+    /// <summary>Evaluates the query and serializes the result to <paramref name="writer"/>.</summary>
+    public void EvaluateToWriter(XQueryContext context, TextWriter writer, XdmMap? parameters = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Serialize(Evaluate(context), writer, parameters, context);
+    }
+
+    /// <summary>Evaluates the query and serializes the result to <paramref name="stream"/>.</summary>
+    public void EvaluateToStream(XQueryContext context, Stream stream, XdmMap? parameters = null)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Serialize(Evaluate(context), stream, parameters, context);
+    }
+
+    private DynamicContext Dynamic(XQueryContext? context)
+    {
+        var dyn = (context ?? new XQueryContext()).CreateDynamicContext();
+        if (Security != null && dyn.Security == null) dyn.Security = Security;
+        return dyn;
+    }
+
     /// <summary>Evaluates with <paramref name="contextItem"/> as the context item and <paramref name="externals"/> bound as external variables.</summary>
     public XdmSequence Evaluate(IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? externals = null) =>
         Evaluate(new XQueryContext { ContextItem = contextItem, Variables = externals });

@@ -38,8 +38,13 @@ public sealed class SerializationParameters
     public HashSet<QName> SuppressIndentation { get; } = [];
     public bool UndeclarePrefixes { get; set; }
     public Dictionary<int, string> CharacterMaps { get; } = [];
-    public string Version { get; set; } = "1.0";
-    public decimal HtmlVersion { get; set; } = 5.0m;
+    private string? _version;
+    private decimal? _htmlVersion;
+    public string Version { get => _version ?? "1.0"; set => _version = value; }
+    public decimal HtmlVersion { get => _htmlVersion ?? 5.0m; set => _htmlVersion = value; }
+    /// <summary>The HTML version that governs the html and xhtml methods: <c>html-version</c>, else (html method only) <c>version</c> when it is numeric, else 5.0.</summary>
+    internal decimal EffectiveHtmlVersion =>
+        _htmlVersion ?? (Method == "html" && _version != null && decimal.TryParse(_version, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 5.0m);
     /// <summary>
     /// A host's serializer for the nodes inside JSON and adaptive output (arguments: the node, the output method, and whether the text goes into a JSON string).
     /// When null the markup writer of this namespace is used. The XSLT processor installs its own event serializer here so that nodes inside a JSON
@@ -53,6 +58,14 @@ public sealed class SerializationParameters
     public static SerializationParameters FromMap(XdmMap map)
     {
         var p = new SerializationParameters();
+        p.Overlay(map);
+        return p;
+    }
+
+    /// <summary>Applies the entries of a parameter map on top of the current values (the API parameters of a host that already holds defaults, such as the declared options of a query); validates the result.</summary>
+    public void Overlay(XdmMap map)
+    {
+        var p = this;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var e in map.Entries)
         {
@@ -67,7 +80,6 @@ public sealed class SerializationParameters
             p.ApplyMapValue(name, e.Value);
         }
         p.Validate();
-        return p;
     }
 
     private static IAtomicValue One(ISequence v, string name, bool atomizeNodes = true)
@@ -205,9 +217,17 @@ public sealed class SerializationParameters
     /// <summary>The parameters described by an <c>output:serialization-parameters</c> element.</summary>
     public static SerializationParameters FromElement(XdmNode root)
     {
+        var p = new SerializationParameters();
+        p.Overlay(root);
+        return p;
+    }
+
+    /// <summary>Applies an <c>output:serialization-parameters</c> element on top of the current values (see <see cref="Overlay(XdmMap)"/>); validates the result.</summary>
+    public void Overlay(XdmNode root)
+    {
+        var p = this;
         if (root.Kind != NodeKind.Element || root.Name.Namespace != OutputNamespace || root.Name.Local != "serialization-parameters")
             throw new XPathException("XPTY0004", "The serialization parameters must be an output:serialization-parameters element");
-        var p = new SerializationParameters();
         foreach (var a in root.Attributes)
             if (a.Name.Namespace.Length == 0) throw new XPathException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:serialization-parameters");
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -221,7 +241,13 @@ public sealed class SerializationParameters
             p.ApplyElement(name, e);
         }
         p.Validate();
-        return p;
+    }
+
+    /// <summary>A method name from an attribute value: whitespace is ignored and an EQName in no namespace (<c>Q{}xml</c>) is the plain name.</summary>
+    private static string MethodName(string v)
+    {
+        v = v.Trim();
+        return v.StartsWith("Q{}", StringComparison.Ordinal) ? v[3..] : v;
     }
 
     private static string? ValueAttribute(XdmNode e, bool required = true)
@@ -252,7 +278,13 @@ public sealed class SerializationParameters
                 continue;
             }
             int colon = token.IndexOf(':');
-            if (colon < 0) { yield return new QName("", token); continue; }
+            if (colon < 0)
+            {
+                // Serialization 3.1: an unprefixed name is in the default namespace in scope of the element (the names are element names).
+                string? dflt = e.InScopeNamespaces().Where(n => n.prefix.Length == 0).Select(n => n.uri).FirstOrDefault();
+                yield return new QName(dflt ?? "", token);
+                continue;
+            }
             string prefix = token[..colon];
             string? uri = e.InScopeNamespaces().Where(n => n.prefix == prefix).Select(n => n.uri).FirstOrDefault();
             if (uri == null) throw new XPathException("SEPM0017", $"The prefix '{prefix}' is not declared");
@@ -264,7 +296,7 @@ public sealed class SerializationParameters
     {
         switch (name)
         {
-            case "method": Method = ValueAttribute(e)!.Trim(); break;
+            case "method": Method = MethodName(ValueAttribute(e)!); break;
             case "allow-duplicate-names": AllowDuplicateNames = BoolAttr(e); break;
             case "byte-order-mark": ByteOrderMark = BoolAttr(e); break;
             case "escape-uri-attributes": EscapeUriAttributes = BoolAttr(e); break;
@@ -279,7 +311,7 @@ public sealed class SerializationParameters
             case "doctype-system": DoctypeSystem = ValueAttribute(e); break;
             case "encoding": Encoding = ValueAttribute(e)!; break;
             case "item-separator": ItemSeparator = ValueAttribute(e); break;
-            case "json-node-output-method": JsonNodeOutputMethod = ValueAttribute(e)!.Trim(); break;
+            case "json-node-output-method": JsonNodeOutputMethod = MethodName(ValueAttribute(e)!); break;
             case "media-type": MediaType = ValueAttribute(e); break;
             case "normalization-form": NormalizationForm = ValueAttribute(e)!.Trim(); break;
             case "version": Version = ValueAttribute(e)!; break;

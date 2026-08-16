@@ -21,10 +21,18 @@ internal sealed class MarkupWriter
     private const string XhtmlNs = "http://www.w3.org/1999/xhtml";
     private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
 
-    private static readonly HashSet<string> VoidElements = new(StringComparer.OrdinalIgnoreCase)
+    private const string SvgNs = "http://www.w3.org/2000/svg";
+    private const string MathNs = "http://www.w3.org/1998/Math/MathML";
+
+    // The elements with an empty content model: HTML 4.01 and HTML5 (html-version 5 drops basefont, frame and isindex and adds embed, source, track, wbr, keygen).
+    private static readonly HashSet<string> VoidElements4 = new(StringComparer.OrdinalIgnoreCase)
     {
-        "area", "base", "basefont", "br", "col", "frame", "hr", "img", "input", "isindex", "link", "meta", "param",
-        "embed", "source", "track", "wbr", "keygen", "command",
+        "area", "base", "basefont", "br", "col", "embed", "frame", "hr", "img", "input", "isindex", "link", "meta", "param",
+    };
+
+    private static readonly HashSet<string> VoidElements5 = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr", "keygen",
     };
 
     private static readonly HashSet<string> BooleanAttributes = new(StringComparer.OrdinalIgnoreCase)
@@ -41,7 +49,7 @@ internal sealed class MarkupWriter
 
     private readonly SerializationParameters _p;
     private readonly string _method;
-    private readonly bool _html, _xhtml;
+    private readonly bool _html, _xhtml, _ver5;
     private readonly Func<int, bool>? _canEncode;
     private readonly StringBuilder _sb = new();
 
@@ -51,6 +59,7 @@ internal sealed class MarkupWriter
         _method = p.Method;
         _html = _method == "html";
         _xhtml = _method == "xhtml";
+        _ver5 = (_html || _xhtml) && p.EffectiveHtmlVersion >= 5m;
         _canEncode = EncodingSupport.CanEncode(p.Encoding);
     }
 
@@ -59,6 +68,10 @@ internal sealed class MarkupWriter
     public string Write(List<Piece> pieces)
     {
         if (_method == "text") return WriteText(pieces);
+
+        // SEPM0004: a standalone or doctype-system parameter needs a well-formed document entity (one root element, no text outside it).
+        if (_method == "xml" && (_p.Standalone != null || _p.DoctypeSystem != null) && !IsDocumentEntity(pieces))
+            throw new XPathException("SEPM0004", "The result is not a well-formed XML document entity, so standalone and doctype-system cannot be used");
 
         bool decl = !_p.OmitXmlDeclaration && !_html;
         if (decl)
@@ -93,6 +106,18 @@ internal sealed class MarkupWriter
         return Normalize(_sb.ToString());
     }
 
+    private static bool IsDocumentEntity(List<Piece> pieces)
+    {
+        int elements = 0;
+        foreach (var piece in pieces)
+        {
+            if (piece.Text != null) { if (!IsWhitespace(piece.Text)) return false; }
+            else if (piece.Node!.Kind == NodeKind.Element) elements++;
+            else if (piece.Node.Kind == NodeKind.Text && !IsWhitespace(piece.Node.StringValue)) return false;
+        }
+        return elements == 1;
+    }
+
     private string WriteText(List<Piece> pieces)
     {
         foreach (var piece in pieces)
@@ -121,7 +146,8 @@ internal sealed class MarkupWriter
         string? pub = _p.DoctypePublic, sys = _p.DoctypeSystem;
         if (_html || _xhtml)
         {
-            if (sys == null && pub == null && _p.HtmlVersion >= 5m && root.Name.Local.Equals("html", StringComparison.OrdinalIgnoreCase))
+            // HTML5: no system identifier means the short DOCTYPE; the html method keeps a public identifier, xhtml (an XML method) drops it.
+            if (_ver5 && sys == null && (pub == null || _xhtml) && root.Name.Local.Equals("html", StringComparison.OrdinalIgnoreCase))
             {
                 _sb.Append("<!DOCTYPE html>");
                 if (_p.Indent) _sb.Append('\n');
@@ -131,9 +157,9 @@ internal sealed class MarkupWriter
             name = "html";
         }
         if (sys == null && pub == null) return;
-        if (_p.Method is "xml" or "xhtml" or "html" && sys == null) return;   // a public identifier needs a system identifier in XML
+        if (sys == null && !_html) return;   // a public identifier needs a system identifier in XML
         _sb.Append("<!DOCTYPE ").Append(name);
-        if (pub != null) _sb.Append(" PUBLIC \"").Append(pub).Append("\" \"").Append(sys ?? "").Append('"');
+        if (pub != null) _sb.Append(" PUBLIC \"").Append(pub).Append('"').Append(sys != null ? " \"" + sys + "\"" : "");
         else if (sys != null) _sb.Append(" SYSTEM \"").Append(sys).Append('"');
         _sb.Append('>');
         if (_p.Indent) _sb.Append('\n');
@@ -141,12 +167,12 @@ internal sealed class MarkupWriter
 
     // ------------------------------------------------------------------ nodes
 
-    private void WriteNode(INode node, Dictionary<string, string> scope, int depth, bool indentOk)
+    private void WriteNode(INode node, Dictionary<string, string> scope, int depth, bool indentOk, bool raw = false)
     {
         switch (node.Kind)
         {
-            case NodeKind.Element: WriteElement(node, scope, depth, indentOk); break;
-            case NodeKind.Text: Emit(node.StringValue, Mode.Text); break;
+            case NodeKind.Element: WriteElement(node, scope, depth, indentOk, raw); break;
+            case NodeKind.Text: Emit(node.StringValue, raw ? Mode.Raw : Mode.Text); break;
             case NodeKind.Comment: _sb.Append("<!--").Append(node.StringValue).Append("-->"); break;
             case NodeKind.ProcessingInstruction:
                 _sb.Append("<?").Append(node.Name.Local);
@@ -163,15 +189,34 @@ internal sealed class MarkupWriter
         return true;
     }
 
-    private bool IsHtmlElement(QName n) => (_html || _xhtml) && (n.Namespace.Length == 0 || n.Namespace == XhtmlNs);
+    /// <summary>
+    /// Whether the html or xhtml method treats the element as an HTML element: no namespace (html method; xhtml only from HTML5 on) or the XHTML namespace
+    /// (the xhtml method; the html method from HTML5 on).
+    /// </summary>
+    private bool IsHtmlElement(QName n) =>
+        (_html || _xhtml) && (n.Namespace.Length == 0 ? _html || _ver5 : n.Namespace == XhtmlNs && (_ver5 || _xhtml));
 
-    private void WriteElement(INode e, Dictionary<string, string> parentScope, int depth, bool indentOk)
+    /// <summary>HTML5 prefix normalization: elements of these namespaces are written without a prefix (XHTML for both methods, SVG and MathML for xhtml).</summary>
+    private bool IsNormalizedNamespace(string ns) => _ver5 && (ns == XhtmlNs || (_xhtml && (ns == SvgNs || ns == MathNs)));
+
+    private bool IsVoid(string local) => (_ver5 ? VoidElements5 : VoidElements4).Contains(local);
+
+    private bool IsSuppressed(QName name, bool htmlLike)
+    {
+        if (_p.SuppressIndentation.Contains(name)) return true;
+        // Names of HTML elements are matched without regard to case, and a name in no namespace in the parameter also names an HTML element in the XHTML namespace.
+        return htmlLike && _p.SuppressIndentation.Any(q => (q.Namespace.Length == 0 || q.Namespace == name.Namespace) && q.Local.Equals(name.Local, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void WriteElement(INode e, Dictionary<string, string> parentScope, int depth, bool indentOk, bool raw)
     {
         var name = e.Name;
         var scope = parentScope;
         var decls = new List<(string Prefix, string Uri)>();
         var attrs = new List<(string QName, string Value, string Local)>();
-        bool plain = _html;     // the html method writes no namespace declarations
+        bool htmlLike = IsHtmlElement(name);
+        bool normalized = IsNormalizedNamespace(name.Namespace);
+        bool plain = _html && name.Namespace.Length == 0 && htmlLike;     // an HTML element in no namespace carries no namespace declarations in the html method
 
         void Declare(string prefix, string uri)
         {
@@ -186,8 +231,12 @@ internal sealed class MarkupWriter
         {
             if (e is XdmNode xn)
                 foreach (var (pfx, uri) in xn.InScopeNamespaces())
-                    if (pfx != "xml") Declare(pfx, uri);
-            Declare(name.Prefix, name.Namespace);
+                {
+                    if (pfx == "xml") continue;
+                    if (pfx.Length > 0 && IsNormalizedNamespace(uri)) continue;   // the prefix is normalized away
+                    Declare(pfx, uri);
+                }
+            Declare(normalized ? "" : name.Prefix, name.Namespace);
         }
         foreach (var a in e.Attributes)
         {
@@ -211,9 +260,10 @@ internal sealed class MarkupWriter
             attrs.Add((qn, a.StringValue, an.Local));
         }
 
-        string elementName = !plain && name.Prefix.Length > 0 && name.Namespace.Length > 0 ? name.Prefix + ":" + name.Local : name.Local;
-        bool htmlLike = IsHtmlElement(name);
-        bool isVoid = htmlLike && VoidElements.Contains(name.Local);
+        string elementName = !plain && !normalized && name.Prefix.Length > 0 && name.Namespace.Length > 0 ? name.Prefix + ":" + name.Local : name.Local;
+        bool isVoid = htmlLike && IsVoid(name.Local);
+        // An element written with an end tag even when empty: the HTML elements and, for xhtml, every element of no namespace or of HTML5's XHTML/SVG/MathML namespaces.
+        bool endTagWhenEmpty = htmlLike || (_xhtml && (name.Namespace.Length == 0 || IsNormalizedNamespace(name.Namespace)));
 
         _sb.Append('<').Append(elementName);
         foreach (var (prefix, uri) in decls)
@@ -228,7 +278,7 @@ internal sealed class MarkupWriter
             if (htmlLike && _html && BooleanAttributes.Contains(local) && value.Equals(local, StringComparison.OrdinalIgnoreCase)) continue;
             _sb.Append("=\"");
             string v = htmlLike && _p.EscapeUriAttributes && UriAttributes.Contains(local) ? EscapeUri(value) : value;
-            Emit(v, Mode.Attribute);
+            Emit(v, raw ? Mode.Raw : Mode.Attribute);
             _sb.Append('"');
         }
 
@@ -241,7 +291,7 @@ internal sealed class MarkupWriter
         if (children.Count == 0 && !headMeta)
         {
             if (isVoid) _sb.Append(_xhtml ? " />" : ">");
-            else if (_html || (_xhtml && htmlLike)) _sb.Append("></").Append(elementName).Append('>');
+            else if (endTagWhenEmpty) _sb.Append("></").Append(elementName).Append('>');
             else _sb.Append("/>");
             return;
         }
@@ -252,12 +302,14 @@ internal sealed class MarkupWriter
         }
         _sb.Append('>');
 
-        bool suppressed = _p.SuppressIndentation.Contains(name) || (htmlLike && NoIndentHtml.Contains(name.Local));
+        bool suppressed = IsSuppressed(name, htmlLike) || (htmlLike && NoIndentHtml.Contains(name.Local))
+            || attrs.Any(a => a.QName == "xml:space" && a.Value == "preserve");
         bool hasText = children.Any(c => c.Kind == NodeKind.Text && !IsWhitespace(c.StringValue));
         bool hasElement = children.Any(c => c.Kind == NodeKind.Element) || headMeta;
         bool childIndent = indentOk && !suppressed && !hasText && hasElement;
-        bool cdata = _p.CdataSectionElements.Contains(name);
-        bool rawText = htmlLike && _html && (name.Local.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Local.Equals("style", StringComparison.OrdinalIgnoreCase));
+        bool cdata = _p.CdataSectionElements.Contains(name) && !(_html && htmlLike);   // the html method has no CDATA sections for HTML elements
+        // No escaping inside script and style (text and attribute values of the whole subtree).
+        bool rawText = raw || (htmlLike && _html && (name.Local.Equals("script", StringComparison.OrdinalIgnoreCase) || name.Local.Equals("style", StringComparison.OrdinalIgnoreCase)));
 
         if (headMeta)
         {
@@ -275,7 +327,7 @@ internal sealed class MarkupWriter
                 continue;
             }
             if (childIndent) Newline(depth + 1);
-            WriteNode(child, scope, depth + 1, childIndent);
+            WriteNode(child, scope, depth + 1, childIndent, rawText);
         }
         if (childIndent) Newline(depth);
         _sb.Append("</").Append(elementName).Append('>');
@@ -286,8 +338,7 @@ internal sealed class MarkupWriter
     private void WriteMeta()
     {
         string media = _p.MediaType ?? (_xhtml ? "application/xhtml+xml" : "text/html");
-        if (_p.HtmlVersion >= 5m) _sb.Append("<meta charset=\"").Append(_p.Encoding).Append(_xhtml ? "\" />" : "\">");
-        else _sb.Append("<meta http-equiv=\"Content-Type\" content=\"").Append(media).Append("; charset=").Append(_p.Encoding).Append(_xhtml ? "\" />" : "\">");
+        _sb.Append("<meta http-equiv=\"Content-Type\" content=\"").Append(media).Append("; charset=").Append(_p.Encoding).Append(_xhtml ? "\" />" : "\">");
     }
 
     private void WriteCdata(string text)
@@ -301,7 +352,12 @@ internal sealed class MarkupWriter
             if (_p.CharacterMaps.TryGetValue(cp, out var mapped)) { _sb.Append("]]>").Append(mapped).Append("<![CDATA["); }
             else if (_canEncode != null && !_canEncode(cp))
                 _sb.Append("]]>&#x").Append(cp.ToString("X", CultureInfo.InvariantCulture)).Append(";<![CDATA[");
-            else if (cp == '>' && i >= 2 && text[i - 1] == ']' && text[i - 2] == ']') _sb.Append("]]]]><![CDATA[>");
+            else if (cp == ']' && i + 2 < text.Length && text[i + 1] == ']' && text[i + 2] == '>')
+            {
+                _sb.Append("]]]]><![CDATA[>");   // "]]>" must not occur inside a CDATA section: split it
+                i += 3;
+                continue;
+            }
             else _sb.Append(text, i, len);
             i += len;
         }
@@ -338,6 +394,7 @@ internal sealed class MarkupWriter
                 if (cp > 0xFFFF) i++;
                 continue;
             }
+            if (mode == Mode.Attribute && _html && c == '&' && i + 1 < s.Length && s[i + 1] == '{') { _sb.Append('&'); continue; }   // HTML: "&{" is not escaped in attribute values
             if (mode != Mode.Raw)
             {
                 string? esc = mode == Mode.Text ? EscapeTextChar(c) : EscapeAttributeChar(c);
@@ -356,7 +413,7 @@ internal sealed class MarkupWriter
         '<' => "&lt;",
         '>' => "&gt;",
         '\r' => "&#xD;",
-        (char)0x85 or (char)0x2028 when !_html => "&#x" + ((int)c).ToString("X", CultureInfo.InvariantCulture) + ";",
+        (>= (char)0x7F and <= (char)0x9F) or (char)0x2028 when !_html => "&#x" + ((int)c).ToString("X", CultureInfo.InvariantCulture) + ";",
         _ => null,
     };
 
@@ -375,7 +432,7 @@ internal sealed class MarkupWriter
             '\t' => "&#x9;",
             '\n' => "&#xA;",
             '\r' => "&#xD;",
-            (char)0x85 or (char)0x2028 => "&#x" + ((int)c).ToString("X", CultureInfo.InvariantCulture) + ";",
+            (>= (char)0x7F and <= (char)0x9F) or (char)0x2028 => "&#x" + ((int)c).ToString("X", CultureInfo.InvariantCulture) + ";",
             _ => null,
         };
     }
