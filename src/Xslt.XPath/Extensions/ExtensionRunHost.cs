@@ -39,6 +39,17 @@ internal sealed class ExtensionRunHost : ISequence
         return service;
     }
 
+    private Dictionary<object, object>? _instances;
+
+    /// <summary>EX2: the per-transformation instance of a host factory registration (the host's factory creates it, once per run).</summary>
+    public object GetOrCreate(object key, Func<object> create)
+    {
+        if (_instances != null && _instances.TryGetValue(key, out var known)) return known;
+        var made = create();
+        (_instances ??= [])[key] = made;
+        return made;
+    }
+
     public int Count => 0;
     public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
     public IEnumerator<IItem> GetEnumerator() { yield break; }

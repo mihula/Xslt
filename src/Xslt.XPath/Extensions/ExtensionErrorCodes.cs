@@ -27,6 +27,8 @@ public static class ExtensionErrorCodes
     public const string NamespaceNotAllowed = "XEXT0014";
     /// <summary>Registration: the function name, delegate or options are invalid.</summary>
     public const string InvalidRegistration = "XEXT0015";
+    /// <summary>Run time: an instance method was called but the host supplied no instance (no service of the type, a factory returned null).</summary>
+    public const string InstanceUnavailable = "XEXT0016";
 }
 
 /// <summary>A registration of an extension function was rejected at build time; <see cref="ErrorCode"/> is one of <see cref="ExtensionErrorCodes"/>.</summary>

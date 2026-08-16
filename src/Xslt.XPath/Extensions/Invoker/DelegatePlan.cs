@@ -32,6 +32,10 @@ internal sealed record Conversion(Shape Shape, Type ClrType, MethodInfo? Helper,
 internal sealed class DelegatePlan
 {
     public required Delegate Target { get; init; }
+    /// <summary>EX2: for an instance method not bound to an object, the host-supplied instance at call time; <see cref="Target"/> is then an open instance delegate whose first parameter is the instance.</summary>
+    public Func<ExtensionContext, object>? InstanceSource { get; init; }
+    /// <summary>The adapter must create an <see cref="ExtensionContext"/>: the method asks for it or the instance is resolved through it.</summary>
+    public bool NeedsContext => UsesContext || InstanceSource != null;
     public required bool UsesContext { get; init; }
     /// <summary>One conversion per XDM parameter; a <c>params</c> parameter is the last one and stands for any number of arguments.</summary>
     public required Conversion[] Parameters { get; init; }
@@ -56,45 +60,93 @@ internal sealed class DelegatePlan
     /// <param name="displayName">The function name for error messages.</param>
     /// <param name="mappers">The host mappers registered so far, or null.</param>
     /// <param name="returnsOverride">The text of <c>Returns(...)</c>: overrides <c>[return: XPathType]</c>.</param>
-    public static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null)
+    public static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null) =>
+        Analyze(d, displayName, mappers, returnsOverride, null);
+
+    /// <summary>
+    /// Analyzes a method (EX2). A static method needs no <paramref name="target"/>; an instance method is bound to <paramref name="target"/>, or, with a
+    /// <paramref name="source"/>, to the instance the host supplies at call time. Generic, ref/out and unmappable methods are rejected.
+    /// </summary>
+    public static DelegatePlan Analyze(MethodInfo method, object? target, Func<ExtensionContext, object>? source, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null)
+    {
+        if (method.IsGenericMethodDefinition || method.ContainsGenericParameters) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, "an open generic method cannot be registered");
+        var ps = method.GetParameters();
+        foreach (var p in ps)
+            if (p.ParameterType.IsByRef || p.ParameterType.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"parameter {p.Position + 1} is ref, out or a pointer");
+        if (method.ReturnType.IsByRef || method.ReturnType.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, "the return type is ref or a pointer");
+        if (IsAsync(method.ReturnType)) throw TypeMapper.Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"methods returning {method.ReturnType.Name} are not supported: the engine calls host code synchronously, wrap the result with GetAwaiter().GetResult() on the host side if blocking is acceptable");
+        bool open = false;
+        if (method.IsStatic)
+        {
+            if (target != null || source != null) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a static method takes no instance");
+        }
+        else if (target != null)
+        {
+            if (!method.DeclaringType!.IsInstanceOfType(target)) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"the instance is not a {method.DeclaringType.FullName}");
+        }
+        else if (source != null) open = true;
+        else throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "an instance method needs an instance (pass one, or register the type with an instance, a factory or a service provider)");
+        var types = new List<Type>();
+        if (open) types.Add(method.DeclaringType!);
+        foreach (var p in ps) types.Add(p.ParameterType);
+        types.Add(method.ReturnType);
+        Delegate d;
+        try
+        {
+            var dt = System.Linq.Expressions.Expression.GetDelegateType([.. types]);
+            d = open ? Delegate.CreateDelegate(dt, method) : Delegate.CreateDelegate(dt, target, method);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or InvalidOperationException)
+        {
+            throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"the method signature cannot be called by the engine ({e.Message})");
+        }
+        return Analyze(d, displayName, mappers, returnsOverride, open ? source : null, open);
+    }
+
+    private static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers, string? returnsOverride, Func<ExtensionContext, object>? source, bool openInstance = false)
     {
         if (d.GetInvocationList().Length != 1) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a multicast delegate cannot be registered");
         var invoke = d.GetType().GetMethod("Invoke")!;
         var types = invoke.GetParameters();
         var method = d.Method;
-        // A static method closed over its first argument (extension-method delegate) has one more parameter than the delegate.
-        int offset = method.IsStatic && d.Target != null ? 1 : 0;
+        // A static method closed over its first argument (extension-method delegate) has one more parameter than the delegate; an open instance delegate has the instance first.
+        int offset = openInstance ? -1 : method.IsStatic && d.Target != null ? 1 : 0;
+        int skip = openInstance ? 1 : 0;
         var methodParams = method.GetParameters();
         var nullability = new NullabilityInfoContext();
 
         bool usesContext = false;
         var list = new List<Conversion>();
         int firstOptional = -1;
-        for (int i = 0; i < types.Length; i++)
+        for (int i = skip; i < types.Length; i++)
         {
             var pt = types[i].ParameterType;
-            if (pt.IsByRef || pt.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"parameter {i + 1} is ref, out or a pointer");
+            if (pt.IsByRef || pt.IsPointer) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, $"parameter {i + 1 - skip} is ref, out or a pointer");
             if (pt == typeof(ExtensionContext))
             {
-                if (i != 0) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "ExtensionContext is allowed only as the first parameter");
+                if (i != skip) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "ExtensionContext is allowed only as the first parameter");
                 usesContext = true;
                 continue;
             }
-            if (IsAsync(pt)) throw TypeMapper.Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"parameter {i + 1} is asynchronous ({pt.Name})");
+            if (IsAsync(pt)) throw TypeMapper.Bad(ExtensionErrorCodes.AsyncNotSupported, displayName, $"parameter {i + 1 - skip} is asynchronous ({pt.Name})");
             ParameterInfo? mp = offset + i < methodParams.Length ? methodParams[offset + i] : null;
             bool nullable = mp != null && nullability.Create(mp).ReadState == NullabilityState.Nullable;
             string? declared = mp?.GetCustomAttribute<XPathTypeAttribute>()?.Type;
             bool isParams = mp != null && mp.IsDefined(typeof(ParamArrayAttribute), false) && pt.IsArray;
             var conv = isParams
-                ? MapParams(pt, declared, displayName, i + 1, mappers)
-                : MapParameter(pt, nullable, declared, displayName, i + 1, mappers);
-            if (mp is { HasDefaultValue: true } && !isParams)
+                ? MapParams(pt, declared, displayName, i + 1 - skip, mappers)
+                : MapParameter(pt, nullable, declared, displayName, i + 1 - skip, mappers);
+            bool optionalAttr = mp != null && mp.IsDefined(typeof(XPathOptionalAttribute), false);
+            if (optionalAttr && isParams) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"parameter {i + 1 - skip}: [XPathOptional] cannot be applied to a params parameter");
+            if (optionalAttr && !mp!.HasDefaultValue && conv.Shape is not (Shape.OptionalRef or Shape.NullableValue))
+                throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"parameter {i + 1 - skip}: [XPathOptional] needs a nullable parameter (string?, Nullable<T>) or a C# default value");
+            if (mp != null && !isParams && (mp.HasDefaultValue || optionalAttr))
             {
                 if (firstOptional < 0) firstOptional = list.Count;
-                conv = conv with { HasDefault = true, DefaultValue = mp.DefaultValue is DBNull or System.Reflection.Missing ? null : mp.DefaultValue };
+                conv = conv with { HasDefault = true, DefaultValue = !mp.HasDefaultValue || mp.DefaultValue is DBNull or System.Reflection.Missing ? null : mp.DefaultValue };
             }
             else if (firstOptional >= 0 && !isParams)
-                throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"parameter {i + 1} follows an optional parameter and has no default value");
+                throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, $"parameter {i + 1 - skip} follows an optional parameter and has no default value");
             list.Add(conv);
         }
         if (firstOptional >= 0 && list.Count > 0 && list[^1].Shape == Shape.Params)
@@ -109,7 +161,7 @@ internal sealed class DelegatePlan
         SequenceType? check = result.Shape is Shape.RawSequence or Shape.RawXdm && retDeclared != null ? result.Type : null;
         return new DelegatePlan
         {
-            Target = d, UsesContext = usesContext, Parameters = [.. list], Result = result, ResultCheck = check,
+            Target = d, InstanceSource = source, UsesContext = usesContext, Parameters = [.. list], Result = result, ResultCheck = check,
             MinArity = firstOptional >= 0 ? firstOptional : list.Count > 0 && list[^1].Shape == Shape.Params ? list.Count - 1 : list.Count,
         };
     }
@@ -307,6 +359,11 @@ internal sealed class DelegatePlan
         var ec = Expression.Parameter(typeof(ExtensionContext), "ec");
         var args = Expression.Parameter(typeof(ISequence[]), "args");
         var call = new List<Expression>();
+        if (InstanceSource != null)
+        {
+            var inst = Expression.Invoke(Expression.Constant(InstanceSource), ec);
+            call.Add(Expression.Convert(inst, Target.GetType().GetMethod("Invoke")!.GetParameters()[0].ParameterType));
+        }
         if (UsesContext) call.Add(ec);
         for (int i = 0; i < Parameters.Length; i++) call.Add(ParameterValue(i, name, c, args));
         Expression invoke = Expression.Invoke(Expression.Constant(Target, Target.GetType()), call);
@@ -338,8 +395,9 @@ internal sealed class DelegatePlan
         for (int i = 0; i < whats.Length; i++) whats[i] = What(name, i);
         return (c, ec, args) =>
         {
-            var values = new object?[plan.Parameters.Length + (plan.UsesContext ? 1 : 0)];
+            var values = new object?[plan.Parameters.Length + (plan.UsesContext ? 1 : 0) + (plan.InstanceSource != null ? 1 : 0)];
             int k = 0;
+            if (plan.InstanceSource != null) values[k++] = plan.InstanceSource(ec!);
             if (plan.UsesContext) values[k++] = ec;
             for (int i = 0; i < plan.Parameters.Length; i++)
             {
