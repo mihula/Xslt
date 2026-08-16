@@ -259,6 +259,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var resourcesByUri = new Dictionary<string, EnvResource>(StringComparer.Ordinal);
         Dictionary<string, ISequence>? collections = null;
         var paramList = new List<EnvParam>();
+        if (XQueryMode.Enabled) XQueryMode.SetResources(null);   // XQ8
         if (env != null)
         {
             var baseUri = new Uri(DirUri(env.BaseDir));
@@ -291,6 +292,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
                 if (v.Count == 1) req.InitialContextItem = v[0];   // a node, or (XSLT 3.0) any other item
             }
             foreach (var r in env.Resources.Where(r => r.Uri != null && r.File != null)) resourcesByUri[new Uri(baseUri, r.Uri!).AbsoluteUri] = r;
+            if (XQueryMode.Enabled) XQueryMode.SetResources(env.Resources.Where(r => r.Uri != null && r.File != null).ToDictionary(r => new Uri(baseUri, r.Uri!).AbsoluteUri, r => Path.Combine(env.BaseDir, r.File!)));   // XQ8
             if (env.Collections.Count > 0)
             {
                 collections = new Dictionary<string, ISequence>(StringComparer.Ordinal);

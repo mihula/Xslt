@@ -32,7 +32,7 @@ public sealed class XsltSecurityOptions
     /// <summary>Resource limits carried into the policy (only <see cref="SecurityLimits.MaxEntityCharacters"/> is mirrored by <see cref="MaxCharactersFromEntities"/>; the other limits are not yet enforced).</summary>
     public SecurityLimits Limits { get; set; } = DefaultLimits;
     /// <summary>Enabled capabilities (default: dynamic evaluation and <c>fn:transform</c> on). <c>Network</c>, <c>ExternalDtd</c> and <c>ResultDocumentFiles</c> are derived by <see cref="Build"/>.</summary>
-    public SecurityFeatures Features { get; set; } = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform;
+    public SecurityFeatures Features { get; set; } = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.LoadXQueryModule;
     /// <summary>Message redaction.</summary>
     public SecurityRedaction Redaction { get; set; } = DefaultRedaction;
 
@@ -74,7 +74,7 @@ public sealed class XsltSecurityOptions
     /// <summary>Freezes the current settings into an immutable policy.</summary>
     public SecurityPolicy Build()
     {
-        var features = Features & (SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.Environment | SecurityFeatures.ExtensionFunctions);
+        var features = Features & (SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.LoadXQueryModule | SecurityFeatures.Environment | SecurityFeatures.ExtensionFunctions);
         if (AllowNetwork) features |= SecurityFeatures.Network;
         if (Dtd == DtdMode.ExternalSubset) features |= SecurityFeatures.ExternalDtd;
         if (ResultDocumentAccess != FileAccessMode.Deny) features |= SecurityFeatures.ResultDocumentFiles;

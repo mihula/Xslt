@@ -52,7 +52,11 @@ public sealed class Misc31FunctionsModule : IFunctionModule
 
         // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
         // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
-        r.RegisterFn("load-xquery-module", 1, 2, static (_, _) => throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor"), V31);
+        // XQ8: the loader is a hook (Xslt.XQuery installs one); the default raises FOQM0006.
+        r.RegisterFn("load-xquery-module", 1, 2, static (c, a) =>
+            a[0].Count == 1 && (a.Length == 1 || (a[1].Count == 1 && a[1][0] is XdmMap))
+                ? c.XQueryLoader.LoadModule(a[0][0].StringValue, a.Length > 1 ? (XdmMap)a[1][0] : null, c)
+                : throw new XPathException("XPTY0004", "fn:load-xquery-module: the arguments must be a single xs:string and a single map"), V31);
         // xs:error (XSD 1.1): a type without values; its constructor function accepts only the empty sequence.
         var errorName = new QName(FunctionLibrary.XsNamespace, "error");
         r.Register(errorName, 1, 1, static (_, a) => a[0].Count == 0 ? Seq.Empty : throw new XPathException("FORG0001", "No value can be cast to xs:error"), V31);

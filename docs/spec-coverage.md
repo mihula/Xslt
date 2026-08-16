@@ -39,7 +39,7 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | `fn:format-integer`, `fn:format-number`, `fn:parse-ietf-date`, `fn:random-number-generator`, `fn:collation-key`, `fn:contains-token`, `fn:path`, `fn:has-children`, `fn:innermost`, `fn:outermost`, environment and `unparsed-text-lines` functions | supported | |
 | `fn:parse-xml`, `fn:parse-xml-fragment`, `fn:serialize` | supported | Through host seams (`IXmlParserHook`, `ISerializerHook`); `Serialization31` provides the standalone serializer. |
 | `fn:transform` | supported | Implemented by `Xslt.Transform` through `ITransformHook`; a host that does not register it gets an error. |
-| `fn:load-xquery-module` | not supported | Registered as a stub that raises FOQM0006. |
+| `fn:load-xquery-module` | optional (needs `Xslt.XQuery`) | Raises FOQM0006 until a host calls `XQueryEngine.Install()` (opt-in, see [xquery-design.md](xquery-design.md) XQ8); then it loads library modules with the options `xquery-version`, `location-hints`, `context-item`, `variables`, `vendor-options` (ignored) and `content-type` (ignored). Governed by `SecurityFeatures.LoadXQueryModule`. |
 | Schema-related and XSD 1.1 features | not supported | Planned (XSD 1.0 first, XSD 1.1 later): [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 
 ## XSLT 2.0
@@ -104,6 +104,6 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 
 ## Out of scope today
 
-- **XQuery.** In progress, see [roadmap](roadmap.md#xquery). Today `Xslt.XQuery` is a foundation shell that runs prolog-free queries only; the QT3 suite's XQuery-dependent tests (about 9,000) are skipped by the XPath runs, `fn:load-xquery-module` is a stub raising FOQM0006, and the `xquery_invocation` feature of XSLT 3.0 is not provided.
+- **XQuery.** In progress, see [roadmap](roadmap.md#xquery). Today `Xslt.XQuery` is a foundation shell that runs prolog-free queries only; the QT3 suite's XQuery-dependent tests (about 9,000) are skipped by the XPath runs, `fn:load-xquery-module` works once a host calls `XQueryEngine.Install()` (XQ8; FOQM0006 otherwise), and the `xquery_invocation` feature of XSLT 3.0 is not marked supported by the runners.
 - **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported today, planned (XSD 1.0 first, opt-in), foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). Tests that need them are classified and skipped by the runners.
 - **Host extension functions**: not supported today, planned and in design ([roadmap](roadmap.md)). **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now.

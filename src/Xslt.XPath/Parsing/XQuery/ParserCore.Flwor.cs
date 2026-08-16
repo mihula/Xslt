@@ -180,7 +180,7 @@ internal sealed partial class ParserCore
             }
             string? collation = null;
             if (IsKw("collation")) { Advance(); collation = ParseUriLiteral(); }
-            specs.Add(new OrderSpec(key, desc, emptyGreatest, collation));
+            specs.Add(new OrderSpec(key, desc, emptyGreatest ?? (_settings.EmptyGreatest ? true : null), collation));   // the prolog's "declare default order empty greatest" of this module (null = least)
             if (_cur.Kind != TokenKind.Comma) break;
             Advance();
         }

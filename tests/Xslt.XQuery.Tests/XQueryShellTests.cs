@@ -5,6 +5,7 @@ using Xslt.XQuery;
 
 namespace Xslt.XQuery.Tests;
 
+[Collection("XQuery registry")]
 public class XQueryShellTests
 {
     [Fact]
@@ -29,7 +30,11 @@ public class XQueryShellTests
     [Fact]
     public void InstallIsIdempotent()
     {
-        XQueryEngine.Install();
-        XQueryEngine.Install();
+        try
+        {
+            XQueryEngine.Install();
+            XQueryEngine.Install();
+        }
+        finally { XQueryEngine.Uninstall(); }
     }
 }

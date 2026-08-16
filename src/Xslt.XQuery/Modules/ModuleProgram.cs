@@ -30,15 +30,16 @@ internal sealed class ModuleProgram
         _cache = cache;
     }
 
-    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns, IModuleResolver? resolver, ConcurrentDictionary<string, ParsedModule> cache, out ModuleProgram program)
+    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns, IModuleResolver? resolver, ConcurrentDictionary<string, ParsedModule> cache, out ModuleProgram program, string? location = null, string? selfKey = null)
     {
         program = new ModuleProgram(host, resolver, cache);
-        return program.Build(source, ast, ns);
+        return program.Build(source, ast, ns, location, selfKey);
     }
 
-    private QueryModule Build(string source, ModuleAst ast, StaticNamespaces ns)
+    private QueryModule Build(string source, ModuleAst ast, StaticNamespaces ns, string? location, string? selfKey)
     {
-        Main = QueryModule.Prepare(source, ast, _host, ns);
+        Main = QueryModule.Prepare(source, ast, _host, ns, location);
+        if (selfKey != null) _byKey[selfKey] = Main;   // a library compiled on its own (XQ8): its own import of itself, or a cycle back to it, finds this module instead of loading a copy
         Modules.Add(Main);
         LoadImports(Main);
         if (ast.Version == "1.0") CheckNoCycles();   // XQuery 3.0 allows circular imports; 1.0 does not (XQST0093)

@@ -210,6 +210,7 @@ public sealed partial class XsltTransformation
         {
             var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy, run.Budget, NestingDepth), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
             c.SetRunSecurity(policy, run.Budget);
+            if (XQueryHookRegistry.ForRun(policy, run.Budget) is { } xqueryLoader) c.XQueryLoader = xqueryLoader;   // XQ8: null (one static read) unless the host installed the XQuery engine
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
