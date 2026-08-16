@@ -330,7 +330,7 @@ internal static class CoreFunctions
         if (x is XdmArray ax) return y is XdmArray ay && ArraysEqual(ax, ay, DeepEqualSeq);
         if (y is XdmMap or XdmArray) return false;
         if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
-        return AtomicEq((IAtomicValue)x, (IAtomicValue)y, true);
+        return AtomicEq(Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)x), Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)y), true);   // a schema type label does not take part in the comparison
     }
 
     private static List<INode> SignificantChildren(INode n)

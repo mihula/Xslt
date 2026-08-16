@@ -129,7 +129,11 @@ public sealed class XPathExpression
                     foreach (var st in p.Steps)
                     {
                         if (st.Expression != null) Check(st.Expression, vars);
-                        if (st.AxisStep is { } ax) foreach (var pr in ax.Predicates) Check(pr, vars);
+                        if (st.AxisStep is { } ax)
+                        {
+                            CheckNodeTestType(ax.Test);
+                            foreach (var pr in ax.Predicates) Check(pr, vars);
+                        }
                     }
                     break;
                 case MapConstructor mc:
@@ -155,8 +159,7 @@ public sealed class XPathExpression
             if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31)
                 && !(AtomicTypes.TryResolveSchemaType(name, sc.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType)))   // an atomic or union type of the in-scope schema
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
-            if (t.KindNodeTest is { TypeName: { } typeName } && sc.Schema.IsSchemaAware && !sc.Schema.TryGetType(typeName, out _))
-                throw new XPathStaticException("XPST0008", $"The type {typeName} of the element or attribute test is not in the in-scope schema types");
+            if (t.KindNodeTest is { } nodeTest) CheckNodeTestType(nodeTest);
             if (t.Function is { } fn)
             {
                 if (fn.Params != null) foreach (var p in fn.Params) CheckItemType(p);
@@ -168,6 +171,15 @@ public sealed class XPathExpression
                 if (mt.Value != null) CheckItemType(mt.Value);
             }
             if (t.Array is { Member: { } member }) CheckItemType(member);
+        }
+
+        /// <summary>XPST0008 for a type name in <c>element(N, T)</c> / <c>attribute(N, T)</c> (also inside <c>document-node(...)</c>) that the in-scope schema does not know; only with a schema-aware context (without one such a test never matches).</summary>
+        private void CheckNodeTestType(in NodeTest test)
+        {
+            if (!sc.Schema.IsSchemaAware) return;
+            if (test.TypeName is { } typeName && !sc.Schema.TryGetType(typeName, out _))
+                throw new XPathStaticException("XPST0008", $"The type {typeName} of the element or attribute test is not in the in-scope schema types");
+            if (test.ContentTest is { } inner) CheckNodeTestType(inner);
         }
 
         private void CheckCastTarget(QName target)

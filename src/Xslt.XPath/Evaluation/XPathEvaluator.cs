@@ -491,6 +491,7 @@ public static partial class XPathEvaluator
         XsDecimal d => !d.IsBig && d.Value == pos,
         XsDouble d => d.Value == pos,
         XsFloat f => f.Value == pos,
+        Xslt.XPath.Schema.XsAnnotated l => PositionMatches(l.Value, pos),   // a schema type label does not change the position
         _ => false,
     };
 

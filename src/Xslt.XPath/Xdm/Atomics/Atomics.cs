@@ -54,7 +54,10 @@ public static partial class Atomics
         int n = seq.Count;
         if (n == 0) return [];
         for (int i = 0; i < n; i++)
-            if (seq[i] is XdmArray || IsTyped(seq[i])) return AtomizeWithArrays(seq, keepLabels: false);
+        {
+            var item = seq[i];   // one indexer call per item (a lazy range creates the item in the indexer)
+            if (item is XdmArray || IsTyped(item)) return AtomizeWithArrays(seq, keepLabels: false);
+        }
         var r = new IAtomicValue[n];
         for (int i = 0; i < n; i++) r[i] = AtomizeItem(seq[i]);
         return r;
@@ -88,20 +91,34 @@ public static partial class Atomics
     public static ISequence AtomizeToSequenceTyped(ISequence seq)
     {
         int n = seq.Count;
-        bool allAtomic = true, typed = false;
+        // Same single pass with early exit as AtomizeToSequence for untyped input; a typed node or an array means the label-keeping path.
         for (int i = 0; i < n; i++)
         {
             var item = seq[i];
-            if (item is not IAtomicValue) { allAtomic = false; if (IsTyped(item)) typed = true; else if (item is XdmArray) typed = true; }
+            if (item is not IAtomicValue)
+                return item is XdmArray || IsTyped(item) || ContainsTypedFrom(seq, i + 1) ? new ArraySequence(AtomizeWithArrays(seq, keepLabels: true)) : new ArraySequence(Atomize(seq));
         }
-        if (allAtomic) return seq;
-        return typed ? new ArraySequence(AtomizeWithArrays(seq, keepLabels: true)) : new ArraySequence(Atomize(seq));
+        return seq;
     }
 
     /// <summary>True when the sequence holds an array or an element or attribute of a schema-annotated tree (they atomize to zero or more values, so the caller must use <see cref="AtomizeToSequence"/>).</summary>
     public static bool ContainsArray(ISequence s)
     {
-        for (int i = 0; i < s.Count; i++) if (s[i] is XdmArray || IsTyped(s[i])) return true;
+        for (int i = 0; i < s.Count; i++)
+        {
+            var item = s[i];
+            if (item is XdmArray || IsTyped(item)) return true;
+        }
+        return false;
+    }
+
+    private static bool ContainsTypedFrom(ISequence s, int start)
+    {
+        for (int i = start; i < s.Count; i++)
+        {
+            var item = s[i];
+            if (item is XdmArray || IsTyped(item)) return true;
+        }
         return false;
     }
 
@@ -111,7 +128,10 @@ public static partial class Atomics
         int n = seq.Count;
         bool allAtomic = true;
         for (int i = 0; i < n; i++)
-            if (seq[i] is not IAtomicValue || seq[i] is Schema.XsAnnotated) { allAtomic = false; break; }   // a labelled value is rebuilt without its label
+        {
+            var item = seq[i];
+            if (item is not IAtomicValue || item is Schema.XsAnnotated) { allAtomic = false; break; }   // a labelled value is rebuilt without its label
+        }
         if (allAtomic) return seq;
         return new ArraySequence(Atomize(seq));
     }

@@ -12,7 +12,7 @@ The single plan of the project: a feature list, big picture only. Goal: a univer
 | XPath 3.1 language: function items, maps, arrays, `let`, `!`, `\|\|`, `=>`, lookup | done | [architecture.md](architecture.md#language-versions-and-function-modules) |
 | F&O 3.1: higher-order, map/array, math, JSON, `format-integer`, `parse-xml`, `serialize`, `random-number-generator`, `fn:transform` | done | [spec-coverage.md](spec-coverage.md) |
 | Arbitrary-precision `xs:decimal` (`div` and double casts are limited to `System.Decimal` precision) | partial | [xpath-support.md](xpath-support.md#types) |
-| Schema-aware XPath (typed nodes, `schema-element`, user-defined types) | planned, foundation in progress | [Schema awareness](#schema-awareness-and-xsd-validation) |
+| Schema-aware XPath (typed nodes, `schema-element`, user-defined types) | engine side done (SC6: typed atomization, `fn:data`/`fn:nilled`, kind tests, casts and constructors for user types; opt-in); runner wiring (SC7) and the XSLT side (SC8, SC9) open | [Schema awareness](#schema-awareness-and-xsd-validation) |
 | Static typing feature | open, not planned for now | [spec-coverage.md](spec-coverage.md#out-of-scope-today) |
 
 ## XSLT
@@ -98,7 +98,7 @@ Today nodes atomize to `xs:untypedAtomic` and `xsl:import-schema` raises XTSE165
 | --- | --- | --- |
 | 1. Analysis and task plan | Scope, architecture, measured test counts, breakdown into tasks and waves | done |
 | 2. Foundation | Component model classes, schema project and interfaces, annotation storage on the XDM that stays empty for untyped documents, runner columns, type-label design for atomic values (SC0: wrapper `XsAnnotated`, option B, chosen on allocation measurements, see [schema-design.md](schema-design.md) section 3a) | done |
-| 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | open |
+| 3. XSD core | Simple types (facets, list/union, built-ins), XSD loader (imports, includes), complex types and content models, typed XDM and schema-aware XPath | simple types, loader, content models and typed XDM / schema-aware XPath (SC6, see [schema-design.md](schema-design.md) section 3e) done |
 | 4. Validation | Validator over XDM trees, identity constraints, ID/IDREF | open |
 | 5. XSLT integration | `xsl:import-schema`, `xsl:validate`, `validation`/`type` attributes, `default-validation`, typed atomization, `schema-element`/`schema-attribute`, validation of result trees | open |
 | 6. Streaming validation and long tail | Validation over the streaming cursor, remaining conformance clusters | open |
