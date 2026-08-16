@@ -156,7 +156,6 @@ public sealed class XQueryExecutable
     /// <summary>Serializes <paramref name="result"/> (the value of <see cref="Evaluate(DynamicContext)"/>) as text with the parameters of <see cref="GetSerializationParameters"/>.</summary>
     public string Serialize(XdmSequence result, XdmMap? parameters = null, XQueryContext? context = null)
     {
-        ArgumentNullException.ThrowIfNull(result);
         var dyn = Dynamic(context);
         return XQueryOutput.Serialize(result, XQueryOutput.Resolve(_module.Static, _module.Options, dyn, parameters), dyn.Security);
     }
@@ -164,7 +163,6 @@ public sealed class XQueryExecutable
     /// <summary>Serializes <paramref name="result"/> with explicit parameters, ignoring the query's output declarations.</summary>
     public string Serialize(XdmSequence result, Xslt.XPath.Serialization31.SerializationParameters parameters, XQueryContext? context = null)
     {
-        ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(parameters);
         return XQueryOutput.Serialize(result, parameters, Dynamic(context).Security);
     }
