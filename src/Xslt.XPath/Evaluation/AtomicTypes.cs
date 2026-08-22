@@ -91,7 +91,7 @@ internal static partial class AtomicTypes
     {
         if (t.TypeName is not { } tn) return true;
         if (tn.Namespace != XsNs) return false;
-        return attribute ? tn.Local is "untypedAtomic" or "anyAtomicType" or "anySimpleType" : tn.Local is "untyped" or "anyType";
+        return attribute ? tn.Local is "untypedAtomic" or "anyAtomicType" or "anySimpleType" or "anyType" : tn.Local is "untyped" or "anyType";
     }
 
     /// <summary><c>document-node(element(...))</c>: exactly one element child, no text children, and that element matches the inner test.</summary>

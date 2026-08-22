@@ -10,6 +10,7 @@ internal sealed partial class ParserCore
     {
         expr = null!;
         if (_cur.Kind != TokenKind.Name) return false;
+        if (TryParseQuantifiedXQuery(out expr)) return true;
         if (!(IsKw("for") || IsKw("let"))) return false;
         var next = Peek();
         bool isWindow = IsKw("for") && next.Kind == TokenKind.Name
@@ -46,6 +47,38 @@ internal sealed partial class ParserCore
         }
         ExpectKw("return");
         expr = new Flwor(clauses.ToArray(), ParseExprSingle());
+        return true;
+    }
+
+    /// <summary>XQuery quantified expression with optional <c>as SequenceType</c> per binding (XQ9a). Untyped bindings produce the plain
+    /// <see cref="Quantified"/> node; typed ones are rewritten to a FLWOR (type checked per bound item, XPTY0004) wrapped in a quantification.</summary>
+    private bool TryParseQuantifiedXQuery(out Expr expr)
+    {
+        expr = null!;
+        if (_cur.Kind != TokenKind.Name || !(IsKw("some") || IsKw("every")) || !IsFollowedBy(TokenKind.Dollar)) return false;
+        bool every = IsKw("every");
+        var bindings = new List<ForBinding>();
+        var clauses = new List<FlworClause>();
+        bool typed = false;
+        do
+        {
+            Advance(); // 'some' / 'every' / ','
+            var v = ParseVarName();
+            var type = ParseOptionalTypeDecl();
+            ExpectKw("in");
+            var inExpr = ParseExprSingle();
+            bindings.Add(new ForBinding(v, inExpr));
+            clauses.Add(new ForClause(v, type, false, null, inExpr));
+            typed |= type != null;
+        } while (_cur.Kind == TokenKind.Comma);
+        ExpectKw("satisfies");
+        var satisfies = ParseExprSingle();
+        if (!typed) { expr = new Quantified(every, bindings.ToArray(), satisfies); return true; }
+        var cond = every ? (Expr)new If(satisfies, new Literal(XsBoolean.Of(false)), new Literal(XsBoolean.Of(true))) : satisfies;
+        clauses.Add(new WhereClause(cond));
+        var flwor = new Flwor(clauses.ToArray(), new Literal(XsBoolean.Of(true)));
+        var tmp = new QName("urn:xslt-lib:quantified", "q");
+        expr = new Quantified(every, new[] { new ForBinding(tmp, flwor) }, new Literal(XsBoolean.Of(every ? false : true)));
         return true;
     }
 

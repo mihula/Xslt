@@ -150,8 +150,104 @@ public sealed class XPathExpression
                 case Treat t: CheckItemType(t.Type); Check(t.Operand, vars); break;
                 case Cast c: CheckCastTarget(c.Target); Check(c.Operand, vars); break;
                 case Castable ca: CheckCastTarget(ca.Target); Check(ca.Operand, vars); break;
+                case XQueryExpr xq: CheckXQuery(xq, vars); break;
             }
         }
+
+        private static IReadOnlySet<QName>? Ext(IReadOnlySet<QName>? vars, QName? name) =>
+            vars != null && name is { } n ? new ExtendedNameSet(vars, n) : vars;
+
+        private void CheckOptionalType(SequenceType? t) { if (t != null) CheckItemType(t); }
+
+        /// <summary>XQuery expression forms (XQ9a): the same static checks as the XPath forms (undeclared variables, unknown functions and types), with the XQuery scoping rules.</summary>
+        private void CheckXQuery(XQueryExpr e, IReadOnlySet<QName>? vars)
+        {
+            switch (e)
+            {
+                case Flwor f:
+                {
+                    var cur = vars;
+                    foreach (var cl in f.Clauses)
+                    {
+                        switch (cl)
+                        {
+                            case ForClause fc:
+                                Check(fc.In, cur); CheckOptionalType(fc.Type);
+                                cur = Ext(Ext(cur, fc.Var), fc.PositionVar);
+                                break;
+                            case LetClause lc:
+                                Check(lc.Value, cur); CheckOptionalType(lc.Type);
+                                cur = Ext(cur, lc.Var);
+                                break;
+                            case WhereClause wc: Check(wc.Condition, cur); break;
+                            case CountClause cc: cur = Ext(cur, cc.Var); break;
+                            case GroupByClause gb:
+                            {
+                                var after = cur;
+                                foreach (var sp in gb.Specs)
+                                {
+                                    if (sp.Value != null) Check(sp.Value, cur);
+                                    CheckOptionalType(sp.Type);
+                                    after = Ext(after, sp.Var);
+                                }
+                                cur = after;
+                                break;
+                            }
+                            case OrderByClause ob: foreach (var sp in ob.Specs) Check(sp.Key, cur); break;
+                            case WindowClause w:
+                            {
+                                Check(w.In, cur); CheckOptionalType(w.Type);
+                                var inner = cur;
+                                inner = Ext(Ext(Ext(Ext(inner, w.Start.Current), w.Start.Position), w.Start.Previous), w.Start.Next);
+                                Check(w.Start.When, inner);
+                                if (w.End is { } end)
+                                {
+                                    inner = Ext(Ext(Ext(Ext(inner, end.Current), end.Position), end.Previous), end.Next);
+                                    Check(end.When, inner);
+                                }
+                                cur = Ext(inner, w.Var);
+                                break;
+                            }
+                        }
+                    }
+                    Check(f.Return, cur);
+                    break;
+                }
+                case Typeswitch ts:
+                    Check(ts.Operand, vars);
+                    foreach (var cs in ts.Cases)
+                    {
+                        foreach (var t in cs.Types) CheckItemType(t);
+                        Check(cs.Return, Ext(vars, cs.Var));
+                    }
+                    Check(ts.Default, Ext(vars, ts.DefaultVar));
+                    break;
+                case TryCatch tc:
+                {
+                    Check(tc.Try, vars);
+                    var catchVars = vars;
+                    if (catchVars != null)
+                        foreach (var n in ErrVariables) catchVars = new ExtendedNameSet(catchVars, new QName(ErrNamespace, n, "err"));
+                    foreach (var cc in tc.Catches) Check(cc.Body, catchVars);
+                    break;
+                }
+                case ExtensionExpr ex: if (ex.Body != null) Check(ex.Body, vars); break;
+                case OrderedExpr oe: Check(oe.Body, vars); break;
+                case ValidateExpr ve: Check(ve.Body, vars); break;
+                case DirElem de:
+                    foreach (var a in de.Attributes) foreach (var p in a.Parts) Check(p, vars);
+                    foreach (var c in de.Content) Check(c, vars);
+                    break;
+                case ComputedConstructor cc2:
+                    if (cc2.NameExpr != null) Check(cc2.NameExpr, vars);
+                    if (cc2.Content != null) Check(cc2.Content, vars);
+                    break;
+                case StringConstructor sc2: foreach (var p in sc2.Parts) Check(p, vars); break;
+            }
+        }
+
+        private const string ErrNamespace = "http://www.w3.org/2005/xqt-errors";
+        private static readonly string[] ErrVariables = ["code", "description", "value", "module", "line-number", "column-number", "additional"];
 
         // Type names are always statically known: an unknown atomic type is XPST0051 (XPST0080 for a cast to an abstract type).
         private void CheckItemType(SequenceType t)
@@ -176,11 +272,25 @@ public sealed class XPathExpression
         /// <summary>XPST0008 for a type name in <c>element(N, T)</c> / <c>attribute(N, T)</c> (also inside <c>document-node(...)</c>) that the in-scope schema does not know; only with a schema-aware context (without one such a test never matches).</summary>
         private void CheckNodeTestType(in NodeTest test)
         {
-            if (!sc.Schema.IsSchemaAware) return;
+            if (!sc.Schema.IsSchemaAware)
+            {
+                // XQuery (XQ9a): without an imported schema only the built-in types are in scope; any other type name is XPST0008.
+                if (sc.LanguageVersion == XPathLanguageVersion.XQuery31)
+                {
+                    if (test.TypeName is { } builtin && !IsBuiltInSchemaType(builtin))
+                        throw new XPathStaticException("XPST0008", $"The type {builtin} of the element or attribute test is not in the in-scope schema types");
+                    if (test.ContentTest is { } inner0) CheckNodeTestType(inner0);
+                }
+                return;
+            }
             if (test.TypeName is { } typeName && !sc.Schema.TryGetType(typeName, out _))
                 throw new XPathStaticException("XPST0008", $"The type {typeName} of the element or attribute test is not in the in-scope schema types");
             if (test.ContentTest is { } inner) CheckNodeTestType(inner);
         }
+
+        private static bool IsBuiltInSchemaType(QName t) =>
+            t.Namespace == AtomicTypes.XsNamespace
+            && (t.Local is "anyType" or "untyped" or "anySimpleType" or "NMTOKENS" or "IDREFS" or "ENTITIES" || AtomicTypes.IsKnownItemType(t, true));
 
         private void CheckCastTarget(QName target)
         {

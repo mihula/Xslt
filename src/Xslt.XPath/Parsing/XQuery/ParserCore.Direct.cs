@@ -175,7 +175,25 @@ internal sealed partial class ParserCore
             if (t.Kind == TokenKind.Eof) throw Fail("unterminated enclosed expression", pos);
             if (t.Kind == TokenKind.LBrace) depth++;
             else if (t.Kind == TokenKind.RBrace && --depth == 0) return t.Start + 1;
+            else if (t.Kind == TokenKind.StringConstructorStart) lx.Seek(SkipStringConstructor(t.Start + t.Length));
         }
+    }
+
+    /// <summary>Position after the <c>]``</c> that closes the string constructor whose content starts at <paramref name="pos"/>; the content is not token-lexable, so it is scanned by characters and nested <c>`{ ... }`</c> through <see cref="SkipEnclosed"/>.</summary>
+    private int SkipStringConstructor(int pos)
+    {
+        int start = pos;
+        while (pos < _src.Length)
+        {
+            if (_src[pos] == '`' && pos + 1 < _src.Length && _src[pos + 1] == '{')
+            {
+                pos = SkipEnclosed(pos + 1);
+                if (pos < _src.Length && _src[pos] == '`') pos++;
+            }
+            else if (_src[pos] == ']' && pos + 2 < _src.Length &&_src[pos + 1] == '`' && _src[pos + 2] == '`') return pos + 3;
+            else pos++;
+        }
+        throw Fail("unterminated string constructor", start);
     }
 
     // ---------------------------------------------------------------- attribute values
