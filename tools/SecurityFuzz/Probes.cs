@@ -169,13 +169,8 @@ public static class Probes
             Sheet("<xsl:evaluate xpath=\"'" + Rep("(", n) + "1" + Rep(")", n) + "'\"/>"), "<doc/>", p)));
         // Self test of the runner: this probe overflows the stack on purpose (the child process dies, the parent reports CRASH).
         Add("selftest-crash", "selftest", ["ok"], (n, p) => Classify(() => _ = Overflow(0)), 1);
-        var known = new Dictionary<string, string>
-        {
-            ["value-deep-equal-array"] = "SEC11-F1", ["value-flatten-array"] = "SEC11-F1", ["value-serialize-json-array"] = "SEC11-F1", ["value-serialize-adaptive-array"] = "SEC11-F1",
-            ["value-atomize-array"] = "SEC11-F1", ["value-deep-equal-map"] = "SEC11-F1", ["value-serialize-json-map"] = "SEC11-F1", ["xsl-deep-array-in-run"] = "SEC11-F1",
-            ["regex-nested-groups"] = "SEC11-F2", ["parse-json-deep-objects"] = "SEC11-F5",
-            ["xsl-variable-chain-large"] = "SEC11-F3", ["xsl-deep-array-in-run-1m"] = "SEC11-F1", ["xsl-regex-nested-groups-3m"] = "SEC11-F2", ["selftest-crash"] = "SELFTEST",
-        };
+        // SEC13 fixed SEC11-F1, F2, F3 and F5: only the self test crashes on purpose. The Known mechanism stays for the next finding.
+        var known = new Dictionary<string, string> { ["selftest-crash"] = "SELFTEST" };
         // regex-in-run and deep-array-in-run: the same bombs as value-*/regex-nested-groups, but inside an XSLT run (big stack); the array one needs 1 000 000 levels to say anything
         Add("xsl-regex-nested-groups", "parser", depthOrOk, (n, p) => Classify(() => RunXslt(
             Sheet("<xsl:value-of select=\"matches('a', '" + Rep("(", n) + "a" + Rep(")", n) + "')\"/>"), "<doc/>", p)));

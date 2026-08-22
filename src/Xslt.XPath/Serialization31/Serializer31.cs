@@ -50,6 +50,7 @@ public static class Serializer31
 
     private static void Flatten(ISequence items, List<IItem> into)
     {
+        StackGuard.Check();
         foreach (var item in items)
         {
             if (item is XdmArray a) { foreach (var m in a.Members) Flatten(m, into); }
@@ -112,6 +113,7 @@ public static class Serializer31
 
     private static void JsonItem(IItem item, JsonTextWriter w, SerializationParameters p, Func<int, bool>? canEncode)
     {
+        StackGuard.Check();
         switch (item)
         {
             case XdmMap m:
@@ -180,6 +182,7 @@ public static class Serializer31
 
     private static void AdaptiveItem(IItem item, StringBuilder sb, SerializationParameters p)
     {
+        StackGuard.Check();
         switch (item)
         {
             case XdmMap m:

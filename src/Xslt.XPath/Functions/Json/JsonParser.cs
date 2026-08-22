@@ -119,6 +119,7 @@ internal sealed class JsonParser
     private JNode Value(int depth)
     {
         if (depth > 2000) throw Error("nesting too deep");
+        StackGuard.Check();   // SEC13 (SEC11-F5): 2000 levels do not fit a small thread stack; XSEC0002 instead of a stack overflow
         if (_i >= _s.Length) throw Error("unexpected end of input");
         char c = _s[_i];
         switch (c)

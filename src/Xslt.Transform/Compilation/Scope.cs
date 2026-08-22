@@ -51,6 +51,37 @@ internal sealed class NsInfo
 
 internal sealed record VarChain(QName Name, VarChain? Next);
 
+/// <summary>The local variables of a <see cref="VarChain"/> on top of a shared base set, without copying either (O(1) to build; a lookup walks the chain, which is short in real stylesheets and finds the nearest variable first).</summary>
+internal sealed class LocalNameSet(VarChain locals, IReadOnlySet<QName> baseSet) : IReadOnlySet<QName>
+{
+    private HashSet<QName>? _all;
+    private HashSet<QName> All
+    {
+        get
+        {
+            if (_all != null) return _all;
+            var s = new HashSet<QName>(baseSet);
+            for (var v = locals; v != null; v = v.Next) s.Add(v.Name);
+            return _all = s;
+        }
+    }
+
+    public int Count => All.Count;
+    public bool Contains(QName item)
+    {
+        for (var v = locals; v != null; v = v.Next) if (v.Name.Equals(item)) return true;
+        return baseSet.Contains(item);
+    }
+    public System.Collections.Generic.IEnumerator<QName> GetEnumerator() => All.GetEnumerator();
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    public bool IsProperSubsetOf(IEnumerable<QName> other) => All.IsProperSubsetOf(other);
+    public bool IsProperSupersetOf(IEnumerable<QName> other) => All.IsProperSupersetOf(other);
+    public bool IsSubsetOf(IEnumerable<QName> other) => All.IsSubsetOf(other);
+    public bool IsSupersetOf(IEnumerable<QName> other) => All.IsSupersetOf(other);
+    public bool Overlaps(IEnumerable<QName> other) => All.Overlaps(other);
+    public bool SetEquals(IEnumerable<QName> other) => All.SetEquals(other);
+}
+
 /// <summary>
 /// Compile-time scope of one stylesheet element: namespaces, xpath-default-namespace, excluded prefixes, base URI and the
 /// local variables visible to following siblings. Immutable; <see cref="Enter"/> and <see cref="WithVariable"/> derive new scopes.
@@ -221,11 +252,8 @@ internal sealed class Scope
         // XPath language level of every expression of the stylesheet follows the processor mode (docs/xpath31-plan.md, decision 1).
         b.LanguageVersion(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 ? XPathLanguageVersion.XPath20 : XPathLanguageVersion.XPath31);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
-        b.AddVariable(Runtime.CurrentHolder.VariableName);
-        b.AddVariable(Text.RegexGroupHolder.VariableName);
-        b.AddVariable(Functions.Defined.RunStateHolder.VariableName);
-        foreach (var g in _cc.GlobalVariableNames) if (_cc.GlobalUnderDeclaration is not { } own || g != own) b.AddVariable(g);
-        for (var v = Vars; v != null; v = v.Next) b.AddVariable(v.Name);
+        // The reserved variables, the globals and the local variables as one persistent set: the locals are the linked VarChain, shared by all scopes that extend it.
+        b.VariableNames(Vars == null ? _cc.StaticVariableBase() : new LocalNameSet(Vars, _cc.StaticVariableBase()));
         var built = b.Build();
         return _cc.SchemaSet is { } schema ? built.WithSchema(schema) : built;   // SC8: schema-aware stylesheets only
     }

@@ -13,6 +13,7 @@ internal static class ItemRules
     public static IEnumerable<IItem> Flatten(IItem item)
     {
         if (item is not XdmArray a) { yield return item; yield break; }
+        RecursionGuard.Check();
         foreach (var member in a.Members)
             foreach (var m in member)
                 foreach (var x in Flatten(m)) yield return x;

@@ -162,6 +162,7 @@ public sealed class ContentBuilder
 
     private void AddItem(IItem item, ref System.Text.StringBuilder? run)
     {
+        if (item is XdmArray) StackGuard.Check();
         switch (item)
         {
             case IAtomicValue a:
