@@ -40,10 +40,14 @@ internal static class BuiltInRules
         switch (info.OnNoMatch)
         {
             case OnNoMatch.ShallowCopy:
-                new CopyInstruction(true, [], new SequenceConstructor([new ApplyToChildren(passed, true)], false)).Execute(focus, output);
+            {
+                Instruction copy = new CopyInstruction(true, [], new SequenceConstructor([new ApplyToChildren(passed, true)], false));
+                if (run.Model.SchemaAware) copy = Validation.ValidationDecorators.Preserve(copy);   // XSLT 3.0 6.7.3: the rule is xsl:copy validation="preserve"
+                copy.Execute(focus, output);
                 break;
+            }
             case OnNoMatch.DeepCopy:
-                DeepCopy(node, output);
+                DeepCopy(ctx, node, output);
                 break;
             case OnNoMatch.ShallowSkip:
                 if (node.Kind is NodeKind.Document or NodeKind.Element) new ApplyToChildren(passed, true).Execute(focus, output);
@@ -54,12 +58,13 @@ internal static class BuiltInRules
         }
     }
 
-    private static void DeepCopy(INode node, IResultSink output)
+    private static void DeepCopy(ExecContext ctx, INode node, IResultSink output)
     {
+        bool preserve = ctx.Run.Model.SchemaAware;   // XSLT 3.0 6.7.2: the rule is xsl:copy-of validation="preserve"
         if (node.Kind == NodeKind.Document && output is SequenceSink)
         {
-            var tree = new TreeSink();
-            NodeCopier.Copy(tree, node, true);
+            var tree = preserve ? Output.AnnotationFactory.NewTree(null, false) : new TreeSink();
+            NodeCopier.Copy(tree, node, true, preserve);
             var copy = tree.Complete();
             Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, node);
             output.Item(copy.Root);
@@ -67,10 +72,10 @@ internal static class BuiltInRules
         else if (node.Kind == NodeKind.Element && output is SequenceSink seq)
         {
             seq.LastCompleted = null;
-            NodeCopier.Copy(output, node, true);
+            NodeCopier.Copy(output, node, true, preserve);
             if (seq.LastCompleted != null) Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
         }
-        else NodeCopier.Copy(output, node, true);
+        else NodeCopier.Copy(output, node, true, preserve);
     }
 
     /// <summary><c>xsl:apply-templates select="@*, node()" mode="#current"</c> (or <c>select="node()"</c>) on the context node, passing the parameters on.</summary>

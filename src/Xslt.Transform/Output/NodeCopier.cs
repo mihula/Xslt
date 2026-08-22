@@ -9,22 +9,32 @@ internal static class NodeCopier
     private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
 
     /// <summary>Copies <paramref name="node"/> and its subtree. <paramref name="copyNamespaces"/> controls whether in-scope namespaces of copied elements are emitted.</summary>
-    public static void Copy(IResultSink sink, INode node, bool copyNamespaces)
+    public static void Copy(IResultSink sink, INode node, bool copyNamespaces, bool preserve = false)
     {
         switch (node.Kind)
         {
             case NodeKind.Document:
-                foreach (var c in node.Children) Copy(sink, c, copyNamespaces);
+                foreach (var c in node.Children) Copy(sink, c, copyNamespaces, preserve);
                 break;
             case NodeKind.Element:
-                CopyElement(sink, node, null, copyNamespaces);
+                CopyElement(sink, node, null, copyNamespaces, preserve);
                 break;
-            case NodeKind.Attribute: sink.Attribute(node.Name, node.StringValue); break;
+            case NodeKind.Attribute:
+                if (preserve && node is XdmNode { TypeAnnotation: { } at }) sink.TypedAttribute(node.Name, node.StringValue, at);
+                else sink.Attribute(node.Name, node.StringValue);
+                break;
             case NodeKind.Text: sink.Text(node.StringValue); break;
             case NodeKind.Comment: sink.Comment(node.StringValue); break;
             case NodeKind.ProcessingInstruction: sink.ProcessingInstruction(node.Name.Local, node.StringValue); break;
             case NodeKind.Namespace: sink.Namespace(node.Name.Local, node.StringValue); break;
         }
+    }
+
+    /// <summary>The sink behind transparent wrappers: final-output-state checks (xsl:result-document, conditional content) must see the real sink.</summary>
+    public static IResultSink Unwrap(IResultSink sink)
+    {
+        while (sink.Wrapped is { } inner) sink = inner;
+        return sink;
     }
 
     /// <summary>Copies only the element start (name, namespaces); attributes and children are the caller's business.</summary>
@@ -58,16 +68,21 @@ internal static class NodeCopier
         return scope;
     }
 
-    private static void CopyElement(IResultSink sink, INode element, Dictionary<string, string>? parentScope, bool copyNamespaces)
+    private static void CopyElement(IResultSink sink, INode element, Dictionary<string, string>? parentScope, bool copyNamespaces, bool preserve)
     {
         sink.StartElement(element.Name);
         Dictionary<string, string>? scope = null;
         if (copyNamespaces) scope = EmitNamespaces(sink, element, parentScope);
-        foreach (var a in element.Attributes) sink.Attribute(a.Name, a.StringValue);
+        if (preserve && element is XdmNode { TypeAnnotation: { } et } xe) sink.ElementType(et, xe.IsNilled);
+        foreach (var a in element.Attributes)
+        {
+            if (preserve && a is XdmNode { TypeAnnotation: { } at }) sink.TypedAttribute(a.Name, a.StringValue, at);
+            else sink.Attribute(a.Name, a.StringValue);
+        }
         foreach (var c in element.Children)
         {
-            if (c.Kind == NodeKind.Element) CopyElement(sink, c, scope, copyNamespaces);
-            else Copy(sink, c, copyNamespaces);
+            if (c.Kind == NodeKind.Element) CopyElement(sink, c, scope, copyNamespaces, preserve);
+            else Copy(sink, c, copyNamespaces, preserve);
         }
         sink.EndElement();
     }

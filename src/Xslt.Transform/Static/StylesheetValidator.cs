@@ -52,7 +52,9 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         {
             string v = dv.Value.Trim();
             if (v is not ("strip" or "preserve" or "strict" or "lax")) throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed");
-            if (v != "strip" && !(v == "preserve" && PreserveAllowed(root)) && !(v == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+            // The permitted values are preserve and strip (XSLT 3.0 24.4; the W3C test attr/validation/validation-0110 expects XTSE0020 for strict in a schema-aware 2.0 stylesheet too).
+            if (cc.Options.SchemaAware && v is "strict" or "lax") throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed: only preserve and strip are");
+            if (!cc.Options.SchemaAware && v != "strip" && !(v == "preserve" && PreserveAllowed(root)) && !(v == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
         }
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
@@ -223,9 +225,14 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (type != null)
         {
-            // SC8: a schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530); annotating constructed nodes is SC9, so a valid name is still XTSE1660 there.
+            // SC8/SC9: a schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530) and validates against it at run time.
             if (cc.Options.SchemaAware) { (cc.TypeAttributeUses ??= []).Add(el); return; }
             throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
+        }
+        if (cc.Options.SchemaAware)
+        {
+            if (validation != null && validation.Value.Trim() is not ("strict" or "lax" or "preserve" or "strip" or "#default")) throw Err("XTSE0020", $"The value '{validation.Value}' is not a valid validation value");
+            return;
         }
         if (validation != null && validation.Value.Trim() != "strip" && !(validation.Value.Trim() == "preserve" && PreserveAllowed(el)) && !(v30 && validation.Value.Trim() == "lax"))   // S8b: 3.0 basic processors accept preserve (there are no type annotations to preserve)
             throw Err("XTSE1660", $"A basic XSLT processor supports only validation=\"strip\", not '{validation.Value}'");
@@ -580,6 +587,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             case "copy-of":
             case "document":
             case "result-document":
+            case "validate":
                 CheckValidationAttributes(el);
                 break;
             case "template":

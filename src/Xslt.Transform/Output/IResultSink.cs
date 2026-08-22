@@ -32,4 +32,10 @@ public interface IResultSink
     /// Sinks that do not build a tree keep the default (nothing to do); wrappers forward it.
     /// </summary>
     void NoInheritNamespaces() { }
+    /// <summary>SC9: the element just started (before any child) carries this schema type annotation (and <c>nilled</c>). Sinks that build no annotated tree ignore it (the default); wrappers forward it.</summary>
+    void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) { }
+    /// <summary>SC9: the sink that a transparent wrapper (<c>validation="preserve"</c>) forwards to; null for every other sink. Checks of the output state look through wrappers (<see cref="NodeCopier.Unwrap"/>).</summary>
+    IResultSink? Wrapped => null;
+    /// <summary>SC9: an attribute with a schema type annotation; a sink that keeps no annotations adds the plain attribute.</summary>
+    void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) => Attribute(name, value);
 }

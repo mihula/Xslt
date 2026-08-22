@@ -60,11 +60,11 @@ internal static class SchemaImports
         CheckTypeUses(cc);
     }
 
-    /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is not supported yet (XTSE1660, until the annotation of constructed nodes of SC9).</summary>
+    /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is honoured at run time (SC9).</summary>
     private static void CheckTypeUses(CompileContext cc)
     {
         if (cc.TypeAttributeUses is not { } uses) return;
-        var schema = (Xslt.XPath.Schema.ISchemaContext?)cc.SchemaSet ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
+        var schema = cc.SchemaSet ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
         foreach (var el in uses)
         {
             bool xsl = el.Name.Namespace == XsltNs.Xsl;
@@ -73,11 +73,10 @@ internal static class SchemaImports
             if (!schema.TryGetType(name, out var type)) throw new XsltStaticException("XTSE1520", $"The type '{text}' is not a type definition of the in-scope schema components");
             if (xsl && el.Name.LocalName == "attribute" && type.Kind == Xslt.XPath.Schema.SchemaTypeKind.Complex)
                 throw new XsltStaticException("XTSE1530", $"The type '{text}' of xsl:attribute is a complex type");
-            throw new XsltStaticException("XTSE1660", "Annotating constructed nodes with the type attribute is not supported yet");
         }
     }
 
-    private static Xslt.XPath.Xdm.QName? ResolveTypeName(XElement el, string text)
+    internal static Xslt.XPath.Xdm.QName? ResolveTypeName(XElement el, string text)
     {
         if (text.StartsWith("Q{", StringComparison.Ordinal))
         {
@@ -87,10 +86,34 @@ internal static class SchemaImports
         int colon = text.IndexOf(':');
         string prefix = colon < 0 ? "" : text[..colon], local = colon < 0 ? text : text[(colon + 1)..];
         if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix))) return null;
-        if (colon < 0) return new Xslt.XPath.Xdm.QName("", local);
+        if (colon < 0) return new Xslt.XPath.Xdm.QName(DefaultTypeNamespace(el), local);
         var ns = el.GetNamespaceOfPrefix(prefix);
         return ns == null || ns.NamespaceName.Length == 0 ? null : new Xslt.XPath.Xdm.QName(ns.NamespaceName, local, prefix);
     }
+
+    /// <summary>An unprefixed type name is in the namespace of the effective <c>[xsl:]xpath-default-namespace</c>, if there is one (XSLT 2.0 19.2.1.2).</summary>
+    private static string DefaultTypeNamespace(XElement el)
+    {
+        for (var e = el; e != null; e = e.Parent)
+        {
+            var a = e.Attribute(e.Name.Namespace == XsltNs.Xsl ? "xpath-default-namespace" : XsltNs.Xsl + "xpath-default-namespace");
+            if (a != null) return a.Value.Trim();
+        }
+        return "";
+    }
+
+    private const string XmlNamespaceUri = "http://www.w3.org/XML/1998/namespace";
+
+    /// <summary>The attribute declarations of the XML namespace (xml:lang, xml:space, xml:base, xml:id): an <c>xsl:import-schema namespace="http://www.w3.org/XML/1998/namespace"</c> without a document finds this schema.</summary>
+    private const string XmlNamespaceSchema = """
+        <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.w3.org/XML/1998/namespace">
+          <xs:attribute name="lang"><xs:simpleType><xs:union memberTypes="xs:language"><xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value=""/></xs:restriction></xs:simpleType></xs:union></xs:simpleType></xs:attribute>
+          <xs:attribute name="space"><xs:simpleType><xs:restriction base="xs:NCName"><xs:enumeration value="default"/><xs:enumeration value="preserve"/></xs:restriction></xs:simpleType></xs:attribute>
+          <xs:attribute name="base" type="xs:anyURI"/>
+          <xs:attribute name="id" type="xs:ID"/>
+          <xs:attributeGroup name="specialAttrs"><xs:attribute ref="xml:base"/><xs:attribute ref="xml:lang"/><xs:attribute ref="xml:space"/></xs:attributeGroup>
+        </xs:schema>
+        """;
 
     private static XElement? Inline(XElement el)
     {
@@ -146,7 +169,12 @@ internal static class SchemaImports
                 }
                 else uri = new Uri("urn:x-schema:" + (ns ?? ""));
                 using var stream = Open(options, access, uri, ns);
-                if (stream == null) continue;   // no schema document found: not an error by itself
+                if (stream == null)
+                {
+                    // the XML namespace has no schema document of its own to find: its attribute declarations are built in (the 3.0 test suite imports it for xml:lang, xml:id)
+                    if (location == null && ns == XmlNamespaceUri) { compiler.Add(XDocument.Parse(XmlNamespaceSchema).Root!, null); any = true; }
+                    continue;   // otherwise: no schema document found, not an error by itself
+                }
                 var buffer = new MemoryStream();
                 stream.CopyTo(buffer);
                 if (ns != null && TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != ns)

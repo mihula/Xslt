@@ -52,7 +52,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
-        if (el.Attribute("type") != null || el.Attribute("validation") is { } v && (v.Value.Trim() is "strict" || v.Value.Trim() is "lax" && cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30))
+        if (!cc.Options.SchemaAware && (el.Attribute("type") != null || el.Attribute("validation") is { } v && (v.Value.Trim() is "strict" || v.Value.Trim() is "lax" && cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30)))
             throw new XsltStaticException("XTSE1660", "Schema validation of result documents is not supported");
         var overrides = new List<(string, Avt)>();
         foreach (var a in AvtAttributes)
@@ -80,6 +80,7 @@ internal sealed class ResultDocumentInstruction : Instruction
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         // XSLT 3.0 also allows it where simple content is built (xsl:attribute, xsl:value-of, xsl:comment, ...): its result is not part of that value.
+        output = NodeCopier.Unwrap(output);   // SC9: a validation=preserve wrapper does not change the output state
         bool simpleContent = output is StringSink or Instructions.MessageInstruction.LenientSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;
         if (output is not IFinalResultSink && output is not BufferingSink { FinalOutputState: true } && output is not SequenceSink { FinalOutputState: true } && !simpleContent) // a try or conditional-content buffer keeps the state of the sink it stands for
             throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
@@ -144,7 +145,8 @@ internal sealed class ResultDocumentInstruction : Instruction
 
         // T11: with StreamingExecution an eligible secondary result is serialized while it is produced (to the host's writer or the file).
         TextWriter? streamed = null;
-        var open = principal ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);
+        var validation = run.Model.SchemaAware ? Validation.ValidationSpec.ParseAtRun(run.Model, _element) : null;   // SC9: parsed per run from the element, so the instruction carries no field for it
+        var open = principal || validation is { Validates: true } ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);   // a validated result tree is never streamed
         IFinalResultSink sink = open != null
             ? new GuardedFinalSink(new StreamingResultSink(() => streamed = open(), p), p.ItemSeparator)
             : FinalSinks.Create(p, abs.AbsoluteUri, _v30);
@@ -154,7 +156,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         run.ResultUri = abs.AbsoluteUri;
         run.TemporaryDepth = 0;
         XdmResult result;
-        try { _body.Execute(ctx, sink); result = sink.Complete(p); }
+        try { if (validation is { Validates: true }) ExecuteValidated(ctx, sink, validation, p.ItemSeparator != null); else _body.Execute(ctx, sink); result = sink.Complete(p); }
         finally { run.ResultUri = outerUri; run.TemporaryDepth = outerTemporary; streamed?.Dispose(); }
         if (result.IsStreamed) return;
         if (principal) { run.Results.Principal = result; return; }
@@ -164,6 +166,20 @@ internal sealed class ResultDocumentInstruction : Instruction
             if (run.Access.DenyWrite(abs) is { } reason) throw new XsltDynamicException("XSEC0001", $"Access denied: {reason}");
             WriteFile(abs, result, run.Access);
         }
+    }
+
+    /// <summary>SC9: strict, lax or type on xsl:result-document: the result tree is built, validated as a document node (XSLT 3.0 24.4.2) and the validated tree (defaults inserted) is what is serialized.</summary>
+    private void ExecuteValidated(ExecContext ctx, IResultSink sink, Validation.ValidationSpec validation, bool itemSeparator)
+    {
+        var buffer = new BufferingSink { FinalOutputState = true };
+        _body.Execute(ctx, buffer);
+        var tree = new TreeSink();
+        buffer.Replay(tree);
+        var root = tree.Complete().Root;
+        // With an item-separator the separator text nodes between the top-level items make the document invalid (W3C validation-0214).
+        if (itemSeparator && root.Children.Count() > 1) throw new XsltDynamicException("XTTE1550", "The result document has several top-level items and an item-separator: its children include text nodes");
+        var validated = Validation.ValidationRuntime.ValidateDocument(ctx, root, validation, resultDocument: true);
+        NodeCopier.Copy(sink, validated, true);
     }
 
     internal static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");

@@ -6,7 +6,7 @@ namespace Xslt.Transform.Output;
 /// <summary>Builds an XDM tree (a document node) with <see cref="XdmTreeBuilder"/>: temporary trees, variables, principal and secondary results.</summary>
 internal class TreeSink : FixupSink
 {
-    private readonly XdmTreeBuilder _builder;
+    protected readonly XdmTreeBuilder _builder;
 
     public TreeSink(string? baseUri = null, bool standaloneRoot = false)
     {

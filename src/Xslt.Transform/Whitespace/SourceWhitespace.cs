@@ -97,8 +97,10 @@ internal static class SourceStripper
         if (node.Kind == NodeKind.Text && IsWhitespace(node.StringValue) && node.Parent is { Kind: NodeKind.Element } owner
             && rules.ShouldStrip(owner.Name) && !PreservedBySpaceAttribute(owner))
             return null;
-        var tree = new TreeSink(doc.BaseUri);
-        NodeCopier.Copy(new StripFilter(tree, rules), doc.Root, true);
+        // SC9: the annotations of a validated source survive the removal of whitespace (the copy keeps them when the source has any).
+        bool annotated = doc.HasTypeAnnotations;
+        var tree = annotated ? AnnotationFactory.NewTree(doc.BaseUri, false) : new TreeSink(doc.BaseUri);
+        NodeCopier.Copy(new StripFilter(tree, rules), doc.Root, true, annotated);
         var copy = tree.Complete();
 
         int removedBefore = 0;
@@ -130,6 +132,8 @@ internal static class SourceStripper
 
     private sealed class StripFilter(IResultSink inner, SourceWhitespaceRules rules) : IResultSink
     {
+        public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
+        public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) => inner.TypedAttribute(name, value, type);
         // Per open element: whitespace-only text is dropped (the rules say strip and no xml:space="preserve" is in scope).
         private readonly Stack<(bool Strip, bool Preserve)> _strip = new();
 

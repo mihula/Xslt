@@ -103,6 +103,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             DynamicEvaluationDisabled = !cc.DynamicEvaluationAllowed,
             SchemaSet = cc.SchemaSet,
             StripInputAnnotations = cc.StripInputAnnotations,
+            SchemaAware = cc.Options.SchemaAware,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,

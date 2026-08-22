@@ -110,7 +110,7 @@ internal static class StaticFunctions
     }
 
     /// <summary>The schema components visible to <c>type-available</c> in <c>use-when</c> (SC8): the resolved set, else the host's; null for a basic compilation. Typed as the interface so that the default path does not load Xslt.Schema.</summary>
-    private static Xslt.XPath.Schema.ISchemaContext? HostSchema(CompileContext cc) => cc.SchemaSet ?? (cc.Options.SchemaAware ? cc.Options.SchemaSet : null);
+    private static Xslt.XPath.Schema.ISchemaContext? HostSchema(CompileContext cc) => cc.SchemaSet ?? (cc.Options.SchemaAware ? Validation.SchemaBridge.HostSet(cc.Options) : null);
 
     private static string Arg(ISequence s)
     {

@@ -81,7 +81,7 @@ internal sealed class CompileContext
     public int MaxExpressionDepth { get; }
 
     /// <summary>SC8: the schema components in scope for every expression (the host's <see cref="XsltCompilerOptions.SchemaSet"/> plus the <c>xsl:import-schema</c> declarations); null unless schema awareness is on.</summary>
-    public global::Xslt.Schema.XsdSchemaSet? SchemaSet { get; set; }
+    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; set; }   // an Xslt.Schema.XsdSchemaSet; typed as the XPath interface so that reading it does not load Xslt.Schema (SC9)
 
     /// <summary>SC8: a module of a schema-aware compilation says <c>input-type-annotations="strip"</c>.</summary>
     public bool StripInputAnnotations { get; set; }

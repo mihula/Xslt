@@ -25,7 +25,7 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
         var accumulators = el.Attribute("use-accumulators") is { } ua ? SourceDocumentAccumulators.Parse(ua.Value, scope) : [];
         var instruction = new SourceDocumentInstruction(href, scope.Ns.BaseUri, accumulators, cc.Body(el, scope));
         if (cc.Options.StreamingExecution) instruction.StreamedPath = new Streaming.Execution.StreamedSourceDocument(instruction, el);
-        return instruction;
+        return cc.Options.SchemaAware && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
     }
 
     /// <summary>T3: the streamed execution of this instruction; null unless <see cref="XsltCompilerOptions.StreamingExecution"/> was on at compile time.</summary>
@@ -35,11 +35,15 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
     internal QName[]? Accumulators => accumulators;
     internal SequenceConstructor Body => body;
 
-    public override void Execute(ExecContext ctx, IResultSink output)
+    public override void Execute(ExecContext ctx, IResultSink output) => Execute(ctx, output, null);
+
+    /// <summary>Runs the instruction; <paramref name="validation"/> (SC9, xsl:source-document with strict, lax or type) validates the document node that is read.</summary>
+    internal void Execute(ExecContext ctx, IResultSink output, Validation.ValidationSpec? validation)
     {
         string uri = href.Evaluate(ctx).Trim();
-        if (StreamedPath != null && StreamedPath.TryExecute(ctx, output, uri)) return;
+        if (StreamedPath != null && validation is not { Validates: true } && StreamedPath.TryExecute(ctx, output, uri)) return;
         var doc = XsltFunctionSet.LoadDocumentFor(ctx.Dc, uri, baseUri);
+        if (validation is { Validates: true } && doc is XdmNode { Kind: NodeKind.Document } loaded) doc = Validation.ValidationRuntime.ValidateDocument(ctx, loaded, validation);
         if (doc is XdmNode root) AccumulatorState.For(ctx.Run).SetApplicable(root, accumulators);
         var inner = ctx.WithoutCurrentRule().Fork();
         inner.Dc.ContextItem = doc; inner.Dc.Position = 1; inner.Dc.Size = 1;
