@@ -90,9 +90,9 @@ public sealed class ResourceLimitTests
 
     [Fact]
     public void InfiniteRecursion_WithAStepBudget_IsStoppedBySteps_Quickly() =>
-        AssertFatal("XSEC0003", "<xsl:value-of select=\"f:loop(1)\"/>", Budget(steps: 5000), RecursiveFunction);
+        AssertFatal("XSEC0003", "<xsl:value-of select=\"f:loop(1)\"/>", Budget(steps: 3000), RecursiveFunction);
 
-    [Fact(Skip = "SEC11-F6: Limits.MaxRecursionDepth (2000 in Restricted) is carried by the policy but not enforced: a recursion of depth 1000 passes with MaxRecursionDepth = 100, and an infinite recursion ends only when the stack probe fires after 8 to 27 seconds (XSEC0002). Needs a depth counter at the template/function call sites.")]
+    [Fact]
     public void F6_MaxRecursionDepth_IsEnforced()
     {
         const string decls = "<xsl:function name=\"f:down\"><xsl:param name=\"n\"/><xsl:sequence select=\"if ($n le 0) then 0 else f:down($n - 1) + 1\"/></xsl:function>";

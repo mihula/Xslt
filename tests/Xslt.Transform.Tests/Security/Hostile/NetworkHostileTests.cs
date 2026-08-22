@@ -225,7 +225,7 @@ public sealed class NetworkHostileTests : IDisposable
         Assert.Equal("FODC0002", H.TimeBoxed(TimeSpan.FromSeconds(10), () => H.Code(Doc(s.Url("/hang")), policy), "hanging server"));
     }
 
-    [Fact(Skip = "SEC11-F9: the CancellationToken and the wall-clock budget do not interrupt an HTTP read that is already in flight (only UriPolicy.Timeout, 30 s by default, bounds it). The design (security-analysis 3.1) says the token is also passed to HTTP; it is not.")]
+    [Fact]
     public void F9_CancellationToken_AbortsARunBlockedOnTheNetwork()
     {
         var s = Serve();

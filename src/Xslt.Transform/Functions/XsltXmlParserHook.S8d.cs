@@ -23,9 +23,12 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             var access = context.TryGetVariable(Defined.RunStateHolder.VariableName, out var seq) && seq is Defined.RunStateHolder h ? h.Run.Access : null;
             var settings = access?.ReaderSettings() ?? new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
             settings.XmlResolver = null;
+            var limits = access?.Policy.Limits;   // SEC12 (F4)
+            if (limits?.MaxDocumentBytes is { } maxBytes && System.Text.Encoding.UTF8.GetByteCount(text) > maxBytes)
+                throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
             using var sr = new StringReader(text);
             using var reader = XmlReader.Create(sr, settings, baseUri ?? "");
-            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit });
+            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit, MaxNodes = limits?.MaxNodes });
             doc.NoDocumentUri = true;
             return doc.Root;
         }

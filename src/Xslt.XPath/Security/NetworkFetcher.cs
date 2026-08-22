@@ -69,7 +69,10 @@ internal static class NetworkFetcher
     {
         var rules = scope.Policy.Read;
         var client = (rules.DenyPrivateAddresses ? Guarded : Open).Value;
-        using var cts = new CancellationTokenSource(rules.Timeout);
+        var budget = scope.Budget;   // SEC12 (F9): null without a limit, then the read is bounded by the policy timeout only
+        using var cts = budget != null && budget.Token.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(budget.Token) : new CancellationTokenSource();
+        long ms = (long)Math.Min(rules.Timeout.TotalMilliseconds, budget?.MillisecondsLeft ?? long.MaxValue);
+        cts.CancelAfter(TimeSpan.FromMilliseconds(Math.Min(ms, int.MaxValue - 1)));
         try
         {
             var current = uri;
@@ -110,6 +113,7 @@ internal static class NetworkFetcher
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
         {
+            budget?.Poll();   // the run was cancelled or its wall clock ran out: XSEC0004 / XSEC0003 instead of an unreadable resource
             if (AccessDenial.Find(e) is { } denied) throw denied;
             return null;
         }

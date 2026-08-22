@@ -264,6 +264,7 @@ public static partial class Atomics
         if (d.Type is not (XsType.YearMonthDuration or XsType.DayTimeDuration)) throw Bad2(divide ? "div" : "*", d, n);
         bool ym = IsYm(d);
         decimal factor;
+        if (n is XsBigInteger big) n = new XsDouble((double)big.Value);   // SEC12 (F8): beyond 64 bits the factor goes through the floating-point branch
         if (n is XsDouble or XsFloat)
         {
             double f = n is XsDouble dd ? dd.Value : ((XsFloat)n).Value;

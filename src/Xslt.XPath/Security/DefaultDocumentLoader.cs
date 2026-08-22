@@ -20,7 +20,8 @@ internal static class DefaultDocumentLoader
         {
             using var stream = access.Open(location) ?? throw new XPathException("FODC0002", access.Redact($"Cannot retrieve the document '{absoluteUri}'"));
             using var reader = XmlReader.Create(stream, access.ReaderSettings(), location.AbsoluteUri);
-            return XdmTreeBuilder.Load(reader, location.AbsoluteUri).Root;
+            long? maxNodes = access.Policy.Limits.MaxNodes;   // SEC12 (F4); MaxDocumentBytes is enforced by AccessScope.Open
+            return XdmTreeBuilder.Load(reader, location.AbsoluteUri, maxNodes == null ? null : new XdmTreeBuilderOptions { MaxNodes = maxNodes }).Root;
         }
         catch (AccessDeniedException e) { throw new XPathException("XSEC0001", access.Redact($"Access denied: {e.Message}")); }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)

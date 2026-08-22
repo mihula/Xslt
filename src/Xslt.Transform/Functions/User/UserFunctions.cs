@@ -63,6 +63,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
             var t = ParameterTypes[i];
             dc.SetVariable(ParameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError == "XTTE0790" && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XPTY0004" : argumentError, $"Argument {i + 1} of {Name}()"));
         }
+        run.Budget?.Enter();   // SEC12: MaxRecursionDepth; after the parameter conversions (which can throw), right before the try that leaves again
         var holder = run.Current;
         var savedCurrent = holder.Value;
         var savedTunnel = run.Tunnel;
@@ -75,7 +76,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
             var result = Body.Evaluate(ctx);
             return ResultType == null ? result : ResultType.Convert(result, "XTTE0780", $"The result of {Name}()");
         }
-        finally { holder.Value = savedCurrent; run.Tunnel = savedTunnel; run.RegexGroups.Match = savedGroups; }
+        finally { run.Budget?.Leave(); holder.Value = savedCurrent; run.Tunnel = savedTunnel; run.RegexGroups.Match = savedGroups; }
     }
 }
 

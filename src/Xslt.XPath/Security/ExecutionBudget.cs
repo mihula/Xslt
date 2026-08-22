@@ -17,10 +17,13 @@ public sealed class ExecutionBudget
     private readonly TimeSpan _timeout;
     private readonly long? _maxSteps;
     private readonly CancellationToken _token;
+    private int _depth = -1;   // the entry call of the run (outermost template or function) is not a recursion
+    private readonly int _maxDepth;   // int.MaxValue: no recursion limit
 
-    private ExecutionBudget(long? maxSteps, TimeSpan? timeout, CancellationToken token)
+    private ExecutionBudget(long? maxSteps, TimeSpan? timeout, CancellationToken token, int? maxDepth)
     {
         _maxSteps = maxSteps;
+        _maxDepth = maxDepth ?? int.MaxValue;
         _fuel = maxSteps ?? long.MaxValue;
         _token = token;
         if (timeout is { } t) { _timeout = t; _deadline = Environment.TickCount64 + (long)Math.Ceiling(t.TotalMilliseconds); }
@@ -28,11 +31,36 @@ public sealed class ExecutionBudget
     }
 
     /// <summary>The budget for the given limits, or null when nothing is limited (no steps, no timeout, a token that cannot be cancelled).</summary>
-    public static ExecutionBudget? Create(long? maxSteps, TimeSpan? wallClockTimeout, CancellationToken token = default) =>
-        maxSteps == null && wallClockTimeout == null && !token.CanBeCanceled ? null : new ExecutionBudget(maxSteps, wallClockTimeout, token);
+    public static ExecutionBudget? Create(long? maxSteps, TimeSpan? wallClockTimeout, CancellationToken token = default) => Create(maxSteps, wallClockTimeout, token, null);
 
-    /// <summary>The budget for <paramref name="limits"/> (<c>MaxSteps</c>, <c>WallClockTimeout</c>) and <paramref name="token"/>; null when unlimited.</summary>
-    public static ExecutionBudget? Create(SecurityLimits limits, CancellationToken token = default) => Create(limits.MaxSteps, limits.WallClockTimeout, token);
+    /// <summary>As above, with an optional limit on the nesting of template and function calls (<c>MaxRecursionDepth</c>, SEC12).</summary>
+    public static ExecutionBudget? Create(long? maxSteps, TimeSpan? wallClockTimeout, CancellationToken token, int? maxRecursionDepth) =>
+        maxSteps == null && wallClockTimeout == null && maxRecursionDepth == null && !token.CanBeCanceled ? null : new ExecutionBudget(maxSteps, wallClockTimeout, token, maxRecursionDepth);
+
+    /// <summary>The budget for <paramref name="limits"/> (<c>MaxSteps</c>, <c>WallClockTimeout</c>, <c>MaxRecursionDepth</c>) and <paramref name="token"/>; null when unlimited.</summary>
+    public static ExecutionBudget? Create(SecurityLimits limits, CancellationToken token = default) => Create(limits.MaxSteps, limits.WallClockTimeout, token, limits.MaxRecursionDepth);
+
+    /// <summary>
+    /// SEC12 (F6): enters one template rule or stylesheet function call. More than <c>MaxRecursionDepth</c> calls inside the outermost one is <c>XSEC0002</c>, long before the stack guard would fire.
+    /// Callers pair it with <see cref="Leave"/> in a <c>finally</c>, and call it only after the checks that may throw before their <c>try</c>.
+    /// </summary>
+    public void Enter()
+    {
+        if (_depth > _maxDepth) TooDeep();   // the outermost call is not a recursion: MaxRecursionDepth = 100 allows 100 nested re-entries
+        _depth++;
+    }
+
+    /// <summary>Leaves a call entered with <see cref="Enter"/>.</summary>
+    public void Leave() => _depth--;
+
+    private void TooDeep() =>
+        throw SecurityPolicyException.LimitExceeded($"Recursion is too deep: more than {_maxDepth} nested template or function calls inside the outermost one (MaxRecursionDepth)");
+
+    /// <summary>The cancellation token of the run (default when none): the network fetcher links it into an HTTP read (SEC12, F9).</summary>
+    internal CancellationToken Token => _token;
+
+    /// <summary>Milliseconds left until the wall-clock deadline, or null without one (an expired deadline gives 0).</summary>
+    internal long? MillisecondsLeft => _deadline == long.MaxValue ? null : Math.Max(0, _deadline - Environment.TickCount64);
 
     /// <summary>Steps still available (long.MaxValue when only a deadline or token applies).</summary>
     public long RemainingSteps => _fuel;

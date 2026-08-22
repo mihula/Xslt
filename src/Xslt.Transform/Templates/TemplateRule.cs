@@ -53,6 +53,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         var groups = ContextItem is { Use: Static.ContextItemUse.Absent } ? Grouping.DynamicState.For(run) : null;
         var (savedGroup, savedKey) = groups == null ? default : (groups.CurrentGroup, groups.CurrentGroupingKey);
         if (groups != null) { groups.CurrentGroup = null; groups.CurrentGroupingKey = null; }
+        run.Budget?.Enter();   // SEC12: MaxRecursionDepth (XSEC0002); left in the finally below
         try
         {
             ParamBinding.Bind(ctx, Params, passed);
@@ -63,6 +64,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         }
         finally
         {
+            run.Budget?.Leave();
             ParamBinding.Leave(run, savedTunnel);
             if (groups != null) { groups.CurrentGroup = savedGroup; groups.CurrentGroupingKey = savedKey; }
         }

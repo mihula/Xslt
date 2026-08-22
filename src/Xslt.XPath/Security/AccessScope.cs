@@ -28,6 +28,9 @@ internal sealed class AccessScope
 
     public SecurityPolicy Policy { get; }
 
+    /// <summary>SEC12 (F9): the execution budget of the run this scope belongs to (set by the run; null without a limit). The network fetcher links its token and deadline into an HTTP read.</summary>
+    public ExecutionBudget? Budget { get; set; }
+
     /// <summary>SEC9: <paramref name="text"/> with the absolute host paths removed when the policy sets <c>RedactPaths</c>; the text itself otherwise (no work on the default path).</summary>
     public string Redact(string text) =>
         Policy.Redaction.RedactPaths ? PathRedactor.Redact(text, _readRoots.Concat(_writeRoots)) : text;
@@ -152,6 +155,18 @@ internal sealed class AccessScope
 
     /// <summary>Opens a resource of a scheme the loaders handle (file, http, https) after the policy check; null for other schemes or a missing resource. Throws <see cref="AccessDeniedException"/>.</summary>
     public Stream? Open(Uri uri)
+    {
+        var stream = OpenCore(uri);
+        // SEC12 (F4): MaxDocumentBytes; every stream the scope hands out is seekable (file or buffered network body), so the size is known before any parsing
+        if (stream != null && Policy.Limits.MaxDocumentBytes is { } max && stream.CanSeek && stream.Length > max)
+        {
+            stream.Dispose();
+            throw SecurityPolicyException.LimitExceeded($"The resource is larger than {max} bytes (MaxDocumentBytes)");
+        }
+        return stream;
+    }
+
+    private Stream? OpenCore(Uri uri)
     {
         if (DenyRead(uri, out var real) is { } reason) throw new AccessDeniedException(reason);
         if (uri.IsFile)
