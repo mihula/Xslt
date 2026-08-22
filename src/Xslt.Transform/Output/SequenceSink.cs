@@ -51,9 +51,23 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) _tree = new TreeSink(_baseUri, standaloneRoot: true);
+        if (_depth == 0) _tree = Annotated ? new AnnotatingTreeSink(_baseUri, standaloneRoot: true) : new TreeSink(_baseUri, standaloneRoot: true);
         _tree!.StartElement(name);
         _depth++;
+    }
+
+    /// <summary>SC9: the sink keeps schema type annotations of the nodes it builds (a schema-aware stylesheet only).</summary>
+    public bool Annotated { get; init; }
+
+    void IResultSink.ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => (_tree as IResultSink)?.ElementType(type, nilled);
+
+    void IResultSink.TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type)
+    {
+        if (_depth > 0) { (_tree as IResultSink)!.TypedAttribute(name, value, type); return; }
+        var t = Annotated ? new AnnotatingTreeSink(null, standaloneRoot: true) : null;
+        if (t == null) { Attribute(name, value); return; }
+        t.FreeTypedAttribute(name, value, type);
+        _items.Add(t.Complete().Root);
     }
 
     public void Attribute(QName name, string value)

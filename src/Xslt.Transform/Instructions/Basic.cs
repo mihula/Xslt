@@ -202,11 +202,12 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
         var instruction = new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
             cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "copy-accumulators", false));
         if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
-        return instruction;
+        return Validation.ValidationDecorators.CopyOf(cc, el, instruction);
     }
 
     /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
     internal XPathExpression Select => select;
+    internal bool CopiesNamespaces => copyNamespaces;
     internal bool CopiesAccumulators => copyAccumulators;
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -216,7 +217,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
     }
 
     /// <summary>Copies one selected item (the body of the loop of <see cref="Execute"/>; the streamed executor calls it with a window node).</summary>
-    internal void CopyItem(ExecContext ctx, IResultSink output, IItem item)
+    internal void CopyItem(ExecContext ctx, IResultSink output, IItem item, bool preserve = false)
     {
         {
             if (item is INode { Kind: NodeKind.Document } && output is StringSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30)
@@ -224,8 +225,8 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
             else if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
             {
                 // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
-                var tree = new TreeSink();
-                NodeCopier.Copy(tree, doc, copyNamespaces);
+                var tree = Validation.ValidationDecorators.NewTree(ctx);
+                NodeCopier.Copy(tree, doc, copyNamespaces, preserve);
                 var copy = tree.Complete();
                 Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, doc);
                 if (copyAccumulators) Accumulators.AccumulatorState.For(ctx.Run).NoteCopy(copy, doc);
@@ -236,14 +237,14 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
                 if (node.Kind == NodeKind.Element && output is SequenceSink seq)
                 {
                     seq.LastCompleted = null;
-                    NodeCopier.Copy(output, node, copyNamespaces);
+                    NodeCopier.Copy(output, node, copyNamespaces, preserve);
                     if (seq.LastCompleted != null)
                     {
                         Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
                         if (copyAccumulators) Accumulators.AccumulatorState.For(ctx.Run).NoteCopy(seq.LastCompleted, node);
                     }
                 }
-                else NodeCopier.Copy(output, node, copyNamespaces);
+                else NodeCopier.Copy(output, node, copyNamespaces, preserve);
             }
             else output.Item(item);
         }
@@ -254,8 +255,8 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
 internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets, SequenceConstructor body, bool inheritNamespaces = true) : Instruction
 {
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
-            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
+        Validation.ValidationDecorators.Copy(cc, el, new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
+            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true)));
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {

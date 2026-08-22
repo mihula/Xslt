@@ -39,4 +39,10 @@ internal sealed class DocumentContentGuard(IResultSink inner) : IResultSink
     }
 
     public void RawText(string value) => inner.RawText(value);
+    public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
+    public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type)
+    {
+        if (_depth == 0) throw new XsltDynamicException("XTDE0420", "Cannot add an attribute node to a document node");
+        inner.TypedAttribute(name, value, type);
+    }
 }

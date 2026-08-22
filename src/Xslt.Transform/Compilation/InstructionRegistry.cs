@@ -71,7 +71,7 @@ internal static partial class InstructionRegistry
         Declaration("key", KeyDefinition.Compile);                        // WP-B3
 
         // ---- XSLT 3.0 packages: one call per package, each in its own partial file ----
-        RegisterS1(); RegisterS2(); RegisterS3(); RegisterS4(); RegisterS5a(); RegisterS5b(); RegisterS6(); RegisterS7(); RegisterSC8();
+        RegisterS1(); RegisterS2(); RegisterS3(); RegisterS4(); RegisterS5a(); RegisterS5b(); RegisterS6(); RegisterS7(); RegisterSC8(); RegisterSC9();
     }
 
     // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.

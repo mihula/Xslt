@@ -25,7 +25,7 @@ internal sealed class VarDef(QName name, XPathExpression? select, SequenceConstr
         ISequence value;
         if (Select != null) value = Select.Evaluate(ctx.Dc);
         else if (Body == null || Body.IsEmpty) value = Type != null ? Seq.Empty : XsString.Of("");
-        else value = Type != null ? Body.Evaluate(ctx) : Body.BuildTree(ctx).Root;
+        else value = Type != null ? Body.Evaluate(ctx) : Body.BuildTree(ctx, preserve: true).Root;
         return Type == null ? value : Type.Convert(value, errorCode, $"The value of ${Name}");
     }
 
@@ -55,7 +55,7 @@ internal static class VariableValue
     {
         if (select != null) return select.Evaluate(ctx.Dc);
         if (body == null || body.IsEmpty) return XsString.Of("");
-        return body.BuildTree(ctx).Root;
+        return body.BuildTree(ctx, preserve: true).Root;
     }
 
     /// <summary>Reads the name/select/content/as quadruple shared by xsl:variable, xsl:param and xsl:with-param.</summary>

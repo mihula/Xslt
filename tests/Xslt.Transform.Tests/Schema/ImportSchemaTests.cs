@@ -198,8 +198,8 @@ public class ImportSchemaTests
         Assert.Equal("XTSE1505", Code(Sheet("""<xsl:template match="/"><xsl:element name="a" type="e:Age" validation="strict">1</xsl:element></xsl:template>"""), Aware(TestSchema)));
 
     [Fact]
-    public void A_valid_type_attribute_is_not_supported_until_SC9() =>
-        Assert.Equal("XTSE1660", Code(Sheet("""<xsl:template match="/"><xsl:element name="a" type="e:Age">1</xsl:element></xsl:template>"""), Aware(TestSchema)));
+    public void A_valid_type_attribute_is_honoured_since_SC9() =>
+        Assert.Null(Code(Sheet("""<xsl:template match="/"><xsl:element name="a" type="e:Age">1</xsl:element></xsl:template>"""), Aware(TestSchema)));
 
     // ---- system-property and type-available ----
 
@@ -275,12 +275,13 @@ public class ImportSchemaTests
             <xsl:template match="/"><out/></xsl:template>
             """), Aware()));
 
-    // ---- default-validation under SchemaAware: unchanged until SC9 ----
+    // ---- default-validation under SchemaAware (SC9: only preserve and strip) ----
 
     [Theory]
     [InlineData("strip", null)]
-    [InlineData("strict", "XTSE1660")]
-    [InlineData("lax", "XTSE1660")]
-    public void Default_validation_is_unchanged_until_SC9(string value, string? code) =>
+    [InlineData("preserve", null)]
+    [InlineData("strict", "XTSE0020")]   // since SC9 the specification's rule: only preserve and strip are permitted
+    [InlineData("lax", "XTSE0020")]
+    public void Default_validation_values_since_SC9(string value, string? code) =>
         Assert.Equal(code, Code(Sheet("""<xsl:template match="/"><out/></xsl:template>""", attrs: $"default-validation=\"{value}\""), Aware(TestSchema)));
 }

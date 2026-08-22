@@ -37,9 +37,9 @@ internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
         var name = Avt.Compile(cc, CompileContext.RequiredAttr(el, "name"), scope, el);
-        return new ElementInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces,
+        return Validation.ValidationDecorators.Element(cc, el, new ElementInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces,
             AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
-            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
+            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true)));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -62,8 +62,8 @@ internal sealed class AttributeInstruction(Avt name, Avt? ns, IReadOnlyDictionar
         var name = Avt.Compile(cc, CompileContext.RequiredAttr(el, "name"), scope, el);
         var select = cc.OptionalXPath(el, "select", scope);
         if (select != null && el.Nodes().Any()) throw new XsltStaticException("XTSE0840", "xsl:attribute has both select and content");
-        return new AttributeInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces, select,
-            select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope));
+        return Validation.ValidationDecorators.Attribute(cc, el, new AttributeInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces, select,
+            select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope)));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

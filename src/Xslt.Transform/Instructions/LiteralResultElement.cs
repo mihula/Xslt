@@ -56,8 +56,8 @@ internal sealed class LiteralResultElement : Instruction
         }
 
         var sets = AttributeSetRefs.Parse(el, XsltNs.Xsl + "use-attribute-sets", scope);
-        return new LiteralResultElement(name, ns.ToArray(), sets, attrs.ToArray(), cc.Body(el, scope),
-            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, XsltNs.Xsl + "inherit-namespaces", true));
+        return Validation.ValidationDecorators.Element(cc, el, new LiteralResultElement(name, ns.ToArray(), sets, attrs.ToArray(), cc.Body(el, scope),
+            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, XsltNs.Xsl + "inherit-namespaces", true)));
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

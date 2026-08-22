@@ -11,7 +11,7 @@ namespace Xslt.Transform.Output;
 /// </summary>
 internal sealed class BufferingSink : IResultSink
 {
-    private enum Op { Start, Attr, Ns, NoInherit, End, Text, Raw, Comment, Pi, Item }
+    private enum Op { Start, Attr, Ns, NoInherit, End, Text, Raw, Comment, Pi, Item, ElType, TypedAttr }
 
     private readonly record struct Event(Op Op, QName Name, string A, string B, IItem? Item);
 
@@ -34,6 +34,9 @@ internal sealed class BufferingSink : IResultSink
     public void Attribute(QName name, string value) { _events.Add(new(Op.Attr, name, value, "", null)); if (_depth == 0) _significant = true; }
     public void Namespace(string prefix, string uri) { _events.Add(new(Op.Ns, default, prefix, uri, null)); if (_depth == 0) _significant = true; }
     public void NoInheritNamespaces() => _events.Add(new(Op.NoInherit, default, "", "", null));
+    // SC9: schema type annotations travel through the buffer in the Item slot (no field added to the event record).
+    public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => _events.Add(new(Op.ElType, default, "", "", new AnnotationCarrier(type, nilled)));
+    public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) { _events.Add(new(Op.TypedAttr, name, value, "", new AnnotationCarrier(type, false))); if (_depth == 0) _significant = true; }
     public void EndElement() { _events.Add(new(Op.End, default, "", "", null)); _depth--; }
     public void Text(string value) { _events.Add(new(Op.Text, default, value, "", null)); if (_depth == 0 && value.Length > 0) _significant = true; }
     public void RawText(string value) { _events.Add(new(Op.Raw, default, value, "", null)); if (_depth == 0 && value.Length > 0) _significant = true; }
@@ -62,6 +65,8 @@ internal sealed class BufferingSink : IResultSink
                 case Op.Attr: target.Attribute(e.Name, e.A); break;
                 case Op.Ns: target.Namespace(e.A, e.B); break;
                 case Op.NoInherit: target.NoInheritNamespaces(); break;
+                case Op.ElType: { var c = (AnnotationCarrier)e.Item!; target.ElementType(c.Type, c.Nilled); break; }
+                case Op.TypedAttr: { var c = (AnnotationCarrier)e.Item!; target.TypedAttribute(e.Name, e.A, c.Type); break; }
                 case Op.End: target.EndElement(); break;
                 case Op.Text: target.Text(e.A); break;
                 case Op.Raw: target.RawText(e.A); break;
@@ -71,4 +76,12 @@ internal sealed class BufferingSink : IResultSink
             }
         }
     }
+}
+
+/// <summary>SC9: carries a type annotation through <see cref="BufferingSink"/> in the item slot of its event record.</summary>
+internal sealed class AnnotationCarrier(Xslt.XPath.Schema.ISchemaType type, bool nilled) : ItemBase
+{
+    public Xslt.XPath.Schema.ISchemaType Type { get; } = type;
+    public bool Nilled { get; } = nilled;
+    public override string StringValue => "";
 }
