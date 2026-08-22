@@ -36,6 +36,8 @@ public sealed partial class ExtensionFunctionSetBuilder
         FunctionSignature? Signature, ExtensionFunctionOptions Options, Ast.SequenceType? ResultCheck);
 
     private readonly List<Pending> _pending = [];
+    // The duplicate check looks only at the registrations of the same (namespace, name): registering N functions stays linear.
+    private readonly Dictionary<(string Namespace, string Local), List<Pending>> _byName = [];
     private readonly HashSet<string> _namespaces = new(StringComparer.Ordinal);
     private HashSet<string>? _allowed;
     private IServiceProvider? _services;
@@ -172,13 +174,14 @@ public sealed partial class ExtensionFunctionSetBuilder
 
     private void Add(Pending p)
     {
-        foreach (var other in _pending)
+        if (!_byName.TryGetValue((p.Namespace, p.Local), out var sameName)) _byName[(p.Namespace, p.Local)] = sameName = [];
+        foreach (var other in sameName)
         {
-            if (other.Namespace != p.Namespace || other.Local != p.Local) continue;
             if (p.Min <= (other.Max < 0 ? int.MaxValue : other.Max) && other.Min <= (p.Max < 0 ? int.MaxValue : p.Max))
                 throw new ExtensionRegistrationException(ExtensionErrorCodes.Duplicate, $"Extension function Q{{{p.Namespace}}}{p.Local} is already registered for an overlapping arity");
         }
         _namespaces.Add(p.Namespace);
+        sameName.Add(p);
         _pending.Add(p);
     }
 

@@ -75,6 +75,7 @@ public static class Quick
             o.SchemaResolver = null;
             return o;
         })));
+        list.Add(ExtensionBench.QuickScenario());   // EX9: the only extension function scenario of the quick profile
         return list;
     }
 

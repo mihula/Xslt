@@ -60,10 +60,18 @@ public sealed class ExtensionFunctionSet
         return false;
     }
 
-    /// <summary>Builds every invoker now (otherwise each is built on its first call), so the first call pays no expression-tree compile.</summary>
+    /// <summary>
+    /// Builds every invoker now (otherwise each is built on its first call), so the first call pays no expression-tree compile or JIT. Large sets are compiled on
+    /// several threads (each function compiles independently and exactly once); the call returns when all are ready. Safe to call repeatedly and concurrently.
+    /// </summary>
     public void Warmup()
     {
-        foreach (var a in _adapters) a.Warmup();
+        if (_adapters.Length < 8) { foreach (var a in _adapters) a.Warmup(); return; }
+        try { Parallel.ForEach(_adapters, a => a.Warmup()); }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+        }
     }
 
     /// <summary>

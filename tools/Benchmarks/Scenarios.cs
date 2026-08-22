@@ -162,6 +162,7 @@ public static class Scenarios
                 if (!File.Exists(path)) Generator.WriteFile("flat", bigBytes, path);
                 return () => { using var fs = File.OpenRead(path); XdmTreeBuilder.Load(fs); };
             });
+        ExtensionBench.AddScenarios(list, scale);
         return list;
     }
 

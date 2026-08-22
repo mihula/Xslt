@@ -85,6 +85,51 @@ Allocations are exact; times are the first of two runs and indicative (see above
 
 Other notes: `compile-1000-templates` 250 to 470 ms (about linear in template count); `xs-format-number` about 3.7 KB per call and `xs-format-datetime` about 5.7 KB per call; `xs-merge` and `xs-maps-arrays` are slow for their size (0.3 to 1 s); concurrent use of one executable from 4 threads works and allocates 4x as expected. `fn:sort` and inline functions are not available in the default XPath language mode of `XPathExpression.Compile` (they work inside stylesheets), so XPath scenarios use 2.0 syntax. These measurements justify, in order: `xsl:number` any-level counting, sort and key/group index structures, per-item allocation in template application and sequence handling, and per-transformation setup cost.
 
+## Host extension functions (EX9)
+
+Package EX9 of [extension-functions-design.md](extension-functions-design.md) (section 6). Everything lives in `tools/Benchmarks/ExtensionBench.cs`; nothing runs on the default path (no extension functions registered), and the committed baselines are untouched.
+
+- **Full profile, group `ext` (20 scenarios).** `ext-call-{string,long,int,double,bool,nodes,context,reflection}` (200,000 calls of one function inside `count(for $i in 1 to N return ...)`), their built-in counterparts `ext-builtin-{string,string-length,abs}` and `ext-call-string-length`, `ext-xslt-function-vs-ext` and `ext-xsl-function-call` (extension function against an `xsl:function`), `ext-build-{1,50,500}` and `ext-warmup-50` (set start-up), `ext-static-context-500` (20 compiles with a set of 500 functions in the static context), `ext-concurrent-4`. Select with `run --group ext`.
+- **Quick profile: one scenario**, `ext-call-string-quick` (2,000 calls of a string function), appended after the existing ones. `quick --compare` lists it as "new scenario, not in baseline" and reports every existing scenario exactly as before; the orchestrator adds it to `baseline-quick.json` when it next updates the baseline.
+- **Opt-in `ext` command** (not part of quick): `dotnet run -c Release --project tools/Benchmarks -- ext [--calls 1000000] [--rounds 7]` prints per-call time and allocation (loop overhead subtracted) against built-ins, the effect of `Warmup()`, start-up of N = 1, 50, 500 functions, and concurrency scaling on 1 to 8 threads.
+- **Allocation tests**: `tests/Xslt.XPath.Tests/Extensions/ExtensionPerformanceTests.cs` calls the adapter directly (`ExtensionFunctionDescriptor.Function`) and pins the bytes allocated per call after warm-up: string, integer, double, boolean, and node-sequence arguments and results, no `ExtensionContext` unless declared, cold first call versus warm, first call after `Warmup()`.
+
+### Measurements (this machine, 24 cores, .NET 10.0.13, a busy machine: times are indicative, allocations are exact)
+
+Per call, loop overhead subtracted (allocations include the `ISequence[]` of arguments that `EvalCall` allocates for every call, 32 bytes for one argument):
+
+| Call | ns/call | B/call | Note |
+| --- | --- | --- | --- |
+| built-in `string-length(string($i))` | 175 | 32 | |
+| ext `string -> long` | 118 | 32 | small result cached: only the argument array |
+| built-in `upper-case(string($i))` | 643 | 64 | |
+| ext `string -> string` | 403 | 64 | argument array plus the result `XsString` |
+| built-in `abs($i)` | 321 | 32 | |
+| ext `long -> long` / `int -> int` | 288 / 283 | 64 | argument array plus the result `XsInteger` (values above the cache) |
+| ext `double -> double` | 545 | 112 | argument preparation (`xs:double($i)`, 56) plus argument array plus result |
+| ext `bool -> bool` | 233 | 32 | `XsBoolean.True/False`, nothing beyond the argument array |
+| ext declaring `ExtensionContext` | 86 | 80 | the context object is the only addition, and only for such functions |
+| ext `INode[]` (10 nodes) -> long | 422 | 104 | exactly one typed array |
+| ext `INode[]` -> `INode[]` | 709 | 264 | typed array, `IItem[]` result and the sequence wrapper |
+| ext, reflection invoker (`string -> string`) | 1,613 | 208 | about 4x the compiled invoker |
+
+Against an `xsl:function` doing the same increment (`ext-xslt-function-vs-ext` and `ext-xsl-function-call`, 40,000 calls at scale 0.2): the extension function took 14 ms and 7.2 MB, the stylesheet function 99 ms and 80 MB.
+
+Reading: a scalar extension call costs the same as a built-in of comparable work and allocates the argument array plus the result item and nothing else (the unit tests in `ExtensionPerformanceTests` assert exactly that, so a regression of the adapter fails them, not just a benchmark). Small integers and booleans are cached items: zero bytes beyond the argument array.
+
+Warm-up and start-up (median of 9 to 15 samples):
+
+| Measurement | Before EX9 | After EX9 |
+| --- | --- | --- |
+| first call of a function, no `Warmup()` | 1.6 to 1.9 ms (expression-tree compile) | unchanged (lazy by design) |
+| first call after `Warmup()` | 0.011 to 0.019 ms (second call 0.003 to 0.006 ms: the JIT remainder is about 10 us) | unchanged |
+| `Build()` of N = 1 / 50 / 500 functions | 0.19 / 1.3 / 18 ms | 0.10 / 1.0 / 11.8 ms (mostly reflection in `DelegatePlan.Analyze`; differences are within noise) |
+| `Build()` of 5,000 functions | 305 ms (quadratic duplicate check) | 81 to 154 ms |
+| `Warmup()` of N = 10 / 50 / 500 functions | 18.9 / 87 / 827 ms (serial, about 1.65 ms per function) | 3.3 / 7.9 to 10.8 / 55 to 68 ms (parallel, 24 cores) |
+| static context with 500 functions, compile of `1+1` | 0.49 ms and 0.014 ms (the compile costs the same as without a set) | unchanged |
+
+Concurrency: one compiled expression and one set on 1, 2, 4, 8 threads reached 1.0x, 1.4x, 1.9x and 1.5x of the single-thread rate (the built-in `upper-case` loop 1.0x, 2.3x, 2.1x, 1.8x). Both are limited by allocation (workstation non-concurrent GC in the harness), not by locks: the invokers and the set are immutable and read-only after the lazy build.
+
 ## StreamBench: memory of streaming execution
 
 `tools/StreamBench` (in `Xslt.slnx`) measures peak memory at stylesheet level for the shapes of [streaming-execution.md](streaming-execution.md) section 4. It is separate from the harness above because every measurement needs its own process: a peak working set is cumulative within a process.
