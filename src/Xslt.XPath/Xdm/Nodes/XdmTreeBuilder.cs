@@ -17,6 +17,8 @@ public sealed class XdmTreeBuilderOptions
     /// Exactly one top-level node must be added before <see cref="XdmTreeBuilder.Complete"/>. Default false (document-rooted).
     /// </summary>
     public bool StandaloneRoot { get; set; }
+    /// <summary>SEC12 (F4): when set, parsing stops with XSEC0002 as soon as the tree has more nodes (elements, attributes, text, comments, processing instructions) than this. Null (default): unlimited, no counting.</summary>
+    public long? MaxNodes { get; set; }
 }
 
 /// <summary>
@@ -84,7 +86,7 @@ public sealed class XdmTreeBuilder
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
         var b = new XdmTreeBuilder(baseUri ?? (string.IsNullOrEmpty(reader.BaseURI) ? null : reader.BaseURI));
-        b.ReadFrom(reader, options?.StripWhitespace ?? false);
+        b.ReadFrom(reader, options?.StripWhitespace ?? false, options?.MaxNodes ?? long.MaxValue);
         return b.Complete();
     }
 
@@ -132,10 +134,11 @@ public sealed class XdmTreeBuilder
 
     private static readonly char[] XmlIdSeparators = [' ', (char)9, (char)10, (char)13];
 
-    private void ReadFrom(XmlReader reader, bool strip)
+    private void ReadFrom(XmlReader reader, bool strip, long maxNodes = long.MaxValue)
     {
         while (reader.Read())
         {
+            if (_count > maxNodes) throw Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The document has more than {maxNodes} nodes (MaxNodes)");
             switch (reader.NodeType)
             {
                 case XmlNodeType.Element:

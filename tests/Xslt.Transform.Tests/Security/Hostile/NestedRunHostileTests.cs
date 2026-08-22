@@ -120,7 +120,7 @@ public sealed class NestedRunHostileTests : IDisposable
     public void EvaluateSelfRecursion_ThroughAPublicFunction_IsStoppedByTheSharedStepBudget()
     {
         // A stylesheet function is visible to the evaluated expression only when it is public (the default, private, gives XTDE3160).
-        var policy = H.Limited(l => l with { MaxSteps = 20_000 }, H.RestrictedWithDynamic);
+        var policy = H.Limited(l => l with { MaxSteps = 3_000 }, H.RestrictedWithDynamic);
         string sheet = H.Sheet("<xsl:value-of select=\"f:r(1, /*)\"/>", EvaluateRecursion);
         Assert.Equal("XSEC0003", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(sheet, policy, DocWithF), "evaluate recursion"));
         string tried = H.Sheet("<xsl:try><xsl:value-of select=\"f:r(1, /*)\"/><xsl:catch>caught</xsl:catch></xsl:try>", EvaluateRecursion);

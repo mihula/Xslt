@@ -152,6 +152,7 @@ public sealed partial class XsltTransformation
         run.Budget = SharedBudget ?? ExecutionBudget.Create(policy.Limits, CancellationToken);   // null without a limit: no tick anywhere
         run.Policy = policy;
         run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
+        run.Access.Budget = run.Budget;   // SEC12 (F9)
         _access = run.Access;
 
         var extensionHost = CreateExtensionHost(run);   // EX4: null without an active extension function set

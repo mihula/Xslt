@@ -310,7 +310,7 @@ public sealed class CapabilityMatrixTests : IDisposable
         Assert.Equal(10_000_000, Restricted.Limits.MaxNodes);
     }
 
-    [Fact(Skip = "SEC11-F4: Limits.MaxNodes (10 000 000 in Restricted) and MaxDocumentBytes are carried by the policy but not enforced by any loader: a document with more nodes than MaxNodes still loads (also for source documents, parse-xml and host resolvers).")]
+    [Fact]
     public void F4_MaxNodes_IsEnforced()
     {
         _tree.File("site/many.xml", "<r>" + H.Rep("<e/>", 5000) + "</r>");

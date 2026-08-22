@@ -244,14 +244,14 @@ public sealed class HostileXPathXQueryTests : IDisposable
 
     // ---------------------------------------------------------------- known vulnerabilities found by the fuzz harness (skipped until fixed)
 
-    [Fact(Skip = "SEC11-F7: substring('12345', 1e42 as xs:integer) (any xs:integer too large for xs:double arithmetic) raises InvalidOperationException in Conv.ToDouble instead of an XPath error; found by tools/SecurityFuzz seed 3.")]
+    [Fact]
     public void F7_HugeIntegerArgument_IsAnXPathError()
     {
         string r = XP("substring('12345', 1000000000000000000000000000000000000000)", Restricted);
         Assert.True(r.StartsWith("ERR:") || r == "", r);   // an XPath error or a value; never a raw .NET exception (which XP would not catch)
     }
 
-    [Fact(Skip = "SEC11-F8: xs:dayTimeDuration('P1D') div <integer larger than 1e40> raises InvalidCastException (XsBigInteger to XsDecimal) in Atomics.ScaleDuration; found by tools/SecurityFuzz seed 6.")]
+    [Fact]
     public void F8_DurationDividedByAHugeInteger_IsAnXPathError()
     {
         string r = XP("xs:dayTimeDuration('P1D') div 100000000000000000000000000000000000000000000000000", Restricted);
