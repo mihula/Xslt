@@ -70,6 +70,38 @@ public static class XmlParserHookRegistry
     public static IXmlParserHook? Default { get; set; }
 }
 
+/// <summary>
+/// Loads an XQuery library module for <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2, work package XQ8). <c>Xslt.XQuery</c> implements it (<c>XQueryModuleHost</c>);
+/// without an installed engine the default raises FOQM0006.
+/// </summary>
+public interface IXQueryModuleLoader
+{
+    /// <summary>Loads the library module of <paramref name="moduleUri"/> and returns the result map with the entries <c>variables</c> and <c>functions</c>.</summary>
+    /// <param name="moduleUri">The target namespace of the module (the first argument; not yet checked, the loader raises FOQM0001 for the empty string).</param>
+    /// <param name="options">The options map, or null for the one-argument form.</param>
+    /// <param name="context">The calling context (static base URI, security policy and budget, resolvers).</param>
+    XdmMap LoadModule(string moduleUri, XdmMap? options, DynamicContext context);
+}
+
+/// <summary>
+/// Process-wide defaults for the <c>fn:load-xquery-module</c> hook, mirroring <see cref="TransformHookRegistry"/>. Both are null until a host calls <c>XQueryEngine.Install()</c> of
+/// <c>Xslt.XQuery</c>, so <c>Xslt.XPath</c> and <c>Xslt.Transform</c> take no dependency on the XQuery engine and a host that never installs one pays nothing.
+/// </summary>
+public static class XQueryHookRegistry
+{
+    /// <summary>The loader used by a context without an explicit one; null means FOQM0006.</summary>
+    public static IXQueryModuleLoader? Default { get; set; }
+
+    /// <summary>
+    /// Creates the loader of one XSLT run from the policy and the execution budget of that run (so a nested module shares the budget and can only narrow the policy);
+    /// null when no engine is installed.
+    /// </summary>
+    public static Func<Xslt.XPath.Security.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, IXQueryModuleLoader?>? RunFactory { get; set; }
+
+    /// <summary>The loader for a run, or null when no engine is installed (one static read on the default path).</summary>
+    public static IXQueryModuleLoader? ForRun(Xslt.XPath.Security.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget) => RunFactory?.Invoke(policy, budget);
+}
+
 /// <summary>The defaults installed on every <see cref="DynamicContext"/> that has no explicit hook.</summary>
 internal static class DefaultHooks
 {
@@ -79,6 +111,13 @@ internal static class DefaultHooks
     public static readonly IXmlParserHook XmlParser = new NoXmlParser();
     public static readonly IFunctionItemResolver FunctionItems = new NoFunctionItems();
     public static readonly ITransformHook Transform = new NoTransform();
+    public static readonly IXQueryModuleLoader XQueryLoader = new NoXQueryLoader();
+
+    private sealed class NoXQueryLoader : IXQueryModuleLoader
+    {
+        public XdmMap LoadModule(string moduleUri, XdmMap? options, DynamicContext context) =>
+            throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor");
+    }
 
     private sealed class NoTransform : ITransformHook
     {

@@ -28,6 +28,8 @@ public sealed class CliOptions
     public bool ExtensionFixtures { get; set; }
     /// <summary>SC7: the schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, <c>schema_aware</c> tests are applicable (buckets SA, SB, SC). Off by default; never used for the existing baselines.</summary>
     public bool Schema { get; set; }
+    /// <summary>XQ8: install the XQuery engine, so <c>fn:load-xquery-module</c> runs real modules (the environment resources of the test) instead of raising FOQM0006. Off by default; never used for baselines.</summary>
+    public bool XQuery { get; set; }
     public string? ExcludeSet { get; set; }
     public int HeavyTimeoutMs { get; set; } = 2000;
     public int HeavyParallelism { get; set; } = Math.Min(8, Environment.ProcessorCount);
@@ -62,6 +64,7 @@ public sealed class CliOptions
                 case "--stub": o.Stub = true; break;
                 case "--extension-fixtures": o.ExtensionFixtures = true; break;
                 case "--schema": o.Schema = true; break;
+                case "--xquery": o.XQuery = true; break;
                 case "--exclude-set": o.ExcludeSet = Next(); break;
                 case "--heavy-parallel": o.HeavyParallelism = int.Parse(Next()); break;
                 case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
@@ -116,6 +119,7 @@ public static class Program
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
+        if (o.XQuery) XQueryMode.Install();   // XQ8
         var extensions = o.ExtensionFixtures ? ExtensionFunctionFixtures.Set : null;   // EX7
         if (o.ExtensionFixtures) sets.AddRange(ExtensionFixtureMode.Sets(ToolDir()).Where(s => setGlob == null || SetMatches(setGlob, s)));
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));

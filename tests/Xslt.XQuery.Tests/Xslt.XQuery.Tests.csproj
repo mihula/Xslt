@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xslt.XPath\Xslt.XPath.csproj" />
     <ProjectReference Include="..\..\src\Xslt.XQuery\Xslt.XQuery.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.Transform\Xslt.Transform.csproj" />
   </ItemGroup>
 
 </Project>

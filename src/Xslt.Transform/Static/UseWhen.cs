@@ -37,6 +37,8 @@ internal static class UseWhen
             var expression = Compile(cc, text, scope, Functions.Defined.BaseUris.IsAbsolute(scope.Ns.BaseUri) ? scope.Ns.BaseUri : el.BaseUri);
             var dc = new DynamicContext();
             foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
+            // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
+            if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(cc.Options.Security.Build(), null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
             return expression.Evaluate(dc);
         }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }

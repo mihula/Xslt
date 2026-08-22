@@ -47,6 +47,8 @@ namespace Xslt.XPath.Security
         Environment = 32,
         /// <summary>Host extension functions (not yet provided by the engine).</summary>
         ExtensionFunctions = 64,
+        /// <summary><c>fn:load-xquery-module</c> (dynamic code: it compiles and runs query text found at run time). Off in <see cref="SecurityPolicy.Restricted"/>.</summary>
+        LoadXQueryModule = 128,
     }
 
     /// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Settings marked "not yet enforced" are carried for the work packages SEC8 to SEC10.</summary>
@@ -146,7 +148,7 @@ namespace Xslt.XPath.Security
     /// </summary>
     public sealed record SecurityPolicy
     {
-        private const SecurityFeatures LegacyFeatures = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.ResultDocumentFiles;
+        private const SecurityFeatures LegacyFeatures = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.ResultDocumentFiles | SecurityFeatures.LoadXQueryModule;
 
         /// <summary>DOCTYPE handling for every XML input.</summary>
         public DtdMode Dtd { get; init; } = DtdMode.InternalSubset;

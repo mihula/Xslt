@@ -101,6 +101,22 @@ public sealed class DynamicContext
     public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
 
     /// <summary>
+    /// Host hook for <c>fn:load-xquery-module</c>: the explicit loader of this context, else <see cref="XQueryHookRegistry.Default"/>, else one that raises FOQM0006.
+    /// Held in a side table (not a field), so contexts of hosts without an XQuery engine do not grow.
+    /// </summary>
+    public IXQueryModuleLoader XQueryLoader
+    {
+        get => (_hasXQueryLoader && XQueryLoaders.TryGetValue(this, out var l) ? l : null) ?? XQueryHookRegistry.Default ?? DefaultHooks.XQueryLoader;
+        set { if (value == null) { XQueryLoaders.Remove(this); _hasXQueryLoader = false; } else { XQueryLoaders.AddOrUpdate(this, value); _hasXQueryLoader = true; } }
+    }
+
+    /// <summary>True when a loader was set on this context (or one it was copied from) explicitly.</summary>
+    internal bool HasExplicitXQueryLoader => _hasXQueryLoader;
+
+    private bool _hasXQueryLoader;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, IXQueryModuleLoader> XQueryLoaders = new();
+
+    /// <summary>
     /// The security policy of this evaluation, or null when the host set none (no allocation on the default path). A host that evaluates XPath or XQuery sets it to put <c>fn:doc</c>, <c>fn:doc-available</c>,
     /// <c>fn:unparsed-text*</c> and <c>fn:json-doc</c> under the access rules and the evaluation limits of the policy. Copies of the context keep it and share one cache of the
     /// loaded documents and texts, which lasts as long as the policy stays set: assign a policy again (or use a new context) to start a run with an empty cache.
@@ -210,6 +226,7 @@ public sealed class DynamicContext
     {
         var c = CloneCore();
         if (_hasGlobals) c.GlobalVariables = GlobalVariables;
+        if (_hasXQueryLoader && XQueryLoaders.TryGetValue(this, out var xq)) c.XQueryLoader = xq;
         if (_hasSecurity && SecurityTable.TryGetValue(this, out var state) && state.Carry) c.AttachSecurity(state);   // SEC5/SEC8: copies keep the state when a host set it or the policy sets limits (and share its caches); an XSLT run without limits allocates nothing
         return c;
     }

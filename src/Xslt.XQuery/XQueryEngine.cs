@@ -1,11 +1,28 @@
+using Xslt.XPath.Evaluation;
+
 namespace Xslt.XQuery;
 
 /// <summary>
-/// Host installation point of the XQuery engine, mirroring <c>TransformHookRegistry</c> (package XQ0: empty; XQ8 registers the
-/// <c>fn:load-xquery-module</c> hook here). <c>Xslt.Transform</c> does not reference this project; hosts call <see cref="Install"/>.
+/// Host installation point of the XQuery engine, mirroring <c>TransformHookRegistry</c>. <c>Xslt.Transform</c> does not reference this project; a host that wants
+/// <c>fn:load-xquery-module</c> in stylesheets (the XSLT <c>xquery_invocation</c> feature) or in XPath expressions calls <see cref="Install"/>. Without it the function raises FOQM0006.
 /// </summary>
 public static class XQueryEngine
 {
-    /// <summary>Installs the XQuery hooks into the XPath library. Nothing to install yet; idempotent.</summary>
-    public static void Install() { }
+    /// <summary>
+    /// Installs <c>fn:load-xquery-module</c> into the XPath library: the process-wide default loader (contexts that have none) and the factory the XSLT engine uses to give every run a
+    /// loader bound to the run's security policy and execution budget. Calling it again replaces the previous installation.
+    /// </summary>
+    /// <param name="moduleResolver">Finds the modules (trusted by the host, outside the security policy). Null: location hints are read as files through the policy of the run.</param>
+    public static void Install(IModuleResolver? moduleResolver = null)
+    {
+        XQueryHookRegistry.Default = new XQueryModuleHost(moduleResolver);
+        XQueryHookRegistry.RunFactory = (policy, budget) => new XQueryModuleHost(moduleResolver, policy, budget);
+    }
+
+    /// <summary>Removes the installation (the function raises FOQM0006 again).</summary>
+    public static void Uninstall()
+    {
+        XQueryHookRegistry.Default = null;
+        XQueryHookRegistry.RunFactory = null;
+    }
 }

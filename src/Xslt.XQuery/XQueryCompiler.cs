@@ -70,7 +70,24 @@ public sealed class XQueryCompiler
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
         var main = ModuleProgram.Compile(query, ast, StaticContext, ns, resolver, _moduleCache, out var program);
-        return new XQueryExecutable(main, program) { Security = Security };
+        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = new XQueryModuleHost(_moduleResolver, Security) };
+    }
+
+    /// <summary>
+    /// Compiles <paramref name="text"/> as a library module on its own (package XQ8; the compile step of <c>fn:load-xquery-module</c>). The module's imports are resolved as for
+    /// <see cref="Compile"/> (<see cref="ModuleResolver"/>, else <see cref="Security"/>). <paramref name="location"/> is the absolute URI the text came from: the base URI of the
+    /// module and the origin of its relative location hints. Throws <see cref="XPathStaticException"/> for static errors, XPST0003 when the text is a main module.
+    /// </summary>
+    public XQueryLibrary CompileLibrary(string text, string? location = null)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        var ns = StaticContext.Namespaces.Clone();
+        var ast = XQueryParser.ParseModule(normalized, ns);
+        if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        var module = ModuleProgram.Compile(normalized, ast, StaticContext, ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
+        return new XQueryLibrary(module, program, new XQueryModuleHost(_moduleResolver, Security));
     }
 }
 
@@ -84,6 +101,9 @@ public sealed class XQueryExecutable
 
     /// <summary>The policy of the compiler that made this query; applied to runs whose context carries none (each run gets its own document cache).</summary>
     public XPath.Security.SecurityPolicy? Security { get; internal init; }
+
+    /// <summary>The loader of <c>fn:load-xquery-module</c> for runs of this query: the compiler's module resolver and policy (an explicit loader on the run's context wins).</summary>
+    internal XQueryModuleHost? ModuleHost { get; init; }
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
     public bool IsUpdating => false;
@@ -109,7 +129,8 @@ public sealed class XQueryExecutable
         var run = new QueryRun(_program, context);
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
-        if (Security != null && root.Security == null) root.Security = Security;   // SEC8: a new state per run, so the document cache is per run
+        if (ModuleHost != null && !root.HasExplicitXQueryLoader) root.XQueryLoader = ModuleHost;
+        if (Security != null && root.Security == null) root.Security = Security;  // SEC8: a new state per run, so the document cache is per run
 
         if (m.ContextItem is { } ci)
         {
