@@ -97,7 +97,7 @@ public sealed class XPathExpression
                     foreach (var p in inl.Params)
                     {
                         if (p.Type != null) CheckItemType(p.Type);
-                        if (inner != null) inner = new HashSet<QName>(inner) { p.Name };
+                        if (inner != null) inner = new ExtendedNameSet(inner, p.Name);
                     }
                     if (inl.ReturnType != null) CheckItemType(inl.ReturnType);
                     Check(inl.Body, inner);
@@ -211,7 +211,7 @@ public sealed class XPathExpression
             foreach (var b in bindings)
             {
                 Check(b.In, cur);
-                if (cur != null) cur = new HashSet<QName>(cur) { b.Var };
+                if (cur != null) cur = new ExtendedNameSet(cur, b.Var);
             }
             Check(body, cur);
         }

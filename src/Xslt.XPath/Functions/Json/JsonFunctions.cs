@@ -61,6 +61,7 @@ internal static partial class JsonFunctions
 
     private static ISequence ToXdm(JNode n, JsonOptions o)
     {
+        StackGuard.Check();
         switch (n.Kind)
         {
             case JKind.Null: return Seq.Empty;

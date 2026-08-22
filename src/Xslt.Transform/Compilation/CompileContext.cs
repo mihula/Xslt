@@ -29,6 +29,24 @@ internal sealed class CompileContext
     public HashSet<QName> GlobalVariableNames { get; } = [];
     /// <summary>XSLT 3.0: the global variable whose declaration is being compiled; it is out of scope within its own declaration (XPST0008).</summary>
     public QName? GlobalUnderDeclaration { get; set; }
+
+    private HashSet<QName>? _staticVariableBase;
+    private int _staticVariableBaseCount = -1;
+    private QName? _staticVariableBaseOwn;
+
+    /// <summary>
+    /// The names every expression sees as declared: the reserved holder variables and the global variables (except the one under declaration). One set is shared by
+    /// all scopes until a global is added or the declaration changes (SEC13: a copy per scope was part of the quadratic cost of a long variable chain).
+    /// </summary>
+    public IReadOnlySet<QName> StaticVariableBase()
+    {
+        if (_staticVariableBase != null && _staticVariableBaseCount == GlobalVariableNames.Count && _staticVariableBaseOwn == GlobalUnderDeclaration) return _staticVariableBase;
+        var set = new HashSet<QName> { Runtime.CurrentHolder.VariableName, Text.RegexGroupHolder.VariableName, Xslt.Transform.Functions.Defined.RunStateHolder.VariableName };
+        foreach (var g in GlobalVariableNames) if (GlobalUnderDeclaration is not { } own || g != own) set.Add(g);
+        _staticVariableBaseCount = GlobalVariableNames.Count;
+        _staticVariableBaseOwn = GlobalUnderDeclaration;
+        return _staticVariableBase = set;
+    }
     /// <summary>XSLT 3.0 static parameters and variables declared so far (S1): evaluated while the modules load.</summary>
     public Static.StaticDeclarations StaticDecls { get; } = new();
 

@@ -323,6 +323,7 @@ internal static class CoreFunctions
 
     private static bool DeepEqualItem(IItem x, IItem y)
     {
+        if (x is XdmMap or XdmArray) StackGuard.Check();
         if (x is INode nx)
             return y is INode ny && DeepEqualNode(nx, ny);
         if (y is INode) return false;

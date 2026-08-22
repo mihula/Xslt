@@ -306,8 +306,20 @@ public static class RegexTranslator
             return _sb.ToString();
         }
 
+        // SEC13 (SEC11-F2): the grammar recurses once per group (and per class subtraction); a hostile pattern of 100 000 or 3 000 000 groups overflowed the stack.
+        // Nesting beyond MaxNesting (far above anything a real pattern uses) or an exhausted stack is the engine limit XSEC0002.
+        private const int MaxNesting = 500;
+        private int _depth;
+
+        private void Enter()
+        {
+            if (++_depth > MaxNesting || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw new XPathException("XSEC0002", "The regular expression is nested too deeply (depth limit exceeded)");
+        }
+
         private void ParseRegExp()
         {
+            Enter();
             ParseBranch();
             while (_i < p.Length && p[_i] == '|')
             {
@@ -315,6 +327,7 @@ public static class RegexTranslator
                 _i++;
                 ParseBranch();
             }
+            _depth--;
         }
 
         private void ParseBranch()
@@ -540,7 +553,9 @@ public static class RegexTranslator
                     {
                         if (first) throw Fail("a character class subtraction needs a positive group before it");
                         _i++;
+                        Enter();
                         cls.Subtract = ParseClass();
+                        _depth--;
                         if (_i >= p.Length || p[_i] != ']') throw Fail("a character class subtraction must end the class");
                         _i++;
                         return cls;

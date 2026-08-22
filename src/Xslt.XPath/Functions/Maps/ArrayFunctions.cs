@@ -133,6 +133,7 @@ internal static class ArrayFunctions
 
     private static void Flatten(ISequence s, ref Seq.Builder b)
     {
+        StackGuard.Check();
         foreach (var item in s)
         {
             if (item is XdmArray arr)

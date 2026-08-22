@@ -78,7 +78,7 @@ public sealed class NestingBombTests
         try { Assert.True(p.ExitCode == 0, text); } finally { try { Directory.Delete(crash, true); } catch (IOException) { } }
     }
 
-    // ---------------------------------------------------------------- known vulnerabilities (skipped; remove the Skip when the finding is fixed)
+    // ---------------------------------------------------------------- former known vulnerabilities (SEC11-F1, F2, F3, F5; fixed by SEC13, kept as regression tests)
 
     private static void AssertKnownProbe(string name)
     {
@@ -86,28 +86,26 @@ public sealed class NestingBombTests
         AssertPasses(run, name);
     }
 
-    private const string F1 = "SEC11-F1: nested arrays/maps (about 2300 levels, built with fold-left) overflow the stack of an XPath-only/XQuery host thread in deep-equal, array:flatten, data(), serialize json/adaptive; the evaluator has no recursion guard for values. XSLT runs are protected by their large stack.";
-
-    [Fact(Skip = F1)] public void F1_DeepEqualOfNestedArrays() => AssertKnownProbe("value-deep-equal-array");
-    [Fact(Skip = F1)] public void F1_FlattenOfNestedArrays() => AssertKnownProbe("value-flatten-array");
-    [Fact(Skip = F1)] public void F1_SerializeJsonOfNestedArrays() => AssertKnownProbe("value-serialize-json-array");
-    [Fact(Skip = F1)] public void F1_SerializeAdaptiveOfNestedArrays() => AssertKnownProbe("value-serialize-adaptive-array");
-    [Fact(Skip = F1)] public void F1_AtomizeNestedArrays() => AssertKnownProbe("value-atomize-array");
-    [Fact(Skip = F1)] public void F1_DeepEqualOfNestedMaps() => AssertKnownProbe("value-deep-equal-map");
-    [Fact(Skip = F1)] public void F1_SerializeJsonOfNestedMaps() => AssertKnownProbe("value-serialize-json-map");
-    [Fact(Skip = F1 + " Inside an XSLT run (256 MB stack) the same operations survive 200 000 levels and overflow at 1 000 000, which fold-left builds in seconds when no MaxSteps is set.")]
+    [Fact] public void F1_DeepEqualOfNestedArrays() => AssertKnownProbe("value-deep-equal-array");
+    [Fact] public void F1_FlattenOfNestedArrays() => AssertKnownProbe("value-flatten-array");
+    [Fact] public void F1_SerializeJsonOfNestedArrays() => AssertKnownProbe("value-serialize-json-array");
+    [Fact] public void F1_SerializeAdaptiveOfNestedArrays() => AssertKnownProbe("value-serialize-adaptive-array");
+    [Fact] public void F1_AtomizeNestedArrays() => AssertKnownProbe("value-atomize-array");
+    [Fact] public void F1_DeepEqualOfNestedMaps() => AssertKnownProbe("value-deep-equal-map");
+    [Fact] public void F1_SerializeJsonOfNestedMaps() => AssertKnownProbe("value-serialize-json-map");
+    [Fact]
     public void F1_NestedArrays_InsideAnXsltRun_1MLevels() => AssertKnownProbe("xsl-deep-array-in-run-1m");
 
-    [Fact(Skip = "SEC11-F2: the regex translator parser (RegexTranslator.Parser.ParseAtom/ParsePiece/ParseBranch) recurses once per group with no depth limit: matches('a', '((((...a))))') with 100 000 groups kills the process.")]
+    [Fact]
     public void F2_RegexGroupNesting() => AssertKnownProbe("regex-nested-groups");
 
-    [Fact(Skip = "SEC11-F2: also inside an XSLT run (256 MB stack): a stylesheet with a regex of 3 000 000 nested groups (6 MB of text) overflows the stack; 100 000 groups survive.")]
+    [Fact]
     public void F2_RegexGroupNesting_InsideAnXsltRun_3MGroups() => AssertKnownProbe("xsl-regex-nested-groups-3m");
 
-    [Fact(Skip = "SEC11-F3: a stylesheet with a chain of 20 000 local variables (each defined from the previous one, 400 KB of text) needs more than 3 GB and about a minute (OutOfMemoryException): memory is quadratic in the chain length.")]
+    [Fact]
     public void F3_VariableChainMemory() => AssertKnownProbe("xsl-variable-chain-large");
 
-    [Fact(Skip = "SEC11-F5: JsonParser.ParseObject recurses to a fixed depth of 2000 (JsonParser.Value) without a stack check; on a 1 MB thread stack parse-json of 2000 nested objects overflows the stack (intermittent, depends on JIT tiering).")]
+    [Fact]
     public void F5_JsonObjectNesting_SmallStack()
     {
         var run = ProbeRun.Execute("restricted", 1024, quick: false, only: "parse-json-deep-objects", includeKnown: true, timeout: TimeSpan.FromSeconds(120));

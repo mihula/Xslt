@@ -53,6 +53,7 @@ public sealed class XdmArray : XdmFunctionItem
     /// <summary>Adds the atomized members, flattened, to <paramref name="b"/> (FOTY0013 for a member holding a function item).</summary>
     public void AtomizeInto(ref Seq.Builder b)
     {
+        StackGuard.Check();
         foreach (var m in _members)
             for (int i = 0; i < m.Count; i++)
             {

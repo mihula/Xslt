@@ -275,6 +275,12 @@ public sealed class StaticContext
         }
         private List<ExtensionFunctionSet>? _extSets;
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
+        /// <summary>
+        /// Declares the statically known variables as a ready-made set that is used as is (not copied), so that many contexts can share a persistent set instead of each
+        /// holding a copy (SEC13: a chain of n local variables cost n sets of up to n names). Variables added with <see cref="AddVariable(QName)"/> are added on top.
+        /// </summary>
+        public Builder VariableNames(IReadOnlySet<QName> names) { _varSet = names ?? throw new ArgumentNullException(nameof(names)); return this; }
+        private IReadOnlySet<QName>? _varSet;
         public Builder AddVariable(string localName) => AddVariable(new QName("", localName));
         /// <summary>The registry collation URIs are resolved in (default: <see cref="CollationRegistry.Default"/>).</summary>
         public Builder Collations(CollationRegistry registry) { _collations = registry ?? throw new ArgumentNullException(nameof(registry)); return this; }
@@ -299,7 +305,7 @@ public sealed class StaticContext
                 _extensionSets = _extSets == null ? null : [.. _extSets],
                 LanguageVersion = _version,
                 BaseUri = _baseUri,
-                VariableNames = _vars == null ? null : new HashSet<QName>(_vars),
+                VariableNames = _varSet != null ? (_vars == null ? _varSet : new HashSet<QName>(_varSet.Concat(_vars))) : _vars == null ? null : new HashSet<QName>(_vars),
                 XPath10Compatibility = _xp10,
                 Xsd11 = _xsd11,
                 StrictQNameConstructor = _strictQName,
