@@ -20,6 +20,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [extension-functions-design.md](extension-functions-design.md) | Design (EX1) of host extension functions: use cases, public API, XDM to .NET mapping, security, performance, streaming, test strategy, task breakdown EX0..EX9 in waves, open questions |
 | [security.md](security.md) | Security model: DTD and entity limits, file and network policy, dynamic evaluation |
 | [security-analysis.md](security-analysis.md) | SEC1 design: threat model, capability matrix, unified SecurityPolicy proposal, verified findings, task breakdown SEC2..SEC11, open questions |
+| [limits-specialization-analysis.md](limits-specialization-analysis.md) | Analysis (SEC11-F11) of why any security limit slows template/function-heavy runs by about 45 percent: measured breakdown, design options (field, host-services holder, singletons, interfaces, thread-static, specialisation), recommendation and migration packages LIM0..LIM5 |
 | [security-task-suggestion.md](security-task-suggestion.md) | The owner's task specification for security hardening and vulnerability assessment (input to the security packages) |
 | [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baseline and compare, first measurement and hotspots |
 | [packaging.md](packaging.md) | NuGet packages: how to pack, metadata, version policy, what is checked |
