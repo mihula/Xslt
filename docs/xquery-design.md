@@ -204,6 +204,18 @@ Naming: the XPath 3.1 work packages already use `X1`..`X9` in code comments and 
 - **Goal.** Drive the remaining failures of buckets Q and L to zero or to a documented exception, one failure family per agent: (a) static errors XPST/XQST and prolog order/precedence; (b) dynamic and type errors XPTY/XQTY/XQDY/XPDY and function-conversion differences between XPath and XQuery; (c) application sets (`app-FunctxFunctx` 627, `app-Walmsley`, `misc-*`, `fn-*` shared sets, `prod-AxisStep`, `prod-GeneralComp`, JSON suite 318) plus XPath-dialect parity (R bucket must stay 100%).
 - **Flips.** The remaining about 4,000 L tests and the failures that survive XQ1..XQ7. **Dependencies.** XQ1..XQ7 merged. **Risk.** medium (unknown tail, `misc-CombinedErrorCodes` 232 may expose many precedence issues). **Gate.** `--xquery 31 --check-baseline` (baseline refreshed by integration).
 
+**XQ9a result (static-error sweep, done).** `--xquery 31` 30,195 to 30,263 (+68, 0 regressions); the XPath gates are unchanged (`--xpath 31` 22,049, `--xpath 20` 15,212). Fixed families:
+- Typed quantified bindings `some|every $v as T in e` (about 25 tests): parsed in the XQuery parser (`TryParseQuantifiedXQuery`); untyped bindings keep the plain `Quantified` node, typed ones are rewritten to a FLWOR with typed `for` clauses wrapped in a quantification (the type is checked per bound item, XPTY0004).
+- Annotated inline functions `%ns:name(...) function ...` (annotations validated and ignored); `%public`/`%private` on an inline function is XQST0125.
+- xgc:leading-lone-slash: in XQuery `/` followed by `<` starts a relative path with a direct-constructor step (`/<a/>` valid, `/ < 5`, `/<a`, `/<a div 3` are XPST0003).
+- Pragma syntax: the name must be an EQName ending at whitespace or `#)`; content must be separated by whitespace.
+- `processing-instruction(Q{}x)` is XPST0003, `processing-instruction("1a")` is XPTY0004 (all dialects).
+- The static checker (`XPathExpression.Checker`) now walks the XQuery expression nodes (`CheckXQuery`): undeclared variables (FLWOR, typeswitch case scoping, catch variables incl. `$err:additional`, windows, group by), unknown functions and types inside constructors and function bodies that are never evaluated. Before, these were found only if evaluated.
+- Without an imported schema, a type name in `element(N, T)` / `attribute(N, T)` that is not a built-in XSD type is XPST0008 (XQuery only); `attribute(N, xs:anyType)` matches.
+- A string constructor inside an enclosed expression of a direct attribute value (`SkipStringConstructor`).
+
+Documented exceptions (not fixed): `prod-AxisStep/K2-Axes-54` and `Axes112` (the suite expects XQuery to reject the namespace axis, XPST0003 / XQST0134 on `namespace-node()`; this library keeps the optional namespace axis, an existing tested feature)). Six `app-spec-examples/fo-test-fn-*id*` tests need schema validation (XQST0075, schema level). The rest of the remaining failures are dynamic or result differences (XQ9b/XQ9c).
+
 ### XQ10 Integration (small, serial, last)
 - Regenerate `baseline-xq31.json`, update `qt3-status.py` (an XQuery section), `spec-coverage.md`, `roadmap.md`, `testing.md`, `architecture.md`, write `xquery-support.md` (implementation-defined choices, known deviations), `docs/README.md` row. Edits baselines (the only task that does).
 

@@ -670,10 +670,18 @@ internal sealed partial class ParserCore
     private static PathStep DescendantOrSelfStep() =>
         new(new Step(Axis.DescendantOrSelf, new NodeTest(NodeTestKind.AnyNode), NoPreds), null);
 
+    private static bool IsNcName(string s)
+    {
+        if (s.Length == 0 || !XPathLexer.IsNameStart(s[0])) return false;
+        foreach (var ch in s) if (!XPathLexer.IsNameChar(ch)) return false;
+        return true;
+    }
+
     private bool StartsStep() => _cur.Kind is TokenKind.Name or TokenKind.Star or TokenKind.StarColonName
         or TokenKind.NameColonStar or TokenKind.At or TokenKind.DotDot or TokenKind.Dot or TokenKind.Dollar
         or TokenKind.LParen or TokenKind.Integer or TokenKind.Decimal or TokenKind.Double or TokenKind.String or TokenKind.BracedUriStar
-        || (_cur.Kind == TokenKind.LBracket && Has(LanguageFeatures.ArrayConstructor));
+        || (_cur.Kind == TokenKind.LBracket && Has(LanguageFeatures.ArrayConstructor))
+        || (_cur.Kind == TokenKind.Lt && Has(LanguageFeatures.XQueryLexical)); // xgc:leading-lone-slash: in XQuery '/<' starts a direct constructor step
 
     private Expr ParsePath()
     {
@@ -968,12 +976,16 @@ internal sealed partial class ParserCore
             case "processing-instruction":
                 if (_cur.Kind == TokenKind.Name)
                 {
-                    result = new NodeTest(NodeTestKind.PI, new QName("", Text(_cur)));
+                    var piName = Text(_cur);
+                    if (piName.IndexOfAny([':', '{']) >= 0) throw Fail("the target of processing-instruction() must be an NCName", _cur.Start);
+                    result = new NodeTest(NodeTestKind.PI, new QName("", piName));
                     Advance();
                 }
                 else if (_cur.Kind == TokenKind.String)
                 {
-                    result = new NodeTest(NodeTestKind.PI, new QName("", XPathLexer.UnescapeString(_src, _cur).Trim()));
+                    var piTarget = StringLiteralValue(_cur).Trim();
+                    if (!IsNcName(piTarget)) throw new XPathStaticException("XPTY0004", $"'{piTarget}' is not an NCName", _cur.Start);
+                    result = new NodeTest(NodeTestKind.PI, new QName("", piTarget));
                     Advance();
                 }
                 else result = new NodeTest(NodeTestKind.PI);

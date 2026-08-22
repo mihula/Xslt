@@ -133,6 +133,7 @@ internal sealed partial class ParserCore
         expr = null!;
         if (_cur.Kind == TokenKind.StringConstructorStart) { expr = ParseStringConstructor(); return true; }
         if (IsPragmaStart()) { expr = ParseExtensionExpr(); return true; }
+        if (_cur.Kind == TokenKind.Percent) { expr = ParseAnnotatedInlineFunction(); return true; }
         if (_cur.Kind != TokenKind.Name || !IsXQueryMiscPrimaryStart(Peek())) return false;
         if (IsKw("validate")) { expr = ParseValidate(); return true; }
         bool ordered = IsKw("ordered");
@@ -142,6 +143,20 @@ internal sealed partial class ParserCore
         Expect(TokenKind.RBrace, "'}'");
         expr = new OrderedExpr(ordered, body);
         return true;
+    }
+
+    /// <summary>Annotated inline function (<c>%eg:note("x") function() {...}</c>, XQ9a): the annotations are validated and ignored; %public and %private are XQST0125.</summary>
+    private Expr ParseAnnotatedInlineFunction()
+    {
+        int pos = _cur.Start;
+        while (_cur.Kind == TokenKind.Percent)
+        {
+            var a = ParseAnnotation();
+            if (a.Name.Namespace == XQueryAnnotationNamespace)
+                throw new XPathStaticException("XQST0125", $"An inline function cannot be annotated with %{a.Name.Local}", pos);
+        }
+        if (!IsKw("function")) throw Fail($"expected 'function' after the annotations but found {Describe(_cur)}", _cur.Start);
+        return ParseInlineFunction();
     }
 
     private Expr ParseValidate()
@@ -177,8 +192,19 @@ internal sealed partial class ParserCore
             int p = _cur.Start + 2;
             while (p < _src.Length && IsXmlSpace(_src[p])) p++;
             int ns = p;
-            while (p < _src.Length && !IsXmlSpace(_src[p]) && !(_src[p] == '#' && p + 1 < _src.Length && _src[p + 1] == ')')) p++;
+            if (string.CompareOrdinal(_src, p, "Q{", 0, 2) == 0)
+            {
+                int cb = _src.IndexOf('}', p);
+                if (cb < 0) throw Fail("unterminated URI-qualified pragma name", p);
+                p = cb + 1;
+            }
+            int ls = p;
+            while (p < _src.Length && (XPathLexer.IsNameChar(_src[p]) || _src[p] == ':')) p++;
             if (p == ns) throw Fail("expected a pragma name", ns);
+            string local = _src[ls..p];
+            int colon = local.IndexOf(':');
+            if (local.Length == 0 || !XPathLexer.IsNameStart(local[0]) || local[^1] == ':' || (colon >= 0 && (ls != ns || local.IndexOf(':', colon + 1) >= 0 || !XPathLexer.IsNameStart(local[colon + 1]))))
+                throw Fail("the pragma name is not a valid QName", ns);
             string name = _src[ns..p];
             int close = _src.IndexOf("#)", p, StringComparison.Ordinal);
             if (close < 0) throw Fail("unterminated pragma", startPos);
