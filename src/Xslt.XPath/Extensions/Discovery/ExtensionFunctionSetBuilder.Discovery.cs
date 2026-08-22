@@ -131,6 +131,7 @@ public sealed partial class ExtensionFunctionSetBuilder
         try { action(); }
         catch
         {
+            for (int i = count; i < _pending.Count; i++) _byName[(_pending[i].Namespace, _pending[i].Local)].Remove(_pending[i]);
             _pending.RemoveRange(count, _pending.Count - count);
             _namespaces.Clear();
             _namespaces.UnionWith(namespaces);
