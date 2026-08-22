@@ -16,6 +16,7 @@ internal sealed class PreservingSink(IResultSink inner, int contentDepth, ISchem
     private int _depth;
 
     public IResultSink Inner => inner;
+    IResultSink? IResultSink.Wrapped => inner;
 
     public void StartElement(QName name)
     {

@@ -29,6 +29,10 @@ internal static class ValidationDecorators
     public static Instruction CopyOf(CompileContext cc, XElement el, CopyOfInstruction inner) =>
         ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedCopyOf(inner, spec) : inner;
 
+    /// <summary>The built-in shallow-copy rule of a schema-aware stylesheet: xsl:copy with validation="preserve".</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    public static Instruction Preserve(Instruction copy) => new ValidatedCopy(copy, new ValidationSpec(ValidationKind.Preserve, null));
+
     public static Instruction Document(CompileContext cc, XElement el, DocumentInstruction inner) =>
         ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedDocument(inner, spec) : inner;
 
@@ -39,7 +43,7 @@ internal static class ValidationDecorators
     internal static ISchemaType AnyType => BuiltInSchemaContext.Instance.AnyType;
 
     /// <summary>A new tree sink that keeps annotations when the run is schema-aware.</summary>
-    internal static TreeSink NewTree(ExecContext ctx) => ctx.Run.Model.SchemaAware ? new AnnotatingTreeSink() : new TreeSink();
+    internal static TreeSink NewTree(ExecContext ctx) => ctx.Run.Model.SchemaAware ? AnnotationFactory.NewTree(null, false) : new TreeSink();
 }
 
 /// <summary>xsl:document with a validation other than strip: preserve keeps the annotations of what is copied in, the others validate the document node.</summary>
@@ -70,7 +74,7 @@ internal sealed class ValidatedElement(Instruction inner, ValidationSpec spec) :
             inner.Execute(ctx, sink);
             sink.Complete(output);
         }
-        else inner.Execute(ctx, new PreservingSink(output, 1, ValidationDecorators.AnyType));
+        else inner.Execute(ctx, AnnotationFactory.Preserving(output, 1, ValidationDecorators.AnyType));
     }
 }
 

@@ -19,7 +19,8 @@ internal sealed class DocumentInstruction(SequenceConstructor body) : Instructio
         bool lax30 = validation == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
         if (!cc.Options.SchemaAware && ((validation is "lax" && !lax30) || validation is "strict" || el.Attribute("type") != null))
             throw new XsltStaticException("XTSE1660", "Schema validation of constructed documents is not supported (the processor is not schema-aware)");
-        return Validation.ValidationDecorators.Document(cc, el, new DocumentInstruction(cc.Body(el, scope)));
+        var built = new DocumentInstruction(cc.Body(el, scope));
+        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Document(cc, el, built) : built;
     }
 
     /// <summary>SC9: the sequence constructor (the validating decorator builds the document itself).</summary>

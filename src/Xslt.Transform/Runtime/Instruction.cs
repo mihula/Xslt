@@ -63,9 +63,10 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     public XdmDocument BuildTree(ExecContext ctx, bool preserve = false)
     {
         // SC9: a schema-aware stylesheet keeps type annotations in its temporary trees (the implicit document node of a variable preserves them; xsl:document strips unless asked otherwise).
-        var sink = ctx.Run.Model.SchemaAware ? new AnnotatingTreeSink(BaseUri) : new TreeSink(BaseUri);
+        bool aware = ctx.Run.Model.SchemaAware;
+        var sink = aware ? AnnotationFactory.NewTree(BaseUri, false) : new TreeSink(BaseUri);
         ctx.Run.TemporaryDepth++;
-        try { Execute(ctx, preserve && sink is AnnotatingTreeSink ? new PreservingSink(sink, 0, null) : sink); }
+        try { Execute(ctx, preserve && aware ? AnnotationFactory.Preserving(sink, 0, null) : sink); }
         finally { ctx.Run.TemporaryDepth--; }
         var tree = sink.Complete();
         if (BaseUri != null) Functions.Defined.ConstructedTrees.Mark(tree); // has a base URI but no document URI

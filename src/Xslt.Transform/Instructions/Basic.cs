@@ -202,7 +202,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
         var instruction = new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
             cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "copy-accumulators", false));
         if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
-        return Validation.ValidationDecorators.CopyOf(cc, el, instruction);
+        return cc.Options.SchemaAware ? Validation.ValidationDecorators.CopyOf(cc, el, instruction) : instruction;
     }
 
     /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
@@ -225,7 +225,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
             else if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
             {
                 // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
-                var tree = Validation.ValidationDecorators.NewTree(ctx);
+                var tree = ctx.Run.Model.SchemaAware ? Output.AnnotationFactory.NewTree(null, false) : new TreeSink();
                 NodeCopier.Copy(tree, doc, copyNamespaces, preserve);
                 var copy = tree.Complete();
                 Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, doc);
@@ -254,9 +254,12 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
 /// <summary><c>xsl:copy</c>: shallow copy of the context item.</summary>
 internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets, SequenceConstructor body, bool inheritNamespaces = true) : Instruction
 {
-    public static Instruction Compile(CompileContext cc, XElement el, Scope scope) =>
-        Validation.ValidationDecorators.Copy(cc, el, new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
-            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true)));
+    public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
+    {
+        var built = new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
+            cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
+        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Copy(cc, el, built) : built;
+    }
 
     public override void Execute(ExecContext ctx, IResultSink output)
     {

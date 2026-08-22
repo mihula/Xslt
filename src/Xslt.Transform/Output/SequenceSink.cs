@@ -51,7 +51,7 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) _tree = Annotated ? new AnnotatingTreeSink(_baseUri, standaloneRoot: true) : new TreeSink(_baseUri, standaloneRoot: true);
+        if (_depth == 0) _tree = Annotated ? AnnotationFactory.NewTree(_baseUri, true) : new TreeSink(_baseUri, standaloneRoot: true);
         _tree!.StartElement(name);
         _depth++;
     }
@@ -64,9 +64,9 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     void IResultSink.TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type)
     {
         if (_depth > 0) { (_tree as IResultSink)!.TypedAttribute(name, value, type); return; }
-        var t = Annotated ? new AnnotatingTreeSink(null, standaloneRoot: true) : null;
-        if (t == null) { Attribute(name, value); return; }
-        t.FreeTypedAttribute(name, value, type);
+        if (!Annotated) { Attribute(name, value); return; }
+        var t = AnnotationFactory.NewTree(null, true);
+        AnnotationFactory.FreeTypedAttribute(t, name, value, type);
         _items.Add(t.Complete().Root);
     }
 

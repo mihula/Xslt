@@ -1,4 +1,5 @@
 using Xslt.Schema;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
@@ -491,6 +492,60 @@ public class DynamicValidationTests
     {
         string body = """<xsl:try><xsl:copy-of select="()" validation="strict"/><e:person xsl:validation="strict"><e:bogus/></e:person><xsl:catch errors="*"><xsl:value-of select="local-name-from-QName($err:code)"/></xsl:catch></xsl:try>""";
         Assert.Equal("XTTE1510", Run(body, XsltProcessorVersion.Xslt30, "xmlns:err=\"http://www.w3.org/2005/xqt-errors\""));
+    }
+
+    // ------------------------------------------------------------ built-in rules, strip-space, output state, limits
+
+    [Fact]
+    public void The_built_in_deep_copy_rule_is_copy_of_with_preserve()
+    {
+        string xsl = Sheet("""
+            <xsl:mode on-no-match="deep-copy"/>
+            <xsl:template match="/"><xsl:variable name="c" as="element(*, e:Person)"><xsl:apply-templates select="/e:root/e:person[1]"/></xsl:variable>
+              <xsl:value-of select="$c instance of element(*, e:Person), $c/e:age instance of element(*, e:Age)"/></xsl:template>
+            """, "3.0");
+        Assert.Equal("true true", Out(xsl, Aware(TestSchema, XsltProcessorVersion.Xslt30)));
+    }
+
+    [Fact]
+    public void The_built_in_shallow_copy_rule_is_copy_with_preserve()
+    {
+        string xsl = Sheet("""
+            <xsl:mode on-no-match="shallow-copy"/>
+            <xsl:template match="/"><xsl:variable name="c" as="element()"><xsl:apply-templates select="/e:root/e:person[1]"/></xsl:variable>
+              <xsl:value-of select="not($c instance of element(*, xs:untyped)), $c/@id instance of attribute(*, xs:ID)"/></xsl:template>
+            """, "3.0");
+        Assert.Equal("true true", Out(xsl, Aware(TestSchema, XsltProcessorVersion.Xslt30)));
+    }
+
+    [Theory, MemberData(nameof(Versions))]
+    public void Strip_space_keeps_the_annotations_of_a_validated_source(XsltProcessorVersion v)
+    {
+        string xsl = Sheet("""<xsl:strip-space elements="*"/><xsl:template match="/"><xsl:value-of select="/e:root/e:person[1] instance of element(*, e:Person)"/></xsl:template>""", Version(v));
+        Assert.Equal("true", Out(xsl, Aware(TestSchema, v)));
+    }
+
+    [Fact]
+    public void A_result_document_inside_an_element_under_preserve_is_still_in_final_output_state()
+    {
+        var v = XsltProcessorVersion.Xslt30;
+        var (code, results) = Results("""<out xsl:default-validation="preserve"><xsl:result-document href="file:///out/p.xml"><r/></xsl:result-document></out>""", v);
+        Assert.Null(code);
+        Assert.Single(results);
+        // inside a validating element it is temporary output state, as inside any variable
+        Assert.Equal("XTDE1480", Results("""<e:person xsl:validation="strict"><xsl:result-document href="file:///out/q.xml"><r/></xsl:result-document></e:person>""", v).Code);
+    }
+
+    [Fact]
+    public void The_step_budget_applies_to_validation_and_its_error_is_not_catchable()
+    {
+        var v = XsltProcessorVersion.Xslt30;
+        string body = """<xsl:try><xsl:for-each select="1 to 100000"><e:age xsl:type="e:Age">5</e:age></xsl:for-each><xsl:catch errors="*">caught</xsl:catch></xsl:try>""";
+        var t = T.Compile(Sh(body, v), Aware(Both, v)).CreateTransformation();
+        t.InitialContextItem = Validated();
+        t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { MaxSteps = 5000 } };
+        var ex = Assert.ThrowsAny<XPathErrorException>(() => t.Transform());
+        Assert.Equal("XSEC0003", ex.ErrorCode);
     }
 
     // ------------------------------------------------------------ the basic processor is unchanged

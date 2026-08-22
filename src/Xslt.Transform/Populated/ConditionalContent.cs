@@ -57,7 +57,7 @@ internal sealed class OutputBuffer
     {
         // Instructions behave differently when they write to a sequence (document nodes are kept, base URIs are set): buffer in kind.
         if (real is SequenceSink s) _sequence = new SequenceSink(s.BaseUri) { Annotated = s.Annotated };
-        else _events = new BufferingSink { FinalOutputState = real is IFinalResultSink or BufferingSink { FinalOutputState: true } };
+        else _events = new BufferingSink { FinalOutputState = NodeCopier.Unwrap(real) is IFinalResultSink or BufferingSink { FinalOutputState: true } };
     }
 
     public static OutputBuffer For(IResultSink real) => new(real);

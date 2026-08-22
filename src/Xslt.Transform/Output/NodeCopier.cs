@@ -30,6 +30,13 @@ internal static class NodeCopier
         }
     }
 
+    /// <summary>The sink behind transparent wrappers: final-output-state checks (xsl:result-document, conditional content) must see the real sink.</summary>
+    public static IResultSink Unwrap(IResultSink sink)
+    {
+        while (sink.Wrapped is { } inner) sink = inner;
+        return sink;
+    }
+
     /// <summary>Copies only the element start (name, namespaces); attributes and children are the caller's business.</summary>
     public static void StartElementCopy(IResultSink sink, INode element, bool copyNamespaces)
     {

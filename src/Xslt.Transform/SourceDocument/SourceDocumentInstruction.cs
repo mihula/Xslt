@@ -25,7 +25,7 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
         var accumulators = el.Attribute("use-accumulators") is { } ua ? SourceDocumentAccumulators.Parse(ua.Value, scope) : [];
         var instruction = new SourceDocumentInstruction(href, scope.Ns.BaseUri, accumulators, cc.Body(el, scope));
         if (cc.Options.StreamingExecution) instruction.StreamedPath = new Streaming.Execution.StreamedSourceDocument(instruction, el);
-        return el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
+        return cc.Options.SchemaAware && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
     }
 
     /// <summary>T3: the streamed execution of this instruction; null unless <see cref="XsltCompilerOptions.StreamingExecution"/> was on at compile time.</summary>
