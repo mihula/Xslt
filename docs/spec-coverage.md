@@ -56,7 +56,8 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Serialization methods xml, xhtml, html (4.01), text | supported | Details and implementation-defined choices in [xslt-support.md](xslt-support.md). |
 | XPath 1.0 backwards-compatible and forwards-compatible modes | supported | `version` attribute rules of XSLT 2.0 sections 3.8 and 3.9. |
 | `use-when`, static analysis (XTSE errors), namespace aliases | supported | [xslt-architecture.md](xslt-architecture.md#static-analysis). |
-| Extension instructions and functions | not supported | They compile to `xsl:fallback` or raise XTDE1450 / XTDE1425; no EXSLT, no vendor namespaces. Host extension functions are planned, in design ([roadmap](roadmap.md)); extension instructions are not planned. |
+| Extension functions | supported (host-registered) | The host registers C# functions (`XsltCompilerOptions.ExtensionFunctions`), callable from XPath and XSLT, visible to `function-available` and `use-when` (deterministic only), hidden from `xsl:evaluate` unless marked. No EXSLT, no vendor namespaces. [extension-functions.md](extension-functions.md). |
+| Extension instructions | not supported | They compile to `xsl:fallback` or raise XTDE1450; not planned. |
 | Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | not supported | XTSE1650 / XTSE1660. Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | |
 | Documented behaviour of the XSLT 2.0 conformance gate | see report | Every failing test has a reason in [xslt-support.md](xslt-support.md#documented-failures); the counts are in [xslt-status.md](xslt-status.md). |
@@ -81,7 +82,7 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Streaming execution through `StreamingCursor` with bounded memory | partial | Opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, other constructs fall back to memory; a streaming result sink comes first, see [streaming-execution.md](streaming-execution.md) and [roadmap](roadmap.md#streaming). |
 | Schema awareness, `xsl:import-schema`, XSD 1.1 | not supported | Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | Not planned for now. |
-| Host extension functions | not supported | Planned, in design: [roadmap](roadmap.md). |
+| Host extension functions | supported | XPath and XSLT: [extension-functions.md](extension-functions.md). XQuery binding (EX6) not delivered. |
 
 ## Serialization 3.1
 
@@ -106,4 +107,4 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 
 - **XQuery.** In progress, see [roadmap](roadmap.md#xquery). Today `Xslt.XQuery` is a foundation shell that runs prolog-free queries only; the QT3 suite's XQuery-dependent tests (about 9,000) are skipped by the XPath runs, `fn:load-xquery-module` works once a host calls `XQueryEngine.Install()` (XQ8; FOQM0006 otherwise), and the `xquery_invocation` feature of XSLT 3.0 is not marked supported by the runners.
 - **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported today, planned (XSD 1.0 first, opt-in), foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). Tests that need them are classified and skipped by the runners.
-- **Host extension functions**: not supported today, planned and in design ([roadmap](roadmap.md)). **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now.
+- **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now. Host extension functions are supported ([extension-functions.md](extension-functions.md)); only their XQuery binding is open.

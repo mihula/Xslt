@@ -116,7 +116,7 @@ Console.WriteLine($"{asSeq.Count} {ReferenceEquals(asSeq[0], item1)}");  // 1 Tr
 
 ## Atomic values
 
-Sealed classes, all deriving from `ItemBase` and implementing `IAtomicValue` (`Type` is an `XsType`): `XsString`, `XsUntypedAtomic`, `XsBoolean`, `XsInteger` (`long`), `XsDecimal` (`decimal`), `XsDouble`, `XsFloat`, `XsAnyUri`, `XsQName` (wraps a `QName`), `XsDate`. Prefer the `Of` factories: `XsInteger.Of` caches -128..1023, `XsBoolean.Of` returns two singletons, `XsString.Of("")` returns a shared empty string.
+Sealed classes, all deriving from `ItemBase` and implementing `IAtomicValue` (`Type` is an `XsType`): `XsString`, `XsUntypedAtomic`, `XsBoolean`, `XsInteger` (`long`; `XsBigInteger` holds an integer beyond 64 bits), `XsDecimal` (`decimal`), `XsDouble`, `XsFloat`, `XsAnyUri`, `XsQName` (wraps a `QName`), `XsDate`, `XsDateTime`, `XsTime`, `XsDuration`, `XsYearMonthDuration`, `XsDayTimeDuration`. Prefer the `Of` factories: `XsInteger.Of` caches -128..1023, `XsBoolean.Of` returns two singletons, `XsString.Of("")` returns a shared empty string.
 
 ```csharp
 Console.WriteLine(ReferenceEquals(XsInteger.Of(5), XsInteger.Of(5)) + " " + ReferenceEquals(XsInteger.Of(5000), XsInteger.Of(5000)));
@@ -177,7 +177,7 @@ Comparison rules:
 
 ### Dates
 
-`XsDate` is the only date/time type: year (any `long` up to 999 999 999 999, year 0 = 1 BCE), month, day and an optional timezone in minutes (-840..840). It is reachable from C# but not from XPath expressions (see [xpath-support.md](xpath-support.md#types)).
+`XsDate` has a year (any `long` up to 999 999 999 999, year 0 = 1 BCE), month, day and an optional timezone in minutes (-840..840). The other date, time and duration types are `XsDateTime`, `XsTime`, `XsDuration`, `XsYearMonthDuration` and `XsDayTimeDuration`; all are reachable from XPath expressions (`xs:date('2026-01-31')`, `xs:dayTimeDuration('P1D')`) and from C#.
 
 ```csharp
 var d = XsDate.Parse("2024-02-29+01:00");
@@ -262,3 +262,7 @@ True 1
 ### Storage model
 
 `XdmDocument` stores the tree as parallel arrays indexed by node number (struct-of-arrays): kind, name index, parent, end-of-subtree, value start/length, attribute count; text lives in two shared `char[]` buffers. Nodes are numbered in document order with an element's attributes directly after it, so document order is index order, a subtree is the range `(i, End[i])`, and an element's string value is a slice of the text buffer. `XdmNode` is a small class (document reference + index): creating one allocates, comparing is by index. See [architecture.md](architecture.md#struct-of-arrays-node-tree).
+
+## Mapping to .NET types (host extension functions)
+
+Host extension functions ([extension-functions.md](extension-functions.md#type-mapping)) convert between these XDM items and .NET values by the function conversion rules. In short: `xs:string` is `string`, `xs:boolean` `bool`, `xs:integer` `long`/`int`/`short`/`byte`/`sbyte`/`uint`/`ushort` (a value that does not fit is `FORG0001`; `ulong` and `BigInteger` are not mapped), `xs:decimal`/`xs:double`/`xs:float` `decimal`/`double`/`float`, `xs:anyURI` `Uri`, `xs:QName` `QName`, `xs:dateTime`/`xs:date`/`xs:time` `DateTimeOffset`/`DateOnly`/`TimeOnly` (a `DateOnly` drops the timezone), `xs:dayTimeDuration` `TimeSpan`, binary types `byte[]`, nodes `INode`/`XdmNode`/`XdmDocument`, `map(*)` and `array(*)` `XdmMap`/`XdmArray`, `map(xs:string, T)` `Dictionary<string, T>`, an occurrence of `?` `Nullable<T>` or a nullable reference type (the empty sequence is `null`), `*` arrays and `IEnumerable<T>`. The XDM classes themselves (`IItem`, `XdmSequence`, `XsDate`, ...) can be used as parameter and result types when the host wants the raw values.

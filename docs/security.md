@@ -137,6 +137,7 @@ Limits `MaxNodes` and `MaxDocumentBytes` are enforced by the built-in loaders si
 | Code | When |
 |---|---|
 | `XSEC0001` | The security policy denied an access (file outside the allowed roots, network not enabled, unsupported scheme, result-document path outside the allowed roots). Static error for `xsl:include`/`xsl:import`, dynamic otherwise; never recovered by `document()` (unlike `FODC0002`). Every `XSEC*` error aborts the run: `xsl:try`/`xsl:catch` and XQuery `try/catch` do not catch it (host extension errors, `XEXT0001`, stay catchable). |
+| `XEXT0001` to `XEXT0003`, `XEXT0016` | Host extension function errors at run time (host exception, result not convertible, denied by policy or in `use-when`, no instance); catchable by `xsl:try`. `XEXT0010` to `XEXT0015` are registration errors thrown by the builder as `ExtensionRegistrationException`. Table with causes: [extension-functions.md](extension-functions.md#the-xext-error-codes). |
 | `XSEC0002` to `XSEC0006` | Limit exceeded (0002, also depth), time or step budget (0003), cancelled (0004), feature disabled by policy (0005), regex budget (0006); see `SecurityErrorCodes` and `SecurityPolicyException`. |
 | `XTSE0010` | A stylesheet module is not well-formed, including a prohibited DOCTYPE or an exceeded entity limit. |
 | `FODC0002` | `doc()`/`document()`/source resource not found, not well-formed, or DTD prohibited/limit exceeded. |
@@ -251,13 +252,16 @@ Cost: one `Tick` is about 1 ns with all three parts on (a decrement, a mask test
 
 ## Host extension functions (EX4)
 
-Extension functions registered by the host (`XsltCompilerOptions.ExtensionFunctions`, see [extension-functions-design.md](extension-functions-design.md)) run as trusted host code: the file and network policy does not constrain what a function does on its own, and a stylesheet author can call anything registered, so an untrusted stylesheet should only run with a set the host is willing to expose. The engine gives the host these controls:
+Extension functions registered by the host (`XsltCompilerOptions.ExtensionFunctions`; user guide with tested examples: [extension-functions.md](extension-functions.md), design: [extension-functions-design.md](extension-functions-design.md)) run as trusted host code: the file and network policy does not constrain what a function does on its own, and a stylesheet author can call anything registered, so an untrusted stylesheet should only run with a set the host is willing to expose. The engine gives the host these controls:
 
-- **Dynamic code.** `xsl:evaluate` sees only functions registered with `VisibleInDynamicEvaluation()` (default false); anything else is XTDE3160, also through `function-lookup`.
+- **Dynamic code.** `xsl:evaluate` sees only functions registered with `VisibleInDynamicEvaluation()` (default false); a direct call of anything else is XTDE3160, and `function-lookup` and `function-available` inside dynamic code do not find it (the lookup is the empty sequence). `fn:transform` nested runs get no host functions at all.
+- **Compile-time calls.** A call in `use-when` or a static variable is allowed only for functions that are `Deterministic()` and do not declare an `ExtensionContext` (or are marked `AvailableInUseWhen(true)`); any other registered function is available but a call is `XEXT0003`.
 - **Reads through the policy.** `ExtensionContext.ResolveReadAccess` and `OpenRead` apply the transformation's `FileAccess`, `AllowedDirectories`, network and redirect rules, but only for functions registered `Trusted()`. An untrusted function is denied with `XEXT0003` (catchable); a policy denial is `XSEC0001` (not catchable).
 - **Cancellation and time.** The run token and budget (`XsltTransformation.CancellationToken`, `MaxSteps`, `WallClockTimeout`) are checked before every extension call and reach the function as `ExtensionContext.CancellationToken`. `CallTimeout(TimeSpan)` adds a per-call cooperative limit; expiry is `XSEC0003`. Synchronous host code that ignores the token cannot be interrupted.
 - **Services.** `XsltTransformation.Services` supplies the host objects a function may use (kept once per run); the engine never creates instances or uses reflection to find them.
 - **Error classes.** `XSEC*` errors raised inside host code abort the run (not caught by `xsl:try`); `XEXT0001` (host exception) stays catchable. `ExtensionContext.Message` writes to the `xsl:message` sink.
+- **What a host exception reveals.** The default `XEXT0001` text names the function and the exception type only: no exception message, no stack trace, also not in `$err:description`. `ExtensionExceptionDetail.TypeAndMessage` and `Full` (stack trace, a debugging aid) are the host's explicit choice.
+- **No policy switch.** The switch is the set itself: `ExtensionFunctions == null` (default) or an empty set exposes nothing. `SecurityFeatures.ExtensionFunctions` (value 64) is carried by the policy builder but the engine does not read it; do not rely on it.
 
 With no function set the run is unchanged and binds nothing.
 
