@@ -621,6 +621,12 @@ internal static class CoreFunctions
     /// fn:id. An attribute is an ID when a DTD declares it as type ID, or (no schema or DTD type information is kept
     /// otherwise) when it is xml:id or an unprefixed attribute named "id".
     /// </summary>
+    private static bool IsNcName(string s)
+    {
+        try { System.Xml.XmlConvert.VerifyNCName(s); return true; }
+        catch (System.Xml.XmlException) { return false; }
+    }
+
     private static ISequence Id(DynamicContext c, ISequence[] a)
     {
         var (ids, root) = IdArguments(c, a, "fn:id");
@@ -637,6 +643,8 @@ internal static class CoreFunctions
             {
                 bool isId = (at is XdmNode xa && xa.Document.IdAttributes?.Contains(xa.Index) == true)
                     || (!typed && at.Name.Local == "id" && (at.Name.Namespace.Length == 0 || at.Name.Namespace == "http://www.w3.org/XML/1998/namespace"));
+                // an xml:id value that is not an NCName is not an ID (xml:id 1.0 section 4: an error condition, here recovered)
+                if (isId && at.Name.Local == "id" && at.Name.Namespace.Length > 0 && !IsNcName(at.StringValue.Trim())) isId = false;
                 if (isId && ids.Remove(at.StringValue.Trim())) { res.Add(e); break; }
             }
         }

@@ -1,5 +1,6 @@
 using System.Text;
 using Xslt.XPath.Ast;
+using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -32,20 +33,33 @@ public static partial class XPathEvaluator
     /// <summary>Drives the content builder with a direct element: nested constructors build in place, literal text is added as text, every enclosed expression is one content value.</summary>
     private static void BuildDirElem(ContentBuilder b, DirElem e, DynamicContext c)
     {
-        b.StartElement(e.Name, e.EnclosingScope == null ? null : EnclosingNamespaces(e.EnclosingScope));
+        b.StartElement(e.Name, e.EnclosingScope == null ? null : EnclosingNamespaces(e.EnclosingScope), directChild: true);
         foreach (var d in e.NamespaceDecls) b.AddNamespaceDeclaration(d.Prefix, d.Uri);
-        foreach (var a in e.Attributes) b.AddAttribute(a.Name, DirAttributeValue(a, c));
-        foreach (var item in e.Content)
+        // The xmlns declarations of the constructor are part of the static namespaces of its enclosed expressions (xs:QName("p:l"), cast as xs:QName).
+        StaticNamespaces? inner = null, outer = null;
+        if (e.NamespaceDecls.Length > 0)
         {
-            switch (item)
+            outer = c.Namespaces;
+            inner = (outer ?? StaticContext.Default.Namespaces).Clone();
+            foreach (var d in e.NamespaceDecls)
+                if (d.Prefix.Length == 0) inner.DefaultElementNamespace = d.Uri; else inner.Add(d.Prefix, d.Uri);
+        }
+        try
+        {
+            foreach (var a in e.Attributes) { if (inner != null) c.Namespaces = inner; b.AddAttribute(a.Name, DirAttributeValue(a, c)); }
+            foreach (var item in e.Content)
             {
-                case Literal { Value: XsString s }: b.AddText(s.StringValue); break;
-                case DirElem de: BuildDirElem(b, de, c); break;
-                case DirComment dc: b.AddComment(dc.Text); break;
-                case DirPI dp: b.AddProcessingInstruction(dp.Target, dp.Content); break;
-                default: b.AddContent(Eval(item, c)); break;
+                switch (item)
+                {
+                    case Literal { Value: XsString s }: b.AddText(s.StringValue); break;
+                    case DirElem de: BuildDirElem(b, de, c); break;
+                    case DirComment dc: b.AddComment(dc.Text); break;
+                    case DirPI dp: b.AddProcessingInstruction(dp.Target, dp.Content); break;
+                    default: if (inner != null) c.Namespaces = inner; b.AddContent(Eval(item, c)); break;
+                }
             }
         }
+        finally { if (inner != null) c.Namespaces = outer; }
         b.EndElement();
     }
 

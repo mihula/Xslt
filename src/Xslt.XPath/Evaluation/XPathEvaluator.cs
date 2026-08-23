@@ -192,11 +192,18 @@ public static partial class XPathEvaluator
     private static ISequence EvalSwitch(Switch sw, DynamicContext c)
     {
         var operand = Atomics.AtomizeToSequence(Eval(sw.Operand, c));
+        if (operand.Count > 1) throw new XPathException("XPTY0004", "The operand of a switch expression must atomize to at most one value");
         foreach (var cs in sw.Cases)
             foreach (var v in cs.Values)
-                if (SwitchEqual(operand, Atomics.AtomizeToSequence(Eval(v, c)))) return Eval(cs.Return, c);
+            {
+                var cv = Atomics.AtomizeToSequence(Eval(v, c));
+                if (cv.Count > 1) throw new XPathException("XPTY0004", "A switch case operand must atomize to at most one value");
+                if (SwitchEqual(operand, cv)) return Eval(cs.Return, c);
+            }
         return Eval(sw.Default, c);
     }
+
+    private static bool IsNaN(object x) => x is XsDouble { Value: double d } && double.IsNaN(d) || x is XsFloat { Value: float f } && float.IsNaN(f);
 
     /// <summary>Case matching of <c>switch</c>: the atomized sequences are deep-equal (NaN equals NaN, values of unrelated types are not equal).</summary>
     private static bool SwitchEqual(ISequence a, ISequence b)
@@ -205,7 +212,7 @@ public static partial class XPathEvaluator
         for (int i = 0; i < a.Count; i++)
         {
             var x = (IAtomicValue)a[i]; var y = (IAtomicValue)b[i];
-            if (x is XsDouble { Value: double dx } && double.IsNaN(dx) && y is XsDouble { Value: double dy } && double.IsNaN(dy)) continue;
+            if (IsNaN(x) && IsNaN(y)) continue;
             try { if (!Atomics.ValueCompare(BinaryOp.ValEq, x, y, null)) return false; }
             catch (XPathException) { return false; }
         }

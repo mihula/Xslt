@@ -171,6 +171,10 @@ public static class Coercion
             if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(a, XsType.Double);
             if (target == XsType.Float && AtomicTypes.IsNumeric(a) && a.Type != XsType.Double) return Atomics.Cast(a, XsType.Float);
         }
+        catch (XPathException e) when (a is XsUntypedAtomic && e.ErrorCode == "FORG0001" && ctx.Static.Features.HasFlag(LanguageFeatures.XQueryExpressions))
+        {
+            throw;   // XQuery: a failed cast of an untyped value in function conversion keeps its dynamic error code (QT3 K2-FunctionProlog-24)
+        }
         catch (XPathException e)
         {
             throw TypeError(what, e.Message);

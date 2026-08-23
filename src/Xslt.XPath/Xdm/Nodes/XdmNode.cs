@@ -185,12 +185,16 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
 
     // ------------------------------------------------------------------ namespaces
 
+    /// <summary>True when this element was constructed with inherit-namespaces="no" (copy-namespaces no-inherit): the namespaces of its ancestors are not in scope.</summary>
+    internal bool IsNoInheritRoot => Document.NoInheritNamespaces != null && Document.NoInheritNamespaces.Contains(Index);
+
     /// <summary>In-scope namespaces of an element (including the implicit xml prefix). Empty for other kinds.</summary>
     public IEnumerable<(string prefix, string uri)> InScopeNamespaces()
     {
         var d = Document;
         if (d.Kind[Index] != (byte)NodeKind.Element) yield break;
         var seen = new HashSet<string>();
+        HashSet<string>? hidden = null;
         for (int e = Index; e >= 0; e = d.Parent[e])
         {
             if (d.Kind[e] != (byte)NodeKind.Element) continue;
@@ -199,11 +203,13 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
                 for (int k = r.Start; k < r.Start + r.Count; k++)
                 {
                     var (prefix, uri) = d.NsDeclList[k];
+                    if (hidden != null && hidden.Contains(prefix)) continue;
                     if (!seen.Add(prefix)) continue;
                     if (uri.Length == 0) continue; // undeclaration
                     yield return (prefix, uri);
                 }
             }
+            if (d.HiddenNamespaces != null && d.HiddenNamespaces.TryGetValue(e, out var hp)) (hidden ??= []).UnionWith(hp);
             if (d.NoInheritNamespaces != null && d.NoInheritNamespaces.Contains(e)) break;   // inherit-namespaces="no" on the parent: nothing above this element is in scope
         }
         if (seen.Add("xml")) yield return ("xml", "http://www.w3.org/XML/1998/namespace");
