@@ -272,6 +272,7 @@ public sealed class DynamicContext
     {
         var c = Clone();
         c._static = sc;
+        c._namespaces = null;   // the xmlns of the caller's direct constructor (see XPathEvaluator.BuildDirElem) is not visible in a function body
         c.Scope = null;
         c.ContextItem = null; c.Position = 1; c.Size = 1;
         for (int i = 0; i < names.Count; i++) c.Scope = new VarScope(names[i], values[i], c.Scope);

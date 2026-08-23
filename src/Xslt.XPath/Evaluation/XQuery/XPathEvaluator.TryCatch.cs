@@ -42,6 +42,7 @@ public static partial class XPathEvaluator
         scope = new VarScope(new QName(ErrNamespace, "module", "err"), loc?.Module is { } m ? new XsString(m) : Seq.Empty, scope);
         scope = new VarScope(new QName(ErrNamespace, "line-number", "err"), loc is { Line: > 0 } l ? XsInteger.Of(l.Line) : Seq.Empty, scope);
         scope = new VarScope(new QName(ErrNamespace, "column-number", "err"), loc is { Column: > 0 } cl ? XsInteger.Of(cl.Column) : Seq.Empty, scope);
+        scope = new VarScope(new QName(ErrNamespace, "additional", "err"), Seq.Empty, scope);   // implementation-defined stack trace: none
         try
         {
             c.Scope = scope;

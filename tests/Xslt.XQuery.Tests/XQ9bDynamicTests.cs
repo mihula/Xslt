@@ -105,4 +105,25 @@ public class XQ9bDynamicTests
     [Fact]
     public void ArraySubarrayStartBeyondSizeIsFOAY0001() =>
         Assert.Equal("FOAY0001", ErrorOf("array:subarray([1,2,3,4], 6)"));
+
+    [Theory]
+    [InlineData("<a xmlns:p='u'><b>{namespace-uri-from-QName(xs:QName('p:x'))}</b></a>/string()", "u")]
+    [InlineData("<a xmlns:p='u' x='1'><b>{namespace-uri-from-QName(xs:QName('p:x'))}</b></a>/string()", "u")]
+    public void NestedDirectChildSeesTheXmlnsOfItsAncestors(string q, string expected) => Assert.Equal(expected, Run(q));
+
+    [Fact]
+    public void FunctionBodyDoesNotSeeTheXmlnsOfTheCallersConstructor() =>
+        Assert.Equal("FONS0004", ErrorOf("declare function local:f() { xs:QName('p:x') }; <a xmlns:p='u'>{local:f()}</a>"));
+
+    [Fact]
+    public void NonFinalPathStepMixingNodesAndAtomicsIsXPTY0019() =>
+        Assert.Equal("XPTY0019", ErrorOf("declare function local:f($p) { if ($p eq 1) then 1 else <a/> }; let $x := <a><b/><b/></a> return $x/b/(local:f(position()))/a"));
+
+    [Fact]
+    public void FinalPathStepMixingNodesAndAtomicsIsXPTY0018() =>
+        Assert.Equal("XPTY0018", ErrorOf("declare function local:f($p) { if ($p eq 1) then 1 else <a/> }; let $x := <a><b/><b/></a> return $x/b/(local:f(position()))"));
+
+    [Fact]
+    public void ErrAdditionalExistsInACatchClause() =>
+        Assert.Equal("caught 0", Run("try { 1 div 0 } catch * { 'caught ' || count($err:additional) }"));
 }

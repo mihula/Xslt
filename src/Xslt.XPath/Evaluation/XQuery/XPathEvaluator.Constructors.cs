@@ -46,6 +46,7 @@ public static partial class XPathEvaluator
         }
         try
         {
+            if (inner != null) c.Namespaces = inner;
             foreach (var a in e.Attributes) { if (inner != null) c.Namespaces = inner; b.AddAttribute(a.Name, DirAttributeValue(a, c)); }
             foreach (var item in e.Content)
             {

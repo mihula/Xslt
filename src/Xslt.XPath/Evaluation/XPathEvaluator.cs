@@ -613,7 +613,7 @@ public static partial class XPathEvaluator
             }
             else
             {
-                cur = EvalExprStep(step.Expression!, cur, c, i == 0 ? firstError : "XPTY0019");
+                cur = EvalExprStep(step.Expression!, cur, c, i == 0 ? firstError : "XPTY0019", i == steps.Length - 1);
             }
             if (cur.Count == 0 && i + 1 < steps.Length)
             {
@@ -660,7 +660,7 @@ public static partial class XPathEvaluator
         return NodesToSequence(output);
     }
 
-    private static ISequence EvalExprStep(Expr expr, ISequence input, DynamicContext c, string badInputCode)
+    private static ISequence EvalExprStep(Expr expr, ISequence input, DynamicContext c, string badInputCode, bool last = true)
     {
         int n = input.Count;
         var b = new Seq.Builder();
@@ -680,7 +680,7 @@ public static partial class XPathEvaluator
             }
         }
         if (anyNode && anyAtomic)
-            throw new XPathException("XPTY0018", "The result of a path step contains both nodes and atomic values");
+            throw new XPathException(last ? "XPTY0018" : "XPTY0019", last ? "The result of a path step contains both nodes and atomic values" : "A path step that is not the last yields atomic values mixed with nodes");
         var res = b.ToSequence();
         if (!anyNode || res.Count < 2) return res;
         var nodes = new List<INode>(res.Count);
