@@ -26,6 +26,29 @@ foreach (IItem item in titles)
 
 A compiled `XPathExpression` is immutable and thread-safe.
 
+## Host extension functions
+
+Register your own C# functions and call them from XPath (and XSLT) as `acme:slug($s)`. Nothing is callable unless you register it; the set is immutable and thread-safe.
+
+```csharp
+using Xslt.XPath.Extensions;
+
+var functions = new ExtensionFunctionSetBuilder()
+    .Namespace("urn:acme:fn", ns => ns
+        .Function("slug", (string s) => s.Trim().ToLowerInvariant().Replace(' ', '-')))
+    .Build();
+
+StaticContext context = StaticContext.CreateBuilder()
+    .LanguageVersion(XPathLanguageVersion.XPath31)
+    .AddNamespace("acme", "urn:acme:fn")
+    .AddExtensionFunctions(functions)
+    .Build();
+XdmSequence result = XPathExpression.Compile("acme:slug('Hello World')", context).Evaluate((IItem?)null);
+Console.WriteLine(result[0].StringValue);   // hello-world
+```
+
+Typed mapping between XDM and .NET, optional and variadic arguments, instance lifetimes and services, `use-when`, `xsl:evaluate` visibility, trusted reads, cancellation and error codes are described in `docs/extension-functions.md` of the repository.
+
 ## Support level
 
 Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: schema awareness, XML 1.1, XQuery. See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.

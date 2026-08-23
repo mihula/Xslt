@@ -32,9 +32,28 @@ Console.Write(run.Transform().Serialize());
 
 Errors carry the W3C code (`XsltStaticException`, `XsltDynamicException`).
 
+## Host extension functions
+
+Register C# functions and call them from a stylesheet as `acme:slug(...)`. Nothing is callable unless the host registered it; without a set the processor is unchanged.
+
+```csharp
+using Xslt.XPath.Extensions;
+
+var functions = new ExtensionFunctionSetBuilder()
+    .Namespace("urn:acme:fn", ns => ns
+        .Function("slug", (string s) => s.Trim().ToLowerInvariant().Replace(' ', '-')))
+    .Build();
+
+// the stylesheet declares xmlns:acme="urn:acme:fn" and calls acme:slug('Hello World')
+var executable = new XsltCompiler(new XsltCompilerOptions { ExtensionFunctions = functions })
+    .Compile(new Uri("file:///stylesheet.xsl"), stylesheetStream);
+```
+
+`xsl:evaluate` sees only functions marked `VisibleInDynamicEvaluation()`; per-transformation services, cancellation and time limits, `use-when` rules and the `XEXT` error codes are described in `docs/extension-functions.md` of the repository.
+
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Streamable constructs run through the in-memory fallback; schema awareness, XML 1.1, extension functions and XQuery are not supported. See the repository documentation (`docs/spec-coverage.md`).
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Streamable constructs run through the in-memory fallback; schema awareness, XML 1.1 and extension instructions are not supported (host extension functions are). See the repository documentation (`docs/spec-coverage.md`).
 
 ## License
 

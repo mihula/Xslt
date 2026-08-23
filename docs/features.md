@@ -135,7 +135,11 @@ CPU and memory exhaustion by stylesheet logic is out of scope. Full model: [secu
 - Conformance runners for the W3C QT3 suite and the `xslt30-test` suite (`tools/Qt3Runner`, `tools/XsltRunner`) with baselines and generated reports: [testing.md](testing.md).
 - Benchmark and stress harness (`tools/Benchmarks`): [benchmarking.md](benchmarking.md). Streaming memory harness (`tools/StreamBench`): [streaming-execution.md](streaming-execution.md).
 
-### 2.10 Packaging and license
+### 2.10 Host extension functions
+
+The host registers C# functions (`ExtensionFunctionSetBuilder` in `Xslt.XPath.Extensions`: typed delegates, `[XPathFunction]` types, `AddAssembly`, raw functions) and passes the immutable set in `XsltCompilerOptions.ExtensionFunctions` or `StaticContext.AddExtensionFunctions`; stylesheets and XPath expressions then call them as `acme:slug($s)`. Typed conversion between XDM and .NET (scalars, nullable, sequences, maps, arrays, nodes, function items, host types through mappers), optional and `params` arities, `function-available` and `use-when` (deterministic functions only), `xsl:evaluate` visibility (hidden by default), trusted reads through the security policy, cancellation and per-call time limits, per-transformation services, streamability metadata and `XEXT*` error codes. Opt-in: without a set nothing changes. Guide with tested examples: [extension-functions.md](extension-functions.md); design and decisions: [extension-functions-design.md](extension-functions-design.md). Not provided: extension instructions, async functions, XQuery binding (package EX6).
+
+### 2.11 Packaging and license
 
 Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be produced with `dotnet pack`; they are not published yet and the public API is not frozen (preview versions): [packaging.md](packaging.md). The library is source-available under a commercial EULA: you may link and ship the unmodified binaries inside your product; modification, forks, hosting it as a network service and use as AI training data are prohibited. [EULA.md](EULA.md) is authoritative.
 
@@ -150,6 +154,7 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 | XPath behaviour and version gating | `tests/Xslt.XPath.Tests` (`Evaluation/`, `Functions31/`, `VersionModeTests.cs`) |
 | XSLT constructs | `tests/Xslt.Transform.Tests` (one folder per area; `S1` to `S9b` for the XSLT 3.0 packages) |
 | Security | `tests/Xslt.Transform.Tests/Security/` |
+| Host extension functions | `tests/Xslt.XPath.Tests/Extensions/`, `tests/Xslt.Transform.Tests/Extensions/` (the examples of the guide: `DocumentationExamplesTests`) |
 | Streaming | `tests/Xslt.XPath.Tests/Streaming/`, `tests/Xslt.Transform.Tests/Streaming/`, `tools/StreamBench` |
 | README examples | `tests/XsltRunner.Tests` (`ReadmeExampleTests`) |
 
@@ -161,7 +166,7 @@ Open work and its status are in [roadmap.md](roadmap.md).
 
 - Schema-aware processing and XSD validation (`xsl:import-schema`, typed nodes): planned, foundation in progress; design in [schema-design.md](schema-design.md), plan in [roadmap.md](roadmap.md#schema-awareness-and-xsd-validation).
 - XQuery: in progress; only a foundation project (`Xslt.XQuery`, prolog-free queries) exists. Design in [xquery-design.md](xquery-design.md), plan in [roadmap.md](roadmap.md#xquery).
-- Host extension functions: planned, in design (see [roadmap.md](roadmap.md)). Extension instructions and vendor namespaces (EXSLT, `saxon:`) are not planned.
+- Host extension functions: done for XPath and XSLT ([extension-functions.md](extension-functions.md)); the XQuery binding (EX6) is open. Extension instructions and vendor namespaces (EXSLT, `saxon:`) are not planned.
 - XML 1.1 and the static typing feature: not planned for now.
 - HTML5 serialization rules beyond the DOCTYPE and version check.
 - Arbitrary-precision `xs:decimal` (`div` and double casts are limited to `System.Decimal` precision).
