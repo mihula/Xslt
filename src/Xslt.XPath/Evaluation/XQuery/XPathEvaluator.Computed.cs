@@ -36,9 +36,12 @@ public static partial class XPathEvaluator
             }
             case ComputedKind.Document:
             {
-                var b = ContentBuilder.ForDocument(sc.Construction, null);
+                var b = ContentBuilder.ForDocument(sc.Construction, sc.BaseUri);
                 b.AddContent(ConstructorContent(cc, c));
-                return b.Complete();
+                var doc = b.Complete();
+                // the static base URI is the base URI of the new document node, not its document URI
+                if (sc.BaseUri != null && doc.Count == 1 && doc[0] is XdmNode { Kind: NodeKind.Document } dn) dn.Document.NoDocumentUri = true;
+                return doc;
             }
             case ComputedKind.Text:
             {

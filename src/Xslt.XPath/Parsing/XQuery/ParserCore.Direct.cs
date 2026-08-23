@@ -380,7 +380,7 @@ internal sealed partial class ParserCore
         bool preserve = _settings.BoundarySpacePreserve;
         void Flush()
         {
-            if (sb.Length == 0) return;
+            if (sb.Length == 0) { solid = false; return; }
             if (solid || preserve) items.Add(new Literal(Literals.String(sb.ToString())));
             sb.Clear();
             solid = false;

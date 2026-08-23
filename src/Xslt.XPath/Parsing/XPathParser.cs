@@ -973,7 +973,12 @@ internal sealed partial class ParserCore
                 }
                 else if (_cur.Kind == TokenKind.String)
                 {
-                    result = new NodeTest(NodeTestKind.PI, new QName("", XPathLexer.UnescapeString(_src, _cur).Trim()));
+                    string target = (Has(LanguageFeatures.XQueryLexical) ? StringLiteralValue(_cur) : XPathLexer.UnescapeString(_src, _cur)).Trim();
+                    // XQuery: the literal must be an NCName, otherwise the test is a type error (XPTY0004)
+                    if (Has(LanguageFeatures.XQueryLexical))
+                        try { System.Xml.XmlConvert.VerifyNCName(target); }
+                        catch (System.Xml.XmlException) { throw new XPathException("XPTY0004", $"'{target}' is not an NCName: a processing-instruction() test needs one"); }
+                    result = new NodeTest(NodeTestKind.PI, new QName("", target));
                     Advance();
                 }
                 else result = new NodeTest(NodeTestKind.PI);

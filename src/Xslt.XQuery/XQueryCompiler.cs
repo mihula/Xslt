@@ -160,10 +160,6 @@ public sealed class XQueryExecutable
             if (v.External && run.IsSupplied(v.Name)) root.SetVariable(v.Name, run.ResolveVariable(v, root));
 
         using var formats = m.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(m.DecimalFormats) : null;
-        // The global variables of the main module are initialised before the body runs, so that an error of an initializer is not caught
-        // by a try/catch around the first use of the variable (QT3 try-006).
-        foreach (var v in m.Variables.Values)
-            if (!v.External && v.Value != null) run.ResolveVariable(v, root);
         return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);
     }
 

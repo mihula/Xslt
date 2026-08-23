@@ -7,6 +7,9 @@ namespace Xslt.XPath.Evaluation;
 
 public static partial class XPathEvaluator
 {
+    /// <summary><see cref="Exception.Data"/> key set on an error raised by the initializer of a global variable: it is not caught by <c>try</c>/<c>catch</c>.</summary>
+    public const string GlobalInitializationErrorKey = "Xslt.XQuery.GlobalInitialization";
+
     private const string ErrNamespace = "http://www.w3.org/2005/xqt-errors";
 
     /// <summary>XQuery <c>try</c>/<c>catch</c>: dynamic errors of the try body are caught by the first clause whose name test matches the error code.</summary>
@@ -49,6 +52,7 @@ public static partial class XPathEvaluator
 
     /// <summary>Static errors found while evaluating (an unknown function or prefix discovered lazily) are not dynamic errors and are not caught; errors raised by <c>fn:error</c> always are.</summary>
     private static bool IsCatchable(XPathErrorException ex) =>
+        !ex.Data.Contains(GlobalInitializationErrorKey) &&
         !(ex.ErrorName == null && Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(ex.ErrorCode)) &&   // XSEC*: policy and limit violations abort the run
         (ex.ErrorName != null || !(ex is XPathStaticException || ex.ErrorCode.StartsWith("XPST", StringComparison.Ordinal) || ex.ErrorCode.StartsWith("XQST", StringComparison.Ordinal)));
 
