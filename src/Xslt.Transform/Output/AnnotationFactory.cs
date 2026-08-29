@@ -13,6 +13,10 @@ internal static class AnnotationFactory
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static TreeSink NewTree(string? baseUri, bool standaloneRoot) => new AnnotatingTreeSink(baseUri, standaloneRoot);
 
+    /// <summary>SC11b: the final result sink that keeps annotations (only a schema-aware stylesheet gets here).</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static Xslt.Transform.Serialization.IFinalResultSink NewFinal(string? baseUri) => new Xslt.Transform.Serialization.AnnotatingFinalResultSink(baseUri);
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static IResultSink Preserving(IResultSink inner, int contentDepth, ISchemaType? rootElementType) => new PreservingSink(inner, contentDepth, rootElementType);
 

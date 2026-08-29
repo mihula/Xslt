@@ -87,7 +87,7 @@ public sealed partial class XsltTransformation
             else if (!StreamingResultSink.Eligibility(output, out var reason)) _principalFallback = reason;
             else return new GuardedFinalSink(new StreamingResultSink(() => _principalWriter ??= factory(output), output), output.ItemSeparator);
         }
-        return FinalSinks.Create(output, null, v30);
+        return FinalSinks.Create(output, null, v30, model.SchemaAware);
     }
 
     /// <summary>The opener of a secondary result that can be serialized incrementally, or null (build the tree, then <see cref="ResultDocumentHandler"/> or the file).</summary>

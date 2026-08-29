@@ -29,11 +29,12 @@ internal static class FinalSinks
     /// items (<see cref="ItemResultSink"/>) when the result is not built as a tree (<c>build-tree="no"</c>, or the <c>json</c> and
     /// <c>adaptive</c> methods), otherwise the tree-building sink behind a <see cref="GuardedFinalSink"/> (item-separator, SENR0001 for a map).
     /// </summary>
-    public static IFinalResultSink Create(SerializationParameters p, string? baseUri, bool xslt30)
+    public static IFinalResultSink Create(SerializationParameters p, string? baseUri, bool xslt30, bool schemaAware = false)
     {
-        if (!xslt30) return new FinalResultSink(baseUri);
+        // SC11b: a schema-aware stylesheet builds its result tree with the type annotations (AnnotatingFinalResultSink); the default path is unchanged.
+        if (!xslt30) return schemaAware ? AnnotationFactory.NewFinal(baseUri) : new FinalResultSink(baseUri);
         if (p.IsItemMethod || p.BuildTreeRaw == false) return new ItemResultSink(baseUri);
-        return new GuardedFinalSink(new FinalResultSink(baseUri), p.ItemSeparator);
+        return new GuardedFinalSink(schemaAware ? AnnotationFactory.NewFinal(baseUri) : new FinalResultSink(baseUri), p.ItemSeparator);
     }
 }
 
@@ -50,6 +51,9 @@ internal sealed class GuardedFinalSink(IFinalResultSink inner, string? separator
     public bool HasContent => inner.HasContent;
 
     public XdmResult Complete(SerializationParameters parameters) => inner.Complete(parameters);
+
+    public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
+    public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) => inner.TypedAttribute(name, value, type);
 
     private void TopLevelItem()
     {

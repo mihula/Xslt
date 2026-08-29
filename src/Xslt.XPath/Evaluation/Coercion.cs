@@ -118,7 +118,14 @@ public static class Coercion
             if (AtomicTypes.TryResolveSchemaType(typeName, ctx.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType))
                 return CoerceSchemaAtomic(v, typeName, userType, ctx, what);
             if (v.Count == 0) return v; // xs:error? and xs:NOTATION? accept the empty sequence
-            if (AtomicTypes.IsNotation(typeName)) throw TypeError(what, "xs:NOTATION has no instances");
+            if (AtomicTypes.IsNotation(typeName))
+            {
+                // only values labelled with a type derived from xs:NOTATION are instances (SC11b)
+                var notations = Atomics.AtomizeToSequenceTyped(v);
+                foreach (var x in notations)
+                    if (x is not XsAnnotated l || !AtomicTypes.DerivesFromNotation(l.Annotation)) throw TypeError(what, "xs:NOTATION has no instances");
+                return notations;
+            }
             if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
             throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");
         }
@@ -167,9 +174,10 @@ public static class Coercion
         try
         {
             if (a is XsUntypedAtomic) return XPathEvaluator.CastAtomic(a, target, ctx);
-            if (a.Type == XsType.AnyUri && target == XsType.String) return Atomics.Cast(a, XsType.String);
-            if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(a, XsType.Double);
-            if (target == XsType.Float && AtomicTypes.IsNumeric(a) && a.Type != XsType.Double) return Atomics.Cast(a, XsType.Float);
+            var u = XsAnnotated.Unwrap(a);   // a labelled value is promoted like its underlying value (SC11b)
+            if (a.Type == XsType.AnyUri && target == XsType.String) return Atomics.Cast(u, XsType.String);
+            if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(u, XsType.Double);
+            if (target == XsType.Float && AtomicTypes.IsNumeric(a) && a.Type != XsType.Double) return Atomics.Cast(u, XsType.Float);
         }
         catch (XPathException e) when (a is XsUntypedAtomic && e.ErrorCode == "FORG0001" && ctx.Static.Features.HasFlag(LanguageFeatures.XQueryExpressions))
         {

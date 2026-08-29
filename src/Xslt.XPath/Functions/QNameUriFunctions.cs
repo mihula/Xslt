@@ -42,12 +42,12 @@ internal static class QNameUriFunctions
         l.RegisterFn("prefix-from-QName", 1, 1, static (c, a) =>
         {
             var q = QNameOpt(a[0], "fn:prefix-from-QName", c);
-            return q == null || q.Value.Prefix.Length == 0 ? Seq.Empty : XsString.Of(q.Value.Prefix);
+            return q == null || q.Value.Prefix.Length == 0 ? Seq.Empty : Atomics.Cast(XsString.Of(q.Value.Prefix), XsType.NcName);   // the result is an xs:NCName (F&O 3.1)
         });
         l.RegisterFn("local-name-from-QName", 1, 1, static (c, a) =>
         {
             var q = QNameOpt(a[0], "fn:local-name-from-QName", c);
-            return q == null ? Seq.Empty : XsString.Of(q.Value.Local);
+            return q == null ? Seq.Empty : Atomics.Cast(XsString.Of(q.Value.Local), XsType.NcName);   // the result is an xs:NCName (F&O 3.1)
         });
         l.RegisterFn("namespace-uri-from-QName", 1, 1, static (c, a) =>
         {

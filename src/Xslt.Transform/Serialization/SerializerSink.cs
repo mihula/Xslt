@@ -86,3 +86,40 @@ internal sealed class FinalResultSink : TreeSink, IFinalResultSink
     /// <summary>Completes the tree and wraps it, with the recorded events, as a result.</summary>
     public XdmResult Complete(SerializationParameters parameters) => new(Complete(), parameters) { Events = _events };
 }
+
+/// <summary>
+/// SC11b: <see cref="FinalResultSink"/> of a schema-aware stylesheet: the final result tree keeps the type annotations that validation delivers
+/// (deviation 5 of SC9), so a host that reads <see cref="XdmResult"/> sees typed nodes. Created only when the compilation is schema-aware.
+/// </summary>
+internal sealed class AnnotatingFinalResultSink : AnnotatingTreeSink, IFinalResultSink
+{
+    private readonly List<SerEvent> _events = [];
+    private readonly List<bool> _typedChain = [];   // per open element: it and all its ancestors carry a type
+
+    public AnnotatingFinalResultSink(string? baseUri = null) : base(baseUri) { }
+
+    public bool HasContent => _events.Any(e => e.Kind is not SerKind.Text || !string.IsNullOrWhiteSpace(e.Value));
+
+    protected override void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes)
+    {
+        _events.Add(SerRecorder.Start(name, namespaces, attributes));
+        // What lies under an element without a type (a literal result element or xsl:element that strips) is untyped: the specification's strip, and what the
+        // W3C tests import-schema-033 and si-copy-023 read; an element that is typed, and everything under a chain of typed elements, keeps its annotations.
+        bool typed = HasPendingElementType && (_typedChain.Count == 0 || _typedChain[^1]);
+        if (!typed) DropPendingAnnotations();
+        _typedChain.Add(typed);
+        base.EmitStartElement(name, namespaces, attributes);
+    }
+
+    protected override void EmitEndElement() { _events.Add(new SerEvent(SerKind.End)); _typedChain.RemoveAt(_typedChain.Count - 1); base.EmitEndElement(); }
+    protected override void EmitText(string value) { _events.Add(new SerEvent(SerKind.Text, Value: value)); base.EmitText(value); }
+    protected override void EmitRawText(string value) { _events.Add(new SerEvent(SerKind.RawText, Value: value)); base.EmitText(value); }
+    protected override void EmitComment(string value) { _events.Add(new SerEvent(SerKind.Comment, Value: value)); base.EmitComment(value); }
+    protected override void EmitProcessingInstruction(string target, string data)
+    {
+        _events.Add(new SerEvent(SerKind.ProcessingInstruction, new QName("", target), Value: data));
+        base.EmitProcessingInstruction(target, data);
+    }
+
+    public XdmResult Complete(SerializationParameters parameters) => new(Complete(), parameters) { Events = _events };
+}

@@ -40,6 +40,7 @@ internal sealed class ValidationSpec(ValidationKind kind, ISchemaType? type)
             var name = SchemaImports.ResolveTypeName(el, text) ?? throw new XsltStaticException("XTSE1520", $"The type '{text}' is not a valid QName with a declared prefix");
             var schema = context ?? BuiltInSchemaContext.Instance;
             if (!schema.TryGetType(name, out var type)) throw new XsltStaticException("XTSE1520", $"The type '{text}' is not a type definition of the in-scope schema components");
+            if (name.Namespace == BuiltInSchemaContext.XsNamespace && name.Local == "untyped") return null;   // type="xs:untyped" is strip: the element and its content stay untyped (W3C validation-0107)
             return new ValidationSpec(ValidationKind.Strict, type);
         }
         string? v = (el.Attribute(xsl ? "validation" : XsltNs.Xsl + "validation"))?.Value.Trim();

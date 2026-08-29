@@ -149,7 +149,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         var open = principal || validation is { Validates: true } ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);   // a validated result tree is never streamed
         IFinalResultSink sink = open != null
             ? new GuardedFinalSink(new StreamingResultSink(() => streamed = open(), p), p.ItemSeparator)
-            : FinalSinks.Create(p, abs.AbsoluteUri, _v30);
+            : FinalSinks.Create(p, abs.AbsoluteUri, _v30, run.Model.SchemaAware);
         sink = FinalSinks.Limit(sink, run.Policy?.Limits.MaxOutputCharacters);   // SEC9: each result document is limited like the principal result (no wrapper without the limit)
         string? outerUri = run.ResultUri;
         int outerTemporary = run.TemporaryDepth;

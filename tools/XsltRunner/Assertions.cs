@@ -19,6 +19,8 @@ public sealed class ActualResult
     public string? ErrorCode { get; init; }
     public string? ErrorMessage { get; init; }
     public OutputDocument? Output { get; init; }
+    /// <summary>SC11b (<c>--schema</c>): the schemas of the stylesheet, in scope for the XPath assertions (schema-element tests on the typed result tree).</summary>
+    public Xslt.XPath.Schema.ISchemaContext? Schema { get; init; }
     public IReadOnlyList<(Uri Uri, OutputDocument Doc)> ResultDocuments { get; init; } = [];
     public IReadOnlyList<string> Messages { get; init; } = [];
     /// <summary>The warnings the processor reported (assert-warning).</summary>
@@ -142,14 +144,14 @@ public sealed class AssertionEvaluator
             case "assert" when subject.Items != null && subject.Tree != null && actual.RawRequested:
             {
                 // output tree="no": result-var is the raw result sequence of the initial template or function.
-                var rsc = StaticFor(a, [ResultVar]);
+                var rsc = StaticFor(a, [ResultVar], actual.Schema);
                 var rctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
                 return Atomics.EffectiveBooleanValue(XPathExpression.Compile(a.Text, rsc).Evaluate(rctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
             }
             case "assert":
             {
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
-                var sc = StaticFor(a, [ResultVar]);
+                var sc = StaticFor(a, [ResultVar], actual.Schema);
                 var expr = XPathExpression.Compile(a.Text, sc);
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
                 return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert is false: " + Trunc(a.Text.Trim()));
@@ -165,7 +167,7 @@ public sealed class AssertionEvaluator
                     "assert-empty" => "empty($result)",
                     _ => "$result eq (" + a.Text + ")",
                 };
-                var sc = StaticFor(a, [ResultVar]);
+                var sc = StaticFor(a, [ResultVar], actual.Schema);
                 var ctx = new DynamicContext().SetVariable(ResultVar, subject.Items);
                 return Atomics.EffectiveBooleanValue(XPathExpression.Compile(expression, sc).Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, $"{a.Kind} is false: " + Trunc(a.Text.Trim()));
             }
@@ -174,7 +176,7 @@ public sealed class AssertionEvaluator
                 // The result (a tree, or a message body) is atomized, so for text-only content this compares its string value
                 // with the value of the expression: $result eq (expression).
                 if (subject.Tree == null) return new(Verdict.Unsupported, a.Kind, "engine delivered no result tree");
-                var sc = StaticFor(a, [ResultVar]);
+                var sc = StaticFor(a, [ResultVar], actual.Schema);
                 var expr = XPathExpression.Compile("$result eq (" + a.Text + ")", sc);
                 var ctx = new DynamicContext(subject.Tree).SetVariable(ResultVar, subject.Tree);
                 return Atomics.EffectiveBooleanValue(expr.Evaluate(ctx)) ? AssertOutcome.Pass : new(Verdict.Fail, a.Kind, "assert-eq is false: " + Trunc(a.Text.Trim()));
@@ -188,12 +190,13 @@ public sealed class AssertionEvaluator
 
     // ------------------------------------------------------------------ helpers
 
-    private StaticContext StaticFor(Assertion a, IEnumerable<QName> vars)
+    private StaticContext StaticFor(Assertion a, IEnumerable<QName> vars, Xslt.XPath.Schema.ISchemaContext? schema = null)
     {
         var b = StaticContext.CreateBuilder().Functions(XmlBaseFunctions.Library).LanguageVersion(_xpath31 ? XPathLanguageVersion.XPath31 : Language);
         foreach (var (p, u) in a.Namespaces) b.AddNamespace(p, u);
         foreach (var v in vars) b.AddVariable(v);
-        return b.Build();
+        var built = b.Build();
+        return schema == null ? built : built.WithSchema(schema);   // SC11b: assertions on a typed result tree see the schema of the environment
     }
 
     public static string NormalizeCode(string code)

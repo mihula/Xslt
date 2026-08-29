@@ -3,6 +3,7 @@ using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Schema;
 
 namespace Xslt.Transform.Variables;
 
@@ -129,9 +130,10 @@ internal sealed class SeqType
         if (a is XsUntypedAtomic) return CastOrFail(a, errorCode, what);
         if (xs)
         {
-            bool numericSource = a is XsInteger or XsDecimal or XsFloat;
-            if (numericSource && (target.Local == "double" || (target.Local == "float" && a is not XsFloat))) return CastOrFail(a, errorCode, what);
-            if (a is XsAnyUri && target.Local == "string") return CastOrFail(a, errorCode, what);
+            var u = XsAnnotated.Unwrap(a);   // SC11b: a labelled value is promoted like its underlying value
+            bool numericSource = u is XsInteger or XsDecimal or XsFloat;
+            if (numericSource && (target.Local == "double" || (target.Local == "float" && u is not XsFloat))) return CastOrFail(u, errorCode, what);
+            if (u is XsAnyUri && target.Local == "string") return CastOrFail(u, errorCode, what);
         }
         return a;
     }

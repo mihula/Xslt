@@ -35,16 +35,18 @@ internal static class CopyFunctions
     {
         if (node.Kind == NodeKind.Document)
         {
-            var tree = new TreeSink();
-            NodeCopier.Copy(tree, node, true);
+            bool preserve = run != null && run.Model.SchemaAware;   // SC11b: fn:copy-of keeps the type annotations and the nilled property of a schema-aware stylesheet
+            var tree = preserve ? AnnotationFactory.NewTree(null, false) : new TreeSink();
+            NodeCopier.Copy(tree, node, true, preserve);
             var copy = tree.Complete();
             Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, node);
             if (run != null) Accumulators.AccumulatorState.For(run).NoteCopy(copy, node);   // S8b: fn:copy-of keeps the accumulator values (copy-accumulators="yes")
             return copy.Root;
         }
-        var seq = new SequenceSink();
+        bool keep = run != null && run.Model.SchemaAware;
+        var seq = new SequenceSink { Annotated = keep };
         seq.LastCompleted = null;
-        NodeCopier.Copy(seq, node, true);
+        NodeCopier.Copy(seq, node, true, keep);
         var result = (INode)seq.Result()[0];
         if (seq.LastCompleted != null && node.Kind == NodeKind.Element) Functions.Defined.XsltFunctionSet.CopyBaseUri(seq.LastCompleted, node, deep: true);
         if (run != null && seq.LastCompleted != null && node.Kind == NodeKind.Element) Accumulators.AccumulatorState.For(run).NoteCopy(seq.LastCompleted, node);

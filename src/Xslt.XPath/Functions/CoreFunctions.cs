@@ -639,7 +639,7 @@ internal static class CoreFunctions
         {
             if (e.Kind != NodeKind.Element) continue;
             // an element whose typed value is xs:ID (schema validation)
-            if (typed && e is XdmNode xe && xe.Document.IdAttributes?.Contains(xe.Index) == true && ids.Remove(e.StringValue.Trim())) { res.Add(e); continue; }
+            if (e is XdmNode xe && xe.Document.IdAttributes?.Contains(xe.Index) == true && ids.Remove(e.StringValue.Trim())) { res.Add(e); continue; }
             foreach (var at in e.Attributes)
             {
                 bool isId = (at is XdmNode xa && xa.Document.IdAttributes?.Contains(xa.Index) == true)

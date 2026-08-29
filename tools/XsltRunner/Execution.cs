@@ -479,7 +479,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         try
         {
             var output = engine.Run(req);
-            actual = new ActualResult { RawRequested = req.RawResult, Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
+            actual = new ActualResult { Schema = req.SchemaSet, RawRequested = req.RawResult, Output = output, Messages = messages.ToArray(), Warnings = warnings.ToArray(), ResultDocuments = resultDocs.ToArray(), BaseOutputUri = req.BaseOutputUri };
         }
         catch (EngineNotImplementedException ex)
         {

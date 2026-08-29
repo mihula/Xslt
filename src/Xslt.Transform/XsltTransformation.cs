@@ -321,7 +321,7 @@ public sealed partial class XsltTransformation
         _principalFallback = "initial-function";
         var result = function.Call(run, args, "XPTY0004");
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
-        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30), Policy.Limits.MaxOutputCharacters);   // SEC5
+        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30, model.SchemaAware), Policy.Limits.MaxOutputCharacters);   // SEC5
         foreach (var item in result) sink.Item(item);
         var wrapped = sink.Complete(output);
         wrapped.ResultSequence = result;
