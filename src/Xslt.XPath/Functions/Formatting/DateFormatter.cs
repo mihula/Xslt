@@ -39,15 +39,21 @@ public static class DateFormatter
             _ => throw new XPathException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
         };
 
-        // An Olson place name adjusts a dateTime that has a timezone to the offset in force there at that instant (daylight saving included).
-        if (f is { Kind: Kind.DateTime, Tz: { } fromTz, Year: >= 1 and <= 9999 } && !string.IsNullOrWhiteSpace(place))
+        // An Olson place name adjusts a dateTime (or time, taken on a winter reference date) that has a timezone to the offset in force there at that instant
+        // (daylight saving included).
+        if (f is { Kind: Kind.DateTime or Kind.Time, Tz: { } fromTz } && (f.Kind == Kind.Time || f.Year is >= 1 and <= 9999) && !string.IsNullOrWhiteSpace(place))
         {
-            var local = new DateTime((int)f.Year, f.Month, f.Day, f.Hour, f.Minute, 0, DateTimeKind.Unspecified);
+            var local = f.Kind == Kind.Time ? new DateTime(1970, 1, 1, f.Hour, f.Minute, 0, DateTimeKind.Unspecified)
+                : new DateTime((int)f.Year, f.Month, f.Day, f.Hour, f.Minute, 0, DateTimeKind.Unspecified);
             if (OlsonZones.At(place, local.AddMinutes(-fromTz)) is var (offset, abbreviation))
             {
                 var adjusted = local.AddMinutes(-fromTz + offset);
-                f = f with { Year = adjusted.Year, Month = adjusted.Month, Day = adjusted.Day, Hour = adjusted.Hour, Minute = adjusted.Minute, Tz = offset, Zone = abbreviation };
+                f = f.Kind == Kind.Time
+                    ? f with { Hour = adjusted.Hour, Minute = adjusted.Minute, Tz = offset, Zone = abbreviation }
+                    : f with { Year = adjusted.Year, Month = adjusted.Month, Day = adjusted.Day, Hour = adjusted.Hour, Minute = adjusted.Minute, Tz = offset, Zone = abbreviation };
             }
+            else if (place.Trim().Length == 2 && char.IsAsciiLetter(place.Trim()[0]) && char.IsAsciiLetter(place.Trim()[1]))
+                f = f with { Zone = CountryZoneName(fromTz, f.Kind == Kind.Time) };   // an ISO 3166 country code: a zone name for the offset where there is a common one
         }
 
         string prefix = "";
@@ -410,6 +416,10 @@ public static class DateFormatter
         int colon = body.IndexOfAny([':', '.', ',', ';']);
         return colon > 0 ? body[..colon] : body.Length >= 5 ? body[..3] : body;
     }
+
+    /// <summary>A name for an offset when only a country is known: GMT, IST, HST and EST (times only), or GMT with the offset for whole-hour negative offsets; else null (the offset itself).</summary>
+    private static string? CountryZoneName(int minutes, bool time) =>
+        minutes == 0 ? "GMT" : minutes == 330 ? "IST" : time && minutes == -600 ? "HST" : time && minutes == -300 ? "EST" : minutes < 0 && minutes % 60 == 0 ? "GMT" + Offset(minutes, "01:01", false) : null;
 
     private static string Pad(string s, int? minW) => minW is { } mn && s.Length < mn ? s.PadRight(mn) : s;
 

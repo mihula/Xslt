@@ -9,6 +9,8 @@ public sealed record Dependency(string Type, string Value, bool Satisfied = true
 public sealed class EnvSource
 {
     public string Role { get; init; } = ".";
+    /// <summary>True when the element has no role attribute (it then binds the context item only if no source names the role "." itself).</summary>
+    public bool ImplicitRole { get; init; }
     public string? File { get; init; }
     public string? Uri { get; init; }
     public string? Validation { get; init; }
@@ -183,7 +185,7 @@ public sealed class Catalog
                 case "source":
                     env.Sources.Add(new EnvSource
                     {
-                        Role = (string?)c.Attribute("role") ?? ".", File = (string?)c.Attribute("file"),
+                        Role = (string?)c.Attribute("role") ?? ".", ImplicitRole = c.Attribute("role") == null, File = (string?)c.Attribute("file"),
                         Uri = (string?)c.Attribute("uri"), Validation = (string?)c.Attribute("validation"),
                     });
                     break;

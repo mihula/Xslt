@@ -41,7 +41,11 @@ internal static class RunnerHooks
             return Uri.TryCreate(new Uri(dir), resourceUri, out var r) && r.AbsoluteUri == uri;
         }
 
-        public string Retrieve(string uri, string? encoding, DynamicContext context)
+        public string Retrieve(string uri, string? encoding, DynamicContext context) => Read(uri, encoding, false);
+
+        public string RetrieveJson(string uri, DynamicContext context) => Read(uri, null, true);
+
+        private string Read(string uri, string? encoding, bool json)
         {
             string? localPath = null;
             if (env != null && env.Resources.FirstOrDefault(r => r.Uri == uri || ResolvesTo(env, r.Uri, uri)) is { File: not null } res)
@@ -73,7 +77,7 @@ internal static class RunnerHooks
             }
             catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"'{uri}' is not valid in the requested encoding"); }
             if (text.Length > 0 && text[0] == '﻿') text = text[1..];
-            foreach (char ch in text)
+            if (!json) foreach (char ch in text)
                 if (ch < 0x20 && ch is not ('\t' or '\n' or '\r') || ch is '￾' or '￿')
                     throw new XPathException("FOUT1190", $"'{uri}' contains characters that are not valid XML characters");
             return text;

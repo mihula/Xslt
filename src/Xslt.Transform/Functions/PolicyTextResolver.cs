@@ -11,4 +11,6 @@ internal sealed class PolicyTextResolver : IUnparsedTextResolver
     public static readonly PolicyTextResolver Instance = new();
 
     public string Retrieve(string uri, string? encoding, DynamicContext context) => Defined.XsltFunctionSet.ReadUnparsedText(context, uri, encoding, "json-doc");
+
+    public string RetrieveJson(string uri, DynamicContext context) => Defined.XsltFunctionSet.ReadUnparsedText(context, uri, null, "json-doc");
 }

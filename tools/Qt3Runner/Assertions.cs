@@ -189,7 +189,7 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
         {
             if (n++ > 0) sb.Append(", ");
             if (n > 5) { sb.Append("..."); break; }
-            sb.Append(i is IAtomicValue av ? $"{av.Type}({i.StringValue})" : $"node({Trunc(i.StringValue)})");
+            sb.Append(i is IAtomicValue av ? $"{av.Type}({i.StringValue})" : i is XdmFunctionItem fi ? $"function(arity {fi.Arity}, {(fi is XdmArray ar ? "array size " + ar.Size : "item")})" : $"node({Trunc(i.StringValue)})");
         }
         return Trunc(sb.ToString());
     }

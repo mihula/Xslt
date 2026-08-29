@@ -78,10 +78,11 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
     private readonly IItem? _focusItem;
     private readonly int _position, _size;
     private readonly FunctionSignature _signature;
+    private readonly StaticContext _static;
 
     public BuiltInFunctionItem(QName name, int arity, XPathFunction fn, DynamicContext focus, FunctionSignature? signature = null)
     {
-        Name = name; Arity = arity; _fn = fn;
+        Name = name; Arity = arity; _fn = fn; _static = focus.Static;
         _focusItem = focus.ContextItem; _position = focus.Position; _size = focus.Size;
         _signature = signature ?? FunctionSignature.Untyped(arity);
     }
@@ -92,6 +93,9 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
+        // A context-dependent function (static-base-uri, function-lookup) sees the static context where the reference was made, not the caller's (differences in the base URI,
+        // as when a module hands the item out); the common case, the same base URI, costs one reference comparison.
+        if (!ReferenceEquals(ctx.Static.BaseUri, _static.BaseUri) && ctx.Static.BaseUri != _static.BaseUri) ctx = ctx.CloneWithStatic(_static);
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var via = ctx.InvokedThroughItem; bool dynamic = ctx.InDynamicInvocation;
         ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size; ctx.InvokedThroughItem = Name; ctx.InDynamicInvocation = true;
         try { return _fn(ctx, args.ToArray()); }

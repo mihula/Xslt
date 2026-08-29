@@ -20,6 +20,9 @@ internal sealed class UserFunction(FunctionDeclaration decl)
     /// <summary>The static context of the declaring module (set once the module's function library is complete).</summary>
     public StaticContext Static { get; set; } = null!;
 
+    /// <summary>The decimal formats declared by the declaring module (they apply only within it); null when it declares none, which costs nothing per call.</summary>
+    public IReadOnlyDictionary<string, DecimalFormat>? DecimalFormats { get; set; }
+
     private QName[]? _names;
     private QName[] ParamNames => _names ??= decl.Params.Select(p => p.Name).ToArray();
 
@@ -43,6 +46,7 @@ internal sealed class UserFunction(FunctionDeclaration decl)
             values[i] = t == null ? args[i] : Coercion.Coerce(args[i], t, ctx, $"argument {i + 1} of the function {decl.Name}");
         }
         var inner = ctx.ForBody(Static, ParamNames, values);
+        using var formats = DecimalFormats is { } df ? DecimalFormatScope.Use(df) : null;
         var result = XPathEvaluator.Evaluate(decl.Body!, inner);
         return decl.ReturnType == null ? result : Coercion.Coerce(result, decl.ReturnType, inner, $"the result of the function {decl.Name}");
     }
@@ -189,7 +193,7 @@ internal sealed class QueryModule
             }
         }
         sc = sc.WithFunctions(lib);
-        foreach (var f in Functions) f.Static = sc;
+        foreach (var f in Functions) { f.Static = sc; f.DecimalFormats = DecimalFormats.Count > 0 ? DecimalFormats : null; }
         foreach (var v in Variables.Values) v.Static = sc;
         Static = sc;
         VisibleVariables = visible;

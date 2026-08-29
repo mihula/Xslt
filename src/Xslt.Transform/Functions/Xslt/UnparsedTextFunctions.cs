@@ -52,7 +52,7 @@ internal static partial class XsltFunctionSet
         }
 
         var holder = Holder(c);
-        var key = (uri.AbsoluteUri, encodingName ?? "");
+        var key = (uri.AbsoluteUri, fn == "json-doc" ? "\u0001json" : encodingName ?? "");   // json-doc keeps characters that are not valid in XML, so its texts are cached apart
         if (holder.UnparsedTextCache.TryGetValue(key, out var cached)) return cached;
 
         string text;
@@ -81,7 +81,7 @@ internal static partial class XsltFunctionSet
         }
 
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
-        if (!AllXmlChars(text)) throw new XPathException("FOUT1190", $"{fn}: '{uri}' contains characters that are not valid in XML");
+        if (fn != "json-doc" && !AllXmlChars(text)) throw new XPathException("FOUT1190", $"{fn}: '{uri}' contains characters that are not valid in XML");
         holder.UnparsedTextCache[key] = text;
         return text;
     }

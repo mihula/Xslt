@@ -262,6 +262,7 @@ internal static class CoreFunctions
             if (IsStrLike(v)) return v.StringValue.GetHashCode();
             if (v is XsBoolean b) return b.Value ? 2 : 3;
             if (Atomics.IsDateTimeFamily(v.Type)) return Atomics.DateTimeHash(v);
+            if (v is XsQName q) return HashCode.Combine(q.Value.Namespace, q.Value.Local);   // equality ignores the prefix
             return v.StringValue.GetHashCode();
         }
     }

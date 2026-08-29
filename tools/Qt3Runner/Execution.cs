@@ -31,7 +31,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
     /// <summary>Number of timed-out worker threads that are still (probably) spinning in the background.</summary>
     public int AbandonedThreads => _abandoned;
 
-    private const int StackBytes = 16 * 1024 * 1024;
+    private const int StackBytes = 64 * 1024 * 1024;
 
     public TestResult Run(TestSet set, TestCase tc)
     {
@@ -109,6 +109,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         var sb = StaticContext.CreateBuilder().LanguageVersion(support.LanguageVersion).Xsd11(support.LanguageVersion >= XPathLanguageVersion.XPath31);
         var varNames = new HashSet<QName>();
         IItem? contextItem = null;
+        bool explicitFocus = false;
         var vars = new List<(QName, ISequence)>();
         if (env != null)
         {
@@ -133,7 +134,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
                     // not as an environment failure; the resolver below leaves it out.
                     continue;
                 }
-                if (s.Role == ".") contextItem = doc;
+                if (s.Role == "." && !(s.ImplicitRole && explicitFocus)) { contextItem = doc; explicitFocus |= !s.ImplicitRole; }
                 else if (s.Role.StartsWith('$')) vars.Add((new QName("", s.Role[1..]), doc));
             }
         }
