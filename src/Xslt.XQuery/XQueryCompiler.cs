@@ -42,6 +42,20 @@ public sealed class XQueryCompiler
     /// </summary>
     public XPath.Security.SecurityPolicy? Security { get; set; }
 
+    /// <summary>
+    /// The host extension functions the compiled queries can call (EX6), or null for none (the default: nothing is registered, nothing is allocated). Same semantics as
+    /// <c>XsltCompilerOptions.ExtensionFunctions</c> and <c>StaticContext.WithExtensionFunctions</c>: the set is the allow-list (a function that is not registered is XPST0017), and a prolog
+    /// <c>declare function ns:f($x) external;</c> binds by name and arity to a function of the set (XPST0017 when there is none). Imported library modules see the same set. A module
+    /// loaded by <c>fn:load-xquery-module</c> sees only the functions flagged <c>VisibleInDynamicEvaluation</c>, as <c>xsl:evaluate</c> does.
+    /// </summary>
+    public XPath.Extensions.ExtensionFunctionSet? ExtensionFunctions { get; set; }
+
+    private StaticContext EffectiveStatic() =>
+        ExtensionFunctions is { Functions.Count: > 0 } set && !StaticContext.ExtensionFunctions.Contains(set) ? StaticContext.WithExtensionFunctions(set) : StaticContext;
+
+    private XQueryModuleHost NewHost() =>
+        new(_moduleResolver, Security, null, ExtensionFunctions?.DynamicSubset());
+
     private IModuleResolver? _moduleResolver;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParsedModule> _moduleCache = new();
 
@@ -69,8 +83,8 @@ public sealed class XQueryCompiler
         var ast = XQueryParser.ParseModule(query, ns);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
-        var main = ModuleProgram.Compile(query, ast, StaticContext, ns, resolver, _moduleCache, out var program);
-        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = new XQueryModuleHost(_moduleResolver, Security) };
+        var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
+        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost() };
     }
 
     /// <summary>
@@ -86,8 +100,8 @@ public sealed class XQueryCompiler
         var ast = XQueryParser.ParseModule(normalized, ns);
         if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
-        var module = ModuleProgram.Compile(normalized, ast, StaticContext, ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
-        return new XQueryLibrary(module, program, new XQueryModuleHost(_moduleResolver, Security));
+        var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
+        return new XQueryLibrary(module, program, NewHost());
     }
 }
 

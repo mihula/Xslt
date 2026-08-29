@@ -23,6 +23,9 @@ internal sealed class UserFunction(FunctionDeclaration decl)
     /// <summary>The decimal formats declared by the declaring module (they apply only within it); null when it declares none, which costs nothing per call.</summary>
     public IReadOnlyDictionary<string, DecimalFormat>? DecimalFormats { get; set; }
 
+    /// <summary>EX6: the host function an <c>external</c> declaration is bound to (null for a function with a body).</summary>
+    public XPathFunction? Bound { get; init; }
+
     private QName[]? _names;
     private QName[] ParamNames => _names ??= decl.Params.Select(p => p.Name).ToArray();
 
@@ -44,6 +47,11 @@ internal sealed class UserFunction(FunctionDeclaration decl)
                     if (args[i][k] is XsUntypedAtomic or INode)
                         throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type {an} in argument {i + 1} of {decl.Name}");
             values[i] = t == null ? args[i] : Coercion.Coerce(args[i], t, ctx, $"argument {i + 1} of the function {decl.Name}");
+        }
+        if (Bound != null)
+        {
+            var hostResult = Bound(ctx, values);
+            return decl.ReturnType == null ? hostResult : Coercion.Coerce(hostResult, decl.ReturnType, ctx, $"the result of the function {decl.Name}");
         }
         var inner = ctx.ForBody(Static, ParamNames, values);
         using var formats = DecimalFormats is { } df ? DecimalFormatScope.Use(df) : null;
@@ -94,6 +102,14 @@ internal sealed class QueryModule
 
     private static XPathStaticException Err(string code, string message) => new(code, message);
 
+    /// <summary>EX6: binds <c>declare function ns:f($x) external;</c> by expanded name and arity to the host extension functions; XPST0017 when no set has one.</summary>
+    private static UserFunction BindExternal(FunctionDeclaration f, StaticContext sc)
+    {
+        foreach (var set in sc.ExtensionFunctions)
+            if (set.TryGetDescriptor(f.Name, f.Params.Length, out var d)) return new UserFunction(f) { Bound = d.Function };
+        throw Err("XPST0017", $"The external function {f.Name}#{f.Params.Length} has no binding: the host registered no extension function of that name and arity");
+    }
+
     /// <summary>
     /// First phase: applies the prolog's settings and collects the declared functions and variables (no body is compiled, no import resolved), so that the
     /// modules of a program, cyclic imports included, can reference each other's declarations before any of them is checked.
@@ -140,6 +156,7 @@ internal sealed class QueryModule
                     if (ast.IsLibrary && f.Name.Namespace != ast.ModuleNamespace)
                         throw Err("XQST0048", $"The function {f.Name} is not in the target namespace '{ast.ModuleNamespace}' of the library module");
                     if (f.Body != null) functions.Add(new UserFunction(f));
+                    else if (f.External) functions.Add(BindExternal(f, sc));
                     break;
             }
         }

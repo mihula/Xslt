@@ -22,7 +22,7 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 
 | Type | Purpose |
 | --- | --- |
-| `XQueryCompiler` | Compiles a main module (`Compile`) or a library module (`CompileLibrary`). Properties: `StaticContext` (default: language version XQuery 3.1), `StaticBaseUri`, `Security` (a `SecurityPolicy`), `ModuleResolver`; `DeclareVariable` for host-supplied external variables; `ClearModuleCache`. Static errors are `XPathStaticException`. |
+| `XQueryCompiler` | Compiles a main module (`Compile`) or a library module (`CompileLibrary`). Properties: `StaticContext` (default: language version XQuery 3.1), `StaticBaseUri`, `Security` (a `SecurityPolicy`), `ModuleResolver`, `ExtensionFunctions` (host extension function set, see [Host extension functions](#host-extension-functions)); `DeclareVariable` for host-supplied external variables; `ClearModuleCache`. Static errors are `XPathStaticException`. |
 | `XQueryExecutable` | The compiled query. `Evaluate` (context item and external variables, or an `XQueryContext`), `Serialize`, `EvaluateToWriter`, `EvaluateToStream`, `ExternalVariables`, `Options`. `IsUpdating` is always false. Thread-safe to run concurrently. |
 | `XQueryContext` | Per run: context item, external variables, `DocumentResolver`, `CollectionResolver`, `Security`. |
 | `IModuleResolver`, `InMemoryModuleResolver`, `FileModuleResolver` | Locating library modules for `import module` (see [Modules](#modules)). |
@@ -78,6 +78,10 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 ## fn:load-xquery-module
 
 `XQueryEngine.Install()` is the opt-in that makes the function work (without it the function raises FOQM0006, and the XPath and XSLT assemblies never depend on `Xslt.XQuery`). It loads library modules with the options `xquery-version` (the 1.0/3.0/3.1 rule above), `location-hints`, `context-item`, `variables` (external variables of the module) and `vendor-options` / `content-type` (ignored); the result map has `variables` and `functions` of the public declarations, with the module instance kept alive by its functions. Errors: FOQM0001 (empty module URI), FOQM0002 (no module found, or its target namespace differs from the requested one), FOQM0003 (static error in the module), FOQM0005 (a context item or variable value does not match the declared type), FOQM0006 (an `xquery-version` other than 1.0, 3.0, 3.1, or no engine installed), XPTY0004 (an option of the wrong type); FOQM0004 is not raised. Locations are found through the `IModuleResolver` of the installation, the XSLT run's policy or the compiler. In XSLT `Xslt.Transform` does not reference `Xslt.XQuery`; the host installs the engine and the transformation asks the registry once per run for a loader bound to its policy and budget. All 61 applicable QT3 tests of the set pass in the XQuery run.
+
+## Host extension functions
+
+`XQueryCompiler.ExtensionFunctions` takes an `ExtensionFunctionSet` (the same object XPath and XSLT hosts use; guide: [extension-functions.md](extension-functions.md#using-the-set-from-xquery)), so registered C# functions are callable as `acme:slug($s)`. `declare function ns:f($x) external;` binds by name and arity to the set; with no binding it is the static error XPST0017. Imported library modules inherit the set. A module loaded by `fn:load-xquery-module` inherits only the functions flagged `VisibleInDynamicEvaluation` (the `xsl:evaluate` rule); a module loaded from an XSLT run gets none. The default (no set) allocates nothing and behaves as before. Tests: `tests/Xslt.XQuery.Tests/EX6ExtensionFunctionTests.cs`.
 
 ## Security policy integration
 

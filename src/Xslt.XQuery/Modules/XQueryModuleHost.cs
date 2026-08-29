@@ -24,12 +24,18 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
     private readonly IModuleResolver? _resolver;
     private readonly SecurityPolicy? _policy;
     private readonly ExecutionBudget? _budget;
+    private readonly XPath.Extensions.ExtensionFunctionSet? _hostFunctions;
 
     /// <param name="resolver">Finds the modules (trusted, outside the policy); null: location hints are read as files through the policy, and without a policy no module is found.</param>
     /// <param name="security">The policy of the host's run (narrowed with the policy of the calling context), or null.</param>
     /// <param name="budget">The execution budget of the host's run; each load is one step.</param>
     public XQueryModuleHost(IModuleResolver? resolver = null, SecurityPolicy? security = null, ExecutionBudget? budget = null)
+        : this(resolver, security, budget, null) { }
+
+    /// <param name="hostFunctions">EX6: the host extension functions a loaded module inherits (already restricted to those visible to dynamic code); null: none.</param>
+    internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, XPath.Extensions.ExtensionFunctionSet? hostFunctions)
     {
+        _hostFunctions = hostFunctions;
         _resolver = resolver;
         _policy = security;
         _budget = budget;
@@ -61,7 +67,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
             throw new XPathException("FOQM0002", $"{Fn}: no module can be found for the namespace '{moduleUri}'");
         var source = sources[0];
 
-        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy };
+        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions };
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
         catch (XPathStaticException e) when (SecurityErrorCodes.IsSecurityCode(e.ErrorCode)) { throw new SecurityPolicyException(e.ErrorCode, e.Message); }

@@ -95,6 +95,27 @@ public sealed class ExtensionFunctionSet
             foreach (var (arity, sig) in f.Signatures) library.RegisterSignature(f.Name, arity, sig);
     }
 
+    private ExtensionFunctionSet? _dynamicSubset;
+    private bool _dynamicSubsetBuilt;
+
+    /// <summary>
+    /// EX6: the part of the set that dynamically evaluated code may call (the functions flagged <c>VisibleInDynamicEvaluation</c>), as <c>xsl:evaluate</c> sees it. Null when no function is
+    /// visible, this set when all are. Built once; used by <c>fn:load-xquery-module</c> to decide what a loaded module inherits.
+    /// </summary>
+    internal ExtensionFunctionSet? DynamicSubset()
+    {
+        if (_dynamicSubsetBuilt) return _dynamicSubset;
+        lock (_adapters)
+        {
+            if (_dynamicSubsetBuilt) return _dynamicSubset;
+            var idx = Enumerable.Range(0, _functions.Length).Where(i => _functions[i].VisibleInDynamicEvaluation).ToArray();
+            _dynamicSubset = idx.Length == 0 ? null : idx.Length == _functions.Length ? this
+                : new ExtensionFunctionSet(idx.Select(i => _functions[i]).ToArray(), idx.Select(i => _adapters[i]).ToArray(), Services, ExceptionDetail, idx.Select(i => _functions[i].Namespace));
+            _dynamicSubsetBuilt = true;
+            return _dynamicSubset;
+        }
+    }
+
     /// <summary>A deterministic text listing of the set for audit and golden tests: one line per function, sorted.</summary>
     public string Describe()
     {

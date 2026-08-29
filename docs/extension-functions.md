@@ -69,7 +69,7 @@ StaticContext context = StaticContext.CreateBuilder()
 XdmSequence result = XPathExpression.Compile("acme:slug('Hello World')", context).Evaluate((IItem?)null);
 ```
 
-`result[0].StringValue` is `hello-world`. `function-lookup` and named function references (`acme:slug#1`) work in XPath; `function-available` is an XSLT function, so an XPath-only host asks `function-lookup` or `ExtensionFunctionSet.Contains` instead. `StaticContext.WithExtensionFunctions(set)` is the immutable-copy form of the builder call. A plain XPath evaluation has no host object: `ExtensionContext.CancellationToken` is `None`, there is no message sink, and `ResolveReadAccess` denies. `XQueryCompiler.StaticContext` is an XPath `StaticContext`, but binding the set to the XQuery compiler (package EX6) is not delivered yet and not covered by tests; see [what is not supported](#what-is-not-supported).
+`result[0].StringValue` is `hello-world`. `function-lookup` and named function references (`acme:slug#1`) work in XPath; `function-available` is an XSLT function, so an XPath-only host asks `function-lookup` or `ExtensionFunctionSet.Contains` instead. `StaticContext.WithExtensionFunctions(set)` is the immutable-copy form of the builder call. A plain XPath evaluation has no host object: `ExtensionContext.CancellationToken` is `None`, there is no message sink, and `ResolveReadAccess` denies. XQuery has its own section: [Using the set from XQuery](#using-the-set-from-xquery).
 
 ## Registration styles
 
@@ -445,6 +445,22 @@ var set = new ExtensionFunctionSetBuilder()
 
 Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. `fn:transform` nested runs are compiled without the host function set at all.
 
+## Using the set from XQuery
+
+`XQueryCompiler.ExtensionFunctions` takes the same `ExtensionFunctionSet`; a plain `StaticContext` with `AddExtensionFunctions(set)` works as well.
+
+```csharp
+var compiler = new XQueryCompiler { ExtensionFunctions = set };
+var exe = compiler.Compile("declare namespace acme = 'urn:acme:fn'; acme:slug('Hello World')");
+var result = exe.Evaluate((IItem?)null);   // hello-world
+```
+
+- The call syntax, typed conversion, error codes (`XEXT0001` host failure, catchable by `try/catch`) and the allow-list are the same as in XPath and XSLT. The prolog needs `declare namespace` for the prefix. Without a set (the default) nothing is registered and nothing is allocated; an unregistered name or arity is `XPST0017`.
+- `declare function acme:slug($s as xs:string) as xs:string external;` binds by namespace, local name and arity to the set; the declared types are checked on top (`XPTY0004`). When nothing is registered for it, the declaration itself is the static error `XPST0017`. A library module may declare external functions and export them.
+- Imported library modules and `CompileLibrary` use the same set.
+- `fn:load-xquery-module` is dynamic code: the loaded module sees only functions flagged `VisibleInDynamicEvaluation()` (rule of [`xsl:evaluate`](#visibility-in-xslevaluate)); calling a hidden one fails the load with `FOQM0003`.
+- A plain XQuery run has no host object: no cancellation token or message sink, and `ResolveReadAccess` denies.
+
 ## Security
 
 The security model in one paragraph: **extension functions are trusted host code.** The file and network policy (`XsltSecurityOptions`, `SecurityPolicy`) governs what the engine reads on behalf of the stylesheet; it does not constrain what C# code does on its own. A stylesheet author can call every registered function, so an untrusted stylesheet should only run against a set the host is willing to expose. The controls the engine gives the host:
@@ -755,7 +771,7 @@ and `log` holds `audit: rate 0.21 applied`. The same executable rendered concurr
 - **`System.Xml.Linq` and `XmlNode`** are not mapped; return `XdmNode`/`XdmDocument` built with `XdmTreeBuilder`, or write a mapper.
 - **Per-transformation replacement of implementations** (only data: `Services`, `CancellationToken`, parameters).
 - **Schema types in signatures.** Only built-in XDM types; a user-defined schema type name is `XEXT0010` until signatures can refer to schema types ([schema-design.md](schema-design.md)).
-- **XQuery.** The set is an XPath `StaticContext` feature, but the XQuery compiler option and the `declare function ... external` binding (package EX6) are not delivered; nothing in this guide is verified for XQuery.
+- **XQuery:** a module loaded from an XSLT run with `fn:load-xquery-module` receives no host functions (an XQuery host gets the dynamic-visible subset, see [Using the set from XQuery](#using-the-set-from-xquery)); static typing and extension instructions are not provided.
 - **Nested `fn:transform` runs** receive neither the function set nor `Services`.
 - **Source generator** for the invokers and NativeAOT: not a target (the reflection invoker is the fallback).
 - **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathException` with the code you need.
