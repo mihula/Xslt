@@ -66,6 +66,8 @@ public sealed class SchemaValidatorOptions
     public string? BaseUri { get; set; }
     /// <summary>Insert default and fixed attribute and element values (default true).</summary>
     public bool InsertDefaults { get; set; } = true;
+    /// <summary>Drop whitespace-only text from the built tree where the type has element-only content (the data model built from a PSVI, XDM 3.1 section 6.7.1; default false: the text is kept).</summary>
+    public bool StripElementOnlyWhitespace { get; set; }
     /// <summary>Check identity constraints (unique, key, keyref) and ID/IDREF with the default <see cref="IdentityConstraintTracker"/> (default true).</summary>
     public bool CheckIdentityConstraints { get; set; } = true;
     /// <summary>Creates the tracker of a run instead of the default one; a factory returning null disables identity checking. Every use of the tracker is null-safe.</summary>

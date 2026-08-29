@@ -183,7 +183,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
         }
         if (last < input.Length) TextElement(b, "non-match", input.Substring(last));
         b.EndElement();
-        return b.Complete().Root;
+        return Misc31.AnalyzeString.Typed(c, b.Complete().Root);
     }
 
     private static void TextElement(XdmTreeBuilder b, string local, string text)

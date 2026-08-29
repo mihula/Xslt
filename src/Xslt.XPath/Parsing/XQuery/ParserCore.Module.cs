@@ -611,9 +611,13 @@ internal sealed partial class ParserCore
         return new ModuleImport(prefix, uri, hints);
     }
 
+    private bool _schemaDefault;
+    private readonly HashSet<string> _importedSchemas = new(StringComparer.Ordinal);
+
     private Declaration ParseSchemaImport(int pos)
     {
         Advance(); // schema
+        _schemaDefault = false;
         string? prefix = null;
         int ppos = _cur.Start;
         if (IsKw("namespace"))
@@ -628,12 +632,26 @@ internal sealed partial class ParserCore
             Advance();
             ExpectKw("element");
             ExpectKw("namespace");
+            _schemaDefault = true;
         }
+        bool isDefault = prefix == null && _schemaDefault;
         var uri = UriLiteral();
         if (prefix is "xml" or "xmlns") throw new XPathStaticException("XQST0070", $"The prefix {prefix} cannot be declared in the prolog", ppos);
         if (prefix != null && uri.Length == 0) throw new XPathStaticException("XQST0057", "A schema import that binds a prefix needs a target namespace", ppos);
-        ParseLocationHints();
-        throw new XPathStaticException("XQST0009", $"Schema import of '{uri}' is not supported (the engine is not schema aware)", pos);
+        var hints = ParseLocationHints();
+        // Without a schema-aware static context the engine has no schema feature (XQST0009, as always); with one, the imported schema is the in-scope schema
+        // (host supplied; location hints are not read).
+        if (SchemaContext == null)
+            throw new XPathStaticException("XQST0009", $"Schema import of '{uri}' is not supported (the engine is not schema aware)", pos);
+        if (!_importedSchemas.Add(uri)) throw new XPathStaticException("XQST0058", $"More than one schema import specifies the target namespace '{uri}'", pos);
+        if (!SchemaContext.HasNamespace(uri)) throw new XPathStaticException("XQST0059", $"The schema for the namespace '{uri}' cannot be found", pos);
+        if (prefix != null) BindPrefix(prefix, uri, ppos);
+        else if (isDefault)
+        {
+            Once("default-element-namespace", "XQST0066", "default element namespace declaration", pos);
+            _ns.DefaultElementNamespace = uri;
+        }
+        return new SchemaImport(prefix, uri, hints);
     }
 
     private string[] ParseLocationHints()

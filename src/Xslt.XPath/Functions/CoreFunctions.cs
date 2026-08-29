@@ -369,7 +369,7 @@ internal static class CoreFunctions
                             if (bt.Name == at.Name) { found = bt.StringValue == at.StringValue; break; }
                         if (!found) return false;
                     }
-                    return DeepEqualChildren(x, y);
+                    return TypedContentEqual(x, y) ?? DeepEqualChildren(x, y);
                 }
             case NodeKind.Namespace:
                 // Erratum FO.E42: namespace nodes are deep-equal when prefix (the node name) and URI (the string value) are equal.
@@ -378,6 +378,34 @@ internal static class CoreFunctions
                 return x.IsSameNode(y);
         }
     }
+
+    /// <summary>
+    /// SC11c: two elements that both carry a type annotation are compared by content kind: simple content (a simple type or a complex type with simple content) by the typed values
+    /// (incomparable types are not equal), element-only, mixed and empty content by the children, and elements of different content kinds are never equal. Null when either element is untyped
+    /// (the children decide, as before).
+    /// </summary>
+    private static bool? TypedContentEqual(INode x, INode y)
+    {
+        if (x is not XdmNode { Document.Annotations: not null } xn || y is not XdmNode { Document.Annotations: not null } yn) return null;
+        if (xn.TypeAnnotation is not { } tx || yn.TypeAnnotation is not { } ty) return null;
+        var kx = ContentKindOf(tx);
+        if (kx != ContentKindOf(ty)) return false;
+        if (kx != Xslt.XPath.Schema.ComplexContentKind.Simple) return null;
+        if (xn.IsNilled || yn.IsNilled) return xn.IsNilled == yn.IsNilled;
+        try
+        {
+            var vx = Atomics.AtomizeToSequence(xn);
+            var vy = Atomics.AtomizeToSequence(yn);
+            if (vx.Count != vy.Count) return false;
+            for (int i = 0; i < vx.Count; i++)
+                if (!AtomicEq((IAtomicValue)vx[i], (IAtomicValue)vy[i], true)) return false;
+            return true;
+        }
+        catch (XPathException) { return false; }
+    }
+
+    private static Xslt.XPath.Schema.ComplexContentKind ContentKindOf(Xslt.XPath.Schema.ISchemaType t) =>
+        t.Kind == Xslt.XPath.Schema.SchemaTypeKind.Simple ? Xslt.XPath.Schema.ComplexContentKind.Simple : t.ContentKind;
 
     private static bool DeepEqualChildren(INode x, INode y)
     {

@@ -104,6 +104,9 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
     {
         var env = ResolveEnv(set, tc);
         var schemaSet = env != null && Schema != null ? Schema.For(env) : null;
+        // SC11c: a test of the schema classes without an environment schema still runs in a schema-aware context (built-in types only): validate expressions,
+        // import schema of a built-in namespace, xsi:type.
+        if (schemaSet == null && Schema != null && (SchemaClasses.Of(catalog, set, tc) is "import" or "validate" or "typed" || SchemaEnvironments.UsesSchemaSyntax(tc.Test))) schemaSet = Schema.Implicit(tc.Test);
 
         // ---- static context + dynamic context from the environment
         var sb = StaticContext.CreateBuilder().LanguageVersion(support.LanguageVersion).Xsd11(support.LanguageVersion >= XPathLanguageVersion.XPath31);

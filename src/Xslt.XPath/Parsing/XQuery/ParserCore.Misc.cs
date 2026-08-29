@@ -177,8 +177,13 @@ internal sealed partial class ParserCore
         Expect(TokenKind.LBrace, "'{'");
         var body = ParseExpr();
         Expect(TokenKind.RBrace, "'}'");
-        // No schema awareness: the Schema Validation Feature is not supported, which is a static error (XQuery 3.1 section 3.24).
-        _ = new ValidateExpr(mode, type, body);
+        // A schema-aware context that can validate nodes supports the feature; otherwise it is a static error (XQuery 3.1 section 3.24).
+        if (SchemaContext is Xslt.XPath.Schema.ISchemaNodeValidator)
+        {
+            if (type != null && !SchemaContext.TryGetType(type.Value, out _))
+                throw new XPathStaticException("XQST0104", $"The type {type} of a validate expression is not in the in-scope schema types", pos);
+            return new ValidateExpr(mode, type, body);
+        }
         throw new XPathStaticException("XQST0075", "The Schema Validation Feature is not supported: validate expressions cannot be evaluated", pos);
     }
 

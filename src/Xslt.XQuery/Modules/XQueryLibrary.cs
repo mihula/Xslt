@@ -52,7 +52,7 @@ public sealed class XQueryLibrary
                     if (v.Type == null) continue;
                     try
                     {
-                        if (!QueryModule.Matches(value, v.Type) && !QueryModule.Matches(Coercion.Coerce(value, v.Type, context, $"the external variable ${v.Name}"), v.Type))
+                        if (!QueryModule.Matches(value, v.Type, v.Static) && !QueryModule.Matches(Coercion.Coerce(value, v.Type, context, $"the external variable ${v.Name}"), v.Type, v.Static))
                             throw new XPathException("XPTY0004", "no match");
                     }
                     catch (XPathException e) when (!XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))
@@ -62,7 +62,7 @@ public sealed class XQueryLibrary
                 }
         if (contextItem != null)
             foreach (var m in _program.Modules)
-                if (m.ContextItem?.Type is { } type && !QueryModule.Matches(contextItem, type))
+                if (m.ContextItem?.Type is { } type && !QueryModule.Matches(contextItem, type, m.Static))
                     throw new XPathException("FOQM0005", $"fn:load-xquery-module: the context item does not match the type of the context item declaration of the module '{m.TargetNamespace}'");
 
         var run = new QueryRun(_program, supplied);

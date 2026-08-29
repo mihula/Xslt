@@ -135,7 +135,11 @@ public sealed class XQ7OutputTests : IDisposable
 
     [Fact]
     public void ParameterMap_InvalidParameter_IsSepm0017() =>
-        Assert.Equal("SEPM0017", Code(() => Ser("<a/>", Map("map { 'nonsense': 1 }"))));
+        Assert.Equal("SEPM0017", Code(() => Ser("<a/>", Map("map { 'method': 'nonsense' }"))));
+
+    [Fact]
+    public void ParameterMap_UnknownName_IsIgnored() =>   // option parameter conventions (SC11c, QT3 serialize-xml-107)
+        Assert.Equal("no error", Code(() => Ser("<a/>", Map("map { 'nonsense': 1 }"))));
 
     [Fact]
     public void GetSerializationParameters_ReflectsTheDeclarations()
