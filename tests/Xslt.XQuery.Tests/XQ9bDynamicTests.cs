@@ -16,7 +16,7 @@ public class XQ9bDynamicTests
     private static string ErrorOf(string query)
     {
         try { Run(query); return "no error"; }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathErrorException e) { return e.ErrorCode; }
     }
 
     [Theory]
