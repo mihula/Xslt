@@ -21,7 +21,23 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | `xs:integer` / `xs:decimal` precision | partial | partial | `xs:integer` is unbounded; `xs:decimal` is exact for arithmetic but `div` keeps 28 significant digits and casts from double stop at the `System.Decimal` range. |
 | Static typing feature | not supported | not supported | No static type inference; type errors are dynamic. |
 | Schema-aware features (`schema-element`, typed nodes) | not supported | not supported | Nodes atomize to `xs:untypedAtomic`. Planned, foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
-| XQuery-only expressions (FLWOR beyond `for`/`let`, `try`/`catch`, direct constructors, prolog) | not supported | not supported | See [Out of scope today](#out-of-scope-today). |
+| XQuery-only expressions (FLWOR, `try`/`catch`, constructors, prolog) | not supported | not supported | Supported in the `Xslt.XQuery` package under XQuery 3.1, see [XQuery 3.1](#xquery-31); the XPath levels reject them. |
+
+## XQuery 3.1
+
+Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of 30,337 tests run pass (99.97 %), 8 documented failures; of the 8,289 XQuery-only tests 8,281 pass (99.90 %). Numbers per feature category: [conformance.md](conformance.md).
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Main and library modules, prolog, `import module`, `declare option` | supported | Module resolver (`IModuleResolver`), file loading through the security policy, visibility, cyclic imports (XQST0093 for version 1.0 only). |
+| FLWOR (`for`, `let`, `where`, `order by`, `group by`, `count`, `window`), `switch`, `typeswitch`, `try`/`catch`, quantified expressions | supported | Typed bindings, `allowing empty`, collations. |
+| Direct and computed constructors, string constructors, pragmas, `ordered`/`unordered` | supported | Boundary-space, namespace scoping, copy-namespaces. |
+| Serialization of query results | supported | `declare option output:*`, `output:parameter-document`, `XQueryExecutable.Serialize`/`EvaluateToWriter`/`EvaluateToStream` over `Serializer31`. |
+| `fn:load-xquery-module` | supported (opt-in) | `XQueryEngine.Install()`; governed by `SecurityFeatures.LoadXQueryModule`. |
+| XQuery version strings `1.0`, `3.0`, `3.1` | partial | Accepted, evaluated with 3.1 semantics; no XQuery 1.0 mode. |
+| Namespace axis | supported | Kept (optional in XQuery); two QT3 tests expect rejection. |
+| Schema import, `validate`, static typing | not supported | XQST0009 / XQST0075; out of scope, see [schema-design.md](schema-design.md) for the schema level. Six QT3 `app-spec-examples` id tests need `validate`. |
+| XQuery Update, Full Text, Scripting | not supported | Separate specifications. |
 
 ## Functions and Operators (F&O 2.0 and 3.1)
 
@@ -105,6 +121,6 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 
 ## Out of scope today
 
-- **XQuery.** In progress, see [roadmap](roadmap.md#xquery). Today `Xslt.XQuery` is a foundation shell that runs prolog-free queries only; the QT3 suite's XQuery-dependent tests (about 9,000) are skipped by the XPath runs, `fn:load-xquery-module` works once a host calls `XQueryEngine.Install()` (XQ8; FOQM0006 otherwise), and the `xquery_invocation` feature of XSLT 3.0 is not marked supported by the runners.
+- **XQuery update, full text and scripting**, and in XQuery 3.1 the schema import, `validate` and static typing features, plus an XQuery 1.0 mode: not supported; the rest of XQuery 3.1 is supported, see [XQuery 3.1](#xquery-31). The `xquery_invocation` feature of XSLT 3.0 is available through `fn:load-xquery-module` once a host calls `XQueryEngine.Install()`.
 - **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported today, planned (XSD 1.0 first, opt-in), foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). Tests that need them are classified and skipped by the runners.
 - **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now. Host extension functions are supported ([extension-functions.md](extension-functions.md)); only their XQuery binding is open.

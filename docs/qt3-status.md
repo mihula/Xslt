@@ -1,6 +1,6 @@
 # QT3 conformance status
 
-Generated 2026-11-12 by `tools/qt3-status.py` from `qt3-results/results.csv` (`tools/Qt3Runner`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). Do not edit by hand.
+Generated 2026-11-12 by `tools/qt3-status.py` from `qt3-results/results.csv` (`tools/Qt3Runner`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). Do not edit by hand. The XQuery 3.1 level (`Qt3Runner --xquery 31`, 30,329 passes, 8 documented failures) is reported in [conformance.md](conformance.md) and [xquery-support.md](xquery-support.md); this report covers the XPath 2.0 gate only.
 
 Every test falls into exactly one class:
 

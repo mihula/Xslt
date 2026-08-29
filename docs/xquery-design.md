@@ -244,8 +244,10 @@ Documented exceptions (8 failures): six `app-spec-examples/fo-test-fn-{id,elemen
 
 Tests: `tests/Xslt.XQuery.Tests/XQ9cTests.cs`.
 
-### XQ10 Integration (small, serial, last)
+### XQ10 Integration (small, serial, last) - done
 - Regenerate `baseline-xq31.json`, update `qt3-status.py` (an XQuery section), `spec-coverage.md`, `roadmap.md`, `testing.md`, `architecture.md`, write `xquery-support.md` (implementation-defined choices, known deviations), `docs/README.md` row. Edits baselines (the only task that does).
+
+**XQ10 result.** `baseline-xq31.json` was already refreshed after XQ9c (30,329 passes) and is unchanged. The XQuery section of `tools/conformance-report.py` output (`docs/conformance.md`) is live: the run title no longer says foundation, and `tools/conformance/` has rows for the run-specific skips (text-resolver environments, `satisfied=false` features, `assert-xml`, `typedData`) and the eight failures. Pass rate: 8,281 of 8,289 XQuery-only tests, 99.90 % (bar 95 %); 30,329 of 30,337 tests run, 99.97 %. Documents: [xquery-support.md](xquery-support.md), roadmap, spec-coverage, testing, architecture, README.
 
 ## 5. Execution order
 

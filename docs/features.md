@@ -165,7 +165,7 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 Open work and its status are in [roadmap.md](roadmap.md).
 
 - Schema-aware processing and XSD validation (`xsl:import-schema`, typed nodes): planned, foundation in progress; design in [schema-design.md](schema-design.md), plan in [roadmap.md](roadmap.md#schema-awareness-and-xsd-validation).
-- XQuery: in progress; only a foundation project (`Xslt.XQuery`, prolog-free queries) exists. Design in [xquery-design.md](xquery-design.md), plan in [roadmap.md](roadmap.md#xquery).
+- XQuery 3.1: done in `Xslt.XQuery` (30,329 QT3 passes, see [xquery-support.md](xquery-support.md)). Design in [xquery-design.md](xquery-design.md), plan in [roadmap.md](roadmap.md#xquery).
 - Host extension functions: done for XPath and XSLT ([extension-functions.md](extension-functions.md)); the XQuery binding (EX6) is open. Extension instructions and vendor namespaces (EXSLT, `saxon:`) are not planned.
 - XML 1.1 and the static typing feature: not planned for now.
 - HTML5 serialization rules beyond the DOCTYPE and version check.

@@ -141,7 +141,7 @@ w(f"# {title}")
 w("")
 w(f"Generated {datetime.date.today().isoformat()} by `tools/qt3-status.py{' --suite xslt' if suite == 'xslt' else ''}` from `{src}` "
   f"(`{runner}`). Regenerate after every conformance change (commands at the top of the script and in [testing.md](testing.md)). "
-  "Do not edit by hand.")
+  "Do not edit by hand." + (" The XQuery 3.1 level (`Qt3Runner --xquery 31`, 30,329 passes, 8 documented failures) is reported in [conformance.md](conformance.md) and [xquery-support.md](xquery-support.md); this report covers the XPath 2.0 gate only." if suite != "xslt" else ""))
 w("")
 w(f"Every test falls into exactly one class:")
 w("")

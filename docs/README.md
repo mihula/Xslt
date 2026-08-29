@@ -4,7 +4,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 
 | Document | Content |
 | --- | --- |
-| [spec-coverage.md](spec-coverage.md) | Coverage matrix per specification (XPath 2.0/3.1, F&O, XSLT 2.0/3.0, serialization, streaming) with status and links; what is out of scope |
+| [spec-coverage.md](spec-coverage.md) | Coverage matrix per specification (XPath 2.0/3.1, XQuery 3.1, F&O, XSLT 2.0/3.0, serialization, streaming) with status and links; what is out of scope |
 | [features.md](features.md) | What the library can do today, by feature area, with verified examples and where to check each claim |
 | [roadmap.md](roadmap.md) | Feature list with status and the open work packages (schema awareness, XQuery, streaming execution, analysis default, performance, release) |
 | [architecture.md](architecture.md) | XPath / XDM assembly: pipeline, layering, design decisions, language versions and function modules, thread safety |
@@ -15,7 +15,8 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [streaming.md](streaming.md) | Streaming cursor reference: API, axes, `StreamSelect`, memory characteristics, limits |
 | [streaming-analysis.md](streaming-analysis.md) | Static streamability analysis (posture and sweep): rules, model, pipeline, measurements and history |
 | [streaming-execution.md](streaming-execution.md) | Design (E2) of executing streamable XSLT through the streaming cursor: ranked shapes, window model, fallback, option, memory method, task split |
-| [xquery-design.md](xquery-design.md) | Design (Q1) of XQuery 3.1 support: scope with measured QT3 counts, architecture, test strategy, task breakdown X0..X10 in waves, open questions |
+| [xquery-support.md](xquery-support.md) | XQuery 3.1 notes: measured QT3 results, API, supported features, implementation-defined choices (version strings, static typing, schema import, namespace axis), modules and base URIs, serialization, `fn:load-xquery-module`, security policy integration, known deviations and documented failures |
+| [xquery-design.md](xquery-design.md) | Design (Q1) of XQuery 3.1 support: scope with measured QT3 counts, architecture, test strategy, task breakdown XQ0..XQ10 in waves with the sweep results, open questions |
 | [schema-design.md](schema-design.md) | Design (SC1) of schema awareness and XSD validation: scope, measured W3C test counts per feature class, architecture (component model, loader, validator, XDM annotations), test strategy, task breakdown SC0..SC13 in waves, open questions |
 | [extension-functions.md](extension-functions.md) | User guide for hosts that register C# extension functions: registration styles, namespaces, type mapping, lifetimes and services, determinism and `use-when`, `xsl:evaluate` visibility, security, streaming metadata, performance, XEXT error codes, a worked example; every sample is a test |
 | [extension-functions-design.md](extension-functions-design.md) | Design (EX1) of host extension functions: use cases, public API, XDM to .NET mapping, security, performance, streaming, test strategy, task breakdown EX0..EX9 in waves, open questions |
@@ -27,7 +28,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [packaging.md](packaging.md) | NuGet packages: how to pack, metadata, version policy, what is checked |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
 | [conformance.md](conformance.md) | Generated complete conformance report: every non-passing test classified by cause, pass rates per feature category, unsupported optional features, defect clusters; do not edit by hand |
-| [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate); do not edit by hand |
+| [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate; the XQuery 3.1 level is in conformance.md); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
 | [performance-optimization-notes.md](performance-optimization-notes.md) | Owner's performance and benchmark requirements (translated) |
 | [EULA.md](EULA.md) | License text: source-available commercial EULA shipped in the packages |

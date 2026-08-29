@@ -56,3 +56,8 @@ x-skiplist,skip,xslt,*,skip-list: .*,TIMEOUT/LOAD,quarantined (kills or stalls t
 x30-unsupported-assert,skip,xslt,30,unsupported-assert: .*,ENVIRONMENT,assertion kind the runner cannot evaluate,,The runner lacks the assertion kind (assert-type).
 auto-timeout,status,*,*,timeout,TIMEOUT/LOAD,per-test timeout,,Thread abandoned after the timeout; the verdict depends on load.
 auto-not-implemented,detail,*,*,(?s).*not implemented.*,UNSUPPORTED-MANDATORY,engine reports a construct as not implemented,,The engine says it has not implemented a construct the test needs.
+qx-env-text-resolver,skip,qt3,xq31,env: environment expression '.*' failed: FOUT1170: .* no text resolver is available in this context,ENVIRONMENT,runner has no text resolver for environment expressions,,The environment expression reads a file with unparsed-text-lines; the runner evaluates environment expressions without a resolver.
+qx-load-xquery-absent,skip,qt3,xq31,dep:feature=fn-load-xquery-module \(satisfied=false\),NOT-APPLICABLE,test targets a different processor profile,,Test is for processors WITHOUT fn:load-xquery-module; the engine provides it.
+qx-serialization-absent,skip,qt3,xq31,dep:feature=serialization \(satisfied=false\),NOT-APPLICABLE,test targets a different processor profile,,Test is for processors WITHOUT the serialization feature; the engine provides it.
+qx-assert-xml,skip,qt3,xq31,unsupported-assert: assert-xml,ENVIRONMENT,assertion kind the runner cannot evaluate,,The runner lacks this form of assert-xml (assertion on a serialized result).
+qx-typeddata,skip,qt3,xq31,dep:feature=typedData,UNSUPPORTED-OPTIONAL,schema-aware,schema-aware,Typed data needs schema awareness.
