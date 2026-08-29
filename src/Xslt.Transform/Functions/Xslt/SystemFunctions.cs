@@ -152,6 +152,8 @@ internal static partial class XsltFunctionSet
         string lexical = StringArg(arg, "type-available") ?? throw TypeError("type-available", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1428", $"type-available: '{lexical}' is not a valid QName with a declared prefix");
         if (Holder(c).Run.Model.SchemaSet != null && c.Schema is { IsSchemaAware: true } schema) return XsBoolean.Of(schema.TryGetType(name, out _));   // SC8: every in-scope schema type, user-defined or built-in (an interface call: the default path does not load Xslt.Schema)
+        if (name.Namespace == FunctionLibrary.XsNamespace && Holder(c).Run.Model.SchemaAware)   // a schema-aware processor without imported schemas: every built-in type
+            return XsBoolean.Of(BasicTypes.Contains(name.Local) || Xslt.XPath.Schema.BuiltInSchemaContext.Instance.TryGetType(name, out _) || name.Local is "NMTOKENS" or "IDREFS" or "ENTITIES" or "NOTATION");
         return XsBoolean.Of(name.Namespace == FunctionLibrary.XsNamespace && BasicTypes.Contains(name.Local));
     }
 }

@@ -31,9 +31,18 @@ internal static partial class AtomicTypes
         if (actual == null) return TypeAllows(t, attribute);
         var ctx = Context(schema);
         if (!ctx.TryGetType(tn, out var wanted)) return false;
-        if (!ctx.IsDerived(actual, wanted)) return false;
+        if (!ctx.IsDerived(actual, wanted) && !IsAtomicMemberOf(actual, wanted, ctx)) return false;
         // element(N, T) without '?' does not match a nilled element.
         return attribute || t.TypeNillable || n is not XdmNode { IsNilled: true };
+    }
+
+    /// <summary>XPath 3.0: a node annotated with an atomic type that is a member type of the union <paramref name="union"/> (or of a union nested in it) matches the union in an element or attribute test. List member types do not count.</summary>
+    private static bool IsAtomicMemberOf(ISchemaType actual, ISchemaType union, ISchemaContext ctx)
+    {
+        if (union.Variety != SimpleTypeVariety.Union) return false;
+        foreach (var m in union.MemberTypes)
+            if (m.Variety == SimpleTypeVariety.Union ? IsAtomicMemberOf(actual, m, ctx) : m.Variety == SimpleTypeVariety.Atomic && ctx.IsDerived(actual, m)) return true;
+        return false;
     }
 
     /// <summary><c>schema-element(N)</c> / <c>schema-attribute(N)</c> (XPath 3.1 section 2.5.5.3): the name is N or (elements) a member of N's substitution group, and the annotation derives from the declared type.</summary>
@@ -94,6 +103,15 @@ internal static partial class AtomicTypes
     {
         type = null!;
         return schema is { IsSchemaAware: true } && name.Namespace != XsNamespace && schema.TryGetType(name, out type);
+    }
+
+    /// <summary>A value labelled with a schema type derived from xs:NOTATION (the built-in type itself is abstract and has no unlabelled instances).</summary>
+    public static bool IsNotationInstance(IAtomicValue v)
+    {
+        if (v is not XsAnnotated a) return false;
+        for (var t = a.Annotation; t != null; t = t.BaseType)
+            if (t.Name.Namespace == XsNamespace && t.Name.Local == "NOTATION") return true;
+        return false;
     }
 
     /// <summary>Subtype test between two atomic or union type names, for function-signature subtyping with schema types.</summary>

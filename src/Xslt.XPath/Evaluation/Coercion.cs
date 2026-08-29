@@ -118,7 +118,14 @@ public static class Coercion
             if (AtomicTypes.TryResolveSchemaType(typeName, ctx.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType))
                 return CoerceSchemaAtomic(v, typeName, userType, ctx, what);
             if (v.Count == 0) return v; // xs:error? and xs:NOTATION? accept the empty sequence
-            if (AtomicTypes.IsNotation(typeName)) throw TypeError(what, "xs:NOTATION has no instances");
+            if (AtomicTypes.IsNotation(typeName))
+            {
+                // xs:NOTATION itself is abstract; a value labelled with a type derived from it (schema-aware processing) is an instance
+                var notations = Atomics.AtomizeToSequenceTyped(v);
+                for (int i = 0; i < notations.Count; i++)
+                    if (!AtomicTypes.IsNotationInstance((IAtomicValue)notations[i])) throw TypeError(what, "xs:NOTATION has no instances");
+                return notations;
+            }
             if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
             throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");
         }

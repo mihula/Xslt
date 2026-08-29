@@ -20,6 +20,7 @@ internal static class TemplateExecution
         var saved = holder.Value;
         int n = nodes.Count;
         var budget = run.Budget;
+        bool typedCheck = info.TypedCheck;
         try
         {
             for (int i = 0; i < n; i++)
@@ -31,12 +32,23 @@ internal static class TemplateExecution
                 holder.Value = item;
                 if (info.TypedStrict && item is INode typedNode && !(run.Model.SchemaSet != null && (Atomics.IsTyped(typedNode) || typedNode.Kind is not (NodeKind.Element or NodeKind.Attribute))))   // SC8: with schemas an annotated element or attribute is typed
                     throw new XsltDynamicException("XTTE3100", "The mode is typed=\"strict\" but the node has no type annotation (this processor is not schema-aware)");
+                if (typedCheck && item is INode checkedNode) CheckTypedMode(run, info, checkedNode);
                 var entry = Select(run, rules.Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple, info.WarnOnMultipleMatch);
                 if (entry != null) entry.Rule.Invoke(run, item, i + 1, n, mode, passed, output, entry);
                 else BuiltIn(ctx, item, i + 1, n, mode, passed, output);
             }
         }
         finally { holder.Value = saved; }
+    }
+
+    /// <summary>SC11a: <c>typed="no"</c> rejects an annotated element or attribute (XTTE3110); <c>typed="lax"</c> of a schema-aware stylesheet rejects an unannotated one (XTTE3100).</summary>
+    private static void CheckTypedMode(RunState run, Modes.ModeInfo info, INode node)
+    {
+        bool typed = Atomics.IsTyped(node);
+        if (info.TypedNo && typed)
+            throw new XsltDynamicException("XTTE3110", "The mode is typed=\"no\" but xsl:apply-templates selected an element or attribute with a type annotation");
+        if (info.TypedLax && !typed && run.Model.SchemaAware && node.Kind is NodeKind.Element or NodeKind.Attribute)
+            throw new XsltDynamicException("XTTE3100", "The mode is typed=\"lax\" but xsl:apply-templates selected an element or attribute without a type annotation");
     }
 
     /// <summary>

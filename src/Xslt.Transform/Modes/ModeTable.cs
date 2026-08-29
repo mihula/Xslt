@@ -17,6 +17,14 @@ internal sealed class ModeInfo
     public bool WarnOnMultipleMatch { get; init; } = true;
     /// <summary><c>typed="yes"</c> or <c>"strict"</c>: every node must be typed, which no node of this processor is (XTTE3100).</summary>
     public bool TypedStrict { get; init; }
+    /// <summary><c>typed="no"</c>: selecting an annotated element or attribute is XTTE3110 (only reachable with a schema-aware stylesheet).</summary>
+    public bool TypedNo { get; init; }
+    /// <summary><c>typed="lax"</c>: with a schema set, untyped elements and attributes are XTTE3100 as for strict (no XTSE3105 check of the patterns).</summary>
+    public bool TypedLax { get; init; }
+    /// <summary>The value is literally <c>strict</c> (not <c>yes</c>): the patterns are checked for XTSE3105.</summary>
+    public bool TypedKeywordStrict { get; init; }
+    /// <summary><c>typed="no"</c> or <c>"lax"</c>: the mode needs the extra check of <c>TemplateExecution</c> (a single flag test per selected node on the default path).</summary>
+    public bool TypedCheck => TypedNo || TypedLax;
     /// <summary>The declared visibility, or null when none was declared (a mode that was declared <c>private</c> cannot be the initial mode).</summary>
     public string? Visibility { get; init; }
     public bool Streamable { get; init; }

@@ -61,6 +61,20 @@ internal static class SchemaImports
     }
 
     /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is honoured at run time (SC9).</summary>
+    /// <summary>XTSE3105: a template rule of a <c>typed="strict"</c> mode whose pattern starts with an element name that is no global element declaration.</summary>
+    internal static void CheckStrictModePatterns(CompileContext cc, Modes.ModeTable modes)
+    {
+        if (cc.SchemaSet == null || cc.ModeRules.Count == 0 && cc.AllModeRules.Count == 0) return;
+        foreach (var mode in modes.Names)
+        {
+            if (!modes.Get(mode).TypedKeywordStrict) continue;
+            var rules = cc.ModeRules.TryGetValue(mode, out var own) ? own.Concat(cc.AllModeRules) : cc.AllModeRules;
+            foreach (var rule in rules)
+                if (rule.Pattern.FirstElementNameTest() is { } name && !cc.SchemaSet.TryGetElement(name, out _))
+                    throw new XsltStaticException("XTSE3105", $"The match pattern of a template rule in the typed=\"strict\" mode '{mode}' starts with the element name '{name}', which is not a global element declaration");
+        }
+    }
+
     private static void CheckTypeUses(CompileContext cc)
     {
         if (cc.TypeAttributeUses is not { } uses) return;
@@ -177,8 +191,8 @@ internal static class SchemaImports
                 }
                 var buffer = new MemoryStream();
                 stream.CopyTo(buffer);
-                if (ns != null && TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != ns)
-                    throw new XsltStaticException("XTSE0220", $"The schema document '{uri}' has the target namespace '{declared}', not '{ns}' as xsl:import-schema says");
+                if (TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != (ns ?? ""))   // an absent namespace attribute is the synthesized xs:import without namespace: a no-namespace schema
+                    throw new XsltStaticException("XTSE0220", $"The schema document '{uri}' has the target namespace '{declared}', not '{ns ?? ""}' as xsl:import-schema says");
                 buffer.Position = 0;
                 compiler.Load(buffer, uri);
                 any = true;

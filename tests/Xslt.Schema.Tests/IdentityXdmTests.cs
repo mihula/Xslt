@@ -95,10 +95,11 @@ public class IdentityXdmTests
     }
 
     [Fact]
-    public void ElementWithIdBehavesLikeIdOnTypedTrees()
+    public void ElementWithIdReturnsTheParentOfAnIdTypedElement()
     {
+        // fn:id returns the xs:ID typed element itself, fn:element-with-id the element it identifies (its parent), in document order
         var doc = Build("<r><e k='a'/><idel>q1</idel></r>");
-        Assert.Equal("Element:e=,Element:idel=q1", Eval(doc, "element-with-id(('q1','a'))"));
+        Assert.Equal("Element:r=q1,Element:e=", Eval(doc, "element-with-id(('q1','a'))"));
     }
 
     [Fact]

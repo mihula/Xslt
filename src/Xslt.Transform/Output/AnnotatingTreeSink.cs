@@ -29,6 +29,29 @@ internal sealed class AnnotatingTreeSink : TreeSink, IResultSink
     {
         FreeAttribute(name, value);
         _builder.AnnotateLastAttribute(type);
+        MarkAttributeIdKind(type);
+    }
+
+    /// <summary>The is-id / is-idrefs mark of a node whose type derives from xs:ID, xs:IDREF or xs:IDREFS (a list type by its item type): 1 ID, 2 IDREF, 0 none.</summary>
+    private static int IdKindOf(ISchemaType? type)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            if (t.ItemType is { } item) return IdKindOf(item);
+            if (t.Name.Namespace == "http://www.w3.org/2001/XMLSchema")
+                switch (t.Name.Local)
+                {
+                    case "ID": return 1;
+                    case "IDREF" or "IDREFS": return 2;
+                }
+        }
+        return 0;
+    }
+
+    private void MarkAttributeIdKind(ISchemaType type)
+    {
+        int k = IdKindOf(type);
+        if (k != 0) _builder.MarkLastAttributeIdKind(k == 2);
     }
 
     protected override void EmitStartElement(QName name, IReadOnlyList<(string Prefix, string Uri)> namespaces, IReadOnlyList<(QName Name, string Value)> attributes)
@@ -38,9 +61,13 @@ internal sealed class AnnotatingTreeSink : TreeSink, IResultSink
         foreach (var (n, v) in attributes)
         {
             _builder.Attribute(n, v);
-            if (_attributeTypes != null && _attributeTypes.TryGetValue(n, out var t)) _builder.AnnotateLastAttribute(t);
+            if (_attributeTypes != null && _attributeTypes.TryGetValue(n, out var t)) { _builder.AnnotateLastAttribute(t); MarkAttributeIdKind(t); }
         }
-        if (_elementType != null) _builder.AnnotateCurrentElement(_elementType, _nilled);
+        if (_elementType != null)
+        {
+            _builder.AnnotateCurrentElement(_elementType, _nilled);
+            if (IdKindOf(_elementType) is var ek and not 0) _builder.MarkCurrentElementIdKind(ek == 2);
+        }
         _elementType = null; _nilled = false; _attributeTypes?.Clear();
     }
 }

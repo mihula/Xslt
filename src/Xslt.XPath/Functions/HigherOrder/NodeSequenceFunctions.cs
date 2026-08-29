@@ -26,8 +26,7 @@ internal static class NodeSequenceFunctions
         var id = new QName(FnNs, "id");
         if (r.Version >= v30 && lib.TryGet(id, 1, out var idFn) && lib.TryGet(id, 2, out var idFn2))
         {
-            lib.Register(new QName(FnNs, "element-with-id"), 1, 1, idFn);
-            lib.Register(new QName(FnNs, "element-with-id"), 2, 2, idFn2);
+            r.RegisterFn("element-with-id", 1, 2, static (c, a) => CoreFunctions.ElementWithId(c, a), v30);
         }
 
         // fn:node-name() with the context item (XPath 3.0); the one-argument implementation already falls back to the focus.

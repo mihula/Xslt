@@ -775,7 +775,7 @@ internal sealed partial class ParserCore
     {
         var test = ParseNodeTest(false);
         // An attribute() kind test on the implicit child axis selects along the attribute axis, namespace-node() along the namespace axis.
-        return AxisStep(test.Kind == NodeTestKind.Attribute ? Axis.Attribute : test.Kind == NodeTestKind.NamespaceNode ? Axis.Namespace : Axis.Child, test);
+        return AxisStep(test.Kind is NodeTestKind.Attribute or NodeTestKind.SchemaAttribute ? Axis.Attribute : test.Kind == NodeTestKind.NamespaceNode ? Axis.Namespace : Axis.Child, test);
     }
 
     private PathStep ParseExplicitAxisStep()

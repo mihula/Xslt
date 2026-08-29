@@ -129,9 +129,10 @@ internal sealed class SeqType
         if (a is XsUntypedAtomic) return CastOrFail(a, errorCode, what);
         if (xs)
         {
-            bool numericSource = a is XsInteger or XsDecimal or XsFloat;
-            if (numericSource && (target.Local == "double" || (target.Local == "float" && a is not XsFloat))) return CastOrFail(a, errorCode, what);
-            if (a is XsAnyUri && target.Local == "string") return CastOrFail(a, errorCode, what);
+            var raw = Xslt.XPath.Schema.XsAnnotated.Unwrap(a);   // a labelled value (schema type derived from the built-in) is promoted on its value
+            bool numericSource = raw is XsInteger or XsDecimal or XsFloat;
+            if (numericSource && (target.Local == "double" || (target.Local == "float" && raw is not XsFloat))) return CastOrFail(raw, errorCode, what);
+            if (raw is XsAnyUri && target.Local == "string") return CastOrFail(raw, errorCode, what);
         }
         return a;
     }

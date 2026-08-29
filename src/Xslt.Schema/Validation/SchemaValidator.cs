@@ -232,6 +232,8 @@ public sealed class SchemaValidator
             if (f.WantText) (f.Text ??= new StringBuilder()).Append(text);
         }
         f.HasText = true;
+        // XDM: whitespace-only character content of an element with element-only content is not mapped to text nodes.
+        if (f.Kind == FrameKind.Typed && !f.Nilled && f.Content == ContentClass.ElementOnly && IsWhitespace(text)) return;
         _sink?.Text(text);
     }
 

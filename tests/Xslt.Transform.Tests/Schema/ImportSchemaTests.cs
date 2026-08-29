@@ -71,7 +71,7 @@ public class ImportSchemaTests
         try
         {
             File.WriteAllText(Path.Combine(dir, "i.xsd"), """<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:i"><xs:simpleType name="Even"><xs:restriction base="xs:integer"/></xs:simpleType></xs:schema>""");
-            string xsl = Sheet("""<xsl:import-schema schema-location="i.xsd"/><xsl:template match="/"><xsl:value-of select="type-available('i:Even')"/></xsl:template>""", attrs: "xmlns:i=\"urn:i\"");
+            string xsl = Sheet("""<xsl:import-schema namespace="urn:i" schema-location="i.xsd"/><xsl:template match="/"><xsl:value-of select="type-available('i:Even')"/></xsl:template>""", attrs: "xmlns:i=\"urn:i\"");
             var t = T.Compile(xsl, Aware(), new Uri(Path.Combine(dir, "main.xsl")).AbsoluteUri).CreateTransformation();
             t.InitialContextItem = Validated();
             var r = t.Transform();
@@ -254,7 +254,7 @@ public class ImportSchemaTests
         string xsl = Sheet("""<xsl:import-schema schema-location="file:///etc/other/i.xsd"/><xsl:template match="/"><out/></xsl:template>""");
         Assert.Equal("XSEC0001", Code(xsl, o));
         // a trusted host resolver is not subject to the policy
-        o.SchemaResolver = (_, _) => Stream("""<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:i"/>""");
+        o.SchemaResolver = (_, _) => Stream("""<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>""");
         Assert.Null(Code(xsl, o));
     }
 

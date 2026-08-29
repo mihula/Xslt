@@ -351,3 +351,45 @@ Totals: 15 agent-tasks counting the three sweeps (16 with the optional SC12): 6 
 8. **Streaming and schema.** Confirm that the 255 tests needing both stay out of the targets until streaming execution (E2) exists.
 9. **Remote schemas.** `AllowNetwork` for `schemaLocation` hints: reuse the stylesheet policy as proposed, or never load schemas from the network?
 10. **Static typing (`staticTyping`, 75 QT3 tests).** Keep it out of this package (it does not need schemas), or plan it as the next independent step in roadmap item 4?
+
+## SC11a result: long-tail sweep of XSLT classes A, C and E
+
+Method: `XsltRunner --xslt 30 --schema --exclude-set "misc/unicode-90"` (and level 20) with a Release build before and after; failures of bucket SA grouped by test set (`failures-summary.md`, `results.csv`) and fixed in order of tests per family. The sweep reached several families of classes B, D and F because they shared one cause with a class A/C/E test; they are listed separately so that SC11b can see what is already done.
+
+**Measured.** Level 30 with `--schema`: bucket SA (662 applicable tests) 521 pass / 141 fail / 32 skip before, **626 pass / 36 fail** after; all-bucket passes 11,364 before (the content of `baseline-schema-30.json`), 11,469 after, 0 regressions. Level 20 with `--schema`: SA (566 applicable) 463 pass before, **550** after; all-bucket passes without the 184 `misc/unicode-90` entries of `baseline-schema-20.json` 6,309 before, 6,435 after, 0 regressions. Default (non-schema) gates: level 20 5,904 and level 30 10,877 passes, 0 regressions; QT3 `--xpath 31` 22,049 passes, `--xquery 31` 30,329 baseline passes, 0 regressions except the heavy XQuery apps `app-Demos/raytracer`, `currencysvg` and `app-XMark/XMark-All`, which time out at the 20 s default on a loaded machine (`raytracer` needs 16 to 20 s alone; they pass with `--timeout-ms 60000`); QT3 `--schema`: `--xpath 31` 0 regressions, `--xquery 31` only the same heavy apps. `quick --compare`: 0 allocation regressions, total allocation -0.00 %, zero-cost pair identical (6,405,232 B).
+
+**Fixed families**
+
+| Class | Family | Cause and fix |
+| --- | --- | --- |
+| C | `attr/match` (about 20 tests) | `schema-attribute(N)` as a step without `@` was parsed on the child axis and never matched; it takes the attribute axis like `attribute()` (`XPathParser`) |
+| C | `attr/match`, `expr/nodetest` | `ISchemaType.IsAnonymous` threw `NullReferenceException` for `default(QName)` (null local name); the pattern recovery rule turned the crash into "no match" (and the XSLT runner counted three crashes) |
+| C | `attr/match` (4) | a validated source kept whitespace-only text nodes of element-only content; XDM drops them (`SchemaValidator.Characters`) |
+| C | `match-232` | `attribute(*, U)` / `element(*, U)` for a union type U: an annotation that is an atomic member type of U matches (XPath 3.0); list members do not (`match-197`) |
+| C/F | `match-054`, `055` | `fn:element-with-id` returned the ID element where F&O 3.0 returns its parent, in document order (it was an alias of `fn:id`) |
+| A/C | `import-schema`, `match`, `nodetest` (about 29) | built-in list types and `xs:NOTATION` were unknown to `XsdSchemaSet.TryGetType` (it used `BuiltInSchemaContext` instead of `BuiltInSimpleTypes`): XPST0008 in `element(*, xs:NMTOKENS)`, XTSE1520 for `type="xs:NMTOKENS"` |
+| A/B | `import-schema` (about 7), `strip-type-annotations-021` | `xsl:attribute type="xs:ID"` and typed elements built through `AnnotatingTreeSink` did not set the is-id / is-idrefs marks, so `id()` found nothing; an element's is-id mark is also honoured after `input-type-annotations="strip"` |
+| A/B | `import-schema` (about 4), `match-173`, `187` | strip semantics: an element constructor whose validation is strip (the default) also strips the annotations of the attributes and elements that its content constructs (`StrippedElement` wraps `xsl:element` and literal result elements of a schema-aware stylesheet that imports schemas) |
+| A | `import-schema-201` | `xsl:import-schema schema-location=".."` without `namespace` is the synthesized `xs:import` without namespace: a schema document with a target namespace is XTSE0220 (it was accepted) |
+| E | `misc/error` | XTTE3110 (`typed="no"` mode applied to an annotated element or attribute) and XTTE3100 for `typed="lax"` on an unannotated one in a schema-aware stylesheet (`error-3100a`) |
+| E | `match-244`, `match-231` | XTSE3105 (a pattern of a `typed="strict"` mode starts with an element name that is no global element declaration; the literal value `strict` only, not `yes`) and XTTE3110 |
+| D | `type/notation` (16) | a value labelled with a type derived from `xs:NOTATION` is an instance of `xs:NOTATION` (`instance of`, `as`) |
+| D | `attr/as` (4) | promotion of labelled values (types derived from decimal, float, anyURI) to `xs:double`, `xs:float`, `xs:string` in `as` looked at the label instead of the value |
+| D | `type-available-0147` | a schema-aware processor without imported schemas: every built-in type is available |
+| F | `evaluate` (4) | `schema-aware` of `xsl:evaluate` is an attribute value template (XTDE0030 for a bad value) |
+| D/F | `import-schema-020`, `029`, `030` | `string-join` and `xs:string*` arguments atomize a list-typed node to its several values |
+
+**Documented exceptions (remaining in classes A, C, E)**
+
+- `import-schema-137`: an undeclared element under strict gives XTTE1512 (specification text, and `error-1512a`); the test expects XTTE1510.
+- `import-schema-203`: the catalog expects the placeholder code `XXXX9999`; the processor raises XTSE0220 (schema document with another target namespace than the `namespace` attribute), the specification's code.
+- `match-220`, `match-221`: with `typed="strict"` a name test of an element pattern is an implicit `schema-element(N)` (XSLT 3.0 section 6.6.3); the processor matches by name, so an element with another annotation matches the name pattern. Not implemented: the matcher would need the typed flag of the mode per rule, and the text is unclear for steps after the first.
+- `override-f-031`, `override-v-005`: XTSE3070 compares the declared types textually (`Packages/Compatibility.cs`); union types declared in two packages with the same member types are equivalent for the specification. Needs the schemas of both packages in the check.
+- `catalog-001`: imports the catalog schema by namespace only; the catalog schema uses XSD 1.1 (`xs:assert`), so the schema is not available (XPST0008).
+- `namespace-2619` (class D): `fn:local-name-from-QName` returns `xs:string`, so `instance of xs:NCName` is false; typing built-in function results would touch the default path. `type-0114` (class D): `xs:integer` values of 30 digits (`maximum_number_of_decimal_digits`), an engine limit that has nothing to do with schemas.
+
+**Changed expectations of existing tests.** `DynamicValidationTests.Xsl_attribute_strict_lax_and_type` (the parents of the typed attributes are now `xsl:validation="preserve"`: with the strip rule above a nested `xsl:attribute validation="strict"` inside a strip element no longer keeps its annotation), `IdentityXdmTests` (`element-with-id` returns the parent, in document order; the test is renamed), `ImportSchemaTests.Schema_location_is_read_from_a_file` (now `namespace="urn:i"`) and `ImportSchemaTests.The_security_policy_applies_to_the_schema_location` (the trusted resolver returns a schema without target namespace).
+
+**Files outside the A/C/E code that SC11b and SC11c may also touch:** `Xslt.Schema/Validation/SchemaValidator.cs` (whitespace), `Xslt.Schema/XsdSchemaSet.cs` (built-in lookup), `Xslt.Transform/Output/AnnotatingTreeSink.cs` (ID marks), `Xslt.Transform/Validation/ValidatedInstructions.cs` and the new `StrippedElement.cs` (strip), `Xslt.Transform/Variables/SequenceTypes.cs` (promotion), `Xslt.Transform/Functions/Xslt/SystemFunctions.cs` (`type-available`), `Xslt.Transform/Evaluate/EvaluateInstruction.cs`, `Xslt.XPath/Evaluation/{Coercion,SequenceTypeModel,AtomicTypes.Schema}.cs`, `Xslt.XPath/Functions/{CoreFunctions,FunctionConversion}.cs`, `Functions/Misc31/StringFunctions31.cs`, `Functions/HigherOrder/NodeSequenceFunctions.cs`. The only additions on the default path are one type test per atomized item in `Conv.Strings` and `string-join`, one test of a hoisted flag per `xsl:apply-templates`, and the `id()` element test (no allocation; `quick --compare` identical).
+
+**Remaining SA failures at level 30 (36):** validation 13, `json-to-xml` 7, `type-functions` 4 (classes B, D and SC11c), the exceptions above, `copy-5034`, `copy-of-009`, `strip-space`. Tests: `Sc11aTests` (one per fixed family).

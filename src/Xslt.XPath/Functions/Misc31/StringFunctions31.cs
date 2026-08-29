@@ -60,11 +60,29 @@ internal static class StringFunctions31
         var items = a[0];
         var sb = new StringBuilder();
         long max = LimitChecks.MaxString(c) ?? long.MaxValue;   // one null test, hoisted out of the loop
+        bool first = true;
         for (int i = 0; i < items.Count; i++)
         {
-            if (i > 0) sb.Append(sep);
-            var v = Atomics.AtomizeItem(items[i]);
-            sb.Append(v.StringValue);
+            var item = items[i];
+            if (Atomics.IsTyped(item))
+            {
+                // a typed node can atomize to several values (list types) or none
+                var atoms = new Seq.Builder();
+                Atomics.AtomizeInto((INode)item, ref atoms);
+                var seq = atoms.ToSequence();
+                for (int k = 0; k < seq.Count; k++)
+                {
+                    if (!first) sb.Append(sep);
+                    first = false;
+                    sb.Append(((IAtomicValue)seq[k]).StringValue);
+                }
+            }
+            else
+            {
+                if (!first) sb.Append(sep);
+                first = false;
+                sb.Append(Atomics.AtomizeItem(item).StringValue);
+            }
             if (sb.Length > max) LimitChecks.String(sb.Length, max);
         }
         return XsString.Of(sb.ToString());

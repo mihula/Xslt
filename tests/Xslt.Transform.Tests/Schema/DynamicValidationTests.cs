@@ -120,11 +120,11 @@ public class DynamicValidationTests
     public void Xsl_attribute_strict_lax_and_type(XsltProcessorVersion v)
     {
         Assert.Equal("true", Run("""
-            <xsl:variable name="d"><v:doc><xsl:attribute name="v:lvl" validation="strict">5</xsl:attribute></v:doc></xsl:variable>
+            <xsl:variable name="d"><v:doc xsl:validation="preserve"><xsl:attribute name="v:lvl" validation="strict">5</xsl:attribute></v:doc></xsl:variable>
             <xsl:value-of select="$d/v:doc/@v:lvl instance of attribute(*, xs:integer)"/>
             """, v));
         Assert.Equal("true", Run("""
-            <xsl:variable name="d"><x><xsl:attribute name="n" type="e:Code">AB</xsl:attribute></x></xsl:variable>
+            <xsl:variable name="d"><x xsl:validation="preserve"><xsl:attribute name="n" type="e:Code">AB</xsl:attribute></x></xsl:variable>
             <xsl:value-of select="$d/x/@n instance of attribute(*, e:Code)"/>
             """, v));
         Assert.Equal("XTTE1510", Err("""<v:doc><xsl:attribute name="v:lvl" validation="strict">five</xsl:attribute></v:doc>""", v));

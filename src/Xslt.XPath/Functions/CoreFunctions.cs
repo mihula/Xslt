@@ -628,9 +628,12 @@ internal static class CoreFunctions
         catch (System.Xml.XmlException) { return false; }
     }
 
-    private static ISequence Id(DynamicContext c, ISequence[] a)
+    internal static ISequence ElementWithId(DynamicContext c, ISequence[] a) => Id(c, a, elementWithId: true);
+
+    /// <summary>fn:id; with <paramref name="elementWithId"/> (fn:element-with-id) an element whose typed value is xs:ID is represented by its parent element.</summary>
+    private static ISequence Id(DynamicContext c, ISequence[] a, bool elementWithId = false)
     {
-        var (ids, root) = IdArguments(c, a, "fn:id");
+        var (ids, root) = IdArguments(c, a, elementWithId ? "fn:element-with-id" : "fn:id");
         if (root == null) return Seq.Empty;
         var res = new List<INode>();
         // a schema-validated tree has exact is-id properties: the name-based fallback (xml:id, "id") only applies to untyped trees
@@ -638,8 +641,8 @@ internal static class CoreFunctions
         foreach (var e in NodeAxes.Descendant(root))
         {
             if (e.Kind != NodeKind.Element) continue;
-            // an element whose typed value is xs:ID (schema validation)
-            if (typed && e is XdmNode xe && xe.Document.IdAttributes?.Contains(xe.Index) == true && ids.Remove(e.StringValue.Trim())) { res.Add(e); continue; }
+            // an element whose typed value is xs:ID (schema validation; the mark survives input-type-annotations="strip")
+            if (e is XdmNode xe && xe.Document.IdAttributes?.Contains(xe.Index) == true && ids.Remove(e.StringValue.Trim())) { res.Add(elementWithId && e.Parent is { Kind: NodeKind.Element } ep ? ep : e); continue; }
             foreach (var at in e.Attributes)
             {
                 bool isId = (at is XdmNode xa && xa.Document.IdAttributes?.Contains(xa.Index) == true)
@@ -649,6 +652,7 @@ internal static class CoreFunctions
                 if (isId && ids.Remove(at.StringValue.Trim())) { res.Add(e); break; }
             }
         }
+        if (elementWithId && res.Count > 1) XPathEvaluator.SortDistinct(res);   // a parent can be found after its other children
         return XPathEvaluator.NodesToSequence(res);
     }
 

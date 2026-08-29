@@ -93,6 +93,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
         var principalOutput = outputs.Unnamed with { ImplicitXhtmlAsXml = cc.Outputs.PrincipalVersion == "1.0" };
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
+        if (cc.SchemaSet != null) Static.SchemaImports.CheckStrictModePatterns(cc, modeTable);
         // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.StreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
         var streamability = Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)

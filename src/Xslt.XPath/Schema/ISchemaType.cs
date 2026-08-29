@@ -20,7 +20,7 @@ public interface ISchemaType
 {
     /// <summary>Expanded name; default(QName) (empty local name) for an anonymous type.</summary>
     QName Name { get; }
-    bool IsAnonymous => Name.Local.Length == 0;
+    bool IsAnonymous => string.IsNullOrEmpty(Name.Local);
     SchemaTypeKind Kind { get; }
     SimpleTypeVariety Variety { get; }
     ComplexContentKind ContentKind { get; }

@@ -101,7 +101,20 @@ internal static class Conv
         int n = arg.Count;
         if (n == 0) return [];
         var r = new string[n];
-        for (int i = 0; i < n; i++) r[i] = StringOf(Atomics.AtomizeItem(arg[i]), fn);
+        for (int i = 0; i < n; i++)
+        {
+            var item = arg[i];
+            if (Atomics.IsTyped(item)) return StringsTyped(arg, fn);   // a typed node can atomize to several values (list types) or none
+            r[i] = StringOf(Atomics.AtomizeItem(item), fn);
+        }
+        return r;
+    }
+
+    private static string[] StringsTyped(ISequence arg, string fn)
+    {
+        var values = Atomics.Atomize(arg);
+        var r = new string[values.Length];
+        for (int i = 0; i < r.Length; i++) r[i] = StringOf(values[i], fn);
         return r;
     }
 

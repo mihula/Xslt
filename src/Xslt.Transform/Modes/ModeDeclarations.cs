@@ -33,7 +33,7 @@ internal static class ModeDeclarations
                 case "on-multiple-match": values["on-multiple-match"] = v == "fail"; break;
                 case "warning-on-no-match": case "warning-on-multiple-match": case "streamable":
                     values[a.Name.LocalName] = ModeSyntax.ParseBoolean(v) ?? false; break;
-                case "typed": values["typed"] = v is "yes" or "true" or "1" or "strict"; break;
+                case "typed": values["typed"] = v is "yes" or "true" or "1" or "strict"; values["typedNo"] = v is "no" or "false" or "0"; values["typedLax"] = v == "lax"; values["typedKeywordStrict"] = v == "strict"; break;
                 case "visibility": values["visibility"] = v; break;
                 case "use-accumulators": values["use-accumulators"] = ParseAccumulators(v, scope); break;
             }
@@ -86,6 +86,9 @@ internal static class ModeDeclarations
                 WarnOnNoMatch = (bool?)Effective("warning-on-no-match") ?? false,
                 WarnOnMultipleMatch = (bool?)Effective("warning-on-multiple-match") ?? true,
                 TypedStrict = (bool?)Effective("typed") ?? false,
+                TypedNo = (bool?)Effective("typedNo") ?? false,
+                TypedLax = (bool?)Effective("typedLax") ?? false,
+                TypedKeywordStrict = (bool?)Effective("typedKeywordStrict") ?? false,
                 Streamable = (bool?)Effective("streamable") ?? false,
                 Visibility = (string?)Effective("visibility"),
                 UseAllAccumulators = accumulators == "#all",

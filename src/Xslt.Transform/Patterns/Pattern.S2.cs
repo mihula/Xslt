@@ -23,6 +23,10 @@ internal sealed partial class Pattern
 
     private readonly Expr? _general;
 
+    /// <summary>The name test of the first step when that step uses an axis with principal node kind element (XTSE3105), else null.</summary>
+    internal QName? FirstElementNameTest() =>
+        _general == null && _steps.Length > 0 && _steps[0].Axis is not (Axis.Attribute or Axis.Namespace) && _steps[0].Test.Kind == NodeTestKind.Name ? _steps[0].Test.Name : null;
+
     /// <summary>True when only the item itself (not an ancestor) can be in the result: <c>.</c> and <c>.[predicate]</c> patterns.</summary>
     private bool _selfOnly;
 
