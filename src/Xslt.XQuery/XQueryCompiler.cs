@@ -80,7 +80,7 @@ public sealed class XQueryCompiler
         ArgumentNullException.ThrowIfNull(query);
         query = query.Replace("\r\n", "\n").Replace('\r', '\n'); // XML end-of-line handling
         var ns = StaticContext.Namespaces.Clone();
-        var ast = XQueryParser.ParseModule(query, ns);
+        var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
         var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
@@ -97,7 +97,7 @@ public sealed class XQueryCompiler
         ArgumentNullException.ThrowIfNull(text);
         var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         var ns = StaticContext.Namespaces.Clone();
-        var ast = XQueryParser.ParseModule(normalized, ns);
+        var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema);
         if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
         var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
@@ -157,7 +157,7 @@ public sealed class XQueryExecutable
                 item = v[0];
             }
             else throw new XPathException("XPDY0002", "The context item is declared external but no context item was supplied");
-            if (ci.Type != null && !QueryModule.Matches(item, ci.Type))
+            if (ci.Type != null && !QueryModule.Matches(item, ci.Type, m.Static))
                 throw new XPathException("XPTY0004", "The context item does not match the type of the context item declaration");
             root.ContextItem = item;
             if (!ReferenceEquals(item, context.ContextItem)) { root.Position = 1; root.Size = 1; }
@@ -165,7 +165,7 @@ public sealed class XQueryExecutable
         // A context item declaration of a library module constrains the context item of the whole program (its type must match too).
         if (root.ContextItem is { } focusItem)
             foreach (var lib in _program.Modules)
-                if (!ReferenceEquals(lib, m) && lib.ContextItem?.Type is { } libType && !QueryModule.Matches(focusItem, libType))
+                if (!ReferenceEquals(lib, m) && lib.ContextItem?.Type is { } libType && !QueryModule.Matches(focusItem, libType, lib.Static))
                     throw new XPathException("XPTY0004", $"The context item does not match the type of the context item declaration of the module '{lib.TargetNamespace}'");
         run.SetFocus(root.ContextItem);
         // A supplied value of a declared external variable replaces the host's raw binding: it is checked against the declared type, and the

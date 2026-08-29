@@ -68,6 +68,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         var source = sources[0];
 
         var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions };
+        if (context.Static.Schema.IsSchemaAware) compiler.StaticContext = compiler.StaticContext.WithSchema(context.Static.Schema);   // the loaded module sees the schema of the caller (SC11c)
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
         catch (XPathStaticException e) when (SecurityErrorCodes.IsSecurityCode(e.ErrorCode)) { throw new SecurityPolicyException(e.ErrorCode, e.Message); }

@@ -166,6 +166,8 @@ public static class Coercion
         if (AtomicTypes.IsInstance(a, target)) return a;
         try
         {
+            if (a is XsUntypedAtomic && target == XsType.QName && ctx.Static.LanguageVersion >= XPathLanguageVersion.XPath30)
+                throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type xs:QName {what}");
             if (a is XsUntypedAtomic) return XPathEvaluator.CastAtomic(a, target, ctx);
             if (a.Type == XsType.AnyUri && target == XsType.String) return Atomics.Cast(a, XsType.String);
             if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(a, XsType.Double);

@@ -232,6 +232,7 @@ public sealed class SchemaValidator
             if (f.WantText) (f.Text ??= new StringBuilder()).Append(text);
         }
         f.HasText = true;
+        if (_options.StripElementOnlyWhitespace && f.Kind == FrameKind.Typed && f.Content == ContentClass.ElementOnly && !f.Nilled && IsWhitespace(text)) return;
         _sink?.Text(text);
     }
 

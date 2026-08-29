@@ -121,7 +121,7 @@ public sealed class SerializationParameters
 
     private static IEnumerable<QName> QNames(ISequence v, string name)
     {
-        foreach (var item in v)
+        foreach (var item in Atomics.AtomizeToSequence(v))   // arrays are flattened
         {
             if (item is XsQName q) yield return q.Value;
             else throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be a sequence of xs:QName");
@@ -146,7 +146,7 @@ public sealed class SerializationParameters
                 {
                     var a = One(v, name);
                     if (a is XsBoolean b) Standalone = b.Value ? "yes" : "no";
-                    else if (a is XsString or XsUntypedAtomic) SetStandalone(a.StringValue);
+                    else if (a is XsUntypedAtomic) SetStandalone(a.StringValue);   // an xs:string is a type error (the parameter is xs:boolean?)
                     else throw new XPathException("XPTY0004", "The value of the serialization parameter 'standalone' must be an xs:boolean");
                 }
                 break;
@@ -183,12 +183,12 @@ public sealed class SerializationParameters
                             throw new XPathException("XPTY0004", "The keys of a character map must be xs:string");
                         string k = e.Key.StringValue;
                         string val = Str(e.Value, "use-character-maps", atomizeNodes: false);
-                        AddCharacterMap(k, val, "SEPM0017");
+                        AddCharacterMap(k, val, "SEPM0016");
                     }
                     break;
                 }
             default:
-                throw new XPathException("SEPM0017", $"'{name}' is not a serialization parameter");
+                break;   // an unrecognised name of a parameter map is ignored (option parameter conventions, Serialization 3.1 section 3.1)
         }
     }
 

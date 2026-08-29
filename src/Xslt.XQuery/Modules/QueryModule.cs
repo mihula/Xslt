@@ -292,10 +292,10 @@ internal sealed class QueryModule
     }
 
     /// <summary>True when <paramref name="value"/> matches <paramref name="type"/> (sequence type matching, no conversion).</summary>
-    internal static bool Matches(ISequence value, SequenceType type)
+    internal static bool Matches(ISequence value, SequenceType type, StaticContext? schemaContext = null)
     {
         if (type is { IsAnyItem: true, Occurrence: '*' }) return true;
-        var c = new DynamicContext();
+        var c = schemaContext is { Schema.IsSchemaAware: true } ? new DynamicContext().CloneWithStatic(schemaContext) : new DynamicContext();
         c.SetVariable(VarQName, value);
         var r = XPathEvaluator.Evaluate(new InstanceOf(new VarRef(VarQName), type), c);
         return r.Count == 1 && r[0].StringValue == "true";
@@ -354,11 +354,11 @@ internal sealed class QueryRun
             if (gv.External && _externals.TryGetValue(name, out var supplied)) value = supplied;
             else if (gv.Value != null) value = Initialize(gv.Value, gv.Static, c);
             else throw new XPathException("XPDY0002", $"No value was supplied for the external variable ${name}");
-            if (gv.Type != null && !QueryModule.Matches(value, gv.Type))
+            if (gv.Type != null && !QueryModule.Matches(value, gv.Type, gv.Static))
             {
                 if (!gv.External) throw new XPathException("XPTY0004", $"The value of the variable ${name} does not match its declared type");
                 value = Coercion.Coerce(value, gv.Type, c, $"the external variable ${name}");
-                if (!QueryModule.Matches(value, gv.Type)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
+                if (!QueryModule.Matches(value, gv.Type, gv.Static)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
             }
             _values[gv] = value;
             return value;

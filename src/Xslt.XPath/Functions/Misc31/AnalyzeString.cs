@@ -16,6 +16,14 @@ internal static class AnalyzeString
     private static readonly QName GroupName = new(FunctionLibrary.FnNamespace, "group");
     private static readonly QName NrName = new("", "nr");
 
+    /// <summary>SC11c: in a schema-aware context that declares <c>fn:analyze-string-result</c> (the schema of F&amp;O) the result is validated, so that its nodes carry the schema's types (<c>schema-element(fn:match)</c>); otherwise it is returned untyped.</summary>
+    internal static ISequence Typed(DynamicContext c, ISequence result)
+    {
+        if (c.Schema is Xslt.XPath.Schema.ISchemaNodeValidator v && result is INode n && c.Schema.TryGetElement(ResultName, out _))
+            return (ISequence)v.Validate(n, "strict", null);
+        return result;
+    }
+
     public static ISequence Run(DynamicContext c, ISequence[] a)
     {
         try { return RunCore(c, a); }
@@ -44,7 +52,7 @@ internal static class AnalyzeString
         }
         if (last < input.Length) NonMatch(b, input[last..]);
         b.EndElement();
-        return b.Complete().Root;
+        return Typed(c, b.Complete().Root);
     }
 
     private static void NonMatch(XdmTreeBuilder b, string text)

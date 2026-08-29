@@ -98,13 +98,24 @@ internal static partial class JsonFunctions
         string? text = Conv.StringOpt(a[0], fn);
         var options = a.Length > 1 ? a[1] : Seq.Empty;
         var o = JsonOptions.Read(options, fn, XmlDuplicates);
-        if (options.Count == 1 && options[0] is XdmMap om && om.TryGet(XsString.Of("validate"), out var vv) && ValidateRequested(vv, fn))
+        bool validate = options.Count == 1 && options[0] is XdmMap om && om.TryGet(XsString.Of("validate"), out var vv) && ValidateRequested(vv, fn);
+        // SC11c: validation needs a schema-aware context that holds the schema for the functions namespace and can validate nodes.
+        var validator = validate ? c.Schema as Schema.ISchemaNodeValidator : null;
+        if (validate && (validator == null || !c.Schema.TryGetElement(new QName(Fn, "map"), out _)))
             throw new XPathException("FOJS0004", $"{fn}: schema validation is not supported");
+        // duplicates: the default retains them, except that validation (unique keys) rejects them; retain is inconsistent with validate.
+        bool dupGiven = options.Count == 1 && options[0] is XdmMap dm && dm.TryGet(XsString.Of("duplicates"), out _);
+        if (validate && dupGiven && o.Duplicates == "retain") throw new XPathException("FOJS0005", $"{fn}: the option duplicates=retain is inconsistent with validate=true");
+        if (!dupGiven) o.Duplicates = validate ? "reject" : "retain";
         if (text == null) return Seq.Empty;
+        if (text.Length > 0 && text[0] == '﻿') text = text[1..];   // a leading byte order mark is accepted
         var tree = JsonParser.Parse(text, o, c);
         var b = new XdmTreeBuilder(c.Static.BaseUri);
         WriteXml(b, tree, null, o, root: true);
-        return b.Complete().Root;
+        var doc = b.Complete().Root;
+        if (validator == null) return doc;
+        try { return validator.Validate(doc, "strict", null); }
+        catch (XPathException e) when (e.ErrorCode is "XQDY0027" or "XQDY0084" or "XQDY0061") { throw new XPathException("FOJS0004", $"{fn}: the result is not valid against the JSON schema: {e.Message}"); }
     }
 
     /// <summary>The validate option is a single xs:boolean (an untyped value is converted); anything else is a type error.</summary>

@@ -28,18 +28,35 @@ public sealed class SchemaEnvironments
     public XsdSchemaSet? For(QtEnvironment env)
     {
         var files = SchemaFiles(env);
-        if (files.Count == 0) return null;
-        var (set, error) = _sets.GetOrAdd(string.Join('|', files), _ => new Lazy<(XsdSchemaSet?, string?)>(() => Compile(files))).Value;
+        bool json = env.Schemas.Any(s => s.File == null && s.Uri == BuiltInSchemas.FunctionsNamespace);   // named by URI only: the driver supplies it (SC11c)
+        if (files.Count == 0 && !json) return null;
+        var (set, error) = _sets.GetOrAdd(string.Join('|', files) + (json ? "|json" : ""), _ => new Lazy<(XsdSchemaSet?, string?)>(() => Compile(files, json))).Value;
         return set ?? throw new EnvError(error!);
     }
 
+    /// <summary>The schema set of a test without an environment schema that needs schema machinery: an empty set (built-in types only), which makes the context schema aware (SC11c).</summary>
+    public static XsdSchemaSet Empty => XsdSchemaSet.Empty;
+
+    private readonly Lazy<XsdSchemaSet?> _json = new(() => Compile([], functionsJsonSchema: true).Set);
+
+    /// <summary>The set of a test that needs schema machinery but names no schema file: the schema of the JSON vocabulary when the query mentions the functions namespace (an <c>import schema</c> of it), else <see cref="Empty"/>.</summary>
+    public XsdSchemaSet Implicit(string? query) =>
+        query != null && query.Contains(BuiltInSchemas.FunctionsNamespace, StringComparison.Ordinal) ? _json.Value ?? Empty : Empty;
+
+    /// <summary>True for a query that uses <c>import schema</c> or a <c>validate</c> expression (some catalog tests do not declare the schema features).</summary>
+    public static bool UsesSchemaSyntax(string? query) =>
+        query != null && (query.Contains("import schema", StringComparison.Ordinal) || ValidateSyntax.IsMatch(query));
+
+    private static readonly System.Text.RegularExpressions.Regex ValidateSyntax = new(@"\bvalidate\s*(\{|lax\b|strict\b|type\b)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>Loads and compiles the schema documents with the loader of SC3 (full checking, permissive security: the suite is trusted input).</summary>
-    public static (XsdSchemaSet? Set, string? Error) Compile(IReadOnlyList<string> files)
+    public static (XsdSchemaSet? Set, string? Error) Compile(IReadOnlyList<string> files, bool functionsJsonSchema = false)
     {
         try
         {
             var compiler = new XsdSchemaCompiler { Security = SchemaSecurityOptions.Permissive }.UseFullChecking();
             foreach (var f in files) compiler.Load(new Uri(f));
+            if (functionsJsonSchema) compiler.Add(BuiltInSchemas.JsonSchema());
             var result = compiler.Compile();
             if (result.HasErrors)
             {
@@ -73,6 +90,7 @@ public sealed class SchemaEnvironments
             Mode = mode == "lax" ? ValidationMode.Lax : ValidationMode.Strict,
             AllowSchemaLocationHints = true,
             Security = SchemaSecurityOptions.Permissive,
+            StripElementOnlyWhitespace = true,   // the catalog assumes construction from the PSVI: insignificant whitespace is not in the tree
         };
         var result = new XsdValidator(set, options).Validate(document, options.Mode);
         if (result.Validity == Validity.Invalid)
