@@ -285,3 +285,76 @@ These questions are unanswered. Numbers are kept from the original list.
 10. **Where do runner results go.** `qt3-results-xq31` / `baseline-xq31.json` as proposed, or fold the XQuery tests into `baseline-31.json`?
 
 **Security (SEC8).** `XQueryCompiler.Security` and `XQueryContext.Security` hand a `SecurityPolicy` to the run: `fn:doc`, `doc-available`, `unparsed-text*` and `json-doc` then read through the policy (XSEC0001 when denied, not catchable by `try/catch`), the document cache is per run, and a host `DocumentResolver` stays trusted. Without a policy nothing changes yet (SEC10 flips the default). See [security.md](security.md), section "XPath-only and XQuery use".
+
+## 7. XQuery cost evaluation
+
+Done at the end of the XQuery work (2026-11-15, main HEAD `adaae7e`, after EX6), as required by the owner decision that the XQuery front end lives inside `Xslt.XPath` first and a split is decided on measured cost. Question: what does the XQuery code in `Xslt.XPath` cost the XPath and XSLT default paths, and is it worth a separate assembly?
+
+**Method and caveats.** Release builds, .NET 10.0.402, Windows 11, 24 cores, no other benchmark or test running (an idle desktop session with a browser was open). The reference is the commit before XQ0 (`dfbd288`, the parent of `d75d007`), built from a `git archive` copy in a temporary directory. That reference differs from HEAD by far more than XQuery: between the two came the schema foundation (SC0 to SC9, the new `Xslt.Schema` assembly), the security and limits work (SEC3 to SEC13), extension functions (EX), streaming and sort/key optimisation (T3, O2). So every "now versus before" number below is an upper bound for XQuery; where it could be attributed, the attribution is stated. The pre-XQ0 tree has no `quick` profile, so the full `run --scale 0.1` harness (70 scenarios common to both trees) was used, with identical JIT settings forced by `DOTNET_TieredCompilation=0 DOTNET_TieredPGO=0` for both builds (the current `Benchmarks.csproj` sets them, the old one did not; without this the first comparison showed time differences of up to 2x that were pure JIT-configuration and run-order noise).
+
+### 7.1 Assembly size
+
+| Assembly | Before XQ0 | Now | Change |
+| --- | --- | --- | --- |
+| `Xslt.XPath.dll` | 699,904 B | 1,120,256 B | +420,352 B (+60 %), of which XQuery is a part (below) |
+| `Xslt.XQuery.dll` | n/a | 65,536 B | new |
+| `Xslt.Transform.dll` | 819,712 B | 952,832 B | +133,120 B (security, streaming, schema hooks; not XQuery) |
+| `Xslt.Schema.dll` | n/a | 268,288 B | new (schema work, not XQuery) |
+
+Attribution of the growth of `Xslt.XPath.dll`: IL bytes per method grouped by source file, read from the portable PDB (`System.Reflection.Metadata`; method to document from the sequence-point information). Method bodies total 260,803 B IL in 3,642 methods before, 392,972 B in 5,755 methods now.
+
+| Source group in `Xslt.XPath` | IL bytes | Methods |
+| --- | --- | --- |
+| `Parsing/XQuery/*` (parser partials) | 22,610 | 100 |
+| `Evaluation/XQuery/*` (evaluator partials) | 9,614 | 67 |
+| `Ast/XQueryExpr.cs` (XQuery AST nodes) | 4,206 | 320 |
+| `Xdm/Nodes/Construction/ContentBuilder.cs` | 5,040 | 49 |
+| **XQuery-specific total** | **41,470 (10.6 % of IL)** | 536 |
+| `Extensions/*` (EX, host extension functions) | 30,431 | 440 |
+| `Security/*` (SEC) | 13,275 | 190 |
+| everything else (including the small XQuery hooks in shared files, schema hooks, other fixes) | 307,796 | 4,589 |
+
+The XQuery-specific files are therefore about 10.6 % of the IL; by the same proportion about 120 KB of the 1.12 MB file, and about 150 KB if the metadata of the many small AST types weighs more than their IL (an estimate, not a measurement: a build without those files does not compile, because shared files reference them). The small XQuery hooks inside shared files (for example the `XQueryExpr` case in `XPathEvaluator.Eval`, `DynamicContext.XQueryLoader`) are not counted and are small. Order of magnitude: XQuery costs roughly 10 to 13 % of `Xslt.XPath.dll`, the rest of the growth is other work.
+
+### 7.2 Cold start (fresh process)
+
+A small console program (one process is one sample, 25 interleaved samples per build, median) parses a tiny document, compiles and evaluates one XPath expression (time to first XPath evaluation), then compiles, runs and serializes a small stylesheet (time to first XSLT transform). Default tiered JIT. This machine JIT-compiles slowly (about 2 ms per method), so the absolute numbers are large; the comparison is what matters.
+
+| Build | First XPath evaluation | First XSLT transform (after it) | Methods JIT-compiled up to first XPath | JIT time up to first XPath |
+| --- | --- | --- | --- | --- |
+| before XQ0 (`dfbd288`) | 995 ms | 3,326 ms | 420 | 817 ms |
+| `e26b1bc` (XQ0 stubs and SC0) | 1,051 ms | 3,320 ms | 458 | 897 ms |
+| `1bcde0f` (XQ3) | 1,085 ms | 3,245 ms | 435 | 854 ms |
+| `7490b14` (XQ1 to XQ8, SEC, SC) | 1,189 ms | 3,434 ms | 493 | 942 ms |
+| now (`adaae7e`) | 1,194 ms | 3,390 ms | 494 | 953 ms |
+
+First XPath evaluation is about 200 ms (20 %) slower than before XQ0, first XSLT transform about 2 % slower, working set unchanged (38 MB). Everything after `7490b14` (XQ9, EX6 and the remaining XQuery sweeps) added nothing measurable. The commits do not isolate XQuery: the stubs of XQ0 together with SC0 already cost about 55 ms, and the 100 ms step to `7490b14` covers XQ1 to XQ8 together with the SEC and SC work. The likely mechanism: the first evaluation JIT-compiles `XPathEvaluator.Eval` and the parser methods, which are large switch-based methods that grew with the XQuery cases (and with the schema and limit checks); the XQuery parser and evaluator partials themselves are not entered by an XPath-only run. This is a one-time cost per process. Upper bound for XQuery: the 200 ms; a plausible share is a third to a half of it (not measured separately). ReadyToRun compilation of the library by the consuming application removes this class of cost independently of any split (not measured here).
+
+### 7.3 Steady state: allocation and time
+
+- **Allocation, gate.** `quick --compare` against the committed `baseline-quick.json` at HEAD: 0 regressions, 17 scenarios byte-identical, TOTAL allocated 383,890.9 KB baseline versus 383,885.2 KB now (-0.00 %), the largest single delta +0.59 % (`st-deep-apply-templates-1000`, 47 KB), and the zero-cost pair `optin-off-plain` / `optin-off-explicit` equal (6,254.9 KB both).
+- **Allocation, versus before XQ0.** Over the 70 common scenarios of the full harness the total allocation went from 1,449.8 MB to 1,379.6 MB (-4.8 %); 13 scenarios allocate less (key, sort and group scenarios, the O2 work, up to -41 %), none allocates more than 1 % plus 4 KB more. The XPath and XSLT default paths do not pay allocations for the XQuery code.
+- **Time.** 37 scenarios of at least 1 ms, four interleaved rounds, minimum of four: geometric mean of HEAD over before-XQ0 = 1.017 (run-to-run noise of the same build is about 9 % on this machine). The largest ratios were examined. `xs-maps-arrays` (1.26) allocates the same bytes, and a commit-by-commit run (`e26b1bc`, `1bcde0f`, `7490b14`, `5b07e02`, HEAD) showed 131 to 145 ms at every point including before XQ0 (137 ms), so it is noise. `xs-format-datetime` is about 5 % slower at HEAD only, which points at the format-time change of XQ9c (a correctness fix of the function), not at the XQuery path (not bisected further). Parse and compile scenarios agree within 2 % at every bisected commit (`parse-flat-2mb` 6.85 to 6.88 ms, `compile-small-stylesheet` 0.85 to 0.93 ms).
+
+Conclusion for steady state: the default path is unchanged within measurement noise.
+
+### 7.4 Fields on hot types
+
+Instance size measured by allocating 1,000 uninitialized instances; field counts from reflection.
+
+| Type | Before XQ0 | Now | XQuery part of the change |
+| --- | --- | --- | --- |
+| `DynamicContext` (one per evaluation context, copied on focus changes) | 208 B, 20 fields | 208 B, 23 fields | none in size: the new state is three one-byte flags packed into existing padding (`_hasXQueryLoader`, `_hasGlobals`, `_hasSecurity`); the XQuery loader and the global-variable hook live in static `ConditionalWeakTable`s keyed by the context, so an XPath-only context pays one flag test in `Clone` |
+| `StaticContext` (immutable, one per compile or `With...` call) | 72 B, 10 fields | 112 B, 15 fields | +40 B in total: `XQuery` settings and `Construction` options references (16 B, XQuery); `Schema`, `MaxExpressionDepth` and the extension-set list (24 B, other work). Per compile, not per evaluated item |
+| `XPathEvaluator` | static class | static partial class | no fields; XQuery adds `case` arms (`XQueryExpr`) to `Eval` and partial files for its own evaluation |
+
+No hot per-item type (sequences, nodes, items) gained a field because of XQuery.
+
+### 7.5 Recommendation: keep XQuery in `Xslt.XPath`, do not split
+
+1. **Steady state is free.** Allocation is byte-identical or lower (gate: 0 regressions, total -0.00 %), time is within noise, `DynamicContext` did not grow, and `StaticContext` grew by 16 B of XQuery fields per compile. This is what the cost principle demands of the default path.
+2. **Size is moderate.** XQuery is about 41 KB of IL (about 10.6 % of the IL, roughly 120 to 150 KB of a 1.12 MB assembly); the prolog, modules, compiler API and output already sit in the separate 64 KB `Xslt.XQuery.dll`. A split would save at most that much on disk and in the address space of an XPath-only process, which only touches code it runs.
+3. **Cold start is the only measurable cost**: up to about 200 ms once per process in the first evaluation (JIT of larger shared methods) on this slow-JIT machine, of which XQuery is an undetermined part and security, schema and other work the rest. A split would not remove the shared parts and would not remove the XQuery `case` arms from `Eval` unless the evaluator dispatch were opened to an extension seam (a virtual or delegate call on the hot path, itself a steady-state cost).
+4. **A split is expensive and risky now.** The XQuery parser and evaluator are partial classes of `ParserCore` and `XPathEvaluator` (decision D1), and `ContentBuilder` is shared with node construction; separating them means making many internals public or widening `InternalsVisibleTo` and re-testing a 30,329-test baseline for a gain the numbers do not show.
+
+Revisit only if a consumer reports a cold-start or footprint requirement that ReadyToRun does not meet; the measurable lever then is the XQuery `case` arms in `Eval` and the parser entry points, not the assembly boundary. Reproduce with `tools/Benchmarks` (`quick --compare`; `run --scale 0.1` with the JIT environment variables above) and, for cold start, a fresh-process loop over the two timings of 7.2.
