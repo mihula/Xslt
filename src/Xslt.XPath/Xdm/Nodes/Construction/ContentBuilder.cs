@@ -43,6 +43,9 @@ public sealed class ContentBuilder
         public Dictionary<string, string> ParentScope = [];
         public Dictionary<string, string> Scope = [];
         public bool Flushed, HasContent;
+        /// <summary>Prefixes this element only got through its own element and attribute names (not declared): a direct child constructor does not inherit them.</summary>
+        public HashSet<string>? NameDerived;
+        public bool DirectChild;
     }
 
     private readonly XdmTreeBuilder _tb;
@@ -74,11 +77,18 @@ public sealed class ContentBuilder
     /// Starts an element that also has the namespace bindings <paramref name="staticNamespaces"/> in scope: the namespaces declared by the direct
     /// element constructors that lexically enclose a constructor evaluated inside an enclosed expression (XQuery 3.1 section 3.9.1.2).
     /// </summary>
-    public void StartElement(QName name, IEnumerable<(string Prefix, string Uri)>? staticNamespaces)
+    public void StartElement(QName name, IEnumerable<(string Prefix, string Uri)>? staticNamespaces) => StartElement(name, staticNamespaces, directChild: false);
+
+    /// <summary>
+    /// As above; <paramref name="directChild"/> is true for an element of a direct element constructor: it inherits the namespaces its parent declares, but not those
+    /// the parent only uses in its own element and attribute names (XQuery 3.1 section 3.9.1.2, QT3 K2-NameTest-30).
+    /// </summary>
+    public void StartElement(QName name, IEnumerable<(string Prefix, string Uri)>? staticNamespaces, bool directChild)
     {
         if (_frames.Count == 0 && (_rootDone || _rootStarted)) throw new InvalidOperationException("An element builder produces exactly one root element");
         if (_frames.Count == 0) _rootStarted = true;
         StartCore(name, noInherit: !_opt.InheritNamespaces, implicitNs: staticNamespaces);
+        if (directChild && _frames.Count > 1) _frames.Peek().DirectChild = true;
     }
 
     /// <summary>Declares a namespace on the element just started (direct constructor <c>xmlns</c> attribute, or a namespace node). XQDY0102 when the prefix is bound to another URI; XQTY0024 after content.</summary>
@@ -208,7 +218,7 @@ public sealed class ContentBuilder
         IEnumerable<(string, string)>? implicitNs = null;
         if (_opt.PreserveNamespaces && e is XdmNode xn)
             implicitNs = xn.InScopeNamespaces().Where(ns => ns.prefix != "xml").ToList();
-        StartCore(e.Name, noInherit: top && !_opt.InheritNamespaces, implicitNs);
+        StartCore(e.Name, noInherit: top ? !_opt.InheritNamespaces : e is XdmNode { IsNoInheritRoot: true }, implicitNs);   // a nested element keeps the no-inherit mark it was constructed with
         var f = _frames.Peek();
         foreach (var a in e.Attributes) AddAttributeCore(f, a.Name, a.StringValue);
         foreach (var c in e.Children)
@@ -254,9 +264,30 @@ public sealed class ContentBuilder
         f.Flushed = true;
         var scope = f.NoInherit ? new Dictionary<string, string>(StringComparer.Ordinal) : new Dictionary<string, string>(f.ParentScope, StringComparer.Ordinal);
         var decls = new List<(string Prefix, string Uri)>();
+        // a direct child does not see the bindings its parent has only by the parent's own names
+        Dictionary<string, string>? hiddenBase = null;
+        if (f.DirectChild && !f.NoInherit && _frames.Count > 1)
+        {
+            Frame? parent = null;
+            int depth = 0;
+            foreach (var fr in _frames) { if (depth++ == 1) { parent = fr; break; } }
+            if (parent?.NameDerived is { Count: > 0 } nd)
+                foreach (var p in nd)
+                    if (scope.TryGetValue(p, out var pu)) { (hiddenBase ??= [])[p] = pu; scope.Remove(p); }
+        }
+        bool nameDerivedPhase = false;
 
         void Declare(string prefix, string uri)
         {
+            if (hiddenBase != null && uri.Length > 0 && hiddenBase.TryGetValue(prefix, out var hu) && hu == uri)
+            {
+                // the child itself needs the binding the parent only used: it is in scope for the child without a new declaration
+                hiddenBase.Remove(prefix);
+                scope[prefix] = uri;
+                if (nameDerivedPhase) (f.NameDerived ??= []).Add(prefix);
+                return;
+            }
+            if (nameDerivedPhase && uri.Length > 0) (f.NameDerived ??= []).Add(prefix);
             for (int i = 0; i < decls.Count; i++)
                 if (decls[i].Prefix == prefix) { decls[i] = (prefix, uri); goto set; }
             decls.Add((prefix, uri));
@@ -278,6 +309,7 @@ public sealed class ContentBuilder
                 if (!scope.TryGetValue(p, out var cur) || cur != u) Declare(p, u);
             }
 
+        nameDerivedPhase = true;
         // the element name
         var name = f.Name;
         if (name.Namespace.Length == 0)
@@ -340,6 +372,7 @@ public sealed class ContentBuilder
         f.Scope = scope;
         _tb.StartElement(name);
         if (f.NoInherit) _tb.NoInheritNamespaces();
+        if (hiddenBase is { Count: > 0 }) _tb.HideNamespaces([.. hiddenBase.Keys]);
         foreach (var (p, u) in decls) _tb.Namespace(p, u);
         foreach (var (an, value) in attrs) _tb.Attribute(an, value);
     }

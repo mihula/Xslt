@@ -57,7 +57,7 @@ public class FlworTests
     [InlineData("for $x in (xs:double('NaN'), xs:double('NaN'), 1) group by $k := $x return count($x)", "2 1")]
     [InlineData("for $x in (1 to 3) group by $k := 'a' return concat($k, count($x))", "a3")]
     [InlineData("for $x in (1,2), $y in (1,2) group by $x return count($y)", "2 2")]
-    [InlineData("for $y in 1 to 4 let $o := $y group by $y, $y := $y mod 2 return concat($y, count($o))", "11 01 11 01")]
+    [InlineData("for $y in 1 to 4 let $o := $y group by $y, $y := $y mod 2 return concat($y, count($o))", "12 02")]
     [InlineData("let $s := 5 for $x in (1,2) group by $k := $x mod 2 return $s", "5 5")]
     // windows
     [InlineData("for tumbling window $w in (1 to 6) start at $s when $s mod 3 = 1 end at $e when $e - $s = 2 return string-join($w ! string(.), ',')", "1,2,3 4,5,6")]

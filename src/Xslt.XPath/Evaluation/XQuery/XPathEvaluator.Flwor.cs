@@ -154,7 +154,17 @@ public static partial class XPathEvaluator
                         endScope = BindCondition(startScope, end, items, e);
                     }
                 }
-                else e = n - 1;
+                else
+                {
+                    // No end condition: the window extends to the end of the input; a tumbling window ends before the next item that satisfies the start condition.
+                    e = n - 1;
+                    if (!w.Sliding)
+                        for (int j = s + 1; j < n; j++)
+                        {
+                            c.Scope = BindCondition(baseScope, w.Start, items, j);
+                            if (Atomics.EffectiveBooleanValue(Eval(w.Start.When, c))) { e = j - 1; break; }
+                        }
+                }
 
                 var window = new IItem[e - s + 1];
                 for (int k = s; k <= e; k++) window[k - s] = items[k];
@@ -202,6 +212,9 @@ public static partial class XPathEvaluator
         private List<VarScope?> GroupBy(GroupByClause g, int clauseIndex, List<VarScope?> tuples)
         {
             var specs = g.Specs;
+            // A grouping variable that is bound again by a later spec shadows the earlier one, which then no longer takes part in the grouping (QT3 group-013, group-016).
+            if (specs.Length > 1 && specs.Where((s, i) => specs.Skip(i + 1).Any(t => t.Var == s.Var)).Any())
+                specs = specs.Where((s, i) => !specs.Skip(i + 1).Any(t => t.Var == s.Var)).ToArray();
             var maps = new AtomicMap<int>[specs.Length];
             var ids = new int[specs.Length];
             for (int k = 0; k < specs.Length; k++)

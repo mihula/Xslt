@@ -29,6 +29,8 @@ public sealed class XdmDocument
     internal HashSet<int>? IdRefAttributes { get; set; }
     /// <summary>Elements whose in-scope namespaces do not include those of their parent (inherit-namespaces="no" on the parent constructor); null when there are none.</summary>
     internal HashSet<int>? NoInheritNamespaces { get; set; }
+    /// <summary>Elements (by index) for which some namespace prefixes of their ancestors are not in scope (a direct child constructor does not inherit the namespaces its parent merely uses in its names); null when there are none.</summary>
+    internal Dictionary<int, string[]>? HiddenNamespaces { get; set; }
     /// <summary>Elements read from an external entity, by node index: the entity's URI is their base URI (before any xml:base); null when there are none.</summary>
     public IReadOnlyDictionary<int, string>? EntityBaseUris { get; internal set; }
 
@@ -67,7 +69,7 @@ public sealed class XdmDocument
     /// <summary>A document that shares this document's immutable node arrays but carries no schema type annotations (<c>input-type-annotations="strip"</c>); the node indexes are the same.</summary>
     internal XdmDocument WithoutAnnotations() => new(Kind, Name, Parent, End, ValStart, ValLen, AttrCount, TextChars, MiscChars, Names, NsDecls, NsDeclList, BaseUri)
     {
-        IdAttributes = IdAttributes, IdRefAttributes = IdRefAttributes, NoInheritNamespaces = NoInheritNamespaces, EntityBaseUris = EntityBaseUris, NoDocumentUri = NoDocumentUri,
+        IdAttributes = IdAttributes, IdRefAttributes = IdRefAttributes, NoInheritNamespaces = NoInheritNamespaces, HiddenNamespaces = HiddenNamespaces, EntityBaseUris = EntityBaseUris, NoDocumentUri = NoDocumentUri,
     };
 }
 

@@ -342,6 +342,12 @@ internal sealed class QueryRun
             _values[gv] = value;
             return value;
         }
+        catch (XPathErrorException ex)
+        {
+            // The initializer is lazy but its error belongs to the start of the query: a try/catch around the first use does not catch it (QT3 try-006).
+            ex.Data[XPathEvaluator.GlobalInitializationErrorKey] = true;
+            throw;
+        }
         finally { _computing.Remove(gv); }
     }
 

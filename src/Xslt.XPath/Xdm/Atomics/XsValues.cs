@@ -98,7 +98,7 @@ public sealed class XsDecimal : ItemBase, IAtomicValue
 
     public int Sign => _big == null ? Math.Sign(_small) : _big.U.Sign;
 
-    public double ToDouble() => _big == null ? (double)_small : double.Parse(StringValue, NumberStyles.Float, CultureInfo.InvariantCulture);
+    public double ToDouble() => _big == null ? (_small == 0m ? 0.0 : (double)_small) : double.Parse(StringValue, NumberStyles.Float, CultureInfo.InvariantCulture);
 
     /// <summary>The exact value as <c>Unscaled / 10^Scale</c> (Scale is never negative).</summary>
     public (System.Numerics.BigInteger Unscaled, int Scale) Parts()

@@ -36,9 +36,12 @@ public static partial class XPathEvaluator
             }
             case ComputedKind.Document:
             {
-                var b = ContentBuilder.ForDocument(sc.Construction, null);
+                var b = ContentBuilder.ForDocument(sc.Construction, sc.BaseUri);
                 b.AddContent(ConstructorContent(cc, c));
-                return b.Complete();
+                var doc = b.Complete();
+                // the static base URI is the base URI of the new document node, not its document URI
+                if (sc.BaseUri != null && doc.Count == 1 && doc[0] is XdmNode { Kind: NodeKind.Document } dn) dn.Document.NoDocumentUri = true;
+                return doc;
             }
             case ComputedKind.Text:
             {
@@ -106,6 +109,7 @@ public static partial class XPathEvaluator
 
     private static string ComputedNcName(ISequence v, string what, string errorCode, bool allowEmpty = false)
     {
+        if (allowEmpty && v.Count == 0) return "";   // an empty namespace prefix expression declares the default namespace
         var a = ComputedNameValue(v, what);
         if (a is not (XsString or XsUntypedAtomic)) throw new XPathException("XPTY0004", $"The {what} must be a string, not {a.Type}");
         string s = a.StringValue.Trim(' ', '\t', '\r', '\n');

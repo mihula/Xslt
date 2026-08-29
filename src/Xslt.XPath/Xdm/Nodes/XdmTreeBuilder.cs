@@ -37,6 +37,7 @@ public sealed class XdmTreeBuilder
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
     private readonly List<(string, string)> _nsList = [];
     private HashSet<int>? _noInherit;
+    private Dictionary<int, string[]>? _hidden;
     private readonly Stack<int> _open = new();
     // Base URIs of elements read from external entities (their own location), by node index, and the effective base while reading.
     private Dictionary<int, string>? _entityBases;
@@ -250,6 +251,13 @@ public sealed class XdmTreeBuilder
         (_noInherit ??= []).Add(_open.Peek());
     }
 
+    /// <summary>Marks the element just started as not seeing the namespace bindings of the given prefixes of its ancestors.</summary>
+    public void HideNamespaces(string[] prefixes)
+    {
+        if (!_attrsAllowed) throw new InvalidOperationException("HideNamespaces must directly follow StartElement");
+        (_hidden ??= [])[_open.Peek()] = prefixes;
+    }
+
     public void EndElement()
     {
         if (_open.Count <= 1) throw new InvalidOperationException("No open element");
@@ -329,6 +337,7 @@ public sealed class XdmTreeBuilder
         doc.IdAttributes = _idAttrs;
         doc.IdRefAttributes = _idrefAttrs;
         doc.NoInheritNamespaces = _noInherit;
+        doc.HiddenNamespaces = _hidden;
         doc.EntityBaseUris = _entityBases;
         if (_ann != null) ApplyAnnotations(doc, 0);
         return doc;
@@ -353,6 +362,7 @@ public sealed class XdmTreeBuilder
         if (_idAttrs != null) doc.IdAttributes = [.. _idAttrs.Select(i => i - 1)];
         if (_idrefAttrs != null) doc.IdRefAttributes = [.. _idrefAttrs.Select(i => i - 1)];
         if (_noInherit != null) doc.NoInheritNamespaces = [.. _noInherit.Where(i => i > 0).Select(i => i - 1)];
+        if (_hidden != null) doc.HiddenNamespaces = _hidden.Where(kv => kv.Key > 0).ToDictionary(kv => kv.Key - 1, kv => kv.Value);
         if (_ann != null) ApplyAnnotations(doc, 1);
         return doc;
     }

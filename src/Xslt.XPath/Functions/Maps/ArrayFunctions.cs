@@ -30,9 +30,9 @@ internal static class ArrayFunctions
             var arr = ArrArg(a[0], "array:subarray");
             long start = Conv.IntegerReq(a[1], "array:subarray");
             long len = a.Length > 2 ? Conv.IntegerReq(a[2], "array:subarray") : arr.Size - start + 1;
-            if (len < 0) throw new XPathException("FOAY0002", "array:subarray: negative length");
+            if (a.Length > 2 && len < 0) throw new XPathException("FOAY0002", "array:subarray: negative length");
             if (start < 1 || start > arr.Size + 1) throw OutOfBounds("array:subarray", "start out of bounds");
-            if (start + len > arr.Size + 1) throw OutOfBounds("array:subarray", "start + length out of bounds");
+            if (len >= 0 && start + len > arr.Size + 1) throw OutOfBounds("array:subarray", "start + length out of bounds");
             return XdmArray.Of(arr.Members.Skip((int)start - 1).Take((int)len));
         }, Since);
         r.Register(N("head"), 1, 1, static (_, a) =>
