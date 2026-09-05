@@ -78,6 +78,7 @@ public sealed class SchemaEnvironments
             Mode = mode == "lax" ? ValidationMode.Lax : ValidationMode.Strict,
             AllowSchemaLocationHints = true,
             Security = SchemaSecurityOptions.Permissive,
+            StripElementOnlyWhitespace = true,   // XDM: insignificant whitespace of element-only content is not in the tree
         };
         var result = new XsdValidator(set, options).Validate(node, options.Mode);
         if (result.Validity == Validity.Invalid)

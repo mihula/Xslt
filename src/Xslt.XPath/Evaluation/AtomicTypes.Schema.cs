@@ -30,8 +30,18 @@ internal static partial class AtomicTypes
         var actual = AnnotationOf(n);
         if (actual == null) return TypeAllows(t, attribute);
         var ctx = Context(schema);
-        if (!ctx.TryGetType(tn, out var wanted)) return false;
-        if (!ctx.IsDerived(actual, wanted) && !IsAtomicMemberOf(actual, wanted, ctx)) return false;
+        if (IsNumericUnion(tn))   // xs:numeric: the union of xs:double, xs:float and xs:decimal
+        {
+            bool numeric = false;
+            foreach (var m in new[] { XsType.Double, XsType.Float, XsType.Decimal })
+                if (ctx.TryGetType(new QName(XsNamespace, m == XsType.Double ? "double" : m == XsType.Float ? "float" : "decimal"), out var mt) && ctx.IsDerived(actual, mt)) { numeric = true; break; }
+            if (!numeric) return false;
+        }
+        else
+        {
+            if (!ctx.TryGetType(tn, out var wanted)) return false;
+            if (!ctx.IsDerived(actual, wanted) && !IsAtomicMemberOf(actual, wanted, ctx)) return false;
+        }
         // element(N, T) without '?' does not match a nilled element.
         return attribute || t.TypeNillable || n is not XdmNode { IsNilled: true };
     }
@@ -86,6 +96,16 @@ internal static partial class AtomicTypes
         if (type.Variety == SimpleTypeVariety.Union)
             foreach (var m in type.MemberTypes)
                 if (TypeMatches(actual, m, schema)) return true;
+        return false;
+    }
+
+    /// <summary>True for a user union type that restricts another union type or has a list type among its (transitive) members: it cannot be an item type (XPST0051).</summary>
+    internal static bool IsUnsupportedUnion(ISchemaType type)
+    {
+        if (type.Variety != SimpleTypeVariety.Union) return false;
+        if (type.BaseType is { Variety: SimpleTypeVariety.Union }) return true;
+        foreach (var m in type.MemberTypes)
+            if (m.Variety == SimpleTypeVariety.List || IsUnsupportedUnion(m)) return true;
         return false;
     }
 

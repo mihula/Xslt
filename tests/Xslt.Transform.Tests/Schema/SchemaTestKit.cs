@@ -52,7 +52,7 @@ internal static class SchemaTestKit
     /// <summary>The instance validated against <see cref="Schema"/>: an annotated tree.</summary>
     public static XdmNode Validated(string xml = Instance, XsdSchemaSet? schema = null)
     {
-        var r = new XsdValidator(schema ?? TestSchema).Validate(xml, buildTree: true);
+        var r = new XsdValidator(schema ?? TestSchema, new SchemaValidatorOptions { StripElementOnlyWhitespace = true }).Validate(xml, buildTree: true);
         Assert.True(r.IsValid, string.Join("\n", r.Errors));
         return r.Document!.Root;
     }

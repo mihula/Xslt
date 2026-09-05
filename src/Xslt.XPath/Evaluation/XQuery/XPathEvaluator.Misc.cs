@@ -13,10 +13,23 @@ public static partial class XPathEvaluator
         // No pragma is recognised, so an extension expression is its body; ordering modes do not change the result of this engine.
         ExtensionExpr x => x.Body is { } b ? Eval(b, c) : throw new XPathException("XQST0079", "An extension expression with no recognised pragma has no enclosed expression"),
         OrderedExpr o => Eval(o.Body, c),
-        ValidateExpr => throw new XPathException("XQST0075", "The Schema Validation Feature is not supported"),
+        ValidateExpr v => EvalValidate(v, c),
         StringConstructor s => EvalStringConstructor(s, c),
         _ => throw NotImplementedXQuery(e),
     };
+
+    /// <summary><c>validate</c> (SC11c): the operand must be exactly one document or element node (XQTY0030); the validated copy is the result.</summary>
+    private static ISequence EvalValidate(ValidateExpr v, DynamicContext c)
+    {
+        if (c.Schema is not Xslt.XPath.Schema.ISchemaNodeValidator validator) throw new XPathException("XQST0075", "The Schema Validation Feature is not supported");
+        var operand = Eval(v.Body, c);
+        if (operand.Count != 1 || operand[0] is not INode node || node.Kind is not (NodeKind.Document or NodeKind.Element))
+            throw new XPathException("XQTY0030", "The operand of validate must be exactly one document or element node");
+        Xslt.XPath.Schema.ISchemaType? type = null;
+        if (v.TypeName is { } tn && !c.Schema.TryGetType(tn, out type))
+            throw new XPathException("XQST0104", $"The type {tn} is not in the in-scope schema types");
+        return (ISequence)validator.Validate(node, v.Mode, type);
+    }
 
     /// <summary>Enclosed expressions are atomized and joined with a single space; literal parts are copied.</summary>
     private static ISequence EvalStringConstructor(StringConstructor s, DynamicContext c)

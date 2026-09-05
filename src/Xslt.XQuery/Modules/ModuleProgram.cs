@@ -97,7 +97,7 @@ internal sealed class ModuleProgram
         if (src.Location != null && _cache.TryGetValue(key, out var hit) && hit.Raw == src.Text) return hit;
         var text = src.Text.Replace("\r\n", "\n").Replace('\r', '\n');   // XML end-of-line handling
         var ns = _host.Namespaces.Clone();
-        var parsed = new ParsedModule(src.Text, text, XQueryParser.ParseModule(text, ns), ns);
+        var parsed = new ParsedModule(src.Text, text, XQueryParser.ParseModule(text, ns, _host.Schema), ns);
         if (src.Location != null) _cache[key] = parsed;
         return parsed;
     }

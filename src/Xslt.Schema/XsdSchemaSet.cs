@@ -10,7 +10,7 @@ namespace Xslt.Schema;
 /// compiled stylesheet. It is the <see cref="ISchemaContext"/> handed to the XPath static context; names that are not found fall back to
 /// the built-in types. The loader (SC3) and the component compilers (SC2, SC4) fill it through the builder.
 /// </summary>
-public sealed class XsdSchemaSet : ISchemaContext
+public sealed class XsdSchemaSet : ISchemaContext, ISchemaNodeValidator
 {
     /// <summary>A set without any user component: behaves like the built-in context but reports schema awareness.</summary>
     public static XsdSchemaSet Empty { get; } = new XsdSchemaSetBuilder().Build();
@@ -56,6 +56,11 @@ public sealed class XsdSchemaSet : ISchemaContext
     public bool ContainsNamespace(string namespaceUri) =>
         _types.Keys.Any(k => k.Namespace == namespaceUri) || _elements.Keys.Any(k => k.Namespace == namespaceUri) || _attributes.Keys.Any(k => k.Namespace == namespaceUri)
         || _groups.Keys.Any(k => k.Namespace == namespaceUri) || _attributeGroups.Keys.Any(k => k.Namespace == namespaceUri) || _notations.Keys.Any(k => k.Namespace == namespaceUri);
+
+    /// <summary>XQuery <c>import schema</c> (XQST0059 when false): the set defines the namespace, or it is the XML Schema namespace.</summary>
+    bool ISchemaContext.HasNamespace(string namespaceUri) => namespaceUri == BuiltInSchemaContext.XsNamespace || ContainsNamespace(namespaceUri);
+
+    INode ISchemaNodeValidator.Validate(INode node, string mode, ISchemaType? type) => XQueryValidation.Validate(this, node, mode, type);
 
     public IReadOnlyCollection<ISchemaType> Types => _types.Values;
     public IReadOnlyCollection<XsdElementDecl> Elements => _elements.Values;

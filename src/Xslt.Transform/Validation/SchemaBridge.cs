@@ -39,7 +39,7 @@ internal static class SchemaBridge
 
     private static ValidationResult Run(ISchemaContext? schemas, XdmNode source, ValidationKind kind, ISchemaType? type)
     {
-        var options = new SchemaValidatorOptions { Mode = Mode(kind), AllowSchemaLocationHints = false, InsertDefaults = true };
+        var options = new SchemaValidatorOptions { Mode = Mode(kind), AllowSchemaLocationHints = false, InsertDefaults = true, StripElementOnlyWhitespace = true };
         return new XsdValidator(Set(schemas) ?? XsdSchemaSet.Empty, options).Validate(source, Mode(kind), type, buildTree: true);
     }
 

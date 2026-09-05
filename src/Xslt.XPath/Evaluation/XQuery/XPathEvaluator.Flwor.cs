@@ -67,7 +67,7 @@ public static partial class XPathEvaluator
                     int n = seq.Count;
                     if (n == 0 && fc.AllowingEmpty)
                     {
-                        CheckType(Seq.Empty, fc.Type);
+                        CheckType(Seq.Empty, fc.Type, c);
                         var s = new VarScope(fc.Var, Seq.Empty, saved);
                         if (fc.PositionVar is { } pv0) s = new VarScope(pv0, XsInteger.Of(0), s);
                         c.Scope = s;
@@ -77,7 +77,7 @@ public static partial class XPathEvaluator
                     for (int k = 0; k < n; k++)
                     {
                         var item = seq[k];
-                        CheckType(item, fc.Type);
+                        CheckType(item, fc.Type, c);
                         var s = new VarScope(fc.Var, item, saved);
                         if (fc.PositionVar is { } pv) s = new VarScope(pv, XsInteger.Of(k + 1), s);
                         c.Scope = s;
@@ -88,7 +88,7 @@ public static partial class XPathEvaluator
                 case LetClause lc:
                 {
                     var v = Eval(lc.Value, c);
-                    CheckType(v, lc.Type);
+                    CheckType(v, lc.Type, c);
                     c.Scope = new VarScope(lc.Var, v, saved);
                     Run(i + 1);
                     break;
@@ -109,9 +109,9 @@ public static partial class XPathEvaluator
             c.Scope = saved;
         }
 
-        private static void CheckType(ISequence v, SequenceType? t)
+        private static void CheckType(ISequence v, SequenceType? t, DynamicContext c)
         {
-            if (t != null && !Matches(v, t))
+            if (t != null && !Matches(v, t, c.Schema))
                 throw new XPathException("XPTY0004", "The value bound by a FLWOR clause does not match the declared type");
         }
 
@@ -169,7 +169,7 @@ public static partial class XPathEvaluator
                 var window = new IItem[e - s + 1];
                 for (int k = s; k <= e; k++) window[k - s] = items[k];
                 ISequence wseq = Seq.Of(window);
-                CheckType(wseq, w.Type);
+                CheckType(wseq, w.Type, c);
                 // Bind the window variable beneath the start/end variables so that all of them are visible downstream.
                 c.Scope = RebindOnTop(baseScope, w, wseq, items, s, e);
                 Run(i + 1);
@@ -237,7 +237,7 @@ public static partial class XPathEvaluator
                     if (sp.Type != null)
                     {
                         ISequence typed = atoms.Length == 0 ? Seq.Empty : atoms[0];
-                        if (!Matches(typed, sp.Type)) throw new XPathException("XPTY0004", "The grouping key does not match the declared type");
+                        if (!Matches(typed, sp.Type, c.Schema)) throw new XPathException("XPTY0004", "The grouping key does not match the declared type");
                     }
                     int id;
                     if (atoms.Length == 0) { id = -1; keys[k] = null; }

@@ -255,6 +255,9 @@ public sealed class XPathExpression
             if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31)
                 && !(AtomicTypes.TryResolveSchemaType(name, sc.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType)))   // an atomic or union type of the in-scope schema
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
+            // SC11c: a union type that restricts another union or has a list type among its members is not a usable item type.
+            if (t.AtomicType is { } un && sc.LanguageVersion == XPathLanguageVersion.XQuery31 && sc.Schema.IsSchemaAware && AtomicTypes.TryResolveSchemaType(un, sc.Schema, out var union) && AtomicTypes.IsUnsupportedUnion(union))
+                throw new XPathStaticException("XPST0051", $"The union type {un} restricts another union type or has a list type among its members");
             if (t.KindNodeTest is { } nodeTest) CheckNodeTestType(nodeTest);
             if (t.Function is { } fn)
             {
@@ -283,7 +286,7 @@ public sealed class XPathExpression
                 }
                 return;
             }
-            if (test.TypeName is { } typeName && !sc.Schema.TryGetType(typeName, out _))
+            if (test.TypeName is { } typeName && !AtomicTypes.IsNumericUnion(typeName) && !sc.Schema.TryGetType(typeName, out _))
                 throw new XPathStaticException("XPST0008", $"The type {typeName} of the element or attribute test is not in the in-scope schema types");
             if (test.ContentTest is { } inner) CheckNodeTestType(inner);
         }

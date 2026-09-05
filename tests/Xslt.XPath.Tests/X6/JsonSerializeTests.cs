@@ -84,7 +84,8 @@ public class JsonSerializeTests
     [InlineData("string(json-to-xml('{\"a\":\"x\"}')/*/*/@key)", "a")]
     [InlineData("string(json-to-xml('0.23e+02'))", "0.23e+02")]
     [InlineData("count(json-to-xml('{\"a\":1,\"a\":2}', map{'duplicates':'retain'})/*/*)", "2")]
-    [InlineData("count(json-to-xml('{\"a\":1,\"a\":2}')/*/*)", "1")]
+    [InlineData("count(json-to-xml('{\"a\":1,\"a\":2}')/*/*)", "2")]   // the default retains duplicates (QT3 json-to-xml-018)
+    [InlineData("count(json-to-xml('{\"a\":1,\"a\":2}', map{'duplicates':'use-first'})/*/*)", "1")]
     [InlineData("string(json-to-xml('\"a\\nb\"', map{'escape':true()})/*/@escaped)", "true")]
     [InlineData("namespace-uri(json-to-xml('1')/*)", "http://www.w3.org/2005/xpath-functions")]
     [InlineData("empty(json-to-xml(()))", "true")]
@@ -203,8 +204,8 @@ public class JsonSerializeTests
     [InlineData("serialize(1, map{'indent':'true'})", "XPTY0004")]
     [InlineData("serialize(1, map{'indent':(true(),false())})", "XPTY0004")]
     [InlineData("serialize(1, map{'method':'bogus'})", "SEPM0017")]
-    [InlineData("serialize(1, map{'no-such-parameter':1})", "SEPM0017")]
-    [InlineData("serialize(1, map{'use-character-maps':map{'xx':'y'}})", "SEPM0017")]
+    [InlineData("serialize(1, map{'use-character-maps':map{'xx':'y'}})", "SEPM0016")]
+    [InlineData("serialize(1, map{'standalone':' omit '})", "XPTY0004")]
     [InlineData("serialize(1, [1])", "XPTY0004")]
     [InlineData("serialize((1,2), map{'method':'json'})", "SERE0023")]
     [InlineData("serialize(map{'a':(1,2)}, map{'method':'json'})", "SERE0023")]
@@ -212,6 +213,11 @@ public class JsonSerializeTests
     [InlineData("serialize(name#1, map{'method':'json'})", "SERE0021")]
     [InlineData("serialize(map{'a':1,xs:QName('a'):2}, map{'method':'json'})", "SERE0022")]
     public void SerializeErrors(string expr, string code) => Assert.Equal(code, Code(expr));
+
+    [Theory]
+    [InlineData("serialize(1, map{'no-such-parameter':1})")]
+    [InlineData("serialize(1, map{'method':'xml','cdata-section-elements':[QName('urn:x','a'), QName('','c')]})")]
+    public void SerializeMapIgnoresUnknownNamesAndFlattensQNameArrays(string expr) => Assert.Equal("NO-ERROR", Code(expr));
 
     private static IItem ParamsElement(string content) =>
         XdmTreeBuilder.Parse($"<output:serialization-parameters xmlns:output='{OutNs}'>{content}</output:serialization-parameters>").Root.Children.First();
