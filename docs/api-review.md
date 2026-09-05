@@ -284,5 +284,7 @@ After steps 3 to 9 an API-snapshot test (`Microsoft.CodeAnalysis.PublicApiAnalyz
 - **Q1:** all four packages ship in lockstep (done in R2c: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`).
 - **Q3:** follow the recommendation: one `SerializationParameters` (`Serialization31`), `Serializer31` and `NodeSerialization` internal, `XdmSequence` public, `ISequence` internal.
 - **Q4:** the schema component model and the `Xslt.XPath.Schema` seam are internal for 1.0.
-- **Q5:** tentative yes: `StreamingCursor` and `StreamingOptions` public, streamability analysis through an `XsltExecutable` property; reconfirm before step 9.
-- **Q2, Q6, Q7, Q8:** open; recommendations in section 5 apply unless the owner decides otherwise.
+- **Q5:** confirmed: streaming (`StreamingCursor`, `StreamingOptions`) and the streamability report are a documented product feature.
+- **Q2:** A, all renames and moves now in one breaking release before 1.0.
+- **Q6, Q7:** accept the recommendations in section 5 (note: `ExecutionBudget` is internalized per Q6; hosts get cancellation and timeouts through the public security limits, revisit if a host API is missing).
+- **Q8:** tool IVT stays as a temporary measure.
