@@ -255,6 +255,7 @@ Note `T.XPath` references `tools/Qt3Runner` and `T.Transform` references `tools/
 ### 4.2 Order of work (each step a small commit with `dotnet build` and the relevant test project; no behaviour change, no rename)
 
 1. **Fix IVT first.** Move the IVT attributes to csproj items; add `Xslt.Schema`, `Xslt.Schema.Tests`, `Xslt.Transform.Tests`, `Xslt.XQuery.Tests`, and (if chosen) tool names to `Xslt.XPath`; add `Xslt.Transform` to `Xslt.Schema`. Build the whole solution. This changes nothing visible and unblocks every later step.
+   *R2b done:* IVT attributes moved from `Parsing/AssemblyInfo.cs` (deleted) into `Xslt.XPath.csproj` items. `Xslt.XPath` now grants `Xslt.Transform`, `Xslt.XQuery`, `Xslt.Schema`, the four test assemblies, and (temporarily, commented in the csproj) `Qt3Runner`, `XsltRunner`, `Benchmarks`, `SecurityFuzz`; `Xslt.Schema` also grants `Xslt.Transform`. `StreamBench` and `XsdTestRunner` were not granted (they build without it today). Solution builds with 0 warnings; XPath, Transform, XQuery and Schema tests green.
 2. **Settle packaging** (Q1) so the intended assembly set is known.
 3. **`Xslt.XPath.Ast`** (92 types, lowest risk: no tool or Schema user). Make `XPathExpression.Ast` and `CompileParsed` internal, replace `XQueryExecutable.Options` with a small public record. Build, run XPath, Transform and XQuery tests.
 4. **Parsers and evaluator**: `XPathParser`, `XQueryParser`, `XPathEvaluator`, `Coercion`, `AtomicMap`, `XQueryStaticSettings`.

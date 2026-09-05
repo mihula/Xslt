@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Xslt.Schema.Tests" />
+    <InternalsVisibleTo Include="Xslt.Transform" />
   </ItemGroup>
 
 </Project>
