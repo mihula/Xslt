@@ -1,0 +1,22 @@
+# Xslt.XQuery
+
+A managed XQuery 3.1 compiler and evaluator for .NET 10, written from scratch in C# with no native or Java dependency. `XQueryCompiler` compiles a query (or a library module) once; `XQueryContext` carries the dynamic inputs such as the context item and external variables. It is built on `Xslt.XPath` (installed as a dependency) and is released in lockstep with the other packages of the family.
+
+`XQueryEngine.Install()` is the opt-in that makes `fn:load-xquery-module` available to XSLT runs of `Xslt.Transform`; `Xslt.Transform` itself does not depend on this package.
+
+## Packages
+
+| Package | Contains | Depends on |
+| --- | --- | --- |
+| `Xslt.XPath` | XPath 2.0 / 3.1, Functions and Operators, XDM | none |
+| `Xslt.Schema` | XSD schema compiler and validator | `Xslt.XPath` |
+| `Xslt.XQuery` (this package) | XQuery 3.1 compiler and evaluator | `Xslt.XPath` |
+| `Xslt.Transform` | XSLT 2.0 / 3.0 processor | `Xslt.XPath`, `Xslt.Schema` |
+
+## Support level
+
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the schema import, `validate` and static typing features of XQuery 3.1. See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.
+
+## License
+
+Source-available under a commercial license: see `EULA.md` in this package (the EULA text is authoritative). Third-party-derived data is listed in `THIRD-PARTY-NOTICES.md`.

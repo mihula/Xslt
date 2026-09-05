@@ -4,7 +4,18 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Xslt.Schema</PackageId>
+    <Description>Managed XML Schema (XSD) compiler and validator for .NET, built on Xslt.XPath, with no native dependencies.</Description>
+    <PackageTags>xsd;xml-schema;validation;xml;schema</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.nuget.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\docs\EULA.md" Pack="true" PackagePath="EULA.md" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="THIRD-PARTY-NOTICES.md" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Xslt.XPath\Xslt.XPath.csproj" />

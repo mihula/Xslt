@@ -85,7 +85,7 @@ Existing: security defaults for DTDs and entities, file and network read policy,
 | --- | --- |
 | Public API review and freeze: internalise accidental public surface (AST, parser internals, function modules, measurement helpers), settle entry points and naming (static vs instance compile, result sequence vs items, security options in one place, parameter bags, error type hierarchy), remove sprint tags from file names | open |
 | XML documentation of the public API | open |
-| NuGet packaging ([packaging.md](packaging.md)): two packages with metadata, license file, notices and a CI workflow | partial: SourceLink needs packages that are not available offline, repository URL waits for a remote |
+| NuGet packaging ([packaging.md](packaging.md)): four packages (XPath, Schema, XQuery, Transform) in lockstep with metadata, license file, notices and a CI workflow | partial: SourceLink needs packages that are not available offline, repository URL waits for a remote |
 | License: source-available commercial EULA ([EULA.md](EULA.md)), shipped in the packages | done |
 | Third-party notices for the bundled Unicode and W3C-derived data ([THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), draft) | partial: the owner reviews the legal wording; the Unicode generator script and the SpecialCasing version are not recorded |
 | Zero build warnings (CI builds with warnings-as-errors) | done |

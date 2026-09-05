@@ -1,6 +1,17 @@
 # Xslt.XPath
 
-A managed XPath 2.0 / 3.1, Functions and Operators (F&O) and XDM library for .NET 10, written from scratch in C# with no native or Java dependency. It is the foundation of `Xslt.Transform` and is released in lockstep with it.
+A managed XPath 2.0 / 3.1, Functions and Operators (F&O) and XDM library for .NET 10, written from scratch in C# with no native or Java dependency. It is the foundation of the other packages of the family and is released in lockstep with them.
+
+## Packages
+
+| Package | Contains | Depends on |
+| --- | --- | --- |
+| `Xslt.XPath` (this package) | XPath 2.0 / 3.1, Functions and Operators, XDM | none |
+| `Xslt.Schema` | XSD schema compiler and validator | `Xslt.XPath` |
+| `Xslt.XQuery` | XQuery 3.1 compiler and evaluator | `Xslt.XPath` |
+| `Xslt.Transform` | XSLT 2.0 / 3.0 processor | `Xslt.XPath`, `Xslt.Schema` |
+
+XQuery is in the separate `Xslt.XQuery` package; this package evaluates XPath only.
 
 ## Quick example
 
@@ -51,7 +62,7 @@ Typed mapping between XDM and .NET, optional and variadic arguments, instance li
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: schema awareness, XML 1.1, XQuery. See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: XML 1.1, and schema-aware XPath (typed nodes, `schema-element`) in this package alone. XQuery is provided by `Xslt.XQuery`. See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.
 
 ## License
 

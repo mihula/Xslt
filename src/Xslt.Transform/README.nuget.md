@@ -1,6 +1,6 @@
 # Xslt.Transform
 
-A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java dependency. It is built on `Xslt.XPath` (installed as a dependency; both packages are released in lockstep). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times.
+A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java dependency. It is built on `Xslt.XPath` and `Xslt.Schema` (both installed as dependencies; all packages of the family are released in lockstep). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times.
 
 ## Quick example
 
@@ -50,6 +50,17 @@ var executable = new XsltCompiler(new XsltCompilerOptions { ExtensionFunctions =
 ```
 
 `xsl:evaluate` sees only functions marked `VisibleInDynamicEvaluation()`; per-transformation services, cancellation and time limits, `use-when` rules and the `XEXT` error codes are described in `docs/extension-functions.md` of the repository.
+
+## Packages
+
+| Package | Contains | Depends on |
+| --- | --- | --- |
+| `Xslt.XPath` | XPath 2.0 / 3.1, Functions and Operators, XDM | none |
+| `Xslt.Schema` | XSD schema compiler and validator | `Xslt.XPath` |
+| `Xslt.XQuery` | XQuery 3.1 compiler and evaluator | `Xslt.XPath` |
+| `Xslt.Transform` (this package) | XSLT 2.0 / 3.0 processor | `Xslt.XPath`, `Xslt.Schema` |
+
+`Xslt.Schema` is a dependency because the compiler options expose its schema types. `Xslt.XQuery` is not a dependency; add it only if you want `XQueryEngine.Install()` to enable `fn:load-xquery-module` in stylesheets.
 
 ## Support level
 

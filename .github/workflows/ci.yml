@@ -21,6 +21,15 @@ jobs:
       - run: dotnet build Xslt.slnx -c Release --no-restore -warnaserror
       - run: dotnet test Xslt.slnx -c Release --no-build
       - run: dotnet pack Xslt.slnx -c Release --no-build -o ${{ runner.temp }}/nupkgs
+      - name: Check that exactly four packages and four symbol packages were produced
+        run: |
+          set -e
+          dir="${{ runner.temp }}/nupkgs"
+          test "$(ls "$dir" | grep -c '\.nupkg$')" -eq 4
+          test "$(ls "$dir" | grep -c '\.snupkg$')" -eq 4
+          for id in Xslt.XPath Xslt.Schema Xslt.XQuery Xslt.Transform; do
+            ls "$dir"/$id.*.nupkg "$dir"/$id.*.snupkg > /dev/null
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: nupkgs
