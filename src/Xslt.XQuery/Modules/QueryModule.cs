@@ -83,7 +83,7 @@ internal sealed class QueryModule
     public required IReadOnlyList<UserFunction> Functions { get; init; }
     public required IReadOnlyDictionary<QName, GlobalVariable> Variables { get; init; }
     public ContextItemDeclaration? ContextItem { get; init; }
-    public IReadOnlyList<OptionDeclaration> Options { get; init; } = [];
+    internal IReadOnlyList<OptionDeclaration> Options { get; init; } = [];
     public IReadOnlyDictionary<string, DecimalFormat> DecimalFormats { get; init; } = new Dictionary<string, DecimalFormat>();
 
     /// <summary>Where the module text came from (null for a main module compiled from a string).</summary>

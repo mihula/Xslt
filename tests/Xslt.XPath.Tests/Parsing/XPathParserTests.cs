@@ -243,8 +243,9 @@ public class XPathParserTests
     [InlineData("a is b", BinaryOp.Is)]
     [InlineData("a << b", BinaryOp.NodeBefore)]
     [InlineData("a >> b", BinaryOp.NodeAfter)]
-    public void Comparison_operators(string src, BinaryOp op)
+    public void Comparison_operators(string src, object opArg)
     {
+        var op = (BinaryOp)opArg;
         AssertBin(P(src), op, out var l, out var r);
         Assert.IsType<Path>(l);
         Assert.IsType<Path>(r);
@@ -526,8 +527,9 @@ public class XPathParserTests
     [InlineData("preceding-sibling::a", Axis.PrecedingSibling)]
     [InlineData("preceding::a", Axis.Preceding)]
     [InlineData("ancestor-or-self::a", Axis.AncestorOrSelf)]
-    public void All_twelve_axes(string src, Axis axis)
+    public void All_twelve_axes(string src, object axisArg)
     {
+        var axis = (Axis)axisArg;
         var p = AsPath(src);
         var s = AxisOf(Assert.Single(p.Steps));
         Assert.Equal(axis, s.Axis);
@@ -671,8 +673,9 @@ public class XPathParserTests
     [InlineData("element()", NodeTestKind.Element)]
     [InlineData("element(*)", NodeTestKind.Element)]
     [InlineData("attribute()", NodeTestKind.Attribute)]
-    public void Kind_tests(string src, NodeTestKind kind)
+    public void Kind_tests(string src, object kindArg)
     {
+        var kind = (NodeTestKind)kindArg;
         var s = AxisOf(Assert.Single(AsPath(src).Steps));
         Assert.Equal(kind, s.Test.Kind);
     }

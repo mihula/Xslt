@@ -30,7 +30,7 @@ public sealed class XdmMap : XdmFunctionItem
     public int Size => _dict.Count;
 
     public override int Arity => 1;
-    public override FunctionSignature Signature => MapSignature;
+    internal override FunctionSignature Signature => MapSignature;
 
     public bool ContainsKey(IAtomicValue key) => _dict.ContainsKey(key);
 

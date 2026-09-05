@@ -13,7 +13,7 @@ public static class XPathParser
     /// Parses an expression at the given language level (default XPath 2.0, which rejects every 3.x construct with XPST0003).
     /// Throws <see cref="XPathStaticException"/> on static errors.
     /// </summary>
-    public static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
+    internal static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
         XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null)
     {
         ArgumentNullException.ThrowIfNull(expression);

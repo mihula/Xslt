@@ -105,6 +105,9 @@ public sealed class XQueryCompiler
     }
 }
 
+/// <summary>One <c>declare option</c> declaration of a query prolog.</summary>
+public sealed record XQueryOption(QName Name, string Value);
+
 /// <summary>A compiled query; immutable, evaluated with one <see cref="DynamicContext"/> per thread.</summary>
 public sealed class XQueryExecutable
 {
@@ -126,11 +129,11 @@ public sealed class XQueryExecutable
     public StaticContext StaticContext => _module.Static;
 
     /// <summary>The external variables the prolog declares (name and declared type, null when untyped).</summary>
-    public IReadOnlyList<(QName Name, SequenceType? Type, bool HasDefault)> ExternalVariables =>
+    internal IReadOnlyList<(QName Name, SequenceType? Type, bool HasDefault)> ExternalVariables =>
         _module.Variables.Values.Where(v => v.External).Select(v => (v.Name, v.Type, v.Value != null)).ToArray();
 
     /// <summary>The options of the <c>declare option</c> declarations, in order.</summary>
-    public IReadOnlyList<OptionDeclaration> Options => _module.Options;
+    public IReadOnlyList<XQueryOption> Options => _module.Options.Select(o => new XQueryOption(o.Name, o.Value)).ToArray();
 
     /// <summary>
     /// Evaluates the query. The context item, its position and size and the variable bindings of <paramref name="context"/> are the dynamic

@@ -15,7 +15,7 @@ public sealed class XPathExpression
     /// <summary>The XPath text this expression was compiled from.</summary>
     public string Source { get; }
     /// <summary>The parsed, immutable syntax tree.</summary>
-    public Expr Ast { get; }
+    internal Expr Ast { get; }
     /// <summary>The static context the expression was compiled under (namespaces, functions, declared variables).</summary>
     public StaticContext StaticContext { get; }
 
@@ -40,7 +40,7 @@ public sealed class XPathExpression
     /// <see cref="Compile"/>: unknown functions (XPST0017), unknown types (XPST0051) and, when <paramref name="variables"/> or the static context
     /// declare their variables, undeclared variables (XPST0008).
     /// </summary>
-    public static XPathExpression CompileParsed(string source, Expr ast, StaticContext sc, IReadOnlySet<QName>? variables = null)
+    internal static XPathExpression CompileParsed(string source, Expr ast, StaticContext sc, IReadOnlySet<QName>? variables = null)
     {
         ArgumentNullException.ThrowIfNull(ast);
         ArgumentNullException.ThrowIfNull(sc);

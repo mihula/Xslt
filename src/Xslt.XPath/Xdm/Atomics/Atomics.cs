@@ -496,7 +496,7 @@ public static partial class Atomics
         }
     }
 
-    public static IAtomicValue Arithmetic(BinaryOp op, IAtomicValue a, IAtomicValue b)
+    internal static IAtomicValue Arithmetic(BinaryOp op, IAtomicValue a, IAtomicValue b)
     {
         if (op is not (BinaryOp.Add or BinaryOp.Sub or BinaryOp.Mul or BinaryOp.Div or BinaryOp.IDiv or BinaryOp.Mod))
             throw new ArgumentException("Not an arithmetic operator", nameof(op));
@@ -693,7 +693,7 @@ public static partial class Atomics
     /// Value comparison (<c>eq ne lt le gt ge</c>). Strings (and anyURI/untypedAtomic compared as strings) are compared with
     /// <paramref name="collation"/>, the codepoint collation when null.
     /// </summary>
-    public static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null, bool binaryOrdering = false)
+    internal static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null, bool binaryOrdering = false)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
@@ -735,7 +735,7 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    public static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
+    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
     {
         var vop = ToValueOp(op);
         if (ContainsArray(a)) { a = AtomizeToSequence(a); aIsStable = false; }
@@ -817,7 +817,7 @@ public static partial class Atomics
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
-    public static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
+    internal static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
     {
         // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
         if (x is XsInteger xi && y is XsInteger yi)

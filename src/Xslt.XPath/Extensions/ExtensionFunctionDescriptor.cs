@@ -81,7 +81,7 @@ public sealed class ExtensionFunctionDescriptor
     /// <summary>The XDM result type as text, or null for a raw function without a signature.</summary>
     public string? ReturnType { get; }
     /// <summary>The signature of the largest typed arity registered with <see cref="FunctionLibrary.RegisterSignature"/>, or null (the function item is then untyped).</summary>
-    public FunctionSignature? Signature { get; }
+    internal FunctionSignature? Signature { get; }
 
     /// <summary>The signature of every typed arity (one per arity for optional and <c>params</c> functions); arities beyond them (a <c>params</c> function past <c>MaxVariadicArity</c>) are callable but untyped.</summary>
     internal IReadOnlyList<(int Arity, FunctionSignature Signature)> Signatures { get; }

@@ -17,7 +17,7 @@ public static partial class XPathEvaluator
     // ------------------------------------------------------------------ public entry points
 
     /// <summary>Evaluates a parsed expression. The focus and variable scope of <paramref name="ctx"/> are restored afterwards.</summary>
-    public static ISequence Evaluate(Expr expr, DynamicContext ctx)
+    internal static ISequence Evaluate(Expr expr, DynamicContext ctx)
     {
         var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var scope = ctx.Scope;
         using var tz = Atomics.PushTimezone(ctx.ExplicitImplicitTimezone);
@@ -26,7 +26,7 @@ public static partial class XPathEvaluator
     }
 
     /// <summary>Evaluates a parsed expression and returns the result as an <see cref="XdmSequence"/>.</summary>
-    public static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
+    internal static XdmSequence EvaluateToXdm(Expr expr, DynamicContext ctx) => Evaluate(expr, ctx).ToXdm();
 
     /// <summary>
     /// One-shot convenience: parses <paramref name="xpath"/> (no static checks, no caching), then evaluates it with

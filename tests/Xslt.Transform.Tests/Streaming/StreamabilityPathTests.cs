@@ -72,8 +72,9 @@ public class StreamabilityPathTests
     [InlineData("Crawling", Axis.Namespace, "Striding", "Motionless")]
     [InlineData("Grounded", Axis.Following, "Grounded", "Motionless")]
     [InlineData("Grounded", Axis.Child, "Grounded", "Motionless")]
-    public void AxisTable_RowsIndependentOfElements(string context, Axis axis, string result, string sweep)
+    public void AxisTable_RowsIndependentOfElements(string context, object axisArg, string result, string sweep)
     {
+        var axis = (Axis)axisArg;
         Assert.Equal(new PostureSweep(P(result), S(sweep)), AxisPostures.Lookup(P(context), axis, true));
         Assert.Equal(new PostureSweep(P(result), S(sweep)), AxisPostures.Lookup(P(context), axis, false));
     }
@@ -83,8 +84,11 @@ public class StreamabilityPathTests
     [InlineData(Axis.DescendantOrSelf, true, "Crawling")]
     [InlineData(Axis.Descendant, false, "Striding")]
     [InlineData(Axis.DescendantOrSelf, false, "Striding")]
-    public void AxisTable_DescendantFromStriding_DependsOnWhetherElementsAreSelected(Axis axis, bool elements, string result) =>
+    public void AxisTable_DescendantFromStriding_DependsOnWhetherElementsAreSelected(object axisArg, bool elements, string result)
+    {
+        var axis = (Axis)axisArg;
         Assert.Equal(new PostureSweep(P(result), Sweep.Consuming), AxisPostures.Lookup(Posture.Striding, axis, elements));
+    }
 
     [Theory]
     [InlineData(true, "Crawling")]
@@ -125,8 +129,11 @@ public class StreamabilityPathTests
     [InlineData(Axis.Self, NodeTestKind.Wildcard, "Text", "None")]
     [InlineData(Axis.Self, NodeTestKind.AnyNode, "Text", "Text")]
     [InlineData(Axis.Following, NodeTestKind.AnyNode, "Document", "None")]
-    public void StepType_FollowsK(Axis axis, NodeTestKind test, string cit, string expected) =>
+    public void StepType_FollowsK(object axisArg, object testArg, string cit, string expected)
+    {
+        var axis = (Axis)axisArg; var test = (NodeTestKind)testArg;
         Assert.Equal(T(expected), AxisPostures.StepType(axis, new NodeTest(test), T(cit)));
+    }
 
     // ---- axis steps (focus: striding element)
 

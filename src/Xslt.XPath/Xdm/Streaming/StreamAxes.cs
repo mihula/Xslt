@@ -10,10 +10,10 @@ namespace Xslt.XPath.Xdm.Streaming;
 /// </summary>
 public static class StreamAxes
 {
-    public static bool IsSupported(Axis axis) => axis is Axis.Child or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self
+    internal static bool IsSupported(Axis axis) => axis is Axis.Child or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self
         or Axis.Attribute or Axis.Parent or Axis.Ancestor or Axis.AncestorOrSelf or Axis.FollowingSibling;
 
-    public static IEnumerable<INode> Select(StreamNode node, Axis axis) => axis switch
+    internal static IEnumerable<INode> Select(StreamNode node, Axis axis) => axis switch
     {
         Axis.Child => Child(node),
         Axis.Descendant => Descendant(node, false),

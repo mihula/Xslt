@@ -241,8 +241,9 @@ public class StreamingCursorTests
     [InlineData(Axis.Preceding)]
     [InlineData(Axis.PrecedingSibling)]
     [InlineData(Axis.Following)]
-    public void Unsupported_axes_throw_XTSE3430(Axis axis)
+    public void Unsupported_axes_throw_XTSE3430(object axisArg)
     {
+        var axis = (Axis)axisArg;
         using var c = C("<a><b/><c/></a>");
         c.MoveNext(); c.MoveNext();
         var ex = Assert.Throws<XPathException>(() => c.Current.Select(axis));
@@ -254,8 +255,9 @@ public class StreamingCursorTests
     [InlineData(Axis.Preceding)]
     [InlineData(Axis.PrecedingSibling)]
     [InlineData(Axis.Following)]
-    public void Unsupported_axes_in_StreamSelect_throw(Axis axis)
+    public void Unsupported_axes_in_StreamSelect_throw(object axisArg)
     {
+        var axis = (Axis)axisArg;
         using var c = C("<a/>");
         var ex = Assert.Throws<XPathException>(() => new StreamSelect(c, [new StreamStep(axis, new NodeTest(NodeTestKind.AnyNode))]));
         Assert.Equal("XTSE3430", ex.ErrorCode);

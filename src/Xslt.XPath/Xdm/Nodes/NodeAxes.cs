@@ -8,7 +8,7 @@ namespace Xslt.XPath.Xdm.Nodes;
 /// </summary>
 public static class NodeAxes
 {
-    public static IEnumerable<INode> Select(INode node, Axis axis) => axis switch
+    internal static IEnumerable<INode> Select(INode node, Axis axis) => axis switch
     {
         Axis.Child => node.Children,
         Axis.Descendant => Descendant(node),
@@ -27,17 +27,17 @@ public static class NodeAxes
     };
 
     /// <summary>True for reverse axes (positions count backwards in document order).</summary>
-    public static bool IsReverse(Axis axis) =>
+    internal static bool IsReverse(Axis axis) =>
         axis is Axis.Parent or Axis.Ancestor or Axis.AncestorOrSelf or Axis.Preceding or Axis.PrecedingSibling;
 
     /// <summary>The namespace axis: empty unless the context node is an element of the built-in tree model.</summary>
     public static IEnumerable<INode> Namespaces(INode node) => node is XdmNode { Kind: NodeKind.Element } e ? NamespaceNode.Of(e) : [];
 
     /// <summary>Does the node satisfy a kind test (<c>element(N, T)</c>, <c>document-node(element(N))</c>, <c>text()</c>, ...)? Name tests are not kind tests.</summary>
-    public static bool MatchesKindTest(INode node, in NodeTest test) => Evaluation.AtomicTypes.MatchesKind(node, test);
+    internal static bool MatchesKindTest(INode node, in NodeTest test) => Evaluation.AtomicTypes.MatchesKind(node, test);
 
     /// <summary>As <see cref="MatchesKindTest(INode, in NodeTest)"/> with the in-scope schema components (<c>element(*, T)</c> of a user type, <c>schema-element(N)</c>, <c>schema-attribute(N)</c>); null or the built-in context behaves as without a schema.</summary>
-    public static bool MatchesKindTest(INode node, in NodeTest test, Schema.ISchemaContext? schema) => Evaluation.AtomicTypes.MatchesKind(node, test, schema);
+    internal static bool MatchesKindTest(INode node, in NodeTest test, Schema.ISchemaContext? schema) => Evaluation.AtomicTypes.MatchesKind(node, test, schema);
 
     public static IEnumerable<INode> Self(INode node) { yield return node; }
 

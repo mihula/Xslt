@@ -23,7 +23,7 @@ public readonly struct NameMatcher
     public string? Namespace => _ns;
     public string? Local => _local;
 
-    public static NameMatcher Create(NodeTest test, XmlNameTable? table = null, bool attributeAxis = false)
+    internal static NameMatcher Create(NodeTest test, XmlNameTable? table = null, bool attributeAxis = false)
     {
         string? A(string? s) => s == null ? null : table?.Add(s) ?? s;
         var principal = attributeAxis ? NodeKind.Attribute : NodeKind.Element;

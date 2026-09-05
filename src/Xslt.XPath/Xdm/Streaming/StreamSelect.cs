@@ -8,7 +8,7 @@ public readonly record struct AttributeFilter(string Namespace, string Local, st
 
 /// <summary>One step of a streamable path: child/descendant/descendant-or-self/self/attribute axis, a node test and
 /// optional attribute filters (all must hold). No positional predicates.</summary>
-public readonly record struct StreamStep(Axis Axis, NodeTest Test, AttributeFilter[]? Filters = null);
+internal readonly record struct StreamStep(Axis Axis, NodeTest Test, AttributeFilter[]? Filters = null);
 
 /// <summary>
 /// Lazily yields, in document order, the nodes selected by a simple location path, driving a <see cref="StreamingCursor"/>
@@ -35,7 +35,7 @@ public sealed class StreamSelect
     private StreamNode? _attrResult;
     private bool _started;
 
-    public StreamSelect(StreamingCursor cursor, IReadOnlyList<StreamStep> steps)
+    internal StreamSelect(StreamingCursor cursor, IReadOnlyList<StreamStep> steps)
     {
         _c = cursor;
         var norm = Normalize(steps);
@@ -57,27 +57,27 @@ public sealed class StreamSelect
     private static string Atom(System.Xml.XmlNameTable? t, string s) => t?.Add(s) ?? s;
 
     /// <summary>Compiles a parsed XPath <see cref="Path"/> (e.g. <c>//item[@id='x']</c>); throws XTSE3430 if it is not streamable.</summary>
-    public static StreamSelect FromPath(StreamingCursor cursor, Path path) => new(cursor, ToSteps(path));
+    internal static StreamSelect FromPath(StreamingCursor cursor, Path path) => new(cursor, ToSteps(path));
 
     /// <summary>Maximum number of steps (after normalisation) a path may have.</summary>
     public const int MaxSteps = 63;
 
     /// <summary>Axes StreamSelect can drive: child, descendant, descendant-or-self, self; attribute as the last step only.</summary>
-    public static bool IsDrivableAxis(Axis axis) =>
+    internal static bool IsDrivableAxis(Axis axis) =>
         axis is Axis.Child or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self or Axis.Attribute;
 
     /// <summary>True when <see cref="FromPath"/> would accept <paramref name="path"/> (same code path, no cursor needed). The path is
     /// evaluated from the document node: a plan builder must only use it for paths rooted at the document (or relative to it).
     /// Accepted predicates: [@a], [@a='v'] (either operand order, general or value comparison with a string literal) and 'and' of those.
     /// <paramref name="reason"/> carries the refusal message.</summary>
-    public static bool CanDrive(Path path, out string? reason)
+    internal static bool CanDrive(Path path, out string? reason)
     {
         try { return CanDrive(ToSteps(path), out reason); }
         catch (XPathException e) { reason = e.Message; return false; }
     }
 
     /// <summary>True when <see cref="StreamSelect(StreamingCursor, IReadOnlyList{StreamStep})"/> would accept <paramref name="steps"/>.</summary>
-    public static bool CanDrive(IReadOnlyList<StreamStep> steps, out string? reason)
+    internal static bool CanDrive(IReadOnlyList<StreamStep> steps, out string? reason)
     {
         try
         {

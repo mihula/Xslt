@@ -40,7 +40,7 @@ public sealed class XdmArray : XdmFunctionItem
     }
 
     public override int Arity => 1;
-    public override FunctionSignature Signature => ArraySignature;
+    internal override FunctionSignature Signature => ArraySignature;
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {

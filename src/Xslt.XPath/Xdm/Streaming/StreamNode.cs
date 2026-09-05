@@ -97,7 +97,7 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
     /// <summary>Only while this element is the current node.</summary>
     public IEnumerable<INode> Attributes => StreamAxes.Attribute(this);
 
-    public IEnumerable<INode> Select(Axis axis) => StreamAxes.Select(this, axis);
+    internal IEnumerable<INode> Select(Axis axis) => StreamAxes.Select(this, axis);
 
     /// <summary>Bounded materialization of just this node's subtree (requires <see cref="StreamingOptions.SubtreeBuffering"/>).
     /// Consumes the subtree from the stream; the returned document contains the element as its only child.</summary>

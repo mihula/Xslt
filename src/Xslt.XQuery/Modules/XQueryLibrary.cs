@@ -22,7 +22,7 @@ public sealed class XQueryLibrary
     public string TargetNamespace => _module.TargetNamespace!;
 
     /// <summary>The external variables the module and the modules it imports declare (name and declared type, null when untyped); values for them can be supplied to <c>Load</c>.</summary>
-    public IReadOnlyList<(QName Name, SequenceType? Type, bool HasDefault)> ExternalVariables =>
+    internal IReadOnlyList<(QName Name, SequenceType? Type, bool HasDefault)> ExternalVariables =>
         _program.Modules.SelectMany(m => m.Variables.Values).Where(v => v.External).Select(v => (v.Name, v.Type, v.Value != null)).ToArray();
 
     /// <summary>

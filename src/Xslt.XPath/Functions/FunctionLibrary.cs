@@ -100,14 +100,14 @@ public sealed class FunctionLibrary
     /// Declares the parameter and result types of a registered function so that a function item made from it (<c>f#n</c>, <c>function-lookup</c>)
     /// answers type tests and coerces its arguments (work package X4 registers the F&amp;O signature table here).
     /// </summary>
-    public FunctionLibrary RegisterSignature(QName name, int arity, FunctionSignature signature)
+    internal FunctionLibrary RegisterSignature(QName name, int arity, FunctionSignature signature)
     {
         (_signatures ??= [])[(name, arity)] = signature;
         return this;
     }
 
     /// <summary>The declared signature of a function, or false when none was registered (the function item is then untyped).</summary>
-    public bool TryGetSignature(QName name, int arity, out FunctionSignature signature)
+    internal bool TryGetSignature(QName name, int arity, out FunctionSignature signature)
     {
         if (_signatures != null && _signatures.TryGetValue((name, arity), out signature!)) return true;
         signature = null!;

@@ -65,7 +65,7 @@ internal static class RandomNumberGenerator
     private sealed class NativeFunctionItem(FunctionSignature signature, Func<ISequence[], DynamicContext, ISequence> body) : XdmFunctionItem
     {
         public override int Arity => signature.ParamTypes.Length;
-        public override FunctionSignature Signature => signature;
+        internal override FunctionSignature Signature => signature;
         public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx) => body(args.ToArray(), ctx);
     }
 }

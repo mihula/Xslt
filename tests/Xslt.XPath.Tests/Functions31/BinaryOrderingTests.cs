@@ -18,8 +18,9 @@ public class BinaryOrderingTests
     [InlineData(BinaryOp.ValLt, new byte[] { }, new byte[] { 0 }, true)]
     [InlineData(BinaryOp.ValLe, new byte[] { 3 }, new byte[] { 3 }, true)]
     [InlineData(BinaryOp.ValGe, new byte[] { 3 }, new byte[] { 4 }, false)]
-    public void Ordering(BinaryOp op, byte[] a, byte[] b, bool expected)
+    public void Ordering(object opArg, byte[] a, byte[] b, bool expected)
     {
+        var op = (BinaryOp)opArg;
         Assert.Equal(expected, Atomics.ValueCompare(op, Hex(a), Hex(b), null, binaryOrdering: true));
         Assert.Equal(expected, Atomics.ValueCompare(op, B64(a), B64(b), null, binaryOrdering: true));
     }

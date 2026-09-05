@@ -8,10 +8,10 @@ namespace Xslt.XPath.Xdm;
 /// The declared parameter and result types of a function item (the XDM "signature"). Types are AST <see cref="SequenceType"/>s;
 /// <see cref="Any"/> (<c>item()*</c>) stands for an undeclared type.
 /// </summary>
-public sealed record FunctionSignature(SequenceType[] ParamTypes, SequenceType ReturnType)
+internal sealed record FunctionSignature(SequenceType[] ParamTypes, SequenceType ReturnType)
 {
     /// <summary><c>item()*</c>.</summary>
-    public static readonly SequenceType Any = new(null, null, '*', IsAnyItem: true);
+    internal static readonly SequenceType Any = new(null, null, '*', IsAnyItem: true);
 
     /// <summary>The signature of arity <paramref name="arity"/> with every type <c>item()*</c> (built-in functions until a signature table is registered).</summary>
     public static FunctionSignature Untyped(int arity)
@@ -36,7 +36,7 @@ public abstract class XdmFunctionItem : ItemBase
     public abstract int Arity { get; }
 
     /// <summary>The declared types (<c>item()*</c> where undeclared).</summary>
-    public abstract FunctionSignature Signature { get; }
+    internal abstract FunctionSignature Signature { get; }
 
     /// <summary>Runs the function with arguments of the declared parameter types; the result is of the declared result type unless the item is untyped.</summary>
     public abstract ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx);
@@ -80,7 +80,7 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
     private readonly FunctionSignature _signature;
     private readonly StaticContext _static;
 
-    public BuiltInFunctionItem(QName name, int arity, XPathFunction fn, DynamicContext focus, FunctionSignature? signature = null)
+    internal BuiltInFunctionItem(QName name, int arity, XPathFunction fn, DynamicContext focus, FunctionSignature? signature = null)
     {
         Name = name; Arity = arity; _fn = fn; _static = focus.Static;
         _focusItem = focus.ContextItem; _position = focus.Position; _size = focus.Size;
@@ -89,7 +89,7 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 
     public override QName? Name { get; }
     public override int Arity { get; }
-    public override FunctionSignature Signature => _signature;
+    internal override FunctionSignature Signature => _signature;
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
@@ -104,11 +104,11 @@ public sealed class BuiltInFunctionItem : XdmFunctionItem
 }
 
 /// <summary>A host or user-defined function (for example an XSLT <c>xsl:function</c>) offered as a function item through <see cref="IFunctionItemResolver"/>.</summary>
-public sealed class UserFunctionItem(QName name, FunctionSignature signature, Func<ISequence[], DynamicContext, ISequence> body) : XdmFunctionItem
+internal sealed class UserFunctionItem(QName name, FunctionSignature signature, Func<ISequence[], DynamicContext, ISequence> body) : XdmFunctionItem
 {
     public override QName? Name => name;
     public override int Arity => signature.ParamTypes.Length;
-    public override FunctionSignature Signature => signature;
+    internal override FunctionSignature Signature => signature;
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx) => body(args.ToArray(), ctx);
 }
 
@@ -129,7 +129,7 @@ public sealed class InlineFunctionItem : XdmFunctionItem
     }
 
     public override int Arity => _params.Length;
-    public override FunctionSignature Signature => _signature;
+    internal override FunctionSignature Signature => _signature;
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
@@ -159,7 +159,7 @@ public sealed class PartialFunctionItem : XdmFunctionItem
     }
 
     public override int Arity => _signature.ParamTypes.Length;
-    public override FunctionSignature Signature => _signature;
+    internal override FunctionSignature Signature => _signature;
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
@@ -176,10 +176,10 @@ public sealed class CoercedFunctionItem : XdmFunctionItem
     private readonly XdmFunctionItem _target;
     private readonly FunctionSignature _signature;
 
-    public CoercedFunctionItem(XdmFunctionItem target, FunctionSignature expected) { _target = target; _signature = expected; }
+    internal CoercedFunctionItem(XdmFunctionItem target, FunctionSignature expected) { _target = target; _signature = expected; }
 
     public override QName? Name => _target.Name;
     public override int Arity => _signature.ParamTypes.Length;
-    public override FunctionSignature Signature => _signature;
+    internal override FunctionSignature Signature => _signature;
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx) => _target.Call(args, ctx);
 }

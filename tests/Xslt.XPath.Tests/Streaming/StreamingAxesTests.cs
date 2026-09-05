@@ -23,11 +23,19 @@ public class StreamingAxesTests
 
     [Theory]
     [MemberData(nameof(SupportedAxes))]
-    public void Axis_matches_tree_for_every_node_of_sample(Axis axis) => CompareAll(Sample, axis);
+    public void Axis_matches_tree_for_every_node_of_sample(object axisArg)
+    {
+        var axis = (Axis)axisArg;
+        CompareAll(Sample, axis);
+    }
 
     [Theory]
     [MemberData(nameof(SupportedAxes))]
-    public void Axis_matches_tree_for_every_node_of_second_document(Axis axis) => CompareAll(Doc2, axis);
+    public void Axis_matches_tree_for_every_node_of_second_document(object axisArg)
+    {
+        var axis = (Axis)axisArg;
+        CompareAll(Doc2, axis);
+    }
 
     private static void CompareAll(string xml, Axis axis)
     {

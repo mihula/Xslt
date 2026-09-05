@@ -121,7 +121,7 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// maximum means variadic) and returns the result. A <paramref name="signature"/> (only for one arity) makes function items typed; without one the
     /// function item is untyped (<c>item()*</c>).
     /// </summary>
-    public ExtensionFunctionSetBuilder RawFunction(string namespaceUri, string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
+    internal ExtensionFunctionSetBuilder RawFunction(string namespaceUri, string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
         FunctionSignature? signature = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(function);
@@ -252,7 +252,7 @@ public sealed partial class ExtensionNamespaceBuilder
     }
 
     /// <summary>See <see cref="ExtensionFunctionSetBuilder.RawFunction"/>.</summary>
-    public ExtensionNamespaceBuilder RawFunction(string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
+    internal ExtensionNamespaceBuilder RawFunction(string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function,
         FunctionSignature? signature = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         _owner.AddRaw(_namespace, name, min, max, function, signature, configure);

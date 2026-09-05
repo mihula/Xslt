@@ -15,7 +15,7 @@ public static class Coercion
     internal static bool IsTrivial(SequenceType t) => t is { IsAnyItem: true, Occurrence: '*' };
 
     /// <summary>Coerces <paramref name="v"/> to <paramref name="t"/>; throws XPTY0004 when that is impossible.</summary>
-    public static ISequence Coerce(ISequence v, SequenceType t, DynamicContext ctx, string what)
+    internal static ISequence Coerce(ISequence v, SequenceType t, DynamicContext ctx, string what)
     {
         if (IsTrivial(t)) return v;
         int n = v.Count;

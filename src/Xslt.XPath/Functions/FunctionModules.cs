@@ -39,7 +39,7 @@ public sealed class FunctionRegistry(FunctionLibrary library, XPathLanguageVersi
     }
 
     /// <summary>Declares the signature of a function (see <see cref="FunctionLibrary.RegisterSignature"/>) when <paramref name="since"/> is not newer than <see cref="Version"/>.</summary>
-    public FunctionRegistry RegisterSignature(QName name, int arity, FunctionSignature signature, XPathLanguageVersion since = XPathLanguageVersion.XPath20)
+    internal FunctionRegistry RegisterSignature(QName name, int arity, FunctionSignature signature, XPathLanguageVersion since = XPathLanguageVersion.XPath20)
     {
         if (since <= Version) Library.RegisterSignature(name, arity, signature);
         return this;
