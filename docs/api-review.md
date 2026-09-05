@@ -278,3 +278,11 @@ After steps 3 to 9 an API-snapshot test (`Microsoft.CodeAnalysis.PublicApiAnalyz
 6. **Hooks and registries.** `IEnvironmentProvider`, `IUnparsedTextResolver`, `IXmlParserHook`, collations, `DecimalFormat`, `FunctionLibrary`, `ExecutionBudget`, `IResultSink`, `ExtensionTypeMapper`: real host extension points or runner scaffolding? Recommendation: keep `IUnparsedTextResolver`, `IEnvironmentProvider` and collation registration (hosts do need them, document them), internalize the rest, give `Qt3Runner` an IVT instead of keeping its hooks public.
 7. **Data model surface.** Keep all 24 `Xs*` value classes public, and internalize the static helper bags `Seq` and `Atomics`? Recommendation: keep the classes (typed values are the API), internalize `Seq` and `Atomics`, and give `XdmSequence` the construction helpers hosts need. Check public constructors of `Xs*` before the freeze.
 8. **Tools and IVT.** May the conformance and benchmark tools get `InternalsVisibleTo` instead of forcing public types? Recommendation: yes for `Qt3Runner`, `XsltRunner`, `Benchmarks` and `SecurityFuzz` as a temporary measure, with the aim to shrink the list; it keeps the shipped surface small without rewriting the harnesses. (IVT to a tool assembly does not ship anything; the assembly name only appears in metadata.)
+
+## 6. Owner decisions so far (2026-11-16)
+
+- **Q1:** all four packages ship in lockstep (done in R2c: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`).
+- **Q3:** follow the recommendation: one `SerializationParameters` (`Serialization31`), `Serializer31` and `NodeSerialization` internal, `XdmSequence` public, `ISequence` internal.
+- **Q4:** the schema component model and the `Xslt.XPath.Schema` seam are internal for 1.0.
+- **Q5:** tentative yes: `StreamingCursor` and `StreamingOptions` public, streamability analysis through an `XsltExecutable` property; reconfirm before step 9.
+- **Q2, Q6, Q7, Q8:** open; recommendations in section 5 apply unless the owner decides otherwise.
