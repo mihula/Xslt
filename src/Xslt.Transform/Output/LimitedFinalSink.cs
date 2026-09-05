@@ -19,6 +19,9 @@ internal sealed class LimitedFinalSink(IFinalResultSink inner, long max) : IFina
     public bool HasContent => inner.HasContent;
     public XdmResult Complete(SerializationParameters parameters) => inner.Complete(parameters);
 
+    public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
+    public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) { Count(name.Local.Length + value.Length + 4); inner.TypedAttribute(name, value, type); }
+
     private void Count(long n)
     {
         _count += n;

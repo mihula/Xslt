@@ -95,7 +95,7 @@ internal static class SourceStripper
         var doc = node.Document;
         // A whitespace-only text node that is itself stripped no longer exists: there is nothing to map it to.
         if (node.Kind == NodeKind.Text && IsWhitespace(node.StringValue) && node.Parent is { Kind: NodeKind.Element } owner
-            && rules.ShouldStrip(owner.Name) && !PreservedBySpaceAttribute(owner))
+            && Stripped(owner, rules))
             return null;
         // SC9: the annotations of a validated source survive the removal of whitespace (the copy keeps them when the source has any).
         bool annotated = doc.HasTypeAnnotations;
@@ -107,11 +107,26 @@ internal static class SourceStripper
         for (int i = 1; i < node.Index; i++)
         {
             var n = doc.GetNode(i);
-            if (n.Kind == NodeKind.Text && IsWhitespace(n.StringValue) && n.Parent is { Kind: NodeKind.Element } p && rules.ShouldStrip(p.Name) && !PreservedBySpaceAttribute(p))
+            if (n.Kind == NodeKind.Text && IsWhitespace(n.StringValue) && n.Parent is { Kind: NodeKind.Element } p && Stripped(p, rules))
                 removedBefore++;
         }
         return copy.GetNode(node.Index - removedBefore);
     }
+
+    /// <summary>The rules say strip (and no xml:space="preserve"), or the element has a schema type with element-only content (its whitespace text is never significant, whatever xsl:preserve-space says: SC11b).</summary>
+    private static bool Stripped(INode owner, SourceWhitespaceRules rules)
+    {
+        var type = (owner as XdmNode)?.TypeAnnotation;
+        if (type != null)
+        {
+            if (type.ContentKind == Xslt.XPath.Schema.ComplexContentKind.ElementOnly) return true;
+            if (IsSimpleContent(type)) return false;   // the whitespace of a simple-content element is its value (W3C strip-space-008)
+        }
+        return rules.ShouldStrip(owner.Name) && !PreservedBySpaceAttribute(owner);
+    }
+
+    private static bool IsSimpleContent(Xslt.XPath.Schema.ISchemaType t) =>
+        t.Kind == Xslt.XPath.Schema.SchemaTypeKind.Simple || t.ContentKind == Xslt.XPath.Schema.ComplexContentKind.Simple;
 
     private static bool IsWhitespace(string s)
     {
@@ -132,7 +147,15 @@ internal static class SourceStripper
 
     private sealed class StripFilter(IResultSink inner, SourceWhitespaceRules rules) : IResultSink
     {
-        public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
+        public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled)
+        {
+            if (_strip.Count > 0)
+            {
+                if (type.ContentKind == Xslt.XPath.Schema.ComplexContentKind.ElementOnly) { _strip.Pop(); _strip.Push((true, false)); }
+                else if (IsSimpleContent(type)) { var top = _strip.Pop(); _strip.Push((false, top.Preserve)); }
+            }
+            inner.ElementType(type, nilled);
+        }
         public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) => inner.TypedAttribute(name, value, type);
         // Per open element: whitespace-only text is dropped (the rules say strip and no xml:space="preserve" is in scope).
         private readonly Stack<(bool Strip, bool Preserve)> _strip = new();

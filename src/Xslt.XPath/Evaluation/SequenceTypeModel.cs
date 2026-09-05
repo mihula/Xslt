@@ -53,7 +53,7 @@ internal static class SequenceTypeModel
         if (AtomicTypes.IsNumericUnion(name)) return AtomicTypes.IsNumeric(av);
         if (AtomicTypes.TryResolve(name, out var xt)) return AtomicTypes.IsInstance(av, xt) || (av is XsAnnotated labelled && AtomicTypes.AnnotatedIsInstance(labelled, xt));
         if (AtomicTypes.IsStampType(name)) return av is XsDateTime { HasTimezone: true };
-        if (AtomicTypes.IsNotation(name)) return AtomicTypes.IsNotationInstance(av);   // abstract: only a value labelled with a derived (schema) type is an instance
+        if (AtomicTypes.IsNotation(name)) return av is XsAnnotated notation && AtomicTypes.DerivesFromNotation(notation.Annotation);   // abstract: only a value labelled with a type derived from xs:NOTATION is an instance
         if (AtomicTypes.IsErrorType(name)) return false; // empty value space: no value is an instance
         if (AtomicTypes.TryResolveSchemaType(name, schema, out var userType)) return AtomicTypes.IsInstanceOfSchemaType(av, userType, schema!);   // a user-defined atomic or union type of the in-scope schema
         throw new XPathException("XPST0051", $"Unknown atomic type {name}");

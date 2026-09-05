@@ -30,7 +30,7 @@ public static class BuiltInSimpleTypes
     private static XsdSimpleType ListOf(string local, XsType itemTag)
     {
         var item = Core.Of(itemTag);
-        var anon = new XsdSimpleType { BaseType = Core.AnySimpleType, Variety = SimpleTypeVariety.List, Derivation = DerivationMethod.List, ItemType = item, Validator = XsdSimpleTypes.ValidatorDelegate };
+        var anon = new XsdSimpleType { Name = new QName("", ""), BaseType = Core.AnySimpleType, Variety = SimpleTypeVariety.List, Derivation = DerivationMethod.List, ItemType = item, Validator = XsdSimpleTypes.ValidatorDelegate };
         var t = new XsdSimpleType
         {
             Name = new QName(BuiltInSchemaContext.XsNamespace, local, "xs"),

@@ -32,12 +32,11 @@ internal sealed class EvaluateInstruction : Instruction
 
     private readonly XPathExpression _xpath;
     private readonly Avt? _baseUri;
-    private readonly Avt? _schemaAware;   // schema-aware written as an attribute value template: decided per evaluation
-    private readonly StaticContext? _staticWithoutSchema;
     private readonly XPathExpression? _withParams, _contextItem, _namespaceContext;
     private readonly WithParam[] _params;
     private readonly SeqType? _type;
     private readonly StaticContext _static;
+    private readonly Avt? _schemaAware;   // SC11b: schema-aware given as an attribute value template (null: a constant, folded into _static)
     private readonly string _staticBaseUri;
     private readonly Lazy<FunctionLibrary> _library;
     private readonly Dictionary<string, XPathExpression> _cache = [];
@@ -52,10 +51,7 @@ internal sealed class EvaluateInstruction : Instruction
         _type = VariableValue.CompileType(cc, el, scope);
         _static = scope.Static;
         // SC8: the dynamic expression sees the in-scope schema components only with schema-aware="yes" (default no); otherwise it has the built-in types.
-        if (el.Attribute("schema-aware") is { } sa && sa.Value.Contains('{'))
-        {
-            if (cc.SchemaSet != null) { _schemaAware = Avt.Compile(cc, sa.Value, scope, el); _staticWithoutSchema = _static.WithSchema(null); }
-        }
+        if (el.Attribute("schema-aware") is { } sa && sa.Value.Contains('{')) _schemaAware = cc.OptionalAvt(el, "schema-aware", scope);
         else if (cc.SchemaSet != null && !CompileContext.YesNo(el, "schema-aware", false)) _static = _static.WithSchema(null);
         _staticBaseUri = scope.Ns.BaseUri;
         var ps = new List<WithParam>();
@@ -143,14 +139,21 @@ internal sealed class EvaluateInstruction : Instruction
             nsKey = string.Join(";", namespaces.DefaultElementNamespace, string.Join(",", NamespaceBindings(node).OrderBy(x => x.prefix, StringComparer.Ordinal).Select(x => x.prefix + "=" + x.uri)));
         }
 
-        bool aware = _schemaAware == null || _schemaAware.EvaluateYesNo(ctx);
-        string key = string.Join("\u0001", text, baseUri, _schemaAware == null ? nsKey : nsKey + (aware ? "\u0002" : ""), string.Join(",", values.Keys.Select(k => k.ToString()).Order(StringComparer.Ordinal)));
+        bool dropSchema = false;
+        if (_schemaAware != null)
+        {
+            string yn = _schemaAware.Evaluate(ctx).Trim();
+            if (yn is not ("yes" or "true" or "1" or "no" or "false" or "0")) throw new XsltDynamicException("XTDE0030", $"xsl:evaluate: schema-aware must be yes or no, found '{yn}'");
+            dropSchema = ctx.Run.Model.SchemaSet != null && yn is "no" or "false" or "0";
+        }
+
+        string key = string.Join("\u0001", text, baseUri, nsKey, string.Join(",", values.Keys.Select(k => k.ToString()).Order(StringComparer.Ordinal)));
         XPathExpression expression;
         lock (_cache)
         {
             if (!_cache.TryGetValue(key, out expression!))
             {
-                expression = Compile(text, baseUri, namespaces, values.Keys, aware);
+                expression = Compile(text, baseUri, namespaces, values.Keys, dropSchema);
                 _cache[key] = expression;
             }
         }
@@ -162,9 +165,10 @@ internal sealed class EvaluateInstruction : Instruction
         foreach (var r in result) output.Item(r);
     }
 
-    private XPathExpression Compile(string text, string? baseUri, StaticNamespaces? namespaces, IEnumerable<QName> parameterNames, bool aware)
+    private XPathExpression Compile(string text, string? baseUri, StaticNamespaces? namespaces, IEnumerable<QName> parameterNames, bool dropSchema = false)
     {
-        var sc = (aware ? _static : _staticWithoutSchema!).WithFunctions(_library.Value).WithBaseUri(baseUri);
+        var sc = _static.WithFunctions(_library.Value).WithBaseUri(baseUri);
+        if (dropSchema) sc = sc.WithSchema(null);
         if (namespaces != null) sc = sc.WithNamespaces(namespaces);
         // The reserved variables stay declared so that the functions that use them keep working; of the stylesheet's own variables only the parameters are visible.
         sc = sc.WithVariables([Runtime.CurrentHolder.VariableName, Text.RegexGroupHolder.VariableName, RunStateHolder.VariableName, .. parameterNames]);

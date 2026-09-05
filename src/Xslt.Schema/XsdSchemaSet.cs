@@ -1,4 +1,3 @@
-using Xslt.Schema.SimpleTypes;
 using Xslt.Schema.Components;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
@@ -67,7 +66,7 @@ public sealed class XsdSchemaSet : ISchemaContext
     public IReadOnlyCollection<XsdIdentityConstraint> IdentityConstraints => _constraints.Values;
 
     /// <summary>User-defined type first, then the built-in types.</summary>
-    public bool TryGetType(QName name, out ISchemaType type) => _types.TryGetValue(name, out type!) || BuiltInSimpleTypes.TryGet(name, out type);
+    public bool TryGetType(QName name, out ISchemaType type) => _types.TryGetValue(name, out type!) || Xslt.Schema.SimpleTypes.BuiltInSimpleTypes.TryGet(name, out type);
 
     public bool TryGetElement(QName name, out ISchemaElementDecl declaration)
     {

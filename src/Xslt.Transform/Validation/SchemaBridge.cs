@@ -69,7 +69,7 @@ internal static class SchemaBridge
     private static XsltDynamicException Error(ValidationError e, ValidationKind kind, ISchemaType? type)
     {
         string code = type != null ? "XTTE1540"
-            : kind == ValidationKind.Lax ? "XTTE1515"
+            : kind == ValidationKind.Lax && !e.Code.StartsWith("cvc-elt.4.", StringComparison.Ordinal) ? "XTTE1515"   // an invalid xsi:type is a strict-level error even in lax mode (W3C validation-1702)
             : e.Code is "cvc-elt.1" or "cvc-assess-attr.1" ? "XTTE1512"
             : "XTTE1510";
         return new XsltDynamicException(code, e.ToString());

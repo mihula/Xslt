@@ -55,13 +55,15 @@ internal static partial class AtomicTypes
             return ctx.IsDerived(AnnotationOf(n) ?? BuiltInSchemaContext.Instance.Of(XsType.UntypedAtomic), attributeDecl.Type);
         }
         if (n.Kind != NodeKind.Element || !ctx.TryGetElement(t.Name, out var head)) return false;
+        var declared = head;
         if (n.Name != t.Name)
         {
-            // a member of the substitution group of N
+            // a member of the substitution group of N: the annotation is compared with the type declared for the member itself (W3C validation-1001)
             if (!ctx.TryGetElement(n.Name, out var member) || !member.IsSubstitutableFor(head)) return false;
+            declared = member;
         }
         var actual = AnnotationOf(n) ?? BuiltInSchemaContext.Instance.Untyped;
-        if (!ctx.IsDerived(actual, head.Type)) return false;
+        if (!ctx.IsDerived(actual, declared.Type)) return false;
         return head.Nillable || n is not XdmNode { IsNilled: true };
     }
 
@@ -90,6 +92,14 @@ internal static partial class AtomicTypes
     /// <summary>A labelled value against a built-in atomic type: its label must derive from the built-in type (the underlying value's own tag is not enough for types between the two).</summary>
     public static bool AnnotatedIsInstance(XsAnnotated a, XsType target) =>
         BuiltInSchemaContext.Instance.TryOf(target, out var t) && a.Annotation.IsDerivedFrom(t);
+
+    /// <summary>True when the type is xs:NOTATION or derives from it (the built-in is not a <see cref="BuiltInSchemaContext"/> type: it is recognised by name).</summary>
+    public static bool DerivesFromNotation(ISchemaType type)
+    {
+        for (var t = type; t != null; t = t.BaseType)
+            if (t.Name.Namespace == XsNamespace && t.Name.Local == "NOTATION") return true;
+        return false;
+    }
 
     /// <summary>True when <paramref name="type"/> can be named as an item type in <c>instance of</c>, <c>treat as</c>, <c>as</c>: a simple atomic or union type (never a list or complex type).</summary>
     public static bool IsAtomicOrUnionType(ISchemaType type) =>
