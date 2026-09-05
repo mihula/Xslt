@@ -1,0 +1,279 @@
+# Public API review (R2a)
+
+Status: review for the owner, no code changed. Input of the roadmap item "Public API review and freeze" (Release section of [roadmap.md](roadmap.md)). Packaging background: [packaging.md](packaging.md).
+
+## 0. Method and findings in short
+
+**Method.** Every top-level `public` type declaration in `src/Xslt.XPath`, `src/Xslt.XQuery`, `src/Xslt.Transform` and `src/Xslt.Schema` was listed (408 declarations, 375 distinct names, plus the seven security types of 1.1 that sit in an indented block-scoped namespace and were found by hand; partial classes counted once; nested public types are covered through their parent, with one exception noted in 1.1). For each type the files in other assemblies that mention its name were counted with Grep (word match, so a few generic names such as `Path`, `Range`, `Sequence`, `For`, `Seq` over-count; the Ast numbers below were therefore re-checked with `using Xslt.XPath.Ast`). "Users" below is written as `assembly(files)`; `T.` is a test project, tools are named in full.
+
+**Current visibility seams (they decide how hard internalizing is):**
+
+| Assembly | `InternalsVisibleTo` to | Defined in |
+| --- | --- | --- |
+| `Xslt.XPath` | `Xslt.XPath.Tests`, `Xslt.Transform`, `Xslt.XQuery` | `src/Xslt.XPath/Parsing/AssemblyInfo.cs` (odd place, see 3.9) |
+| `Xslt.Transform` | `Xslt.Transform.Tests` | csproj |
+| `Xslt.Schema` | `Xslt.Schema.Tests` | csproj |
+| `Xslt.XQuery` | `Xslt.XQuery.Tests` | csproj |
+| tools (`Benchmarks`, `Qt3Runner`, `SecurityFuzz`, `StreamBench`, `XsdTestRunner`, `XsltRunner`) | none, they see public API only | n/a |
+
+Consequences: `Xslt.Schema` has **no** access to `Xslt.XPath` internals, and `Xslt.XQuery.Tests`, `Xslt.Schema.Tests`, `XsltRunner.Tests` and all tools have no access to `Xslt.XPath` internals either. Anything they use from `Xslt.XPath` must stay public, get an IVT or be refactored.
+
+**Findings that matter more than any single type:**
+
+1. **The packaging does not match the assembly graph.** Only `Xslt.XPath` and `Xslt.Transform` are packable, but `Xslt.Transform` has a `ProjectReference` to `Xslt.Schema` and its public API exposes Schema types (`XsltCompilerOptions.SchemaSet`: `XsdSchemaSet`, `SchemaResolver`; `XsltSecurityOptions` is built from `SchemaSecurityOptions` internally). `dotnet pack` therefore writes a `Xslt.Transform` nuspec with a dependency on a package `Xslt.Schema` that is never produced. `Xslt.XQuery` is not packaged at all, while `Xslt.XPath` ships the whole XQuery parser and evaluator; the XPath package README still says "Not supported: schema awareness, XQuery". This has to be settled before the API can be frozen (open question 1).
+2. **Accidental surface is about 75 percent of the public types.** The intended entry points are about 15 types (section 2.1). Everything else is either data model (keep, section 1) or implementation detail that tests and tools happened to reach.
+3. **Security options exist in four unrelated shapes** (section 3.3).
+4. **Namespace and assembly do not agree in places**: `DtdMode` and `FileAccessMode` live in the `Xslt.XPath` assembly but in namespace `Xslt.Transform`; the `Xslt.XPath.Schema` namespace is the seam of the `Xslt.Schema` assembly.
+5. **56 file names carry sprint tags** (section 3.8).
+
+## 1. Inventory and classification
+
+Legend: **Keep** intended public entry point or part of the stable data model; **Internalize** accidental surface; **Decide** needs an owner choice (numbered question refers to section 5). Users are outside the type's own assembly.
+
+### 1.1 Assembly `Xslt.XPath` (package `Xslt.XPath`)
+
+Totals: 169 source files, about 270 public types.
+
+#### Namespace `Xslt.XPath.Ast` (96 types): Internalize all
+
+Users: `Xslt.Transform` (25 files, IVT), `Xslt.XQuery` (5, IVT), `T.XPath` (16, IVT), `T.Transform` (7, IVT), `T.XQuery` (1 file, **no IVT**). No tool and no `Xslt.Schema` or `Xslt.Schema.Tests` file imports the namespace (the larger counts in the raw grep are name collisions with `Path`, `Range`, `For`, `Sequence`). The AST is the parser output and the evaluator input; no host needs it. Exposed through `XPathExpression.Ast` and `XPathExpression.CompileParsed(string, Expr, ...)`, which must become internal with it.
+
+Types: `Expr`, `XQueryExpr`, `Declaration`, `FlworClause` (abstract bases); expression records `ArgumentPlaceholder`, `ArrayTypeSpec`, `Binary`, `Cast`, `Castable`, `ComputedConstructor`, `ContextItem`, `CurlyArrayConstructor`, `DirAttribute`, `DirComment`, `DirElem`, `DirPI`, `DynamicCall`, `ExtensionExpr`, `Filter`, `Flwor`, `For`, `FunctionCall`, `FunctionTypeSpec`, `If`, `InlineFunction`, `InstanceOf`, `Let`, `Literal`, `Lookup`, `LookupKey`, `MapConstructor`, `MapTypeSpec`, `NamedFunctionRef`, `OrderedExpr`, `PartialCall`, `Path`, `Quantified`, `Range`, `Sequence`, `SequenceType`, `SimpleMap`, `SquareArrayConstructor`, `StringConstructor`, `Switch`, `TryCatch`, `Treat`, `Typeswitch`, `Unary`, `UnaryLookup`, `ValidateExpr`, `VarRef`; clause and declaration records `CountClause`, `ForClause`, `GroupByClause`, `LetClause`, `OrderByClause`, `WhereClause`, `WindowClause`, `BaseUriDeclaration`, `BoundarySpaceDeclaration`, `ConstructionDeclaration`, `ContextItemDeclaration`, `CopyNamespacesDeclaration`, `DecimalFormatDeclaration`, `DefaultCollationDeclaration`, `DefaultNamespaceDeclaration`, `EmptyOrderDeclaration`, `FunctionDeclaration`, `ModuleAst`, `ModuleImport`, `NamespaceDeclaration`, `OptionDeclaration`, `OrderingDeclaration`, `SchemaImport`, `VariableDeclaration`; structs `Annotation`, `CatchClause`, `CatchNameTest`, `ForBinding`, `FunctionParam`, `GroupingSpec`, `MapEntryExpr`, `NamespaceDecl`, `NodeTest`, `OrderSpec`, `PathStep`, `Pragma`, `Step`, `SwitchCase`, `TypeswitchCase`, `WindowCondition`; enums `Axis`, `BinaryOp`, `ComputedKind`, `DefaultNamespaceKind`, `NodeTestKind`.
+
+Also leaks: `XQueryExecutable.Options` returns `IReadOnlyList<OptionDeclaration>` (Xslt.XQuery); replace with a small public view or drop.
+
+#### Namespace `Xslt.XPath.Evaluation`
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `XPathExpression` | XQuery(2), Transform(28), T.*(5 projects), Benchmarks, Qt3Runner, SecurityFuzz, XsltRunner | Keep | Intended compile/evaluate entry point of XPath (README). Drop `Ast` and `CompileParsed` from the public surface. |
+| `StaticContext` (+ builder) | XQuery(5), Transform(8), T.*, Benchmarks, Qt3Runner, SecurityFuzz, XsltRunner | Keep | Static options of an expression. Its public members `Namespaces` (`StaticNamespaces`), `Functions` (`FunctionLibrary`) pull more types in, see below. |
+| `DynamicContext` | XQuery(5), Transform(30), T.*, Qt3Runner, SecurityFuzz, XsltRunner | Keep | Dynamic options and per-evaluation state (context item, variables, `Security`). |
+| `XPathLanguageVersion` | everywhere | Keep | Language level switch. |
+| `LanguageFeatures`, `LanguageFeatureTable` | T.XPath(2) | Decide (Q5) | Feature flags per language level; tests only. Recommend Internalize (`LanguageFeatures` as enum is an implementation table). |
+| `XPathCollation`, `Collations`, `CollationRegistry`, `CodepointCollation` | Transform(6), T.XPath, Qt3Runner(2) | Decide (Q6) | Host-registered collations might be a real feature; today only the runner and tests use them. |
+| `CultureCollation`, `HtmlAsciiCaseInsensitiveCollation` | none | Internalize | Implementations. |
+| `IEnvironmentProvider`, `IUnparsedTextResolver`, `IXmlParserHook` | Transform(1 each), T.XPath, Qt3Runner(1 each) | Decide (Q6) | Host seams (environment variables, `unparsed-text`, XML parsing) used by the conformance runner; real hosts may want them, but they are hooks, not a designed API. |
+| `ITransformHook`, `IXQueryModuleLoader`, `IFunctionItemResolver`, `ISerializerHook` | Transform(1), XQuery(1), T.XPath | Internalize | Seams between the assemblies; reachable through the existing IVT. |
+| `TransformHookRegistry`, `XQueryHookRegistry`, `XmlParserHookRegistry` | Transform, XQuery | Internalize | Static registries of the assembly seams; no external user. `XQueryEngine.Install()` is the public switch. |
+| `XPathEvaluator` (static, 8 partial files) | XQuery(2), Transform(2), T.XPath(7) | Internalize | Evaluator internals (takes `Expr`); `XPathExpression.Evaluate` is the entry point. Its string overload `Evaluate(string xpath, INode?, ...)` is a convenience: Decide whether it moves onto `XPathExpression` (Q3). |
+| `Coercion`, `AtomicMap` | XQuery(2) / Transform | Internalize | Helpers. |
+| `XQueryStaticSettings` | XQuery(1), T.XQuery(1) | Internalize | Parser option bag of the XQuery front end. |
+
+#### Namespace `Xslt.XPath.Extensions` (host extension functions, documented in [extension-functions.md](extension-functions.md))
+
+Keep: `ExtensionFunctionSet`, `ExtensionFunctionSetBuilder`, `ExtensionNamespaceBuilder`, `ExtensionContext`, `ExtensionFunctionOptions`, `XPathFunctionAttribute`, `XPathNamespaceAttribute`, `XPathOptionalAttribute`, `XPathTypeAttribute`, `ExtensionLifetime`, `ExtensionStreamability`, `ExtensionExceptionDetail`, `ExtensionRegistrationException`. Users: Transform, XQuery, T.Transform(7), T.XPath(4), Benchmarks, XsltRunner. This is the one fully designed public API in the assembly (EX0 to EX9).
+
+Decide (Q6): `ExtensionTypeMapper` (abstract; custom type mapping, used by tests only), `ExtensionFunctionDescriptor` (introspection result), `ExtensionErrorCodes` (constants; Transform.Tests, XPath.Tests), `ExtensionInvokerMode` (used by Benchmarks and tests as a diagnostic switch). Recommend: keep `ExtensionFunctionDescriptor`, keep `ExtensionErrorCodes` (error codes are contract), internalize `ExtensionInvokerMode`, keep `ExtensionTypeMapper` only if documented.
+
+#### Namespace `Xslt.XPath.Functions` and sub-namespaces
+
+| Types | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `FunctionLibrary` | Transform(24), T.XPath(9), XsltRunner(1) | Decide (Q6) | Exposed by `StaticContext.Functions`; it is the registration surface the builder wraps. Recommend Internalize and keep only `ExtensionFunctionSet`. XsltRunner needs a small refactor. |
+| `XPathFunction` (delegate) | XQuery(1), Transform(1), T.* | Internalize | Raw function signature of built-in modules. |
+| `FunctionModules`, `FunctionRegistry`, `IFunctionModule` | T.XPath(1) | Internalize | Module plumbing. |
+| `RegexFunctionsModule`, `FormattingFunctionsModule`, `FunctionItemFunctionsModule`, `HigherOrderFunctionsModule`, `JsonFunctionsModule`, `ArrayFunctionsModule`, `MapFunctionsModule`, `MathFunctionsModule`, `Misc31FunctionsModule`, `FunctionSignaturesModule` | T.XPath(1 each) | Internalize | The function modules (F&O implementation). |
+| `RegexTranslator` | Transform(1), Schema(1), T.Transform(1), XsltRunner(1) | Internalize | Regex translation helper; `Xslt.Schema` and XsltRunner need access (IVT for Schema, runner refactor). |
+| `Formatting`: `Alphabets`, `DateFormatter`, `DigitPattern`, `IetfDate`, `IntegerFormatter`, `NumberFormat`, `NumberPicture`, `NumberWords`, `Numberer`, `NumberingOptions` | Transform(2 to 4 each) | Internalize | Formatting engines of `format-*` and `xsl:number`. |
+| `DecimalFormat`, `DecimalFormatScope` | XQuery(1+3), Transform(3), T.XPath, Qt3Runner | Decide (Q6) | Named decimal formats are declared by stylesheets and queries; a host API to preset them is not designed. Recommend Internalize, runner via IVT-free path (see 4). |
+
+#### Namespace `Xslt.XPath.Parsing`
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `XPathStaticException` | XQuery(6), Transform(6), T.* , Qt3Runner(3), XsltRunner | Keep | Static (syntax and static-type) error type of the entry points. |
+| `StaticNamespaces` | XQuery(2), Transform(4), T.Transform(2), T.XPath(14) | Keep | Public property `StaticContext.Namespaces`; the prefix table hosts fill. |
+| `XPathParser` | Transform(1), T.Transform(6), T.XPath(11) | Internalize | Parser; tests parse to AST. |
+| `XQueryParser` | XQuery(2), T.XPath(1), T.XQuery(2) | Internalize | Parser; T.XQuery has no IVT. |
+
+#### Namespace `Xslt.XPath.Schema` (seam of the schema assembly)
+
+`ISchemaContext`, `ISchemaType`, `ISchemaElementDecl`, `ISchemaAttributeDecl`, `ISchemaNodeValidator`, `SchemaTypeKind`, `SimpleTypeVariety`, `ComplexContentKind`, `SchemaTypeExtensions`, `BuiltInSchemaContext`, `BuiltInSchemaType`, `XsAnnotated`. Users: Transform(22 files, IVT), Schema(24 files, **no IVT**), T.Schema(11), T.XPath(2), XsltRunner (`ISchemaContext`). Decide (Q4): these interfaces are the contract between `Xslt.XPath` and `Xslt.Schema`; no host should implement them. Recommend Internalize all and add `InternalsVisibleTo("Xslt.Schema")` and `("Xslt.Schema.Tests")` to `Xslt.XPath`. `XsAnnotated` is a value wrapper that atomic values may expose through the public data model: keep it public only if `IAtomicValue` exposes it (check before the change).
+
+#### Namespace `Xslt.XPath.Security` (plus two types in namespace `Xslt.Transform`)
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `SecurityPolicy` | Transform(11), XQuery(5), T.*, SecurityFuzz(3) | Keep | Immutable security configuration; used by XQuery and `DynamicContext.Security`. |
+| `UriPolicy`, `SecurityLimits`, `SecurityRedaction`, `SecurityFeatures` | Transform, XQuery, T.*, SecurityFuzz | Keep | Parts of `SecurityPolicy`. |
+| `DtdMode`, `FileAccessMode` | Transform, Schema(1), T.*, SecurityFuzz | Keep, move namespace | Declared in `SecurityPolicy.cs` in namespace `Xslt.Transform` inside the XPath assembly; move to `Xslt.XPath.Security` (a rename, so it needs owner approval, Q2). |
+| `SecurityPolicyException`, `SecurityErrorCodes` | Transform(6/3), XQuery(2), T.* | Keep | Error type and codes. |
+| `ExecutionBudget` | XQuery(1), Transform(3), T.Transform(1), Benchmarks(2) | Decide (Q6) | Cooperative cancellation and limit counter shared across nested runs; Benchmarks uses it. Recommend Internalize. |
+
+#### Namespace `Xslt.XPath.Serialization31`
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `SerializationParameters` (class) | XQuery(2), Transform(16), T.*, Qt3Runner | Decide (Q3) | Name clash with `Xslt.Transform.Serialization.SerializationParameters` (record, section 1.3); `XdmResult.Serialization` and `XQueryExecutable.GetSerializationParameters` return the XPath one. One type must win. |
+| `Serializer31` (static) | XQuery(1), Transform(2), T.XPath, T.XQuery, Qt3Runner | Decide (Q3) | `fn:serialize` engine; a public "serialize this sequence" helper is wanted by hosts, but `XdmResult.Serialize` and `XQueryExecutable.Serialize` cover it. Recommend Internalize. |
+| `StandaloneSerializerHook` | T.XPath(1) | Internalize | Hook implementation. |
+
+#### Namespace `Xslt.XPath.Xdm` and `Xslt.XPath.Xdm.Nodes`
+
+Keep (the data model, [xdm.md](xdm.md); used by every assembly and tool): `IItem`, `INode`, `ISequence`, `IAtomicValue`, `NodeKind`, `QName`, `XdmSequence`, `XdmSequenceExtensions`, `XdmMap`, `XdmArray`, `XdmFunctionItem`, `FunctionSignature`, `XsType`, `XPathException`, `XPathErrorException` (abstract base), `ErrorLocation`; atomic value classes `XsString`, `XsBoolean`, `XsInteger`, `XsBigInteger`, `XsDecimal`, `XsDouble`, `XsFloat`, `XsAnyUri`, `XsQName`, `XsUntypedAtomic`, `XsBinary`, `XsDate`, `XsDateTime`, `XsTime`, `XsDuration`, `XsDayTimeDuration`, `XsYearMonthDuration`, `XsGDay`, `XsGMonth`, `XsGMonthDay`, `XsGYear`, `XsGYearMonth`, `XsTemporal`; nodes `XdmDocument`, `XdmNode`, `XdmTreeBuilder`, `XdmTreeBuilderOptions`, `NamespaceNode`.
+
+Decide (Q7): the `Xs*` value classes are many public types for one concept; hosts mostly create values through `XdmSequence`/`Atomics`. Recommend keep as they are the typed API of the data model, but review the constructors (many are `public` for internal use).
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `Seq` (static), `Atomics` (static, 5 partial files) | Transform(29/21), T.*, Qt3Runner(2), XsltRunner(2/1), Schema(2) for `Atomics` | Decide (Q7) | Static helper bags (sequence construction, casting and comparison). Hosts need a way to build sequences, but `Seq`/`Atomics` expose engine internals. Recommend: Keep a small documented factory (`XdmSequence.Of`, value constructors), Internalize `Seq` and `Atomics`; Schema needs IVT, tools need refactoring. |
+| `ItemBase` | Transform(2), T.XPath | Internalize | Base class for engine items. |
+| `UserFunctionItem`, `BuiltInFunctionItem`, `CoercedFunctionItem`, `InlineFunctionItem`, `PartialFunctionItem` | XQuery(1)/Transform(1)/T.XPath for `UserFunctionItem`, otherwise none | Internalize | Concrete function items; `XdmFunctionItem` is the public face. |
+| `ArraySequence`, `MapKeyComparer` | Transform(3), T.*, Qt3Runner, XsltRunner | Internalize | Sequence implementation and map key comparer; Qt3Runner and XsltRunner need a small refactor (use `XdmSequence`). |
+| `NodeAxes` | Transform(3), T.XPath(3), XsltRunner(1) | Internalize | Axis iteration helpers (tree navigation should be on `INode`/`XdmNode`). |
+| `ContentBuilder`, `ConstructionOptions` | XQuery(1), T.XPath | Internalize | Constructor machinery. |
+
+#### Namespace `Xslt.XPath.Xdm.Streaming` (16 types)
+
+`StreamingCursor`, `StreamingOptions`, `StreamSelect`, `StreamStep`, `StreamAxes`, `StreamNode`, `StreamWindow`, `StreamWindowOptions`, `StreamWindowStats`, `StreamWindowLimitException`, `IStreamTokenSource`, `IStreamContentSink`, `StreamTokenKind`, `XmlReaderTokenSource`, `NameMatcher`, `AttributeFilter`. Users: Transform(3 files: `StreamSelect`, `StreamingCursor`, options), T.XPath(6). Decide (Q5): [streaming.md](streaming.md) documents the cursor as an API ("Streaming cursor reference"). Recommend: keep `StreamingCursor`, `StreamingOptions`, `StreamWindowLimitException` as the public pair "streaming read of a large document" only if the owner wants it as a product feature; otherwise Internalize all (nothing outside tests uses it). Default recommendation: Internalize the lower layer (`IStreamTokenSource`, `IStreamContentSink`, `StreamTokenKind`, `XmlReaderTokenSource`, `NameMatcher`, `AttributeFilter`, `StreamAxes`, `StreamNode`, `StreamStep`, `StreamWindow*`).
+
+### 1.2 Assembly `Xslt.XQuery` (no package today)
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `XQueryCompiler` | T.XQuery(12), T.XPath(1), Qt3Runner(1), SecurityFuzz(3) | Keep | Instance compiler, entry point. |
+| `XQueryExecutable` | T.XQuery(1) | Keep | Compiled query; members `Options` (AST type) and `IsUpdating` to review. |
+| `XQueryContext` | T.XQuery(3), Qt3Runner(1) | Keep | Dynamic parameter bag (context item, variables, resolvers, security). |
+| `XQueryLibrary` | none | Keep | Result of `CompileLibrary`. |
+| `XQueryEngine` | XPath(1), T.XQuery(2), XsltRunner(1) | Keep | `Install()` opt-in for `fn:load-xquery-module` in XSLT runs. |
+| `IModuleResolver`, `XQueryModuleSource`, `InMemoryModuleResolver`, `FileModuleResolver` | T.XQuery, XsltRunner, Qt3Runner | Keep | Module resolution API (XQ6). |
+| `XQueryModuleHost` | XPath(1), T.XQuery(1) | Internalize | Implements `IXQueryModuleLoader` for the hook; no host constructs it. |
+
+### 1.3 Assembly `Xslt.Transform` (package `Xslt.Transform`)
+
+Few public types (234 source files); the surface is already small.
+
+| Type | Users | Class | Reason |
+| --- | --- | --- | --- |
+| `XsltCompiler` | T.Transform(5), Benchmarks, SecurityFuzz, StreamBench, XsltRunner, T.XQuery, T.XsltRunner | Keep | Instance compiler: `Compile(Uri, Stream)` only (no string or file overload, see 3.1). |
+| `XsltCompilerOptions` (10 partial files) | T.Transform(72), tools, XPath(1), XQuery(1) | Keep | Compile-time option bag; review members in 3.5. |
+| `XsltExecutable` | T.Transform(3), Benchmarks, XsltRunner | Keep | Compiled stylesheet; `CreateTransformation()`. |
+| `XsltTransformation` (7 partial files) | T.Transform(25), SecurityFuzz, XsltRunner, T.XQuery | Keep | Per-run state, parameters, handlers, `Transform()`, `TransformTo(...)`. |
+| `XdmResult` | T.Transform(5), XsltRunner | Keep | Result tree plus serialization parameters; see 3.2. |
+| `XsltProcessorVersion` | T.Transform(65), tools | Keep | Version switch (2.0/3.0). |
+| `XsltSecurityOptions` | T.Transform(16), tools(5) | Keep | The XSLT security builder; see 3.3. |
+| `XsltStaticException`, `XsltDynamicException` | T.Transform(7/11), XsltRunner | Keep | Error types (3.4). |
+| `XsltPackageSource`, `PackageVersionPolicy` | T.Transform(4), XsltRunner | Keep | `xsl:use-package` resolution. |
+| `MultipleMatchPolicy` | T.Transform(2), XsltRunner | Keep | Ambiguous rule policy. |
+| `StreamedTransformResult`, `XsltStreamingStats` | T.Transform(1/3) | Keep | Result of `TransformTo` and streaming statistics. |
+| `IResultSink` | XPath(1), Schema(1), T.Transform(1) | Decide (Q6) | Output sink abstraction (51 own files use it); no host implements it today. Recommend Internalize. |
+| `NodeSerialization` (static) | T.Transform(1), XsltRunner(1) | Decide (Q3) | Overlaps with `XdmResult.Serialize` and `Serializer31`. Recommend Internalize; XsltRunner via IVT-free path. |
+| `SerializationParameters` (sealed record, ns `Xslt.Transform.Serialization`) | XPath(3), XQuery(2), T.* | Decide (Q3) | Name clash with the `Xslt.XPath.Serialization31` class. |
+| `XsltFnTransform` (static) | Qt3Runner(1) | Internalize | Runner hook installer for `fn:transform`. |
+| `PostureProbe` (static, ns `Xslt.Transform.Streaming.Analysis`) | XsltRunner(1), T.Transform(10) | Internalize | Streamability analysis report for tests and the runner; keep reachable through IVT for `Xslt.Transform.Tests`; the runner's sweep needs IVT or a public report API (Q5). |
+
+### 1.4 Assembly `Xslt.Schema` (no package today)
+
+84 public types in six namespaces. Intended entry points: `XsdSchemaCompiler`, `SchemaCompilationResult`, `SchemaCompilationException`, `SchemaDiagnostic`, `SchemaDiagnosticSeverity`, `SchemaSecurityOptions`, `SchemaDtdMode`, `SchemaFileAccess`, `SchemaResolver`, `SchemaCatalog`, `XsdSchemaSet`, `XsdSchemaSetBuilder` (Decide: only if builders stay a host feature), `XsdValidator`, `SchemaValidatorOptions`, `ValidationMode`, `ValidationResult`, `ValidationError`, `Validity`, `ValidatedAttribute` (used by Transform), `SchemaErrors`, `SchemaErrorInfo`, `SchemaErrorFamily`. Users: Transform (`XsdSchemaSet` 5, `SchemaResolver` 2, `SchemaSecurityOptions`, `SchemaValidator`/`XsdValidator`/`ValidationResult` 1 each), Qt3Runner, XsdTestRunner, XsltRunner, T.Schema.
+
+| Namespace | Types | Class | Reason |
+| --- | --- | --- | --- |
+| `Xslt.Schema` | `XsdSchemaSet`, `XsdSchemaSetBuilder`, `SchemaErrors`, `SchemaErrorInfo`, `SchemaErrorFamily` | Keep (`XsdSchemaSetBuilder` Decide) | Result and error catalog. `SchemaErrors` (static, 16 own files) is mostly a constants table: Decide whether the codes are contract. |
+| `Xslt.Schema.Loading` | `XsdSchemaCompiler`, `SchemaCompilationResult`, `SchemaCompilationException`, `SchemaDiagnostic`, `SchemaDiagnosticSeverity`, `SchemaSecurityOptions`, `SchemaDtdMode`, `SchemaFileAccess`, `SchemaResolver`, `SchemaCatalog` | Keep | Loader entry point and its options (but see 3.3 for duplicated option enums). |
+| `Xslt.Schema.Loading` | `IBuiltInTypeProvider`, `ISimpleTypeCompleter`, `IComplexTypeCompleter`, `ISchemaCompletionStep`, `SchemaCompilationContext`, `SimpleTypesSeam`, `ContentModelsSeam` | Internalize | Construction seams between the schema sub-parts (T.Schema 1 each, IVT exists). The compiler's public properties `BuiltInTypes`, `SimpleTypeCompleter`, `ComplexTypeCompleter`, `CompletionSteps` must go internal with them. |
+| `Xslt.Schema.Validation` | `XsdValidator`, `SchemaValidatorOptions`, `ValidationMode`, `ValidationResult`, `ValidationError`, `Validity`, `ValidatedAttribute` | Keep | Validator entry point and results. |
+| `Xslt.Schema.Validation` | `SchemaValidator` (Transform 1), `IValidatedContentSink`, `ValidatedElementStart`, `ValidatedElementEnd`, `XdmTreeSink`, `IdentityConstraintTracker`, `IIdentityConstraintTracker`, `IdentityError`, `IdentityIdKind`, `IdentityResult` | Internalize (`SchemaValidator`: Transform uses it, needs `InternalsVisibleTo("Xslt.Transform")`) | Event-level validation plumbing. |
+| `Xslt.Schema.Components` | `XsdSimpleType`, `XsdComplexType`, `XsdElementDecl`, `XsdAttributeDecl`, `XsdAttributeUse`, `XsdAttributeGroup`, `XsdGroupDefinition`, `XsdIdentityConstraint`, `XsdModelGroup`, `XsdNotation`, `XsdParticle`, `XsdTerm`, `XsdWildcard`, `SchemaComponent`, `FacetSet`, `EnumerationValue`, `SimpleTypeValidator`, enums `Compositor`, `DeclarationScope`, `DerivationMethod`, `DerivationSet`, `IdentityConstraintCategory`, `NamespaceConstraintVariety`, `ProcessContents`, `WhiteSpaceHandling` | Decide (Q4) | The schema component model (read-only introspection of loaded schemas). Used by T.Schema only. Recommend Internalize for 1.0 (the same model is reachable through `ISchemaType` once that is settled), reopen if hosts need schema reflection. |
+| `Xslt.Schema.ContentModels` | `CompiledContentModel`, `ComplexTypeChecker`, `ContentModelCodes`, `ContentModelDiagnostic`, `ContentModelFactory`, `ContentModelMatcher`, `DerivationBuilders`, `AttributeResolution`, `ExpectedItem`, `MatchKind`, `MatchResult`, `ParticleRestriction`, `TypeDerivation`, `WildcardOperations` | Internalize | Implementation (T.Schema only, IVT exists). |
+| `Xslt.Schema.SimpleTypes` | `BuiltInSimpleTypes`, `SimpleTypeCheckError`, `SimpleTypeResult`, `ValueSpace`, `XsdPattern`, `XsdSimpleTypes` | Internalize | Implementation (T.Schema only). |
+
+## 2. Summary of the classification
+
+### 2.1 Intended entry points (about 15 types)
+
+| Task | Types |
+| --- | --- |
+| Evaluate XPath | `XPathExpression`, `StaticContext`, `DynamicContext`, `XPathLanguageVersion`, `XdmTreeBuilder`, `XdmDocument`, `XdmSequence` |
+| Extend with C# functions | `ExtensionFunctionSetBuilder`, `ExtensionFunctionSet` and attributes |
+| Run XSLT | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `XsltSecurityOptions` |
+| Run XQuery | `XQueryCompiler`, `XQueryExecutable`, `XQueryContext`, `XQueryEngine`, `IModuleResolver` |
+| Schemas | `XsdSchemaCompiler`, `XsdSchemaSet`, `XsdValidator` |
+| Errors | `XPathException`, `XPathErrorException`, `XPathStaticException`, `XsltStaticException`, `XsltDynamicException`, `SecurityPolicyException`, `SchemaCompilationException` |
+
+### 2.2 Counts (approximate, counted per name)
+
+| Assembly | Public types | Keep | Internalize | Decide |
+| --- | --- | --- | --- | --- |
+| `Xslt.XPath` | about 270 | about 75 | about 165 (Ast 96, function modules and formatting 25, schema seam 12, streaming 10, helpers) | about 30 |
+| `Xslt.XQuery` | 10 | 9 | 1 | 0 |
+| `Xslt.Transform` | 19 | 13 | 2 | 4 |
+| `Xslt.Schema` | 84 | about 22 | about 40 | about 22 (component model) |
+
+## 3. Naming and consistency issues of the intended surface
+
+3.1 **Static versus instance compile.** `XPathExpression.Compile(...)` is static, `XsltCompiler`, `XQueryCompiler` and `XsdSchemaCompiler` are instances, and `XQueryCompiler` mutates itself (`DeclareVariable` returns `this`, `StaticContext`, `Security`, `ModuleResolver` are settable) while `XsltCompiler` takes an immutable-looking `XsltCompilerOptions` in its constructor. Input overloads differ: `XsltCompiler.Compile(Uri baseUri, Stream)` only (no string, no `TextReader`, no file `Uri`), `XQueryCompiler.Compile(string)`, `XsdSchemaCompiler.Load(Uri | Stream | XmlReader)` plus `Add(XElement | XDocument)` plus `Compile()`. Proposal: all three languages get `Compiler` instance classes with options in the constructor and the same overload set (`string`, `Stream`+base URI, `TextReader`, `Uri`); keep `XPathExpression.Compile` static as a shortcut that forwards to an `XPathCompiler` (or document it as the one static form). Also `XsltCompiler`'s constructor registers global hooks (`FnTransformHook.RegisterDefault()`, `XsltXmlParserHook...`) as a side effect; `XQueryEngine.Install()` is an explicit static switch. Pick one pattern: explicit opt-in or constructor-bound.
+
+3.2 **Result sequence versus items.** One concept, five spellings: `XdmSequence` (struct) is returned by `XPathExpression.Evaluate` and `XQueryExecutable.Evaluate`; `ISequence` (interface) is the engine type used for parameters (`IDictionary<QName, ISequence>` on `XsltTransformation`, `IReadOnlyDictionary<QName, ISequence>` on `XQueryContext`, `ISequence?` `ResultSequence`, `InitialMatchSelection`); `XdmResult.Items` returns `XdmSequence` wrapping only the root node, while `XdmResult.ResultSequence` returns `ISequence?` that is null except for the initial-function entry point; `Document`/`Root` give the tree. `XdmResult.ItemMode`, `Events` are internal flags a caller cannot see. Proposal: public APIs take and return `XdmSequence` (or accept `IEnumerable<IItem>`), `ISequence` becomes internal or advanced; one property `XdmResult.Items` that is the real result (the document root for tree results, the items for item results); keep `Document` for tree access.
+
+3.3 **Security options in one place.** Four shapes today: `SecurityPolicy` (immutable record, XPath assembly, used by `DynamicContext.Security`, `XQueryCompiler.Security`, `XQueryContext.Security`, `FileModuleResolver`), `XsltSecurityOptions` (mutable builder with the same facets: `Dtd`, `FileAccess`, `AllowNetwork`, `Limits`, `Features`, `Redaction`, `ReadRules`, `WriteRules`, `Build()`, `From(policy)`), `SchemaSecurityOptions` with its own duplicate enums `SchemaFileAccess` (`Deny, BaseRelative, Unrestricted`) and `SchemaDtdMode` (`Prohibit, InternalSubset`) next to `FileAccessMode` and `DtdMode`, and loose flags on `XsltCompilerOptions` (`AllowDynamicEvaluation`, `MaxExpressionDepth`, where `Security.Features` already has `DynamicEvaluation`). `XsltCompilerOptions.Security` and `XsltTransformation.Security` are both settable, so which one wins is not visible from the type. Proposal: `SecurityPolicy` is the single public concept; `XsltSecurityOptions` stays only as the builder under a neutral name (`SecurityPolicyBuilder`, in `Xslt.XPath.Security`) used by XSLT, XQuery and Schema alike; delete `SchemaFileAccess` and `SchemaDtdMode` in favour of the shared enums; remove `AllowDynamicEvaluation` or make it a documented shortcut. This interacts with the open cost discussion of limits (SEC11-F11), so the type shape, not the checking mechanism, is what is frozen here.
+
+3.4 **Parameter bags.** Three styles for the same thing (external variables and parameters): `XsltTransformation` has public mutable collections (`Parameters`, `TemplateParameters`, `TunnelParameters`, `InitialFunctionArguments`) plus about 15 settable properties and callbacks; `XQueryContext` has a settable `IReadOnlyDictionary` and settable resolver delegates; `DynamicContext` has its own builder. Option bags are partial classes split per sprint (3.8) with mixed styles: some are `Func<>` properties (`StylesheetResolver`, `PackageResolver`, `DocumentResolver`, `CollectionResolver`, `UnparsedTextResolver`, `StreamResolver`), some interfaces (`IModuleResolver`, `IUnparsedTextResolver`), some delegates (`SchemaResolver`). Resolver name and signature differ (`Func<string, INode?>`, `Func<Uri, TextReader>`, `Func<Uri, Stream?>`, `Func<string, Stream?>`). Proposal: one `Parameters` shape (`IDictionary<QName, XdmSequence>` with string-name overloads), one resolver style (interfaces with a delegate convenience), keys as `QName` with an implicit conversion from `string`.
+
+3.5 **Option naming.** `XsltCompilerOptions`: `StreamingExecution`, `StreamabilityAnalysis`, `EnableAssertions`, `SchemaAware`, `PackageVersionPolicy` mix verbs and nouns; booleans for features that `LanguageFeatures` also covers. `XsltTransformation.RawResult`, `StreamingStats`, `Services` are runtime-only knobs whose names do not say what they are. `MultipleMatchPolicy.UseLast` is an XSLT 2.0 recovery choice that the 3.0 default overrides (document or collapse).
+
+3.6 **Error type hierarchy.** `XPathErrorException` (abstract, `Exception`) has four sealed or concrete children: `XPathException` (non-sealed class!), `XPathStaticException`, `XsltStaticException`, `XsltDynamicException`; `SecurityPolicyException` and `StreamWindowLimitException` derive from `XPathException` (dynamic family), `ExtensionRegistrationException` derives from `ArgumentException` (unrelated), `SchemaCompilationException` from `Exception`. XQuery reuses `XPathStaticException` and `XPathException` (no `XQuery*Exception`). A host must catch `XPathErrorException` to catch everything and cannot tell static from dynamic without the type check. Proposal: root `XsltProcessingException`-style base (or keep `XPathErrorException` and rename the namespace location to the root namespace), public sealed leaves for `Static`, `Dynamic`, `Security`, and `Schema`; seal `XPathException` or rename it `XPathDynamicException`; every exception carries `ErrorCode` (QName), `Location`; document that `ExtensionRegistrationException` is an argument error by design.
+
+3.7 **Namespaces.** `DtdMode`/`FileAccessMode` in namespace `Xslt.Transform` inside `Xslt.XPath`; the data model root namespace `Xslt.XPath.Xdm` also owns exceptions (`XPathException`, `XPathErrorException`); two classes named `SerializationParameters` (`Xslt.XPath.Serialization31`, `Xslt.Transform.Serialization`) with different shapes; `Xslt.XPath.Schema` vs assembly `Xslt.Schema`; XQuery lives in namespace `Xslt.XQuery` but its parser, evaluator and AST live in the `Xslt.XPath` assembly. `Xslt.XPath.Functions.Mathematics`, `Misc31`, `Maps`, `Json` names disappear with internalization. Proposal: move the six security types to `Xslt.XPath.Security`; keep one `SerializationParameters`; decide the root namespace layout before any rename (this is a breaking move, owner decision Q2).
+
+3.8 **Sprint tags in file names (56 files).** The partial-class and per-sprint file names are an internal history, not a structure. All paths are under `src/` except the last (tool):
+
+- `Xslt.Transform/XsltCompilerOptions.{E2,EX0,EX3,S1,S6,S6a,S9b,SC8,SEC3}.cs` (9)
+- `Xslt.Transform/XsltTransformation.{EX4,S8d,S9b,T11,T3,T9}.cs` (6)
+- `Xslt.Transform/Compilation/InstructionRegistry.{S1,S2,S3,S4,S5a,S5b,S6,S7,SC8,SC9}.cs` (10)
+- `Xslt.Transform/Static/Validator.{S1,S2,S3,S4,S5a,S5b,S6,S7,S9a}.cs` (9)
+- `Xslt.Transform/Static/XsltSchema.{S1,S2,S3,S4,S5a,S5b,S6,S7}.cs` (8)
+- `Xslt.Transform/Functions/FnTransform.S8d.cs`, `Functions/User/UserFunctions.S9b.cs`, `Functions/Xslt/DocumentLoading.S5b.cs`, `Functions/Xslt/MergeFunctions.S5b.cs`, `Functions/Xslt/XsltFunctionSet.S8d.cs`, `Functions/Xslt/XsltFunctionSet.S8e.cs`, `Functions/XsltXmlParserHook.S8d.cs` (7)
+- `Xslt.Transform/Grouping/CompositeMap.S8b.cs`, `Grouping/ForEachGroup.S8c.cs`, `Patterns/Pattern.S2.cs`, `Templates/BuiltInRules.S2.cs`, `Whitespace/SourceWhitespace.S8c.cs` (5)
+- `Xslt.XPath/Evaluation/AtomicTypes.S8d.cs` (1)
+- `tools/XsltRunner/StreamingBucket.S9a.cs` (1)
+
+Test project files and folders also carry tags and are not shipped: `tests/Xslt.Transform.Tests/{S8e,S9a,S9b}/`, `Schema/SC11bTests.cs`, `tests/Xslt.XPath.Tests/S8d/S8dFunctionTests.cs`, `XQuery/XQ4Tests.cs`, `XQ5Tests.cs`, `tests/Xslt.XQuery.Tests/{EX6ExtensionFunctionTests,SC11cSchemaTests,XQ5DirectConstructorTests,XQ6ModuleTests,XQ7OutputTests,XQ8LoadModuleTests,XQ9aStaticErrorTests,XQ9bDynamicTests,XQ9cTests}.cs`. Public docs and XML doc comments also quote tags (`T11`, `SC8`, `EX4`); check `///` text when the files are renamed.
+
+3.9 **Smaller items.** `Xslt.XPath` IVT attributes sit in `Parsing/AssemblyInfo.cs` (move to the csproj `InternalsVisibleTo` items like the other assemblies). `XPathExpression.CompileParsed` and `.Ast` expose the AST. `XQueryExecutable.IsUpdating => false` is a placeholder property. `XQueryExecutable.Evaluate` overloads take `DynamicContext`, `IItem?`+dictionary and `XQueryContext`; `XPathExpression.Evaluate` takes `DynamicContext` or `IItem?`: align. `XdmSequence` is a struct with an `Of` factory, `ISequence` an interface with `Seq` static helpers: one construction story.
+
+## 4. Internalization plan
+
+### 4.1 What breaks, by project
+
+| Project | Uses of to-be-internal types | Needs |
+| --- | --- | --- |
+| `Xslt.Transform` | Ast, parsers, evaluator, function modules, schema seam, hooks | Already covered by IVT from `Xslt.XPath`. No change. Needs IVT from `Xslt.Schema` for `SchemaValidator` (and any seam types it keeps using). |
+| `Xslt.XQuery` | Ast (5 files), `XPathParser` family, hooks | Covered by IVT. |
+| `Xslt.Schema` | `Xslt.XPath.Schema` seam (24 files), `Atomics`, `Xs*` value constructors, `RegexTranslator` | Add `InternalsVisibleTo("Xslt.Schema")` (and `"Xslt.Schema.Tests"`) to `Xslt.XPath`. |
+| `T.XPath` | Ast, parser, evaluator, function modules, streaming, schema | Covered by IVT. |
+| `T.Transform` | Ast (7), `XPathParser` (6), `PostureProbe` (10), security | `Xslt.XPath` IVT is **not** granted to `Xslt.Transform.Tests` today but it references Transform and XPath: add `InternalsVisibleTo("Xslt.Transform.Tests")` to `Xslt.XPath` (it already compiles against Ast, which is public now). |
+| `T.XQuery` | Ast (1 file), `XQueryParser` (2), `Seq`, `StaticNamespaces`, `XQueryStaticSettings` | Add `InternalsVisibleTo("Xslt.XQuery.Tests")` to `Xslt.XPath`; refactor the one Ast use if possible. |
+| `T.Schema` | Schema seam, component model | Schema IVT exists; add IVT from `Xslt.XPath` (see above). |
+| `T.XsltRunner` | `XPathExpression`, `XdmTreeBuilder` (public) | No change. |
+| `tools/XsltRunner` | `PostureProbe`, `FunctionLibrary`, `RegexTranslator`, `NodeAxes`, `Seq`, `Atomics`, `ISchemaContext`, `ArraySequence`, `NodeSerialization` | Tools have no IVT. Either IVT per tool (cheap, but it ties a shipped assembly to tool names) or refactor: a public streamability report entry (`XsltExecutable.StreamabilityReport`) instead of `PostureProbe`, `XdmSequence` instead of `ArraySequence`/`Seq`, node navigation via `INode`. |
+| `tools/Qt3Runner` | `CollationRegistry`, `Collations`, `CodepointCollation`, `DecimalFormat(Scope)`, `IEnvironmentProvider`, `IUnparsedTextResolver`, `IXmlParserHook`, `Atomics`, `XsltFnTransform`, `Serializer31`, `SerializationParameters` | Same choice. These are conformance runner hooks: an IVT for `Qt3Runner` is acceptable (it is a test harness, not a product), if the owner prefers to keep them public they belong to the "Decide" group. |
+| `tools/Benchmarks`, `SecurityFuzz`, `StreamBench`, `XsdTestRunner` | `ExecutionBudget`, `ExtensionInvokerMode`, security types, `XdmTreeBuilder` | `ExecutionBudget`, `ExtensionInvokerMode` need IVT or a public equivalent; the rest is intended public API. |
+
+Note `T.XPath` references `tools/Qt3Runner` and `T.Transform` references `tools/SecurityFuzz`; internalizing something those tools use makes test builds fail too.
+
+### 4.2 Order of work (each step a small commit with `dotnet build` and the relevant test project; no behaviour change, no rename)
+
+1. **Fix IVT first.** Move the IVT attributes to csproj items; add `Xslt.Schema`, `Xslt.Schema.Tests`, `Xslt.Transform.Tests`, `Xslt.XQuery.Tests`, and (if chosen) tool names to `Xslt.XPath`; add `Xslt.Transform` to `Xslt.Schema`. Build the whole solution. This changes nothing visible and unblocks every later step.
+2. **Settle packaging** (Q1) so the intended assembly set is known.
+3. **`Xslt.XPath.Ast`** (92 types, lowest risk: no tool or Schema user). Make `XPathExpression.Ast` and `CompileParsed` internal, replace `XQueryExecutable.Options` with a small public record. Build, run XPath, Transform and XQuery tests.
+4. **Parsers and evaluator**: `XPathParser`, `XQueryParser`, `XPathEvaluator`, `Coercion`, `AtomicMap`, `XQueryStaticSettings`.
+5. **Function modules and formatting**: all `*FunctionsModule`, `FunctionModules`, `FunctionRegistry`, `IFunctionModule`, `Formatting` types, then `FunctionLibrary` and `XPathFunction` if Q6 agrees (refactor `XsltRunner`).
+6. **Hooks and registries**: `Transform/XQuery/XmlParserHookRegistry`, `ITransformHook`, `IXQueryModuleLoader`, `ISerializerHook`, `IFunctionItemResolver`, `StandaloneSerializerHook`, `XQueryModuleHost`.
+7. **Schema seam** (`Xslt.XPath.Schema`): internalize after step 1; then the `Xslt.Schema` internals (`ContentModels`, `SimpleTypes`, `Loading` seams, `Validation` plumbing, `Components` if Q4 agrees). `Xslt.Schema.Tests` already has IVT.
+8. **Xdm leftovers**: function item subclasses, `ItemBase`, `ArraySequence`, `MapKeyComparer`, `ContentBuilder`, `ConstructionOptions`, `NodeAxes`, then `Seq` and `Atomics` (after Qt3Runner and XsltRunner are refactored or given IVT).
+9. **Streaming layer, Transform leftovers** (`PostureProbe`, `NodeSerialization`, `XsltFnTransform`, `IResultSink`) according to Q5 and Q6.
+10. **Then, after owner approval of Q2 and Q3**, the consistency work of section 3 (moving `DtdMode`/`FileAccessMode`, merging `SerializationParameters`, the compile-API shape, the exception hierarchy), each as its own change with a deprecation note in the changelog, and finally the file renames of 3.8 (pure `git mv`, no content change, one commit per folder).
+
+After steps 3 to 9 an API-snapshot test (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or a reflection-based list in a unit test) should pin the surface so it cannot grow by accident; this needs a package that may not be available offline, hence the reflection test as fallback.
+
+## 5. Open questions for the owner
+
+1. **Which assemblies ship?** Today `Xslt.Transform` depends on the unpackaged `Xslt.Schema`, and XQuery is neither packaged nor mentioned in the XPath README. Recommendation: pack all four (`Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`) in lockstep; the alternative (merging Schema into Transform) saves a package but is a large move. Correct the XPath README either way.
+2. **Namespace and rename policy before 1.0.** May the security types move to `Xslt.XPath.Security`, the exceptions out of `Xslt.XPath.Xdm`, and `XsltSecurityOptions` get a neutral name? Recommendation: yes, now, while versions are `0.x-preview` and the docs say the API is not frozen; one breaking release, noted in the changelog.
+3. **One serialization type and one result shape.** Which `SerializationParameters` survives, is `Serializer31`/`NodeSerialization` public, and is the public sequence type `XdmSequence` (with `ISequence` internal)? Recommendation: keep the `Xslt.XPath.Serialization31` class (the F&O one both XPath and XQuery use), internalize `Serializer31` and `NodeSerialization` (serialization stays reachable through `XdmResult.Serialize` and `XQueryExecutable.Serialize`), `XdmSequence` public everywhere.
+4. **Schema surface.** Should the schema component model (`Xslt.Schema.Components`) and the `Xslt.XPath.Schema` seam be public for host reflection on loaded schemas? Recommendation: no for 1.0; internalize and add IVT, reopen on demand.
+5. **Streaming and analysis as product API.** Is the streaming cursor (`Xslt.XPath.Xdm.Streaming`) and `PostureProbe` (streamability report) a feature of the library? Recommendation: keep `StreamingCursor` and `StreamingOptions` public only if the owner wants a documented large-document read API; internalize the rest; expose analysis through a `XsltExecutable` report property rather than `PostureProbe`.
+6. **Hooks and registries.** `IEnvironmentProvider`, `IUnparsedTextResolver`, `IXmlParserHook`, collations, `DecimalFormat`, `FunctionLibrary`, `ExecutionBudget`, `IResultSink`, `ExtensionTypeMapper`: real host extension points or runner scaffolding? Recommendation: keep `IUnparsedTextResolver`, `IEnvironmentProvider` and collation registration (hosts do need them, document them), internalize the rest, give `Qt3Runner` an IVT instead of keeping its hooks public.
+7. **Data model surface.** Keep all 24 `Xs*` value classes public, and internalize the static helper bags `Seq` and `Atomics`? Recommendation: keep the classes (typed values are the API), internalize `Seq` and `Atomics`, and give `XdmSequence` the construction helpers hosts need. Check public constructors of `Xs*` before the freeze.
+8. **Tools and IVT.** May the conformance and benchmark tools get `InternalsVisibleTo` instead of forcing public types? Recommendation: yes for `Qt3Runner`, `XsltRunner`, `Benchmarks` and `SecurityFuzz` as a temporary measure, with the aim to shrink the list; it keeps the shipped surface small without rewriting the harnesses. (IVT to a tool assembly does not ship anything; the assembly name only appears in metadata.)
