@@ -291,3 +291,7 @@ Steps 4a to 4e are independent of each other and of step 2 except through shared
 | R3 | Carry only with limits | A keep two modes; B always carry after LIM4a; C always carry now | **B** | needs LIM4a |
 
 Short answer form: `D1=B D2=B D3=B D4=A D5=A D6=C S1=C S2=A S3=A S4=B S5=A R1=B R2=B R3=B`, or "all recommended". If only one thing is changed, the most consequential choices are S1 (whether the default has a time bound) and D3 (whether XPath-only and XQuery are in scope of the secure default).
+
+## 8. Owner decision (2026-11-16)
+
+All recommendations accepted: D1=B D2=B D3=B D4=A D5=A D6=C S1=C S2=A S3=A S4=B S5=A R1=B R2=B R3=B.
