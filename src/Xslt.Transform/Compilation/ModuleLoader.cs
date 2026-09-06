@@ -29,7 +29,10 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
         // The principal module may itself be addressed by a fragment identifier (a stylesheet embedded in a source document).
         string? fragment = baseUri.IsAbsoluteUri && baseUri.Fragment.Length > 1 ? Uri.UnescapeDataString(baseUri.Fragment[1..]) : null;
         var moduleUri = WithoutFragment(baseUri);
-        _access = new global::Xslt.XPath.Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
+        // The readable root is the directory of the principal module, which the host named. The stylesheet of a nested run (fn:transform) has the roots of its caller instead:
+        // its module URI is the caller's stylesheet-base-uri or stylesheet-location.
+        _access = Functions.NestedCompilation.ScopeOf(options, security)
+                  ?? new global::Xslt.XPath.Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
         var doc = Parse(moduleUri, stream);
         LoadModule(doc, moduleUri, [Key(baseUri) + (fragment == null ? "" : "#" + fragment)], fragment);
     }

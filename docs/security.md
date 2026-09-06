@@ -85,12 +85,30 @@ Notes. NonBacktracking is not used: `RegexOptions.NonBacktracking` changes captu
 
 | Inherited | How |
 |---|---|
+| Roots | the readable and writable directories of the caller, see "The nested-run rule" below. A nested run adds none |
 | Policy | the caller's policy object (`policy.NarrowedBy(executable.Policy)`): a nested run can only narrow, never widen. `SecurityPolicy.NarrowedBy(other)` is public: it intersects features, file modes, schemes, hosts, ports and directories, takes the smaller limit and the more restrictive DTD mode, combines `Custom` rules with "and", and keeps redaction if either asks |
 | Budget | the SAME `ExecutionBudget` (fuel, deadline, cancellation token), not reset; each `fn:transform` call is also one step |
 | Expression depth | `MaxExpressionDepth` of the caller's compiler options, narrowed by the policy limit; since SEC9 the policy's `Limits.MaxExpressionDepth` also applies to ordinary stylesheet compilation (the smaller of option and policy). This closes the known bypass in which a nested stylesheet got the default 500 |
 | Nesting | `Limits.MaxNestedTransforms`: how many `fn:transform` runs may sit inside one another (`XSEC0002`); `Restricted` sets 8. Each nested run is a thread with a large stack, so a stylesheet that transforms itself needs this bound (or a step budget) |
 | Output limit | the same `MaxOutputCharacters` applies to every final result, with a counter per result (not shared: what a nested result contributes to its parent is counted again there when copied) |
 | `AllowDynamicEvaluation`, `PackageResolver`, document and collection resolvers | as before |
+
+**The nested-run rule: a URI that the stylesheet or query supplies never creates or widens a root.** Under `BaseRelative` the readable roots of a top-level run are the directory of the stylesheet the host compiled, the directory of the initial context document the host supplied and `AllowedDirectories`; the writable root is the directory of the host's `BaseOutputUri` plus `AllowedOutputDirectories`. Everything that runs inside that run has exactly those roots, under the caller's policy or a narrowing of it (`AccessScope(caller, policy)`; no constructor of a nested scope takes a URI):
+
+| Carrier of a URI | What the URI does | What it does not do |
+|---|---|---|
+| `fn:transform`: `stylesheet-base-uri`, the base URI of `stylesheet-node`, `stylesheet-location`, `package-location` | base URI of the nested stylesheet: resolves its relative references (`xsl:include`, `doc('x.xml')`, `static-base-uri()`); a location is opened only if the caller may read it | make the directory readable for the nested run, its `xsl:include`/`xsl:import`, its external entities, its `xsl:import-schema` or its static expressions |
+| `fn:transform`: the base URI of `source-node`, `initial-match-selection`, `global-context-item` | base URI of those nodes | become a root (the initial context document is a root only for the run the host starts) |
+| `fn:transform`: `base-output-uri` | names the principal result in the result map and resolves `xsl:result-document href` | make a directory writable: a nested run writes no file, its secondary results come back in the map |
+| `xml:base` in a stylesheet, `base-uri` of `xsl:evaluate` | static base URI of the expressions below it | move the roots of the run, of a `fn:transform` called there or of a module loaded there |
+| XQuery `declare base-uri`, location hints of `import module` and of `fn:load-xquery-module` | resolve relative references and hints | move the roots of the query: they are the directory of the base URI the host gave the compiler (`XQueryCompiler.StaticBaseUri`) and `AllowedDirectories`; a module loaded inside an XSLT run has the roots of that run |
+| Static expressions (`use-when`, static variables, shadow attributes) | evaluated under the policy of the compiler since this fix (before it they ran under no policy: `doc()` read any local file) | read outside the directory of the module (an `xml:base` does not count) and `AllowedDirectories`; in the stylesheet of a nested run, outside the roots of the caller |
+
+A read that is refused directly is refused through every one of these (`XSEC0001`; a `stylesheet-location` that may not be read is "cannot be loaded", `FOXT0002`); under `Permissive` (unrestricted reads) all of them read, as the direct read does. Consequences for hosts: a nested stylesheet given as text now reads below the caller's roots even without a base URI (before, it had no roots at all), and a nested stylesheet loaded from one of the `AllowedDirectories` reads below the caller's roots, not below its own directory, unless that directory is itself a root. A host that wants nested stylesheets to read somewhere names the directory in `AllowedDirectories`. The rule is row 30 of the capability matrix; one test per carrier in `Security/Hostile/CallerSuppliedBaseUriTests.cs` (XSLT) and `Xslt.XQuery.Tests/XQueryCallerSuppliedBaseUriTests.cs` (XQuery, `fn:load-xquery-module`), under the library defaults, `Legacy`, `Restricted` with the dynamic features on and `Permissive`.
+
+Not covered by the rule: a `FileModuleResolver` that a host constructs itself and installs as `XQueryCompiler.ModuleResolver` reads below the directory of the importing module's static base URI, which `declare base-uri` moves (the engine's own default loader does not); and the roots of a top-level run are still implied by locations (stylesheet, context document) rather than named by the host (solution review A4).
+
+**`xsl:evaluate` expression cache.** Each `xsl:evaluate` instruction caches the expressions it compiled, keyed by text, base URI, namespace context and parameter names. The cache belongs to the compiled stylesheet and its keys come from the input, so it holds at most 512 entries (`EvaluateInstruction.MaxCachedExpressions`) and is emptied when full; expressions are compiled outside its lock, so a slow compilation in one run does not block the other runs of the same executable.
 
 Not inherited: host extension functions and `Services` (EX4). The nested stylesheet is compiled without a function set, so nothing there could use the services; a host that wants dynamic code to call host functions must register them with `VisibleInDynamicEvaluation()` for `xsl:evaluate` (the nested `fn:transform` stylesheet does not get them).
 
@@ -154,7 +172,7 @@ Tests and tools only: nothing in the engine changed for this package except the 
 
 | What | Where |
 |---|---|
-| Hostile-input tests, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `NestedRunHostileTests`, `RedactionTests`, `CapabilityMatrixTests`) |
+| Hostile-input tests, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `NestedRunHostileTests`, `CallerSuppliedBaseUriTests`, `RedactionTests`, `CapabilityMatrixTests`) |
 | XPath-only and XQuery side (module imports, `doc()` under Restricted, limits, try/catch) | `tests/Xslt.XPath.Tests/HostileXPathXQueryTests.cs` |
 | Depth bombs and the process-killing cases | `tools/SecurityFuzz` (`probe`), run by `NestingBombTests` in a child process |
 | Fuzz harness | `tools/SecurityFuzz` (`fuzz`) |

@@ -25,6 +25,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
     private readonly SecurityPolicy? _policy;
     private readonly ExecutionBudget? _budget;
     private readonly XPath.Extensions.ExtensionFunctionSet? _hostFunctions;
+    private readonly AccessScope? _scope;
 
     /// <param name="resolver">Finds the modules (trusted, outside the policy); null: location hints are read as files through the policy, and without a policy no module is found.</param>
     /// <param name="security">The policy of the host's run (narrowed with the policy of the calling context), or null.</param>
@@ -33,8 +34,10 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         : this(resolver, security, budget, null) { }
 
     /// <param name="hostFunctions">EX6: the host extension functions a loaded module inherits (already restricted to those visible to dynamic code); null: none.</param>
-    internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, XPath.Extensions.ExtensionFunctionSet? hostFunctions)
+    /// <param name="scope">The access scope of the host's run (an XSLT run, or the run a module was loaded in); null: the roots of the calling context.</param>
+    internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, XPath.Extensions.ExtensionFunctionSet? hostFunctions, AccessScope? scope = null)
     {
+        _scope = scope;
         _hostFunctions = hostFunctions;
         _resolver = resolver;
         _policy = security;
@@ -56,7 +59,10 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         if (o.Version is { } v && v != 1.0m && v != 3.0m && v != 3.1m)
             throw new XPathException("FOQM0006", $"{Fn}: no XQuery {v} processor is available (1.0, 3.0 and 3.1 are supported)");
 
-        var resolver = _resolver ?? (policy != null ? new FileModuleResolver(policy) : null);
+        // The module, the modules it imports and whatever it reads are below the roots of the caller: the scope of the run, else that of the calling context. The location hints
+        // and the static base URI of the call (xml:base, the base-uri of xsl:evaluate, declare base-uri) only say where to look, they never make a directory readable.
+        var scope = policy == null ? null : _scope?.Under(policy) ?? PolicyAccess.ScopeFor(context, policy);
+        var resolver = _resolver ?? (policy != null ? new FileModuleResolver(policy, scope) : null);
         IReadOnlyList<XQueryModuleSource>? sources = null;
         if (resolver != null)
         {
@@ -67,7 +73,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
             throw new XPathException("FOQM0002", $"{Fn}: no module can be found for the namespace '{moduleUri}'");
         var source = sources[0];
 
-        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions };
+        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions, HostScope = scope };
         if (context.Static.Schema.IsSchemaAware) compiler.StaticContext = compiler.StaticContext.WithSchema(context.Static.Schema);   // the loaded module sees the schema of the caller (SC11c)
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
@@ -80,7 +86,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         if (_depth >= MaxNesting || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new XPathException("XQDY9001", $"{Fn}: modules are loaded too deeply nested (probable infinite recursion)");
         _depth++;
-        try { return library.Load(context, o.ContextItem, o.Variables, policy); }
+        try { return library.Load(context, o.ContextItem, o.Variables, policy, scope); }
         finally { _depth--; }
     }
 

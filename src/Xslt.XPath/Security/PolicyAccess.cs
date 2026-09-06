@@ -10,7 +10,7 @@ namespace Xslt.XPath.Security;
 /// of <see cref="DynamicContext"/> (no field, so contexts without a policy do not grow) and is shared by the copies of the context, so the caches are per run:
 /// a new state, and with it an empty cache, starts whenever a host sets <see cref="DynamicContext.Security"/>. Nothing is static, so nothing leaks between runs or tenants.
 /// </summary>
-internal sealed class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = false)
+internal class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = false)
 {
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
@@ -21,6 +21,17 @@ internal sealed class SecurityState(SecurityPolicy policy, bool carry, bool xslt
     public bool Carry { get; } = carry;
     public Dictionary<string, INode>? Documents { get; set; }
     public Dictionary<(string Uri, string Encoding), string>? Texts { get; set; }
+}
+
+/// <summary>
+/// The state of an evaluation whose readable roots are fixed by its host and not by the static base URI of the expression that reads: an XQuery run (the base URI the host gave
+/// the compiler; a <c>declare base-uri</c> of the query does not move the roots), a static expression of a stylesheet (the module, not an <c>xml:base</c>), and anything that runs
+/// inside another run (the roots of that run). A subclass, so that the state of an XSLT run does not grow; the scope is built on the first read.
+/// </summary>
+internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited) : SecurityState(policy, carry: true)
+{
+    private AccessScope? _scope = inherited?.Under(policy);
+    public AccessScope Scope => _scope ??= new AccessScope(Policy, [rootBaseUri]);
 }
 
 /// <summary>
@@ -41,7 +52,12 @@ internal static class PolicyAccess
 
     private static SecurityState StateFor(DynamicContext c, SecurityPolicy policy) => c.SecurityState ?? c.EnsureSecurityState(policy);
 
-    private static AccessScope ScopeFor(DynamicContext c, SecurityPolicy policy) => new(policy, [c.Static.BaseUri]);
+    /// <summary>
+    /// The access scope of a read in the context <paramref name="c"/> under <paramref name="policy"/>: the roots its host fixed (<see cref="RootedSecurityState"/>), else the directory of
+    /// the static base URI. The second form is for XPath expressions a host evaluates itself: there the static base URI is the host's, an XPath expression cannot change it.
+    /// </summary>
+    internal static AccessScope ScopeFor(DynamicContext c, SecurityPolicy policy) =>
+        c.SecurityState is RootedSecurityState rooted ? rooted.Scope.Under(policy) : new(policy, [c.Static.BaseUri]);
 
     /// <summary>Loads (or returns the cached) document <paramref name="abs"/> under <paramref name="policy"/>; XSEC0001 when denied, FODC0002 when it cannot be loaded.</summary>
     public static INode LoadDocument(DynamicContext c, SecurityPolicy policy, string abs)

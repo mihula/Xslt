@@ -60,14 +60,22 @@ public sealed class InMemoryModuleResolver : IModuleResolver
 /// The default loader: reads the location hints as files (and, if the policy enables it, http/https resources) through the <see cref="SecurityPolicy"/> of the
 /// compiler, relative hints against the base URI of the importing module. Without hints nothing can be located. A denied access is <c>XSEC0001</c>
 /// (non-catchable); a hint that cannot be read is skipped, and an import left with no module is XQST0059.
+/// <para>The engine's own instances (a compiler or <c>fn:load-xquery-module</c> without a host resolver) read below the roots of the compilation or run: the base URI the host gave the
+/// compiler and the directories of the policy; a <c>declare base-uri</c> in a query resolves the hints but does not move those roots. An instance a host creates itself has no such
+/// roots: it reads below the directory of the base URI it is called with (the static base URI of the importing module) and the directories of the policy.</para>
 /// </summary>
 public sealed class FileModuleResolver(SecurityPolicy policy) : IModuleResolver
 {
+    private readonly AccessScope? _scope;
+
+    /// <summary>The resolver of one compilation or run: every hint is read under <paramref name="scope"/> (roots that no location hint and no declared base URI can move).</summary>
+    internal FileModuleResolver(SecurityPolicy policy, AccessScope? scope) : this(policy) => _scope = scope;
+
     /// <inheritdoc />
     public IReadOnlyList<XQueryModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri)
     {
         var result = new List<XQueryModuleSource>();
-        var scope = new AccessScope(policy, [baseUri]);
+        var scope = _scope ?? new AccessScope(policy, [baseUri]);
         foreach (var hint in locationHints)
         {
             if (Absolute(hint, baseUri) is not { } abs || !Uri.TryCreate(abs, UriKind.Absolute, out var uri)) continue;

@@ -54,7 +54,20 @@ public sealed class XQueryCompiler
         ExtensionFunctions is { Functions.Count: > 0 } set && !StaticContext.ExtensionFunctions.Contains(set) ? StaticContext.WithExtensionFunctions(set) : StaticContext;
 
     private XQueryModuleHost NewHost() =>
-        new(_moduleResolver, Security, null, ExtensionFunctions?.DynamicSubset());
+        new(_moduleResolver, Security, null, ExtensionFunctions?.DynamicSubset(), HostScope);
+
+    /// <summary>
+    /// The access scope of the run this compiler works for (a module loaded by <c>fn:load-xquery-module</c>): what is compiled here reads below the roots of that run. Null for a
+    /// compiler of a host, whose roots are the directory of <see cref="StaticBaseUri"/> as the host set it.
+    /// </summary>
+    internal XPath.Security.AccessScope? HostScope { get; set; }
+
+    /// <summary>
+    /// The scope the modules of one compilation are read under: fixed before the prolog is looked at, so a <c>declare base-uri</c> or a location hint resolves against the declared
+    /// base URI but never makes another directory readable. <paramref name="location"/> is where the host says a library module came from.
+    /// </summary>
+    private XPath.Security.AccessScope? CompilationScope(string? location = null) =>
+        Security == null ? null : HostScope?.Under(Security) ?? new XPath.Security.AccessScope(Security, [StaticContext.BaseUri, location]);
 
     private IModuleResolver? _moduleResolver;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParsedModule> _moduleCache = new();
@@ -82,9 +95,9 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
-        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, CompilationScope()) : null);
         var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
-        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost() };
+        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost(), RootBaseUri = StaticContext.BaseUri, HostScope = HostScope };
     }
 
     /// <summary>
@@ -99,7 +112,7 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema);
         if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
-        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, CompilationScope(location)) : null);
         var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
         return new XQueryLibrary(module, program, NewHost());
     }
@@ -121,6 +134,23 @@ public sealed class XQueryExecutable
 
     /// <summary>The loader of <c>fn:load-xquery-module</c> for runs of this query: the compiler's module resolver and policy (an explicit loader on the run's context wins).</summary>
     internal XQueryModuleHost? ModuleHost { get; init; }
+
+    /// <summary>The static base URI the host gave the compiler (before the prolog): its directory is the readable root of a run under a policy, whatever <c>declare base-uri</c> says.</summary>
+    internal string? RootBaseUri { get; init; }
+
+    /// <summary>The access scope of the run this query was compiled for, or null for a query of a host (see <c>XQueryCompiler.HostScope</c>).</summary>
+    internal XPath.Security.AccessScope? HostScope { get; init; }
+
+    /// <summary>
+    /// Puts the run under its policy (the context's, else the compiler's) with the roots of the host: the built-in readers of <c>fn:doc</c>, <c>fn:unparsed-text*</c> and
+    /// <c>fn:json-doc</c> and the default module loader read below <see cref="RootBaseUri"/> and the directories of the policy, never below a base URI the query declares.
+    /// A new state per run, so the document cache is per run (SEC8).
+    /// </summary>
+    private void Secure(DynamicContext c)
+    {
+        if (c.SecurityState is XPath.Security.RootedSecurityState) return;
+        if ((c.Security ?? Security) is { } policy) c.SetRootedSecurity(policy, RootBaseUri, HostScope);
+    }
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
     public bool IsUpdating => false;
@@ -147,7 +177,7 @@ public sealed class XQueryExecutable
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
         if (ModuleHost != null && !root.HasExplicitXQueryLoader) root.XQueryLoader = ModuleHost;
-        if (Security != null && root.Security == null) root.Security = Security;  // SEC8: a new state per run, so the document cache is per run
+        Secure(root);
 
         if (m.ContextItem is { } ci)
         {
@@ -242,7 +272,7 @@ public sealed class XQueryExecutable
     private DynamicContext Dynamic(XQueryContext? context)
     {
         var dyn = (context ?? new XQueryContext()).CreateDynamicContext();
-        if (Security != null && dyn.Security == null) dyn.Security = Security;
+        Secure(dyn);
         return dyn;
     }
 

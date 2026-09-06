@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// The Restricted-versus-Permissive matrix: one test per capability row of docs/security-analysis.md section 2, asserting the documented behaviour of the shipped presets
+/// The Restricted-versus-Permissive matrix: one test per capability row of docs/security-analysis.md section 2 (row 30, caller-supplied base URIs, was added after the solution review), asserting the documented behaviour of the shipped presets
 /// (and of Legacy/no policy where the document says it differs). <see cref="EveryRowOfTheDocumentIsCovered"/> reads the document and fails when a row has no test.
 /// </summary>
 public sealed class CapabilityMatrixTests : IDisposable
@@ -399,6 +399,27 @@ public sealed class CapabilityMatrixTests : IDisposable
         Assert.Equal("ok", ParamsCode(Out("params.xml"), Permissive));
     }
 
+    [Fact]
+    public void Row30_CallerSuppliedBaseUri_NeverCreatesARoot()
+    {
+        // The read that is refused directly (row 3) is refused inside fn:transform whatever base URI the stylesheet gives the nested run, in every policy that confines reads:
+        // Restricted with fn:transform on, the Legacy policy and the library defaults. Permissive reads any file either way. One test per carrier of a URI: CallerSuppliedBaseUriTests.
+        string read = $"<xsl:value-of select=\"unparsed-text('{Out("out.txt")}')\"/>";
+        string inner = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{H.Xsl}\"><xsl:output method=\"text\"/><xsl:template match=\"/\">{read}</xsl:template></xsl:stylesheet>";
+        string Nested(string options) =>
+            $"<xsl:variable name=\"s\" as=\"xs:string\">{inner.Replace("<", "&lt;")}</xsl:variable><xsl:value-of select=\"transform(map{{'stylesheet-text': $s, 'source-node': ., 'delivery-format': 'serialized'{options}}})?output\"/>";
+        string baseUri = $", 'stylesheet-base-uri': '{Out("x.xsl")}'";
+        foreach (var confined in new SecurityPolicy?[] { H.RestrictedWithDynamic, SecurityPolicy.Legacy, null })
+        {
+            string Outcome(string body) { try { return H.Out(H.Sheet(body), confined, baseUri: Main); } catch (XPathErrorException e) { return e.ErrorCode; } }
+            Assert.Equal("XSEC0001", Outcome(read));
+            Assert.Equal("XSEC0001", Outcome(Nested("")));
+            Assert.Equal("XSEC0001", Outcome(Nested(baseUri)));
+            Assert.Equal("XSEC0001", Outcome(Nested(baseUri + $", 'base-output-uri': '{Out("o.xml")}'")));
+        }
+        Assert.Equal("out text", Run(Nested(baseUri), Permissive));
+    }
+
     // ---------------------------------------------------------------- the document is the source of truth
 
     [Fact]
@@ -420,6 +441,6 @@ public sealed class CapabilityMatrixTests : IDisposable
             .Select(m => int.Parse(m.Name.Substring(3, 2))).ToHashSet();
         var missing = rows.Where(r => !covered.Contains(r)).ToList();
         Assert.True(missing.Count == 0, "capability rows without a matrix test: " + string.Join(", ", missing));
-        Assert.True(rows.Count >= 29, "the document lists fewer rows than expected: " + rows.Count);
+        Assert.True(rows.Count >= 30, "the document lists fewer rows than expected: " + rows.Count);
     }
 }

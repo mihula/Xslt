@@ -17,6 +17,7 @@ public static class XQueryEngine
     {
         XQueryHookRegistry.Default = new XQueryModuleHost(moduleResolver);
         XQueryHookRegistry.RunFactory = (policy, budget) => new XQueryModuleHost(moduleResolver, policy, budget);
+        XQueryHookRegistry.ScopedRunFactory = (policy, budget, access) => new XQueryModuleHost(moduleResolver, policy, budget, null, access);
     }
 
     /// <summary>Removes the installation (the function raises FOQM0006 again).</summary>
@@ -24,5 +25,6 @@ public static class XQueryEngine
     {
         XQueryHookRegistry.Default = null;
         XQueryHookRegistry.RunFactory = null;
+        XQueryHookRegistry.ScopedRunFactory = null;
     }
 }

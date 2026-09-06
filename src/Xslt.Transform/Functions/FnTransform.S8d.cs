@@ -14,7 +14,13 @@ namespace Xslt.Transform.Functions;
 /// stylesheet and delivers the result map. Installed on the global context of every run and, for contexts the engine does not create (static
 /// evaluation), through <see cref="TransformHookRegistry.Default"/>.
 /// </summary>
-internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null, ExecutionBudget? budget = null, int depth = 0) : ITransformHook
+/// <remarks>
+/// Containment (docs/security.md, "Nested runs"): the nested stylesheet is compiled and run below the readable roots of its caller, which is the run that calls the function
+/// (<paramref name="run"/>) or, for an expression evaluated outside a run, the scope of the calling context. The options that carry a URI (<c>stylesheet-base-uri</c>,
+/// <c>stylesheet-location</c>, <c>base-output-uri</c>, the base URIs of <c>stylesheet-node</c>, <c>source-node</c> and <c>global-context-item</c>) and the static base URI of the call
+/// resolve relative references and name things; none of them creates or widens a root.
+/// </remarks>
+internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null, Runtime.RunState? run = null, int depth = 0) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
@@ -27,8 +33,11 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         // SEC9: the switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
         if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
         if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
+        var budget = run?.Budget;
         budget?.Tick();
-        try { return Run(options, c, policy); }
+        // The roots of the caller: those of the calling run, else those of the calling context (the roots its host fixed, or the directory of the host's static base URI).
+        var access = run != null ? run.Access.Under(policy) : PolicyAccess.ScopeFor(c, policy);
+        try { return Run(options, c, policy, budget, access); }
         catch (XPathErrorException e) when (e is not XPathException) { throw new XPathException(e.ErrorCode, e.Message); }
     }
 
@@ -89,7 +98,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ the function
 
-    private ISequence Run(XdmMap o, DynamicContext c, XPath.Security.SecurityPolicy policy)
+    private ISequence Run(XdmMap o, DynamicContext c, XPath.Security.SecurityPolicy policy, ExecutionBudget? budget, AccessScope access)
     {
         // ---- option validation
         decimal version = 3.0m;
@@ -147,12 +156,13 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         if (requested != null && !RequestedPropertiesAvailable(requested)) throw Invalid("the requested processor properties are not available", "FOXT0001");
 
         // ---- the stylesheet
-        var (executable, source) = Compile(o, c, staticBase, stylesheetBase, staticParams, policy);
+        var (executable, source) = Compile(o, c, staticBase, stylesheetBase, staticParams, policy, access);
 
         // ---- the run
         var t = executable.CreateTransformation();
         // SEC9: the nested run has the policy of its caller (narrowed by the executable's own, which is the same object today, so it can never widen), the SAME budget (fuel, deadline, token), and counts one level deeper.
         t.SetPolicy(policy.NarrowedBy(executable.Policy));
+        t.InheritAccess(access);   // the roots of the caller; the base URIs of the nested stylesheet and of its source are not roots
         t.SharedBudget = budget;
         t.NestingDepth = depth + 1;
         t.RawResult = delivery == "raw";
@@ -258,7 +268,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ compiling the stylesheet
 
-    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams, XPath.Security.SecurityPolicy security)
+    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams, XPath.Security.SecurityPolicy security, AccessScope access)
     {
         string? location = StringOpt(o, "stylesheet-location") ?? StringOpt(o, "package-location");
         var node = Opt(o, "stylesheet-node") ?? Opt(o, "package-node");
@@ -269,8 +279,9 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         if (given != 1) throw Invalid("exactly one of stylesheet-location, stylesheet-node, stylesheet-text and package-name must be supplied");
         if (node != null && !(node.Count == 1 && node[0] is INode)) throw TypeError("stylesheet-node", "a single node");
 
-        // The nested stylesheet and its modules are read under the security policy of the running transformation (the policy of the caller).
-        var access = new AccessScope(security, [parent?.BaseUri, staticBase]);
+        // The nested stylesheet, its modules, its external entities, its schema documents and its static expressions are read under the policy and below the roots of the caller
+        // (access). The compiler finds that scope through the resolver below (NestedCompilation.Of): the options object has no field for it, so that an ordinary compilation costs nothing.
+        var nested = new NestedCompilation(c, access);
         var options = new XsltCompilerOptions
         {
             Security = XsltSecurityOptions.From(security),
@@ -279,7 +290,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
             AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)
             MaxExpressionDepth = parent?.Options?.MaxExpressionDepth ?? 500,   // SEC9: the depth limit of the caller (the policy limit narrows it further in the compiler)
             PackageResolver = parent?.Options?.PackageResolver,
-            StylesheetResolver = uri => OpenStylesheet(uri, c, access),
+            StylesheetResolver = nested.Open,
         };
         if (staticParams != null) foreach (var (n, v) in staticParams) options.StaticParameters[n] = v;
         var compiler = new XsltCompiler(options);
@@ -303,7 +314,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         {
             string abs = ResolveAgainst(staticBase, location, "stylesheet-location");
             baseUri = new Uri(abs);
-            stream = OpenStylesheet(baseUri, c, access) ?? throw Invalid($"the stylesheet '{abs}' cannot be loaded");
+            stream = nested.Open(baseUri) ?? throw Invalid($"the stylesheet '{abs}' cannot be loaded");
         }
         else if (node != null)
         {
@@ -325,18 +336,6 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         }
     }
 
-    /// <summary>Opens a stylesheet module: a local file first, then whatever the calling context's document resolver knows.</summary>
-    private static Stream? OpenStylesheet(Uri uri, DynamicContext c, AccessScope access)
-    {
-        if (!uri.IsAbsoluteUri) return null;
-        try
-        {
-            if (uri.IsFile && access.Open(uri) is { } file) return file;
-            if (c.DocumentResolver?.Invoke(uri.AbsoluteUri) is { } doc) return new MemoryStream(Encoding.UTF8.GetBytes(NodeSerialization.ToXmlFragment(doc)));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XPathErrorException or AccessDeniedException) { }
-        return null;
-    }
 
     // ------------------------------------------------------------------ serialization parameters
 
@@ -374,5 +373,34 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         }
         var p = OutputAttributes.Parse(a, "SEPM0017", true);
         return p with { CdataSectionElements = cdata, SuppressIndentation = suppress, CharacterMap = characterMap };
+    }
+}
+
+/// <summary>
+/// The compilation of a stylesheet for <c>fn:transform</c>: the resolver of its modules, and the access scope of the caller, which everything the compiler reads on its own is
+/// bound to (modules, external entities, schema documents, static expressions). The compiler reaches it with <see cref="Of"/> from the <c>StylesheetResolver</c> of its options.
+/// </summary>
+internal sealed class NestedCompilation(DynamicContext caller, AccessScope access)
+{
+    /// <summary>The scope of the caller: its policy and its roots.</summary>
+    public AccessScope Access { get; } = access;
+
+    /// <summary>The nested compilation these options belong to, or null for a compilation a host started.</summary>
+    public static NestedCompilation? Of(XsltCompilerOptions options) => options.StylesheetResolver?.Target as NestedCompilation;
+
+    /// <summary>The roots of the caller under <paramref name="policy"/> for a nested compilation, else null (the compilation has roots of its own).</summary>
+    public static AccessScope? ScopeOf(XsltCompilerOptions options, XPath.Security.SecurityPolicy policy) => Of(options)?.Access.Under(policy);
+
+    /// <summary>Opens a stylesheet module: a local file first, then whatever the calling context's document resolver knows. Null when it cannot be read or may not be read.</summary>
+    public Stream? Open(Uri uri)
+    {
+        if (!uri.IsAbsoluteUri) return null;
+        try
+        {
+            if (uri.IsFile && Access.Open(uri) is { } file) return file;
+            if (caller.DocumentResolver?.Invoke(uri.AbsoluteUri) is { } doc) return new MemoryStream(Encoding.UTF8.GetBytes(NodeSerialization.ToXmlFragment(doc)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or XPathErrorException or AccessDeniedException) { }
+        return null;
     }
 }

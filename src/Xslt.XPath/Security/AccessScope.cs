@@ -23,6 +23,7 @@ internal sealed class AccessScope
     private readonly List<string> _readRoots = [];
     private readonly List<string> _writeRoots = [];   // the directory of the base output URI first, then Write.BaseDirectories from index _writeExtraStart
     private readonly int _writeExtraStart;
+    private readonly int _readLocationRoots;   // the roots that come from locations (base URIs) are first in _readRoots; Read.BaseDirectories of the policy follow
     // The same roots with symbolic links and junctions resolved, computed on the first check that needs them (the default path allocates nothing).
     private List<string>? _realRead, _realWrite, _realWriteExtra;
 
@@ -42,11 +43,33 @@ internal sealed class AccessScope
     {
         Policy = policy;
         foreach (var b in baseUris) if (DirectoryOf(b) is { } d) _readRoots.Add(d);
+        _readLocationRoots = _readRoots.Count;
         foreach (var d in policy.Read.BaseDirectories) if (FullDirectory(d) is { } f) _readRoots.Add(f);
         if (outputBase != null && DirectoryOf(outputBase.AbsoluteUri) is { } o) _writeRoots.Add(o);
         _writeExtraStart = _writeRoots.Count;
         foreach (var d in policy.Write.BaseDirectories) if (FullDirectory(d) is { } f) _writeRoots.Add(f);
     }
+
+    /// <summary>
+    /// The scope of something that runs inside <paramref name="caller"/> (a nested <c>fn:transform</c> run, the compilation of its stylesheet, a library module loaded at run time):
+    /// the roots of the caller under <paramref name="policy"/>, which is the caller's policy or a narrowing of it. No URI is taken here, so nothing the nested code or its caller
+    /// supplies (a base URI, a location, the base URI of a node) creates or widens a root: the directories are those of the caller's locations plus the directories of the
+    /// (narrowed) policy, the writable root is the caller's.
+    /// </summary>
+    public AccessScope(AccessScope caller, SecurityPolicy policy)
+    {
+        Policy = policy;
+        Budget = caller.Budget;
+        for (int i = 0; i < caller._readLocationRoots; i++) _readRoots.Add(caller._readRoots[i]);
+        _readLocationRoots = _readRoots.Count;
+        foreach (var d in policy.Read.BaseDirectories) if (FullDirectory(d) is { } f) _readRoots.Add(f);
+        for (int i = 0; i < caller._writeExtraStart; i++) _writeRoots.Add(caller._writeRoots[i]);
+        _writeExtraStart = _writeRoots.Count;
+        foreach (var d in policy.Write.BaseDirectories) if (FullDirectory(d) is { } f) _writeRoots.Add(f);
+    }
+
+    /// <summary>This scope when <paramref name="policy"/> is its own policy, else the scope of the same roots under <paramref name="policy"/> (see the constructor from a caller).</summary>
+    public AccessScope Under(SecurityPolicy policy) => ReferenceEquals(policy, Policy) ? this : new AccessScope(this, policy);
 
     private static string? DirectoryOf(string? uri)
     {
