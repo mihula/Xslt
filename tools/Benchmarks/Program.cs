@@ -11,12 +11,12 @@ public static class Program
         dotnet run -c Release --project tools/Benchmarks -- <command> [options]
 
           run       [--filter a,b] [--group g] [--scale 1] [--budget 1.5] [--max-iter 25] [--big-mb 0] [--out results.json]
-          quick     [--compare] [--update-baseline] [--baseline f.json] [--threshold 0.05] [--floor 4096] [--out r.json]
+          quick     [--compare] [--update-baseline] [--baseline f.json] [--threshold 0.05] [--floor 4096] [--out r.json] [--policy permissive|legacy|restricted] [--steps]
                     quick per-merge profile (allocation gate, exit 1 on regression or failure)
           compare-quick <baseline-quick.json> <new.json> [--threshold 0.05] [--floor 4096]   compare two saved quick runs
           list      [--scale 1]
           compare   <baseline.json> <new.json> [--threshold 0.25] [--metric both|alloc|time]   exit code 1 on regressions
-          budget    [--rounds 21] [--scale 1] [--filter a,b] [--no-clock]   opt-in profile (not part of quick): ExecutionBudget overhead ON vs OFF, target below 3 percent
+          budget    [--rounds 21] [--scale 1] [--filter a,b] [--no-clock] [--policy permissive|legacy|restricted] [--no-warmup]   opt-in profile (not part of quick): ExecutionBudget overhead ON vs OFF, target below 3 percent
           ext       [--calls 1000000] [--rounds 7]   opt-in profile (not part of quick): host extension functions (EX9): per-call time and allocation versus built-ins, Warmup, start-up of N functions, concurrency
           generate  --kind invoice|flat|deep|wide --mb 100 [--dir <temp>] [--seed 42] [--depth 1000]
         """;
@@ -106,13 +106,20 @@ public static class Program
         return 0;
     }
 
+    private static readonly HashSet<string> Flags = ["compare", "update-baseline", "no-clock", "steps", "no-warmup", "help"];
+
     private static Dictionary<string, string> ParseOptions(string[] args, out List<string> positional)
     {
         positional = [];
         var d = new Dictionary<string, string>();
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i].StartsWith("--")) { d[args[i][2..]] = i + 1 < args.Length ? args[++i] : "true"; }
+            if (args[i].StartsWith("--"))
+            {
+                var key = args[i][2..];
+                // a flag never consumes the next argument (it used to: `--no-clock --filter x` lost the filter)
+                d[key] = !Flags.Contains(key) && i + 1 < args.Length && !args[i + 1].StartsWith("--") ? args[++i] : "true";
+            }
             else positional.Add(args[i]);
         }
         return d;
