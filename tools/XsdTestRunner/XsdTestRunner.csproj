@@ -15,4 +15,8 @@
     <ProjectReference Include="..\..\src\Xslt.Schema\Xslt.Schema.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\BaselineGate.cs" Link="Shared\BaselineGate.cs" />
+  </ItemGroup>
+
 </Project>

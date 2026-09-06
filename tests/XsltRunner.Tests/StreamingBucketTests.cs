@@ -30,9 +30,9 @@ public class StreamingBucketTests
     [Fact]
     public void ExpectedFail_IsNeitherAFailureNorARegression()
     {
-        var baseline = new Reporting.BaselineFile { Passing = ["s/a"] };
+        var baseline = new[] { "s/a" };
         var rs = new[] { new TestResult("s", "h1", Status.ExpectedFail), new TestResult("s", "a", Status.Pass) };
-        Assert.Empty(Reporting.Regressions(baseline, rs));
+        Assert.False(Xslt.Tools.Baseline.BaselineGate.Evaluate(baseline, Reporting.Observe(rs), _ => true, new HashSet<string>()).Failed);
         Assert.DoesNotContain("failed=1", Reporting.SummaryLine(rs, Applicability.Level30));
         Assert.Contains("expected-fail-until-P6=1", Reporting.SummaryLine(rs, Applicability.Level30));
     }

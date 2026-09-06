@@ -1,0 +1,2 @@
+# Reviewed allow-list of baseline passes that may be skipped or not run (one entry per line: <set/test id> <reason>; # starts a comment).
+# A baseline pass that is skipped or not run and is NOT listed here fails --check-baseline. Start empty; every entry needs a reviewer-visible reason.

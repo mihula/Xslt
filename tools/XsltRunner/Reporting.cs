@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Xslt.Tools.Baseline;
 
 namespace XsltRunner;
 
@@ -162,33 +163,12 @@ public static class Reporting
 
     // ------------------------------------------------------------------ baseline
 
-    public sealed class BaselineFile
-    {
-        public string Generated { get; set; } = "";
-        public int Count { get; set; }
-        public List<string> Passing { get; set; } = [];
-    }
-
-    public static BaselineFile? LoadBaseline(string path) =>
-        File.Exists(path) ? JsonSerializer.Deserialize<BaselineFile>(File.ReadAllText(path), JsonOpts) : null;
-
-    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true, WriteIndented = true };
-
-    /// <summary>Merges this run into the previous baseline: entries of sets that were run are replaced by the new passes.</summary>
-    public static void UpdateBaseline(string path, IReadOnlyCollection<TestResult> rs)
-    {
-        var old = LoadBaseline(path);
-        var ranSets = rs.Where(r => r.Status != Status.Skip).Select(r => r.Set).ToHashSet(StringComparer.Ordinal);
-        var keep = (old?.Passing ?? []).Where(k => !ranSets.Contains(k[..k.IndexOf('/')]));
-        var passing = keep.Concat(rs.Where(r => r.Status == Status.Pass).Select(r => r.Key)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var b = new BaselineFile { Generated = DateTime.UtcNow.ToString("yyyy-MM-dd"), Count = passing.Count, Passing = passing };
-        File.WriteAllText(path, JsonSerializer.Serialize(b, JsonOpts) + "\n", new UTF8Encoding(false));
-    }
-
-    /// <summary>Tests that passed in the baseline but fail (fail/crash/timeout) in this run. Skipped or not-run tests are not regressions.</summary>
-    public static List<string> Regressions(BaselineFile baseline, IReadOnlyCollection<TestResult> rs)
-    {
-        var passed = baseline.Passing.ToHashSet(StringComparer.Ordinal);
-        return rs.Where(r => r.Status is Status.Fail or Status.Crash or Status.Timeout && passed.Contains(r.Key)).Select(r => r.Key).Order(StringComparer.Ordinal).ToList();
-    }
+    /// <summary>Maps results to what the baseline gate compares: pass, assertion failure (fail, crash, timeout, expected-fail) or skip.</summary>
+    public static List<Observed> Observe(IEnumerable<TestResult> rs) =>
+        rs.Select(r => new Observed(r.Key, r.Status switch
+        {
+            Status.Pass => Outcome.Pass,
+            Status.Skip => Outcome.Skip,
+            _ => Outcome.Fail,
+        })).ToList();
 }

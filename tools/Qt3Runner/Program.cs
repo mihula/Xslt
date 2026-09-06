@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Xslt.Tools.Baseline;
 using Xslt.XPath.Evaluation;
 
 namespace Qt3Runner;
@@ -15,6 +16,9 @@ public sealed class CliOptions
     public bool Verbose { get; set; }
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
+    public string? AcceptRegressions { get; set; }
+    public string? AllowedSkips { get; set; }
+    public bool AllowSuiteChange { get; set; }
     public string? Baseline { get; set; }
     public int Parallelism { get; set; } = Environment.ProcessorCount;
     public string? SkipList { get; set; }
@@ -46,6 +50,9 @@ public sealed class CliOptions
                 case "--update-baseline": o.UpdateBaseline = true; break;
                 case "--check-baseline": o.CheckBaseline = true; break;
                 case "--baseline": o.Baseline = Next(); break;
+                case "--accept-regressions": o.AcceptRegressions = Next(); break;
+                case "--allowed-skips": o.AllowedSkips = Next(); break;
+                case "--allow-suite-change": o.AllowSuiteChange = true; break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
                 case "--xpath":
@@ -84,7 +91,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "Qt3Runner --suite <path> [--set <name-or-glob>] [--test <name-or-glob>] [--out <dir>] [--timeout-ms 5000] [--verbose]\n" +
-        "          [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded] | --xquery 31 [--engine expression|xquery]] [--schema]";
+        "          [--update-baseline [--accept-regressions <idfile>]] [--check-baseline [--allow-suite-change]] [--baseline <file>] [--allowed-skips <file>] [--parallel N] [--skip-list <file>] [--xp10-compat | --xp10-compat-all] [--xpath 20|30|31 [--include-unlanded] | --xquery 31 [--engine expression|xquery]] [--schema]";
 
     /// <summary>The level's file-name stem: 30, 31 or xq31.</summary>
     public static string LevelName(XPathLanguageVersion level) => level == XPathLanguageVersion.XQuery31 ? "xq31" : ((int)level).ToString();
@@ -181,24 +188,20 @@ public static class Program
         Console.WriteLine($"wrote results.json, results.csv, failures-summary.md to {Path.GetFullPath(o.Out)}");
 
         var baselinePath = o.Baseline ?? DefaultBaselinePath(o.LanguageVersion, o.Schema);
-        int exit = 0;
-        if (o.UpdateBaseline)
+        var selected = sets.Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+        int exit = Xslt.Tools.Baseline.BaselineGate.Execute(new BaselineGate.Request
         {
-            Reporting.UpdateBaseline(baselinePath, all);
-            Console.WriteLine($"baseline updated: {baselinePath}");
-        }
-        if (o.CheckBaseline)
-        {
-            var b = Reporting.LoadBaseline(baselinePath);
-            if (b == null) { Console.Error.WriteLine($"baseline not found: {baselinePath}"); return 2; }
-            var reg = Reporting.Regressions(b, all);
-            var ran = all.Where(r => r.Status != Status.Skip).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
-            int notRun = b.Passing.Count(k => !ran.Contains(k));
-            Console.WriteLine($"baseline check: {b.Passing.Count} baseline passes, {notRun} not run/skipped this run, {reg.Count} regressions");
-            foreach (var k in reg.Take(100)) Console.WriteLine("  REGRESSION " + k);
-            if (reg.Count > 100) Console.WriteLine($"  ... and {reg.Count - 100} more");
-            if (reg.Count > 0) exit = 1;
-        }
+            BaselinePath = baselinePath,
+            Observed = Reporting.Observe(all),
+            // in scope: baseline passes of the selected test sets (and of the selected tests with --test); a set that failed to load or ran nothing is still in scope
+            InScope = k => selected.Contains(BaselineGate.SetOf(k)) && (testGlob == null || testGlob.IsMatch(BaselineGate.TestOf(k))),
+            Check = o.CheckBaseline,
+            Update = o.UpdateBaseline,
+            AcceptRegressionsFile = o.AcceptRegressions,
+            AllowedSkipsFile = o.AllowedSkips ?? Path.Combine(Path.GetDirectoryName(DefaultBaselinePath())!, "allowed-skips.txt"),
+            AllowSuiteChange = o.AllowSuiteChange,
+            SuiteDir = o.Suite,
+        }, Console.Out, Console.Error);
         // Timed-out workers may still be running; exit explicitly rather than waiting for them.
         Environment.Exit(exit);
         return exit;

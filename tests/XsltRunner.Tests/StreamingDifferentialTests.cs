@@ -79,7 +79,7 @@ public class StreamingDifferentialTests
         Assert.Contains("DIFFERENT s/c", report);
         Assert.Contains("REFUSED   t/d", report);
         // a differing test keeps its in-memory status, so it is no regression
-        Assert.Empty(Reporting.Regressions(new Reporting.BaselineFile { Passing = ["s/c"] }, [new TestResult("s", "c", Status.Pass)]));
+        Assert.False(Xslt.Tools.Baseline.BaselineGate.Evaluate(["s/c"], Reporting.Observe([new TestResult("s", "c", Status.Pass)]), _ => true, new HashSet<string>()).Failed);
     }
 
     [Fact]

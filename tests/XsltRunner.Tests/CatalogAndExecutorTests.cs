@@ -1,3 +1,4 @@
+using Xslt.Tools.Baseline;
 using System.Xml.Linq;
 using Xslt.XPath.Xdm;
 using XsltRunner;
@@ -256,27 +257,13 @@ public class ExecutorTests : IDisposable
 public class ReportingTests
 {
     [Fact]
-    public void Regressions_OnlyPassedBecomeFailed()
+    public void Observe_MapsStatusesToGateOutcomes()
     {
-        var b = new Reporting.BaselineFile { Passing = ["s/a", "s/b", "s/c"] };
-        var rs = new[]
-        {
-            new TestResult("s", "a", Status.Pass), new TestResult("s", "b", Status.Fail), new TestResult("s", "c", Status.Skip),
-            new TestResult("s", "d", Status.Fail),
-        };
-        Assert.Equal(["s/b"], Reporting.Regressions(b, rs));
+        var o = Reporting.Observe([new TestResult("s", "a", Status.Pass), new TestResult("s", "b", Status.Fail), new TestResult("s", "c", Status.Skip),
+            new TestResult("s", "d", Status.Crash), new TestResult("s", "e", Status.Timeout), new TestResult("s", "f", Status.ExpectedFail)]);
+        Assert.Equal([Outcome.Pass, Outcome.Fail, Outcome.Skip, Outcome.Fail, Outcome.Fail, Outcome.Fail], o.Select(x => x.Outcome));
+        Assert.Equal("s/a", o[0].Key);
     }
-
-    [Fact]
-    public void BaselineRoundTrip_MergesPerSet()
-    {
-        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
-        Reporting.UpdateBaseline(path, [new TestResult("s1", "a", Status.Pass), new TestResult("s2", "x", Status.Pass)]);
-        Reporting.UpdateBaseline(path, [new TestResult("s1", "a", Status.Fail), new TestResult("s1", "b", Status.Pass)]);
-        Assert.Equal(["s1/b", "s2/x"], Reporting.LoadBaseline(path)!.Passing);
-        File.Delete(path);
-    }
-
     [Fact]
     public void Survey_FlagsDifferences()
     {

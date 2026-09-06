@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Xslt.Tools.Baseline;
 using Xslt.Schema;
 using Xslt.Schema.Loading;
 using Xslt.Schema.Validation;
@@ -11,7 +12,8 @@ namespace XsdTestRunner;
 /// <summary>
 /// Drives the W3C XSD test suite (xsdtests, cloned OUTSIDE the repository) against the validator for XSD 1.0 and reports, per test set and per contributor
 /// group, how often the validator agrees with the expected instance validity. Usage:
-/// <code>XsdTestRunner [--suite DIR] [--out DIR] [--set TEXT] [--limit N] [--status accepted,stable] [--hints] [--check-baseline FILE] [--write-baseline FILE] [-v]</code>
+/// <code>XsdTestRunner [--suite DIR] [--out DIR] [--set TEXT] [--limit N] [--status accepted,stable] [--hints] [--check-baseline FILE] [--write-baseline FILE [--accept-regressions IDFILE]] [--allow-suite-change] [--allowed-skips FILE] [-v]</code>
+/// The baseline is per test (a list of "set/group/test" ids that agree with the expected validity, plus the suite commit); the old count-per-set format is still read.
 /// Buckets of an instance test: agree-valid, agree-invalid, false-valid (we accept, expected invalid), false-invalid (we reject, expected valid),
 /// schema-blocked (our compiler rejected a schema the suite expects valid: not counted against the validator), crash, timeout, skipped (version, status, indeterminate).
 /// </summary>
@@ -33,11 +35,26 @@ internal static class Program
         }
     }
 
+    /// <summary>What each instance test did in this run (agree = pass, disagreement/crash/timeout = fail); tests without an entry were skipped, blocked or not run.</summary>
+    private static readonly List<Observed> Observations = [];
+
+    private static string ToolDir()
+    {
+        foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+            for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
+            {
+                var p = Path.Combine(d.FullName, "tools", "XsdTestRunner");
+                if (Directory.Exists(p)) return p;
+            }
+        return Directory.GetCurrentDirectory();
+    }
+
     private static int Main(string[] args)
     {
         string suite = "C:/Projects/_github/xsdtests";
         string outDir = "xsd-results";
-        string? setFilter = null, checkBaseline = null, writeBaseline = null;
+        string? setFilter = null, checkBaseline = null, writeBaseline = null, acceptRegressions = null, allowedSkips = null;
+        bool allowSuiteChange = false;
         int limit = int.MaxValue;
         var statuses = new HashSet<string>(["accepted", "stable"]);
         bool hints = true, verbose = false;
@@ -53,11 +70,15 @@ internal static class Program
                 case "--no-hints": hints = false; break;
                 case "--check-baseline": checkBaseline = args[++i]; break;
                 case "--write-baseline": writeBaseline = args[++i]; break;
+                case "--accept-regressions": acceptRegressions = args[++i]; break;
+                case "--allowed-skips": allowedSkips = args[++i]; break;
+                case "--allow-suite-change": allowSuiteChange = true; break;
                 case "-v": verbose = true; break;
                 default: Console.Error.WriteLine("unknown argument " + args[i]); return 2;
             }
         }
         suite = Path.GetFullPath(suite);
+        if ((checkBaseline != null || writeBaseline != null) && limit != int.MaxValue) { Console.Error.WriteLine("--limit cannot be combined with --check-baseline / --write-baseline (the run would be partial)"); return 2; }
         if (!File.Exists(Path.Combine(suite, "suite.xml"))) { Console.Error.WriteLine($"suite.xml not found in {suite}: clone https://github.com/w3c/xsdtests outside the repository"); return 2; }
         Directory.CreateDirectory(outDir);
 
@@ -94,17 +115,66 @@ internal static class Program
         File.WriteAllText(Path.Combine(outDir, "results.csv"), csv.ToString());
         File.WriteAllLines(Path.Combine(outDir, "failures.txt"), failures);
 
+        // Per-test gate (shared with the QT3 and XSLT runners): a baseline pass of a set that ran must agree again; skipped, blocked and not-run count as regressions.
+        var ran = perSet.Keys.Select(k => k + "/").ToList();
+        bool InScope(string key) => ran.Any(k => key.StartsWith(k, StringComparison.Ordinal));
+        string allowFile = allowedSkips ?? Path.Combine(ToolDir(), "allowed-skips.txt");
+        int exit = 0;
         var flat = perSet.ToDictionary(kv => kv.Key, kv => kv.Value.Agree);
-        if (writeBaseline != null) File.WriteAllText(writeBaseline, System.Text.Json.JsonSerializer.Serialize(flat, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
         if (checkBaseline != null)
         {
-            var baseline = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(checkBaseline)) ?? [];
-            int regress = 0;
-            foreach (var (k, v) in baseline)
-                if (flat.TryGetValue(k, out int now) && now < v) { Console.WriteLine($"REGRESSION {k}: {v} -> {now}"); regress++; }
-            Console.WriteLine(regress == 0 ? "baseline OK" : $"{regress} regressions");
-            Environment.Exit(regress == 0 ? 0 : 1);
+            if (IsLegacy(checkBaseline))
+            {
+                var legacy = ReadLegacy(checkBaseline);
+                int regress = 0;
+                foreach (var (k, v) in legacy)
+                    if (flat.TryGetValue(k, out int now) && now < v) { Console.WriteLine($"REGRESSION {k}: {v} -> {now}"); regress++; }
+                Console.WriteLine("NOTICE: legacy count-per-set baseline (no per-test ids, no suite commit); rewrite it with --write-baseline to get the per-test gate.");
+                Console.WriteLine(regress == 0 ? "baseline OK" : $"{regress} regressions");
+                if (regress > 0) exit = 1;
+            }
+            else
+            {
+                exit = BaselineGate.Execute(new BaselineGate.Request
+                {
+                    BaselinePath = checkBaseline, Observed = Observations, InScope = InScope, Check = true,
+                    AllowedSkipsFile = allowFile, AllowSuiteChange = allowSuiteChange, SuiteDir = suite,
+                }, Console.Out, Console.Error);
+                if (exit == 0) Console.WriteLine("baseline OK");
+            }
         }
+        if (writeBaseline != null)
+        {
+            if (checkBaseline != null && exit != 0) Console.WriteLine("baseline NOT written: the check failed (with both flags the check runs first).");
+            else if (IsLegacy(writeBaseline))
+            {
+                // migration of the count format: ids of the old file are unknown, so only a full run may replace it and count drops need an explicit accept
+                var legacy = ReadLegacy(writeBaseline);
+                var drops = legacy.Where(kv => flat.TryGetValue(kv.Key, out int now) ? now < kv.Value : true).Select(kv => kv.Key).ToList();
+                if (setFilter != null) { Console.Error.WriteLine("baseline NOT written: migrating the legacy count baseline needs a full run (no --set)."); exit = 1; }
+                else if (drops.Count > 0 && acceptRegressions == null)
+                {
+                    Console.WriteLine($"baseline NOT written: {drops.Count} test set(s) lost agreements or did not run against the legacy baseline (pass --accept-regressions <file> to migrate anyway):");
+                    foreach (var d in drops.Take(50)) Console.WriteLine("  REGRESSION " + d);
+                    exit = 1;
+                }
+                else
+                {
+                    BaselineGate.Save(writeBaseline, Observations.Where(o => o.Outcome == Outcome.Pass).Select(o => o.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList(), BaselineGate.SuiteCommit(suite));
+                    Console.WriteLine($"baseline written (per-test format, migrated from the legacy count file): {writeBaseline}");
+                }
+            }
+            else
+            {
+                int w = BaselineGate.Execute(new BaselineGate.Request
+                {
+                    BaselinePath = writeBaseline, Observed = Observations, InScope = InScope, Update = true,
+                    AcceptRegressionsFile = acceptRegressions, AllowedSkipsFile = allowFile, SuiteDir = suite,
+                }, Console.Out, Console.Error);
+                if (w != 0) exit = w;
+            }
+        }
+        if (checkBaseline != null || writeBaseline != null) Environment.Exit(exit);
         Environment.Exit(0);   // abandoned timeout threads must not keep the process alive
         return 0;
     }
@@ -191,12 +261,13 @@ internal static class Program
             {
                 var s = schemas;
                 var task = Task.Run(() => Validate(s, file, hints));
-                if (!task.Wait(TimeSpan.FromSeconds(30))) { counts.Timeout++; csv.Append($"{setName};{groupName};{name};{expected};timeout;;\n"); continue; }
+                if (!task.Wait(TimeSpan.FromSeconds(30))) { counts.Timeout++; Observations.Add(new Observed(KeyOf(setName, groupName, name), Outcome.Fail)); csv.Append($"{setName};{groupName};{name};{expected};timeout;;\n"); continue; }
                 (actual, detail) = task.Result;
             }
             catch (Exception e)
             {
                 counts.Crash++;
+                Observations.Add(new Observed(KeyOf(setName, groupName, name), Outcome.Fail));
                 var ex = e.InnerException ?? e;
                 string msg = ex.GetType().Name + ": " + ex.Message + " at " + (ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim() ?? "");
                 csv.Append($"{setName};{groupName};{name};{expected};crash;;{Clean(msg)}\n");
@@ -204,6 +275,7 @@ internal static class Program
                 continue;
             }
             string bucket;
+            Observations.Add(new Observed(KeyOf(setName, groupName, name), actual == expected ? Outcome.Pass : Outcome.Fail));
             if (actual == expected) { bucket = actual == "valid" ? "agree-valid" : "agree-invalid"; if (actual == "valid") counts.AgreeValid++; else counts.AgreeInvalid++; }
             else if (actual == "valid") { bucket = "false-valid"; counts.FalseValid++; failures.Add($"FALSE-VALID {setName} {groupName}/{name} ({file})"); }
             else { bucket = "false-invalid"; counts.FalseInvalid++; failures.Add($"FALSE-INVALID {setName} {groupName}/{name} ({file}): {detail}"); }
@@ -211,6 +283,18 @@ internal static class Program
             if (verbose && bucket.StartsWith("false")) Console.Error.WriteLine($"{bucket} {groupName}/{name}: {detail}");
         }
     }
+
+    private static string KeyOf(string set, string group, string test) => set + "/" + group + "/" + test;
+
+    /// <summary>The old baseline format is a JSON object set -> agree count; the new one has a "Passing" list.</summary>
+    private static bool IsLegacy(string path)
+    {
+        if (!File.Exists(path)) return false;
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && !doc.RootElement.EnumerateObject().Any(p => p.NameEquals("Passing") || p.Name.Equals("passing", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static Dictionary<string, int> ReadLegacy(string path) => System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(path)) ?? [];
 
     private static bool StatusOk(XElement test, HashSet<string> statuses) => statuses.Contains(StatusOf(test));
 

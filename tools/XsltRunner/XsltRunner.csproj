@@ -25,4 +25,8 @@
     <None Include="skiplist.txt" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\BaselineGate.cs" Link="Shared\BaselineGate.cs" />
+  </ItemGroup>
+
 </Project>

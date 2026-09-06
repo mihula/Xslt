@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Xslt.Tools.Baseline;
 
 namespace XsltRunner;
 
@@ -22,6 +23,9 @@ public sealed class CliOptions
     public bool StreamingExecution { get; set; }
     public bool UpdateBaseline { get; set; }
     public bool CheckBaseline { get; set; }
+    public string? AcceptRegressions { get; set; }
+    public string? AllowedSkips { get; set; }
+    public bool AllowSuiteChange { get; set; }
     public bool CheckSurvey { get; set; }
     public bool Stub { get; set; }
     /// <summary>EX7: register <see cref="ExtensionFunctionFixtures"/> with the engine, satisfy <c>extension-function</c> dependencies by value, and also run the runner-owned mini catalog (tools/XsltRunner/extension-catalog). Off by default; never used for baselines.</summary>
@@ -69,6 +73,9 @@ public sealed class CliOptions
                 case "--heavy-parallel": o.HeavyParallelism = int.Parse(Next()); break;
                 case "--heavy-timeout-ms": o.HeavyTimeoutMs = int.Parse(Next()); break;
                 case "--baseline": o.Baseline = Next(); break;
+                case "--accept-regressions": o.AcceptRegressions = Next(); break;
+                case "--allowed-skips": o.AllowedSkips = Next(); break;
+                case "--allow-suite-change": o.AllowSuiteChange = true; break;
                 case "--parallel": o.Parallelism = int.Parse(Next()); break;
                 case "--skip-list": o.SkipList = Next(); break;
                 case "--xslt":
@@ -85,7 +92,7 @@ public sealed class CliOptions
 public static class Program
 {
     private const string Usage = "XsltRunner --suite <path> [--set <name|dir|file glob>] [--test <name glob>] [--exclude-heavy] [--streamability-all] [--include-sandp] [--streaming-execution] [--out <dir>] [--timeout-ms 10000] [--verbose]\n" +
-        "            [--update-baseline] [--check-baseline] [--baseline <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--extension-fixtures] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30] [--schema]";
+        "            [--update-baseline [--accept-regressions <idfile>]] [--check-baseline [--allow-suite-change]] [--baseline <file>] [--allowed-skips <file>] [--parallel N] [--skip-list <file>] [--check-survey] [--stub] [--extension-fixtures] [--exclude-set <glob>] [--heavy-timeout-ms 2000] [--heavy-parallel 8] [--xslt 20|30] [--schema]";
 
     /// <summary>Test sets that take very long (the catalog itself marks unicode-90 as "very slow"); skipped by --exclude-heavy.</summary>
     public static readonly string[] HeavySets = ["misc/unicode-90", "misc/regex-syntax-xslt20"];
@@ -228,23 +235,22 @@ public static class Program
         }
 
         var baselinePath = o.Baseline ?? Path.Combine(ToolDir(), o.Schema ? $"baseline-schema-{o.Level}.json" : o.Level == Applicability.Level20 ? "baseline.json" : "baseline-30.json");   // the XSLT 3.0 run has its own gate file
-        if (o.UpdateBaseline)
+        // in scope: baseline passes of the sets that were selected and not excluded on purpose (--exclude-set, --exclude-heavy), narrowed by --test; sets that failed to load or ran nothing are still in scope
+        var inScopeSets = sets.Where(s => !(excludeGlob != null && SetMatches(excludeGlob, s)) && !(o.ExcludeHeavy && IsHeavy(s))).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        if (o.IncludeSandp) foreach (var r in all) inScopeSets.Add(r.Set);
+        int baselineExit = BaselineGate.Execute(new BaselineGate.Request
         {
-            Reporting.UpdateBaseline(baselinePath, all);
-            Console.WriteLine($"baseline updated: {baselinePath}");
-        }
-        if (o.CheckBaseline)
-        {
-            var b = Reporting.LoadBaseline(baselinePath);
-            if (b == null) { Console.Error.WriteLine($"baseline not found: {baselinePath}"); return 2; }
-            var reg = Reporting.Regressions(b, all);
-            var ran = all.Where(r => r.Status != Status.Skip).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
-            int notRun = b.Passing.Count(k => !ran.Contains(k));
-            Console.WriteLine($"baseline check: {b.Passing.Count} baseline passes, {notRun} not run/skipped this run, {reg.Count} regressions");
-            foreach (var k in reg.Take(100)) Console.WriteLine("  REGRESSION " + k);
-            if (reg.Count > 100) Console.WriteLine($"  ... and {reg.Count - 100} more");
-            if (reg.Count > 0) exit = 1;
-        }
+            BaselinePath = baselinePath,
+            Observed = Reporting.Observe(all),
+            InScope = k => inScopeSets.Contains(BaselineGate.SetOf(k)) && (testGlob == null || testGlob.IsMatch(BaselineGate.TestOf(k))),
+            Check = o.CheckBaseline,
+            Update = o.UpdateBaseline,
+            AcceptRegressionsFile = o.AcceptRegressions,
+            AllowedSkipsFile = o.AllowedSkips ?? Path.Combine(ToolDir(), "allowed-skips.txt"),
+            AllowSuiteChange = o.AllowSuiteChange,
+            SuiteDir = o.Suite,
+        }, Console.Out, Console.Error);
+        if (baselineExit != 0) exit = baselineExit;
         // Timed-out workers may still be running; exit explicitly rather than waiting for them.
         Environment.Exit(exit);
         return exit;
