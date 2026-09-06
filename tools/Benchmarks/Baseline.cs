@@ -20,6 +20,8 @@ public sealed class ScenarioResult
     public int Gen2 { get; set; }
     /// <summary>Process peak working set after this scenario (cumulative, so it only grows over a run), in MB.</summary>
     public double PeakWsMb { get; set; }
+    /// <summary>Steps (ExecutionBudget ticks) one iteration consumes; set only by <c>quick --steps</c>, null for scenarios that never run a transformation.</summary>
+    public long? Steps { get; set; }
 }
 
 public sealed class BaselineFile
@@ -30,6 +32,8 @@ public sealed class BaselineFile
     public double Scale { get; set; } = 1;
     /// <summary>Set for the quick profile ("quick"); null for a full run.</summary>
     public string? Profile { get; set; }
+    /// <summary>Security policy the scenarios ran under ("legacy", "restricted"); null means permissive (the original baselines).</summary>
+    public string? Policy { get; set; }
     /// <summary>Git commit the numbers were taken from (quick profile baseline).</summary>
     public string? Commit { get; set; }
     public List<ScenarioResult> Results { get; set; } = [];

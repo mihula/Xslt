@@ -35,12 +35,32 @@ Options: `--threshold 0.05` (allocation growth that fails), `--floor 4096` (abso
 - **Determinism.** The project runs Workstation non-concurrent GC with `TieredCompilation` and `TieredPGO` off, so the JIT does not allocate inside measured windows; documents are generated with fixed seeds; the quick scenarios use one thread (no concurrent scenario). Two consecutive idle runs gave byte-identical allocations for all 53 scenarios; under load, runs differed by at most a few hundred bytes in about a quarter of the scenarios (largest difference 0.00 %), far below the floor.
 - **Reading the output.** `compare` lists only scenarios whose allocation changed (before KB, after KB, delta %, verdict), the total over all scenarios, and the count of byte-identical ones. `REGRESSION alloc` means growth above 5 % and 4 KB.
 
+### Security policy of the profiles (LIM0)
+
+`quick` and `budget` take `--policy permissive|legacy|restricted` (default `permissive`, so the committed `baseline-quick.json` stays valid). Every stylesheet scenario then compiles and runs with that preset (`Data.Policy`); the XPath scenarios have no policy and are unaffected.
+
+```
+dotnet run -c Release --project tools/Benchmarks -- quick --policy restricted --compare          # against baseline-quick-restricted.json
+dotnet run -c Release --project tools/Benchmarks -- quick --policy restricted --steps            # also print the steps (budget ticks) each stylesheet scenario consumes
+dotnet run -c Release --project tools/Benchmarks -- budget --policy restricted [--filter a,b] [--no-clock] [--no-warmup]
+```
+
+- **One baseline file per policy.** `permissive` uses `baseline-quick.json`; any other policy uses `baseline-quick-<policy>.json` (`baseline-quick-restricted.json`). `--compare` refuses a baseline taken under another policy (the file records `policy`, absent means permissive). `--update-baseline` writes the file of the chosen policy; as before only the orchestrator runs it. `baseline-quick-restricted.json` does not exist yet: the owner commits it after LIM1 (security-decision-brief.md, step 3).
+- **Scenarios the policy refuses** (for example `st-recursion-*-5000` under `Restricted`, which allows 2,000 nested calls: `XSEC0002`) are printed as `DENIED by policy` and left out of that policy's profile; they are a result, not a failure.
+- **`--steps`** runs each scenario once more with a counting budget (the engine's internal shared budget, set by reflection; no engine change) and prints the steps it consumed. Opt-in because it is an extra pass; the numbers are at scale 0.1 and grow roughly with document size.
+- **`budget` modes.** `off` is the chosen policy unmodified, `carry` adds a limit that makes context copies carry the policy but creates no budget, `on` adds `MaxSteps`, `clk` adds a wall clock; with a policy other than `permissive` a fifth mode `ref` (Permissive, unmodified) is rotated in and `pol %` reports `off` against `ref`, which is the cost of the policy itself (the D1 flip margin). The first selected scenario is run once more up front as a warm-up row (`--no-warmup` skips it) and excluded from the aggregates, because the first scenario of a process is unstable by up to 30 percent. The profile also prints the GC pause per sample for each mode (dependent handles of the side table show up there) and allocation per run. Bytes per context copy need a counter inside the engine and are not part of this tool.
+- **Flags** (`--compare`, `--update-baseline`, `--no-clock`, `--steps`, `--no-warmup`) no longer swallow the next argument, so `budget --no-clock --filter x` filters.
+
 ### Merge gate policy
 
 - Every package that touches `Xslt.XPath`, `Xslt.Transform` or `Xdm` runs `quick --compare` before reporting and states the result (regressions, the largest deltas) in its report. 0 regressions is required. An intentional increase (a new feature on the default path) must be named and justified in the report; the orchestrator decides.
 - Only the orchestrator refreshes `tools/Benchmarks/baseline-quick.json` (`quick --update-baseline`), after a merge, on an idle machine, and adds a row to the table below. Packages never commit a changed baseline.
 - New default-path behaviour needs a quick scenario in `Quick.cs` (add the name to `Selected` or a quick-sized scenario); new opt-in options extend the zero-cost pair.
 - The full `run`/`compare` and `baseline.json` stay for deeper investigation (Phase 7b); `tools/StreamBench` is separate.
+
+### First `Restricted` numbers (LIM0, 2026-11-16, noisy machine: times indicative, allocation and steps exact)
+
+`quick --policy restricted` against the permissive baseline: allocation +1.2 percent in total (366.7 against 362.4 MB), identity templates +3.8, wide document +4.9, 1,000 templates +5.8 percent, everything else within 0.25 percent; time +7.4 percent in total (+11.4 percent over the stylesheet scenarios), minimum of three alternating runs. Two scenarios (`st-recursion-*-5000`) are refused by `MaxRecursionDepth` 2,000. Largest step count at scale 0.1: `xs-keys` 90,327. `budget --policy restricted`: `Restricted` against `Permissive` +22 to +48 percent aggregate, worst scenario +61 to +98 percent (two runs, other work on the machine). Details and reading in [security-decision-brief.md](security-decision-brief.md) section 9. `baseline-quick-restricted.json` is not committed yet (owner, after LIM1).
 
 ### Baseline history
 

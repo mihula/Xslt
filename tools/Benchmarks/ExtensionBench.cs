@@ -92,7 +92,7 @@ public static class ExtensionBench
         Add("ext-call-reflection", () => Loop(Calls("x:upper(string($i))", N(20_000)), Set(ExtensionInvokerMode.Reflection)));
         Add("ext-xslt-function-vs-ext", () =>
         {
-            var exe = new XsltCompiler(new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, ExtensionFunctions = Set() })
+            var exe = new XsltCompiler(new XsltCompilerOptions { Security = Security(), ProcessorVersion = XsltProcessorVersion.Xslt30, ExtensionFunctions = Set() })
                 .Compile(new Uri("file:///bench/main.xsl"), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Sheet(
                     $"<xsl:template name='main'><out><xsl:value-of select='count(for $i in 1 to {n} return x:inc($i))'/></out></xsl:template>").Replace("xmlns:f='urn:bench'", $"xmlns:f='urn:bench' xmlns:x='{Ns}'"))));
             return Transform(exe, null, false, "main");

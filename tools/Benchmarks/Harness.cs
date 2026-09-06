@@ -3,6 +3,7 @@ using System.Text;
 using Xslt.Transform;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm.Nodes;
 
 namespace Benchmarks;
@@ -126,7 +127,31 @@ public static class Data
 
     public static string Sheet(string declarations, string version = "3.0") => $"<xsl:stylesheet version='{version}' {Ns} exclude-result-prefixes='xs map array fn f'>{declarations}</xsl:stylesheet>";
 
-    private static XsltCompilerOptions Options() => new() { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+    /// <summary>The security policy of every stylesheet scenario (LIM0): <see cref="SecurityPolicy.Permissive"/> unless <c>--policy</c> says otherwise.</summary>
+    public static SecurityPolicy Policy { get; set; } = SecurityPolicy.Permissive;
+
+    /// <summary>A fresh builder of <see cref="Policy"/> (for <see cref="SecurityPolicy.Permissive"/> equal to <c>XsltSecurityOptions.Permissive</c>).</summary>
+    public static XsltSecurityOptions Security() => XsltSecurityOptions.From(Policy);
+
+    public static bool TryParsePolicy(string? name, out SecurityPolicy policy)
+    {
+        switch ((name ?? "permissive").ToLowerInvariant())
+        {
+            case "permissive": policy = SecurityPolicy.Permissive; return true;
+            case "legacy": policy = SecurityPolicy.Legacy; return true;
+            case "restricted": policy = SecurityPolicy.Restricted; return true;
+            default: policy = SecurityPolicy.Permissive; return false;
+        }
+    }
+
+    /// <summary>When true, every <see cref="Transform"/> runs with a counting budget and adds the steps it consumed to <see cref="Steps"/> (the step pass of <c>quick --steps</c>).</summary>
+    public static bool CountSteps { get; set; }
+    public static long Steps { get; set; }
+    private const long StepAllowance = long.MaxValue / 4;
+    private static readonly System.Reflection.PropertyInfo? SharedBudgetProperty =
+        typeof(XsltTransformation).GetProperty("SharedBudget", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+
+    private static XsltCompilerOptions Options() => new() { Security = Security(), ProcessorVersion = XsltProcessorVersion.Xslt30 };
 
     public static XsltExecutable Compile(string xsl) => new XsltCompiler(Options()).Compile(new Uri("file:///bench/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl)));
 
@@ -136,11 +161,22 @@ public static class Data
         return () =>
         {
             var t = exe.CreateTransformation();
-            t.Security = XsltSecurityOptions.Permissive;
+            t.Security = Security();
+            ExecutionBudget? counter = null;
+            if (CountSteps && SharedBudgetProperty != null)
+            {
+                // no engine change: the internal shared budget (the one fn:transform uses) is set by reflection; the policy's own limits stay in force
+                counter = ExecutionBudget.Create(t.Security.Limits with { MaxSteps = StepAllowance }, default);
+                SharedBudgetProperty.SetValue(t, counter);
+            }
             if (doc != null) t.InitialContextItem = doc.Root;
             if (initialTemplate != null) t.InitialTemplate = new Xslt.XPath.Xdm.QName("", initialTemplate);
-            var r = t.Transform();
-            if (serialize) _ = r.Serialize();
+            try
+            {
+                var r = t.Transform();
+                if (serialize) _ = r.Serialize();
+            }
+            finally { if (counter != null) Steps += StepAllowance - counter.RemainingSteps; }
         };
     }
 

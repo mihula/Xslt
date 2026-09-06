@@ -60,7 +60,7 @@ public static class Quick
                 Transform(exe, doc)();
             };
         };
-        XsltCompilerOptions Base() => new() { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+        XsltCompilerOptions Base() => new() { Security = Security(), ProcessorVersion = XsltProcessorVersion.Xslt30 };
         list.Add(new Scenario("optin-off-plain", "optin", Cycle(Base)));
         list.Add(new Scenario("optin-off-explicit", "optin", Cycle(() =>
         {
@@ -82,23 +82,39 @@ public static class Quick
     /// <summary>Pairs of scenarios that must allocate the same: the default-off cost of an opt-in feature is zero.</summary>
     private static readonly (string Plain, string Off)[] ZeroCostPairs = [("optin-off-plain", "optin-off-explicit")];
 
+    /// <summary>The policy name as written to the baseline file: null for permissive (the original baselines carry no field).</summary>
+    private static string? PolicyField(string name) => name == "permissive" ? null : name;
+
     public static int Run(Dictionary<string, string> o)
     {
+        var policyName = o.GetValueOrDefault("policy", "permissive").ToLowerInvariant();
+        if (!TryParsePolicy(policyName, out var policy)) { Console.Error.WriteLine("--policy must be permissive, legacy or restricted"); return 2; }
+        Policy = policy;
+        bool steps = o.ContainsKey("steps");
         var file = new BaselineFile
         {
             Created = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
             Machine = $"{Environment.ProcessorCount} cores, {RuntimeInformation.OSDescription.Trim()}, {RuntimeInformation.FrameworkDescription}, workstation non-concurrent GC",
             Scale = Scale,
             Profile = "quick",
+            Policy = PolicyField(policyName),
             Commit = GitCommit(),
         };
         var sw = Stopwatch.StartNew();
-        Console.WriteLine($"quick profile: scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
+        Console.WriteLine($"quick profile: policy {policyName}, scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
         foreach (var s in All())
         {
             var r = QuickHarness.Measure(s);
+            if (!r.Ok && policyName != "permissive" && r.Error!.Contains(": XSEC", StringComparison.Ordinal))
+            {
+                // the policy itself refuses this scenario (for example Restricted allows 2,000 nested calls, the recursion scenarios use 5,000): a result, not a failure; left out of the profile
+                Console.WriteLine($"{r.Name,-36} DENIED by policy {policyName}, not part of this profile: {r.Error}");
+                GC.Collect();
+                continue;
+            }
             file.Results.Add(r);
             if (!r.Ok) Console.WriteLine($"{r.Name,-36} FAILED  {r.Error}");
+            else if (steps) r.Steps = CountStepsOf(s);
             GC.Collect();
         }
         Console.WriteLine($"{file.Results.Count} scenarios in {sw.Elapsed.TotalSeconds:F1} s");
@@ -116,7 +132,7 @@ public static class Quick
         }
 
         if (o.TryGetValue("out", out var outPath)) { file.Save(outPath); Console.WriteLine($"Saved {outPath}"); }
-        var baselinePath = o.GetValueOrDefault("baseline") ?? FindBaseline();
+        var baselinePath = o.GetValueOrDefault("baseline") ?? FindBaseline(policyName);
         if (o.ContainsKey("update-baseline"))
         {
             if (failures > 0) { Console.Error.WriteLine("not updating the baseline: the run has failures"); return 1; }
@@ -127,6 +143,11 @@ public static class Quick
         int rc = failures > 0 ? 1 : 0;
         if (o.ContainsKey("compare"))
         {
+            if (File.Exists(baselinePath) && (BaselineFile.Load(baselinePath).Policy ?? "permissive") != policyName)
+            {
+                Console.Error.WriteLine($"baseline {baselinePath} was taken under policy {BaselineFile.Load(baselinePath).Policy ?? "permissive"}, this run is {policyName}");
+                return 1;
+            }
             double threshold = double.Parse(o.GetValueOrDefault("threshold", "0.05"), CultureInfo.InvariantCulture);
             long floor = long.Parse(o.GetValueOrDefault("floor", "4096"), CultureInfo.InvariantCulture);
             if (Compare.RunQuick(baselinePath, file, threshold, floor) > 0) rc = 1;
@@ -137,19 +158,35 @@ public static class Quick
 
     private static void PrintTable(BaselineFile f)
     {
-        Console.WriteLine($"{"scenario",-36} {"alloc KB",11} {"median ms",10}");
-        foreach (var r in f.Results.Where(r => r.Ok)) Console.WriteLine($"{r.Name,-36} {r.AllocBytes / 1024.0,11:F1} {r.MedianMs,10:F2}");
+        bool steps = f.Results.Any(r => r.Steps != null);
+        Console.WriteLine($"{"scenario",-36} {"alloc KB",11} {"median ms",10} {"min ms",10}" + (steps ? $" {"steps",14}" : ""));
+        foreach (var r in f.Results.Where(r => r.Ok)) Console.WriteLine($"{r.Name,-36} {r.AllocBytes / 1024.0,11:F1} {r.MedianMs,10:F2} {r.MinMs,10:F2}" + (steps ? $" {(r.Steps is long n ? n.ToString("N0", CultureInfo.InvariantCulture) : "-"),14}" : ""));
+        if (steps) Console.WriteLine($"steps: ExecutionBudget ticks of one iteration (scenarios that run no transformation show -). Largest: {f.Results.Where(r => r.Steps != null).MaxBy(r => r.Steps)?.Name} {f.Results.Max(r => r.Steps):N0}");
         Console.WriteLine("Allocated bytes are the gate metric (deterministic). Times are informational: they vary 2-4x under machine load.");
     }
 
     /// <summary>The baseline next to the sources (found from the current directory or the build output), else the current directory.</summary>
-    public static string FindBaseline()
+    public static string FindBaseline(string policy = "permissive")
     {
+        var name = policy == "permissive" ? DefaultBaselineName : $"baseline-quick-{policy}.json";
         foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
             for (var d = new DirectoryInfo(start); d != null; d = d.Parent)
                 if (Directory.Exists(Path.Combine(d.FullName, "tools", "Benchmarks")))
-                    return Path.Combine(d.FullName, "tools", "Benchmarks", DefaultBaselineName);
-        return DefaultBaselineName;
+                    return Path.Combine(d.FullName, "tools", "Benchmarks", name);
+        return name;
+    }
+
+    /// <summary>One extra iteration with a counting budget: the steps the scenario consumes (null when it runs no transformation through <see cref="Data.Transform"/>).</summary>
+    private static long? CountStepsOf(Scenario s)
+    {
+        try
+        {
+            var action = s.Setup();
+            Data.Steps = 0; Data.CountSteps = true;
+            try { action(); } finally { Data.CountSteps = false; }
+            return Data.Steps > 0 ? Data.Steps : null;
+        }
+        catch { return null; }
     }
 
     private static string GitCommit()
