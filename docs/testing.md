@@ -9,6 +9,31 @@ Three layers: unit tests (xunit), the W3C QT3 runner for XPath/F&O, and the W3C 
 | `tests/Xslt.XPath.Tests` | `Parsing/` (lexer, parser, AST shape, error codes and positions), `Evaluation/` (expressions, paths, namespace axis, functions end to end through the real parser, `StaticContext` compile-once API, XPath 1.0 compatibility mode), `Xdm/` (sequences, atomics, dates, node tree), `Streaming/` (cursor, axes, `StreamSelect`, allocation and live-heap assertions over a generated 200k-item file), `Functions31/`, `Regex31/` and the numbered folders of the XPath 3.1 packages (maps, arrays, higher-order functions, JSON, formatting, serialization), `VersionModeTests.cs` (one negative test per 3.x syntax or function row: 2.0 mode must reject it), `Qt3/` (runner support code) |
 | `tests/Xslt.Transform.Tests` | the XSLT processor by feature area: `Compilation/`, `Static/`, `Templates/`, `Patterns/`, `Instructions/`, `Variables/`, `Sorting/`, `Grouping/`, `Keys/`, `Text/`, `Formatting/`, `Functions/`, `Output/`, `Serialization/`, `Security/`, `Streaming/` (streamability analysis), plus `Extensions/` (host extension functions, packages EX0 to EX7; `ExtensionFixtureTests` uses the runner's `ExtensionFunctionFixtures`, linked into the project) and one folder per XSLT 3.0 work package (`S1` to `S9b`: modes, iterate/try, maps, accumulators, merge, packages, serialization, `xsl:evaluate`, streaming fallback) and `Conformance/` |
 | `tests/XsltRunner.Tests` | the XSLT runner: dependency filter, catalog parser, every assertion evaluator, the executor (pass, wrong result, expected error, crash, timeout, skips), environments, baseline logic, streaming bucket classification, the README examples (`ReadmeExampleTests`) and the extension-function fixture mode (`ExtensionFixtureModeTests`: support table, mini catalog end to end) |
+| `tests/Xslt.ApiSurface.Tests` | the public API snapshot (below) |
+| `tests/Xslt.Consumer.Tests` | the documented C# samples compiled and run as a consumer without friend access (below) |
+
+### API surface snapshot (`tests/Xslt.ApiSurface.Tests`)
+
+`ApiSurfaceTests` dumps every public type and every public or protected member of `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery` and `Xslt.Transform` by reflection (no packages, offline) into stable, ordinally sorted text and compares it with the committed baseline `tests/Xslt.ApiSurface.Tests/api-baseline/<assembly>.txt`. One line per type and per member, each starting with the full type name, so a git diff of a baseline is the reviewable public diff of a change. Parameter names, default values, constants and base types are part of the dump; nullable annotations, attributes and XML docs are not.
+
+A change to the public surface (also an accidental one: a new `public` type, a member that became internal) fails the test with the removed and added lines. If the change is intended, regenerate the baselines and commit them with the change, reviewing the diff:
+
+```
+XSLT_API_UPDATE=1 dotnet test tests/Xslt.ApiSurface.Tests              # bash
+$env:XSLT_API_UPDATE=1; dotnet test tests/Xslt.ApiSurface.Tests        # PowerShell (then Remove-Item Env:XSLT_API_UPDATE)
+```
+
+### Consumer tests (`tests/Xslt.Consumer.Tests`)
+
+References the four `src` projects like an application and has no `InternalsVisibleTo` grant (no `src` csproj names it), so it sees exactly the public surface. It compiles and runs the C# blocks of `README.md`, the four `src/*/README.nuget.md` and the guides (`docs/extension-functions.md`, `features.md`, `streaming.md`, `xdm.md`): `ExtensionFunctionsGuideTests` for the extension guide, `GuideSamplesTests` for the rest. A test mirrors one or more blocks and says so with `[DocSample("<file>", <block numbers>)]`.
+
+`DocSamplesCoverageTests` keeps documents and tests in step: every `csharp` block of every markdown file needs a mirroring test or an entry in its `Excluded` table (design sketches and proposals with a reason), and the text of each block must match the fingerprint in `tests/Xslt.Consumer.Tests/doc-samples.txt`. When a document sample changes, change the mirroring test, then refresh the fingerprints:
+
+```
+XSLT_SAMPLES_UPDATE=1 dotnet test tests/Xslt.Consumer.Tests --filter DocSamplesCoverageTests
+```
+
+A sample that no longer compiles against the public surface is a finding, not something to fix by making a type public: the test is kept as a `Skip` whose reason starts with `FINDING API1-Fn` and names the document, line and the internal member. Fix the document or the surface, then remove the `Skip` and put the sample back. The project references the source projects; testing against the packed packages from a local folder is not set up (the CI pack step produces them).
 
 `Evaluation/X.cs` in the XPath test project is a small internal helper: `X.Doc` (a sample document), `X.Parse`, `X.Eval` (parse and evaluate against an optional XML string), `X.S` (items joined by a space), `X.At` (evaluate relative to a node selected by another path) and `X.Code` (the W3C error code an expression raises, static or dynamic).
 

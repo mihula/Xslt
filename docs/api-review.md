@@ -267,6 +267,8 @@ Note `T.XPath` references `tools/Qt3Runner` and `T.Transform` references `tools/
 9. **Streaming layer, Transform leftovers** (`PostureProbe`, `NodeSerialization`, `XsltFnTransform`, `IResultSink`) according to Q5 and Q6.
 10. **Then, after owner approval of Q2 and Q3**, the consistency work of section 3 (moving `DtdMode`/`FileAccessMode`, merging `SerializationParameters`, the compile-API shape, the exception hierarchy), each as its own change with a deprecation note in the changelog, and finally the file renames of 3.8 (pure `git mv`, no content change, one commit per folder).
 
+*API1 done* (recommendation 3 of [solution-review.md](solution-review.md)): the snapshot is not waiting for steps 3 to 9 any more. `tests/Xslt.ApiSurface.Tests` pins the public surface of the four shipped assemblies in `api-baseline/<assembly>.txt` (reflection dump, no packages); every later step commits the baseline diff with its change (workflow in [testing.md](testing.md#api-surface-snapshot-testsxsltapisurfacetests)). `tests/Xslt.Consumer.Tests` compiles and runs every C# sample of the READMEs and guides without friend access; samples that cannot compile against the public surface are skipped tests named `FINDING API1-Fn` (they are listed in the API1 report; the known one is the raw extension functions section of `extension-functions.md`).
+
 After steps 3 to 9 an API-snapshot test (`Microsoft.CodeAnalysis.PublicApiAnalyzers` or a reflection-based list in a unit test) should pin the surface so it cannot grow by accident; this needs a package that may not be available offline, hence the reflection test as fallback.
 
 ## 5. Open questions for the owner

@@ -1,0 +1,69 @@
+# Fingerprints of the C# blocks of the documents (generated, see DocSamplesCoverageTests). file | block | sha256 prefix | first line
+README.md | 1 | 182bbbe4e26ed781 | using Xslt.XPath.Evaluation;
+README.md | 2 | 8ad1dc351a68760a | using Xslt.Transform;
+README.md | 3 | e511f40e0afdaadd | var total = XPathExpression.Compile("sum(/library/book/price)");
+README.md | 4 | 6d4d265b74e2f868 | var sc = StaticContext.Default.WithVariableNames("minYear");
+README.md | 5 | ba917dbe058dd5a1 | XdmSequence r = XPathExpression.Compile("(1, 2.5, 'x', //book[1])").Evaluate(doc.Root);
+docs/extension-functions-design.md | 1 | 6ff9982cde072a72 | // Build once, immutable and thread-safe afterwards.
+docs/extension-functions-design.md | 2 | 4a17a7c908e472ac | [XPathNamespace("urn:acme:fn")]
+docs/extension-functions.md | 1 | c6f5ee06ee399f03 | var ext = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 2 | 9be2e35327eee787 | StaticContext context = StaticContext.CreateBuilder()
+docs/extension-functions.md | 3 | 70aca221df09a151 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 4 | 708f5230ccf00ffe | var raw = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 5 | bda1cd9d36c221d5 | [XPathNamespace("urn:acme:fn")]
+docs/extension-functions.md | 6 | 4454ce6eca9c14be | var withInstance = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 7 | da26378b6288a0d1 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 8 | 55afe7132ef1fd38 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 9 | 0e1d03d4a0f9ceb3 | var method = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 10 | b5405550089f1ed9 | Assert.Contains("http://www.w3.org/2005/xpath-functions", ExtensionFunctionSetBuilder.ReservedNamespaces);
+docs/extension-functions.md | 11 | 9b4038060f9cf81c | var builder = new ExtensionFunctionSetBuilder().AllowNamespaces("urn:acme:fn");
+docs/extension-functions.md | 12 | 7d2baca7e9ae4f83 | // the same name with an overlapping arity is XEXT0013:
+docs/extension-functions.md | 13 | 6923738c394b8521 | var legacy = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 14 | 5a711dfc47d54797 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 15 | 4a577f04cabc6693 | private sealed record Money(decimal Amount, string Currency);
+docs/extension-functions.md | 16 | 06b537aed2828fe7 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 17 | c078ab58613f4671 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 18 | 1e03c817fe760f4c | var perRun = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 19 | edf434b0db6b8ccc | const string yes = """<xsl:function name="acme:label"><xsl:param name="s"/><xsl:sequence select="'sheet:' || $s"/></xsl:function>""";
+docs/extension-functions.md | 20 | af5d1fb7a00e07b2 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 21 | 33b254e13ab5a16f | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 22 | 7f393dfd32ea713a | var compiler = new XQueryCompiler { ExtensionFunctions = set };
+docs/extension-functions.md | 23 | 6a1c56ee30d42bc9 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 24 | 0fd14ccae8d4f805 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 25 | 376f87685f4a558e | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 26 | c2667ae401244582 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 27 | fec70dbefd090453 | // t.Security.FileAccess = FileAccessMode.Deny;                       -> XSEC0001, not catchable
+docs/extension-functions.md | 28 | 396330e9efad513b | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 29 | 5b7aeeb30ce25035 | using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+docs/extension-functions.md | 30 | b2e299b826cc74fb | var none = new XsltCompilerOptions();                                              // ExtensionFunctions is null
+docs/extension-functions.md | 31 | dd46692600517f3e | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 32 | 12c672bfeb9b5dc8 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 33 | a51e05df109a28ea | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 34 | c7f3090da5704b90 | public sealed record Rate(string Country, decimal Value);
+docs/extension-functions.md | 35 | c70be4e6fe416b6c | // once per application
+docs/features.md | 1 | f22b1ea364fab089 | var sc = StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31);
+docs/features.md | 2 | 18c060d148d9da04 | // both at XPath31, evaluated with any context node
+docs/features.md | 3 | ff1a8167fceca98a | var executable = new XsltCompiler().Compile(new Uri("file:///s.xsl"), stylesheetStream);   // once
+docs/features.md | 4 | 2b0fba98536d969b | var options = new XsltCompilerOptions { AllowDynamicEvaluation = false };
+docs/performance-optimization-notes.md | 1 | 6786465e35d39cba | [MemoryDiagnoser] // Key: shows you the exact number of allocated bytes and GC collections
+docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new XsltExecutionOptions
+docs/streaming-analysis.md | 1 | b44215336c2880ab | // src/Xslt.Transform/XsltCompilerOptions.S6a.cs
+docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
+docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 3 | aae6a34aeb2e75a3 | using Xslt.XPath.Ast;
+docs/streaming.md | 4 | e92db99d688d45c2 | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 5 | a9c11eb2d4d6ef26 | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
+docs/streaming.md | 6 | d95866cad00774fa | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
+docs/xdm.md | 1 | 9ba18d9c4be1768b | XdmSequence empty = [];
+docs/xdm.md | 2 | 6325f317b0508e00 | var b = new XdmSequence.Builder();
+docs/xdm.md | 3 | c8cc57a0d66f279e | ISequence legacy = three.ToSequence();
+docs/xdm.md | 4 | 248a89d86b06dd2a | Console.WriteLine(ReferenceEquals(XsInteger.Of(5), XsInteger.Of(5)) + " " + ReferenceEquals(XsInteger.Of(5000), XsInteger.Of(5000)));
+docs/xdm.md | 5 | a2516bc7502130b2 | Console.WriteLine(Atomics.Cast(XsString.Of(" 42 "), XsType.Integer).StringValue);   // 42 (whitespace trimmed)
+docs/xdm.md | 6 | fd53ea4dc5b1fdde | Console.WriteLine(Atomics.Arithmetic(BinaryOp.Div, XsInteger.Of(1), XsInteger.Of(3)).StringValue);   // 0.3333333333333333333333333333
+docs/xdm.md | 7 | 058f8c3b88161bf2 | var d = XsDate.Parse("2024-02-29+01:00");
+docs/xdm.md | 8 | a12a1c25d7624c20 | var b = new XdmTreeBuilder("urn:base");
+docs/xdm.md | 9 | 40ab49da87133b30 | XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");
+src/Xslt.Transform/README.nuget.md | 1 | 822dfb5ef78d8d45 | using Xslt.Transform;
+src/Xslt.Transform/README.nuget.md | 2 | e6547c91dd297bed | using Xslt.XPath.Extensions;
+src/Xslt.XPath/README.nuget.md | 1 | d30db2d6c2b93471 | using Xslt.XPath.Evaluation;
+src/Xslt.XPath/README.nuget.md | 2 | 58e2cfa50f7415bf | using Xslt.XPath.Extensions;
