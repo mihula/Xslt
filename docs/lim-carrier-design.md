@@ -8,12 +8,12 @@ Machine: 24 cores, Windows 11, .NET 10.0.13, benchmark project settings (worksta
 
 ## 0. Decisions in brief
 
-1. **LIM1 carrier.** `FnTransformHook` gets the internal abstract base class `RunCarrier` (fields `State`, `Budget`). `DynamicContext` gets no new field: the flag `bool _hasSecurity` becomes a mode byte `_sec` in the same slot (none, run owner, run carried, side table). A copy of a run costs one byte compare on the default path, no table lookup and no type test. Measured on the prototype: copy size 208 = 208 bytes, hook 48 = 48 bytes, bytes per run identical, `quick` 50 of 54 scenarios byte-identical and the other four within 0.5 KB (two unmodified runs against each other: 51 of 54, three within 0.2 KB). The cast to the carrier stays a checked cast; `Unsafe.As` is rejected (section 6).
+1. **LIM1 carrier.** `FnTransformHook` gets the internal abstract base class `RunCarrier` (fields `State`, `Budget`). `DynamicContext` gets no new field: the flag `bool _hasSecurity` becomes a mode byte `_sec` in the same slot (none, run owner, run carried, side table). A copy of a run costs one byte compare on the default path, no table lookup and no type test. Measured on the prototype: copy size 208 = 208 bytes, hook 48 = 48 bytes, bytes per run identical, `quick` inside the band in which two runs of the unmodified build differ from each other on this loaded machine (up to 1.2 KB in the stylesheet scenarios, section 1.4), and the four test projects that were run pass. The cast to the carrier stays a checked cast; `Unsafe.As` is rejected (section 6).
 2. **LIM4a holder.** One immutable `HostServices` object per context lineage, reached through one field `_host` that **replaces** `_transform` (so the copy stays 208 bytes in LIM4a; the brief's "add a holder field" would have been 216). Setters are copy-on-write through `with`; a flag byte `_limited` keeps the tick and limit sites at one byte test on the default path although every copy now sees the policy (R3=B).
 3. **Order.** LIM4a (hook slot, security state, `RunLimits`; security table removed), LIM4b (XQuery loader and `GlobalVariables` slots; the last two tables removed), LIM4c (the remaining eight references move; the copy shrinks to 144 bytes). Invariants per step in section 4.
-4. **Predictions for the default path** are in section 5. Headline numbers: LIM1 0 bytes per copy and per run, about 13 to 18 ns less per copy made from the global context; LIM4a 0 bytes per copy, +32 bytes per global context; LIM4b +16 bytes per global context; LIM4c -64 bytes per copy (208 to 144, measured), +64 bytes per global context, `quick` total -4.6 percent (measured on a prototype of the end state), no scenario higher.
+4. **Predictions for the default path** are in section 5. Headline numbers, all against main: LIM1 0 bytes per copy and per run, about 13 to 18 ns less per copy made from the global context; after LIM4a 0 bytes per copy and +32 bytes per global context; after LIM4b 0 and +48; after LIM4c -64 bytes per copy (208 to 144, measured) and +112 per global context, `quick` total -4.6 percent (measured on a prototype of the end state), no scenario higher.
 5. **Rejected:** a new field, a sealed wrapper carrier, `Unsafe.As`, a holder that the hook derives from, an ownership bit for in-place setter mutation, a `ForCopies` pointer, thread-static state (section 6).
-6. **Riskiest assumption:** that an XSLT run can always carry its state (R3=B) without a visible change, because the holder is shared by all copies and has no cheap way to say "the global context sees it, the copies do not" other than a per-context flag. Tested cheaply here already: with `carry` forced to true on today's side table, all unit suites pass (8 138 tests, 0 failures). The conformance baselines were not run and remain the gate (section 7).
+6. **Riskiest assumption:** that an XSLT run can always carry its state (R3=B) without a visible change, because the holder is shared by all copies and has no cheap way to say "the global context sees it, the copies do not" other than a per-context flag. Tested cheaply here already: with `carry` forced to true on today's side table, four of the five test projects pass (8 884 tests, 0 failures; `XsltRunner.Tests` was not run). The conformance baselines were not run and remain the gate (section 7).
 
 Three findings that change the brief's step list are collected in section 8: the size bookkeeping of step 7, the fact that the per-run delta of LIM4a and LIM4b is a few tens of bytes above zero, and that the holder does not make the entry-point state of SEC10b free.
 
@@ -76,7 +76,7 @@ The limit read costs 7 to 10 ns even without a policy (`c.Security?.Limits.MaxSe
 
 ### 1.4 Bytes per run and the noise of `quick` **[main]**
 
-A tiny stylesheet on a tiny document allocates 13 252.6 to 13 273.2 bytes per run under `Permissive` (blocks of 1 000 runs; the spread of 20 bytes is table housekeeping of other per-run side tables). Two `quick` runs of the unmodified build against each other: 51 of 54 scenarios byte-identical, three differ by 0.2 KB. That is the resolution of the "byte-identical" gate on this machine; the committed `baseline-quick.json` is from `3a6715e` and was not used as the base.
+A tiny stylesheet on a tiny document allocates 13 252.6 to 13 273.2 bytes per run under `Permissive` (blocks of 1 000 runs; the spread of 20 bytes is table housekeeping of other per-run side tables). Three `quick` runs of the unmodified build: the first two, minutes apart, agree in 51 of 54 scenarios and differ by 0.2 KB in three. The third, taken later in the session under different load, agrees with the first only in the 27 scenarios that run no stylesheet (XPath, parse, compile, serialize); all 27 scenarios that run a stylesheet are lower by about 1 KB (total -25.3 KB of 384 438.5 KB). So on a loaded machine `quick` cannot decide "byte-identical" for stylesheet scenarios below about 1.2 KB; [benchmarking.md](benchmarking.md) states byte-identity for an idle machine. The deterministic evidence in this document is therefore the probe (object sizes, bytes per copy, bytes per run on one thread pattern); `quick` is used as a band. The committed `baseline-quick.json` is from `3a6715e` and was not used as the base.
 
 ## 2. LIM1: the carrier (D5=A, O1z)
 
@@ -144,18 +144,20 @@ Rules:
 | `TickBudget`, budget | 14.0 to 30.9 | 5.8 to 8.6 | 4.3 to 5.1 | 4.4 to 6.3 |
 | `MaxSequence` read, limit set or budget | 16.0 to 34.1 | 9.7 to 13.0 | 6.0 to 9.1 | 6.4 to 10.2 |
 | bytes per tiny run, `Permissive` | 13 252.6 to 13 273.2 | 13 252.6 to 13 273.2 | | 13 260.6 to 13 281.2 |
-| `quick` against base | (51 of 54 identical) | 50 of 54 identical, 4 within 0.5 KB, total -1.3 KB of 384 438.5 KB | | not run |
+| `quick` against the first base run | (base runs: 51 of 54 identical, later 27 of 54, see 1.4) | first prototype build: 50 of 54 identical, 4 within 0.5 KB, total -1.3 KB. Final build (the one in this table), later in the session: 27 identical, the 27 stylesheet scenarios 0.1 to 0.4 KB lower, total -3.2 KB; against the base run taken right after it: the same 27 scenarios 0.7 to 1.1 KB higher, total +22.1 KB | | not run |
+| existing test suites | pass (main) | Transform 3 690, XPath 4 109, XQuery 339, Schema 746 passed, 0 failed, 7 skipped by attribute | not run | not run |
 
 `budget` profile on the LIM1 prototype (checked cast), five scenarios (identity templates, stylesheet function calls, the three XPath scenarios), 9 rounds, loaded machine: aggregate ON +1.2 percent (median) and +0.4 percent (minimum), carry-only -2.1 and -3.6 percent, allocation ON equal to OFF in every scenario. Single scenarios moved between -22.8 and +17.9 percent (minimum-based), which is the noise of this machine, not a result.
 
 Findings:
 
-- **The byte-identical gate holds** at the resolution the gate has: object sizes and bytes per run are equal, and `quick` differs from base no more than base differs from itself.
+- **The byte-identical gate holds** at the resolution the gate has: object sizes, bytes per copy and bytes per run are equal, and `quick` differs from base no more than base differs from itself (the final build lies between two base runs). A true byte-for-byte `quick` comparison needs an idle machine and was not possible here.
+- **The existing suites pass on the prototype**, including the tests that reach the precedence rule of 2.2 through the XQuery loader. `XsltRunner.Tests` and the conformance runners were not run.
 - **The type test is not free.** `_transform` is typed `ITransformHook`; a cast to an abstract class is a helper call with tiering off. It costs about 5 to 7 ns per evaluator tick of a limited run (6.8 to 8.0 against 1.0 to 1.5). The analysis called it "within noise"; it is, at today's tick counts: 49 000 to 800 000 evaluator ticks per benchmark run (analysis 1.2) give 0.3 to 5 ms on runs of 60 to 700 ms, so below 1 percent in aggregate and at most about 2 percent in the tick-densest scenario **[est]**. R1 adds five tick sites (per item of quantified, filter and `!` expressions), which will raise this share until LIM4a removes the cast (4.9 ns per tick with a budget on the LIM4 prototype).
 
 ### 2.4 Tests to write first
 
-All of these go into `tests/Xslt.Transform.Tests/Security/Lim1CarrierTests.cs` (that assembly sees the internals of both `Xslt.XPath` and `Xslt.Transform`). Tests 1 to 10 pass on main today and pin behaviour that must not move; test 11 is red today and is what LIM1 turns green.
+All of these go into `tests/Xslt.Transform.Tests/Security/Lim1CarrierTests.cs` (that assembly sees the internals of both `Xslt.XPath` and `Xslt.Transform`). Tests 1 to 10 are expected to pass on main today (by reading the code; they were not written or run for this document) and pin behaviour that must not move; test 11 is red today (240.8 against 208.0 bytes per copy, measured) and is what LIM1 turns green.
 
 1. `RunWithoutLimits_RootSeesPolicy_CopiesDoNot`: root built as `XsltTransformation.cs:214-215` does, with `Legacy` and with `Permissive`; `root.Security` is the policy, `root.WithFocus(...).Security`, `WithVariable`, `CloneWithStatic`, `ForBody` are null.
 2. `RunWithLimit_EveryCopySeesTheSameState`: `MaxExpressionDepth = 500`; `ReferenceEquals(root.SecurityState, copy.SecurityState)` for a copy and a copy of a copy; `XsltRun` is true.
@@ -171,7 +173,7 @@ All of these go into `tests/Xslt.Transform.Tests/Security/Lim1CarrierTests.cs` (
 
 ### 2.5 Gate predictions for LIM1
 
-- `quick`: every scenario within the same-build noise (0.5 KB), total unchanged; the zero-cost pair equal. **[proto]**
+- `quick`: on an idle machine byte-identical in every scenario **[est: sizes, bytes per copy and bytes per run are equal]**; on a loaded machine inside the band of two base runs (up to 1.2 KB in stylesheet scenarios) **[proto]**; the zero-cost pair equal **[proto]**.
 - Probe: 208 bytes per copy in the three XSLT modes; hook 48 bytes; bytes per run unchanged. **[proto]**
 - `budget`: aggregate ON and carry-only within 3 percent on a quiet machine **[proto, loaded machine: +0.4 and -3.6 percent]**; no scenario above 10 percent **[est]**.
 - Default path time: 13 to 18 ns less per copy made from the global context (196 000 and 400 000 such copies in the identity and function-call scenarios, analysis 1.2), so about 3 and 6 ms of 270 and 730 ms, around -1 percent **[est from proto]**.
@@ -190,6 +192,8 @@ internal sealed record HostServices                  // record for `with`; compa
     public SecurityState? Security { get; private init; }
     public RunLimits? Limits { get; private init; }
     public HostServices WithSecurity(SecurityState? state, RunLimits? limits) => this with { Security = state, Limits = limits };
+    // one allocation for a whole run or entry point (no chain of `with`); gains the parameters of the later steps
+    public static HostServices ForRun(ITransformHook? transform, SecurityState? state, RunLimits? limits) => new() { Transform = transform, Security = state, Limits = limits };
     // LIM4b
     public IXQueryModuleLoader? XQueryLoader { get; init; }
     public Func<QName, DynamicContext, ISequence?>? GlobalVariables { get; init; }
@@ -239,7 +243,7 @@ public SecurityPolicy? Security
 }
 ```
 
-Sizes: the holder is 16 + 8 per slot, so 40 bytes in LIM4a (three slots), 56 in LIM4b, 120 in LIM4c **[proto: 120 measured for 13 slots; the prototype used a plain class with `MemberwiseClone`, the record form was not measured and is expected to have the same instance size]**. `RunLimits` is 72 bytes **[proto]**. `SecurityState` goes from 56 to 48 **[est]**. `FnTransformHook` returns to exactly today's shape (sealed, four fields, 48 bytes, no base class): it keeps its own `runSecurity`, so `fn:transform` never depends on what a copy shows as policy.
+Sizes: the holder is 16 + 8 per slot, so 40 bytes in LIM4a (three slots), 56 in LIM4b, 120 in LIM4c **[proto: 120 measured for 13 slots; the prototype used a plain class with `MemberwiseClone`, the record form was not measured and is expected to have the same instance size]**. `RunLimits` is 72 bytes **[proto]**. `SecurityState` goes from 56 to 48 **[est]**. `FnTransformHook` returns to exactly today's shape (sealed, four fields, 48 bytes, no base class): it keeps its own `runSecurity`, so `fn:transform` never depends on what a copy shows as policy. `XsltTransformation.cs:214-216` builds the holder with one `HostServices.ForRun(...)` call and assigns `c.Host`; the per-run figures of section 5 assume that (a `with { Transform }` followed by `WithSecurity` would be two holders, +72 in place of +32).
 
 ### 3.2 Why the holder replaces `_transform` in LIM4a
 
@@ -296,7 +300,7 @@ Every copy of a run shares the holder, so every copy sees the policy. Consequenc
 4. The tick and limit sites must not start paying for this: they gate on `_limited`, which is false for `Permissive` and `Legacy` (no `RunLimits`). The five evaluator sites and `LimitChecks` read `c.Limits?.X`. Any site that still reads `c.Security?.Limits.X` stays correct but costs four loads on the default path; grep for it is part of the gate.
 5. `doc-available` (`QNameUriFunctions.cs:128`) reads `XsltRun` from the state; unchanged for runs.
 
-Tests to write first for LIM4a (`tests/Xslt.XPath.Tests/Evaluation/HostServicesTests.cs`; 1 to 3 pass on main today):
+Tests to write first for LIM4a (`tests/Xslt.XPath.Tests/Evaluation/HostServicesTests.cs`; 1 to 3 are expected to pass on main today, by reading the code):
 
 1. For each of the eleven public properties: set on a copy, the original is unchanged; set on the original after copying, the copy is unchanged; set before copying, the copy has it.
 2. `Security` assigned twice gives two different states (empty cache each time); `doc('a') is doc('a')` holds across copies of one context with a host-set policy.
@@ -338,14 +342,14 @@ LIM4c specifics. All eight accessors, `CloneCore` and the three construction sit
 
 ## 5. Predicted deltas on the default path (`Permissive`, no limits)
 
-"Per run" means per global context (one per run, one more per used package). Deltas are against main.
+"Per run" means per global context (one per run, one more per used package). All deltas are totals against main, not increments over the previous step.
 
 | Step | Bytes per copy | Bytes per run | ns per copy | Tick, limit read | `quick` |
 |---|---|---|---|---|---|
-| LIM1 | 0 (208) **[proto]** | 0 **[proto]** | -13 to -18 for copies made from the global context (63 to 69 down to 47 to 55) **[proto]** | unchanged (one byte test; getter unchanged for copies) **[proto]** | all scenarios within 0.5 KB, total unchanged **[proto]** |
-| LIM4a | 0 (208) **[est]** | +32: holder +40, state -8 **[est]** | as LIM1 **[est]** | tick unchanged (flag byte); limit read 7 to 10 ns down to about 5 (`c.Limits` is a flag test and two loads) **[proto, end state]** | every XSLT scenario +32 B (+0.0 KB), XPath and the rest identical **[est]** |
-| LIM4b | 0 (208) **[est]** | +48: holder 56 **[est]** | as LIM1 **[est]** | unchanged | every XSLT scenario +48 B **[est]** |
-| LIM4c | -64 (144) **[proto]** | +112: holder 120 **[est]**; measured end to end on a tiny run with about 19 copies: 13 252.6 down to 12 140.6 **[proto]** | 30 to 34 against 50 to 69 **[proto, loaded machine]** | unchanged | total -4.62 percent (384 438.5 to 366 694.9 KB); XSLT scenarios -1.1 to -18.9 percent; XPath scenarios -0.1 KB (one context each); 13 scenarios identical (parse, compile, serialize); none higher **[proto]** |
+| LIM1 | 0 (208) **[proto]** | 0 **[proto]** | -13 to -18 for copies made from the global context (63 to 69 down to 47 to 55) **[proto]** | unchanged (one byte test; getter unchanged for copies) **[proto]** | byte-identical on an idle machine **[est]**; inside the base-to-base band here **[proto]** |
+| LIM4a | 0 (208) **[est]** | +32: holder +40, state -8 **[est]** | as LIM1 **[est]** | tick unchanged (flag byte); limit read 7 to 10 ns down to about 5 (`c.Limits` is a flag test and two loads) **[proto, end state]** | every stylesheet scenario +32 B (+0.0 KB), XPath and the rest identical **[est]** |
+| LIM4b | 0 (208) **[est]** | +48: holder 56 **[est]** | as LIM1 **[est]** | unchanged | every stylesheet scenario +48 B **[est]** |
+| LIM4c | -64 (144) **[proto]** | +112: holder 120 **[est]**; measured end to end on a tiny run with about 19 copies: 13 252.6 down to 12 140.6 **[proto]** | 30 to 34 against 50 to 69 **[proto, loaded machine]** | unchanged | total -4.62 percent (384 438.5 to 366 694.9 KB); stylesheet scenarios -1.1 to -18.9 percent (1 to 3 750 KB; all but the smallest scenario, `xs-number-any`, far outside the 1.2 KB band); XPath scenarios -0.1 KB (one context each); 13 scenarios identical (parse, compile, serialize); none higher **[proto]** |
 
 Reasoning:
 
@@ -383,13 +387,16 @@ Not on the default path of the gate, but visible to hosts **[est]**: a context c
 
 **Cheap test, before any holder code.** Change one expression on main: `DynamicContext.cs:131`, pass `true` for `carry`. That is R3=B on the existing side table: slow, but semantically what LIM4a will do. Then run the suites and the conformance runners.
 
-**Done here for the unit suites** (scratch copy of the whole repository at `3c58ac7` with that one change) **[proto]**:
+**Done here for four of the five test projects** (scratch copy of the whole repository at `3c58ac7` with that one change) **[proto]**:
 
 | Suite | Passed | Failed | Skipped |
 |---|---|---|---|
 | `Xslt.Transform.Tests` | 3 690 | 0 | 7 (skipped by attribute: long-running probes and the timing test `F11_*`) |
 | `Xslt.XPath.Tests` | 4 109 | 0 | 0 |
 | `Xslt.XQuery.Tests` | 339 | 0 | 0 |
+| `Xslt.Schema.Tests` | 746 | 0 | 0 |
+
+`XsltRunner.Tests` (the fifth test project) was not run.
 
 **Not done:** the conformance baselines (XSLT 2.0 and 3.0, QT3, XQuery, schema levels). They run under `Legacy` and `Permissive`, the two policies whose copies change from "no policy" to "policy", so they are the real test. LIM4a should start with this dry run as its first commit on the branch (not merged): if a baseline moves and the cause is not a bug, R3 stays at A and LIM4a keeps the visibility per context, as a flag byte in the free padding next to `_limited` (`_seesPolicy`, copied like `_sec` today; zero bytes, the holder design is otherwise unchanged).
 
@@ -398,7 +405,7 @@ Not on the default path of the gate, but visible to hosts **[est]**: a context c
 ## 8. Corrections to the step list of the brief
 
 1. **Step 7 (LIM4a), size.** "Holder field" must read "the holder replaces `_transform`"; otherwise the copy is 216 bytes until step 9.
-2. **Steps 7 and 8, gate wording.** "`quick` not higher in any scenario" cannot hold to the byte: LIM4a adds 32 and LIM4b 16 bytes per global context **[est]**, so every XSLT scenario is reported as changed by +0.0 KB. This is 6 to 15 times below the run-to-run difference of an unchanged build (0.2 to 0.5 KB) and more than 100 times below the tool's floor (4 KB). Proposed wording: no scenario above the floor of the tool, bytes per copy unchanged at 208 (probe), bytes per run within +48 of main (probe). Step 9 then is "lower in every scenario that runs a stylesheet".
+2. **Steps 7 and 8, gate wording.** "`quick` not higher in any scenario" cannot hold to the byte: LIM4a adds 32 and LIM4b 16 bytes per global context **[est]**, so every XSLT scenario is reported as changed by +0.0 KB. This is 6 to 35 times below the run-to-run difference of an unchanged build on this machine (0.2 to 1.2 KB, section 1.4) and more than 100 times below the tool's floor (4 KB); on an idle machine it would show as +0.0 KB in every stylesheet scenario. Proposed wording: no scenario above the floor of the tool, bytes per copy unchanged at 208 (probe), bytes per run within +48 of main (probe). Step 9 then is "lower in every scenario that runs a stylesheet".
 3. **Step 2 (LIM1), files.** Also `XsltTransformation.cs:214-215` (constructor arguments of the hook) and the `TransformHook` setter; `PolicyAccess.cs` only receives `SecurityState.ForRun`.
 4. **Step 10 (SEC10b), cost.** The holder makes carrying a state free; it does not make having one free. Attaching a state at the entry points to a context that has no holder allocates a holder and a state per evaluation: 120 + 48 bytes after LIM4c against a context that shrank by 64, so about +104 bytes per XPath evaluation with a fresh context **[est]**, which fails "XPath quick scenarios not higher" by that amount (the smallest XPath scenario allocates 320 KB). A lazy state cannot be shared from a copy back to its lineage (3.3). SEC10b needs its own design for this; one direction is to attach only when the compiled expression statically contains a resource function or a dynamic function lookup. Not designed here.
 5. **Line numbers** in the brief are one or two off at main `3c58ac7`: the run's context is built at `XsltTransformation.cs:214-216`, the nested run at `FnTransform.S8d.cs:153-160`.
@@ -407,7 +414,8 @@ Not on the default path of the gate, but visible to hosts **[est]**: a context c
 
 - **Times.** Loaded machine; minimum of 7 or 9 rounds; `TieredCompilation` and PGO off as in the benchmark project. With default tiering the cast and the null tests may cost differently. Nothing here replaces the `budget` gate on a quiet machine.
 - **LIM4a and LIM4b as separate steps were not prototyped.** The `lim4` prototype is the end state (all thirteen slots, `RunLimits`, R3=B) in one change; the per-step numbers of section 5 for LIM4a and LIM4b are derived from the layout. The prototype keeps `SecurityState` at 56 bytes and uses a plain class with `MemberwiseClone` for the holder.
-- **The prototypes were run through the benchmarks and the probe only**, not through the test suites (the R3 dry run is a different, one-line variant). Their purpose is sizes, allocation and unit costs.
+- **Test coverage of the prototypes.** The LIM1 prototype (checked cast) was run through four test projects (2.3); the `Unsafe.As`, sealed-carrier and `lim4` prototypes were run through the benchmarks and the probe only, so the LIM4 end state is unverified for behaviour. The R3 dry run is a separate one-line variant. `XsltRunner.Tests` and the conformance runners were run for none of them.
+- **`quick` byte-identity** could not be established on this machine for stylesheet scenarios (band of about 1.2 KB between base runs); the claim "LIM1 is byte-identical" rests on equal object sizes, equal bytes per copy and equal bytes per run in the probe.
 - **The sealed-carrier variant** shows +8 bytes per run that were not traced to an object.
 - **Conformance baselines** were not run for any variant.
 - **XQuery paths** (`ForBody` per function call, `XQueryLibrary.cs:98-100`) are covered by the probe's `GlobalVariables` and host-`Security` modes, not by an XQuery benchmark; `quick` has no XQuery scenario, so its gate cannot see LIM4b's main benefit or a mistake there. LIM0 or LIM4b should add one.
@@ -417,7 +425,7 @@ Not on the default path of the gate, but visible to hosts **[est]**: a context c
 
 ## Appendix: scratch experiments (not committed)
 
-Session scratchpad, outside the repository: `base` (copy of `src`, `tools/Benchmarks`, `Directory.Build.props` at `3c58ac7`, plus `Probe.cs` and a `probe` command), `lim1`, `lim1u`, `lim1s`, `lim4` (the variants of section 1), `r3` (whole repository with `carry` forced to true).
+Session scratchpad, outside the repository: `base` (copy of `src`, `tools/Benchmarks`, `Directory.Build.props` at `3c58ac7`, plus `Probe.cs` and a `probe` command), `lim1`, `lim1u`, `lim1s`, `lim4` (the variants of section 1), `r3` (whole repository with `carry` forced to true), `r3lim1` (whole repository with the `lim1` sources, for the test suites).
 
 - `probe`: sizes by allocating 4 096 uninitialised instances; field offsets through a dynamic method (`ldflda` minus the object reference); bytes and time per `WithFocus` copy for eight kinds of root context (1 000 000 copies, 9 rounds); `TickBudget()` and `LimitChecks.MaxSequence(c)` on a copy (20 000 000 calls, 7 rounds); bytes per run of a tiny transformation (5 blocks of 1 000 runs, `GC.GetTotalAllocatedBytes`).
 - `quick --out` per variant, then `compare-quick base.json variant.json`.
