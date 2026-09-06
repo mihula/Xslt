@@ -19,5 +19,7 @@
     <Project Path="tests/Xslt.Transform.Tests/Xslt.Transform.Tests.csproj" />
     <Project Path="tests/Xslt.XQuery.Tests/Xslt.XQuery.Tests.csproj" />
     <Project Path="tests/Xslt.Schema.Tests/Xslt.Schema.Tests.csproj" />
+    <Project Path="tests/Xslt.ApiSurface.Tests/Xslt.ApiSurface.Tests.csproj" />
+    <Project Path="tests/Xslt.Consumer.Tests/Xslt.Consumer.Tests.csproj" />
   </Folder>
 </Solution>
