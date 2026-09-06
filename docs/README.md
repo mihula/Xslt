@@ -31,4 +31,5 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate; the XQuery 3.1 level is in conformance.md); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
 | [performance-optimization-notes.md](performance-optimization-notes.md) | Owner's performance and benchmark requirements (translated) |
+| [solution-review.md](solution-review.md) | Independent review (2026-11-16) of the architecture, the public API plan, the quality gates and the working process: verified and measured findings, top 10 recommendations, order of the remaining tracks, five things to verify first |
 | [EULA.md](EULA.md) | License text: source-available commercial EULA shipped in the packages |
