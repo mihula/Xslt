@@ -1,0 +1,251 @@
+# Security red-team review of the `Restricted` preset
+
+Status: review only, documentation only, no code under `src` changed. Code read and run at main `3c58ac7` (Windows 11 build 26200, .NET SDK 10.0.402, Release build).
+Claim under test: "the library is safe to embed when it processes untrusted stylesheets, queries, schemas and documents under `SecurityPolicy.Restricted`" (the preset that becomes the default in SEC10).
+Inputs: [security.md](security.md), [security-analysis.md](security-analysis.md), [security-decision-brief.md](security-decision-brief.md), [limits-specialization-analysis.md](limits-specialization-analysis.md), [extension-functions-design.md](extension-functions-design.md), the code under `src/Xslt.XPath/Security` and every file, URI and network site found by grep.
+
+**Result in one paragraph.** The claim does not hold today. Three independent ways read any local file under `Restricted` as shipped (two at stylesheet compile time, one in XQuery), a 220 KB document or a 20-line stylesheet takes more than 3 GB of memory in about one second, and a stylesheet can hang the compiler, where no limit, budget or regex timeout exists. The run-time file and network boundary of an XSLT run (`AccessScope`, `PathGuard`) held against everything tried. All critical findings share one cause: evaluation contexts that the engine builds itself without the policy of the compilation or run, or with a read root taken from text the attacker controls.
+
+## 1. Method and labels
+
+- **Verified** means the input was run and the output observed. The probe was a throw-away console program outside the repository (scratchpad, not committed) that references the Release assemblies, compiles with `XsltCompilerOptions.Security = XsltSecurityOptions.From(SecurityPolicy.Restricted)`, sets the same policy on the transformation (`XsltTransformation.Security`), and for XQuery and XPath sets `XQueryCompiler.Security` or `DynamicContext.Security`. Every denial-of-service case ran in a child process with a hard timeout and `DOTNET_GCHeapHardLimit` (2 GB or 6 GB).
+- **Suspected** means read in the code and not run.
+- Layout used by the reproductions: the stylesheet or query lies in `.../site/`; `.../outside/` is a sibling directory that the policy must not reach, with `secret.xml` (`<secret>TOP-SECRET-XML</secret>`), `secret.json` (`{"k":"TOP-SECRET-JSON"}`) and `secret.txt`.
+- "S1 values" are the limits the decision brief proposes for `Restricted` (S1 = C): `MaxSteps` 100 000 000, `MaxStringLength` 100 000 000, `MaxSequenceLength` 10 000 000, and a wall clock (20 s in the probes, 5 minutes in the brief).
+- Severity is for a host that runs untrusted input under `Restricted`. A finding that needs a host opt-in names it as a precondition.
+- Not re-reported as new: R1, R2, S1 to S4, SEC11-F11 and the observations of [security.md](security.md). Where the brief says "by reading, not run" and the case was run here, section 4 records the result.
+
+## 2. Verified findings
+
+| Id | Severity | Finding | Precondition |
+|---|---|---|---|
+| RT-01 | Critical | `doc()` and `json-doc()` in a static expression read any local file | none |
+| RT-02 | Critical | `fn:transform` in a static expression runs under `Legacy`: dynamic code and any text file | none |
+| RT-03 | Critical | XQuery `declare base-uri` moves the read root: any file, any module | XQuery or XPath-only host |
+| RT-04 | High | `fn:transform` option `stylesheet-base-uri` moves the read root of the nested run | host enabled `FnTransform` |
+| RT-05 | High | No limit, budget, regex timeout or cancellation at compile time | none |
+| RT-06 | High | DTD default attributes: 220 KB input, more than 3 GB of memory in 1.2 s | none |
+| RT-07 | High | Memory grows without bound below every limit, also with the S1 values | none |
+| RT-08 | Medium | Single steps that neither the step budget nor the wall clock can see | S1 values set |
+| RT-09 | Medium | Schema pattern facets run without the regex timeout | host set `SchemaAware` |
+| RT-10 | Medium | `MaxOutputCharacters` is bypassed by a character map | none |
+| RT-11 | Low | `MaxNodes` is not applied to `parse-xml-fragment` | none |
+| RT-12 | Low | `RedactPaths` leaks path tails after a space, and paths are readable without an error | none |
+
+### RT-01 (critical): static expressions read any local file
+
+- **Component:** `Xslt.Transform/Static/UseWhen.cs:38` (`EvaluateStatic`), `Xslt.XPath/Functions/QNameUriFunctions.cs` (`LoadDocument`, legacy branch), `json-doc`.
+- **Reproduction** (`site/a1.xsl`, compile and run under `Restricted`):
+
+```xml
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:variable name="x" static="yes" select="string(doc('../outside/secret.xml'))"/>
+  <xsl:variable name="j" static="yes" select="string(json-doc('../outside/secret.json')?k)"/>
+  <xsl:template match="/"><out xml="{$x}" json="{$j}"/></xsl:template>
+</xsl:stylesheet>
+```
+
+  Observed: `<out xml="TOP-SECRET-XML" json="TOP-SECRET-JSON"/>`. The same `doc()` call in the template body is refused with `XSEC0001`.
+- **Second channel, no output needed:** `<xsl:include _href="{$x}.xsl"/>` gave `XTSE0165: Cannot retrieve the stylesheet module '[redacted]/TOP-SECRET-XML.xsl'`, so a host that only compiles (validation service) and returns the error text leaks the file too.
+- **Why it escapes:** `EvaluateStatic` evaluates `use-when`, static variables and parameters and shadow attributes in a bare `new DynamicContext()`: no policy, no document resolver. `PolicyAccess.Effective` is then null (`PolicyRequiredWithoutHost` is false), and `LoadDocument` falls into the branch before SEC8, `File.OpenRead` on any path, with the process-wide `LegacyDocCache`. Only `doc-available` and `unparsed-text-available` are overridden for static use; `unparsed-text` itself fails with `FOUT1170` (no resolver), which is why this was not noticed.
+- **Fix (small, about 40 lines plus tests):** build the static context with the policy of the compilation: `dc.Security = policy`, a `DocumentResolver` and `UnparsedTextResolver` over the `AccessScope` of the compilation (`ModuleLoader._access`), or simply refuse resource functions in static expressions (as recalled, XSLT 3.0 lets a processor treat resources as unavailable there; the specification was not fetched). Add a test per static construct. Flipping `PolicyRequiredWithoutHost` (SEC10b) would also close this path, but far too late in the plan and only as a side effect.
+
+### RT-02 (critical): `fn:transform` in a static expression runs under `Legacy`
+
+- **Component:** `Xslt.Transform/Functions/FnTransform.S8d.cs:22` (`RegisterDefault`) and `:26` (policy fallback), `UseWhen.cs:38`.
+- **Reproduction** (`site/a3.xsl`, `Restricted`, which has `fn:transform` and `xsl:evaluate` off): a static variable holds a stylesheet as text whose initial template is `<r><xsl:value-of select="unparsed-text('secret.txt')"/></r>`; a second static variable calls
+
+```
+transform(map{ 'stylesheet-text': $inner,
+               'stylesheet-base-uri': 'file:///<...>/outside/x.xsl',
+               'initial-template': QName('http://www.w3.org/1999/XSL/Transform', 'initial-template') })?output
+```
+
+  Observed: `<out t="TOP-SECRET-TEXT line one&#xA;"/>`. A variant whose nested stylesheet contains `<xsl:evaluate xpath="'1+1'"/>` returned `2`.
+- **Why it escapes:** a static context has no hook of its own, so `DynamicContext.TransformHook` returns `TransformHookRegistry.Default`, which is `new FnTransformHook(null)`. Its policy is `runSecurity ?? c.Security ?? parent?.Policy ?? SecurityPolicy.Legacy`; all three are null here, so the nested run gets `Legacy`: `FnTransform` and `DynamicEvaluation` on, no limits, and file access below the directory of a base URI that the caller chooses (RT-04). The feature switch that should raise `XSEC0005` is read from the wrong policy.
+- **Not a write primitive:** secondary results of a nested run are collected by a handler (`FnTransform.S8d.cs:186`) and returned in the map; no file was created in the probe.
+- **Fix (small, with RT-01):** the same context change gives the hook the compile policy (`c.Security`). Independently, change the last fallback from `Legacy` to `Restricted` (or raise `XSEC0005`): a context without any policy must never be more capable than a context with one.
+
+### RT-03 (critical): XQuery `declare base-uri` moves the read root
+
+- **Component:** `Xslt.XPath/Security/PolicyAccess.cs:44` (`ScopeFor`: the root is `c.Static.BaseUri`), `Xslt.XQuery/Modules/ModuleResolver.cs:70` (the root is the base URI of the importing module).
+- **Reproduction** (`site/c1.xq`, `XQueryCompiler { StaticBaseUri = ".../site/c1.xq", Security = Restricted }`):
+
+```xquery
+declare base-uri "file:///<...>/outside/";
+(unparsed-text('secret.txt'), string(doc('secret.xml')), json-doc('secret.json')?k)
+```
+
+  Observed: `TOP-SECRET-TEXT line one | TOP-SECRET-XML | TOP-SECRET-JSON`. Without the declaration the absolute URI of the same file is `XSEC0001`.
+  Second reproduction: `declare base-uri "file:///<...>/outside/"; import module namespace e = 'urn:e' at 'evil.xqm'; e:f()` loaded and ran the module from outside the root.
+- **Why it escapes:** under `BaseRelative` the readable root is "the directory of the static base URI", and the query text sets the static base URI. `declare base-uri "file:///C:/";` makes the whole drive the root. The same holds for an imported module, whose own location becomes the root of its imports.
+- **XSLT is not affected by the direct form:** `xml:base` on an instruction did not move the root (`XSEC0001`, verified), because the run binds its roots once (`XsltTransformation.cs:154`) and installs its own resolvers. See RT-04 for the indirect form.
+- **Fix (small to medium, about 60 lines):** bind the roots when the host hands the base URI in (`XQueryCompiler.StaticBaseUri`, the `StaticContext` the host built), store them in `SecurityState`, and use those for every read and import. A base URI declared in the prolog or changed by a module must only affect URI resolution. This must be done before SEC10b.
+
+### RT-04 (high, needs `FnTransform`): `stylesheet-base-uri` moves the read root of a nested run
+
+- **Component:** `FnTransform.S8d.cs` (`Compile`, `:273`: `new AccessScope(security, [parent?.BaseUri, staticBase])`, and the nested executable's base URI).
+- **Reproduction:** the stylesheet of RT-02 with the `transform()` call in the template body, policy `Restricted with { Features = DynamicEvaluation | FnTransform }`. Observed: `t="TOP-SECRET-TEXT line one&#xA;"`.
+- **Why it escapes:** the nested run inherits the policy object (`NarrowedBy`), but the policy says "below the base directories" and the nested run derives its base directory from the option `stylesheet-base-uri`. [security.md](security.md) states that a nested run "can only narrow, never widen"; for file access that is false as soon as the feature is on. By reading, not run: `stylesheet-location` is checked against a scope that includes the static base URI of the calling expression, which `xml:base` in the stylesheet sets, so the nested stylesheet itself can probably be loaded from anywhere as well.
+- **Fix (small):** a nested run takes the read and write roots of its caller's `AccessScope` and adds none of its own; `stylesheet-base-uri` and `base-output-uri` only resolve URIs.
+
+### RT-05 (high): nothing bounds compile time
+
+- **Component:** `UseWhen.cs` (`EvaluateStatic`), `XsltCompiler.Compile` (no `CancellationToken`).
+- **Reproductions** (each as the `use-when` of a template, `Restricted`, also with the S1 values):
+  - `matches('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab', '^(a+)+$')`: no result after 40 s (killed). The same expression at run time ends in `XSEC0006` after 2.2 s.
+  - `some $a in 1 to 2000000000, $b in 1 to 2000000000 satisfies $a + $b eq 0`: no result after 40 s (killed).
+  - `parse-xml` of a billion-laughs text in a static variable expanded 5 400 000 characters; the cap of the policy is 1 000 000 (the hook finds no run and falls back to the .NET default).
+- **Why it escapes:** the static context has no policy (RT-01), so no `RegexMatchTimeout`, no string or sequence limit, no `ExecutionBudget`; and `Compile` takes no token, so the host cannot stop it either. A service that only compiles untrusted stylesheets is exposed with no run at all.
+- **Fix (small to medium):** with the RT-01 change, call `SetRunSecurity(policy, ExecutionBudget.Create(policy.Limits, token))` on the static context, add `Compile(..., CancellationToken)`, and let the parser hook read the limits from `c.Security` when there is no run. The S1 decision should say whether compile time shares the step and time limits of a run or has its own.
+
+### RT-06 (high): DTD default attributes amplify 220 KB into gigabytes
+
+- **Component:** `Xslt.XPath/Xdm/Nodes/XdmTreeBuilder.cs` (`ReadFrom`, attribute loop at `:152`), reached from `DefaultDocumentLoader.Load` and `XsltXmlParserHook.ParseXml`.
+- **Reproduction 1:** `site/attdef.xml` (220 045 bytes): `<!DOCTYPE r [<!ATTLIST a x CDATA "D...D">]><r><a/>...<a/></r>` with a 100 000-character default and 30 000 `a` elements; stylesheet body `count(doc('attdef.xml')//a)`. Observed under `Restricted` with a 6 GB heap limit: `OutOfMemoryException` after 1.2 s, peak working set 3 153 MB.
+- **Reproduction 2, no file:** `count(parse-xml('<!DOCTYPE r [<!ATTLIST a x CDATA "' || string-join((1 to 100000) ! 'D') || '">]><r>' || string-join((1 to 30000) ! '<a/>') || '</r>')//a)`. Same result (1.1 s, 3 155 MB).
+- **Why it escapes:** `Restricted` allows the internal subset. `MaxCharactersFromEntities` counts entity expansion only; a defaulted attribute is not an entity. `MaxNodes` (10 000 000) sees 60 000 nodes. `MaxDocumentBytes` is unset and would see 220 KB anyway. The amplification is the product of two lengths, so it is quadratic in the input size. The failure is a raw `OutOfMemoryException`, not an `XSEC` code, and in a shared process it takes the other tenants with it.
+- **Sound variant:** the same DTD in the stylesheet module itself compiled in 1.1 s with 69 MB (verified).
+- **Fix (small, about 20 lines):** in the attribute loop, charge `reader.IsDefault` attribute values against the entity budget of the document (`XdmTreeBuilderOptions` gets the cap), and end in the same error as the entity cap. Better and still small: one character budget per loaded document (text plus attribute values) derived from `MaxDocumentBytes` or a new `MaxDocumentCharacters`, which also covers RT-11.
+
+### RT-07 (high): memory grows without bound below every limit
+
+- **Component:** `Xslt.Transform/Output/TreeSink.cs` and `XdmTreeBuilder.Text` (temporary trees), `Xslt.XPath/Functions/Maps/ArrayFunctions.cs:56` (`array:join`), `xsl:copy-of` into a variable.
+- **Reproductions** (`Restricted` plus the S1 values, 2 GB heap limit):
+  - Text doubling through a temporary tree, 36 iterations:
+
+```xml
+<xsl:iterate select="1 to 36"><xsl:param name="s" select="'x'"/>
+  <xsl:next-iteration><xsl:with-param name="s"><xsl:value-of select="$s"/><xsl:value-of select="$s"/></xsl:with-param></xsl:next-iteration>
+</xsl:iterate>
+```
+
+    Observed: `OutOfMemoryException` in `XdmTreeBuilder.EnsureText` after 1.0 s, peak 1 887 MB.
+  - `array:size(fold-left(1 to 34, [1], function($a, $i) { array:join(($a, $a)) }))`: `OutOfMemoryException` in `XdmArray.Of` after 2.3 s, peak 2 047 MB.
+  - Tree doubling, 30 iterations of `<b><xsl:copy-of select="$t"/><xsl:copy-of select="$t"/></b>`: no result after 40 s with a 20 s wall clock (killed); the copy neither ticks nor polls the clock.
+- **Why it escapes:** `MaxStringLength` is checked at `concat`, `||`, `string-join` and `replace` only, `MaxSequenceLength` at the range, `tokenize`, comma, `for` and `!` only, and `MaxNodes` at the loaders only. Text written to a result tree, array and map sizes, and constructed nodes are not counted anywhere, and each doubling is a handful of steps. The brief says the S1 values "do not cap memory"; these cases show how little is needed: three instructions and 36 steps.
+- **Fix (medium, about 150 lines):** count constructed nodes and text characters of a run in the tree sink (one counter object per run, present only when `MaxNodes` or `MaxStringLength` is set, the null-reference pattern of D4), check array and map sizes against `MaxSequenceLength` in `array:join`, `array:append`, `array:insert-before`, `map:merge`, and make deep copy tick per node. A hard memory bound still needs the process, as [security-analysis.md](security-analysis.md) section 7 says; the documentation should say that an `OutOfMemoryException` can leave the engine.
+
+### RT-08 (medium, with the S1 values): steps the budget cannot see
+
+- **Component:** `Xslt.XPath/Security/ExecutionBudget.cs` (`Tick`: the clock and the token are polled every 1024 steps), integer arithmetic on `BigInteger`.
+- **Reproductions** (wall clock 20 s):
+  - `string-length(string(fold-left(1 to 26, 10, function($a, $i) { $a * $a })))`: no result after 60 s (killed). 26 multiplications, the last ones on numbers of tens of millions of digits; `xs:integer` has no size limit.
+  - `sum(for $i in 1 to 300 return string-length(translate($big, 'x', string($i mod 10))))` with `$big` of 50 000 000 characters (below `MaxStringLength`): the run ended with `XSEC0003` after 44.8 s, more than twice the timeout, because fewer than 1024 steps had been taken when the time was up.
+- **Why it escapes:** a step has no cost bound, and the clock is only looked at on every 1024th step. With steps of 0.1 to 2 s (a regex just under its own timeout is one) the overrun is minutes.
+- **Fix (small):** poll the clock by time, not by count (for example on every tick whose cheap `Environment.TickCount64` read differs from the last one, or every 16 steps), poll it in the string, sequence and regex check sites, and give `xs:integer` a digit limit under a policy (`FOAR0002` above, say, `MaxStringLength` digits).
+
+### RT-09 (medium, needs `SchemaAware`): pattern facets without a regex timeout
+
+- **Component:** `Xslt.Schema/SimpleTypes/XsdPattern.cs:24` (`RegexTranslator.Get(..., strictXsd10: true)` without `matchTimeout`).
+- **Reproduction** (`XsltCompilerOptions.SchemaAware = true`, `Restricted`): an inline `xsl:import-schema` with `<xs:simpleType name="t"><xs:restriction base="xs:string"><xs:pattern value="(a+)+b"/></xs:restriction></xs:simpleType>` and the body `'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac' castable as m:t`. Observed: no result after 40 s (killed); `RegexMatchTimeout` is 2 s.
+- **Why it escapes:** the schema library compiles its patterns itself and has no access to the limits. The same applies to validation of an untrusted instance against an untrusted schema with the standalone `XsdValidator`.
+- **Fix (small to medium):** a `RegexMatchTimeout` on `SchemaSecurityOptions`, copied from the policy in `SchemaImports`, passed to `XsdPattern.TryCompile`, and `RegexMatchTimeoutException` mapped to `XSEC0006` in the facet check.
+
+### RT-10 (medium): character maps bypass `MaxOutputCharacters`
+
+- **Component:** `Xslt.Transform/Output/LimitedFinalSink.cs` (counts events before serialization), `Serializer`.
+- **Reproduction** (`Restricted with MaxOutputCharacters = 5000`): `<xsl:character-map name="m"><xsl:output-character character="x" string="A...A (1000)"/></xsl:character-map>`, `<xsl:output use-character-maps="m"/>`, body `<out><xsl:value-of select="string-join((1 to 900) ! 'x')"/></out>`. Observed: success, serialized result 901 129 characters.
+- **Why it escapes:** the limit counts what enters the final sink; the map multiplies each character afterwards by a factor the stylesheet chooses (bounded only by the size of the stylesheet). With the default limit of 100 000 000 a 1 MB replacement string allows 10^14 characters. Smaller multipliers of the same kind were not run: character references for a narrow `encoding`, `normalization-form`, indentation.
+- **Fix (small):** count in the serializer's writer (a counting `TextWriter` wrapper, present only with the limit), or charge the replacement length when a map is active.
+
+### RT-11 (low): `MaxNodes` is not applied to `parse-xml-fragment`
+
+- **Component:** `Xslt.Transform/Functions/XsltXmlParserHook.S8d.cs:49` (`XdmTreeBuilder.Parse("<w>" + text + "</w>")` without options).
+- **Reproduction** (`MaxNodes = 100`): `count(parse-xml-fragment(string-join((1 to 5000) ! '<a/>'))//*)` returned 5000; the same through `parse-xml` is `XSEC0002`.
+- **Fix (small):** pass the same options as `ParseXml`. Covered by the per-run counter of RT-07 if that is built.
+
+### RT-12 (low): what `RedactPaths` does not hide
+
+- **Component:** `Xslt.XPath/Security/PathRedactor.cs`.
+- **Reproductions** (`Restricted`, stylesheet in `.../data/my site dir/`):
+  - `unparsed-text('nested%20dir/none.txt')`: `FOUT1170: unparsed-text: cannot retrieve '[redacted]/my site dir/nested dir/none.txt'`. `xsl:include href="nested%20dir/none.xsl"`: `XTSE0165: Cannot retrieve the stylesheet module '[redacted]/my site dir/nested%20dir/none.xsl'`. Everything after the first space survives, including the directory the run is bound to. The cause: the root is replaced only in its native form (`C:\...\my site dir\`), the message carries the URI form with forward slashes and unescaped spaces, and the pattern stops at whitespace. (A `doc()` error for the same directory was redacted correctly, because that message keeps `%20`.)
+  - No error needed: `<out sb="{static-base-uri()}" du="{document-uri(doc('a.xml'))}" cd="{resolve-uri('x')}"/>` writes the full host paths into the result. `xsl:message` and `fn:error` texts with the same value are redacted (verified), the result is not.
+- **Why it matters:** low, but [security.md](security.md) presents redaction as hiding host paths; a tenant learns the directory layout whenever it wants.
+- **Fix (small):** also replace the roots in their `file:` URI forms (escaped and unescaped, case-insensitive on Windows) before the pattern runs; document that `static-base-uri()` and friends return real URIs and that a host that minds must compile with a virtual base URI and resolvers.
+
+## 3. Suspected findings (read, not run)
+
+| Id | Severity | Finding | Why not run |
+|---|---|---|---|
+| RS-01 | Medium (needs `SchemaAware` and network with an allow-list) | Schema load fall-through. `SchemaImports.cs` gives the schema compiler a resolver over `AccessScope` and sets `FileAccess = Unrestricted`, `AllowNetwork = policy.Read.AllowsNetwork`. When the resolver returns null (404, over the size cap, timeout), `SchemaCompilation.cs` retries through `SchemaAccess.Open`, whose `HttpClient` (`SchemaLoadOptions.cs:119`) follows redirects automatically, has no host allow-list and no private-address check. A server on the allow-list can answer the first request with 404 and the second with a redirect to `169.254.169.254`. Fix (small): when a resolver is supplied, null means "not found"; set `AllowNetwork = false` and `FileAccess = Deny` in the copied options. | needs a two-phase local HTTP server |
+| RS-02 | Medium (standalone use of `Xslt.Schema`) | `SchemaAccess` is a second, weaker access check: a lexical prefix test only (no link or junction resolution, no stream or device check, no re-check after open), the unguarded `HttpClient` above, no cancellation, and `XsdSchemaCompiler.Load(Uri)` opens the root document unchecked. `xs:include`/`xs:import`/`xs:redefine` of an untrusted schema therefore have the weaknesses SEC7 removed from `AccessScope`. Location hints are off by default (sound). Fix (medium): delete `SchemaAccess.DenyRead/Open` and route through `AccessScope` (`Xslt.Schema` already sees the internals of `Xslt.XPath`). | time; junction setup |
+| RS-03 | Medium (design of SEC10b) | The planned XPath-only and XQuery default "a context without a policy behaves as `Legacy`" keeps `FnTransform` and `LoadXQueryModule` on and takes the root from the static base URI. With RT-03 and RT-04 unfixed that default reads any file. Also the fallback of `FnTransformHook` is `Legacy` (RT-02). The default for a context without a policy should have the features of `Restricted`. | design, nothing to run before SEC10b |
+| RS-04 | Low | Process-wide settable statics: `TransformHookRegistry.Default`, `XmlParserHookRegistry.Default`, `XQueryHookRegistry.Default/RunFactory`, `Atomics.ImplicitTimezoneMinutes` are public setters; any code in the process can replace the hook that every run without an explicit one uses. `XQueryEngine.Install(moduleResolver)` installs one trusted resolver for all tenants, and `Install`/`Uninstall` race with running transformations. Fix: set-once, or internal with one documented installer. | no exploit without host code |
+| RS-05 | Low | Caches shared between runs: `UnparsedEntities.EntityCache` is keyed by the document object and filled under the policy of the first run that asks (a document the host shares between tenants keeps that answer); `NumberFormat.Cache` stops caching after 1000 entries, so one tenant can fill it with junk and slow `xsl:number` for everyone; `RegexTranslator.Cache` is cleared at 512 entries (same effect, plus compile cost). `LegacyDocCache` is reachable from static expressions (RT-01) and can serve stale content across compilations. None leaks data by itself. | effect is performance only |
+| RS-06 | Low | Every run and every nested `fn:transform` starts a thread with a 256 MB stack (`XsltTransformation.cs:112`); with `MaxNestedTransforms = 8` one run can reserve 2 GB of address space, and a host with many concurrent runs multiplies that. Reserve is not commit on Windows; the effect on Linux containers with a memory limit was not measured. | needs a load test |
+| RS-07 | Low | `PathGuard.ResolveLinks` touches the file system (existence and link target of every parent) for a path that is outside the roots before the containment test, and returns distinct reasons (link cannot be resolved, stream, device). Timing and reason are a weak oracle for the existence of directories outside the roots. Fix: test the lexical form against the lexical roots first when no link is involved, and use one reason. | timing measurement |
+| RS-08 | Low | `NetworkFetcher.IsBlocked` does not treat the deprecated IPv4-compatible IPv6 form (`::a.b.c.d`) as IPv4, so `::127.0.0.1` is not classified as loopback. Most stacks do not route it. Only relevant with the network on and such a literal on the allow-list or returned by DNS. | network is off in `Restricted` |
+
+Also suspected and already listed in the brief (S2, not run here either): the XSLT `*-available` functions answer `false` for `XSEC0002` to `XSEC0004` raised during a load.
+
+## 4. Checked and found sound
+
+| Area | How it was checked | Result |
+|---|---|---|
+| Run-time reads in XSLT: `doc`, `document`, `unparsed-text`, `json-doc` outside the root | run: relative `../`, absolute, and with `xml:base` pointing outside on the instruction | `XSEC0001` each time, text redacted |
+| Path and URI spellings (XPath-only, `unparsed-text`, `Restricted`) | run, 29 forms: `../`, `..%2F`, `%2e%2e/`, backslashes, `file://localhost/`, `file:/C:/`, `site/../outside`, `..%5C`, upper-case scheme, mixed-case directory, `::$DATA` (outside and inside), `//?/C:/`, `file://127.0.0.1/c$/`, trailing dot, trailing `%20`, `dir./`, `NUL`, `CON`, `CONIN$`, `COM1`, `aux.txt`, double encoding `%252f`, overlong UTF-8 `%c0%ae`, full-width dots and slashes, query string, fragment | every outside form denied (`XSEC0001`) or not found (`FOUT1170`); aliases of a file inside the root (case, trailing dot or space) read that file, which is inside; UNC refused before any I/O; streams and `\\?\` refused; `CON`, `COM1`, `CONIN$`, `aux.txt` gave `FOUT1170` without blocking on this OS build (S4 stays valid: OS-dependent) |
+| Junctions, symbolic links, 8.3 names, result-document writes | existing `FileSystemHostileTests` read; not re-run | not contradicted by anything found |
+| `xsl:result-document` under `Restricted` | read (`AccessScope.DenyWrite`); nested `fn:transform` secondary results go to a collecting handler, no file appeared in the RT-02 probe | no write primitive found |
+| `collection()`, `uri-collection()` | run | `FODC0002`, no built-in loader |
+| `environment-variable`, `available-environment-variables`, `system-property` | run | empty, empty, fixed strings (`Xslt.Transform`, `0.1`, a placeholder URL) |
+| External entities, parameter entities, external DTD subset | run: a document below the root with `<!ENTITY % p SYSTEM "file:///.../outside/secret.txt"> %p;`, a general external entity, and an external subset | nothing loaded, no content in the result, internal ATTLIST default applied |
+| Entity expansion at run time | existing `EntityExpansionTests` read; billion laughs through `parse-xml` in a static expression run (RT-05 shows the compile-time gap only) | run-time cap holds per the tests |
+| `xsl:import-schema` with a location outside the root; `xs:include` of an outside file from an inline schema | run with `SchemaAware = true` | `XSEC0001` (static) both times; without `SchemaAware`: `XTSE1650` |
+| `xsl:include`/`xsl:import` outside the root, `xsl:use-package` | read (`ModuleLoader.cs:32`, packages only through the host resolver) | sound by reading |
+| Regex at run time | run (XQuery `matches` with `^(a+)+$`) | `XSEC0006` after 2.2 s |
+| Depth bombs in parser, evaluator, serializer, JSON, regex translator, stylesheet nesting, deep source trees | `tools/SecurityFuzz probe --policy restricted --quick` run at this commit | ALL PASS (about 60 probes) |
+| Infinite recursion in XQuery on a 1 MB main-thread stack | run: `declare function local:f($x) { local:f($x + 1) + 1 }; local:f(1)` | `XSEC0002` after 0.2 s, no crash |
+| Thread-static state after an aborted run | read: every XSLT run executes on its own thread (`OnLargeStack`), so `IterateFrame._stack` and `RegexGroupHolder.Active` die with it; `XQueryModuleHost._depth` and the timezone scope are restored in `finally`; decimal formats are `AsyncLocal` | no pooled thread is poisoned |
+| Process, assembly loading, reflection emit, script | grep of `src` for `Process.Start`, `Assembly.Load`, `Activator.`, `Reflection.Emit`, `DynamicMethod`, `Type.GetType(` | no hit |
+| Extension functions and `Services` | read ([security.md](security.md) EX4, `ExtensionContext`) | host-registered only; nothing reachable without registration |
+| HTTP client | read `NetworkFetcher.cs` (manual redirects, per-hop check, check on the connected address, no proxy, no cookies) | sound by reading except RS-08; existing `NetworkHostileTests` not re-run |
+| A DTD with large default attributes in the stylesheet module itself | run | compiled in 1.1 s, 69 MB |
+| `format-integer(100000000000, 'I')`, `xsl:number value="3000000000" format="I"` | run | no blow-up (falls back to digits) |
+
+Claims of the brief that were "by reading, not run" and were run here:
+
+| Claim (brief section) | Result |
+|---|---|
+| R1: a quantified expression is not stopped by `MaxSteps` or the wall clock | confirmed: `some $a in 1 to 9000000, $b in 1 to 9000000 satisfies $a + $b eq 0` with a 20 s wall clock was still running after 40 s |
+| R1: inline-function recursion bypasses `MaxRecursionDepth` | confirmed: `let $f := function($f, $n) { $f($f, $n + 1) } return $f($f, 1)` under `Restricted` ended in `XSEC0002` from the stack probe only after 10.7 s and 422 MB |
+| D3: XQuery has no budget | confirmed: a FLWOR over 10^10 tuples with the S1 values on `XQueryCompiler.Security` was still running after 40 s |
+
+## 5. What was not tested
+
+- **Linux and macOS:** `/proc`, `/dev`, FIFOs, case-sensitive roots, symbolic links without privileges. Everything ran on one Windows build.
+- **Network:** no HTTP server was started; redirects, DNS rebinding, slow bodies and RS-01, RS-08 rest on reading and on the existing tests, which were not re-run.
+- **Links:** junction and symlink races (swap between check and open), the write path with links. Read only.
+- **Concurrency:** no stress run of concurrent transformations with different policies; section 4 and RS-04, RS-05 are from reading.
+- **Schema library:** depth and derivation bombs, content-model (UPA) blow-up, identity constraints, the standalone validator on hostile instances. Only the pattern facet (RT-09) and two access cases were run.
+- **Streaming, packages, accumulators, merge, extension functions:** read at the access boundary only.
+- **Fuzzing:** the fuzzer was not run; only the probe set.
+- **S2 side finding** (limit errors swallowed by `*-available`) and `stylesheet-location` with `xml:base` (RT-04): not run.
+- **Timing side channels** and RS-07: not measured.
+- **Serialization multipliers** other than the character map (RT-10).
+- No finding was checked against a fix; sizes are estimates from the code read.
+
+## 6. Prioritised fix list and fit with the decision brief (section 5)
+
+Counts of verified findings: critical 3, high 4, medium 3, low 2. Suspected: medium 3, low 5.
+
+| Priority | Fix | Findings | Size | Where in the plan |
+|---|---|---|---|---|
+| 1 | Static evaluation under the policy of the compilation: policy, resolvers over the compilation's `AccessScope`, transform hook, budget and limits on the static `DynamicContext`; `Compile` with a `CancellationToken`; the last fallback of `FnTransformHook` is never `Legacy` | RT-01, RT-02, RT-05 | small to medium, one package | **new step 4f, before step 6 (SEC10a)**. Without it the flip makes a default that reads any file at compile time |
+| 2 | Roots are bound from what the host supplies, never from the static base URI the text can change; nested runs inherit their caller's roots | RT-03, RT-04, RS-03 | small to medium | RT-04 as **new step 4g before step 6**; RT-03 and RS-03 are a **precondition of step 10 (SEC10b)** and should be written into its content. For XQuery hosts that use `Restricted` today it is urgent regardless of the flip |
+| 3 | Character budget for defaulted attributes (or per loaded document) | RT-06, RT-11 | small | **new step 4h before step 6**; independent of everything else |
+| 4 | Count what is constructed: nodes and text of temporary trees per run, array and map sizes, ticks in deep copy | RT-07 | medium | extend **step 4c (R1)**. S1 (step 5) promises "stop a runaway stylesheet"; with only the R1 ticks it stops loops, not three-line memory bombs. If this is not done, step 5 must say so in the documentation |
+| 5 | Clock polled by time, integer size limit, limits polled in the string and regex sites | RT-08 | small | with **step 4c**, gate of **step 5**: add "a run with fewer than 1024 expensive steps ends within twice the timeout" |
+| 6 | Output counted after serialization | RT-10 | small | with **step 4d (R2)**, same file and same counter object |
+| 7 | Regex timeout in the schema library; schema reads only through `AccessScope` | RT-09, RS-01, RS-02 | medium | not on the path to step 6 unless `SchemaAware` is meant to be safe under `Restricted`; then before step 6. Otherwise state in [security.md](security.md) that schema-aware processing of untrusted schemas is not covered yet |
+| 8 | Redaction of URI-form roots; document path-returning functions | RT-12 | small | with **step 4e** (documentation step) |
+| 9 | Registries set-once, cache hygiene, stack size as an option, path oracle | RS-04 to RS-08 | small each | after step 6, API review |
+
+Effect on the LIM steps and the cost principle:
+
+- Fixes 1 and 2 put a policy on contexts that had none. That is compile-time work and XQuery entry-point work, not the hot path of a run; it must still pass `quick` (step 2 gate), and it interacts with LIM1 only in that `SetRunSecurity` gains a second caller. Do fix 1 after LIM1 (step 2) or rebase it; both touch `DynamicContext` set-up but not the same lines.
+- Fix 4 adds counters at tree construction. They must follow D4 (a null reference when no limit is set) so that the `Permissive` baseline stays byte-identical; under `Restricted` they are a new per-node cost that LIM0's `--policy restricted` profile has to measure before step 5.
+- Fix 5 changes when the clock is read; the `budget` profile (step 2 and step 11 gates) should be re-run after it.
+- Nothing here contradicts decisions D1 to D6, S1 to S5 or R1 to R3. Two of them need an addition: S1 (the values are not a memory or time bound without fixes 4 and 5) and step 10 (the roots and the feature set of the no-policy default, fix 2).
+
+Suggested gate for the flip (step 6), in addition to the existing ones: each verified reproduction of section 2 without a precondition (RT-01, RT-02, RT-05, RT-06, RT-07, RT-10) is a test in `tests/Xslt.Transform.Tests/Security/Hostile/` that ends in an `XSEC` code, and `CapabilityMatrixTests` gains the rows "static expression" and "nested run roots".
