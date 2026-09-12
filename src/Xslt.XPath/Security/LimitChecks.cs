@@ -10,18 +10,13 @@ namespace Xslt.XPath.Security;
 internal static class LimitChecks
 {
     /// <summary>The string length limit of the active policy, or null.</summary>
-    public static long? MaxString(DynamicContext c) => c.Security?.Limits.MaxStringLength;
+    public static long? MaxString(DynamicContext c) => c.Limits?.MaxStringLength;
 
     /// <summary>The sequence length limit of the active policy, or null.</summary>
-    public static long? MaxSequence(DynamicContext c) => c.Security?.Limits.MaxSequenceLength;
+    public static long? MaxSequence(DynamicContext c) => c.Limits?.MaxSequenceLength;
 
     /// <summary>The regex match timeout of the active policy (null when unset or not positive), clamped to what <see cref="Regex"/> accepts.</summary>
-    public static TimeSpan? RegexTimeout(DynamicContext c)
-    {
-        if (c.Security?.Limits.RegexMatchTimeout is not { } t || t <= TimeSpan.Zero) return null;
-        var max = TimeSpan.FromMilliseconds(int.MaxValue - 1);
-        return t > max ? max : t;
-    }
+    public static TimeSpan? RegexTimeout(DynamicContext c) => c.Limits?.RegexMatchTimeout;   // already clamped by RunLimits.For
 
     /// <summary>XSEC0002 when a string of <paramref name="length"/> characters would exceed <paramref name="max"/>.</summary>
     public static void String(long length, long max)

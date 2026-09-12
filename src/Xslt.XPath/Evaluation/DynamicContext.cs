@@ -84,7 +84,15 @@ public sealed class DynamicContext
     private IEnvironmentProvider? _environment;
     private IXmlParserHook? _xmlParser;
     private IFunctionItemResolver? _functionItems;
-    private ITransformHook? _transform;
+
+    /// <summary>
+    /// The host services this context and its copies share (LIM4a): the <c>fn:transform</c> hook, the security state and the limits. One immutable object per lineage, replaced (never written) by a setter;
+    /// null means nothing is set. <see cref="_limited"/> mirrors <c>Limits != null</c> so that the tick and limit sites on the default path are one byte test.
+    /// </summary>
+    private HostServices? _host;
+
+    /// <summary>The holder; the single writer besides <see cref="CloneCore"/>, so that <see cref="_limited"/> cannot drift from it.</summary>
+    internal HostServices? Host { get => _host; set { _host = value; _limited = value?.Limits != null; } }
 
     /// <summary>Host hook for <c>fn:serialize</c>; the default raises SEPM0016.</summary>
     public ISerializerHook Serializer { get => _serializer ?? DefaultHooks.Serializer; set => _serializer = value; }
@@ -98,7 +106,11 @@ public sealed class DynamicContext
     public IFunctionItemResolver FunctionItemResolver { get => _functionItems ?? DefaultHooks.FunctionItems; set => _functionItems = value; }
 
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
-    public ITransformHook TransformHook { get => _transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform; set => _transform = value; }
+    public ITransformHook TransformHook
+    {
+        get => _host?.Transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform;
+        set { if (!ReferenceEquals(value, _host?.Transform)) Host = (_host ?? HostServices.Empty) with { Transform = value }; }
+    }
 
     /// <summary>
     /// Host hook for <c>fn:load-xquery-module</c>: the explicit loader of this context, else <see cref="XQueryHookRegistry.Default"/>, else one that raises FOQM0006.
@@ -123,51 +135,63 @@ public sealed class DynamicContext
     /// </summary>
     public Xslt.XPath.Security.SecurityPolicy? Security
     {
-        get => SecurityState?.Policy;
-        set { if (value == null) ClearSecurity(); else AttachSecurity(new Xslt.XPath.Security.SecurityState(value, carry: true)); }
+        get => _host?.Security?.Policy;
+        set
+        {
+            if (value == null) { if (_host?.Security != null) Host = _host.WithSecurity(null, null); }
+            else Host = (_host ?? HostServices.Empty).WithSecurity(new Xslt.XPath.Security.SecurityState(value), Xslt.XPath.Security.RunLimits.For(value.Limits, null));   // always a new state: the documented way to start with an empty cache
+        }
     }
-
-    /// <summary>XSLT runs: the policy is applied by the run itself (its own loaders); copies keep it only when it sets limits, because a copy then costs a side-table entry.</summary>
-    internal void SetRunSecurity(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget? budget = null) => AttachSecurity(new Xslt.XPath.Security.SecurityState(policy, policy.Limits.HasEvaluationLimits || budget != null, xsltRun: true) { Budget = budget });
 
     /// <summary>
     /// The policy of an evaluation whose readable roots are fixed by its host: the directory of <paramref name="rootBaseUri"/>, or the roots of <paramref name="inherited"/> (the scope of
     /// the run or compilation this evaluation is part of). The static base URI of the expressions, which their author controls, plays no part (see <c>RootedSecurityState</c>).
+    /// The budget this context already ticks stays: a run that loads a module is still one run.
     /// </summary>
     internal void SetRootedSecurity(Xslt.XPath.Security.SecurityPolicy policy, string? rootBaseUri, Xslt.XPath.Security.AccessScope? inherited = null) =>
         AttachSecurity(new Xslt.XPath.Security.RootedSecurityState(policy, rootBaseUri, inherited));
 
-    /// <summary>Gives this context the security state of <paramref name="other"/> (the same policy, roots and caches) when it has one; for a copy that was made without it.</summary>
-    internal void ShareSecurityOf(DynamicContext other) { if (other.SecurityState is { } state) AttachSecurity(state); }
+    /// <summary>Gives this context the security state of <paramref name="other"/> (the same policy, roots, caches and budget) when it has one; for a copy that was made without it.</summary>
+    internal void ShareSecurityOf(DynamicContext other)
+    {
+        if (other._host is { Security: { } state } host) Host = (_host ?? HostServices.Empty).WithSecurity(state, host.Limits);
+    }
 
-    internal Xslt.XPath.Security.SecurityState? SecurityState => _hasSecurity && SecurityTable.TryGetValue(this, out var s) ? s : null;
+    internal Xslt.XPath.Security.SecurityState? SecurityState => _host?.Security;
 
-    /// <summary>The state of this context, created with <paramref name="policy"/> when there is none (the context then carries it to its copies).</summary>
+    /// <summary>The limits the evaluator reads (sequence and string length, regular-expression time) and the budget it ticks; null without any. One flag test on the default path.</summary>
+    internal Xslt.XPath.Security.RunLimits? Limits => _limited ? _host!.Limits : null;
+
+    /// <summary>The state of this context, created with <paramref name="policy"/> when there is none (it is then local to this context and the copies made from it afterwards).</summary>
     internal Xslt.XPath.Security.SecurityState EnsureSecurityState(Xslt.XPath.Security.SecurityPolicy policy)
     {
         var s = SecurityState;
-        if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy, carry: true));
+        if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy));
         return s;
     }
 
     /// <summary>
     /// SEC9: counts one evaluation step against the execution budget of the XSLT run this context belongs to (<c>XSEC0003</c>/<c>XSEC0004</c> when exhausted or cancelled).
-    /// Costs one flag test when no policy is attached; only a context that carries a run budget does the table lookup.
+    /// Costs one flag test when no limit is set.
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal void TickBudget()
     {
-        if (_hasSecurity) TickBudgetSlow();
+        if (_limited) TickBudgetSlow();
     }
 
-    private void TickBudgetSlow() => SecurityState?.Budget?.Tick();
+    private void TickBudgetSlow()
+    {
+        System.Diagnostics.Debug.Assert(_host?.Limits != null, "_limited must mirror _host.Limits");
+        _host!.Limits!.Budget?.Tick();
+    }
 
-    private void AttachSecurity(Xslt.XPath.Security.SecurityState state) { SecurityTable.AddOrUpdate(this, state); _hasSecurity = true; }
-    private void ClearSecurity() { if (_hasSecurity) { SecurityTable.Remove(this); _hasSecurity = false; } }
+    /// <summary>Puts <paramref name="state"/> in this context's holder; the limits are those of its policy, the budget the one this context already ticks.</summary>
+    private void AttachSecurity(Xslt.XPath.Security.SecurityState state) =>
+        Host = (_host ?? HostServices.Empty).WithSecurity(state, Xslt.XPath.Security.RunLimits.For(state.Policy.Limits, _host?.Limits?.Budget));
 
-    // Kept out of the instance (a field would add 8 bytes to every context and clone); one flag byte packs into existing padding.
-    private bool _hasSecurity;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, Xslt.XPath.Security.SecurityState> SecurityTable = new();
+    // One flag byte, packed into existing padding: true exactly when the holder has limits (invariant I3), so the default path of the tick and limit sites is one byte test.
+    private bool _limited;
 
     /// <summary>True while a function item is being invoked dynamically (a dynamic call, function-lookup, higher-order functions): functions that depend on the dynamic call chain, such as current-output-uri, then see no value.</summary>
     public bool InDynamicInvocation { get; set; }
@@ -237,7 +261,6 @@ public sealed class DynamicContext
         var c = CloneCore();
         if (_hasGlobals) c.GlobalVariables = GlobalVariables;
         if (_hasXQueryLoader && XQueryLoaders.TryGetValue(this, out var xq)) c.XQueryLoader = xq;
-        if (_hasSecurity && SecurityTable.TryGetValue(this, out var state) && state.Carry) c.AttachSecurity(state);   // SEC5/SEC8: copies keep the state when a host set it or the policy sets limits (and share its caches); an XSLT run without limits allocates nothing
         return c;
     }
 
@@ -245,7 +268,7 @@ public sealed class DynamicContext
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
-        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _transform = _transform, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
+        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _host = _host, _limited = _limited, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>

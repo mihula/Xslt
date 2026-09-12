@@ -36,6 +36,12 @@ public sealed class XQueryLibrary
     public XdmMap Load(DynamicContext context, IItem? contextItem = null, IReadOnlyDictionary<QName, ISequence>? variables = null) =>
         Load(context, contextItem, variables, null, null);
 
+    /// <summary>
+    /// True when module code running in <paramref name="c"/> must be put under the roots of the load: the context has no state, or only the state of an XSLT run (since LIM4a every copy of a run
+    /// sees it, and that state derives the roots of a read from the static base URI, which the module's author controls). A state a host set, or a rooted one, is kept.
+    /// </summary>
+    private static bool NeedsRoots(DynamicContext c) => c.SecurityState is null or { XsltRun: true };
+
     /// <param name="policy">The policy of the load (the caller's, narrowed); a context without a security state gets it.</param>
     /// <param name="roots">The roots of the load (those of the caller); the module's own base URI is not one of them.</param>
     internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, XPath.Security.AccessScope? roots)
@@ -71,7 +77,7 @@ public sealed class XQueryLibrary
         run.SetFocus(contextItem);
         var root = context.ForBody(module.Static, [], []);
         root.GlobalVariables = run.Resolve;
-        if (policy != null && root.Security == null) root.SetRootedSecurity(policy, null, roots);
+        if (policy != null && NeedsRoots(root)) root.SetRootedSecurity(policy, null, roots);
 
         // Every variable of the module is initialized now: errors surface at load time, and the values are those of this instance.
         var publicVariables = new List<(GlobalVariable Variable, ISequence Value)>();
@@ -99,7 +105,7 @@ public sealed class XQueryLibrary
             {
                 var c = ctx.CloneWithStatic(fn.Static);
                 c.GlobalVariables = run.Resolve;
-                if (policy != null && c.Security == null) c.SetRootedSecurity(policy, null, roots);
+                if (policy != null && NeedsRoots(c)) c.SetRootedSecurity(policy, null, roots);
                 IDisposable? scope = module.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(module.DecimalFormats) : null;
                 try { return fn.Invoke(c, args); }
                 finally { scope?.Dispose(); }
