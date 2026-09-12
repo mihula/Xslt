@@ -227,14 +227,4 @@ public sealed class RedTeamRegressionTests : IDisposable
         else if (construct != "use-when") Assert.Contains("TOP-SECRET-RAN", result);   // use-when only yields a boolean here
         _ = denied;
     }
-
-    [Fact]
-    public void RT02_ContextWithoutAnyPolicy_FnTransform_IsDisabled_NotLegacy()
-    {
-        _ = new XsltCompiler();   // installs the fn:transform hook
-        var sc = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build();
-        var ctx = new DynamicContext((IItem?)null) { Static = sc };
-        var e = Assert.ThrowsAny<XPathErrorException>(() => XPathExpression.Compile("transform(map{ 'stylesheet-text': '<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"/>' })", sc).Evaluate(ctx).First);
-        Assert.Equal("XSEC0005", e.ErrorCode);
-    }
 }

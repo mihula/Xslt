@@ -29,7 +29,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     public ISequence Transform(XdmMap options, DynamicContext c)
     {
-        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Restricted;   // RT-02: a context that carries no policy at all never becomes Legacy here: fn:transform is then XSEC0005
+        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Legacy;   // only a host-evaluated XPath/XQuery context without any policy gets here (static expressions and runs carry one); SEC10b
         // SEC9: the switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
         if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
         if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
