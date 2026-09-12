@@ -15,8 +15,9 @@ public sealed class XQueryLibrary
     private readonly QueryModule _module;
     private readonly ModuleProgram _program;
     private readonly XQueryModuleHost _host;
+    private readonly IReadOnlyList<string?> _roots;
 
-    internal XQueryLibrary(QueryModule module, ModuleProgram program, XQueryModuleHost host) { _module = module; _program = program; _host = host; }
+    internal XQueryLibrary(QueryModule module, ModuleProgram program, XQueryModuleHost host, IReadOnlyList<string?> roots) { _module = module; _program = program; _host = host; _roots = roots; }
 
     /// <summary>The target namespace of the module.</summary>
     public string TargetNamespace => _module.TargetNamespace!;
@@ -36,8 +37,10 @@ public sealed class XQueryLibrary
     public XdmMap Load(DynamicContext context, IItem? contextItem = null, IReadOnlyDictionary<QName, ISequence>? variables = null) =>
         Load(context, contextItem, variables, null);
 
-    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy)
+    /// <param name="callerRoots">RT-03: the readable roots of the caller of <c>fn:load-xquery-module</c>; null (a host loads the library itself): those the compiler bound.</param>
+    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, IReadOnlyList<string?>? callerRoots = null)
     {
+        var roots = callerRoots ?? _roots;
         ArgumentNullException.ThrowIfNull(context);
         var module = _module;
 
@@ -69,7 +72,7 @@ public sealed class XQueryLibrary
         run.SetFocus(contextItem);
         var root = context.ForBody(module.Static, [], []);
         root.GlobalVariables = run.Resolve;
-        if (policy != null && root.Security == null) root.Security = policy;
+        root.BindSecurityRoots(policy, roots);   // RT-03: a base URI the module declares does not move the roots
 
         // Every variable of the module is initialized now: errors surface at load time, and the values are those of this instance.
         var publicVariables = new List<(GlobalVariable Variable, ISequence Value)>();
@@ -97,7 +100,7 @@ public sealed class XQueryLibrary
             {
                 var c = ctx.CloneWithStatic(fn.Static);
                 c.GlobalVariables = run.Resolve;
-                if (policy != null && c.Security == null) c.Security = policy;
+                c.BindSecurityRoots(policy, roots);
                 IDisposable? scope = module.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(module.DecimalFormats) : null;
                 try { return fn.Invoke(c, args); }
                 finally { scope?.Dispose(); }

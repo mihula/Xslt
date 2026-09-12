@@ -60,14 +60,31 @@ public sealed class InMemoryModuleResolver : IModuleResolver
 /// The default loader: reads the location hints as files (and, if the policy enables it, http/https resources) through the <see cref="SecurityPolicy"/> of the
 /// compiler, relative hints against the base URI of the importing module. Without hints nothing can be located. A denied access is <c>XSEC0001</c>
 /// (non-catchable); a hint that cannot be read is skipped, and an import left with no module is XQST0059.
+/// <para>What may be read under a base-relative policy is fixed when the resolver is made (RT-03): the directory of the base URI the host names, plus the directories of the
+/// policy. The base URI of the importing module, which a <c>declare base-uri</c> in the query text sets, only resolves relative hints; it never widens what is readable.</para>
 /// </summary>
-public sealed class FileModuleResolver(SecurityPolicy policy) : IModuleResolver
+public sealed class FileModuleResolver : IModuleResolver
 {
+    private readonly SecurityPolicy _policy;
+    private readonly IReadOnlyList<string?> _roots;
+
+    /// <summary>A resolver that reads only what the policy itself allows (its <c>Read.BaseDirectories</c>; everything with unrestricted file access).</summary>
+    public FileModuleResolver(SecurityPolicy policy) : this(policy, (IReadOnlyList<string?>)[]) { }
+
+    /// <summary>A resolver that may also read below the directory of <paramref name="baseUri"/> (a location the host trusts, typically the URI of the main module).</summary>
+    public FileModuleResolver(SecurityPolicy policy, string? baseUri) : this(policy, (IReadOnlyList<string?>)[baseUri]) { }
+
+    internal FileModuleResolver(SecurityPolicy policy, IReadOnlyList<string?> roots)
+    {
+        _policy = policy ?? throw new ArgumentNullException(nameof(policy));
+        _roots = roots;
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<XQueryModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri)
     {
         var result = new List<XQueryModuleSource>();
-        var scope = new AccessScope(policy, [baseUri]);
+        var scope = new AccessScope(_policy, _roots);
         foreach (var hint in locationHints)
         {
             if (Absolute(hint, baseUri) is not { } abs || !Uri.TryCreate(abs, UriKind.Absolute, out var uri)) continue;

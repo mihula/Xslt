@@ -140,6 +140,21 @@ public sealed class DynamicContext
         return s;
     }
 
+    /// <summary>Attaches a prepared state (a compilation attaches one state, bound to its roots, to every static evaluation: RT-01).</summary>
+    internal void AttachSecurityState(Xslt.XPath.Security.SecurityState state) => AttachSecurity(state);
+
+    /// <summary>
+    /// RT-03: binds the readable roots of this context to <paramref name="roots"/> (locations the host supplied) unless they are bound already (a nested module keeps the roots of its
+    /// caller). A context without a state gets a new one for <paramref name="fallback"/> (nothing happens when that is null: no policy, no roots); the state a host attached is not
+    /// changed, this context gets a derived one that shares its caches.
+    /// </summary>
+    internal void BindSecurityRoots(Xslt.XPath.Security.SecurityPolicy? fallback, IReadOnlyList<string?> roots)
+    {
+        var s = SecurityState;
+        if (s == null) { if (fallback != null) AttachSecurity(Xslt.XPath.Security.SecurityState.Bound(fallback, roots)); }
+        else if (s.Roots == null) AttachSecurity(s.WithRoots(roots));
+    }
+
     /// <summary>
     /// SEC9: counts one evaluation step against the execution budget of the XSLT run this context belongs to (<c>XSEC0003</c>/<c>XSEC0004</c> when exhausted or cancelled).
     /// Costs one flag test when no policy is attached; only a context that carries a run budget does the table lookup.

@@ -36,6 +36,9 @@ internal static class UseWhen
             // The static base URI: xml:base of the element or its ancestors when that is absolute, else the module URI.
             var expression = Compile(cc, text, scope, Functions.Defined.BaseUris.IsAbsolute(scope.Ns.BaseUri) ? scope.Ns.BaseUri : el.BaseUri);
             var dc = new DynamicContext();
+            // RT-01: a static expression runs under the policy of the compilation, bound to the directory of the principal module (xml:base does not move that root);
+            // one state per compilation, so the documents it reads are cached per compilation. Without a loaded module there is no root at all.
+            dc.AttachSecurityState(cc.StaticSecurity ??= global::Xslt.XPath.Security.SecurityState.Bound(cc.Options.Security.Build(), []));
             foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
             // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
             if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(cc.Options.Security.Build(), null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
