@@ -30,6 +30,8 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
         string? fragment = baseUri.IsAbsoluteUri && baseUri.Fragment.Length > 1 ? Uri.UnescapeDataString(baseUri.Fragment[1..]) : null;
         var moduleUri = WithoutFragment(baseUri);
         _access = new global::Xslt.XPath.Security.AccessScope(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null]);
+        // RT-01: static expressions (use-when, static variables, shadow attributes) read under the same policy and the same root as the module loader.
+        cc.StaticSecurity = global::Xslt.XPath.Security.SecurityState.Bound(security, [moduleUri.IsAbsoluteUri ? moduleUri.AbsoluteUri : null], global::Xslt.XPath.Security.ExecutionBudget.Create(security.Limits));
         var doc = Parse(moduleUri, stream);
         LoadModule(doc, moduleUri, [Key(baseUri) + (fragment == null ? "" : "#" + fragment)], fragment);
     }

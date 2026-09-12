@@ -137,6 +137,10 @@ public sealed class XdmTreeBuilder
 
     private void ReadFrom(XmlReader reader, bool strip, long maxNodes = long.MaxValue)
     {
+        // RT-06: attribute values that come from <!ATTLIST> defaults are charged against the entity cap of the reader (MaxCharactersFromEntities): they multiply like
+        // entity references (one declaration, a copy per element) and the reader does not count them. Only a document with a DOCTYPE pays for the test.
+        bool hasDtd = false;
+        long defaultBudget = long.MaxValue;
         while (reader.Read())
         {
             if (_count > maxNodes) throw Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The document has more than {maxNodes} nodes (MaxNodes)");
@@ -151,6 +155,8 @@ public sealed class XdmTreeBuilder
                     {
                         while (reader.MoveToNextAttribute())
                         {
+                            if (hasDtd && reader.IsDefault && (defaultBudget -= reader.Value.Length) < 0)
+                                throw new XmlException($"The document gets more than {reader.Settings?.MaxCharactersFromEntities} characters from the attribute defaults of its DTD (the limit on characters from entities)");
                             if (reader.Prefix == "xmlns") Namespace(reader.LocalName, reader.Value);
                             else if (reader.Prefix.Length == 0 && reader.LocalName == "xmlns") Namespace("", reader.Value);
                             else
@@ -168,6 +174,8 @@ public sealed class XdmTreeBuilder
                     if (empty) { EndElement(); _readBases.Pop(); }
                     break;
                 case XmlNodeType.DocumentType:
+                    hasDtd = true;
+                    if (reader.Settings is { MaxCharactersFromEntities: > 0 } readerSettings) defaultBudget = readerSettings.MaxCharactersFromEntities;
                     if (reader.Value.Length > 0) ReadDtdAttributeTypes(reader.Value);
                     break;
                 case XmlNodeType.EndElement:

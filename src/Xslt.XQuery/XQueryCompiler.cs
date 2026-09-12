@@ -19,7 +19,11 @@ public sealed class XQueryCompiler
     /// </summary>
     public StaticContext StaticContext { get; set; } = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XQuery31).Build();
 
-    /// <summary>The static base URI (a shortcut for the same property of <see cref="StaticContext"/>); a <c>declare base-uri</c> overrides it.</summary>
+    /// <summary>
+    /// The static base URI (a shortcut for the same property of <see cref="StaticContext"/>); a <c>declare base-uri</c> overrides it for URI resolution.
+    /// Under a <see cref="Security"/> policy with base-relative file access its directory is the readable root of the query and of the modules it imports: that root is taken from this
+    /// value as the host set it, never from a base URI declared in the query text (RT-03).
+    /// </summary>
     public string? StaticBaseUri
     {
         get => StaticContext.BaseUri;
@@ -53,6 +57,9 @@ public sealed class XQueryCompiler
     private StaticContext EffectiveStatic() =>
         ExtensionFunctions is { Functions.Count: > 0 } set && !StaticContext.ExtensionFunctions.Contains(set) ? StaticContext.WithExtensionFunctions(set) : StaticContext;
 
+    /// <summary>RT-03: the readable roots of a module compiled for <c>fn:load-xquery-module</c> (those of the caller); null: the base URI the host set.</summary>
+    internal IReadOnlyList<string?>? Roots { get; init; }
+
     private XQueryModuleHost NewHost() =>
         new(_moduleResolver, Security, null, ExtensionFunctions?.DynamicSubset());
 
@@ -82,9 +89,10 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
-        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        var roots = Roots ?? [StaticContext.BaseUri];   // RT-03: bound before the prolog is applied
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, roots) : null);
         var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
-        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost() };
+        return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost(), Roots = roots };
     }
 
     /// <summary>
@@ -99,9 +107,10 @@ public sealed class XQueryCompiler
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema);
         if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
-        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security) : null);
+        var roots = Roots ?? [StaticContext.BaseUri, location];   // RT-03: what the host supplied, not what the module declares
+        IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, roots) : null);
         var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
-        return new XQueryLibrary(module, program, NewHost());
+        return new XQueryLibrary(module, program, NewHost(), roots);
     }
 }
 
@@ -121,6 +130,9 @@ public sealed class XQueryExecutable
 
     /// <summary>The loader of <c>fn:load-xquery-module</c> for runs of this query: the compiler's module resolver and policy (an explicit loader on the run's context wins).</summary>
     internal XQueryModuleHost? ModuleHost { get; init; }
+
+    /// <summary>RT-03: the locations whose directories a run may read under a base-relative policy: the base URI the host gave the compiler, as it was before the prolog.</summary>
+    internal IReadOnlyList<string?> Roots { get; init; } = [];
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
     public bool IsUpdating => false;
@@ -147,7 +159,9 @@ public sealed class XQueryExecutable
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
         if (ModuleHost != null && !root.HasExplicitXQueryLoader) root.XQueryLoader = ModuleHost;
-        if (Security != null && root.Security == null) root.Security = Security;  // SEC8: a new state per run, so the document cache is per run
+        // SEC8: the compiler's policy when the context carries none (a new state per run, so the document cache is per run). RT-03: either way the readable roots are bound here,
+        // from the host's base URI; the base URI of the module (declare base-uri) only resolves URIs.
+        root.BindSecurityRoots(Security, Roots);
 
         if (m.ContextItem is { } ci)
         {
@@ -242,7 +256,7 @@ public sealed class XQueryExecutable
     private DynamicContext Dynamic(XQueryContext? context)
     {
         var dyn = (context ?? new XQueryContext()).CreateDynamicContext();
-        if (Security != null && dyn.Security == null) dyn.Security = Security;
+        dyn.BindSecurityRoots(Security, Roots);
         return dyn;
     }
 

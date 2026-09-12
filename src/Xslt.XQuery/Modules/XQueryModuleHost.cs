@@ -56,7 +56,9 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         if (o.Version is { } v && v != 1.0m && v != 3.0m && v != 3.1m)
             throw new XPathException("FOQM0006", $"{Fn}: no XQuery {v} processor is available (1.0, 3.0 and 3.1 are supported)");
 
-        var resolver = _resolver ?? (policy != null ? new FileModuleResolver(policy) : null);
+        // RT-03: the module is found, compiled and run with the readable roots of the caller; neither the base URI in force at the call nor one the module declares adds a root.
+        var roots = PolicyAccess.RootsOf(context);
+        var resolver = _resolver ?? (policy != null ? new FileModuleResolver(policy, roots) : null);
         IReadOnlyList<XQueryModuleSource>? sources = null;
         if (resolver != null)
         {
@@ -67,7 +69,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
             throw new XPathException("FOQM0002", $"{Fn}: no module can be found for the namespace '{moduleUri}'");
         var source = sources[0];
 
-        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions };
+        var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions, Roots = roots };
         if (context.Static.Schema.IsSchemaAware) compiler.StaticContext = compiler.StaticContext.WithSchema(context.Static.Schema);   // the loaded module sees the schema of the caller (SC11c)
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
@@ -80,7 +82,7 @@ public sealed class XQueryModuleHost : IXQueryModuleLoader
         if (_depth >= MaxNesting || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new XPathException("XQDY9001", $"{Fn}: modules are loaded too deeply nested (probable infinite recursion)");
         _depth++;
-        try { return library.Load(context, o.ContextItem, o.Variables, policy); }
+        try { return library.Load(context, o.ContextItem, o.Variables, policy, roots); }
         finally { _depth--; }
     }
 

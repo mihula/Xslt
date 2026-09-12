@@ -21,6 +21,8 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
         {
             // The DTD policy and the entity expansion limit of the running transformation apply (SEC2, F9); a string has no external resources to load.
             var access = context.TryGetVariable(Defined.RunStateHolder.VariableName, out var seq) && seq is Defined.RunStateHolder h ? h.Run.Access : null;
+            // RT-01: outside a run (a static expression of a compilation, an XPath-only or XQuery host) the policy of the context applies; the parser default only without any policy.
+            if (access == null && context.Security is { } contextPolicy) access = new global::Xslt.XPath.Security.AccessScope(contextPolicy, []);
             var settings = access?.ReaderSettings() ?? new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
             settings.XmlResolver = null;
             var limits = access?.Policy.Limits;   // SEC12 (F4)
