@@ -432,3 +432,29 @@ Session scratchpad, outside the repository: `base` (copy of `src`, `tools/Benchm
 - `lim1`: about 25 changed lines in `DynamicContext.cs` (mode byte, `SecurityState`, `SetRunSecurity`, `TickBudget`, `Clone`, the `TransformHook` setter), 5 in `PolicyAccess.cs` (`RunCarrier`), 4 in `FnTransform.S8d.cs`.
 - `lim4`: `DynamicContext.cs` (holder class, eleven accessors, `CloneCore`), `LimitChecks.cs` (`RunLimits`, three readers), five sites in `XPathEvaluator.cs`, three lines in `XsltTransformation.cs`.
 - `r3`: `DynamicContext.cs:131`, `policy.Limits.HasEvaluationLimits || budget != null` replaced by `true`; `dotnet test` on the three test projects.
+
+## LIM4a done
+
+Implemented on main `ca880e6` (D5=C: LIM1 skipped, LIM4a directly). Branch note: sections 2 (LIM1) is not implemented; the prediction column "LIM4a" of section 5 assumed LIM1 had already removed the per-run side-table write, so it is compared below with that difference named.
+
+**What changed.** `HostServices` (internal sealed record, copy-on-write, reference equality) in the field `_host` of `DynamicContext`, replacing `_transform`; `_limited` replaces `_hasSecurity` (same byte). `SecurityState` lost `Carry` and `Budget` (policy, `XsltRun`, caches remain); `RunLimits` (budget, sequence and string length, clamped regex timeout; null when none is set) is the flat form the five evaluator sites and `LimitChecks` read through `c.Limits`. The security `ConditionalWeakTable` is gone (grep: only the XQuery loader and `GlobalVariables` tables remain, LIM4b). An XSLT run builds one holder (`HostServices.ForRun`) per global context; a nested `fn:transform` run builds its own holder and state and shares the budget instance through `SharedBudget`. The single roots mechanism (`AccessScope`, `RootedSecurityState`) is untouched. No public API change (ApiSurface baseline unchanged).
+
+**Two decisions the design could not make (it predates the roots mechanism of `ca880e6`).**
+1. `SetRootedSecurity` and `ShareSecurityOf` keep the budget the context already ticks (the budget used to live in the replaced state, so a replacement dropped it).
+2. R3=B made the `Security == null` branches of `XQueryLibrary` (module root, module function) stop firing inside XSLT runs, which would have given module code the weaker static-base-URI scope. They now test `NeedsRoots(c)`: no state, or only the state of an XSLT run. Test `Lim4aXsltModuleTests` pins it; on main the same test fails for contexts that carried a run state (a limited run: module `declare base-uri` outside the roots could read outside them). In a real XSLT run a module cannot reach `doc` or `json-doc` at all (the XSLT variants need the run variables, XTDE1360, unchanged), so this is defence for hand-built contexts and a latent hole closed, not a visible change.
+
+**Tests first.** `Lim4aRunTests` (Transform.Tests, LIM1 list 1 to 11 adapted), `HostServicesTests` (XPath.Tests, properties, state identity, holder sharing, limits), `Lim4aXsltModuleTests` (XQuery.Tests). Run on main before any change: all pass except the intended R3 rewrite of test 1, the allocation tests (host `Security`: 277 against 208 bytes per copy, red; limited run: 269 against 208 when run alone, but green on main when the whole class runs, because the side table reuses freed entries after GCs, so that test is only deterministic after the change) and `Lim4aXsltModuleTests` (2 of 5 policies fail on main). After the change all are green.
+
+**Measured against main (`quick`, 54 scenarios, two rounds each, back to back, quiet machine).**
+
+| | Predicted (section 5) | Measured |
+|---|---|---|
+| Bytes per copy, default path | 0 (208) | 0: no scenario moves except through per-run bytes; allocation tests equal (host `Security`, limits, budget = plain copy) |
+| Bytes per run, `Permissive` | +32 (holder +40, state -8) | **-992** in every stylesheet scenario (-736 `optin-off-*`, -1 520 `xs-keys`), total -0.01 percent. Not +32 because LIM1 was skipped: main still pays the per-global-context side-table write (about 1 KB of table housekeeping), which the holder removes. Favourable and explained, but not the predicted number |
+| Bytes per run, `Restricted` | (not predicted) | -920 per run; `st-many-templates-1000` -2 624 816 (-5.5 percent), `xs-identity-apply-templates` -654 704 (-3.6 percent): copies no longer write side-table entries; total -0.86 percent |
+| Time, default path (`Permissive`) | not higher | sum of minimum times -0.4 percent (stylesheet scenarios -0.3 percent); single scenarios move -36 to +24 percent between two runs of the same build, noise |
+| Time, `Restricted` | (not predicted) | sum of minimum times -13.0 percent (stylesheet scenarios -21.2 percent) |
+| Zero-cost pair | equal | equal (6 255.7 KB both, `permissive`) |
+| `budget --policy restricted` (SEC11-F11) | aggregate near 0 | main: ON +7.8 percent median, carry-only +4.5, worst scenario +22.7 (+40.2 minimum), `Restricted` against `Permissive` +38.8; LIM4a: ON -1.9, carry-only -1.6, worst +2.6, `Restricted` against `Permissive` +1.3 percent (D1 margin 3 percent aggregate, 10 per scenario: met) |
+
+Gates: build `-warnaserror` 0 warnings; `dotnet test Xslt.slnx` all green (Transform 3 896 passed 7 skipped, XPath 4 126, XQuery 387, Schema 746, ApiSurface 5, Consumer 57 passed 5 skipped, XsltRunner.Tests 230); XSLT 3.0 and 2.0 (`--exclude-set misc/unicode-90`), QT3 XPath 3.1 and 2.0, XQuery 3.1 `--check-baseline`: 0 regressions in the clean sequential run (an earlier run with two gate scripts in parallel showed `si-choose-012` and `app-Demos/currencysvg` as timeouts under load; both pass alone).
