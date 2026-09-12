@@ -106,6 +106,13 @@ public static class XQueryHookRegistry
 
     /// <summary>The loader for a run, or null when no engine is installed (one static read on the default path).</summary>
     public static IXQueryModuleLoader? ForRun(Xslt.XPath.Security.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget) => RunFactory?.Invoke(policy, budget);
+
+    /// <summary>Like <see cref="RunFactory"/>, with the access scope of the run: the modules the loader reads itself are read below the roots of that run (set by <c>XQueryEngine.Install</c>).</summary>
+    internal static Func<Xslt.XPath.Security.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, Xslt.XPath.Security.AccessScope?, IXQueryModuleLoader?>? ScopedRunFactory { get; set; }
+
+    /// <summary>The loader for a run that has an access scope; falls back to <see cref="RunFactory"/> when a host installed only that.</summary>
+    internal static IXQueryModuleLoader? ForRun(Xslt.XPath.Security.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget, Xslt.XPath.Security.AccessScope? access) =>
+        ScopedRunFactory is { } scoped ? scoped(policy, budget, access) : RunFactory?.Invoke(policy, budget);
 }
 
 /// <summary>The defaults installed on every <see cref="DynamicContext"/> that has no explicit hook.</summary>

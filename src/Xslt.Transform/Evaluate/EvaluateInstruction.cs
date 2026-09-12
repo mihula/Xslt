@@ -17,7 +17,8 @@ namespace Xslt.Transform.Evaluate;
 /// The static context is that of the instruction, except that no variable of the stylesheet is visible (only the parameters passed with
 /// <c>with-params</c> and <c>xsl:with-param</c>), the focus is the <c>context-item</c> (absent if there is none), and the functions are the core
 /// library, the XSLT functions that make sense for dynamic code (not <c>current()</c>, <c>document()</c> and the like) and the public stylesheet
-/// functions. A static error in the string is XTDE3160 (an undeclared variable keeps XPST0008). Compiled expressions are cached.
+/// functions. A static error in the string is XTDE3160 (an undeclared variable keeps XPST0008). Compiled expressions are cached, at most
+/// <see cref="MaxCachedExpressions"/> per instruction.
 /// </summary>
 internal sealed class EvaluateInstruction : Instruction
 {
@@ -39,7 +40,19 @@ internal sealed class EvaluateInstruction : Instruction
     private readonly Avt? _schemaAware;   // SC11b: schema-aware given as an attribute value template (null: a constant, folded into _static)
     private readonly string _staticBaseUri;
     private readonly Lazy<FunctionLibrary> _library;
+    /// <summary>
+    /// The compiled expressions of this instruction by text, base URI, namespace context and parameter names. The instruction lives as long as its <c>XsltExecutable</c> and the
+    /// keys come from the input (the expression text, the <c>base-uri</c>), so the cache is bounded: when it holds <see cref="MaxCachedExpressions"/> entries it is emptied before
+    /// the next one is added (no recency bookkeeping on the path of a hit; a stylesheet that evaluates a handful of expressions never reaches the bound, one that evaluates
+    /// expressions taken from documents recompiles at worst what it would compile without a cache). All access is under the lock of the dictionary; nothing is compiled under it.
+    /// </summary>
     private readonly Dictionary<string, XPathExpression> _cache = [];
+
+    /// <summary>The bound of the expression cache of one <c>xsl:evaluate</c> instruction.</summary>
+    internal const int MaxCachedExpressions = 512;
+
+    /// <summary>The number of compiled expressions this instruction holds (never above <see cref="MaxCachedExpressions"/>).</summary>
+    internal int CachedExpressions { get { lock (_cache) return _cache.Count; } }
 
     private EvaluateInstruction(CompileContext cc, XElement el, Scope scope)
     {
@@ -148,19 +161,24 @@ internal sealed class EvaluateInstruction : Instruction
         }
 
         string key = string.Join("\u0001", text, baseUri, nsKey, string.Join(",", values.Keys.Select(k => k.ToString()).Order(StringComparer.Ordinal)));
-        XPathExpression expression;
-        lock (_cache)
+        XPathExpression? expression;
+        bool cached;
+        lock (_cache) cached = _cache.TryGetValue(key, out expression);
+        if (!cached)
         {
-            if (!_cache.TryGetValue(key, out expression!))
+            // Compiled outside the lock: a long or deep expression of one run does not stall the other runs of the same executable. Two runs that miss on the same key both
+            // compile; the results are interchangeable (an XPathExpression is immutable) and the later one stays.
+            expression = Compile(text, baseUri, namespaces, values.Keys, dropSchema);
+            lock (_cache)
             {
-                expression = Compile(text, baseUri, namespaces, values.Keys, dropSchema);
+                if (_cache.Count >= MaxCachedExpressions) _cache.Clear();
                 _cache[key] = expression;
             }
         }
 
         var dc = ctx.Run.GlobalContext.WithFocus(item, item == null ? 0 : 1, item == null ? 0 : 1);
         foreach (var (name, value) in values) dc.SetVariable(name, value);
-        ISequence result = expression.Evaluate(dc);
+        ISequence result = expression!.Evaluate(dc);
         if (_type != null) result = _type.Convert(result, "XPTY0004", "The result of xsl:evaluate");
         foreach (var r in result) output.Item(r);
     }

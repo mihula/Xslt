@@ -1,4 +1,6 @@
 using System.Text;
+using Xslt.XPath;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
@@ -211,5 +213,18 @@ public sealed class RedTeamRegressionTests : IDisposable
         var options = new XdmTreeBuilderOptions { AllowDtd = true };
         Assert.NotNull(XdmTreeBuilder.Parse(AttributeDefaults(100, 50), options).Root);
         Assert.Throws<System.Xml.XmlException>(() => XdmTreeBuilder.Parse(AttributeDefaults(3000, 4000), options));   // 12 000 000 characters
+    }
+
+    // ================================================================ RT-02: fn:transform in a static expression, and without any policy
+
+    [Theory, MemberData(nameof(StaticConstructs))]
+    public void RT02_StaticExpression_FnTransform_FollowsTheFeatureSwitchOfTheCompilation(SecurityPolicy policy, string name, bool denied, string construct)
+    {
+        _ = name;
+        string call = "string(transform(map{ 'delivery-format': 'serialized', 'stylesheet-text': '&lt;xsl:stylesheet version=''3.0'' xmlns:xsl=''http://www.w3.org/1999/XSL/Transform''>&lt;xsl:template name=''xsl:initial-template''>TOP-SECRET-RAN&lt;/xsl:template>&lt;/xsl:stylesheet>', 'initial-template': QName('http://www.w3.org/1999/XSL/Transform', 'initial-template') })?output)";
+        string result = Run(StaticSheet(construct, call), policy);
+        if (policy == SecurityPolicy.Restricted) Assert.Equal("XSEC0005", result);   // the switch of the compilation's policy, not Legacy
+        else if (construct != "use-when") Assert.Contains("TOP-SECRET-RAN", result);   // use-when only yields a boolean here
+        _ = denied;
     }
 }

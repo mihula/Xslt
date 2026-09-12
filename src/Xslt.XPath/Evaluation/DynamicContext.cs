@@ -130,6 +130,16 @@ public sealed class DynamicContext
     /// <summary>XSLT runs: the policy is applied by the run itself (its own loaders); copies keep it only when it sets limits, because a copy then costs a side-table entry.</summary>
     internal void SetRunSecurity(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget? budget = null) => AttachSecurity(new Xslt.XPath.Security.SecurityState(policy, policy.Limits.HasEvaluationLimits || budget != null, xsltRun: true) { Budget = budget });
 
+    /// <summary>
+    /// The policy of an evaluation whose readable roots are fixed by its host: the directory of <paramref name="rootBaseUri"/>, or the roots of <paramref name="inherited"/> (the scope of
+    /// the run or compilation this evaluation is part of). The static base URI of the expressions, which their author controls, plays no part (see <c>RootedSecurityState</c>).
+    /// </summary>
+    internal void SetRootedSecurity(Xslt.XPath.Security.SecurityPolicy policy, string? rootBaseUri, Xslt.XPath.Security.AccessScope? inherited = null) =>
+        AttachSecurity(new Xslt.XPath.Security.RootedSecurityState(policy, rootBaseUri, inherited));
+
+    /// <summary>Gives this context the security state of <paramref name="other"/> (the same policy, roots and caches) when it has one; for a copy that was made without it.</summary>
+    internal void ShareSecurityOf(DynamicContext other) { if (other.SecurityState is { } state) AttachSecurity(state); }
+
     internal Xslt.XPath.Security.SecurityState? SecurityState => _hasSecurity && SecurityTable.TryGetValue(this, out var s) ? s : null;
 
     /// <summary>The state of this context, created with <paramref name="policy"/> when there is none (the context then carries it to its copies).</summary>
@@ -138,21 +148,6 @@ public sealed class DynamicContext
         var s = SecurityState;
         if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy, carry: true));
         return s;
-    }
-
-    /// <summary>Attaches a prepared state (a compilation attaches one state, bound to its roots, to every static evaluation: RT-01).</summary>
-    internal void AttachSecurityState(Xslt.XPath.Security.SecurityState state) => AttachSecurity(state);
-
-    /// <summary>
-    /// RT-03: binds the readable roots of this context to <paramref name="roots"/> (locations the host supplied) unless they are bound already (a nested module keeps the roots of its
-    /// caller). A context without a state gets a new one for <paramref name="fallback"/> (nothing happens when that is null: no policy, no roots); the state a host attached is not
-    /// changed, this context gets a derived one that shares its caches.
-    /// </summary>
-    internal void BindSecurityRoots(Xslt.XPath.Security.SecurityPolicy? fallback, IReadOnlyList<string?> roots)
-    {
-        var s = SecurityState;
-        if (s == null) { if (fallback != null) AttachSecurity(Xslt.XPath.Security.SecurityState.Bound(fallback, roots)); }
-        else if (s.Roots == null) AttachSecurity(s.WithRoots(roots));
     }
 
     /// <summary>

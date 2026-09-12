@@ -15,9 +15,8 @@ public sealed class XQueryLibrary
     private readonly QueryModule _module;
     private readonly ModuleProgram _program;
     private readonly XQueryModuleHost _host;
-    private readonly IReadOnlyList<string?> _roots;
 
-    internal XQueryLibrary(QueryModule module, ModuleProgram program, XQueryModuleHost host, IReadOnlyList<string?> roots) { _module = module; _program = program; _host = host; _roots = roots; }
+    internal XQueryLibrary(QueryModule module, ModuleProgram program, XQueryModuleHost host) { _module = module; _program = program; _host = host; }
 
     /// <summary>The target namespace of the module.</summary>
     public string TargetNamespace => _module.TargetNamespace!;
@@ -35,12 +34,12 @@ public sealed class XQueryLibrary
     /// <param name="contextItem">The context item for the initializers of the variables, or null.</param>
     /// <param name="variables">Values of external variables by name; names that are not declared external variables are ignored.</param>
     public XdmMap Load(DynamicContext context, IItem? contextItem = null, IReadOnlyDictionary<QName, ISequence>? variables = null) =>
-        Load(context, contextItem, variables, null);
+        Load(context, contextItem, variables, null, null);
 
-    /// <param name="callerRoots">RT-03: the readable roots of the caller of <c>fn:load-xquery-module</c>; null (a host loads the library itself): those the compiler bound.</param>
-    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, IReadOnlyList<string?>? callerRoots = null)
+    /// <param name="policy">The policy of the load (the caller's, narrowed); a context without a security state gets it.</param>
+    /// <param name="roots">The roots of the load (those of the caller); the module's own base URI is not one of them.</param>
+    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, XPath.Security.AccessScope? roots)
     {
-        var roots = callerRoots ?? _roots;
         ArgumentNullException.ThrowIfNull(context);
         var module = _module;
 
@@ -72,7 +71,7 @@ public sealed class XQueryLibrary
         run.SetFocus(contextItem);
         var root = context.ForBody(module.Static, [], []);
         root.GlobalVariables = run.Resolve;
-        root.BindSecurityRoots(policy, roots);   // RT-03: a base URI the module declares does not move the roots
+        if (policy != null && root.Security == null) root.SetRootedSecurity(policy, null, roots);
 
         // Every variable of the module is initialized now: errors surface at load time, and the values are those of this instance.
         var publicVariables = new List<(GlobalVariable Variable, ISequence Value)>();
@@ -100,7 +99,7 @@ public sealed class XQueryLibrary
             {
                 var c = ctx.CloneWithStatic(fn.Static);
                 c.GlobalVariables = run.Resolve;
-                c.BindSecurityRoots(policy, roots);
+                if (policy != null && c.Security == null) c.SetRootedSecurity(policy, null, roots);
                 IDisposable? scope = module.DecimalFormats.Count > 0 ? DecimalFormatScope.Use(module.DecimalFormats) : null;
                 try { return fn.Invoke(c, args); }
                 finally { scope?.Dispose(); }

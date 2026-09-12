@@ -89,9 +89,6 @@ internal sealed class CompileContext
     /// <summary>SC8: the instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
     public List<XElement>? TypeAttributeUses { get; set; }
 
-    /// <summary>RT-01: the security state of the static expressions of this compilation (policy, readable roots, document cache); set when the principal module is loaded.</summary>
-    public global::Xslt.XPath.Security.SecurityState? StaticSecurity { get; set; }
-
     public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.Security.SecurityPolicy? policy = null)
     {
         Options = options;
