@@ -15,7 +15,7 @@ A managed XQuery 3.1 compiler and evaluator for .NET 10, written from scratch in
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the schema import, `validate` and static typing features of XQuery 3.1. See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Schema import and `validate` work when the host supplies a schema (`Xslt.Schema`, opt-in). Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the static typing feature. The secure `Restricted` security preset exists but is not yet the default for XQuery; run untrusted queries with an explicit restricted policy. See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.
 
 ## License
 

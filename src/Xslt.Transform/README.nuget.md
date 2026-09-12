@@ -64,7 +64,7 @@ var executable = new XsltCompiler(new XsltCompilerOptions { ExtensionFunctions =
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Streamable constructs run through the in-memory fallback; schema awareness, XML 1.1 and extension instructions are not supported (host extension functions are). See the repository documentation (`docs/spec-coverage.md`).
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Schema-aware processing (`xsl:import-schema`, `xsl:validate`, `validation` and `type`, XSD 1.0) is available as an opt-in through `XsltCompilerOptions.SchemaAware` and `SchemaSet`; untyped processing is the default. Host extension functions are supported. Streamable constructs run through the in-memory fallback unless the opt-in `StreamingExecution` applies. Not supported: XML 1.1, XSD 1.1, the static typing feature and extension instructions. The secure `Restricted` security preset exists but is not yet the default; run untrusted input with an explicit restricted policy. See the repository documentation (`docs/spec-coverage.md`, `docs/security.md`).
 
 ## License
 

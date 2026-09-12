@@ -34,7 +34,7 @@ Legend: **Keep** intended public entry point or part of the stable data model; *
 
 Totals: 169 source files, about 270 public types.
 
-#### Namespace `Xslt.XPath.Ast` (96 types): Internalize all
+#### Namespace `Xslt.XPath.Ast` (92 types): Internalize all
 
 Users: `Xslt.Transform` (25 files, IVT), `Xslt.XQuery` (5, IVT), `T.XPath` (16, IVT), `T.Transform` (7, IVT), `T.XQuery` (1 file, **no IVT**). No tool and no `Xslt.Schema` or `Xslt.Schema.Tests` file imports the namespace (the larger counts in the raw grep are name collisions with `Path`, `Range`, `For`, `Sequence`). The AST is the parser output and the evaluator input; no host needs it. Exposed through `XPathExpression.Ast` and `XPathExpression.CompileParsed(string, Expr, ...)`, which must become internal with it.
 
@@ -285,9 +285,21 @@ After steps 3 to 9 an API-snapshot test (`Microsoft.CodeAnalysis.PublicApiAnalyz
 ## 6. Owner decisions so far (2026-11-16)
 
 - **Q1:** all four packages ship in lockstep (done in R2c: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`).
-- **Q3:** follow the recommendation: one `SerializationParameters` (`Serialization31`), `Serializer31` and `NodeSerialization` internal, `XdmSequence` public, `ISequence` internal.
+- **Q3 (corrected after the independent review, [solution-review.md](solution-review.md) 2.2 item 1 and 2.3 item 4):** one `SerializationParameters` (`Serialization31`), `Serializer31` and `NodeSerialization` internal, as recorded. The second half, "`ISequence` internal", cannot compile (`public interface IItem : ISequence` is CS0061, and about 200 public members mention `ISequence`) and `ItemBase` as "internalize" is CS0060 (every public value class and `XdmNode` derive from it). Corrected decision: `ISequence` stays public as the type of the data model ("every item is a sequence" is XDM), but is closed to outside implementations through an `internal` abstract member; `ItemBase` stays public with a `private protected` constructor; entry points accept `ISequence` and return `XdmSequence`. `XdmFunctionItem` is a public abstract class nobody outside can derive from, and the API says so. Whether the data model is open or closed to host implementations of `IItem`, `INode` and `IAtomicValue` is thereby decided: closed.
 - **Q4:** the schema component model and the `Xslt.XPath.Schema` seam are internal for 1.0.
 - **Q5:** confirmed: streaming (`StreamingCursor`, `StreamingOptions`) and the streamability report are a documented product feature.
 - **Q2:** A, all renames and moves now in one breaking release before 1.0.
 - **Q6, Q7:** accept the recommendations in section 5 (note: `ExecutionBudget` is internalized per Q6; hosts get cancellation and timeouts through the public security limits, revisit if a host API is missing).
 - **Q8:** tool IVT stays as a temporary measure.
+
+### Additions after the independent review and API1 (2026-11-16)
+
+Sources: [solution-review.md](solution-review.md) 2.2, 2.3 and 5 (recommendation 6), and the API1 consumer tests (`tests/Xslt.Consumer.Tests`, [testing.md](testing.md)).
+
+- **Raw extension functions need a redesign.** `ExtensionFunctionSetBuilder.RawFunction` and `ExtensionNamespaceBuilder.RawFunction` became internal in R2d because their signature exposes the AST type `SequenceType` through `FunctionSignature`, which was classified Keep and is now internal. The guide `extension-functions.md` still documents them, so the sample is a skipped consumer test. Redesign (a public, AST-free way to declare the signature of a raw function, or removing the feature from the guide) is part of the API pass; the classification of `FunctionSignature` as Keep in 1.1 is superseded.
+- **Consumer-test findings API1-F1 to API1-F5** (documented samples that cannot compile against the public surface; each is a skipped test whose reason starts with `FINDING API1-Fn`): F1 raw functions in `extension-functions.md`; F2 `streaming.md` block 3 (`Xslt.XPath.Ast.Path`, `XPathParser.Parse`, `StreamSelect.FromPath`); F3 `streaming.md` block 4 (`StreamSelect` built from `StreamStep`, `Axis`, `NodeTest`); F4 `xdm.md` block 6 (`Atomics.Arithmetic`, `ValueCompare`, `GeneralCompare` with `BinaryOp`); F5 `xdm.md` block 9 (`NodeAxes.Select`, `NodeAxes.IsReverse` with `Axis`). Each is resolved either by a public replacement or by removing the sample, never by making an internal type public again.
+- **Package dependencies use exact ranges.** The four packages are released in lockstep, so each dependency between them is pinned to the exact version (`[x.y.z]`), not an open lower bound.
+- **No tool `InternalsVisibleTo` in release builds.** Q8 keeps the friend assemblies of the tools as a temporary measure only; they must not ship in the packed assemblies (condition them on a non-release configuration, or replace them by public equivalents), and the list shrinks over time.
+- **Order.** Steps 4 to 9 of the internalisation plan (4.2) and the renames and moves of section 3 (Q2 = A) wait for the context refactor (LIM4a, host-services object) and the security work (remaining red-team findings, brief steps 4a to 4e, S1, SEC10a, SEC10b, LIM5), because both change shapes that would otherwise be frozen and then renamed again. They run in one serialised pass with nothing else in flight; see [roadmap.md](roadmap.md) ("Remaining work, in order", item 5). The API snapshot (API1) gives every step of that pass a reviewable public diff.
+- **Smaller items to settle in the same pass** ([solution-review.md](solution-review.md) 2.2 items 5 to 9): error code as a `QName` with namespace, options snapshot at compile time instead of aliasing mutable options, value equality of the policy records, trimming attributes, and three sample hosts built only from the packages before the surface is called frozen (releases stay `0.x` previews until then).
+- **Count correction:** the `Xslt.XPath.Ast` namespace has 92 types (section 1 said 96; R2d counted 92).

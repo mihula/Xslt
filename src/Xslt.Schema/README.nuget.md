@@ -15,7 +15,7 @@ A managed XML Schema (XSD) library for .NET 10, written from scratch in C# with 
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. The implementation targets XSD 1.0 first; XSD 1.1 is not supported. See the repository documentation (`docs/schema-design.md`, `docs/spec-coverage.md`) for the current scope and known limits.
+Preview (`0.x`): the public API is not frozen and may change between preview versions. The implementation targets XSD 1.0 first; XSD 1.1 is not supported and is not planned for 1.0. The schema library also backs the opt-in schema-aware processing of `Xslt.Transform`, `Xslt.XPath` and `Xslt.XQuery`. See the repository documentation (`docs/schema-design.md`, `docs/spec-coverage.md`) for the current scope and known limits.
 
 ## License
 

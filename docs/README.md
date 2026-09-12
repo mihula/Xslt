@@ -34,4 +34,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |
 | [performance-optimization-notes.md](performance-optimization-notes.md) | Owner's performance and benchmark requirements (translated) |
 | [solution-review.md](solution-review.md) | Independent review (2026-11-16) of the architecture, the public API plan, the quality gates and the working process: verified and measured findings, top 10 recommendations, order of the remaining tracks, five things to verify first |
+| [api-review.md](api-review.md) | Public API review (R2a): inventory and classification of the public types, naming and consistency issues, internalisation plan, owner decisions Q1 to Q8 with the corrections after the independent review |
+| [security-redteam.md](security-redteam.md) | Independent red-team review of the `Restricted` preset: verified findings RT-01 to RT-12 with reproductions, fix status, prioritised fix list |
+| [process.md](process.md) | Working procedure: gate order and commands, baseline rules and who may refresh them, flake list with owners and expiry dates, single-writer hot files, review and model-allocation rules, decision records |
 | [EULA.md](EULA.md) | License text: source-available commercial EULA shipped in the packages |

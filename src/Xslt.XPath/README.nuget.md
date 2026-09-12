@@ -62,7 +62,7 @@ Typed mapping between XDM and .NET, optional and variadic arguments, instance li
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Not supported: XML 1.1, and schema-aware XPath (typed nodes, `schema-element`) in this package alone. XQuery is provided by `Xslt.XQuery`. See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.
+Preview (`0.x`): the public API is not frozen and may change between preview versions. Schema-aware XPath (typed nodes, `schema-element`, casts to user-defined types) is an opt-in that needs a schema supplied by `Xslt.Schema`; without one, nodes atomize to `xs:untypedAtomic`. Not supported: XML 1.1, XSD 1.1 and the static typing feature. XQuery is provided by `Xslt.XQuery`. The secure `Restricted` security preset exists but is not yet the default; run untrusted input with an explicit restricted policy. See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.
 
 ## License
 

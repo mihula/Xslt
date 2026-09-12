@@ -1,0 +1,87 @@
+# Working procedure
+
+How changes are made, checked and merged in this repository. It exists so that a new contributor, human or agent, can reproduce the process from the repository alone ([solution-review.md](solution-review.md) 4.3 item 8 and 4.4). Details of each gate are in [testing.md](testing.md) and [benchmarking.md](benchmarking.md); the plan is [roadmap.md](roadmap.md). Status of this document: first version, written from the reviews and the current practice; the flake list below is the only part that expires.
+
+## 1. Gate order
+
+Run in this order; stop at the first failure. Every package runs the scoped subset it touches before reporting; the orchestrator runs the full gate once on a quiet machine before a merge. Main must be green after every merge.
+
+| # | Gate | Command | Passes when |
+| --- | --- | --- | --- |
+| 1 | Build | `dotnet build Xslt.slnx -c Release -warnaserror` | 0 warnings, 0 errors |
+| 2 | Unit tests | `dotnet test Xslt.slnx -c Release` | green (skips only where documented) |
+| 3 | API snapshot and consumer tests | `dotnet test tests/Xslt.ApiSurface.Tests -c Release` and `dotnet test tests/Xslt.Consumer.Tests -c Release` | the public surface equals `api-baseline/<assembly>.txt`; every documented C# sample compiles and runs without friend access. A change of the public surface commits the baseline diff with the change (`XSLT_API_UPDATE=1`); a changed documented C# block commits its fingerprint (`XSLT_SAMPLES_UPDATE=1`, see testing.md) |
+| 4 | Runner baselines | see the table below | no baseline pass regresses (GH1 rules) |
+| 5 | Quick benchmark, both policies | `dotnet run -c Release --project tools/Benchmarks -- quick --compare` and the same with `--policy restricted` once `baseline-quick-restricted.json` exists | 0 regressions; an intended increase on the default path is named and justified in the report |
+
+Runner baselines (build the runner in Release first; the suites `qt3tests`, `xslt30-test` and the XSD suite are checked out next to the repository):
+
+```text
+Qt3Runner  --xpath 20  --check-baseline                       baseline.json
+Qt3Runner  --xpath 31  --check-baseline                       baseline-31.json
+Qt3Runner  --xquery 31 --check-baseline                       baseline-xq31.json
+XsltRunner --exclude-set "misc/unicode-90" --check-baseline   baseline.json            (XSLT 2.0)
+XsltRunner --xslt 30 --exclude-set "misc/unicode-90" --check-baseline   baseline-30.json
+XsltRunner / Qt3Runner with --schema ... --check-baseline     baseline-schema-*.json   (only when schema, validation or typed values are touched)
+XsdTestRunner --check-baseline tools/XsdTestRunner/baseline-xsd10.json   (only when the validator is touched)
+```
+
+### GH1 rules (shared code `tools/Shared/BaselineGate.cs`)
+
+- A baseline pass must pass again. A failure, crash, timeout, skip or missing result fails the check.
+- A skip or not-run is tolerated only if its id is on the reviewed allow-list `tools/<runner>/allowed-skips.txt` (`<id> <reason>` per line).
+- `--update-baseline` refuses while regressions exist, unless `--accept-regressions <idfile>` names every one of them. Updating and checking never happen in one run (the check runs first; a failed check refuses the update).
+- Every written baseline records the suite commit; a changed suite fails with `SUITE CHANGED` unless `--allow-suite-change`.
+
+### Who may refresh baselines
+
+Only the orchestrator, after a merge, on a quiet machine, in a run of its own, with the regressions (if any) accepted by id and explained in the commit message. A package never commits a changed baseline file (runner baselines, `baseline-quick*.json`, `api-baseline/`, `allowed-skips.txt`); it states the expected change in its report. The exception is the API snapshot and the documented-sample fingerprints, which the package that changes the surface commits with its change. One baseline change per commit, so each is attributable to one package.
+
+## 2. Flake list
+
+Tests and scenarios known to fail or vary under load without a code change. An entry is not a licence to ignore a failure: re-run it alone on a quiet machine, and if it still fails it is a regression. Every entry has an owner and an expiry date; at expiry the owner either fixes the cause, extends the entry with a written reason, or the test becomes a normal gate failure. All entries below were entered on 2026-11-16 and expire on 2026-11-30 (two weeks); the owner of the list for now is the orchestrator, who reassigns entries when the cause is known.
+
+| Entry | Gate | Symptom | Owner | Expiry |
+| --- | --- | --- | --- | --- |
+| `number-250*` (XSLT tests of the `xsl:number` family) | XsltRunner | timeout under load | orchestrator | 2026-11-30 |
+| `si-iterate` | XsltRunner | load-dependent failure | orchestrator | 2026-11-30 |
+| `sf-avg` | XsltRunner | load-dependent failure | orchestrator | 2026-11-30 |
+| `regex-syntax` | XsltRunner / Qt3Runner | load-dependent failure | orchestrator | 2026-11-30 |
+| `si-choose-012` | XsltRunner | load-dependent failure | orchestrator | 2026-11-30 |
+| `app-Demos` `currencysvg`, `raytracer` | XsltRunner | timeout under load | orchestrator | 2026-11-30 |
+| `StreamingMemoryTests` | `dotnet test` | memory measurement varies with a loaded machine | orchestrator | 2026-11-30 |
+
+Benchmark timings are never a flake excuse for allocation: allocations are deterministic, only time varies (the first scenario of a process is unstable by up to 30 percent; the profile runs a warm-up).
+
+## 3. Single-writer hot files
+
+These files are where merges hurt and where state gets added around shared types instead of in them. Only one package at a time may edit them; the others queue (the orchestrator says who holds the file in the briefs).
+
+- `src/Xslt.XPath/Evaluation/DynamicContext.cs`
+- `src/Xslt.XPath/Evaluation/XPathEvaluator.cs`
+- `src/Xslt.Transform/XsltTransformation.cs` (and its partial files)
+- the security files: `src/Xslt.XPath/Security/*`, `src/Xslt.Transform/Security/*`, the path and URI guards and the execution budget
+
+Rule: **no new static side table and no new thread-static without a design note** saying why a field on the owning type (or on the per-run object) is impossible. Side tables keyed by a shared object and reserved variables were the way parallel packages avoided editing these files; the context refactor (roadmap item 3) removes the existing ones and this rule stops new ones.
+
+## 4. Review
+
+- Every merge gets a review by a reviewer with fresh context: the diff, the public API diff and the gate summary, not the package's own design conclusions.
+- **Independent adversarial review** is required for anything that touches files, URIs, limits, dynamic code or the security policy. The reviewer's brief is "break it"; the reviewer does not get the capability matrix or the author's test list, and writes reproductions, not opinions. Findings are recorded like [security-redteam.md](security-redteam.md): label, severity, reproduction, fix, regression test.
+- Periodically an outsider pass over the whole solution, like [solution-review.md](solution-review.md).
+- A sweep package (driven by failing test names) cites the specification clause for every behaviour change; "make this test pass" is not a reason.
+
+## 5. Model allocation
+
+- Security packages and API-shaping packages (anything that changes public shape, defaults, limits or the policy) go to the strongest model, with an independent reviewer who is not the author and does not share the author's brief.
+- Cheaper models do mechanical work: sweeps with a specification citation per behaviour change, renames, documentation alignment, reading and exploration, bulk tool operations.
+- Mid-size models write ordinary engine code under a written design with a gate.
+- The author, the test writer and the reviewer of a security or API change are not the same session.
+
+## 6. Decision records
+
+Every owner decision on an API shape or a security default is recorded in the design document it belongs to (for example [api-review.md](api-review.md) section 6, [security-decision-brief.md](security-decision-brief.md) section 8) as: the question, the options, the evidence, the decision, **the strongest counter-argument**, and what would change it. For API and security defaults at least one independent objection exists before the record is written. "Do the best" produces a recommendation together with its strongest counter-argument, not an applied default. A recorded decision that proves wrong (as Q3 did) is corrected in place with a pointer to the finding.
+
+## 7. Cost rule and the metric
+
+The default path stays small, fast and safe ([architecture.md](architecture.md#goal-and-cost-principle)). Allocation is gated as "not higher" on the default path; time (minimum of N runs on a quiet machine) is gated too once the performance gate of roadmap item 6 exists. An opt-in feature that is on has a stated budget that is gated, not only reported. A marginal feature is opt-in and must show zero cost with it off (`optin-off-plain` against `optin-off-explicit`).

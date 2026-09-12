@@ -224,7 +224,7 @@ Order: LIM0, LIM1, LIM2, LIM3, LIM4, LIM5. LIM1 alone cures F11 and F11b for the
 1. `quick --compare` against `tools/Benchmarks/baseline-quick.json`: default path time within the 5 percent threshold and allocation byte-identical (LIM0 to LIM3), not higher (LIM4). Rebaseline only by the owner.
 2. `budget` profile, two runs on a quiet machine, minimum-based: aggregate ON at most 3 percent, carry-only at most 3 percent, per scenario at most 10 percent; OFF time not worse than before the package. The first scenario of the profile is unstable on a loaded machine (1.4 (a)); LIM0 adds a warm-up scenario.
 3. Full SEC test set green: `tests/Xslt.Transform.Tests/Security/*` (Sec2, Sec4, Sec5, Sec7, Sec9, `ExecutionBudgetTests`, `DepthLimitTests`, `SecurityTests`), `tests/Xslt.XPath.Tests/Sec5LimitTests.cs`, `Sec8AccessTests.cs`, `SecurityPolicyTests.cs`, `tests/Xslt.XQuery.Tests/XQuerySecurityTests.cs`, plus the hostile-input suite and the fuzz harness seed 1 (`FuzzHarness_Seed1_IsClean`).
-4. XQuery and XSLT conformance baselines unchanged (30 195 XQuery; the XSLT and QT3 gates).
+4. XQuery and XSLT conformance baselines unchanged (30 329 XQuery; the XSLT and QT3 gates).
 5. A regression test for the property that must stay (write it first, in LIM1): an XSLT run without limits shows no policy in copies (`doc-available` of a denied URI is still `false`), a run with limits shows it in copies (`XsltRun` true), a host-set `DynamicContext.Security` is carried by every copy, a nested `fn:transform` with stricter limits is bound by its own limits and shares the caller's budget.
 
 ### 3.4 What the owner must decide
