@@ -67,7 +67,7 @@ public static partial class XPathEvaluator
             case For f:
                 {
                     var b = new Seq.Builder();
-                    EvalFor(f, 0, c, ref b, c.Security?.Limits.MaxSequenceLength ?? long.MaxValue);
+                    EvalFor(f, 0, c, ref b, c.Limits?.MaxSequenceLength ?? long.MaxValue);
                     return b.ToSequence();
                 }
             case Quantified q: return XsBoolean.Of(EvalQuantified(q, 0, c));
@@ -121,7 +121,7 @@ public static partial class XPathEvaluator
         if (items.Length == 0) return Seq.Empty;
         if (items.Length == 1) return Eval(items[0], c);
         var b = new Seq.Builder();
-        long maxSeq = c.Security?.Limits.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
+        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
         for (int i = 0; i < items.Length; i++)
         {
             AddAll(ref b, Eval(items[i], c));
@@ -243,7 +243,7 @@ public static partial class XPathEvaluator
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
-        if (c.Security?.Limits.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // SEC5: the policy limit comes first (XSEC0002)
+        if (c.Limits?.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // SEC5: the policy limit comes first (XSEC0002)
         if (count > int.MaxValue || count <= 0) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         return new RangeSequence(from, (int)count);
     }
@@ -290,7 +290,7 @@ public static partial class XPathEvaluator
         System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
         if (from > to) return Seq.Empty;
         var count = to - from + 1;
-        if (c.Security?.Limits.MaxSequenceLength is { } maxSeq && count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(long.MaxValue, maxSeq);
+        if (c.Limits?.MaxSequenceLength is { } maxSeq && count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(long.MaxValue, maxSeq);
         if (count > 10_000_000) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         var items = new IItem[(int)count];
         for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);
@@ -537,7 +537,7 @@ public static partial class XPathEvaluator
         if (n == 0) return Seq.Empty;
         var item = c.ContextItem; int pos = c.Position, size = c.Size;
         var b = new Seq.Builder();
-        long maxSeq = c.Security?.Limits.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
+        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
         try
         {
             for (int i = 0; i < n; i++)

@@ -6,19 +6,16 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// The security state of one evaluation (SEC8): the policy plus the caches of the documents and texts the built-in loaders read under it. It lives in a side table
-/// of <see cref="DynamicContext"/> (no field, so contexts without a policy do not grow) and is shared by the copies of the context, so the caches are per run:
-/// a new state, and with it an empty cache, starts whenever a host sets <see cref="DynamicContext.Security"/>. Nothing is static, so nothing leaks between runs or tenants.
+/// The security state of one evaluation (SEC8): the policy plus the caches of the documents and texts the built-in loaders read under it. It is held by the <see cref="HostServices"/> of
+/// the context (no field of its own, so contexts without a policy do not grow) and is shared by all copies of the context, so the caches are per run: a new state, and with it an empty cache,
+/// starts whenever a host sets <see cref="DynamicContext.Security"/> and for every XSLT run. Nothing is static, so nothing leaks between runs or tenants.
+/// The execution budget and the limits the evaluator reads are not here: they are the <see cref="RunLimits"/> of the same holder.
 /// </summary>
-internal class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = false)
+internal class SecurityState(SecurityPolicy policy, bool xsltRun = false)
 {
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
     public SecurityPolicy Policy { get; } = policy;
-    /// <summary>SEC9: the execution budget of the XSLT run that owns this state, ticked by the evaluator at function-call and path-step boundaries; null without a limit.</summary>
-    public ExecutionBudget? Budget { get; init; }
-    /// <summary>True when copies of the context keep this state (set by the host: access rules must hold in every copy); the XSLT run sets it only for limits (see <see cref="SecurityLimits.HasEvaluationLimits"/>).</summary>
-    public bool Carry { get; } = carry;
     public Dictionary<string, INode>? Documents { get; set; }
     public Dictionary<(string Uri, string Encoding), string>? Texts { get; set; }
 }
@@ -28,7 +25,7 @@ internal class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = f
 /// the compiler; a <c>declare base-uri</c> of the query does not move the roots), a static expression of a stylesheet (the module, not an <c>xml:base</c>), and anything that runs
 /// inside another run (the roots of that run). A subclass, so that the state of an XSLT run does not grow; the scope is built on the first read.
 /// </summary>
-internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited) : SecurityState(policy, carry: true)
+internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited) : SecurityState(policy)
 {
     private AccessScope? _scope = inherited?.Under(policy);
     public AccessScope Scope => _scope ??= new AccessScope(Policy, [rootBaseUri]);
