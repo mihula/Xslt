@@ -20,11 +20,15 @@ Runner baselines (build the runner in Release first; the suites `qt3tests`, `xsl
 Qt3Runner  --xpath 20  --check-baseline                       baseline.json
 Qt3Runner  --xpath 31  --check-baseline                       baseline-31.json
 Qt3Runner  --xquery 31 --check-baseline                       baseline-xq31.json
-XsltRunner --exclude-set "misc/unicode-90" --check-baseline   baseline.json            (XSLT 2.0)
+XsltRunner --xslt 20 --exclude-set "misc/unicode-90" --check-baseline   baseline.json            (XSLT 2.0)
 XsltRunner --xslt 30 --exclude-set "misc/unicode-90" --check-baseline   baseline-30.json
 XsltRunner / Qt3Runner with --schema ... --check-baseline     baseline-schema-*.json   (only when schema, validation or typed values are touched)
 XsdTestRunner --check-baseline tools/XsdTestRunner/baseline-xsd10.json   (only when the validator is touched)
 ```
+
+Both XSLT gates must exclude `misc/unicode-90` (`--exclude-set "misc/unicode-90"`). A plain run of that set stalls on the heavy generated documents (about 4400 s of CPU time) and never reaches a verdict; the exclusion is the one every committed XSLT baseline was written with (see [testing.md](testing.md)).
+
+The quick benchmark baseline `tools/Benchmarks/baseline-quick.json` (recorded at `3a6715e`, see [benchmarking.md](benchmarking.md)) is stale. The orchestrator must refresh it with `quick --update-baseline` on a quiet machine before the next performance-sensitive merge; until then `quick --compare` numbers for changes since `3a6715e` are not a valid check.
 
 ### GH1 rules (shared code `tools/Shared/BaselineGate.cs`)
 

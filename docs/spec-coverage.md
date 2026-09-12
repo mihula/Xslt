@@ -17,10 +17,10 @@ Language level: the XPath level is chosen per `StaticContext` (`XPath20`, `XPath
 | Maps and arrays (constructors, lookup `?`, `map(*)`/`array(*)` types) | n/a | supported | `XdmMap`, `XdmArray`; see [architecture.md](architecture.md#language-versions-and-function-modules). |
 | Sequence types, coercion rules | function conversion rules | 3.1 coercion rules | Selected by language level. |
 | XPath 1.0 compatibility mode | supported | supported | `StaticContext.XPath10Compatibility`; rule checklist in [xpath-support.md](xpath-support.md). |
-| Atomic types | supported | supported | Primitive, derived integer, string, binary, date/time, duration subtypes. No list types (`xs:NMTOKENS`, ...), no `xs:NOTATION`, no user-defined or schema types. |
+| Atomic types | supported | supported | Primitive, derived integer, string, binary, date/time, duration subtypes. No list types (`xs:NMTOKENS`, ...) in the untyped default; user-defined and built-in schema types only with a schema-aware static context (opt-in, see the next row). |
 | `xs:integer` / `xs:decimal` precision | partial | partial | `xs:integer` is unbounded; `xs:decimal` is exact for arithmetic but `div` keeps 28 significant digits and casts from double stop at the `System.Decimal` range. |
 | Static typing feature | not supported | not supported | No static type inference; type errors are dynamic. |
-| Schema-aware features (`schema-element`, typed nodes) | not supported | not supported | Nodes atomize to `xs:untypedAtomic`. Planned, foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Schema-aware features (`schema-element`, `schema-attribute`, typed nodes) | partial (opt-in) | partial (opt-in) | Off by default: nodes atomize to `xs:untypedAtomic`. With a schema-aware static context (an `XsdSchemaSet` in the context) typed atomization, `schema-element()`/`schema-attribute()`, user-defined types and their casts work. XSD 1.1 is not supported; see [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XQuery-only expressions (FLWOR, `try`/`catch`, constructors, prolog) | not supported | not supported | Supported in the `Xslt.XQuery` package under XQuery 3.1, see [XQuery 3.1](#xquery-31); the XPath levels reject them. |
 
 ## XQuery 3.1
@@ -36,7 +36,7 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | `fn:load-xquery-module` | supported (opt-in) | `XQueryEngine.Install()`; governed by `SecurityFeatures.LoadXQueryModule`. |
 | XQuery version strings `1.0`, `3.0`, `3.1` | partial | Accepted, evaluated with 3.1 semantics; no XQuery 1.0 mode. |
 | Namespace axis | supported | Kept (optional in XQuery); two QT3 tests expect rejection. |
-| Schema import, `validate`, static typing | not supported | XQST0009 / XQST0075; out of scope, see [schema-design.md](schema-design.md) for the schema level. Six QT3 `app-spec-examples` id tests need `validate`. |
+| Schema import, `validate` | partial (opt-in) | Off by default: `import schema` is XQST0009 and `validate` is XQST0075. With a schema-aware static context (the `--xquery 31 --schema` runner level uses one) both work, with the imported schema as the in-scope schema; see [schema-design.md](schema-design.md). Static typing is not implemented. Six QT3 `app-spec-examples` id tests need `validate` and run only at the schema level. |
 | XQuery Update, Full Text, Scripting | not supported | Separate specifications. |
 
 ## Functions and Operators (F&O 2.0 and 3.1)
@@ -56,7 +56,7 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | `fn:parse-xml`, `fn:parse-xml-fragment`, `fn:serialize` | supported | Through host seams (`IXmlParserHook`, `ISerializerHook`); `Serialization31` provides the standalone serializer. |
 | `fn:transform` | supported | Implemented by `Xslt.Transform` through `ITransformHook`; a host that does not register it gets an error. |
 | `fn:load-xquery-module` | optional (needs `Xslt.XQuery`) | Raises FOQM0006 until a host calls `XQueryEngine.Install()` (opt-in, see [xquery-design.md](xquery-design.md) XQ8); then it loads library modules with the options `xquery-version`, `location-hints`, `context-item`, `variables`, `vendor-options` (ignored) and `content-type` (ignored). Governed by `SecurityFeatures.LoadXQueryModule`. |
-| Schema-related and XSD 1.1 features | not supported | Planned (XSD 1.0 first, XSD 1.1 later): [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Schema-dependent functions and XSD 1.1 features | partial (opt-in) | With a schema-aware context: typed `fn:data`, `fn:nilled`, typed `fn:deep-equal`/`fn:serialize`, and `fn:json-to-xml` with `validate=true`. Off by default. XSD 1.1 is not supported (outside the XSD 1.0 scope). See [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 
 ## XSLT 2.0
 
@@ -74,7 +74,7 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | `use-when`, static analysis (XTSE errors), namespace aliases | supported | [xslt-architecture.md](xslt-architecture.md#static-analysis). |
 | Extension functions | supported (host-registered) | The host registers C# functions (`XsltCompilerOptions.ExtensionFunctions`), callable from XPath and XSLT, visible to `function-available` and `use-when` (deterministic only), hidden from `xsl:evaluate` unless marked. No EXSLT, no vendor namespaces. [extension-functions.md](extension-functions.md). |
 | Extension instructions | not supported | They compile to `xsl:fallback` or raise XTDE1450; not planned. |
-| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | not supported | XTSE1650 / XTSE1660. Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | partial (opt-in) | Opt-in through `XsltCompilerOptions.SchemaAware` (and `SchemaSet`): `xsl:import-schema`, `type`, `validation`, typed atomization and validated source and result documents (SC8, SC9). Without it these are XTSE1650 / XTSE1660. Streaming validation is deferred; see [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | |
 | Documented behaviour of the XSLT 2.0 conformance gate | see report | Every failing test has a reason in [xslt-support.md](xslt-support.md#documented-failures); the counts are in [xslt-status.md](xslt-status.md). |
 
@@ -96,7 +96,7 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | Streaming: `xsl:stream`, `xsl:source-document streamable`, streamable modes, accumulators and functions | partial | Accepted and executed through the in-memory fallback (guaranteed by the specification for a processor that does not claim streaming); `system-property('xsl:supports-streaming')` is `no`. |
 | Static streamability analysis (posture and sweep, XTSE3430) | partial | Implemented, optional, off by default (`StreamabilityAnalysis`); [streaming-analysis.md](streaming-analysis.md). |
 | Streaming execution through `StreamingCursor` with bounded memory | partial | Opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, other constructs fall back to memory; a streaming result sink comes first, see [streaming-execution.md](streaming-execution.md) and [roadmap](roadmap.md#streaming). |
-| Schema awareness, `xsl:import-schema`, XSD 1.1 | not supported | Planned: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Schema awareness, `xsl:import-schema`, `xsl:validate`, XSD 1.1 | partial (opt-in) | Schema awareness is opt-in (`XsltCompilerOptions.SchemaAware`, see the row above); XSD 1.1 is not supported. [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | Not planned for now. |
 | Host extension functions | supported | XPath and XSLT: [extension-functions.md](extension-functions.md). XQuery binding (EX6) not delivered. |
 
@@ -121,6 +121,6 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 
 ## Out of scope today
 
-- **XQuery update, full text and scripting**, and in XQuery 3.1 the schema import, `validate` and static typing features, plus an XQuery 1.0 mode: not supported; the rest of XQuery 3.1 is supported, see [XQuery 3.1](#xquery-31). The `xquery_invocation` feature of XSLT 3.0 is available through `fn:load-xquery-module` once a host calls `XQueryEngine.Install()`.
-- **Schema awareness** (XSD types, validation, `xsl:import-schema`) and **XSD 1.1**: not supported today, planned (XSD 1.0 first, opt-in), foundation in progress: [roadmap](roadmap.md#schema-awareness-and-xsd-validation). Tests that need them are classified and skipped by the runners.
+- **XQuery update, full text and scripting**, and in XQuery 3.1 the static typing feature, plus an XQuery 1.0 mode: not supported (schema import and `validate` are opt-in, see the XQuery 3.1 table); the rest of XQuery 3.1 is supported, see [XQuery 3.1](#xquery-31). The `xquery_invocation` feature of XSLT 3.0 is available through `fn:load-xquery-module` once a host calls `XQueryEngine.Install()`.
+- **Schema awareness** (XSD types, validation, `xsl:import-schema`) is implemented as opt-in (default off, untyped processing unchanged); **XSD 1.1** is not supported, and streaming validation is deferred. Known remaining failures and scope: [roadmap](roadmap.md#schema-awareness-and-xsd-validation), [schema-design.md](schema-design.md). Tests that need the schema level are run only by the `--schema` runner level; the default level classifies and skips them.
 - **Extension instructions** (EXSLT, vendor extensions), **XML 1.1** and the static typing feature are not planned for now. Host extension functions are supported ([extension-functions.md](extension-functions.md)); only their XQuery binding is open.

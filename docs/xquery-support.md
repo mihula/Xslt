@@ -53,7 +53,7 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 | --- | --- |
 | XQuery version strings | `1.0`, `3.0` and `3.1` are accepted in `xquery version "..."` and all run with 3.1 semantics; any other string is XQST0031. There is no XQuery 1.0 mode (see [deviations](#known-deviations-and-exceptions)). |
 | Static typing feature | Not implemented. Type errors are raised when the offending expression is evaluated (or at compile time where a constant makes them certain); the 75 QT3 tests that require static typing are skipped. |
-| Schema import and validation | Out of scope for XQuery: `import schema` is XQST0009 and `validate { }` is XQST0075 (the Schema Validation Feature is an optional feature). Schema awareness for XPath/XSLT/XQuery is the subject of [schema-design.md](schema-design.md). |
+| Schema import and validation | Opt-in. With a schema-aware static context (the `--xquery 31 --schema` runner level uses one) `import schema` and `validate { }` are implemented against the in-scope `XsdSchemaSet`, and location hints are not read. Without one, `import schema` is XQST0009 and `validate { }` is XQST0075 (the Schema Validation Feature is an optional feature). Design: [schema-design.md](schema-design.md). |
 | Namespace axis | Kept (an optional axis in XQuery 3.1). |
 | Default collation | The Unicode codepoint collation and the other collations of the shared F&O library; `declare default collation` with a URI the engine does not know is XQST0038. |
 | Unicode, XML versions | XML 1.0 fifth edition character rules; XML 1.1 documents are not processed. Unicode data version is that of .NET. |
@@ -99,7 +99,7 @@ The eight failures of the QT3 run, all kept as documented exceptions (the genera
 Further limits and deviations:
 
 - **XQuery 1.0 mode** is not implemented. 144 tests marked XQuery 1.0-only are skipped. The version strings `1.0` and `3.0` are accepted and evaluated with 3.1 semantics, so a 1.0 query that depends on a 1.0-only behaviour (for example the 1.0 rules for `xs:untypedAtomic` function conversion, or the XQuery 1.0 grammar restrictions) may behave differently.
-- **Static typing and schema import** are out of scope as decided in the design (section 1); tests needing them are skipped, not failing.
+- **Static typing** is out of scope as decided in the design (section 1); tests needing it are skipped, not failing. **Schema import and `validate`** are skipped at the default level (XQST0009 / XQST0075 without a schema-aware context) and run only at the `--schema` level.
 - **Error recovery.** The global variable initialiser is evaluated lazily on first use; its error is not caught by a `try` around that use (matches the QT3 expectation).
 - **Shared-function behaviour.** `fn:json-doc` does not reject XML-invalid characters (F&O 3.1 14.7.2); `fn:format-dateTime` and `fn:format-time` with a place use the .NET time-zone database and a two-letter country code only for common zones.
 - **Stack depth.** Deep recursion of user functions is limited by the host thread stack (the QT3 runner uses a 64 MB worker stack for `fn-format-number` `numberformat121`/`122`, which recurse 5,000 levels); the execution budget (`MaxSteps`) is the portable guard.
