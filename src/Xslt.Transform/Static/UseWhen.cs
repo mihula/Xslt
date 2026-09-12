@@ -36,12 +36,13 @@ internal static class UseWhen
             // The static base URI: xml:base of the element or its ancestors when that is absolute, else the module URI.
             var expression = Compile(cc, text, scope, Functions.Defined.BaseUris.IsAbsolute(scope.Ns.BaseUri) ? scope.Ns.BaseUri : el.BaseUri);
             var dc = new DynamicContext();
-            // RT-01: a static expression runs under the policy of the compilation, bound to the directory of the principal module (xml:base does not move that root);
-            // one state per compilation, so the documents it reads are cached per compilation. Without a loaded module there is no root at all.
-            dc.AttachSecurityState(cc.StaticSecurity ??= global::Xslt.XPath.Security.SecurityState.Bound(cc.Options.Security.Build(), []));
             foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
+            // A static expression runs under the policy of the compilation: what fn:doc, fn:unparsed-text*, fn:json-doc and fn:transform read is below the directory of the module
+            // (not of an xml:base) and the directories of the policy; in the stylesheet of a nested run, below the roots of its caller. The scope is built on the first read.
+            var policy = cc.Options.Security?.Build() ?? global::Xslt.XPath.Security.SecurityPolicy.Legacy;
+            dc.SetRootedSecurity(policy, el.Document?.BaseUri is { Length: > 0 } module ? module : null, Functions.NestedCompilation.ScopeOf(cc.Options, policy));
             // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
-            if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(cc.Options.Security.Build(), null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
+            if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(policy, null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
             return expression.Evaluate(dc);
         }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }

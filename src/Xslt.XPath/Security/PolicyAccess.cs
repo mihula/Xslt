@@ -10,7 +10,7 @@ namespace Xslt.XPath.Security;
 /// of <see cref="DynamicContext"/> (no field, so contexts without a policy do not grow) and is shared by the copies of the context, so the caches are per run:
 /// a new state, and with it an empty cache, starts whenever a host sets <see cref="DynamicContext.Security"/>. Nothing is static, so nothing leaks between runs or tenants.
 /// </summary>
-internal sealed class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = false)
+internal class SecurityState(SecurityPolicy policy, bool carry, bool xsltRun = false)
 {
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
@@ -19,36 +19,19 @@ internal sealed class SecurityState(SecurityPolicy policy, bool carry, bool xslt
     public ExecutionBudget? Budget { get; init; }
     /// <summary>True when copies of the context keep this state (set by the host: access rules must hold in every copy); the XSLT run sets it only for limits (see <see cref="SecurityLimits.HasEvaluationLimits"/>).</summary>
     public bool Carry { get; } = carry;
-    public Dictionary<string, INode>? Documents
-    {
-        get => _cacheOwner != null ? _cacheOwner._documents : _documents;
-        set { if (_cacheOwner != null) _cacheOwner._documents = value; else _documents = value; }
-    }
-    public Dictionary<(string Uri, string Encoding), string>? Texts
-    {
-        get => _cacheOwner != null ? _cacheOwner._texts : _texts;
-        set { if (_cacheOwner != null) _cacheOwner._texts = value; else _texts = value; }
-    }
+    public Dictionary<string, INode>? Documents { get; set; }
+    public Dictionary<(string Uri, string Encoding), string>? Texts { get; set; }
+}
 
-    /// <summary>
-    /// RT-03: the locations (file URIs) whose directories are the readable roots of this evaluation under a base-relative policy, bound from what the host supplied (the static base URI
-    /// the host gave the XQuery compiler, the principal stylesheet module of a compilation). Null: not bound; the root is then the static base URI of the calling expression, which is sound
-    /// only where the evaluated text cannot change that URI (XPath-only hosts). Once bound, a base URI declared in the text (<c>declare base-uri</c>, <c>xml:base</c>) only resolves URIs.
-    /// </summary>
-    public IReadOnlyList<string?>? Roots { get; private init; }
-
-    // The state whose caches this one uses (a state derived by WithRoots shares the documents and texts of the state the host attached); null: its own.
-    private SecurityState? _cacheOwner;
-    private Dictionary<string, INode>? _documents;
-    private Dictionary<(string Uri, string Encoding), string>? _texts;
-
-    /// <summary>A state with the given roots and the policy, budget and caches of this one (the caches keep the lifetime of the state the host attached).</summary>
-    public SecurityState WithRoots(IReadOnlyList<string?> roots) =>
-        new(Policy, Carry, XsltRun) { Budget = Budget, Roots = roots, _cacheOwner = _cacheOwner ?? this };
-
-    /// <summary>A new state (own caches) for <paramref name="policy"/> bound to <paramref name="roots"/>; copies of the context keep it.</summary>
-    public static SecurityState Bound(SecurityPolicy policy, IReadOnlyList<string?> roots, ExecutionBudget? budget = null) =>
-        new(policy, carry: true) { Roots = roots, Budget = budget };
+/// <summary>
+/// The state of an evaluation whose readable roots are fixed by its host and not by the static base URI of the expression that reads: an XQuery run (the base URI the host gave
+/// the compiler; a <c>declare base-uri</c> of the query does not move the roots), a static expression of a stylesheet (the module, not an <c>xml:base</c>), and anything that runs
+/// inside another run (the roots of that run). A subclass, so that the state of an XSLT run does not grow; the scope is built on the first read.
+/// </summary>
+internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited) : SecurityState(policy, carry: true)
+{
+    private AccessScope? _scope = inherited?.Under(policy);
+    public AccessScope Scope => _scope ??= new AccessScope(Policy, [rootBaseUri]);
 }
 
 /// <summary>
@@ -69,11 +52,12 @@ internal static class PolicyAccess
 
     private static SecurityState StateFor(DynamicContext c, SecurityPolicy policy) => c.SecurityState ?? c.EnsureSecurityState(policy);
 
-    /// <summary>RT-03: the roots are those the host bound (<see cref="SecurityState.Roots"/>); the static base URI of the expression only where nothing was bound.</summary>
-    private static AccessScope ScopeFor(DynamicContext c, SecurityPolicy policy) => new(policy, RootsOf(c));
-
-    /// <summary>The locations whose directories the built-in loaders may read for <paramref name="c"/> under a base-relative policy.</summary>
-    internal static IReadOnlyList<string?> RootsOf(DynamicContext c) => c.SecurityState?.Roots ?? [c.Static.BaseUri];
+    /// <summary>
+    /// The access scope of a read in the context <paramref name="c"/> under <paramref name="policy"/>: the roots its host fixed (<see cref="RootedSecurityState"/>), else the directory of
+    /// the static base URI. The second form is for XPath expressions a host evaluates itself: there the static base URI is the host's, an XPath expression cannot change it.
+    /// </summary>
+    internal static AccessScope ScopeFor(DynamicContext c, SecurityPolicy policy) =>
+        c.SecurityState is RootedSecurityState rooted ? rooted.Scope.Under(policy) : new(policy, [c.Static.BaseUri]);
 
     /// <summary>Loads (or returns the cached) document <paramref name="abs"/> under <paramref name="policy"/>; XSEC0001 when denied, FODC0002 when it cannot be loaded.</summary>
     public static INode LoadDocument(DynamicContext c, SecurityPolicy policy, string abs)

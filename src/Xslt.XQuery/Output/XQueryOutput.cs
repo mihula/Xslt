@@ -138,7 +138,7 @@ internal static class XQueryOutput
             var names = new HashSet<QName>(sc.VariableNames ?? new HashSet<QName>()) { u };
             var expr = XPathExpression.Compile("fn:doc($uri)", sc.WithVariables(names));
             var cloned = context.CloneWithStatic(sc);
-            if (context.Security is { } policy) cloned.Security = policy;   // the clone does not carry the security state of the run
+            cloned.ShareSecurityOf(context);   // a clone may come without the security state of the run: the same policy, roots and document cache
             var dyn = cloned.WithVariable(u, XsString.Of(uri));
             var result = expr.Evaluate(dyn);
             if (result.Count == 1 && result[0] is XdmNode doc)

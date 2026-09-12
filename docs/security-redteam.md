@@ -1,7 +1,7 @@
 # Security red-team review of the `Restricted` preset
 
 Status: review only, documentation only, no code under `src` changed. Code read and run at main `3c58ac7` (Windows 11 build 26200, .NET SDK 10.0.402, Release build).
-**Fix status (2026-11-16):** RT-01, RT-03 and RT-06 are fixed (commit "Fix red-team RT-01, RT-03, RT-06"; regression tests `tests/Xslt.Transform.Tests/Security/Hostile/RedTeamRegressionTests.cs` and `tests/Xslt.XQuery.Tests/RedTeamRegressionTests.cs`). The text of those findings below is the state before the fix. Left open by that commit: the XSLT-hosted form of RT-03 (`fn:load-xquery-module` called from a stylesheet still takes its root from the static base URI of the calling expression, which `xml:base` sets; needs `LoadXQueryModule` and an installed XQuery engine; belongs with RT-04, the roots of nested runs), and of RT-05 only the parts that follow from RT-01 are closed (regex timeout, string and sequence limits, entity cap and a budget object at compile time; `Compile` still takes no `CancellationToken`).
+**Fix status (2026-11-16):** RT-01, RT-02, RT-03, RT-04 and RT-06 are fixed (RT-01/03/06: commit "Fix red-team RT-01, RT-03, RT-06"; regression tests `tests/Xslt.Transform.Tests/Security/Hostile/RedTeamRegressionTests.cs` and `tests/Xslt.XQuery.Tests/RedTeamRegressionTests.cs`). The text of those findings below is the state before the fix. RT-02 and RT-04 (and with them the XSLT-hosted form of RT-03) are fixed by the nested-run containment fix (solution review 1.2 A1, `AccessScope(caller, policy)`, tests `CallerSuppliedBaseUriTests`, `XQueryCallerSuppliedBaseUriTests`, `RedTeamRegressionTests` RT02_*); the two fixes are unified in one roots mechanism (static expressions run under `SetRootedSecurity`, XQuery roots come from the host base URI through `HostScope`). Still open: of RT-05 only the parts that follow from RT-01 are closed (regex timeout, string and sequence limits, entity cap and a budget object at compile time; `Compile` still takes no `CancellationToken`).
 
 Claim under test: "the library is safe to embed when it processes untrusted stylesheets, queries, schemas and documents under `SecurityPolicy.Restricted`" (the preset that becomes the default in SEC10).
 Inputs: [security.md](security.md), [security-analysis.md](security-analysis.md), [security-decision-brief.md](security-decision-brief.md), [limits-specialization-analysis.md](limits-specialization-analysis.md), [extension-functions-design.md](extension-functions-design.md), the code under `src/Xslt.XPath/Security` and every file, URI and network site found by grep.
@@ -22,9 +22,9 @@ Inputs: [security.md](security.md), [security-analysis.md](security-analysis.md)
 | Id | Severity | Finding | Precondition |
 |---|---|---|---|
 | RT-01 | Critical, **fixed** | `doc()` and `json-doc()` in a static expression read any local file | none |
-| RT-02 | Critical | `fn:transform` in a static expression runs under `Legacy`: dynamic code and any text file | none |
+| RT-02 | Critical, **fixed** | `fn:transform` in a static expression runs under `Legacy`: dynamic code and any text file | none |
 | RT-03 | Critical, **fixed** (XQuery; XSLT-hosted `load-xquery-module` open) | XQuery `declare base-uri` moves the read root: any file, any module | XQuery or XPath-only host |
-| RT-04 | High | `fn:transform` option `stylesheet-base-uri` moves the read root of the nested run | host enabled `FnTransform` |
+| RT-04 | High, **fixed** | `fn:transform` option `stylesheet-base-uri` moves the read root of the nested run | host enabled `FnTransform` |
 | RT-05 | High | No limit, budget, regex timeout or cancellation at compile time | none |
 | RT-06 | High, **fixed** | DTD default attributes: 220 KB input, more than 3 GB of memory in 1.2 s | none |
 | RT-07 | High | Memory grows without bound below every limit, also with the S1 values | none |

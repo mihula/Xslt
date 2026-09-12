@@ -125,8 +125,17 @@ public sealed partial class XsltTransformation
         catch (XPathErrorException e) when (Policy.Redaction.RedactPaths && !ReferenceEquals(Redacted(e), e)) { throw e is XsltStaticException ? RedactedStatic(e) : RedactedDynamic(e); }
     }
 
-    /// <summary>The access scope of the running or last run (used to hide its directories in error texts, SEC9).</summary>
+    /// <summary>
+    /// The access scope of the running or last run (used to hide its directories in error texts, SEC9). Before a nested run (<see cref="NestingDepth"/> above 0) starts it holds
+    /// the scope of the caller, set by <see cref="InheritAccess"/>: the run then gets the roots of that scope and adds none of its own.
+    /// </summary>
     private AccessScope? _access;
+
+    /// <summary>
+    /// Nested runs (<c>fn:transform</c>): the readable and writable roots are those of <paramref name="caller"/>. Neither the base URI of the nested stylesheet nor the base URI of its
+    /// source node or global context item, all of which the calling stylesheet chooses, becomes a root (docs/security.md, "Nested runs").
+    /// </summary>
+    internal void InheritAccess(AccessScope caller) => _access = caller;
 
     /// <summary>Nesting depth of this run inside <c>fn:transform</c> runs (0 for a top-level run; SEC9, <c>SecurityLimits.MaxNestedTransforms</c>).</summary>
     internal int NestingDepth { get; set; }
@@ -151,7 +160,11 @@ public sealed partial class XsltTransformation
         var policy = Policy;
         run.Budget = SharedBudget ?? ExecutionBudget.Create(policy.Limits, CancellationToken);   // null without a limit: no tick anywhere
         run.Policy = policy;
-        run.Access = new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
+        // A top-level run reads below the directories of its stylesheet and of the initial context document (both named by the host). A nested run has the roots of its caller,
+        // and none at all if no caller scope was handed over: it never derives a root from its own URIs, which the calling stylesheet supplied.
+        run.Access = NestingDepth > 0
+            ? (_access != null ? new AccessScope(_access, policy) : new AccessScope(policy, []))
+            : new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
         run.Access.Budget = run.Budget;   // SEC12 (F9)
         _access = run.Access;
 
@@ -211,9 +224,9 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy, run.Budget, NestingDepth), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
+            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), TransformHook = new Functions.FnTransformHook(_executable, policy, run, NestingDepth), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
             c.SetRunSecurity(policy, run.Budget);
-            if (XQueryHookRegistry.ForRun(policy, run.Budget) is { } xqueryLoader) c.XQueryLoader = xqueryLoader;   // XQ8: null (one static read) unless the host installed the XQuery engine
+            if (XQueryHookRegistry.ForRun(policy, run.Budget, run.Access) is { } xqueryLoader) c.XQueryLoader = xqueryLoader;   // XQ8: null (one static read) unless the host installed the XQuery engine
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
