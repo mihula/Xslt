@@ -2,6 +2,7 @@
 Xslt.XQuery.FileModuleResolver | public sealed class Xslt.XQuery.FileModuleResolver : Xslt.XQuery.IModuleResolver
 Xslt.XQuery.FileModuleResolver | public System.Collections.Generic.IReadOnlyList<Xslt.XQuery.XQueryModuleSource> Resolve(string namespaceUri, System.Collections.Generic.IReadOnlyList<string> locationHints, string baseUri)
 Xslt.XQuery.FileModuleResolver | public ctor(Xslt.XPath.Security.SecurityPolicy policy)
+Xslt.XQuery.FileModuleResolver | public ctor(Xslt.XPath.Security.SecurityPolicy policy, string baseUri)
 Xslt.XQuery.IModuleResolver | public interface Xslt.XQuery.IModuleResolver
 Xslt.XQuery.IModuleResolver | public abstract System.Collections.Generic.IReadOnlyList<Xslt.XQuery.XQueryModuleSource> Resolve(string namespaceUri, System.Collections.Generic.IReadOnlyList<string> locationHints, string baseUri)
 Xslt.XQuery.InMemoryModuleResolver | public sealed class Xslt.XQuery.InMemoryModuleResolver : Xslt.XQuery.IModuleResolver
