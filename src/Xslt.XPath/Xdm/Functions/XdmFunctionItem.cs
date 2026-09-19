@@ -133,12 +133,20 @@ public sealed class InlineFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
+        // R1: with a budget, every call of an inline function (a dynamic call or a call made by a higher-order function) is one step, polls the clock,
+        // and counts towards MaxRecursionDepth; the default path is one flag test.
+        var budget = ctx.Limits?.Budget;
+        if (budget != null) { budget.TickAndPoll(); budget.Enter(); }
         var scope = (VarScope?)_closure;
         for (int i = 0; i < _params.Length; i++) scope = new VarScope(_params[i].Name, args[i], scope);
         var savedScope = ctx.Scope; var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; bool dynamic = ctx.InDynamicInvocation;
         ctx.Scope = scope; ctx.ContextItem = null; ctx.Position = 1; ctx.Size = 1; ctx.InDynamicInvocation = true;
         try { return XPathEvaluator.Eval(_body, ctx); }
-        finally { ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InDynamicInvocation = dynamic; }
+        finally
+        {
+            budget?.Leave();
+            ctx.Scope = savedScope; ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InDynamicInvocation = dynamic;
+        }
     }
 }
 

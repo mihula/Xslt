@@ -135,7 +135,7 @@ public static partial class XPathEvaluator
         if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn)
             && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, c.Schema, c.Static.LanguageVersion, out fn))   // the constructor function of a user-defined type (schema-aware contexts only)
             throw new XPathException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
-        c.TickBudget();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise)
+        c.TickBudgetPoll();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise); RT-08: and polls the clock, a call can be one expensive step
         int n = f.Args.Length;
         if (n == 0) return fn(c, NoArgs);
         var args = new ISequence[n];
@@ -176,6 +176,7 @@ public static partial class XPathEvaluator
         if (f.Arity != n) throw new XPathException("XPTY0004", $"A function of arity {f.Arity} was called with {n} arguments");
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(dc.Args[i], c);
+        if (f is not InlineFunctionItem) c.TickBudgetPoll();   // R1: one step per dynamic call (an inline function item counts its own, with the recursion depth)
         return f.Call(args, c);
     }
 
@@ -366,6 +367,8 @@ public static partial class XPathEvaluator
                     var l = AtomizeOpt(ls);
                     var r = AtomizeOpt(rs);
                     if (l == null || r == null) return Seq.Empty;
+                    if (op == BinaryOp.Mul && (l is XsBigInteger || r is XsBigInteger) && c.Limits?.MaxStringLength is { } maxDigits)
+                        Xslt.XPath.Security.LimitChecks.IntegerProduct(l, r, maxDigits);   // RT-08: refuse a huge product before computing it
                     return Atomics.Arithmetic(op, l, r);
                 }
         }
@@ -477,6 +480,7 @@ public static partial class XPathEvaluator
         int n = seq.Count;
         for (int i = 0; i < n; i++)
         {
+            c.TickBudget();   // R1: one step per iteration of a quantified expression
             c.Scope = new VarScope(bind.Var, seq[i], saved);
             bool r = EvalQuantified(q, idx + 1, c);
             if (q.Every ? !r : r) { c.Scope = saved; return !q.Every; }
@@ -520,6 +524,7 @@ public static partial class XPathEvaluator
         for (int i = 0; i < size; i++)
         {
             var item = items[i];
+            c.TickBudget();   // R1: one step per item a predicate is tested on
             c.ContextItem = item; c.Position = i + 1; c.Size = size;
             var r = Eval(pred, c);
             bool keep;
@@ -542,6 +547,7 @@ public static partial class XPathEvaluator
         {
             for (int i = 0; i < n; i++)
             {
+                c.TickBudget();   // R1: one step per item of the left operand of '!'
                 c.ContextItem = left[i]; c.Position = i + 1; c.Size = n;
                 AddAll(ref b, Eval(m.Right, c));
                 if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);

@@ -9,6 +9,12 @@ internal static class ArrayFunctions
 {
     private static XPathException OutOfBounds(string fn, string msg) => new("FOAY0001", $"{fn}: {msg}");
 
+    /// <summary>RT-07: an array that grows past <c>MaxSequenceLength</c> members is <c>XSEC0002</c>; one flag test and a null test when no limit is set.</summary>
+    private static void CheckSize(DynamicContext c, long size)
+    {
+        if (c.Limits?.MaxSequenceLength is { } max) Xslt.XPath.Security.LimitChecks.Sequence(size, max);
+    }
+
     public static void Register(FunctionRegistry r)
     {
         QName N(string local) => new(ArrayNamespace, local);
@@ -24,7 +30,12 @@ internal static class ArrayFunctions
             m[pos - 1] = a[2];
             return XdmArray.Of(m);
         }, Since);
-        r.Register(N("append"), 2, 2, static (_, a) => XdmArray.Of(ArrArg(a[0], "array:append").Members.Append(a[1])), Since);
+        r.Register(N("append"), 2, 2, static (c, a) =>
+        {
+            var arr = ArrArg(a[0], "array:append");
+            CheckSize(c, arr.Size + 1L);
+            return XdmArray.Of(arr.Members.Append(a[1]));
+        }, Since);
         r.Register(N("subarray"), 2, 3, static (_, a) =>
         {
             var arr = ArrArg(a[0], "array:subarray");
@@ -48,16 +59,20 @@ internal static class ArrayFunctions
             return XdmArray.Of(arr.Members.Skip(1));
         }, Since);
         r.Register(N("reverse"), 1, 1, static (_, a) => XdmArray.Of(ArrArg(a[0], "array:reverse").Members.Reverse()), Since);
-        r.Register(N("join"), 1, 1, static (_, a) =>
+        r.Register(N("join"), 1, 1, static (c, a) =>
         {
             var all = new List<ISequence>();
             foreach (var item in a[0])
+            {
                 all.AddRange((item as XdmArray ?? throw TypeErr("array:join", "the argument must be a sequence of arrays")).Members);
+                CheckSize(c, all.Count);   // RT-07: the result is checked while it grows, not after
+            }
             return XdmArray.Of(all);
         }, Since);
-        r.Register(N("insert-before"), 3, 3, static (_, a) =>
+        r.Register(N("insert-before"), 3, 3, static (c, a) =>
         {
             var arr = ArrArg(a[0], "array:insert-before");
+            CheckSize(c, arr.Size + 1L);
             long pos = Conv.IntegerReq(a[1], "array:insert-before");
             if (pos < 1 || pos > arr.Size + 1) throw OutOfBounds("array:insert-before", "position out of bounds");
             var m = arr.Members.ToList();

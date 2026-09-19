@@ -504,7 +504,7 @@ Xslt.XPath.Schema.XsAnnotated | public override string ToString()
 Xslt.XPath.Schema.XsAnnotated | public static Xslt.XPath.Schema.ISchemaType AnnotationOf(Xslt.XPath.Xdm.IAtomicValue v)
 Xslt.XPath.Schema.XsAnnotated | public static Xslt.XPath.Xdm.IAtomicValue Unwrap(Xslt.XPath.Xdm.IAtomicValue v)
 Xslt.XPath.Security.ExecutionBudget | public sealed class Xslt.XPath.Security.ExecutionBudget
-Xslt.XPath.Security.ExecutionBudget | public const int PollInterval = 1024
+Xslt.XPath.Security.ExecutionBudget | public const int PollInterval = 16
 Xslt.XPath.Security.ExecutionBudget | public long RemainingSteps { get; }
 Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(Xslt.XPath.Security.SecurityLimits limits, System.Threading.CancellationToken token = null)
 Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(long? maxSteps, System.TimeSpan? wallClockTimeout, System.Threading.CancellationToken token = null)
