@@ -23,12 +23,14 @@ Qt3Runner  --xquery 31 --check-baseline                       baseline-xq31.json
 XsltRunner --xslt 20 --exclude-set "misc/unicode-90" --check-baseline   baseline.json            (XSLT 2.0)
 XsltRunner --xslt 30 --exclude-set "misc/unicode-90" --check-baseline   baseline-30.json
 XsltRunner / Qt3Runner with --schema ... --check-baseline     baseline-schema-*.json   (only when schema, validation or typed values are touched)
-XsdTestRunner --check-baseline tools/XsdTestRunner/baseline-xsd10.json   (only when the validator is touched)
+XsdTestRunner --check-baseline tools/XsdTestRunner/baseline-xsd10.json   (only when the validator is touched; per-test format since BL1, formerly a count per test set)
 ```
 
 Both XSLT gates must exclude `misc/unicode-90` (`--exclude-set "misc/unicode-90"`). A plain run of that set stalls on the heavy generated documents (about 4400 s of CPU time) and never reaches a verdict; the exclusion is the one every committed XSLT baseline was written with (see [testing.md](testing.md)).
 
-The quick benchmark baseline `tools/Benchmarks/baseline-quick.json` (recorded at `3a6715e`, see [benchmarking.md](benchmarking.md)) is stale. The orchestrator must refresh it with `quick --update-baseline` on a quiet machine before the next performance-sensitive merge; until then `quick --compare` numbers for changes since `3a6715e` are not a valid check.
+Baseline commits (BL1, 2026-11-16, main `96b60a8`): all nine QT3 and XSLT conformance baselines were refreshed with unchanged content plus `SuiteCommit` (qt3tests `201a6e4`, xslt30-test `fddf1cf`); `tools/XsdTestRunner/baseline-xsd10.json` was migrated from the count-per-set format (sum 24,767 agreeing tests of 24,782) to the per-test format (24,767 ids, xsdtests `7bc3365`); the quick benchmark baselines `baseline-quick.json` (permissive, 54 scenarios) and `baseline-quick-restricted.json` (52 scenarios) were taken at `5ccbccc`, see [benchmarking.md](benchmarking.md). The quick benchmark baselines are valid again: `quick --compare` and `quick --policy restricted --compare` are the check. The git log entries `BL1: ...` name each file with old and new totals.
+
+A full `Qt3Runner --xquery 31 --schema` run can time `app-Demos/raytracer` out at the default 30 s when it runs inside the whole suite (it passes alone); refresh that baseline with `--timeout-ms 120000`.
 
 ### GH1 rules (shared code `tools/Shared/BaselineGate.cs`)
 

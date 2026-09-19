@@ -31,4 +31,3 @@ system-property/system-property-022,needs-xslt30,Uses xsl:evaluate.
 unparsed-text/unparsed-text-2003,test-data,Needs live access to www.w3.org (http://www.w3.org/Consortium/mission.html) without declaring available_documents.
 variable/variable-4802,needs-xslt30,"Uses xsl:mode on-no-match=""shallow-skip"" and expand-text (XSLT 3.0)."
 xpath-default-namespace/xpath-default-namespace-0107,xpath30-assertion,Assertion uses an EQName (Q{uri}local).
-unicode-90/*,test-data,"Suite defects (see testing.md): the 72 fn-replace3/5 tests compare against string-join(*/c) of empty elements; categories Cs (25) and LC (31) are not XSD regex categories (FORX0002 is correct); fn-matches23 builds a {-1} quantifier; U+FFFE/U+FFFF and U+10000 data defects in C, Cn, L, Lo; 16 tests use the XPath 3.0 operator !."
