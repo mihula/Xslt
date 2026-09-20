@@ -15,19 +15,34 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
     /// <summary>Makes the parser available to every <see cref="DynamicContext"/> without an explicit one (idempotent).</summary>
     public static void RegisterDefault() => XmlParserHookRegistry.Default ??= new XsltXmlParserHook();
 
+    /// <summary>The access scope of the running transformation; RT-01: outside a run (a static expression of a compilation, an XPath-only or XQuery host) the policy of the context applies; null without any policy.</summary>
+    private static global::Xslt.XPath.Security.AccessScope? AccessOf(DynamicContext context)
+    {
+        var access = context.TryGetVariable(Defined.RunStateHolder.VariableName, out var seq) && seq is Defined.RunStateHolder h ? h.Run.Access : null;
+        if (access == null && context.Security is { } contextPolicy) access = new global::Xslt.XPath.Security.AccessScope(contextPolicy, []);
+        return access;
+    }
+
+    /// <summary>The size limits that apply to the text itself: <c>MaxDocumentBytes</c> (SEC12) and, RT-11, <c>MaxStringLength</c> (a string longer than the limit already got past it).</summary>
+    private static void CheckText(global::Xslt.XPath.Security.SecurityLimits? limits, string text)
+    {
+        if (limits == null) return;
+        if (limits.MaxDocumentBytes is { } maxBytes && System.Text.Encoding.UTF8.GetByteCount(text) > maxBytes)
+            throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
+        if (limits.MaxStringLength is { } maxChars && text.Length > maxChars)
+            throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxChars} characters (MaxStringLength)");
+    }
+
     public INode ParseXml(string text, string? baseUri, DynamicContext context)
     {
         try
         {
             // The DTD policy and the entity expansion limit of the running transformation apply (SEC2, F9); a string has no external resources to load.
-            var access = context.TryGetVariable(Defined.RunStateHolder.VariableName, out var seq) && seq is Defined.RunStateHolder h ? h.Run.Access : null;
-            // RT-01: outside a run (a static expression of a compilation, an XPath-only or XQuery host) the policy of the context applies; the parser default only without any policy.
-            if (access == null && context.Security is { } contextPolicy) access = new global::Xslt.XPath.Security.AccessScope(contextPolicy, []);
+            var access = AccessOf(context);
             var settings = access?.ReaderSettings() ?? new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, XmlResolver = null };
             settings.XmlResolver = null;
             var limits = access?.Policy.Limits;   // SEC12 (F4)
-            if (limits?.MaxDocumentBytes is { } maxBytes && System.Text.Encoding.UTF8.GetByteCount(text) > maxBytes)
-                throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
+            CheckText(limits, text);
             using var sr = new StringReader(text);
             using var reader = XmlReader.Create(sr, settings, baseUri ?? "");
             var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit, MaxNodes = limits?.MaxNodes });
@@ -48,7 +63,10 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
                 if (!decl.Success) throw new XPathException("FODC0006", "invalid text declaration in the fragment");
                 text = text[decl.Length..];
             }
-            var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>").Root;
+            // RT-11: the same limits as parse-xml (the wrapper element is one more node); a fragment cannot declare entities, so only the text and the node count can grow.
+            var limits = AccessOf(context)?.Policy.Limits;
+            CheckText(limits, text);
+            var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>", limits?.MaxNodes is { } maxNodes ? new XdmTreeBuilderOptions { MaxNodes = maxNodes + 1 } : null).Root;
             var b = new XdmTreeBuilder(baseUri);
             foreach (var n in wrapped.Children.First().Children) Copy(b, n);
             var fragment = b.Complete();

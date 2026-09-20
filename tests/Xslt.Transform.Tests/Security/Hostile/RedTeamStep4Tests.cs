@@ -83,4 +83,35 @@ public sealed class RedTeamStep4Tests
         string text = H.Out(MapSheet(H.Rep("A", 1000)), SecurityPolicy.Permissive);
         Assert.True(text.Length > 900_000);
     }
+
+    // ================================================================ RT-11: parse-xml-fragment
+
+    private const string Fragment = "count(parse-xml-fragment(string-join((1 to 5000) ! '&lt;a/&gt;'))//*)";
+
+    [Fact]
+    public void RT11_ParseXmlFragment_HonoursMaxNodes()
+    {
+        string xsl = H.Sheet($"<xsl:value-of select=\"{Fragment}\"/>");
+        var small = H.Limited(l => l with { MaxNodes = 100 });
+        Assert.Equal("XSEC0002", H.Code(xsl, small));
+        Assert.Equal("XSEC0002", H.TryCode($"<xsl:value-of select=\"{Fragment}\"/>", small));   // not catchable
+        Assert.Equal("XSEC0002", H.Code(H.Sheet("<xsl:value-of select=\"count(parse-xml(concat('&lt;r&gt;', string-join((1 to 5000) ! '&lt;a/&gt;'), '&lt;/r&gt;'))//*)\"/>"), small));   // as parse-xml
+        Assert.EndsWith("5000", H.Out(xsl, H.Limited(l => l with { MaxNodes = 10_000 })));
+    }
+
+    [Fact]
+    public void RT11_ParseXmlFragment_HonoursMaxStringLength()
+    {
+        string xsl = H.Sheet("<xsl:value-of select=\"count(parse-xml-fragment(string-join((1 to 5) ! '&lt;a&gt;text&lt;/a&gt;'))//*)\"/>");
+        Assert.Equal("XSEC0002", H.Code(xsl, H.Limited(l => l with { MaxStringLength = 20 })));
+        Assert.Equal("ok", H.Code(xsl, H.Limited(l => l with { MaxStringLength = 200 })));
+    }
+
+    [Fact]
+    public void RT11_Permissive_Unchanged()
+    {
+        string xsl = H.Sheet($"<xsl:value-of select=\"{Fragment}\"/>");
+        Assert.EndsWith("5000", H.Out(xsl, SecurityPolicy.Permissive));
+        Assert.EndsWith("5000", H.Out(xsl, SecurityPolicy.Legacy));
+    }
 }
