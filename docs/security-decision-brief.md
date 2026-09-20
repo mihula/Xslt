@@ -205,6 +205,8 @@ Consequences. Cost of B: one flag test per iteration on a run without a budget (
 
 **(c) Recommendation: B.** Small, local, and a precondition for S1 meaning what it says. C is not needed to close SEC10; note it as a possible later refinement.
 
+**Status: implemented (step 4c).** Ticks in quantified, `!`, filter predicates, inline-function calls (with `Enter`/`Leave`, so inline recursion meets `MaxRecursionDepth`) and FLWOR; with RT-07 and RT-08, see [security-redteam.md](security-redteam.md). Dynamic calls of named function references tick once at the call site; builtins reached through a higher-order function do not tick separately (they are bounded by the sequence limits).
+
 **(d) Implementation.** Five tick sites in `XPathEvaluator.cs` and `XPathEvaluator.Flwor.cs`; one hostile test per construct that ends in `XSEC0003` under a small `MaxSteps` and under a short wall clock. Gate: `quick --compare` byte-identical, hostile suite, exact-fuel tests reviewed.
 
 ### R2. Output limit of `xsl:result-document`

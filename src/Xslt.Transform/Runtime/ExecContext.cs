@@ -113,6 +113,23 @@ internal sealed class RunState
 
     private long _messages, _messageChars;
 
+    /// <summary>True when constructed trees are counted: a run with <c>MaxNodes</c>, <c>MaxStringLength</c> or a budget (RT-07).</summary>
+    private bool TreeLimitsActive => Policy?.Limits is { } l && (l.MaxNodes != null || l.MaxStringLength != null || Budget != null);
+
+    /// <summary>A sink for a tree built by this run: a plain <see cref="Output.TreeSink"/>, or a counting one when limits are active (RT-07; the schema-aware sinks are not counted yet).</summary>
+    public Output.TreeSink NewTree(string? baseUri = null, bool standaloneRoot = false) =>
+        TreeLimitsActive ? new Output.LimitedTreeSink(baseUri, standaloneRoot, Policy!.Limits.MaxNodes ?? long.MaxValue, Policy.Limits.MaxStringLength ?? long.MaxValue, Budget) : new Output.TreeSink(baseUri, standaloneRoot);
+
+    /// <summary>A sequence sink for this run (see <see cref="NewTree"/>).</summary>
+    public Output.SequenceSink NewSequenceSink(string? baseUri, bool keepRawText, bool finalOutputState, bool annotated)
+    {
+        var sink = TreeLimitsActive
+            ? new Output.LimitedSequenceSink(baseUri, Policy!.Limits.MaxNodes ?? long.MaxValue, Policy.Limits.MaxStringLength ?? long.MaxValue, Budget)
+            : new Output.SequenceSink(baseUri);
+        sink.KeepRawText = keepRawText; sink.FinalOutputState = finalOutputState; sink.Annotated = annotated;
+        return sink;
+    }
+
     /// <summary>True when <c>xsl:evaluate</c> is off, by the stylesheet's compiled options or by the policy of this run (a per-run policy can switch it off even if the compiler's allowed it).</summary>
     public bool DynamicEvaluationDisabled =>
         Model.DynamicEvaluationDisabled || (Policy != null && !Policy.Features.HasFlag(global::Xslt.XPath.Security.SecurityFeatures.DynamicEvaluation));

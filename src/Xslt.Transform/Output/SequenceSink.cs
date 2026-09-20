@@ -8,15 +8,18 @@ namespace Xslt.Transform.Output;
 /// (node identity is preserved, which is what xsl:sequence needs); nodes constructed by element/text/comment/PI/attribute events
 /// become new nodes. A constructed top-level node is the root of its own standalone tree (no parent, as the XDM requires).
 /// </summary>
-internal sealed class SequenceSink(string? baseUri = null) : IResultSink
+internal class SequenceSink(string? baseUri = null) : IResultSink
 {
     private Seq.Builder _items;
     private TreeSink? _tree;
     private int _depth;
     private readonly string? _baseUri = baseUri;
 
+    /// <summary>The trees this sink builds: a plain <see cref="TreeSink"/>; <see cref="LimitedSequenceSink"/> counts nodes and characters (RT-07).</summary>
+    protected virtual TreeSink NewTree(string? baseUri, bool standaloneRoot) => new TreeSink(baseUri, standaloneRoot);
+
     /// <summary>S9b: the sink collects the result of a template with an <c>as</c> attribute that runs in final output state, where xsl:result-document is allowed (XSLT 3.0 section 24.2).</summary>
-    public bool FinalOutputState { get; init; }
+    public bool FinalOutputState { get; set; }
 
     /// <summary>The base URI given to trees constructed by this sink.</summary>
     public string? BaseUri => _baseUri;
@@ -25,12 +28,12 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     public XdmDocument? LastCompleted { get; set; }
 
     /// <summary>XSLT 3.0: a text node written with disable-output-escaping keeps the property (see <see cref="RawTextNodes"/>).</summary>
-    public bool KeepRawText { get; init; }
+    public bool KeepRawText { get; set; }
 
     public void RawText(string value)
     {
         if (!KeepRawText || _depth > 0 || value.Length == 0) { Text(value); return; }
-        var t = new TreeSink(null, standaloneRoot: true);
+        var t = NewTree(null, true);
         t.Text(value);
         var node = t.Complete().Root;
         RawTextNodes.Mark(node);
@@ -44,20 +47,20 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
 
     private void Standalone(Action<TreeSink> build)
     {
-        var tree = new TreeSink(null, standaloneRoot: true);
+        var tree = NewTree(null, true);
         build(tree);
         _items.Add(tree.Complete().Root);
     }
 
     public void StartElement(QName name)
     {
-        if (_depth == 0) _tree = Annotated ? AnnotationFactory.NewTree(_baseUri, true) : new TreeSink(_baseUri, standaloneRoot: true);
+        if (_depth == 0) _tree = Annotated ? AnnotationFactory.NewTree(_baseUri, true) : NewTree(_baseUri, true);
         _tree!.StartElement(name);
         _depth++;
     }
 
     /// <summary>SC9: the sink keeps schema type annotations of the nodes it builds (a schema-aware stylesheet only).</summary>
-    public bool Annotated { get; init; }
+    public bool Annotated { get; set; }
 
     void IResultSink.ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => (_tree as IResultSink)?.ElementType(type, nilled);
 
@@ -74,7 +77,7 @@ internal sealed class SequenceSink(string? baseUri = null) : IResultSink
     {
         if (_depth > 0) { _tree!.Attribute(name, value); return; }
         // A free-standing attribute node: a tree whose root is the attribute itself (no parent).
-        var t = new TreeSink(null, standaloneRoot: true);
+        var t = NewTree(null, true);
         t.FreeAttribute(name, value);
         _items.Add(t.Complete().Root);
     }

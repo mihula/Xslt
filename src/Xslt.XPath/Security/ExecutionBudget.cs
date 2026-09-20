@@ -4,13 +4,13 @@ namespace Xslt.XPath.Security;
 /// The execution budget of one run: a step (fuel) counter, an optional wall-clock deadline and an optional <see cref="CancellationToken"/>.
 /// Engine code holds a nullable reference and calls <c>budget?.Tick()</c>; a run without any limit has no budget object at all (see <see cref="Create(long?, TimeSpan?, CancellationToken)"/>),
 /// so the default path costs one null check at the tick sites and allocates nothing. The step counter is exact; the clock and the token are polled
-/// every <see cref="PollInterval"/> steps. One budget may be shared by nested runs (fn:transform, xsl:evaluate): they consume the same fuel and deadline.
+/// every <see cref="PollInterval"/> steps (and at every function call and bulk charge, see <see cref="TickAndPoll"/>). One budget may be shared by nested runs (fn:transform, xsl:evaluate): they consume the same fuel and deadline.
 /// Single-threaded, like a run. Exhaustion throws <see cref="SecurityPolicyException"/> XSEC0003, cancellation XSEC0004.
 /// </summary>
 public sealed class ExecutionBudget
 {
-    /// <summary>Steps between two polls of the clock and the cancellation token (a power of two).</summary>
-    public const int PollInterval = 1024;
+    /// <summary>Steps between two polls of the clock and the cancellation token (a power of two). RT-08: 16, so that a run of a few expensive steps still meets its deadline (a poll is one token read and one clock read).</summary>
+    public const int PollInterval = 16;
 
     private long _fuel;
     private readonly long _deadline;   // Environment.TickCount64 value; long.MaxValue: none
@@ -70,6 +70,13 @@ public sealed class ExecutionBudget
     {
         if (--_fuel < 0) Exhausted();
         if ((_fuel & (PollInterval - 1)) == 0) Poll();
+    }
+
+    /// <summary>Counts one step and always polls the clock and the token: for sites where one step can be expensive (a function call, RT-08).</summary>
+    internal void TickAndPoll()
+    {
+        if (--_fuel < 0) Exhausted();
+        Poll();
     }
 
     /// <summary>Counts <paramref name="steps"/> steps at once (for a sort or other bulk work) and polls the clock and the token.</summary>

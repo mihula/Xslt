@@ -225,7 +225,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
             else if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
             {
                 // Into a sequence a copied document node stays a document node (into a tree its children are simply added).
-                var tree = ctx.Run.Model.SchemaAware ? Output.AnnotationFactory.NewTree(null, false) : new TreeSink();
+                var tree = ctx.Run.Model.SchemaAware ? Output.AnnotationFactory.NewTree(null, false) : ctx.Run.NewTree();
                 NodeCopier.Copy(tree, doc, copyNamespaces, preserve);
                 var copy = tree.Complete();
                 Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, doc);
@@ -271,7 +271,7 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
                 if (output is SequenceSink)
                 {
                     // In a sequence the copy is a new document node; elsewhere its content is simply added to the result.
-                    var tree = new TreeSink();
+                    var tree = ctx.Run.NewTree();
                     body.Execute(ctx, tree);
                     var copy = tree.Complete();
                     Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, node);

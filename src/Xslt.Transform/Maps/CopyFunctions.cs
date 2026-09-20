@@ -36,7 +36,7 @@ internal static class CopyFunctions
         if (node.Kind == NodeKind.Document)
         {
             bool preserve = run != null && run.Model.SchemaAware;   // SC11b: fn:copy-of keeps the type annotations and the nilled property of a schema-aware stylesheet
-            var tree = preserve ? AnnotationFactory.NewTree(null, false) : new TreeSink();
+            var tree = preserve ? AnnotationFactory.NewTree(null, false) : run != null ? run.NewTree() : new TreeSink();
             NodeCopier.Copy(tree, node, true, preserve);
             var copy = tree.Complete();
             Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(copy, node);
@@ -44,7 +44,7 @@ internal static class CopyFunctions
             return copy.Root;
         }
         bool keep = run != null && run.Model.SchemaAware;
-        var seq = new SequenceSink { Annotated = keep };
+        var seq = run != null ? run.NewSequenceSink(null, false, false, keep) : new SequenceSink { Annotated = keep };
         seq.LastCompleted = null;
         NodeCopier.Copy(seq, node, true, keep);
         var result = (INode)seq.Result()[0];

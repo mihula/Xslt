@@ -180,6 +180,19 @@ public sealed class DynamicContext
         if (_limited) TickBudgetSlow();
     }
 
+    /// <summary>As <see cref="TickBudget"/>, and also polls the clock and the token at once (RT-08): for function calls, where one step can take seconds.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    internal void TickBudgetPoll()
+    {
+        if (_limited) TickBudgetPollSlow();
+    }
+
+    private void TickBudgetPollSlow()
+    {
+        System.Diagnostics.Debug.Assert(_host?.Limits != null, "_limited must mirror _host.Limits");
+        _host!.Limits!.Budget?.TickAndPoll();
+    }
+
     private void TickBudgetSlow()
     {
         System.Diagnostics.Debug.Assert(_host?.Limits != null, "_limited must mirror _host.Limits");

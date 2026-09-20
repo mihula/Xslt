@@ -44,7 +44,7 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     /// <summary>Evaluates to a sequence of items (node identity of xsl:sequence results is preserved).</summary>
     public ISequence Evaluate(ExecContext ctx)
     {
-        var sink = new SequenceSink(BaseUri) { KeepRawText = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30, Annotated = ctx.Run.Model.SchemaAware };
+        var sink = ctx.Run.NewSequenceSink(BaseUri, ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30, false, ctx.Run.Model.SchemaAware);
         ctx.Run.TemporaryDepth++;
         try { Execute(ctx, sink); }
         finally { ctx.Run.TemporaryDepth--; }
@@ -54,7 +54,7 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     /// <summary>S9b: evaluates to a sequence while the output state stays final (the body of a template with an <c>as</c> attribute, XSLT 3.0 section 24.2).</summary>
     public ISequence EvaluateInFinalState(ExecContext ctx)
     {
-        var sink = new SequenceSink(BaseUri) { KeepRawText = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30, FinalOutputState = true, Annotated = ctx.Run.Model.SchemaAware };
+        var sink = ctx.Run.NewSequenceSink(BaseUri, ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30, true, ctx.Run.Model.SchemaAware);
         Execute(ctx, sink);
         return sink.Result();
     }
@@ -64,7 +64,7 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     {
         // SC9: a schema-aware stylesheet keeps type annotations in its temporary trees (the implicit document node of a variable preserves them; xsl:document strips unless asked otherwise).
         bool aware = ctx.Run.Model.SchemaAware;
-        var sink = aware ? AnnotationFactory.NewTree(BaseUri, false) : new TreeSink(BaseUri);
+        var sink = aware ? AnnotationFactory.NewTree(BaseUri, false) : ctx.Run.NewTree(BaseUri);
         ctx.Run.TemporaryDepth++;
         try { Execute(ctx, preserve && aware ? AnnotationFactory.Preserving(sink, 0, null) : sink); }
         finally { ctx.Run.TemporaryDepth--; }
