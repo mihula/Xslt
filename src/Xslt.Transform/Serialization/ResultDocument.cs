@@ -150,7 +150,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         IFinalResultSink sink = open != null
             ? new GuardedFinalSink(new StreamingResultSink(() => streamed = open(), p), p.ItemSeparator)
             : FinalSinks.Create(p, abs.AbsoluteUri, _v30, run.Model.SchemaAware);
-        sink = FinalSinks.Limit(sink, run.Policy?.Limits.MaxOutputCharacters);   // SEC9: each result document is limited like the principal result (no wrapper without the limit)
+        sink = FinalSinks.Limit(sink, run.OutputLimit, p.CharacterMap);   // SEC9, R2: the result documents and the principal result share the per-run counter (no wrapper without the limit)
         string? outerUri = run.ResultUri;
         int outerTemporary = run.TemporaryDepth;
         run.ResultUri = abs.AbsoluteUri;

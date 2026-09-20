@@ -113,6 +113,10 @@ internal sealed class RunState
 
     private long _messages, _messageChars;
 
+    private Output.OutputCounter? _outputLimit;
+    /// <summary>R2: the output character counter of this run, shared by the principal result and every result document; null (nothing counted) without <c>MaxOutputCharacters</c>.</summary>
+    public Output.OutputCounter? OutputLimit => _outputLimit ??= Policy?.Limits.MaxOutputCharacters is { } max ? new Output.OutputCounter(max) : null;
+
     /// <summary>True when constructed trees are counted: a run with <c>MaxNodes</c>, <c>MaxStringLength</c> or a budget (RT-07).</summary>
     private bool TreeLimitsActive => Policy?.Limits is { } l && (l.MaxNodes != null || l.MaxStringLength != null || Budget != null);
 

@@ -20,9 +20,12 @@ internal interface IFinalResultSink : IResultSink
 /// <summary>Chooses the sink for a final result (work package S7).</summary>
 internal static class FinalSinks
 {
-    /// <summary>SEC5: wraps <paramref name="sink"/> so that <c>MaxOutputCharacters</c> is enforced; returns the sink itself (no wrapper, no counter) when the limit is unset.</summary>
-    public static IFinalResultSink Limit(IFinalResultSink sink, long? maxOutputCharacters) =>
-        maxOutputCharacters is { } max ? new LimitedFinalSink(sink, max) : sink;
+    /// <summary>
+    /// SEC5: wraps <paramref name="sink"/> so that <c>MaxOutputCharacters</c> is enforced (R2: <paramref name="counter"/> is the counter of the run; RT-10: characters of
+    /// <paramref name="characterMap"/> count at their replacement length); returns the sink itself (no wrapper, no counter) when the limit is unset (<paramref name="counter"/> null).
+    /// </summary>
+    public static IFinalResultSink Limit(IFinalResultSink sink, OutputCounter? counter, IReadOnlyDictionary<int, string>? characterMap = null) =>
+        counter != null ? new LimitedFinalSink(sink, counter, characterMap) : sink;
 
     /// <summary>
     /// XSLT 2.0 mode: the plain tree-building <see cref="FinalResultSink"/> (the 2.0 behaviour is unchanged). XSLT 3.0 mode: a sink that keeps the

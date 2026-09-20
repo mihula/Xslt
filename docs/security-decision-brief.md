@@ -221,6 +221,8 @@ Consequences. Cost: one small shared object per run, only when the limit is set.
 
 **(c) Recommendation: B.** It closes the multiplication with no new API. Reconsider C only if a host reports file-count floods.
 
+**Status: implemented (step 4d)** together with RT-10: `OutputCounter` on `RunState`, passed to `FinalSinks.Limit` at the three sink creation sites; character-map replacements count at their replacement length. Tests in `RedTeamStep4Tests`.
+
 **(d) Implementation.** A per-run counter object passed to `FinalSinks.Limit`; a test with two result documents that together exceed the limit; the "per final result" sentences of [security.md](security.md) rewritten. Gate: `Sec9Tests`, hostile output-flood tests, `quick --compare` byte-identical.
 
 ### R3. Policy carried by context copies only when limits are set
