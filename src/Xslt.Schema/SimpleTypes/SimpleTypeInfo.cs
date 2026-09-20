@@ -282,7 +282,7 @@ internal sealed class SimpleTypeInfo
             var rxs = new List<Regex>();
             foreach (var p in step)
             {
-                if (XsdPattern.TryCompile(p, out var rx, out var perr)) rxs.Add(rx!);
+                if (XsdPattern.TryCompile(p, f.PatternTimeout, out var rx, out var perr)) rxs.Add(rx!);
                 else Err("pattern-valid-syntax", $"The pattern '{p}' is not a valid XSD regular expression: {perr}");
             }
             if (rxs.Count > 0 && rxs.Count == step.Count) Patterns.Add([.. rxs]);

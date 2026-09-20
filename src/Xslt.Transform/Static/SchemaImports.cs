@@ -162,6 +162,7 @@ internal static class SchemaImports
                 MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
                 FileAccess = SchemaFileAccess.Unrestricted,
                 AllowNetwork = policy.Read.AllowsNetwork,
+                RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // RT-09: pattern facets of the schema
             },
             Resolver = (location, ns) => Open(options, access, location, ns),
         };

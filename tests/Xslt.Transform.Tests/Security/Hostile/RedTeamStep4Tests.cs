@@ -1,3 +1,5 @@
+using Xslt.XPath.Xdm;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
@@ -82,6 +84,67 @@ public sealed class RedTeamStep4Tests
     {
         string text = H.Out(MapSheet(H.Rep("A", 1000)), SecurityPolicy.Permissive);
         Assert.True(text.Length > 900_000);
+    }
+
+    // ================================================================ RT-09: schema pattern facets
+
+    private static string PatternSheet(string pattern) =>
+        "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"" + H.Xsl + "\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:m=\"urn:m\" exclude-result-prefixes=\"m xs\">"
+        + "<xsl:import-schema namespace=\"urn:m\"><xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:m\"><xs:simpleType name=\"t\"><xs:restriction base=\"xs:string\"><xs:pattern value=\"" + pattern + "\"/></xs:restriction></xs:simpleType></xs:schema></xsl:import-schema>"
+        + "<xsl:template match=\"/\"><r><xsl:value-of select=\"'" + new string('a', 60) + "c' castable as m:t\"/></r></xsl:template></xsl:stylesheet>";
+
+    private static string RunSchema(string xsl, SecurityPolicy policy)
+    {
+        try
+        {
+            var options = new XsltCompilerOptions { SchemaAware = true, Security = XsltSecurityOptions.From(policy) };
+            var t = T.Compile(xsl, options, "file:///test/main.xsl").CreateTransformation();
+            t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+            t.Security = XsltSecurityOptions.From(policy);
+            return H.Serialize(t.Transform());
+        }
+        catch (XPathErrorException e) { return e.ErrorCode; }
+    }
+
+    [Fact]
+    public void RT09_PatternFacet_HonoursTheRegexTimeout()
+    {
+        var policy = H.Limited(l => l with { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) });
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("XSEC0006", RunSchema(PatternSheet("(a+)+b"), policy));
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(20), $"took {sw.Elapsed.TotalSeconds:F1}s");
+    }
+
+    [Fact]
+    public void RT09_PatternFacet_FastPatternUnderTimeout_Works()
+    {
+        var policy = H.Limited(l => l with { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) });
+        Assert.Contains("false", RunSchema(PatternSheet("a+b"), policy));
+        Assert.Contains("true", RunSchema(PatternSheet("a+c"), policy));
+    }
+
+    [Fact]
+    public void RT09_Permissive_PatternFacetUnchanged()
+    {
+        // no timeout is set under Permissive: a harmless pattern gives the same answers as before
+        Assert.Contains("false", RunSchema(PatternSheet("a+b"), SecurityPolicy.Permissive));
+        Assert.Contains("true", RunSchema(PatternSheet("a+c"), SecurityPolicy.Permissive));
+        var options = new Xslt.Schema.Loading.SchemaSecurityOptions();
+        Assert.Null(options.RegexMatchTimeout);
+        Assert.Null(Xslt.Schema.Loading.SchemaSecurityOptions.Permissive.RegexMatchTimeout);
+    }
+
+    [Fact]
+    public void RT09_StandaloneSchemaCompiler_HonoursTheTimeout()
+    {
+        const string xsd = "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:m\"><xs:simpleType name=\"t\"><xs:restriction base=\"xs:string\"><xs:pattern value=\"(a+)+b\"/></xs:restriction></xs:simpleType></xs:schema>";
+        var compiler = new Xslt.Schema.Loading.XsdSchemaCompiler { Security = new Xslt.Schema.Loading.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
+        compiler.UseFullChecking();
+        compiler.Add(System.Xml.Linq.XElement.Parse(xsd), null);
+        var set = compiler.Compile().GetSchemaOrThrow();
+        Assert.True(set.TryGetType(new Xslt.XPath.Xdm.QName("urn:m", "t", "m"), out var type));
+        var ex = Assert.ThrowsAny<XPathException>(() => ((Xslt.Schema.Components.XsdSimpleType)type).TryValidate(new string('a', 60) + "c", null, out _, out _));
+        Assert.Equal("XSEC0006", ex.ErrorCode);
     }
 
     // ================================================================ RT-11: parse-xml-fragment
