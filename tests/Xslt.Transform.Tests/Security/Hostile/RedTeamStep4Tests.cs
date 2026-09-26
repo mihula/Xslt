@@ -178,13 +178,13 @@ public sealed class RedTeamStep4Tests
     [Fact]
     public void S1_Restricted_IntegerProductCap()
     {
-        var big = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 20_000_000, Xslt.XPath.Xdm.XsType.Integer);   // about 6 020 600 digits
-        var ok = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 10_000_000, Xslt.XPath.Xdm.XsType.Integer);    // about 3 010 300 digits
-        // 12 million digits of product: refused although below MaxStringLength (100 M), because one multiplication is a single uninterruptible step
+        var big = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 2_000_000, Xslt.XPath.Xdm.XsType.Integer);   // about 602 000 digits
+        var ok = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 1_000_000, Xslt.XPath.Xdm.XsType.Integer);    // about 301 000 digits
+        // 1.2 million digits of product: refused although below MaxStringLength (100 M), because printing such a number is a single uninterruptible step of a minute
         Assert.Equal("XSEC0002", Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(big, big, 100_000_000)).ErrorCode);
-        LimitChecks.IntegerProduct(ok, ok, 100_000_000);   // 6 million digits: allowed
+        LimitChecks.IntegerProduct(ok, ok, 100_000_000);   // 600 000 digits: allowed
         // a host's smaller MaxStringLength still wins
-        Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(ok, ok, 1_000_000));
+        Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(ok, ok, 500_000));
     }
 
     // ================================================================ S3: entity-cap errors stay catchable; the retry loop ends in the budget
