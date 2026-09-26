@@ -147,6 +147,55 @@ public sealed class RedTeamStep4Tests
         Assert.Equal("XSEC0006", ex.ErrorCode);
     }
 
+    // ================================================================ RT-12: redaction of directories with spaces
+
+    [Theory]
+    [InlineData(@"C:\data\my site dir", @"cannot retrieve 'file:///C:/data/my site dir/nested dir/none.txt'")]
+    [InlineData(@"C:\data\my site dir", @"cannot retrieve 'file:///C:/data/my%20site%20dir/nested%20dir/none.txt'")]
+    [InlineData(@"C:\data\my site dir", @"cannot retrieve 'C:\data\my site dir\nested dir\none.txt'")]
+    [InlineData(@"C:\data\my site dir\", @"cannot retrieve 'C:/data/my site dir/nested dir/none.txt'")]
+    [InlineData(@"C:\DATA\My Site Dir", @"cannot retrieve 'file:///c:/data/my site dir/nested dir/none.txt'")]
+    public void RT12_RedactorHidesRootsInEverySpelling(string root, string text)
+    {
+        if (!OperatingSystem.IsWindows()) return;   // drive paths are Windows paths
+        string redacted = PathRedactor.Redact(text, [root]);
+        Assert.DoesNotContain("site", redacted, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("data", redacted, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("[redacted]/nested", redacted);
+    }
+
+    [Fact]
+    public void RT12_RedactorWithoutRoots_IsAsBefore()
+    {
+        Assert.Equal("a [redacted]/x.xml b", PathRedactor.Redact("a file:///C:/dir/x.xml b"));
+        Assert.Equal("nothing here", PathRedactor.Redact("nothing here"));
+    }
+
+    [Fact]
+    public void RT12_ErrorsInADirectoryWithSpaces_NameNoHostPath()
+    {
+        using var tree = new H.TempTree();
+        tree.File("my site dir/nested dir/keep.txt", "x");
+        string main = H.TempTree.Uri(Path.Combine(tree.Root, "my site dir", "main.xsl"));
+        string unparsed = Message(H.Sheet("<xsl:value-of select=\"unparsed-text('nested%20dir/none.txt')\"/>"), SecurityPolicy.Restricted, main);
+        string include = Message("<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"" + H.Xsl + "\"><xsl:include href=\"nested%20dir/none.xsl\"/></xsl:stylesheet>", SecurityPolicy.Restricted, main);
+        foreach (var m in new[] { unparsed, include })
+        {
+            Assert.DoesNotContain("my site dir", m, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("my%20site%20dir", m, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Path.GetFileName(tree.Root), m, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("[redacted]", m);
+        }
+        // not redacted without the switch (Permissive keeps the path, as documented)
+        Assert.Contains("my site dir", Message(H.Sheet("<xsl:value-of select=\"unparsed-text('nested%20dir/none.txt')\"/>"), SecurityPolicy.Permissive, main), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Message(string xsl, SecurityPolicy policy, string baseUri)
+    {
+        try { H.Out(xsl, policy, baseUri: baseUri); return "NO ERROR"; }
+        catch (XPathErrorException e) { return e.ErrorCode + ": " + e.Message; }
+    }
+
     // ================================================================ RT-11: parse-xml-fragment
 
     private const string Fragment = "count(parse-xml-fragment(string-join((1 to 5000) ! '&lt;a/&gt;'))//*)";

@@ -47,13 +47,16 @@ public sealed class XsltCompiler
         var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Legacy;
         StylesheetModel model;
         try { model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet); }
-        catch (XPathErrorException e) when (security.Redaction.RedactPaths && PathRedactor.Redact(e.Message) != e.Message)
+        catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
         {
             // SEC9: the error leaves the compiler without absolute host paths.
-            string text = PathRedactor.Redact(e.Message);
+            string text = RedactCompileError(e.Message, security, baseUri);   // RT-12: the directory of the stylesheet is a root, whatever its spelling
             var redacted = new XPathException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { ErrorName = e.ErrorName, Value = e.Value };
             throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
         }
         return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };
     }
+
+    private static string RedactCompileError(string message, XPath.Security.SecurityPolicy security, Uri baseUri) =>
+        new AccessScope(security, [baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null]).Redact(message);
 }
