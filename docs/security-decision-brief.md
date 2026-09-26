@@ -164,6 +164,7 @@ These numbers are rough and must be calibrated (step d). Three honest limits of 
 **(c) Recommendation: A.** The cap is a property of the document, not a budget of the run; the dangerous case (retrying forever) is closed by the step budget, and B hands hostile documents a kill switch. Record it as an explicit, reasoned exception to decision 4.
 
 **(d) Implementation.** Docs only: [security-analysis.md](security-analysis.md) 3.4 drops "entity" from the `XSEC0002` list; [security.md](security.md) states the exception and its dependence on S1. Add one test: an `xsl:iterate` that retries a billion-laughs `doc()` inside `xsl:try` ends in `XSEC0003` under `Restricted`. Gate: that test.
+n**Status: implemented (step 4e).** Docs as listed; the retry-loop test is `RedTeamStep4Tests.S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003`, with an explicit `MaxSteps` because `Restricted` has none until S1. A finding while writing it: `xsl:iterate select="1 to 1000000000"` took about two minutes before the loop ended in the budget (the range is materialised, and no `MaxSequenceLength` is set), which the S1 value of 10 000 000 items removes.
 
 ### S4. DOS device names
 
@@ -190,6 +191,7 @@ Consequences. Cost: none for any. Security: B widens what injected expression te
 **(c) Recommendation: A, no engine change.** Keep `XTDE3175` (spec-named, catchable) for the disabled instruction.
 
 **(d) Implementation.** Docs: one migration line ("a function called from `xsl:evaluate` needs `visibility="public"`"). One check to make while there: whether `IsPublic` also covers `visibility="final"`, which the spec rule would include **[not verified]**; add a test either way. Gate: `EvaluateTests`, `NestedRunHostileTests`.
+n**Status: implemented (step 4e).** `IsPublic` already covers `visibility="final"` (verified, tests added in `EvaluateTests` and `RedTeamStep4Tests`); the migration line is in security.md (Decision S5 = A).
 
 ## 4. Remaining items R1 to R3
 

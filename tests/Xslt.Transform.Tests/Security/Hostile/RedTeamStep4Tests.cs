@@ -147,6 +147,44 @@ public sealed class RedTeamStep4Tests
         Assert.Equal("XSEC0006", ex.ErrorCode);
     }
 
+    // ================================================================ S3: entity-cap errors stay catchable; the retry loop ends in the budget
+
+    [Fact]
+    public void S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003()
+    {
+        using var tree = new H.TempTree();
+        var sb = new System.Text.StringBuilder("<?xml version=\"1.0\"?><!DOCTYPE lolz [<!ENTITY lol \"lollollollollollollollollollol\">");
+        for (int i = 1; i <= 9; i++) sb.Append($"<!ENTITY lol{i} \"{string.Concat(Enumerable.Repeat($"&lol{(i == 1 ? "" : (i - 1).ToString())};", 10))}\">");
+        tree.File("site/laughs.xml", sb.Append("]><lolz>&lol9;</lolz>").ToString());
+        string main = H.TempTree.Uri(Path.Combine(tree.Root, "site", "main.xsl"));
+        string retry = H.Sheet("<xsl:iterate select=\"1 to 100000\"><xsl:try><xsl:sequence select=\"doc('laughs.xml')\"/><xsl:catch>skipped</xsl:catch></xsl:try></xsl:iterate>");
+        var policy = H.Limited(l => l with { MaxSteps = 40 });
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        // a single bad document is a catchable document error (the exception to "XSEC errors are not catchable")
+        Assert.Equal("ok", H.Code(H.Sheet("<xsl:try><xsl:sequence select=\"doc('laughs.xml')\"/><xsl:catch>skipped</xsl:catch></xsl:try>"), policy, baseUri: main));
+        var single = sw.Elapsed;
+        Assert.True(single < TimeSpan.FromSeconds(2), $"one failed load took {single.TotalSeconds:F2}s");
+        sw.Restart();
+        Assert.Equal("XSEC0003", H.Code(retry, policy, baseUri: main));
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(60), $"took {sw.Elapsed.TotalSeconds:F1}s");
+    }
+
+    // ================================================================ S5: dynamic code sees public and final functions only
+
+    [Fact]
+    public void S5_EvaluateUnderRestrictedWithDynamic_SeesPublicAndFinalNotPrivate()
+    {
+        string fn(string visibility) => $"<xsl:function name=\"f:sq\" {visibility}><xsl:param name=\"x\"/><xsl:sequence select=\"$x * $x\"/></xsl:function>";
+        string body = "<out><xsl:evaluate xpath=\"'f:sq(5)'\"/></out>";
+        Assert.Contains("25", H.Out(H.Sheet(body, fn("visibility=\"public\"")), H.RestrictedWithDynamic));
+        Assert.Contains("25", H.Out(H.Sheet(body, fn("visibility=\"final\"")), H.RestrictedWithDynamic));
+        Assert.Equal("XTDE3160", H.Code(H.Sheet(body, fn("")), H.RestrictedWithDynamic));
+        // off in Restricted: the spec-named, catchable error
+        Assert.Equal("XTDE3175", H.Code(H.Sheet(body, fn("visibility=\"public\"")), SecurityPolicy.Restricted));
+        // Permissive and Legacy: unchanged
+        Assert.Contains("25", H.Out(H.Sheet(body, fn("visibility=\"public\"")), SecurityPolicy.Permissive));
+    }
+
     // ================================================================ RT-12: redaction of directories with spaces
 
     [Theory]
