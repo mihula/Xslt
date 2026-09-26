@@ -147,6 +147,46 @@ public sealed class RedTeamStep4Tests
         Assert.Equal("XSEC0006", ex.ErrorCode);
     }
 
+    // ================================================================ S1: the values of Restricted
+
+    [Fact]
+    public void S1_RestrictedValues()
+    {
+        var l = SecurityPolicy.Restricted.Limits;
+        Assert.Equal(100_000_000, l.MaxSteps);
+        Assert.Equal(TimeSpan.FromMinutes(5), l.WallClockTimeout);
+        Assert.Equal(100_000_000, l.MaxStringLength);
+        Assert.Equal(10_000_000, l.MaxSequenceLength);
+        // the other presets keep their limits unset
+        foreach (var p in new[] { SecurityPolicy.Permissive, SecurityPolicy.Legacy })
+        {
+            Assert.Null(p.Limits.MaxSteps); Assert.Null(p.Limits.WallClockTimeout); Assert.Null(p.Limits.MaxStringLength); Assert.Null(p.Limits.MaxSequenceLength);
+        }
+    }
+
+    [Fact]
+    public void S1_Restricted_StopsTheRunawayShapes()
+    {
+        // a range above the sequence limit, a string above the string limit and a step loop are all refused by the preset alone
+        Assert.Equal("XSEC0002", H.Code(H.Sheet("<xsl:value-of select=\"count(1 to 20000000)\"/>"), SecurityPolicy.Restricted));
+        Assert.Equal("XSEC0002", H.Code(H.Sheet("<xsl:iterate select=\"1 to 1000000000\"><xsl:sequence select=\"1\"/></xsl:iterate>"), SecurityPolicy.Restricted));
+        // quadratic doubling of a string: 2^30 characters would be reached in 30 steps
+        Assert.Equal("XSEC0002", H.Code(H.Sheet("<xsl:value-of select=\"string-length(fold-left(1 to 40, 'x', function($a, $i) { $a || $a }))\"/>"), SecurityPolicy.Restricted));
+        Assert.Equal("ok", H.Code(H.Sheet("<xsl:value-of select=\"count(1 to 1000000)\"/>"), SecurityPolicy.Restricted));
+    }
+
+    [Fact]
+    public void S1_Restricted_IntegerProductCap()
+    {
+        var big = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 20_000_000, Xslt.XPath.Xdm.XsType.Integer);   // about 6 020 600 digits
+        var ok = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 10_000_000, Xslt.XPath.Xdm.XsType.Integer);    // about 3 010 300 digits
+        // 12 million digits of product: refused although below MaxStringLength (100 M), because one multiplication is a single uninterruptible step
+        Assert.Equal("XSEC0002", Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(big, big, 100_000_000)).ErrorCode);
+        LimitChecks.IntegerProduct(ok, ok, 100_000_000);   // 6 million digits: allowed
+        // a host's smaller MaxStringLength still wins
+        Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(ok, ok, 1_000_000));
+    }
+
     // ================================================================ S3: entity-cap errors stay catchable; the retry loop ends in the budget
 
     [Fact]

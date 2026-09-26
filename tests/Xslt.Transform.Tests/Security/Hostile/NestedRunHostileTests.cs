@@ -154,6 +154,6 @@ public sealed class NestedRunHostileTests : IDisposable
     public void EvaluateOfAnInfiniteLoop_IsStoppedByTheBudget()
     {
         var policy = H.Limited(l => l with { MaxSteps = 50_000 }, H.RestrictedWithDynamic);
-        Assert.Equal("XSEC0003", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(H.Sheet("<xsl:evaluate xpath=\"'count(for $i in 1 to 100000000 return $i)'\"/>"), policy), "evaluate loop"));
+        Assert.Equal("XSEC0003", H.TimeBoxed(TimeSpan.FromSeconds(60), () => H.Code(H.Sheet("<xsl:evaluate xpath=\"'count(for $i in 1 to 5000000 return $i)'\"/>"), policy), "evaluate loop"));
     }
 }

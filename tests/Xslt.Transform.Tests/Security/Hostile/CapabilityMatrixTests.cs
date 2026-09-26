@@ -277,11 +277,12 @@ public sealed class CapabilityMatrixTests : IDisposable
     }
 
     [Fact]
-    public void Row20_SequenceAndRange_LimitsAreOptIn_RangeBoundIsAlways()
+    public void Row20_SequenceAndRange_RestrictedSetsTheS1Limits_RangeBoundIsAlways()
     {
-        Assert.Equal("XPDY0130", Val("count(1 to 1000000000000)", Restricted));
+        Assert.Equal("XSEC0002", Val("count(1 to 1000000000000)", Restricted));   // S1: the sequence limit comes first (the range bound XPDY0130 still holds below it)
         Assert.Equal("XPDY0130", Val("count(1 to 1000000000000)", Permissive));
-        Assert.Null(Restricted.Limits.MaxSequenceLength);   // documented: the host chooses
+        Assert.Equal(10_000_000, Restricted.Limits.MaxSequenceLength);   // S1
+        Assert.Equal(100_000_000, Restricted.Limits.MaxStringLength);
         Assert.Equal("XSEC0002", Val("count(1 to 1000000)", H.Limited(l => l with { MaxSequenceLength = 1000 })));
         Assert.Equal("1000000", Val("count(1 to 1000000)", Permissive));
         Assert.Equal("XSEC0002", Val("string-length(string-join((1 to 100000) ! 'xxxx', ''))", H.Limited(l => l with { MaxStringLength = 1000 })));
@@ -320,10 +321,11 @@ public sealed class CapabilityMatrixTests : IDisposable
     }
 
     [Fact]
-    public void Row23_Loops_StepBudgetIsOptIn()
+    public void Row23_Loops_RestrictedHasAStepBudget_PermissiveIsOptIn()
     {
         const string loop = "<xsl:for-each select=\"1 to 100000\"><xsl:for-each select=\"1 to 100000\"><xsl:if test=\"false()\"><x/></xsl:if></xsl:for-each></xsl:for-each>";
-        Assert.Null(Restricted.Limits.MaxSteps);
+        Assert.Equal(100_000_000, Restricted.Limits.MaxSteps);   // S1
+        Assert.Equal(TimeSpan.FromMinutes(5), Restricted.Limits.WallClockTimeout);
         Assert.Null(Permissive.Limits.MaxSteps);
         Assert.Equal("XSEC0003", Run(loop, H.Limited(l => l with { MaxSteps = 10_000 })));
         Assert.Equal("XSEC0003", Run(loop, Permissive with { Limits = new SecurityLimits { MaxSteps = 10_000 } }));
