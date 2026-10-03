@@ -132,6 +132,7 @@ These numbers are rough and must be calibrated (step d). Three honest limits of 
 - The wall clock is cooperative: it cannot interrupt one long step or a host callback **[doc]**.
 
 **(d) Implementation.** After LIM1 and R1: LIM0 prints the steps each benchmark scenario consumes; calibration gate: the largest scenario of the full run at scale 1 uses at most 10 percent of `MaxSteps`, otherwise the owner chooses between raising it (1 000 000 000) and accepting the ceiling. Then set the four values in `SecurityPolicy.Restricted`, change the two pinning asserts, update the `Restricted` rows of [security.md](security.md). Gate: hostile suite green, `budget --policy restricted` within the D1 margin.
+n**Status: values set (step 5, S1).** The four values are in `SecurityPolicy.Restricted`; the two pinning asserts changed; calibration gate met (largest scenario about 0.9 percent of `MaxSteps` at scale 1, extrapolated from `quick --steps` at scale 0.1; no scale-1 step run was made). The RT-08 follow-up is settled by a smaller digit limit: integer products are limited to the smaller of `MaxStringLength` and 1 000 000 digits, because one multiplication of two 50-million-digit numbers (the limit the S1 string value would allow) takes an estimated four minutes and printing a 1 M-digit integer already takes 47 s (`BigInteger.ToString` is quadratic; squaring 5 M digits 6.8 s, 25 M digits 84 s). `xs:integer($string)` parsing is not guarded (see security.md). SEC10a (the flip) is not part of this step. Tests: `RedTeamStep4Tests.S1_*`, `CapabilityMatrixTests` rows 20 and 23, `ResourceLimitTests.RestrictedPreset_SetsTheDocumentedLimits`.
 
 ### S2. `doc-available` and the other `*-available` functions for a denied URI
 
@@ -164,6 +165,7 @@ These numbers are rough and must be calibrated (step d). Three honest limits of 
 **(c) Recommendation: A.** The cap is a property of the document, not a budget of the run; the dangerous case (retrying forever) is closed by the step budget, and B hands hostile documents a kill switch. Record it as an explicit, reasoned exception to decision 4.
 
 **(d) Implementation.** Docs only: [security-analysis.md](security-analysis.md) 3.4 drops "entity" from the `XSEC0002` list; [security.md](security.md) states the exception and its dependence on S1. Add one test: an `xsl:iterate` that retries a billion-laughs `doc()` inside `xsl:try` ends in `XSEC0003` under `Restricted`. Gate: that test.
+n**Status: implemented (step 4e).** Docs as listed; the retry-loop test is `RedTeamStep4Tests.S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003`, with an explicit `MaxSteps` (the test predates nothing: it keeps the value explicit so that it does not depend on the S1 value). A finding while writing it: `xsl:iterate select="1 to 1000000000"` took about two minutes before the loop ended in the budget (the range is materialised, and no `MaxSequenceLength` is set), which the S1 value of 10 000 000 items removes (`RedTeamStep4Tests.S1_Restricted_StopsTheRunawayShapes`).
 
 ### S4. DOS device names
 
@@ -190,6 +192,7 @@ Consequences. Cost: none for any. Security: B widens what injected expression te
 **(c) Recommendation: A, no engine change.** Keep `XTDE3175` (spec-named, catchable) for the disabled instruction.
 
 **(d) Implementation.** Docs: one migration line ("a function called from `xsl:evaluate` needs `visibility="public"`"). One check to make while there: whether `IsPublic` also covers `visibility="final"`, which the spec rule would include **[not verified]**; add a test either way. Gate: `EvaluateTests`, `NestedRunHostileTests`.
+n**Status: implemented (step 4e).** `IsPublic` already covers `visibility="final"` (verified, tests added in `EvaluateTests` and `RedTeamStep4Tests`); the migration line is in security.md (Decision S5 = A).
 
 ## 4. Remaining items R1 to R3
 
@@ -220,6 +223,8 @@ Facts **[code]**. Every result document, streamed or not, is wrapped by `FinalSi
 Consequences. Cost: one small shared object per run, only when the limit is set. Security: under A the total is bounded only by steps; under `Restricted` files are denied anyway, so it matters when the host supplies a handler or an output root, which is exactly the hosts that accept untrusted stylesheets and want output. B makes the documented meaning true. C adds a guard against a flood of tiny files, which B alone leaves to the step budget; it is new public API during the API freeze review. Conformance: none.
 
 **(c) Recommendation: B.** It closes the multiplication with no new API. Reconsider C only if a host reports file-count floods.
+
+**Status: implemented (step 4d)** together with RT-10: `OutputCounter` on `RunState`, passed to `FinalSinks.Limit` at the three sink creation sites; character-map replacements count at their replacement length. Tests in `RedTeamStep4Tests`. Allocation note (quick, default path): `RunState` gained one reference field for the counter, so each XSLT run allocates 8 bytes more (27 of 54 scenarios no longer byte-identical; total 384 414.8 against 384 415.0 KB, +0.00 percent; the zero-cost pair optin-off-plain and optin-off-explicit stay equal); a design without the field would need the counter in an object that exists only with a limit, which MaxOutputCharacters alone does not create today.
 
 **(d) Implementation.** A per-run counter object passed to `FinalSinks.Limit`; a test with two result documents that together exceed the limit; the "per final result" sentences of [security.md](security.md) rewritten. Gate: `Sec9Tests`, hostile output-flood tests, `quick --compare` byte-identical.
 

@@ -41,7 +41,7 @@ internal static class SchemaCasting
                 foreach (var member in target.MemberTypes)
                 {
                     try { return Cast(source, member, c); }
-                    catch (XPathException) { /* the next member */ }
+                    catch (XPathException e) when (e is not Security.SecurityPolicyException) { /* the next member */ }
                 }
                 throw new XPathException("FORG0001", $"The value \"{source.StringValue}\" cannot be cast to any member type of {target.Name}");
             }

@@ -196,6 +196,7 @@ namespace Xslt.XPath.Security
             {
                 MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,
                 MaxOutputCharacters = 100_000_000, RegexMatchTimeout = TimeSpan.FromSeconds(2),
+                MaxSteps = 100_000_000, WallClockTimeout = TimeSpan.FromMinutes(5), MaxStringLength = 100_000_000, MaxSequenceLength = 10_000_000,   // S1 (brief 3, step 5)
                 MaxMessages = 10_000, MaxMessageCharacters = 10_000_000, MaxNestedTransforms = 8,
             },
             Features = SecurityFeatures.None,

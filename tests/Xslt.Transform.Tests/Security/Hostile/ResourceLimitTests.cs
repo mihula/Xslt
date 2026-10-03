@@ -217,9 +217,9 @@ public sealed class ResourceLimitTests
         Assert.Equal(10_000, l.MaxMessages);
         Assert.Equal(10_000_000, l.MaxMessageCharacters);
         Assert.Equal(8, l.MaxNestedTransforms);
-        Assert.Null(l.MaxSteps);          // the host chooses step and time limits
-        Assert.Null(l.WallClockTimeout);
-        Assert.Null(l.MaxStringLength);
-        Assert.Null(l.MaxSequenceLength);
+        Assert.Equal(100_000_000, l.MaxSteps);   // S1
+        Assert.Equal(TimeSpan.FromMinutes(5), l.WallClockTimeout);
+        Assert.Equal(100_000_000, l.MaxStringLength);
+        Assert.Equal(10_000_000, l.MaxSequenceLength);
     }
 }

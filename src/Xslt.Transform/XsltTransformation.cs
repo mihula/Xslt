@@ -225,8 +225,8 @@ public sealed partial class XsltTransformation
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
             var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
-            c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget));   // LIM4a: one holder for the run; every copy shares it (R3=B)
-            if (XQueryHookRegistry.ForRun(policy, run.Budget, run.Access) is { } xqueryLoader) c.XQueryLoader = xqueryLoader;   // XQ8: null (one static read) unless the host installed the XQuery engine
+            // LIM4a: one holder for the run; every copy shares it (R3=B). LIM4b: with the loader of the XQuery engine (XQ8; null, one static read, unless the host installed the engine), still one allocation.
+            c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access));
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
@@ -267,7 +267,7 @@ public sealed partial class XsltTransformation
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         if (RawResult) output = output with { BuildTreeRaw = false };
-        var sink = FinalSinks.Limit(CreatePrincipalSink(model, output), policy.Limits.MaxOutputCharacters);   // SEC5
+        var sink = FinalSinks.Limit(CreatePrincipalSink(model, output), run.OutputLimit, output.CharacterMap);   // SEC5
         // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
         QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
@@ -334,7 +334,7 @@ public sealed partial class XsltTransformation
         _principalFallback = "initial-function";
         var result = function.Call(run, args, "XPTY0004");
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
-        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30, model.SchemaAware), Policy.Limits.MaxOutputCharacters);   // SEC5
+        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30, model.SchemaAware), run.OutputLimit, output.CharacterMap);   // SEC5
         foreach (var item in result) sink.Item(item);
         var wrapped = sink.Complete(output);
         wrapped.ResultSequence = result;

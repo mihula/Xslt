@@ -91,7 +91,7 @@ public sealed class DynamicContext
     /// </summary>
     private HostServices? _host;
 
-    /// <summary>The holder; the single writer besides <see cref="CloneCore"/>, so that <see cref="_limited"/> cannot drift from it.</summary>
+    /// <summary>The holder; the single writer besides <see cref="Clone"/>, so that <see cref="_limited"/> cannot drift from it.</summary>
     internal HostServices? Host { get => _host; set { _host = value; _limited = value?.Limits != null; } }
 
     /// <summary>Host hook for <c>fn:serialize</c>; the default raises SEPM0016.</summary>
@@ -114,19 +114,16 @@ public sealed class DynamicContext
 
     /// <summary>
     /// Host hook for <c>fn:load-xquery-module</c>: the explicit loader of this context, else <see cref="XQueryHookRegistry.Default"/>, else one that raises FOQM0006.
-    /// Held in a side table (not a field), so contexts of hosts without an XQuery engine do not grow.
+    /// Held in the host-services holder (LIM4b), so contexts of hosts without an XQuery engine do not grow and a copy writes nothing.
     /// </summary>
     public IXQueryModuleLoader XQueryLoader
     {
-        get => (_hasXQueryLoader && XQueryLoaders.TryGetValue(this, out var l) ? l : null) ?? XQueryHookRegistry.Default ?? DefaultHooks.XQueryLoader;
-        set { if (value == null) { XQueryLoaders.Remove(this); _hasXQueryLoader = false; } else { XQueryLoaders.AddOrUpdate(this, value); _hasXQueryLoader = true; } }
+        get => _host?.XQueryLoader ?? XQueryHookRegistry.Default ?? DefaultHooks.XQueryLoader;
+        set { if (!ReferenceEquals(value, _host?.XQueryLoader)) Host = (_host ?? HostServices.Empty) with { XQueryLoader = value }; }
     }
 
     /// <summary>True when a loader was set on this context (or one it was copied from) explicitly.</summary>
-    internal bool HasExplicitXQueryLoader => _hasXQueryLoader;
-
-    private bool _hasXQueryLoader;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, IXQueryModuleLoader> XQueryLoaders = new();
+    internal bool HasExplicitXQueryLoader => _host?.XQueryLoader != null;
 
     /// <summary>
     /// The security policy of this evaluation, or null when the host set none (no allocation on the default path). A host that evaluates XPath or XQuery sets it to put <c>fn:doc</c>, <c>fn:doc-available</c>,
@@ -269,15 +266,7 @@ public sealed class DynamicContext
         return false;
     }
 
-    private DynamicContext Clone()
-    {
-        var c = CloneCore();
-        if (_hasGlobals) c.GlobalVariables = GlobalVariables;
-        if (_hasXQueryLoader && XQueryLoaders.TryGetValue(this, out var xq)) c.XQueryLoader = xq;
-        return c;
-    }
-
-    private DynamicContext CloneCore() => new()
+    private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
         _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
@@ -296,19 +285,12 @@ public sealed class DynamicContext
     /// Variable resolution fallback of XQuery: consulted when a variable is not in the local scope (global and external variables of a query
     /// module, which function bodies see although they run in a fresh local scope). Returns null when the name is not a global variable.
     /// </summary>
-    /// <remarks>Held in a side table (not a field) so that contexts of the XPath and XSLT paths, which never set it, do not grow.</remarks>
+    /// <remarks>Held in the host-services holder (LIM4b), so that contexts of the XPath and XSLT paths, which never set it, do not grow and a copy writes nothing.</remarks>
     public Func<QName, DynamicContext, ISequence?>? GlobalVariables
     {
-        get => _hasGlobals && GlobalHooks.TryGetValue(this, out var f) ? f : null;
-        set
-        {
-            if (value == null) { GlobalHooks.Remove(this); _hasGlobals = false; }
-            else { GlobalHooks.AddOrUpdate(this, value); _hasGlobals = true; }
-        }
+        get => _host?.GlobalVariables;
+        set { if (!ReferenceEquals(value, _host?.GlobalVariables)) Host = (_host ?? HostServices.Empty) with { GlobalVariables = value }; }
     }
-
-    private bool _hasGlobals;
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DynamicContext, Func<QName, DynamicContext, ISequence?>> GlobalHooks = new();
 
     /// <summary>
     /// Copy for running a function body or a global variable initializer: static context <paramref name="sc"/>, no focus, a local scope that

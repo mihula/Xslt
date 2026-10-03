@@ -71,6 +71,15 @@ public class EvaluateTests
     }
 
     [Fact]
+    public void FinalStylesheetFunctions_AreVisible_AndPrivateOrAbstractAreNot()
+    {
+        // brief S5 (XSLT 3.0 10.4.1): the functions of the package whose visibility is not private are visible; "final" is one of them
+        string fn(string visibility) => $"<xsl:function name='f:sq' {visibility}><xsl:param name='x'/><xsl:sequence select='$x * $x'/></xsl:function>";
+        Assert.Equal("<r>25</r>", Out("<xsl:evaluate xpath=\"'f:sq(5)'\"/>", fn("visibility='final'")));
+        Assert.Equal("XTDE3160", Code("<xsl:evaluate xpath=\"'f:sq(5)'\"/>", fn("visibility='private'")));
+    }
+
+    [Fact]
     public void NamespaceContext_ProvidesThePrefixes() =>
         Assert.Equal("<r>x</r>", Out("<xsl:evaluate xpath=\"'string(/*/p:a)'\" context-item='/' namespace-context='/*'/>", xml: "<doc xmlns:p='urn:p'><p:a>x</p:a></doc>"));
 

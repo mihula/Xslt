@@ -23,11 +23,18 @@ internal sealed record HostServices
     /// <summary>The limits the evaluator reads and the budget it ticks; null when none of them is set (the flag <c>DynamicContext._limited</c> mirrors this slot).</summary>
     public RunLimits? Limits { get; private init; }
 
+    /// <summary>LIM4b: the loader of <c>fn:load-xquery-module</c> that was set on this lineage explicitly; null: the registry default (see <c>DynamicContext.XQueryLoader</c>).</summary>
+    public IXQueryModuleLoader? XQueryLoader { get; init; }
+
+    /// <summary>LIM4b: the variable resolution fallback of XQuery (global and external variables of a query module); null for XPath and XSLT.</summary>
+    public Func<Xdm.QName, DynamicContext, Xdm.ISequence?>? GlobalVariables { get; init; }
+
     /// <summary><see cref="Security"/> and <see cref="Limits"/> change together (invariant I4): the limits of a policy are only meaningful with its state.</summary>
     public HostServices WithSecurity(SecurityState? state, RunLimits? limits) => this with { Security = state, Limits = limits };
 
-    /// <summary>One allocation for a whole run (no chain of <c>with</c>).</summary>
-    public static HostServices ForRun(ITransformHook? transform, SecurityState? state, RunLimits? limits) => new() { Transform = transform, Security = state, Limits = limits };
+    /// <summary>One allocation for a whole run (no chain of <c>with</c>); <paramref name="xqueryLoader"/> is the loader of the XQuery engine when the host installed it.</summary>
+    public static HostServices ForRun(ITransformHook? transform, SecurityState? state, RunLimits? limits, IXQueryModuleLoader? xqueryLoader = null) =>
+        new() { Transform = transform, Security = state, Limits = limits, XQueryLoader = xqueryLoader };
 
     public bool Equals(HostServices? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);

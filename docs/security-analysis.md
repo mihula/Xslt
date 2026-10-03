@@ -120,7 +120,7 @@ Today's `XsltSecurityOptions.Permissive` remains the object used by the conforma
 
 ### 3.4 Error codes
 
-Keep `XSEC0001` (access denied). Add `XSEC0002` limit exceeded (depth, nodes, string, sequence, output, entity), `XSEC0003` time or step budget exhausted, `XSEC0004` cancelled
+Keep `XSEC0001` (access denied). Add `XSEC0002` limit exceeded (depth, nodes, string, sequence, output; an entity-cap or DTD failure of a document is not one, it stays the catchable `FODC0002`/`FODC0006`, decision S3 = A in [security-decision-brief.md](security-decision-brief.md)), `XSEC0003` time or step budget exhausted, `XSEC0004` cancelled
 (`OperationCanceledException` mapped), `XSEC0005` feature disabled by policy (replaces XTDE3175 for `fn:transform`; `xsl:evaluate` keeps XTDE3175 because the spec names it),
 `XSEC0006` regex budget exceeded (spec maps to `FORX0002` only for syntax; use a dedicated code and let `try/catch` see it). Existing XTDE9001 (recursion) becomes `XSEC0002`
 with the old text. All are non-recoverable by `xsl:try` unless `Features.RecoverLimits`; recovering resource errors is itself an attack vector.

@@ -41,6 +41,8 @@ public sealed class FacetSet
     public int? FractionDigits { get; set; }
     /// <summary>Names of the facets declared <c>fixed="true"</c> (their value cannot be changed by further restriction).</summary>
     public HashSet<string> Fixed { get; } = [];
+    /// <summary>RT-09: the match time limit the schema loader sets for the <see cref="Patterns"/> (null: none).</summary>
+    internal TimeSpan? PatternTimeout { get; set; }
 
     public bool IsEmpty => Length is null && MinLength is null && MaxLength is null && Patterns.Count == 0 && Enumeration.Count == 0
         && WhiteSpace is null && MaxInclusive is null && MaxExclusive is null && MinInclusive is null && MinExclusive is null

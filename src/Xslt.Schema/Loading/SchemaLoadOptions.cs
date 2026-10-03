@@ -50,13 +50,15 @@ public sealed class SchemaSecurityOptions
     public SchemaFileAccess FileAccess { get; set; } = SchemaFileAccess.BaseRelative;
     public IList<string> AllowedDirectories { get; } = [];
     public bool AllowNetwork { get; set; }
+    /// <summary>RT-09: match time limit of the <c>pattern</c> facets of the compiled schema (null, the default: none). A match that exceeds it raises XSEC0006 from the validation. The host copies <c>SecurityLimits.RegexMatchTimeout</c> here.</summary>
+    public TimeSpan? RegexMatchTimeout { get; set; }
 
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
     public static SchemaSecurityOptions Permissive => new() { Dtd = SchemaDtdMode.InternalSubset, FileAccess = SchemaFileAccess.Unrestricted };
 
     public SchemaSecurityOptions Clone()
     {
-        var c = new SchemaSecurityOptions { Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork };
+        var c = new SchemaSecurityOptions { Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork, RegexMatchTimeout = RegexMatchTimeout };
         foreach (var d in AllowedDirectories) c.AllowedDirectories.Add(d);
         return c;
     }
