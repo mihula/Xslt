@@ -41,8 +41,11 @@ Xslt.XPath.Evaluation.CultureCollation | public override int IndexOf(string s, s
 Xslt.XPath.Evaluation.CultureCollation | public override string Key(string s)
 Xslt.XPath.Evaluation.CultureCollation | public override string Uri { get; }
 Xslt.XPath.Evaluation.DynamicContext | public sealed class Xslt.XPath.Evaluation.DynamicContext
+Xslt.XPath.Evaluation.DynamicContext | public System.Action<string, Xslt.XPath.Xdm.ISequence> TraceHandler { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public System.DateTimeOffset CurrentDateTime { get; }
 Xslt.XPath.Evaluation.DynamicContext | public System.Func<Xslt.XPath.Xdm.QName, Xslt.XPath.Evaluation.DynamicContext, Xslt.XPath.Xdm.ISequence> GlobalVariables { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public System.Func<string, Xslt.XPath.Xdm.INode> DocumentResolver { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public System.Func<string, Xslt.XPath.Xdm.ISequence> CollectionResolver { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext CloneWithStatic(Xslt.XPath.Evaluation.StaticContext sc)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext ForBody(Xslt.XPath.Evaluation.StaticContext sc, System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.QName> names, System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.ISequence> values)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext SetVariable(Xslt.XPath.Xdm.QName name, Xslt.XPath.Xdm.ISequence value)

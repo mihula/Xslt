@@ -72,21 +72,24 @@ public sealed class DynamicContext
     /// Resolves an absolute document URI for fn:doc / fn:doc-available (null = not retrievable -> FODC0002).
     /// Null by default: documents are then loaded from the local file system relative to the static base URI.
     /// </summary>
-    public Func<string, INode?>? DocumentResolver { get; set; }
+    public Func<string, INode?>? DocumentResolver
+    {
+        get => _host?.DocumentResolver;
+        set { if (!ReferenceEquals(value, _host?.DocumentResolver)) Host = (_host ?? HostServices.Empty) with { DocumentResolver = value }; }
+    }
     /// <summary>
     /// Resolves fn:collection: the argument is the absolute collection URI, or null for the default collection
     /// (fn:collection() or an empty-sequence argument). Return null when the collection is not available (-> FODC0002).
     /// Null by default: no collections are available.
     /// </summary>
-    public Func<string?, ISequence?>? CollectionResolver { get; set; }
-    private ISerializerHook? _serializer;
-    private IUnparsedTextResolver? _unparsedText;
-    private IEnvironmentProvider? _environment;
-    private IXmlParserHook? _xmlParser;
-    private IFunctionItemResolver? _functionItems;
+    public Func<string?, ISequence?>? CollectionResolver
+    {
+        get => _host?.CollectionResolver;
+        set { if (!ReferenceEquals(value, _host?.CollectionResolver)) Host = (_host ?? HostServices.Empty) with { CollectionResolver = value }; }
+    }
 
     /// <summary>
-    /// The host services this context and its copies share (LIM4a): the <c>fn:transform</c> hook, the security state and the limits. One immutable object per lineage, replaced (never written) by a setter;
+    /// The host services this context and its copies share (LIM4a to LIM4c): the hooks and resolvers, the security state and the limits. One immutable object per lineage, replaced (never written) by a setter;
     /// null means nothing is set. <see cref="_limited"/> mirrors <c>Limits != null</c> so that the tick and limit sites on the default path are one byte test.
     /// </summary>
     private HostServices? _host;
@@ -95,15 +98,35 @@ public sealed class DynamicContext
     internal HostServices? Host { get => _host; set { _host = value; _limited = value?.Limits != null; } }
 
     /// <summary>Host hook for <c>fn:serialize</c>; the default raises SEPM0016.</summary>
-    public ISerializerHook Serializer { get => _serializer ?? DefaultHooks.Serializer; set => _serializer = value; }
+    public ISerializerHook Serializer
+    {
+        get => _host?.Serializer ?? DefaultHooks.Serializer;
+        set { if (!ReferenceEquals(value, _host?.Serializer)) Host = (_host ?? HostServices.Empty) with { Serializer = value }; }
+    }
     /// <summary>Host hook for <c>fn:unparsed-text</c> and friends; the default raises FOUT1170.</summary>
-    public IUnparsedTextResolver UnparsedTextResolver { get => _unparsedText ?? DefaultHooks.UnparsedText; set => _unparsedText = value; }
+    public IUnparsedTextResolver UnparsedTextResolver
+    {
+        get => _host?.UnparsedText ?? DefaultHooks.UnparsedText;
+        set { if (!ReferenceEquals(value, _host?.UnparsedText)) Host = (_host ?? HostServices.Empty) with { UnparsedText = value }; }
+    }
     /// <summary>Host hook for <c>fn:environment-variable</c>; the default has no variables.</summary>
-    public IEnvironmentProvider EnvironmentProvider { get => _environment ?? DefaultHooks.Environment; set => _environment = value; }
+    public IEnvironmentProvider EnvironmentProvider
+    {
+        get => _host?.Environment ?? DefaultHooks.Environment;
+        set { if (!ReferenceEquals(value, _host?.Environment)) Host = (_host ?? HostServices.Empty) with { Environment = value }; }
+    }
     /// <summary>Host hook for <c>fn:parse-xml</c> / <c>fn:parse-xml-fragment</c>; the default raises FODC0006.</summary>
-    public IXmlParserHook XmlParser { get => _xmlParser ?? XmlParserHookRegistry.Default ?? DefaultHooks.XmlParser; set => _xmlParser = value; }
+    public IXmlParserHook XmlParser
+    {
+        get => _host?.XmlParser ?? XmlParserHookRegistry.Default ?? DefaultHooks.XmlParser;
+        set { if (!ReferenceEquals(value, _host?.XmlParser)) Host = (_host ?? HostServices.Empty) with { XmlParser = value }; }
+    }
     /// <summary>Host hook resolving named function references to user and host functions; the default resolves nothing.</summary>
-    public IFunctionItemResolver FunctionItemResolver { get => _functionItems ?? DefaultHooks.FunctionItems; set => _functionItems = value; }
+    public IFunctionItemResolver FunctionItemResolver
+    {
+        get => _host?.FunctionItems ?? DefaultHooks.FunctionItems;
+        set { if (!ReferenceEquals(value, _host?.FunctionItems)) Host = (_host ?? HostServices.Empty) with { FunctionItems = value }; }
+    }
 
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
     public ITransformHook TransformHook
@@ -207,7 +230,11 @@ public sealed class DynamicContext
     public bool InDynamicInvocation { get; set; }
 
     /// <summary>Receives fn:trace output (label, value). Null = discard.</summary>
-    public Action<string, ISequence>? TraceHandler { get; set; }
+    public Action<string, ISequence>? TraceHandler
+    {
+        get => _host?.TraceHandler;
+        set { if (!ReferenceEquals(value, _host?.TraceHandler)) Host = (_host ?? HostServices.Empty) with { TraceHandler = value }; }
+    }
 
     /// <summary>Current date/time; fixed on first access so it is stable during one evaluation.</summary>
     public DateTimeOffset CurrentDateTime => _now ??= DateTimeOffset.Now;
@@ -269,8 +296,7 @@ public sealed class DynamicContext
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
-        _static = _static, _functions = _functions, _namespaces = _namespaces, TraceHandler = TraceHandler, DocumentResolver = DocumentResolver, CollectionResolver = CollectionResolver,
-        _serializer = _serializer, _unparsedText = _unparsedText, _environment = _environment, _xmlParser = _xmlParser, _functionItems = _functionItems, _host = _host, _limited = _limited, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
+        _static = _static, _functions = _functions, _namespaces = _namespaces, _host = _host, _limited = _limited, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>

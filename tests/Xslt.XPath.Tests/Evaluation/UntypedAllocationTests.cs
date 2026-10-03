@@ -10,6 +10,7 @@ namespace Xslt.XPath.Tests.Evaluation;
 /// allocated before the typed-XDM work (SC6). The expected values were measured on the tree before SC6 (main at 4e536a3) with
 /// <see cref="GC.GetAllocatedBytesForCurrentThread"/> (thread-local and deterministic: minimum over repeated runs after a warm-up) and are
 /// compared with a tolerance of 0.5 % (the allocation of a string or array can differ by an alignment step between runtime builds).
+/// LIM4c: every expected value is 128 bytes lower than the SC6 measurement, because each of the two contexts of an evaluation lost 64 bytes (208 to 144, the hooks and resolvers live in the shared holder).
 /// If one fails after a deliberate engine change on the default path, re-measure with the output of the failing test and justify it.
 /// </summary>
 public class UntypedAllocationTests(ITestOutputHelper output)
@@ -89,15 +90,15 @@ public class UntypedAllocationTests(ITestOutputHelper output)
     }
 
     // Measured on the tree before SC6 (see the class remarks).
-    private const long GeneralComparison = 7888;
-    private const long NumericPredicate = 7768;
-    private const long Sum = 2752;
-    private const long Data = 2320;
-    private const long StringJoin = 4176;
-    private const long InstanceOf = 1600;
-    private const long InstanceOfTyped = 1600;
-    private const long CastAndConstructor = 7808;
-    private const long ValueComparison = 1792;
-    private const long Nilled = 9912;
-    private const long MinDeepEqual = 19064;
+    private const long GeneralComparison = 7760;
+    private const long NumericPredicate = 7640;
+    private const long Sum = 2624;
+    private const long Data = 2192;
+    private const long StringJoin = 4048;
+    private const long InstanceOf = 1472;
+    private const long InstanceOfTyped = 1472;
+    private const long CastAndConstructor = 7680;
+    private const long ValueComparison = 1664;
+    private const long Nilled = 9784;
+    private const long MinDeepEqual = 18936;
 }
