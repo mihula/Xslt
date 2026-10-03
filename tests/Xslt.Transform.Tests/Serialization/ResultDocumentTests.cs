@@ -173,7 +173,7 @@ public class ResultDocumentTests
         {
             var baseUri = new Uri(Path.Combine(dir, "main.xml"));
             T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"yes\" encoding=\"iso-8859-1\"/><xsl:template match=\"/\"><xsl:result-document href=\"sub/o.xml\"><a>&#xE9;&#x20AC;</a></xsl:result-document></xsl:template>"),
-                setup: t => t.BaseOutputUri = baseUri);
+                setup: t => t.BaseOutputUri = baseUri, options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
             var bytes = File.ReadAllBytes(Path.Combine(dir, "sub", "o.xml"));
             Assert.Equal(new byte[] { (byte)'<', (byte)'a', (byte)'>', 0xE9, (byte)'&', (byte)'#', (byte)'x', (byte)'2', (byte)'0', (byte)'A', (byte)'C', (byte)';', (byte)'<', (byte)'/', (byte)'a', (byte)'>' }, bytes);
         }

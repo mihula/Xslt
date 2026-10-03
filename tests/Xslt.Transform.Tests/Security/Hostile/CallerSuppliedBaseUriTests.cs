@@ -6,8 +6,7 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
 /// Containment of nested runs (docs/security.md, "Nested runs"; capability row 30): a URI that the stylesheet itself supplies (an option of <c>fn:transform</c>, the base URI of a node
-/// it built, <c>xml:base</c>, the <c>base-uri</c> of <c>xsl:evaluate</c>) never creates or widens a readable root. One test per carrier of a URI, each under the default options, the
-/// explicit <c>Legacy</c> policy, <c>Restricted</c> with the dynamic features on, <c>Permissive</c> with base-relative reads, and <c>Permissive</c> as shipped. The oracle is parity with
+/// it built, <c>xml:base</c>, the <c>base-uri</c> of <c>xsl:evaluate</c>) never creates or widens a readable root. One test per carrier of a URI, each under the explicit <c>Legacy</c> policy, <c>Restricted</c> with the dynamic features on, <c>Permissive</c> with base-relative reads, and <c>Permissive</c> as shipped. The oracle is parity with
 /// the direct read: where <c>unparsed-text</c> of the sibling directory is <c>XSEC0001</c> the nested read is refused too; under <c>Permissive</c> (unrestricted reads) both return the
 /// file, which also proves that every vector is well formed and reaches the read.
 /// </summary>
@@ -32,11 +31,10 @@ public sealed class CallerSuppliedBaseUriTests : IDisposable
 
     public void Dispose() => _tree.Dispose();
 
-    public static IEnumerable<object[]> Policies => [["default"], ["legacy"], ["restricted+fn-transform"], ["permissive-base-relative"], ["permissive"]];
+    public static IEnumerable<object[]> Policies => [["legacy"], ["restricted+fn-transform"], ["permissive-base-relative"], ["permissive"]];
 
     private static SecurityPolicy? Policy(string name) => name switch
     {
-        "default" => null,   // new XsltCompilerOptions(): what a host gets without asking
         "legacy" => SecurityPolicy.Legacy,
         "restricted+fn-transform" => SecurityPolicy.Restricted with { Features = SecurityFeatures.FnTransform | SecurityFeatures.DynamicEvaluation },
         "permissive-base-relative" => SecurityPolicy.Permissive with { Read = SecurityPolicy.Permissive.Read with { Files = FileAccessMode.BaseRelative } },

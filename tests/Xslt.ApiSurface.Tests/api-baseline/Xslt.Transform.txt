@@ -75,7 +75,9 @@ Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.UriPolicy ReadRu
 Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.UriPolicy WriteRules { get; set; }
 Xslt.Transform.XsltSecurityOptions | public ctor()
 Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions From(Xslt.XPath.Security.SecurityPolicy policy)
+Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Legacy { get; }
 Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Permissive { get; }
+Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Restricted { get; }
 Xslt.Transform.XsltStaticException | public sealed class Xslt.Transform.XsltStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltStaticException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltStreamingStats | public sealed class Xslt.Transform.XsltStreamingStats

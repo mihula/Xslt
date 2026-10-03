@@ -54,12 +54,12 @@ public static class Probes
 
     internal static XsltTransformation Prepare(string xsl, string xml, SecurityPolicy? policy)
     {
-        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 };
-        if (policy != null) o.Security = XsltSecurityOptions.From(policy);
+        policy ??= SecurityPolicy.Legacy;   // SEC10a: the library default is Restricted; "no policy" here has always meant the old default
+        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.From(policy) };
         var exe = new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl)));
         var t = exe.CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-        if (policy != null) t.Security = XsltSecurityOptions.From(policy);
+        t.Security = XsltSecurityOptions.From(policy);
         t.MessageHandler = _ => { };
         t.ResultDocumentHandler = (_, _) => { };
         return t;

@@ -40,7 +40,7 @@ namespace Xslt.Transform.Tests.Extensions
             $"<xsl:output method=\"text\"/>{decls}<xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
         private static string Run(ExtensionFunctionSet set, string body, string decls = "", string xml = "<doc/>", Action<XsltTransformation>? setup = null, string attrs = "") =>
-            T.Out(Sheet(body, decls, attrs), xml, setup, new XsltCompilerOptions { ExtensionFunctions = set });
+            T.Out(Sheet(body, decls, attrs), xml, setup, new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, ExtensionFunctions = set });
 
         private static string? Code(ExtensionFunctionSet set, string body, string decls = "", Action<XsltTransformation>? setup = null)
         {

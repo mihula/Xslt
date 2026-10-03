@@ -13,8 +13,12 @@ public sealed partial class XsltCompilerOptions
     /// </summary>
     public Func<Uri, Stream?>? StylesheetResolver { get; set; }
 
-    /// <summary>Security policy (DTD handling, file and network access); see docs/security.md. The executable keeps a copy as the default of its transformations.</summary>
-    public XsltSecurityOptions Security { get; set; } = new();
+    /// <summary>
+    /// Security policy (DTD handling, file and network access, limits, features); see docs/security.md. The executable keeps a copy as the default of its transformations.
+    /// The default is the <see cref="SecurityPolicy.Restricted"/> preset (SEC10a): a host that sets nothing gets the secure behaviour. Trusted input:
+    /// assign <see cref="XsltSecurityOptions.Permissive"/> or <see cref="XsltSecurityOptions.Legacy"/>. Null means <see cref="SecurityPolicy.Restricted"/> too.
+    /// </summary>
+    public XsltSecurityOptions Security { get; set; } = XsltSecurityOptions.Restricted;
 
     /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
     public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
@@ -44,7 +48,7 @@ public sealed class XsltCompiler
     {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Legacy;
+        var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Restricted;
         StylesheetModel model;
         try { model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet); }
         catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
