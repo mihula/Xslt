@@ -150,10 +150,14 @@ public sealed class XQueryExecutable
     /// <c>fn:json-doc</c> and the default module loader read below <see cref="RootBaseUri"/> and the directories of the policy, never below a base URI the query declares.
     /// A new state per run, so the document cache is per run (SEC8).
     /// </summary>
-    private void Secure(DynamicContext c)
+    private void Secure(DynamicContext c, CancellationToken token = default)
     {
-        if (c.SecurityState is XPath.Security.RootedSecurityState) return;
-        if ((c.Security ?? Security) is { } policy) c.SetRootedSecurity(policy, RootBaseUri, HostScope);
+        if (c.SecurityState is not XPath.Security.RootedSecurityState)
+        {
+            if ((c.Security ?? Security) is { } policy) c.SetRootedSecurity(policy, RootBaseUri, HostScope);
+            else c.SetRootedSecurity(XPath.Security.SecurityPolicy.Legacy, RootBaseUri, HostScope, isDefault: true);   // SEC10b: the default access rules, never an unpoliced read
+        }
+        c.AttachBudget(token);
     }
 
     /// <summary>Always false (XQuery Update is out of scope).</summary>
@@ -173,7 +177,13 @@ public sealed class XQueryExecutable
     /// Evaluates the query. The context item, its position and size and the variable bindings of <paramref name="context"/> are the dynamic
     /// context supplied by the host (external variables are taken from its bindings). Dynamic errors surface as <see cref="XPathException"/>.
     /// </summary>
-    public XdmSequence Evaluate(DynamicContext context)
+    public XdmSequence Evaluate(DynamicContext context) => Evaluate(context, CancellationToken.None);
+
+    /// <summary>
+    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget (SEC10b): <paramref name="token"/> cancels the run (<c>XSEC0004</c>), and a policy (the context's or the compiler's) that sets
+    /// <c>MaxSteps</c>, <c>WallClockTimeout</c> or <c>MaxRecursionDepth</c> bounds it (<c>XSEC0003</c>). Each call gets its own budget; a context that already has one (a query run inside an XSLT run) keeps it.
+    /// </summary>
+    public XdmSequence Evaluate(DynamicContext context, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(context);
         var m = _module;
@@ -181,7 +191,7 @@ public sealed class XQueryExecutable
         var root = context.CloneWithStatic(m.Static);
         root.GlobalVariables = run.Resolve;
         if (ModuleHost != null && !root.HasExplicitXQueryLoader) root.XQueryLoader = ModuleHost;
-        Secure(root);
+        Secure(root, token);
 
         if (m.ContextItem is { } ci)
         {
@@ -286,6 +296,9 @@ public sealed class XQueryExecutable
 
     /// <summary>Evaluates against an <see cref="XQueryContext"/>.</summary>
     public XdmSequence Evaluate(XQueryContext context) => Evaluate(context.CreateDynamicContext());
+
+    /// <summary>Evaluates against an <see cref="XQueryContext"/> with a cancellation token (see <see cref="Evaluate(DynamicContext, CancellationToken)"/>).</summary>
+    public XdmSequence Evaluate(XQueryContext context, CancellationToken token) => Evaluate(context.CreateDynamicContext(), token);
 }
 
 /// <summary>The run-time inputs of a query: the context item, external variable values and the document and collection resolvers.</summary>

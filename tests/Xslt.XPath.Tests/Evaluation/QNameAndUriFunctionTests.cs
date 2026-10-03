@@ -165,7 +165,7 @@ public class QNameAndUriFunctionTests
         Assert.Equal("z", X.Str(Xslt.XPath.Evaluation.XPathExpression.Compile("name(doc('http://x/y.xml')/*)", sc).Evaluate(dyn)));
         Assert.Equal("true", X.Str(Xslt.XPath.Evaluation.XPathExpression.Compile("doc-available('http://x/y.xml')", sc).Evaluate(dyn)));
         Assert.Equal("false", X.Str(Xslt.XPath.Evaluation.XPathExpression.Compile("doc-available('http://x/none.xml')", sc).Evaluate(dyn)));
-        Assert.Equal("FODC0002", X.Code("doc('http://nonexistent.invalid/none.xml')"));
+        Assert.Equal("XSEC0001", X.Code("doc('http://nonexistent.invalid/none.xml')"));   // SEC10b: the default access rules keep the network off
         Assert.Equal("FODC0005", X.Code("doc(':/')"));
         Assert.Equal("0", X.S("count(doc(()))"));
     }

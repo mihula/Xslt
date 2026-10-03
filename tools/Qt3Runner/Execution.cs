@@ -210,6 +210,11 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             var previous = dyn.DocumentResolver;
             dyn.DocumentResolver = abs => previous?.Invoke(abs) ?? (byFile.TryGetValue(abs, out var d) ? d : null);
         }
+        // SEC10b: with the default access rules the built-in loader denies the network (XSEC0001), but the suite expects "cannot be retrieved" (FODC0002, doc-available false) for a remote URI no environment
+        // source provides. The host resolver is trusted and asked first, so the runner answers that way itself.
+        var sourceResolver = dyn.DocumentResolver;
+        dyn.DocumentResolver = abs => sourceResolver?.Invoke(abs)
+            ?? (Uri.TryCreate(abs, UriKind.Absolute, out var remote) && !remote.IsFile ? throw new XPathException("FODC0002", $"fn:doc: cannot retrieve \"{abs}\"") : null);
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
         string? text = tc.Test;

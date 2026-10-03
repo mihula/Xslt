@@ -12,7 +12,7 @@ Run in this order; stop at the first failure. Every package runs the scoped subs
 | 2 | Unit tests | `dotnet test Xslt.slnx -c Release` | green (skips only where documented) |
 | 3 | API snapshot and consumer tests | `dotnet test tests/Xslt.ApiSurface.Tests -c Release` and `dotnet test tests/Xslt.Consumer.Tests -c Release` | the public surface equals `api-baseline/<assembly>.txt`; every documented C# sample compiles and runs without friend access. A change of the public surface commits the baseline diff with the change (`XSLT_API_UPDATE=1`); a changed documented C# block commits its fingerprint (`XSLT_SAMPLES_UPDATE=1`, see testing.md) |
 | 4 | Runner baselines | see the table below | no baseline pass regresses (GH1 rules) |
-| 5 | Quick benchmark, both policies | `dotnet run -c Release --project tools/Benchmarks -- quick --compare` and the same with `--policy restricted` once `baseline-quick-restricted.json` exists | 0 regressions; an intended increase on the default path is named and justified in the report |
+| 5 | Quick benchmark, both policies | `dotnet run -c Release --project tools/Benchmarks -- quick --compare` and the same with `--policy restricted`; for a change of the policy, limits, context or security state also `quick --gate` and `budget --policy restricted` ([benchmarking.md](benchmarking.md), "Policy gate") | 0 regressions; an intended increase on the default path is named and justified in the report; `quick --gate` within 0.5 percent allocation; `budget` policy gate within 3 percent aggregate and 10 percent per scenario (quiet machine, minimum-based) |
 
 Runner baselines (build the runner in Release first; the suites `qt3tests`, `xslt30-test` and the XSD suite are checked out next to the repository):
 

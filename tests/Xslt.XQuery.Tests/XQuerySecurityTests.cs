@@ -103,8 +103,12 @@ public sealed class XQuerySecurityTests : IDisposable
     }
 
     [Fact]
-    public void WithoutPolicy_BehaviourIsUnchanged() =>
-        Assert.Equal("secret", Run(Compiler(null).Compile($"string(doc('{SecretUri}')/r)")));
+    public void WithoutPolicy_TheDefaultAccessRulesApply_SEC10b()
+    {
+        // no policy: files below the directory of the base URI only (Legacy access rules), never an unpoliced read
+        Assert.Equal("XSEC0001", Code(() => Run(Compiler(null).Compile($"string(doc('{SecretUri}')/r)"))));
+        Assert.Equal("in", Run(Compiler(null).Compile("string(doc('a.xml')/r)")));
+    }
 
     [Fact]
     public void DocumentResolver_StaysTrusted()
@@ -114,4 +118,28 @@ public sealed class XQuerySecurityTests : IDisposable
         var r = q.Evaluate(new XQueryContext { DocumentResolver = _ => node });
         Assert.Equal("host", r[0].StringValue);
     }
+
+    private const string Loop = "sum(for $i in 1 to 50000000 return $i * 2)";
+
+    [Fact]
+    public void PolicyWithMaxSteps_EndsAnInfiniteQuery_Xsec0003_SEC10b()
+    {
+        var policy = SecurityPolicy.Legacy with { Limits = new SecurityLimits { MaxSteps = 10_000 } };
+        Assert.Equal("XSEC0003", Code(() => Run(Compiler(policy).Compile(Loop))));
+    }
+
+    [Fact]
+    public void CancelledToken_EndsAQuery_Xsec0004_SEC10b()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var q = Compiler(null).Compile("sum(for $i in 1 to 100000 return $i)");
+        Assert.Equal("XSEC0004", Code(() => string.Join(" ", q.Evaluate(new DynamicContext(), cts.Token).Select(i => i.StringValue))));
+        Assert.Equal("XSEC0004", Code(() => string.Join(" ", q.Evaluate(new XQueryContext(), cts.Token).Select(i => i.StringValue))));
+        Assert.Equal("5000050000", string.Join(" ", q.Evaluate(new DynamicContext(), CancellationToken.None).Select(i => i.StringValue)));   // a token that cannot be cancelled costs nothing and changes nothing
+    }
+
+    [Fact]
+    public void WithoutPolicy_DocumentIdentityHoldsInsideOneRun_SEC10b() =>
+        Assert.Equal("true", Run(Compiler(null).Compile("string(doc('a.xml') is doc('a.xml'))")));
 }

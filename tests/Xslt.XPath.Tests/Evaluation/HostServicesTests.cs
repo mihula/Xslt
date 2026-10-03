@@ -207,4 +207,64 @@ public sealed class HostServicesTests
         long secured = BytesPerCopy(new DynamicContext((IItem?)null) { Security = SecurityPolicy.Restricted });
         Assert.True(plain == secured, $"plain {plain}, secured {secured}");
     }
+
+    [Fact]
+    public void AllHooksAndResolversLiveInTheHolder_NoHookFieldOnTheContext_LIM4c()
+    {
+        // LIM4c: the context holds one reference to the holder; no hook, resolver, delegate or table field of its own (instance or static)
+        var fields = typeof(DynamicContext).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).ToList();
+        var offenders = fields.Where(f => (f.FieldType.IsInterface && f.FieldType != typeof(IItem)) || typeof(Delegate).IsAssignableFrom(f.FieldType)
+            || f.FieldType.Name.StartsWith("ConditionalWeakTable", StringComparison.Ordinal) || f.FieldType.Name.StartsWith("Dictionary", StringComparison.Ordinal)).Select(f => f.Name).ToList();
+        Assert.True(offenders.Count == 0, "hook, delegate or table fields on DynamicContext: " + string.Join(", ", offenders));
+        Assert.Single(fields, f => f.FieldType == typeof(HostServices));
+        Assert.DoesNotContain(typeof(DynamicContext).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public),
+            f => !f.IsLiteral && f.FieldType.Name.StartsWith("ConditionalWeakTable", StringComparison.Ordinal));
+        // and a copy shrinks with it: the instance is not larger than the pinned number of reference fields allows
+        int references = fields.Count(f => !f.FieldType.IsValueType);
+        Assert.True(references <= 6, $"DynamicContext has {references} reference fields (ContextItem, Scope, _static, _functions, _namespaces, _host)");
+    }
+
+    [Fact]
+    public void CopyOfAContextWithEveryHookAndResolverSet_AllocatesAsMuchAsACopyOfAPlainContext_LIM4c()
+    {
+        long plain = BytesPerCopy(new DynamicContext((IItem?)null));
+        var full = new DynamicContext((IItem?)null)
+        {
+            DocumentResolver = _ => null, CollectionResolver = _ => null, Serializer = Hook<ISerializerHook>(), UnparsedTextResolver = Hook<IUnparsedTextResolver>(),
+            EnvironmentProvider = Hook<IEnvironmentProvider>(), XmlParser = Hook<IXmlParserHook>(), FunctionItemResolver = Hook<IFunctionItemResolver>(), TraceHandler = (_, _) => { },
+            TransformHook = Hook<ITransformHook>(), XQueryLoader = Hook<IXQueryModuleLoader>(), GlobalVariables = (_, _) => null, Security = SecurityPolicy.Restricted,
+        };
+        long all = BytesPerCopy(full);
+        Assert.True(plain == all, $"plain {plain}, with every slot set {all}");
+        Assert.Same(full.Host, full.WithFocus(null, 1, 1).Host);   // the holder is shared, not copied
+    }
+
+    [Fact]
+    public void SettingAHookToItsCurrentValue_AllocatesNoHolder_AndNullOnAFreshContextKeepsHostNull_LIM4c()
+    {
+        var c = new DynamicContext((IItem?)null);
+        c.DocumentResolver = null; c.CollectionResolver = null; c.TraceHandler = null;
+        Assert.Null(c.Host);
+        var ser = Hook<ISerializerHook>();
+        c.Serializer = ser;
+        var h = c.Host;
+        Assert.NotNull(h);
+        c.Serializer = ser;
+        Assert.Same(h, c.Host);
+        c.TraceHandler = (_, _) => { };
+        Assert.NotSame(h, c.Host);
+        Assert.Same(ser, c.Serializer);   // the other slots survive a change of one
+    }
+
+    [Fact]
+    public void ResolversAndHooks_SurviveASecurityChange_LIM4c()
+    {
+        Func<string, INode?> docs = _ => null;
+        var c = new DynamicContext((IItem?)null) { DocumentResolver = docs, Serializer = Hook<ISerializerHook>() };
+        c.Security = SecurityPolicy.Restricted;
+        Assert.Same(docs, c.DocumentResolver);
+        c.Security = null;
+        Assert.Same(docs, c.DocumentResolver);
+        Assert.NotNull(c.Serializer);
+    }
 }

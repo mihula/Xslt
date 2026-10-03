@@ -1,5 +1,6 @@
 using System.Text;
 using Xslt.Transform;
+using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
@@ -45,5 +46,39 @@ public class SecurityMigrationDocTests
         Assert.Equal("2", Run(options));
         options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
         Assert.Equal("2", Run(options));
+    }
+
+    [Fact]
+    [DocSample("docs/security.md", 2)]
+    public void XPathAndXQuery_DefaultAccessRules_AndTheMigrationSnippet_SEC10b()
+    {
+        var item = XdmTreeBuilder.Parse("<doc/>").Root;
+        var expression = XPathExpression.Compile("count(1 to 10)");
+        var cancellationToken = CancellationToken.None;
+        // --- guide: "Migration" (SEC10b)
+        // trusted XPath: read any local file as before
+        var ctx = new DynamicContext(item) { Security = SecurityPolicy.Permissive };
+        // fn:transform for hosts that evaluate XPath/XQuery without a policy (conformance runners, applications that use only the XPath package)
+        XsltFnTransform.Register(SecurityPolicy.Permissive);
+        // bound an untrusted evaluation
+        var restricted = new DynamicContext(item) { Security = SecurityPolicy.Restricted };
+        var result = expression.Evaluate(restricted, cancellationToken);   // XSEC0003 after 100 000 000 steps or 5 minutes, XSEC0004 on cancellation
+        // --- end
+        Assert.Equal("10", result[0].StringValue);
+        Assert.NotNull(ctx.Security);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.Equal("XSEC0004", Assert.ThrowsAny<XPathException>(() => expression.Evaluate(restricted, cts.Token)).ErrorCode);
+        // the default: no policy, a file outside the base directory is denied
+        var outside = Path.Combine(Path.GetTempPath(), "sec10b-doc-" + Guid.NewGuid().ToString("N") + ".xml");
+        File.WriteAllText(outside, "<r/>");
+        try
+        {
+            var denied = XPathExpression.Compile($"doc('{new Uri(outside).AbsoluteUri}')");
+            Assert.Equal("XSEC0001", Assert.ThrowsAny<XPathException>(() => denied.Evaluate(new DynamicContext(item))).ErrorCode);
+            Assert.NotEmpty(denied.Evaluate(ctx));   // Permissive reads it
+        }
+        finally { File.Delete(outside); }
+        TransformHookRegistry.Default = null;   // the snippet registered a process-wide hook; leave the process as it was
     }
 }

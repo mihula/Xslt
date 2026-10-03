@@ -224,9 +224,10 @@ public sealed partial class XsltTransformation
         var dynamicState = new Grouping.DynamicState(run);
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
-            var c = new DynamicContext(item) { DocumentResolver = run.DocumentResolver, CollectionResolver = CollectionFor(packageRules), UnparsedTextResolver = Functions.PolicyTextResolver.Instance };
-            // LIM4a: one holder for the run; every copy shares it (R3=B). LIM4b: with the loader of the XQuery engine (XQ8; null, one static read, unless the host installed the engine), still one allocation.
-            c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access));
+            var c = new DynamicContext(item);
+            // LIM4a: one holder for the run; every copy shares it (R3=B). LIM4b: with the loader of the XQuery engine (XQ8; null, one static read, unless the host installed the engine). LIM4c: and the resolvers; still one allocation.
+            c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access),
+                run.DocumentResolver, CollectionFor(packageRules), Functions.PolicyTextResolver.Instance);
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);

@@ -101,7 +101,12 @@ public sealed class ResourceLimitTests
         Assert.Equal("100", H.Out(H.Sheet("<xsl:value-of select=\"f:down(100)\"/>", decls), policy));
     }
 
-    [Fact(Skip = "SEC11-F11: setting any limit makes every DynamicContext copy carry the policy (a side-table entry per copy): a template-heavy transform runs 20 to 150 percent slower with MaxSteps set, and the Restricted preset sets limits, so it pays this cost. The tick itself is negligible (see `Benchmarks budget`: carry-only is as slow as the full budget). Needs the policy in a field of the context or a per-run state object. Timing assertion: run with the Skip removed on a quiet machine.")]
+    /// <summary>
+    /// SEC11-F11, fixed by LIM4a (the policy lives in the shared holder, so a limit costs no side-table entry per context copy) and gated by LIM5. A timing assertion: the minimum of 9 runs with a
+    /// step budget against the minimum without, 10 percent margin. If it fails, re-run it alone on a quiet machine before concluding (the deterministic gates are the allocation test
+    /// <c>HostServicesTests.CopyOfAContextWithHostSecurity_AllocatesAsMuchAsACopyOfAPlainContext</c> and <c>quick --gate</c>).
+    /// </summary>
+    [Fact]
     public void F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent()
     {
         string xml = "<r>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<i a='{i}'><c/></i>")) + "</r>";

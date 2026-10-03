@@ -11,8 +11,8 @@ public static class Program
         dotnet run -c Release --project tools/Benchmarks -- <command> [options]
 
           run       [--filter a,b] [--group g] [--scale 1] [--budget 1.5] [--max-iter 25] [--big-mb 0] [--out results.json]
-          quick     [--compare] [--update-baseline] [--baseline f.json] [--threshold 0.05] [--floor 4096] [--out r.json] [--policy permissive|legacy|restricted] [--steps]
-                    quick per-merge profile (allocation gate, exit 1 on regression or failure)
+          quick     [--compare] [--update-baseline] [--baseline f.json] [--threshold 0.05] [--floor 4096] [--out r.json] [--policy permissive|legacy|restricted] [--steps] [--gate [--margin 0.005]]
+                    quick per-merge profile (allocation gate, exit 1 on regression or failure); --gate runs Permissive and Restricted in one process and fails when Restricted allocates more than --margin above Permissive (no baseline file involved)
           compare-quick <baseline-quick.json> <new.json> [--threshold 0.05] [--floor 4096]   compare two saved quick runs
           list      [--scale 1]
           compare   <baseline.json> <new.json> [--threshold 0.25] [--metric both|alloc|time]   exit code 1 on regressions
@@ -106,7 +106,7 @@ public static class Program
         return 0;
     }
 
-    private static readonly HashSet<string> Flags = ["compare", "update-baseline", "no-clock", "steps", "no-warmup", "help"];
+    private static readonly HashSet<string> Flags = ["compare", "update-baseline", "no-clock", "steps", "no-warmup", "help", "gate"];
 
     private static Dictionary<string, string> ParseOptions(string[] args, out List<string> positional)
     {

@@ -40,7 +40,7 @@ public sealed class XQueryLibrary
     /// True when module code running in <paramref name="c"/> must be put under the roots of the load: the context has no state, or only the state of an XSLT run (since LIM4a every copy of a run
     /// sees it, and that state derives the roots of a read from the static base URI, which the module's author controls). A state a host set, or a rooted one, is kept.
     /// </summary>
-    private static bool NeedsRoots(DynamicContext c) => c.SecurityState is null or { XsltRun: true };
+    private static bool NeedsRoots(DynamicContext c) => c.SecurityState is null or { XsltRun: true } or { Implicit: true };
 
     /// <param name="policy">The policy of the load (the caller's, narrowed); a context without a security state gets it.</param>
     /// <param name="roots">The roots of the load (those of the caller); the module's own base URI is not one of them.</param>

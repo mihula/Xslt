@@ -41,7 +41,7 @@ public static partial class XPathEvaluator
         var ctx = new DynamicContext(contextNode) { Namespaces = ns };
         if (vars != null)
             foreach (var kv in vars) ctx.SetVariable(kv.Key, kv.Value);
-        return Evaluate(expr, ctx);
+        return Evaluate(expr, ctx.ForEntryPoint(true, CancellationToken.None));   // SEC10b: default access rules, one document cache for the call (the expression was not checked, so it is not known to need none)
     }
 
     // ------------------------------------------------------------------ dispatcher
