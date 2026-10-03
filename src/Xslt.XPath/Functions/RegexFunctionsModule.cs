@@ -168,7 +168,7 @@ public sealed class RegexFunctionsModule : IFunctionModule
         var parents = RegexTranslator.GroupParents(rx);
         int groupCount = rx.GetGroupNumbers().Length - 1;
 
-        var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true });
+        var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true, MaxNodes = LimitChecks.MaxNodes(c) });
         var root = new QName(FnNs, "analyze-string-result", "");
         b.StartElement(root);
         b.Namespace("", FnNs);

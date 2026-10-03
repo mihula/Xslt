@@ -26,7 +26,7 @@ public static partial class XPathEvaluator
                 b.StartElement(name, cc.EnclosingScope == null ? null : EnclosingNamespaces(cc.EnclosingScope));
                 b.AddContent(content);
                 b.EndElement();
-                return b.Complete();
+                return CountConstructed(b.Complete(), c);
             }
             case ComputedKind.Attribute:
             {
@@ -39,6 +39,7 @@ public static partial class XPathEvaluator
                 var b = ContentBuilder.ForDocument(sc.Construction, sc.BaseUri);
                 b.AddContent(ConstructorContent(cc, c));
                 var doc = b.Complete();
+                if (c.Limits?.Budget is { } docBudget && doc.Count == 1 && doc[0] is XdmNode counted) docBudget.CountNodes(counted.Document.NodeCount);
                 // the static base URI is the base URI of the new document node, not its document URI
                 if (sc.BaseUri != null && doc.Count == 1 && doc[0] is XdmNode { Kind: NodeKind.Document } dn) dn.Document.NoDocumentUri = true;
                 return doc;

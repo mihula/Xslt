@@ -34,24 +34,25 @@ internal static partial class XsltFunctionSet
     /// </summary>
     internal static string ReadUnparsedText(DynamicContext c, string href, string? encodingName, string fn)
     {
-        if (href.Contains('#')) throw new XPathException("FOUT1170", $"{fn}: the URI '{href}' contains a fragment identifier");
+        var holder = Holder(c);
+        string R(string message) => holder.Run.Access.Redact(message);   // SECREV2-6: redact where the error is made, so that a caught error ($err:description) is clean too (no-op without RedactPaths)
+        if (href.Contains('#')) throw new XPathException("FOUT1170", R($"{fn}: the URI '{href}' contains a fragment identifier"));
         string absolute = href;
         if (!Uri.TryCreate(href, UriKind.Absolute, out _))
         {
-            if (c.Static.BaseUri is not { } baseUri) throw new XPathException("FOUT1170", $"{fn}: the relative URI '{href}' has no base URI");
+            if (c.Static.BaseUri is not { } baseUri) throw new XPathException("FOUT1170", R($"{fn}: the relative URI '{href}' has no base URI"));
             try { absolute = CallLibrary(c, "resolve-uri", XsString.Of(href), XsString.Of(baseUri)).FirstOrDefault()?.StringValue ?? href; }
-            catch (XPathException) { throw new XPathException("FOUT1170", $"{fn}: cannot resolve the URI '{href}'"); }
+            catch (XPathException) { throw new XPathException("FOUT1170", R($"{fn}: cannot resolve the URI '{href}'")); }
         }
-        if (!Uri.TryCreate(absolute, UriKind.Absolute, out var uri)) throw new XPathException("FOUT1170", $"{fn}: invalid URI '{href}'");
+        if (!Uri.TryCreate(absolute, UriKind.Absolute, out var uri)) throw new XPathException("FOUT1170", R($"{fn}: invalid URI '{href}'"));
 
         Encoding? encoding = null;
         if (encodingName != null)
         {
             try { encoding = Encoding.GetEncoding(encodingName.Trim(), EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback); }
-            catch (ArgumentException) { throw new XPathException("FOUT1190", $"{fn}: unsupported encoding '{encodingName}'"); }
+            catch (ArgumentException) { throw new XPathException("FOUT1190", R($"{fn}: unsupported encoding '{encodingName}'")); }
         }
 
-        var holder = Holder(c);
         var key = (uri.AbsoluteUri, fn == "json-doc" ? "\u0001json" : encodingName ?? "");   // json-doc keeps characters that are not valid in XML, so its texts are cached apart
         if (holder.UnparsedTextCache.TryGetValue(key, out var cached)) return cached;
 
@@ -65,23 +66,23 @@ internal static partial class XsltFunctionSet
             }
             else if (uri.IsFile || uri.Scheme is "http" or "https")
             {
-                using var stream = holder.Run.Access.Open(uri) ?? throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}'");
+                using var stream = holder.Run.Access.Open(uri) ?? throw new XPathException("FOUT1170", R($"{fn}: cannot retrieve '{uri}'"));
                 var bytes = new MemoryStream();
                 stream.CopyTo(bytes);
                 text = Decode(bytes.ToArray(), encoding);
             }
-            else throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}' (only file, http and https URIs are supported without a resolver)");
+            else throw new XPathException("FOUT1170", R($"{fn}: cannot retrieve '{uri}' (only file, http and https URIs are supported without a resolver)"));
         }
         catch (XPathException) { throw; }
-        catch (global::Xslt.XPath.Security.AccessDeniedException e) { throw new XPathException("XSEC0001", $"{fn}: access denied: {e.Message}"); }
-        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"{fn}: '{uri}' cannot be decoded"); }
+        catch (global::Xslt.XPath.Security.AccessDeniedException e) { throw new XPathException("XSEC0001", R($"{fn}: access denied: {e.Message}")); }
+        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", R($"{fn}: '{uri}' cannot be decoded")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            throw new XPathException("FOUT1170", $"{fn}: cannot read '{uri}': {e.Message}");
+            throw new XPathException("FOUT1170", R($"{fn}: cannot read '{uri}': {e.Message}"));
         }
 
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
-        if (fn != "json-doc" && !AllXmlChars(text)) throw new XPathException("FOUT1190", $"{fn}: '{uri}' contains characters that are not valid in XML");
+        if (fn != "json-doc" && !AllXmlChars(text)) throw new XPathException("FOUT1190", R($"{fn}: '{uri}' contains characters that are not valid in XML"));
         holder.UnparsedTextCache[key] = text;
         return text;
     }

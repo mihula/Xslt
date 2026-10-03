@@ -4,6 +4,14 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Security: resource limits that the second review found to be bypassable (SECREV2-1 to SECREV2-6)
+
+Under a policy with limits (the default `Restricted` and any policy you set limits on; `Permissive` and `Legacy` are unchanged), these now end in `XSEC0002`/`XSEC0003` instead of running for minutes or throwing `OutOfMemoryException`:
+a quadratic general comparison (`$a < $b` over two long sequences, XPath and XQuery) is charged to the step budget and the wall clock; `xs:integer`/`xs:decimal` from a string longer than 1 000 000 characters is refused;
+indented serialization is counted against `MaxOutputCharacters` and `fn:serialize` against `MaxStringLength`; `fn:analyze-string`, `fn:json-to-xml`, `fn:parse-json`, `fn:string-to-codepoints` and XQuery element and document constructors respect `MaxNodes` and `MaxSequenceLength`;
+the width modifier of `format-date`, `format-dateTime` and `format-time` respects `MaxStringLength`. Errors of `unparsed-text*` and `json-doc` are redacted when they are created, so `$err:description` of a caught error shows no host path.
+A policy that sets `MaxNodes` now also gets an execution budget object (for the per-run node count of XQuery constructors). No public API change. Details: [docs/security.md](docs/security.md), "SECREV2".
+
 ### Breaking: XPath-only and XQuery hosts without a policy get default access rules (SEC10b)
 
 `DynamicContext`/`XQueryExecutable` evaluations that carry no `SecurityPolicy` used to read any local file with `fn:doc` and `fn:json-doc` and ran `fn:transform` under `Legacy`.

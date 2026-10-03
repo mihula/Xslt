@@ -22,7 +22,14 @@ public static partial class XPathEvaluator
     {
         var b = ContentBuilder.ForElement(c.Static.Construction, c.Static.BaseUri);
         BuildDirElem(b, e, c);
-        return b.Complete();
+        return CountConstructed(b.Complete(), c);
+    }
+
+    /// <summary>SECREV2-4: charges the nodes of a constructed tree to the run's <c>MaxNodes</c> (nothing without a policy limit: one flag test).</summary>
+    private static ISequence CountConstructed(INode node, DynamicContext c)
+    {
+        if (c.Limits?.Budget is { } budget && node is XdmNode n) budget.CountNodes(n.Document.NodeCount);
+        return node;
     }
 
     private static IEnumerable<(string Prefix, string Uri)> EnclosingNamespaces(NamespaceDecl[] scope)

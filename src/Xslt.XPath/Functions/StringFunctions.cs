@@ -61,7 +61,7 @@ internal static class StringFunctions
             return XsInteger.Of(Atomics.CodepointCompare(x, y));
         });
         l.RegisterFn("codepoints-to-string", 1, 1, static (_, a) => CodepointsToString(a[0]));
-        l.RegisterFn("string-to-codepoints", 1, 1, static (_, a) => StringToCodepoints(Conv.StringOrEmpty(a[0], "fn:string-to-codepoints")));
+        l.RegisterFn("string-to-codepoints", 1, 1, static (c, a) => StringToCodepoints(Conv.StringOrEmpty(a[0], "fn:string-to-codepoints"), LimitChecks.MaxSequence(c)));
         l.RegisterFn("matches", 2, 3, static (c, a) =>
         {
             var rx = Rx(c, a, "fn:matches", 2);
@@ -213,10 +213,17 @@ internal static class StringFunctions
         return XsString.Of(sb.ToString());
     }
 
-    private static ISequence StringToCodepoints(string s)
+    private static ISequence StringToCodepoints(string s, long? maxSequence)
     {
         if (s.Length == 0) return Seq.Empty;
         var b = new Seq.Builder();
+        if (maxSequence is { } max)
+        {
+            // SECREV2-4: the result may not be longer than MaxSequenceLength; stops (XSEC0002) at the first item past it, so the work and the memory are bounded by the limit.
+            long n = 0;
+            foreach (var r in s.EnumerateRunes()) { if (++n > max) LimitChecks.Sequence(n, max); b.Add(XsInteger.Of(r.Value)); }
+            return b.ToSequence();
+        }
         foreach (var r in s.EnumerateRunes()) b.Add(XsInteger.Of(r.Value));
         return b.ToSequence();
     }

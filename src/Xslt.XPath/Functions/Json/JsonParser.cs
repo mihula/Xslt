@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions.Json;
@@ -97,7 +98,16 @@ internal sealed class JsonParser
     private readonly DynamicContext _ctx;
     private int _i;
 
-    private JsonParser(string text, JsonOptions o, DynamicContext ctx) { _s = text; _o = o; _ctx = ctx; }
+    // SECREV2-4: the number of JSON values (each becomes an item or an element) is bounded by MaxNodes and a container's members by MaxSequenceLength; long.MaxValue without a policy.
+    private readonly long _maxValues, _maxMembers;
+    private long _values;
+
+    private JsonParser(string text, JsonOptions o, DynamicContext ctx)
+    {
+        _s = text; _o = o; _ctx = ctx;
+        _maxValues = LimitChecks.MaxNodes(ctx) ?? long.MaxValue;
+        _maxMembers = LimitChecks.MaxSequence(ctx) ?? long.MaxValue;
+    }
 
     public static JNode Parse(string text, JsonOptions o, DynamicContext ctx)
     {
@@ -119,6 +129,7 @@ internal sealed class JsonParser
     private JNode Value(int depth)
     {
         if (depth > 2000) throw Error("nesting too deep");
+        if (++_values > _maxValues) throw SecurityPolicyException.LimitExceeded($"The JSON text has more than {_maxValues} values (MaxNodes)");
         StackGuard.Check();   // SEC13 (SEC11-F5): 2000 levels do not fit a small thread stack; XSEC0002 instead of a stack overflow
         if (_i >= _s.Length) throw Error("unexpected end of input");
         char c = _s[_i];
@@ -182,6 +193,7 @@ internal sealed class JsonParser
         {
             SkipWs();
             n.Items!.Add(Value(depth + 1));
+            if (n.Items.Count > _maxMembers) LimitChecks.Sequence(n.Items.Count, _maxMembers);
             SkipWs();
             if (_i >= _s.Length) throw Error("unterminated array");
             if (_s[_i] == ',') { _i++; continue; }
@@ -207,6 +219,7 @@ internal sealed class JsonParser
             SkipWs();
             var v = Value(depth + 1);
             n.Members!.Add(new JMember(key, keyEscaped, v));
+            if (n.Members.Count > _maxMembers) LimitChecks.Sequence(n.Members.Count, _maxMembers);
             SkipWs();
             if (_i >= _s.Length) throw Error("unterminated object");
             if (_s[_i] == ',') { _i++; continue; }

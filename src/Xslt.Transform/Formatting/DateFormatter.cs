@@ -24,7 +24,7 @@ internal static class DateFormatter
 
     private static XPathException Syntax(string message) => new("XTDE1340", message);
 
-    public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces)
+    public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces, long? maxLength = null)
     {
         var f = value switch
         {
@@ -50,7 +50,8 @@ internal static class DateFormatter
                 if (end < 0) throw Syntax("Unterminated variable marker in the picture string");
                 string marker = picture.Substring(i + 1, end - i - 1);
                 if (marker.Contains('[')) throw Syntax("Nested '[' in a variable marker");
-                sb.Append(Marker(marker, f, lang, cal));
+                sb.Append(Marker(marker, f, lang, cal, maxLength));
+                if (maxLength is { } mx && sb.Length > mx) XPath.Security.LimitChecks.String(sb.Length, mx);
                 i = end + 1;
             }
             else if (c == ']')
@@ -104,7 +105,7 @@ internal static class DateFormatter
 
     // ---------------------------------------------------------------- one variable marker
 
-    private static string Marker(string raw, Fields f, string lang, string cal)
+    private static string Marker(string raw, Fields f, string lang, string cal, long? maxLength = null)
     {
         string m = new string(raw.Where(ch => !char.IsWhiteSpace(ch)).ToArray());
         if (m.Length == 0) throw Syntax("Empty variable marker");
@@ -114,6 +115,7 @@ internal static class DateFormatter
         string pres = comma < 0 ? rest : rest[..comma];
         int? minW = null, maxW = null;
         if (comma >= 0) (minW, maxW) = ParseWidth(rest[(comma + 1)..]);
+        if (maxLength is { } limit && minW is { } wanted && wanted > limit) XPath.Security.LimitChecks.String(wanted, limit);   // SECREV2-5
 
         // Split the first and second presentation modifiers.
         string first = pres;

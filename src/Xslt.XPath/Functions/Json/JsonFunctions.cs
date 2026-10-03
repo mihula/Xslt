@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Serialization31;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
@@ -98,7 +99,7 @@ internal static partial class JsonFunctions
         if (text == null) return Seq.Empty;
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];   // a leading byte order mark is accepted
         var tree = JsonParser.Parse(text, o, c);
-        var b = new XdmTreeBuilder(c.Static.BaseUri);
+        var b = new XdmTreeBuilder(c.Static.BaseUri, LimitChecks.MaxNodes(c) is { } maxNodes ? new XdmTreeBuilderOptions { MaxNodes = maxNodes } : null);   // SECREV2-4
         WriteXml(b, tree, null, o, root: true);
         var doc = b.Complete().Root;
         if (validator == null) return doc;
@@ -337,6 +338,8 @@ internal static partial class JsonFunctions
         }
         var hook = c.Serializer;
         if (ReferenceEquals(hook, DefaultHooks.Serializer)) hook = StandaloneSerializerHook.Instance;
-        return XsString.Of(hook.Serialize(a[0], parameters, c));
+        string text = hook.Serialize(a[0], parameters, c);
+        if (LimitChecks.MaxString(c) is { } max) LimitChecks.String(text.Length, max);   // SECREV2-3: a host serializer is held to the string limit too
+        return XsString.Of(text);
     }
 }

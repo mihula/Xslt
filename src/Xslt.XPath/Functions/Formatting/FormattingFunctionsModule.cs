@@ -112,6 +112,6 @@ public sealed class FormattingFunctionsModule : IFunctionModule
         string? lang = a.Length > 2 ? StringArg(a[2], name) : null;
         string? calendar = a.Length > 3 ? StringArg(a[3], name) : null;
         string? place = a.Length > 4 ? StringArg(a[4], name) : null;
-        return XsString.Of(DateFormatter.Format(v, picture, lang, calendar, place, c.Namespaces));
+        return XsString.Of(DateFormatter.Format(v, picture, lang, calendar, place, c.Namespaces, Xslt.XPath.Security.LimitChecks.MaxString(c)));
     }
 }

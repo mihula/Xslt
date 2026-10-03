@@ -1,20 +1,24 @@
 # Security review 2 (independent, adversarial)
 
-Scope: default (nothing set) and `Restricted` as threat models, main at `60a20e0`. Windows 11, .NET 10, Release build. Probes were throw-away console programs in the scratchpad (not committed); each CONFIRMED item was run. Regression tests (all `Skip`ped with the finding id): `tests/Xslt.Transform.Tests/Security/Hostile/SecurityReview2Tests.cs`.
+Scope: default (nothing set) and `Restricted` as threat models, main at `60a20e0`. Windows 11, .NET 10, Release build. Probes were throw-away console programs in the scratchpad (not committed); each CONFIRMED item was run. Regression tests (skipped when the review was written, un-skipped by the fixes): `tests/Xslt.Transform.Tests/Security/Hostile/SecurityReview2Tests.cs`.
 
 **Headline.** No file, network, write or feature-switch bypass was found. The weaknesses are resource exhaustion that evades the limits (single long steps, uncounted amplifiers). Each one ends in a hang that the 5 minute wall clock cannot interrupt, or in a raw `OutOfMemoryException` instead of `XSEC0002`.
 
+## Status of the fixes
+
+SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixes of the second independent review". The repro tests are un-skipped, reduced to a few seconds and corrected (the original bodies nested a template in a template, so they never ran as written): `SecurityReview2Tests` in `Xslt.Transform.Tests/Security/Hostile` and in `Xslt.XQuery.Tests`. Fix details that differ from the suggestions: SECREV2-1 charges one row of pairs per outer item (not `na*nb` up front, so an early hit costs little); SECREV2-2 also applies when only a wall clock is set; SECREV2-3 wraps the writer only for indented output (no allocation otherwise); SECREV2-4 counts the nodes of XQuery constructors per run on the budget (a per-tree check cannot see ten million small trees). SECREV2-7 is an owner decision and is not changed. Of the SUSPECTED items `WordSets` is capped at 1024 entries; the `EntityCache` keying and the standalone `XsdSchemaCompiler` loaders stay open.
+
 ## CONFIRMED findings
 
-| Id | Severity | Finding |
-|---|---|---|
-| SECREV2-1 | High (DoS) | Relational general comparison is quadratic in one step, uninterruptible |
-| SECREV2-2 | Medium | Huge `xs:decimal` / `xs:integer` parse or print from a 10 M char string is one uninterruptible step (extends the open "integer parse" item) |
-| SECREV2-3 | Medium | Indented serialization of a deep tree is quadratic; `MaxOutputCharacters` does not see it |
-| SECREV2-4 | Medium | `fn:analyze-string`, `json-to-xml`, `parse-json`, `string-to-codepoints` and XQuery constructors exceed `MaxNodes` / `MaxSequenceLength` (raw OOM) |
-| SECREV2-5 | Low-Medium | `format-date`/`dateTime`/`time` width modifier pads past `MaxStringLength` |
-| SECREV2-6 | Low | `$err:description` of caught `unparsed-text`/`json-doc` errors carries the full host path |
-| SECREV2-7 | Low (footgun) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
+| Id | Severity | Status | Finding |
+|---|---|---|---|
+| SECREV2-1 | High (DoS) | Fixed | Relational general comparison is quadratic in one step, uninterruptible |
+| SECREV2-2 | Medium | Fixed | Huge `xs:decimal` / `xs:integer` parse or print from a 10 M char string is one uninterruptible step (extends the open "integer parse" item) |
+| SECREV2-3 | Medium | Fixed | Indented serialization of a deep tree is quadratic; `MaxOutputCharacters` does not see it |
+| SECREV2-4 | Medium | Fixed | `fn:analyze-string`, `json-to-xml`, `parse-json`, `string-to-codepoints` and XQuery constructors exceed `MaxNodes` / `MaxSequenceLength` (raw OOM) |
+| SECREV2-5 | Low-Medium | Fixed | `format-date`/`dateTime`/`time` width modifier pads past `MaxStringLength` |
+| SECREV2-6 | Low | Fixed | `$err:description` of caught `unparsed-text`/`json-doc` errors carries the full host path |
+| SECREV2-7 | Low (footgun) | Open (owner decision, unchanged) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
 
 ### SECREV2-1 quadratic general comparison (High)
 Repro (default policy, nothing set; also XQuery under `Restricted`):

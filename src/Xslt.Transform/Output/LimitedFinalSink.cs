@@ -19,7 +19,7 @@ internal sealed class LimitedFinalSink(IFinalResultSink inner, OutputCounter cou
     private readonly IReadOnlyDictionary<int, string>? _map = map is { Count: > 0 } ? map : null;
 
     public bool HasContent => inner.HasContent;
-    public XdmResult Complete(SerializationParameters parameters) => inner.Complete(parameters);
+    public XdmResult Complete(SerializationParameters parameters) { var r = inner.Complete(parameters); r.SerializedLimit = counter.Max; return r; }
 
     public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
     public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) { Count(name.Local.Length + Mapped(value) + 4); inner.TypedAttribute(name, value, type); }
@@ -64,9 +64,35 @@ internal sealed class OutputCounter(long max)
 {
     private long _count;
 
+    /// <summary>The limit (<c>MaxOutputCharacters</c>).</summary>
+    public long Max => max;
+
     public void Add(long n)
     {
         _count += n;
         if (_count > max) throw SecurityPolicyException.LimitExceeded($"The output exceeds the limit of {max} characters (MaxOutputCharacters)");
     }
+}
+
+/// <summary>
+/// SECREV2-3: a writer that throws XSEC0002 once more than <c>max</c> characters have been written to it. <see cref="LimitedFinalSink"/> counts the tree, which is blind to what the serializer
+/// adds (indentation is quadratic in the depth of a tree, entity escapes multiply a character); this counts the text that is produced. Only created for a result of a run with <c>MaxOutputCharacters</c>.
+/// </summary>
+internal sealed class LimitedTextWriter(TextWriter inner, long max) : TextWriter
+{
+    private long _count;
+
+    public override System.Text.Encoding Encoding => inner.Encoding;
+
+    private void Add(long n)
+    {
+        _count += n;
+        if (_count > max) throw SecurityPolicyException.LimitExceeded($"The serialized output exceeds the limit of {max} characters (MaxOutputCharacters)");
+    }
+
+    public override void Write(char value) { Add(1); inner.Write(value); }
+    public override void Write(char[] buffer, int index, int count) { Add(count); inner.Write(buffer, index, count); }
+    public override void Write(ReadOnlySpan<char> buffer) { Add(buffer.Length); inner.Write(buffer); }
+    public override void Write(string? value) { if (value != null) { Add(value.Length); inner.Write(value); } }
+    public override void Flush() => inner.Flush();
 }
