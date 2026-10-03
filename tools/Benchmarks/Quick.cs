@@ -87,6 +87,7 @@ public static class Quick
 
     public static int Run(Dictionary<string, string> o)
     {
+        if (o.ContainsKey("gate")) return PolicyGate(o);
         var policyName = o.GetValueOrDefault("policy", "permissive").ToLowerInvariant();
         if (!TryParsePolicy(policyName, out var policy)) { Console.Error.WriteLine("--policy must be permissive, legacy or restricted"); return 2; }
         Policy = policy;
@@ -100,24 +101,7 @@ public static class Quick
             Policy = PolicyField(policyName),
             Commit = GitCommit(),
         };
-        var sw = Stopwatch.StartNew();
-        Console.WriteLine($"quick profile: policy {policyName}, scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
-        foreach (var s in All())
-        {
-            var r = QuickHarness.Measure(s);
-            if (!r.Ok && policyName != "permissive" && r.Error!.Contains(": XSEC", StringComparison.Ordinal))
-            {
-                // the policy itself refuses this scenario (for example Restricted allows 2,000 nested calls, the recursion scenarios use 5,000): a result, not a failure; left out of the profile
-                Console.WriteLine($"{r.Name,-36} DENIED by policy {policyName}, not part of this profile: {r.Error}");
-                GC.Collect();
-                continue;
-            }
-            file.Results.Add(r);
-            if (!r.Ok) Console.WriteLine($"{r.Name,-36} FAILED  {r.Error}");
-            else if (steps) r.Steps = CountStepsOf(s);
-            GC.Collect();
-        }
-        Console.WriteLine($"{file.Results.Count} scenarios in {sw.Elapsed.TotalSeconds:F1} s");
+        Collect(file, policyName, steps);
         int failures = file.Results.Count(r => !r.Ok);
         foreach (var (plain, off) in ZeroCostPairs)
         {
@@ -154,6 +138,62 @@ public static class Quick
         }
         else PrintTable(file);
         return rc;
+    }
+
+    /// <summary>Measures every scenario under the current <see cref="Data.Policy"/> into <paramref name="file"/>; scenarios the policy itself refuses are printed and left out.</summary>
+    private static void Collect(BaselineFile file, string policyName, bool steps)
+    {
+        var sw = Stopwatch.StartNew();
+        Console.WriteLine($"quick profile: policy {policyName}, scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
+        foreach (var s in All())
+        {
+            var r = QuickHarness.Measure(s);
+            if (!r.Ok && policyName != "permissive" && r.Error!.Contains(": XSEC", StringComparison.Ordinal))
+            {
+                // the policy itself refuses this scenario (for example Restricted allows 2,000 nested calls, the recursion scenarios use 5,000): a result, not a failure; left out of the profile
+                Console.WriteLine($"{r.Name,-36} DENIED by policy {policyName}, not part of this profile: {r.Error}");
+                GC.Collect();
+                continue;
+            }
+            file.Results.Add(r);
+            if (!r.Ok) Console.WriteLine($"{r.Name,-36} FAILED  {r.Error}");
+            else if (steps) r.Steps = CountStepsOf(s);
+            GC.Collect();
+        }
+        Console.WriteLine($"{file.Results.Count} scenarios in {sw.Elapsed.TotalSeconds:F1} s");
+    }
+
+    /// <summary>
+    /// The flip gate of the brief (D1, LIM5): <c>quick --gate</c> runs the profile under Permissive and under Restricted in one process and compares the two runs, not either of them with a committed
+    /// baseline (so it moves with the code and needs no baseline update). Allocation is the metric: the total of the scenarios both profiles contain may be at most <c>--margin</c> (default 0.5 percent) higher
+    /// under Restricted; every scenario above it is named. Exit 1 when the margin is exceeded or a scenario fails. The sum of the minimum times is printed for information (the time gate is <c>budget --policy restricted</c>).
+    /// </summary>
+    private static int PolicyGate(Dictionary<string, string> o)
+    {
+        double margin = double.Parse(o.GetValueOrDefault("margin", "0.005"), CultureInfo.InvariantCulture);
+        BaselineFile Run(string name)
+        {
+            TryParsePolicy(name, out var p);
+            Policy = p;
+            var f = new BaselineFile { Created = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"), Scale = Scale, Profile = "quick", Policy = PolicyField(name), Commit = GitCommit() };
+            Collect(f, name, false);
+            return f;
+        }
+        var perm = Run("permissive");
+        var restr = Run("restricted");
+        var common = restr.Results.Where(r => r.Ok).Join(perm.Results.Where(r => r.Ok), r => r.Name, r => r.Name, (r, p) => (R: r, P: p)).ToList();
+        long sumP = common.Sum(c => c.P.AllocBytes), sumR = common.Sum(c => c.R.AllocBytes);
+        double ratio = sumP > 0 ? (double)sumR / sumP - 1 : 0;
+        Console.WriteLine();
+        Console.WriteLine($"{"scenario",-36} {"permissive KB",14} {"restricted KB",14} {"delta %",8}");
+        foreach (var (r, p) in common.Where(c => c.R.AllocBytes != c.P.AllocBytes).OrderByDescending(c => (double)c.R.AllocBytes / Math.Max(1, c.P.AllocBytes)))
+            Console.WriteLine($"{r.Name,-36} {p.AllocBytes / 1024.0,14:F1} {r.AllocBytes / 1024.0,14:F1} {((double)r.AllocBytes / Math.Max(1, p.AllocBytes) - 1) * 100,8:F2}{(r.AllocBytes > p.AllocBytes * (1 + margin) && r.AllocBytes - p.AllocBytes > 1024 ? "  above the margin" : "")}");
+        double minP = common.Sum(c => c.P.MinMs), minR = common.Sum(c => c.R.MinMs);
+        Console.WriteLine($"{"TOTAL (common scenarios)",-36} {sumP / 1024.0,14:F1} {sumR / 1024.0,14:F1} {ratio * 100,8:F2}   ({common.Count} scenarios; minimum times {minP:F1} against {minR:F1} ms, {(minP > 0 ? (minR / minP - 1) * 100 : 0):F1} %, informational)");
+        int failures = perm.Results.Count(r => !r.Ok) + restr.Results.Count(r => !r.Ok);
+        bool ok = ratio <= margin && failures == 0;
+        Console.WriteLine(ok ? $"GATE ok: Restricted allocates {ratio * 100:F2} % more than Permissive (margin {margin * 100:F2} %)" : $"GATE FAILED: Restricted allocates {ratio * 100:F2} % more than Permissive (margin {margin * 100:F2} %), {failures} failing scenario(s)");
+        return ok ? 0 : 1;
     }
 
     private static void PrintTable(BaselineFile f)

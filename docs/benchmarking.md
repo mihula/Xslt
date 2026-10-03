@@ -51,11 +51,25 @@ dotnet run -c Release --project tools/Benchmarks -- budget --policy restricted [
 - **`budget` modes.** `off` is the chosen policy unmodified, `carry` adds a limit that makes context copies carry the policy but creates no budget, `on` adds `MaxSteps`, `clk` adds a wall clock; with a policy other than `permissive` a fifth mode `ref` (Permissive, unmodified) is rotated in and `pol %` reports `off` against `ref`, which is the cost of the policy itself (the D1 flip margin). The first selected scenario is run once more up front as a warm-up row (`--no-warmup` skips it) and excluded from the aggregates, because the first scenario of a process is unstable by up to 30 percent. The profile also prints the GC pause per sample for each mode (dependent handles of the side table show up there) and allocation per run. Bytes per context copy need a counter inside the engine and are not part of this tool.
 - **Flags** (`--compare`, `--update-baseline`, `--no-clock`, `--steps`, `--no-warmup`) no longer swallow the next argument, so `budget --no-clock --filter x` filters.
 
+### Policy gate: Restricted against Permissive (LIM5)
+
+The flip gate of the decision brief (D1) is two commands that compare the two policies with each other; neither needs a committed baseline, so both move with the code.
+
+```
+dotnet run -c Release --project tools/Benchmarks -- quick --gate [--margin 0.005]        # allocation, deterministic: exit 1 above the margin
+dotnet run -c Release --project tools/Benchmarks -- budget --policy restricted [--rounds 21]   # time, quiet machine, minimum-based: exit 1 above 3 % aggregate or 10 % in one scenario
+```
+
+- `quick --gate` runs the profile under Permissive and under Restricted in one process and compares the scenarios both contain (the two `st-recursion-*-5000` scenarios are refused by `Restricted`). The total allocation of Restricted may be at most 0.5 percent above Permissive; every scenario that differs is listed and the ones above the margin are marked. The sum of the minimum times is printed for information only.
+- `budget --policy restricted` prints, besides the budget overhead (on against off, target below 3 percent), `POLICY GATE ok` or `POLICY GATE FAILED` for the policy itself (`off` against `ref`, aggregate at most 3 percent, worst scenario at most 10 percent, minimum-based). Time is only meaningful on a quiet machine: on a loaded one run it twice and compare, and do not conclude from one failing run.
+- The merge gate (section below) runs both, plus `quick --compare` for each policy against its committed baseline.
+
 ### Merge gate policy
 
 - Every package that touches `Xslt.XPath`, `Xslt.Transform` or `Xdm` runs `quick --compare` before reporting and states the result (regressions, the largest deltas) in its report. 0 regressions is required. An intentional increase (a new feature on the default path) must be named and justified in the report; the orchestrator decides.
 - Only the orchestrator refreshes `tools/Benchmarks/baseline-quick.json` (`quick --update-baseline`), after a merge, on an idle machine, and adds a row to the table below. Packages never commit a changed baseline.
 - New default-path behaviour needs a quick scenario in `Quick.cs` (add the name to `Selected` or a quick-sized scenario); new opt-in options extend the zero-cost pair.
+- A package that touches the policy, the limits, the context or the security state also runs the policy gate above and states both results.
 - The full `run`/`compare` and `baseline.json` stay for deeper investigation (Phase 7b); `tools/StreamBench` is separate.
 
 ### First `Restricted` numbers (LIM0, 2026-11-16, noisy machine: times indicative, allocation and steps exact)

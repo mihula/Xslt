@@ -156,6 +156,16 @@ public static class BudgetOverhead
         }
         bool ok = aggMin < 0.03;
         Console.WriteLine(ok ? "RESULT: below the 3 percent target (aggregate, minimum-based)" : "RESULT: ABOVE the 3 percent target (aggregate, minimum-based); re-run on a quiet machine before concluding");
+        if (withRef)
+        {
+            // LIM5, the flip gate of the brief (D1): the policy itself against Permissive, minimum-based: at most 3 percent in aggregate and 10 percent in any scenario
+            double polAggMin = sum[Mode.Off].Min / sum[Mode.Ref].Min - 1, worst = perScenario.Max(p => p.PolMin);
+            bool polOk = polAggMin <= 0.03 && worst <= 0.10;
+            Console.WriteLine(polOk
+                ? $"POLICY GATE ok: {policyName} against Permissive aggregate {polAggMin * 100:F1} % (limit 3), worst scenario {worst * 100:F1} % (limit 10), minimum-based"
+                : $"POLICY GATE FAILED: {policyName} against Permissive aggregate {polAggMin * 100:F1} % (limit 3), worst scenario {worst * 100:F1} % (limit 10), minimum-based; re-run on a quiet machine before concluding");
+            ok &= polOk;
+        }
         return ok ? 0 : 1;
     }
 }
