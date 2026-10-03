@@ -26,7 +26,7 @@ public sealed class Sec2Tests : IDisposable
 
     private string Out(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null, string xml = "<doc/>")
     {
-        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 };
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;

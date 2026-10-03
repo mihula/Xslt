@@ -32,7 +32,7 @@ public sealed class SecurityTests : IDisposable
 
     private string Out(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null, string xml = "<doc/>")
     {
-        var o = new XsltCompilerOptions();
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;

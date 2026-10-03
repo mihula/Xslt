@@ -139,7 +139,7 @@ internal sealed class Corpus
         {
             try
             {
-                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 };
+                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.Permissive };   // seed validity only: no SEC10a limits
                 new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(cand)));
                 return cand;
             }

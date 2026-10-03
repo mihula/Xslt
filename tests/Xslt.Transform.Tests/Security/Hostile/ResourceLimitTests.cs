@@ -58,7 +58,7 @@ public sealed class ResourceLimitTests
 
     [Fact]
     public void RangeBeyondTheIntegerRange_IsRefusedWithoutAPolicy() =>
-        Assert.Equal("XPDY0130", H.Code(H.Sheet("<xsl:value-of select=\"count(1 to 1000000000000)\"/>")));
+        Assert.Equal("XPDY0130", H.Code(H.Sheet("<xsl:value-of select=\"count(1 to 1000000000000)\"/>"), SecurityPolicy.Legacy));
 
     [Fact]
     public void LegitimateBigValues_PassTheLimits() =>

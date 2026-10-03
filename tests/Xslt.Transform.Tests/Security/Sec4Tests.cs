@@ -97,7 +97,7 @@ public sealed class Sec4Tests
 
     private static string Run(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null)
     {
-        var o = new XsltCompilerOptions();
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;

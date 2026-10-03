@@ -148,7 +148,7 @@ internal static class SchemaImports
     /// </summary>
     private static XsdSchemaSet? Load(CompileContext cc, List<(XElement Element, XElement? Inline)> items, SecurityPolicy? security, string? principalBase)
     {
-        var policy = security ?? SecurityPolicy.Legacy;
+        var policy = security ?? SecurityPolicy.Restricted;
         var access = Functions.NestedCompilation.ScopeOf(cc.Options, policy) ?? new AccessScope(policy, [principalBase]);   // a nested stylesheet (fn:transform): the roots of its caller
         var options = cc.Options;
         var compiler = new XsdSchemaCompiler

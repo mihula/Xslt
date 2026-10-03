@@ -22,7 +22,7 @@ public class ExtensionRuntimeServicesTests
     private static string Sheet(string body, string decls = "") =>
         $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:a=\"{Ns}\" xmlns:err=\"http://www.w3.org/2005/xqt-errors\" xmlns:map=\"http://www.w3.org/2005/xpath-functions/map\" exclude-result-prefixes=\"a err map\">{decls}<xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
-    private static XsltCompilerOptions Opts(ExtensionFunctionSet set) => new() { ExtensionFunctions = set, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+    private static XsltCompilerOptions Opts(ExtensionFunctionSet set) => new() { Security = XsltSecurityOptions.Legacy, ExtensionFunctions = set, ProcessorVersion = XsltProcessorVersion.Xslt30 };
 
     private static string Out(ExtensionFunctionSet set, string body, string decls = "", Action<XsltTransformation>? setup = null) =>
         T.Out(Sheet(body, decls), setup: setup, options: Opts(set));

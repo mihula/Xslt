@@ -405,13 +405,13 @@ public sealed class CapabilityMatrixTests : IDisposable
     public void Row30_CallerSuppliedBaseUri_NeverCreatesARoot()
     {
         // The read that is refused directly (row 3) is refused inside fn:transform whatever base URI the stylesheet gives the nested run, in every policy that confines reads:
-        // Restricted with fn:transform on, the Legacy policy and the library defaults. Permissive reads any file either way. One test per carrier of a URI: CallerSuppliedBaseUriTests.
+        // Restricted with fn:transform on and the Legacy policy (the library default is Restricted since SEC10a: fn:transform is off there, see DefaultPolicyTests). Permissive reads any file either way. One test per carrier of a URI: CallerSuppliedBaseUriTests.
         string read = $"<xsl:value-of select=\"unparsed-text('{Out("out.txt")}')\"/>";
         string inner = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{H.Xsl}\"><xsl:output method=\"text\"/><xsl:template match=\"/\">{read}</xsl:template></xsl:stylesheet>";
         string Nested(string options) =>
             $"<xsl:variable name=\"s\" as=\"xs:string\">{inner.Replace("<", "&lt;")}</xsl:variable><xsl:value-of select=\"transform(map{{'stylesheet-text': $s, 'source-node': ., 'delivery-format': 'serialized'{options}}})?output\"/>";
         string baseUri = $", 'stylesheet-base-uri': '{Out("x.xsl")}'";
-        foreach (var confined in new SecurityPolicy?[] { H.RestrictedWithDynamic, SecurityPolicy.Legacy, null })
+        foreach (var confined in new SecurityPolicy[] { H.RestrictedWithDynamic, SecurityPolicy.Legacy })
         {
             string Outcome(string body) { try { return H.Out(H.Sheet(body), confined, baseUri: Main); } catch (XPathErrorException e) { return e.ErrorCode; } }
             Assert.Equal("XSEC0001", Outcome(read));

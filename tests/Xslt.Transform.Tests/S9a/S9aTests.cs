@@ -5,8 +5,8 @@ namespace Xslt.Transform.Tests.S9a;
 /// <summary>S9a: the engine pieces that streaming tests (run in memory) needed: lax validation, default-validation, xsl:fork, streaming static rules, try rollback.</summary>
 public class S9aTests
 {
-    private static readonly XsltCompilerOptions V30 = new() { ProcessorVersion = XsltProcessorVersion.Xslt30 };
-    private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };
+    private static readonly XsltCompilerOptions V30 = new() { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+    private static readonly XsltCompilerOptions V20 = new() { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt20 };
 
     private static string Sheet(string version, string decls) =>
         $"<xsl:stylesheet version=\"{version}\" xmlns:xsl=\"{T.XslNs}\" exclude-result-prefixes=\"f\" xmlns:f=\"urn:f\">{decls}</xsl:stylesheet>";

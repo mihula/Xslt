@@ -15,6 +15,13 @@ public sealed class Sec9Tests
     private static string Sheet(string body) =>
         $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:f=\"urn:f\" exclude-result-prefixes=\"f\"><xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
+    // The library default is Restricted since SEC10a (nested runs and xsl:evaluate off); these tests exercise the features themselves, so they compile under Legacy unless they say otherwise.
+    private static XsltCompilerOptions Legacy => new() { Security = XsltSecurityOptions.Legacy };
+    private static XsltExecutable Compile(string xsl, XsltCompilerOptions? options = null) => T.Compile(xsl, options ?? Legacy);
+    private static XdmResult Run(string xsl, string xml = "<doc/>", Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null) => T.Run(xsl, xml, setup, options ?? Legacy);
+    private static string Out(string xsl, string xml = "<doc/>", Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null) => T.Out(xsl, xml, setup, options ?? Legacy);
+    private static string? Code(string xsl, string xml = "<doc/>", Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null) => T.Code(xsl, xml, setup, options ?? Legacy);
+
     private static string AttrEscape(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace("\"", "&quot;");
 
     /// <summary>An xsl:sequence that runs <paramref name="innerBody"/> (the body of the document template of a nested stylesheet) through fn:transform.</summary>
@@ -37,64 +44,64 @@ public sealed class Sec9Tests
     [Fact]
     public void FnTransform_IsOnByDefaultAndInPermissive()
     {
-        Assert.Contains("ok", T.Out(Sheet(Transform("ok"))));
-        Assert.Contains("ok", T.Out(Sheet(Transform("ok")), setup: With(SecurityPolicy.Permissive)));
+        Assert.Contains("ok", Out(Sheet(Transform("ok"))));
+        Assert.Contains("ok", Out(Sheet(Transform("ok")), setup: With(SecurityPolicy.Permissive)));
     }
 
     [Fact]
     public void FnTransform_DisabledByTheFeature_IsXSEC0005() =>
-        Assert.Equal("XSEC0005", T.Code(Sheet(Transform("ok")), setup: WithFeatures(SecurityFeatures.DynamicEvaluation)));
+        Assert.Equal("XSEC0005", Code(Sheet(Transform("ok")), setup: WithFeatures(SecurityFeatures.DynamicEvaluation)));
 
     [Fact]
     public void FnTransform_IsOffInRestricted() =>
-        Assert.Equal("XSEC0005", T.Code(Sheet(Transform("ok")), setup: With(SecurityPolicy.Restricted)));
+        Assert.Equal("XSEC0005", Code(Sheet(Transform("ok")), setup: With(SecurityPolicy.Restricted)));
 
     [Fact]
     public void FnTransform_DisabledAtCompilerLevelToo()
     {
-        var o = new XsltCompilerOptions();
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         o.Security.Features = SecurityFeatures.DynamicEvaluation;
-        Assert.Equal("XSEC0005", T.Code(Sheet(Transform("ok")), options: o));
+        Assert.Equal("XSEC0005", Code(Sheet(Transform("ok")), options: o));
     }
 
     [Fact]
     public void FnTransform_Disabled_IsNotCatchableByXslTry() =>
-        Assert.Equal("XSEC0005", T.Code(Sheet("<xsl:try>" + Transform("ok") + "<xsl:catch>caught</xsl:catch></xsl:try>"), setup: WithFeatures(SecurityFeatures.DynamicEvaluation)));
+        Assert.Equal("XSEC0005", Code(Sheet("<xsl:try>" + Transform("ok") + "<xsl:catch>caught</xsl:catch></xsl:try>"), setup: WithFeatures(SecurityFeatures.DynamicEvaluation)));
 
     private const string Evaluate = "<xsl:evaluate xpath=\"'1+1'\"/>";
 
     [Fact]
     public void Evaluate_IsOnByDefaultAndInPermissive()
     {
-        Assert.Equal("2", T.Out(Sheet(Evaluate)));
-        Assert.Equal("2", T.Out(Sheet(Evaluate), setup: With(SecurityPolicy.Permissive)));
+        Assert.Equal("2", Out(Sheet(Evaluate)));
+        Assert.Equal("2", Out(Sheet(Evaluate), setup: With(SecurityPolicy.Permissive)));
     }
 
     [Fact]
     public void Evaluate_DisabledByTheFeatureOfTheRunPolicy_KeepsXTDE3175()
     {
         // The compiler's policy allowed it; the policy of this run switches it off.
-        Assert.Equal("XTDE3175", T.Code(Sheet(Evaluate), setup: WithFeatures(SecurityFeatures.FnTransform)));
-        Assert.Equal("no", T.Out(Sheet("<xsl:value-of select=\"system-property('xsl:supports-dynamic-evaluation')\"/>"), setup: WithFeatures(SecurityFeatures.FnTransform)));
+        Assert.Equal("XTDE3175", Code(Sheet(Evaluate), setup: WithFeatures(SecurityFeatures.FnTransform)));
+        Assert.Equal("no", Out(Sheet("<xsl:value-of select=\"system-property('xsl:supports-dynamic-evaluation')\"/>"), setup: WithFeatures(SecurityFeatures.FnTransform)));
     }
 
     [Fact]
     public void Evaluate_IsOffInRestricted_AndWithAllowDynamicEvaluationFalse()
     {
-        Assert.Equal("XTDE3175", T.Code(Sheet(Evaluate), setup: With(SecurityPolicy.Restricted)));
-        Assert.Equal("XTDE3175", T.Code(Sheet(Evaluate), options: new XsltCompilerOptions { AllowDynamicEvaluation = false }));
-        var o = new XsltCompilerOptions();
+        Assert.Equal("XTDE3175", Code(Sheet(Evaluate), setup: With(SecurityPolicy.Restricted)));
+        Assert.Equal("XTDE3175", Code(Sheet(Evaluate), options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, AllowDynamicEvaluation = false }));
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         o.Security.Features = SecurityFeatures.FnTransform;
-        Assert.Equal("XTDE3175", T.Code(Sheet(Evaluate), options: o));
+        Assert.Equal("XTDE3175", Code(Sheet(Evaluate), options: o));
     }
 
     [Fact]
     public void NestedTransform_CannotEvaluateWhenThePolicyOfTheCallerForbidsIt() =>
-        Assert.Equal("XTDE3175", T.Code(Sheet(Transform(Evaluate)), setup: WithFeatures(SecurityFeatures.FnTransform)));
+        Assert.Equal("XTDE3175", Code(Sheet(Transform(Evaluate)), setup: WithFeatures(SecurityFeatures.FnTransform)));
 
     [Fact]
     public void NestedTransform_CanEvaluateWhenTheCallerMay() =>
-        Assert.Contains("2", T.Out(Sheet(Transform(Evaluate))));
+        Assert.Contains("2", Out(Sheet(Transform(Evaluate))));
 
     // ---------------------------------------------------------------- (2) the shared budget
 
@@ -103,9 +110,9 @@ public sealed class Sec9Tests
     {
         // 50 nested runs of about 100 steps each: no single run comes near 1000 steps, together they exceed them.
         string body = "<xsl:for-each select=\"1 to 50\">" + Transform(InnerLoop) + "</xsl:for-each>";
-        Assert.Equal("XSEC0003", T.Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 1000 })));
-        Assert.Null(T.Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 1_000_000 })));
-        Assert.Null(T.Code(Sheet(body)));
+        Assert.Equal("XSEC0003", Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 1000 })));
+        Assert.Null(Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 1_000_000 })));
+        Assert.Null(Code(Sheet(body)));
     }
 
     [Fact]
@@ -113,7 +120,7 @@ public sealed class Sec9Tests
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         string loop = "<xsl:for-each select=\"1 to 100000\"><xsl:for-each select=\"1 to 100000\"><xsl:if test=\"false()\"><x/></xsl:if></xsl:for-each></xsl:for-each>";
-        Assert.Equal("XSEC0003", T.Code(Sheet(Transform(loop)), setup: Limits(new SecurityLimits { WallClockTimeout = TimeSpan.FromMilliseconds(300) })));
+        Assert.Equal("XSEC0003", Code(Sheet(Transform(loop)), setup: Limits(new SecurityLimits { WallClockTimeout = TimeSpan.FromMilliseconds(300) })));
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(30), sw.Elapsed.ToString());
     }
 
@@ -123,7 +130,7 @@ public sealed class Sec9Tests
         using var cts = new CancellationTokenSource();
         cts.CancelAfter(300);
         string loop = "<xsl:for-each select=\"1 to 100000\"><xsl:for-each select=\"1 to 100000\"><xsl:if test=\"false()\"><x/></xsl:if></xsl:for-each></xsl:for-each>";
-        var t = T.Compile(Sheet(Transform(loop))).CreateTransformation();
+        var t = Compile(Sheet(Transform(loop))).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var e = Assert.Throws<XsltDynamicException>(() => t.Transform(cts.Token));
         Assert.Equal("XSEC0004", e.ErrorCode);
@@ -133,8 +140,8 @@ public sealed class Sec9Tests
     public void XslEvaluate_ConsumesTheRunBudget()
     {
         string body = "<xsl:for-each select=\"1 to 50\"><xsl:evaluate xpath=\"'count(1 to 100)'\"/></xsl:for-each>";
-        Assert.Equal("XSEC0003", T.Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 60 })));
-        Assert.Null(T.Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 100_000 })));
+        Assert.Equal("XSEC0003", Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 60 })));
+        Assert.Null(Code(Sheet(body), setup: Limits(new SecurityLimits { MaxSteps = 100_000 })));
     }
 
     // ---------------------------------------------------------------- the hostile cases: a stylesheet that transforms itself
@@ -150,7 +157,7 @@ public sealed class Sec9Tests
 
     private static string? RunSelf(string path, SecurityLimits limits)
     {
-        var options = new XsltCompilerOptions();
+        var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         options.Security.Limits = limits;
         try
         {
@@ -179,25 +186,25 @@ public sealed class Sec9Tests
     public void FnTransform_InheritsTheExpressionDepthOfTheCompilerOptions()
     {
         string inner = $"<xsl:value-of select=\"{Deep(100)}\"/>";
-        Assert.Contains("1", T.Out(Sheet(Transform(inner))));   // the default limit (500) allows it
-        Assert.Equal("XSEC0002", T.Code(Sheet(Transform(inner)), options: new XsltCompilerOptions { MaxExpressionDepth = 50 }));
+        Assert.Contains("1", Out(Sheet(Transform(inner))));   // the default limit (500) allows it
+        Assert.Equal("XSEC0002", Code(Sheet(Transform(inner)), options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, MaxExpressionDepth = 50 }));
     }
 
     [Fact]
     public void ExpressionDepthOfThePolicy_AppliesToTheStylesheetAndToNestedOnes()
     {
-        var o = new XsltCompilerOptions();
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         o.Security.Limits = new SecurityLimits { MaxExpressionDepth = 50 };
-        Assert.Equal("XSEC0002", T.Code(Sheet($"<xsl:value-of select=\"{Deep(100)}\"/>"), options: o));
-        Assert.Equal("XSEC0002", T.Code(Sheet(Transform($"<xsl:value-of select=\"{Deep(100)}\"/>")), setup: Limits(new SecurityLimits { MaxExpressionDepth = 50 })));
+        Assert.Equal("XSEC0002", Code(Sheet($"<xsl:value-of select=\"{Deep(100)}\"/>"), options: o));
+        Assert.Equal("XSEC0002", Code(Sheet(Transform($"<xsl:value-of select=\"{Deep(100)}\"/>")), setup: Limits(new SecurityLimits { MaxExpressionDepth = 50 })));
     }
 
     [Fact]
     public void XslEvaluate_HonoursTheExpressionDepth()
     {
         string body = $"<xsl:evaluate xpath=\"'{Deep(100)}'\"/>";
-        Assert.Equal("1", T.Out(Sheet(body)));
-        Assert.Equal("XSEC0002", T.Code(Sheet(body), options: new XsltCompilerOptions { MaxExpressionDepth = 50 }));
+        Assert.Equal("1", Out(Sheet(body)));
+        Assert.Equal("XSEC0002", Code(Sheet(body), options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, MaxExpressionDepth = 50 }));
     }
 
     // ---------------------------------------------------------------- narrowing
@@ -271,10 +278,10 @@ public sealed class Sec9Tests
     public void RedactPaths_HidesTheHostPathInErrors()
     {
         string sheet = Sheet($"<xsl:value-of select=\"doc('{PrivateUri}')\"/>");
-        var plain = Assert.Throws<XsltDynamicException>(() => T.Run(sheet, setup: With(Redacting(false))));
+        var plain = Assert.Throws<XsltDynamicException>(() => Run(sheet, setup: With(Redacting(false))));
         Assert.Equal("XSEC0001", plain.ErrorCode);
         Assert.Contains("zz_private_sec9_dir", plain.Message);
-        var redacted = Assert.Throws<XsltDynamicException>(() => T.Run(sheet, setup: With(Redacting(true))));
+        var redacted = Assert.Throws<XsltDynamicException>(() => Run(sheet, setup: With(Redacting(true))));
         Assert.Equal("XSEC0001", redacted.ErrorCode);
         Assert.DoesNotContain("zz_private_sec9_dir", redacted.Message);
         Assert.Contains("secret.xml", redacted.Message);
@@ -284,10 +291,10 @@ public sealed class Sec9Tests
     [Fact]
     public void RedactPaths_HidesThePathInStaticErrors()
     {
-        var o = new XsltCompilerOptions { StylesheetResolver = _ => null };
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, StylesheetResolver = _ => null };
         o.Security.Redaction = new SecurityRedaction { RedactPaths = true };
         string sheet = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\"><xsl:include href=\"{PrivateUri}\"/></xsl:stylesheet>";
-        var e = Assert.ThrowsAny<XPathErrorException>(() => T.Compile(sheet, o));
+        var e = Assert.ThrowsAny<XPathErrorException>(() => Compile(sheet, o));
         Assert.DoesNotContain("zz_private_sec9_dir", e.Message);
     }
 
@@ -296,10 +303,10 @@ public sealed class Sec9Tests
     {
         string sheet = Sheet($"<xsl:message select=\"'reading {PrivateUri} now'\"/><xsl:message select=\"'drive C:\\zz_private_sec9_dir\\secret.xml.'\"/>");
         var plain = new List<string>();
-        T.Run(sheet, setup: t => { With(Redacting(false))(t); t.MessageHandler = plain.Add; });
+        Run(sheet, setup: t => { With(Redacting(false))(t); t.MessageHandler = plain.Add; });
         Assert.Contains(plain, m => m.Contains("zz_private_sec9_dir"));
         var redacted = new List<string>();
-        T.Run(sheet, setup: t => { With(Redacting(true))(t); t.MessageHandler = redacted.Add; });
+        Run(sheet, setup: t => { With(Redacting(true))(t); t.MessageHandler = redacted.Add; });
         Assert.All(redacted, m => Assert.DoesNotContain("zz_private_sec9_dir", m));
         Assert.Equal("reading [redacted]/secret.xml now", redacted[0]);
         Assert.Equal("drive [redacted]/secret.xml.", redacted[1]);
@@ -312,7 +319,7 @@ public sealed class Sec9Tests
         foreach (var setup in new[] { (Action<XsltTransformation>)(_ => { }), With(SecurityPolicy.Permissive), With(SecurityPolicy.Legacy) })
         {
             var seen = new List<string>();
-            T.Run(sheet, setup: t => { setup(t); t.MessageHandler = seen.Add; });
+            Run(sheet, setup: t => { setup(t); t.MessageHandler = seen.Add; });
             Assert.Equal(PrivateUri, seen.Single());
         }
     }
@@ -335,23 +342,23 @@ public sealed class Sec9Tests
     {
         var seen = new List<string>();
         void Setup(XsltTransformation t) { Limits(new SecurityLimits { MaxMessages = 3 })(t); t.MessageHandler = seen.Add; }
-        Assert.Equal("XSEC0002", T.Code(Sheet(FiveMessages), setup: Setup));
+        Assert.Equal("XSEC0002", Code(Sheet(FiveMessages), setup: Setup));
         Assert.Equal(3, seen.Count);
-        Assert.Equal("XSEC0002", T.Code(Sheet("<xsl:try>" + FiveMessages + "<xsl:catch>caught</xsl:catch></xsl:try>"), setup: Setup));
+        Assert.Equal("XSEC0002", Code(Sheet("<xsl:try>" + FiveMessages + "<xsl:catch>caught</xsl:catch></xsl:try>"), setup: Setup));
     }
 
     [Fact]
     public void MaxMessageCharacters_AbortsTheRun() =>
-        Assert.Equal("XSEC0002", T.Code(Sheet(FiveMessages), setup: Limits(new SecurityLimits { MaxMessageCharacters = 30 })));
+        Assert.Equal("XSEC0002", Code(Sheet(FiveMessages), setup: Limits(new SecurityLimits { MaxMessageCharacters = 30 })));
 
     [Fact]
     public void Messages_AreUnlimitedByDefault()
     {
         var seen = new List<string>();
-        T.Run(Sheet("<xsl:for-each select=\"1 to 2000\"><xsl:message select=\"'m'\"/></xsl:for-each>"), setup: t => t.MessageHandler = seen.Add);
+        Run(Sheet("<xsl:for-each select=\"1 to 2000\"><xsl:message select=\"'m'\"/></xsl:for-each>"), setup: t => t.MessageHandler = seen.Add);
         Assert.Equal(2000, seen.Count);
         seen.Clear();
-        T.Run(Sheet(FiveMessages), setup: t => { Limits(new SecurityLimits { MaxMessages = 5, MaxMessageCharacters = 5 * 12 })(t); t.MessageHandler = seen.Add; });
+        Run(Sheet(FiveMessages), setup: t => { Limits(new SecurityLimits { MaxMessages = 5, MaxMessageCharacters = 5 * 12 })(t); t.MessageHandler = seen.Add; });
         Assert.Equal(5, seen.Count);
     }
 
@@ -368,12 +375,12 @@ public sealed class Sec9Tests
             t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { MaxOutputCharacters = max } };
             t.ResultDocumentHandler = (uri, _) => got.Add(uri.AbsoluteUri);
         }
-        Assert.Equal("XSEC0002", T.Code(Sheet(BigResultDocument), setup: t => Setup(t, 100)));
+        Assert.Equal("XSEC0002", Code(Sheet(BigResultDocument), setup: t => Setup(t, 100)));
         Assert.Empty(got);
-        Assert.Null(T.Code(Sheet(BigResultDocument), setup: t => Setup(t, 100_000)));
+        Assert.Null(Code(Sheet(BigResultDocument), setup: t => Setup(t, 100_000)));
         Assert.Single(got);
         got.Clear();
-        Assert.Null(T.Code(Sheet(BigResultDocument), setup: t => Setup(t, null)));
+        Assert.Null(Code(Sheet(BigResultDocument), setup: t => Setup(t, null)));
         Assert.Single(got);
     }
 
@@ -382,19 +389,19 @@ public sealed class Sec9Tests
     {
         // No template or instruction steps are involved: only function calls and a for expression inside one XPath expression.
         const string heavy = "<xsl:value-of select=\"count(for $i in 1 to 100000 return string-length('x'))\"/>";
-        Assert.Equal("XSEC0003", T.Code(Sheet(heavy), setup: Limits(new SecurityLimits { MaxSteps = 1000 })));
-        Assert.Equal("100000", T.Out(Sheet(heavy), setup: Limits(new SecurityLimits { MaxSteps = 10_000_000 })));
-        Assert.Equal("100000", T.Out(Sheet(heavy)));
+        Assert.Equal("XSEC0003", Code(Sheet(heavy), setup: Limits(new SecurityLimits { MaxSteps = 1000 })));
+        Assert.Equal("100000", Out(Sheet(heavy), setup: Limits(new SecurityLimits { MaxSteps = 10_000_000 })));
+        Assert.Equal("100000", Out(Sheet(heavy)));
         // path steps
         string many = "<r>" + string.Concat(Enumerable.Repeat("<e><e/></e>", 50)) + "</r>";
-        Assert.Equal("XSEC0003", T.Code(Sheet("<xsl:value-of select=\"count(for $i in 1 to 500 return /r/e/e)\"/>"), many, Limits(new SecurityLimits { MaxSteps = 500 })));
+        Assert.Equal("XSEC0003", Code(Sheet("<xsl:value-of select=\"count(for $i in 1 to 500 return /r/e/e)\"/>"), many, Limits(new SecurityLimits { MaxSteps = 500 })));
     }
 
     [Fact]
     public void XPathEvaluator_NoBudget_NoChange()
     {
         const string heavy = "<xsl:value-of select=\"count(for $i in 1 to 1000 return string-length('x'))\"/>";
-        Assert.Equal("1000", T.Out(Sheet(heavy), setup: With(SecurityPolicy.Permissive)));
-        Assert.Equal("1000", T.Out(Sheet(heavy), setup: Limits(new SecurityLimits { MaxStringLength = 100 })));
+        Assert.Equal("1000", Out(Sheet(heavy), setup: With(SecurityPolicy.Permissive)));
+        Assert.Equal("1000", Out(Sheet(heavy), setup: Limits(new SecurityLimits { MaxStringLength = 100 })));
     }
 }

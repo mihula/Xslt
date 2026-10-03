@@ -277,7 +277,7 @@ public sealed class XQ8XsltHookTests : IDisposable
 
     private static string Transform(string xsl, Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null)
     {
-        var t = new XsltCompiler(options).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
+        var t = new XsltCompiler(options ?? new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
@@ -316,7 +316,7 @@ public sealed class XQ8XsltHookTests : IDisposable
         XQueryEngine.Install(new InMemoryModuleResolver().Add("urn:m", Module));
         string sheet = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:variable name=\"v\" static=\"yes\" select=\"load-xquery-module('urn:m')?variables(QName('urn:m','v'))\"/><xsl:template match=\"/\"><xsl:value-of select=\"$v\"/></xsl:template></xsl:stylesheet>";
         Assert.Equal("v", Transform(sheet));
-        var off = new XsltCompilerOptions();
+        var off = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
         off.Security.Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform;
         Assert.Equal("XSEC0005", Assert.ThrowsAny<XPathErrorException>(() => Transform(sheet, options: off)).ErrorCode);
         var restricted = new XsltCompilerOptions { Security = XsltSecurityOptions.From(SecurityPolicy.Restricted) };

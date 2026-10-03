@@ -35,7 +35,7 @@ public sealed class Sec7Tests : IDisposable
 
     private string Out(string body, Action<XsltTransformation>? setup = null)
     {
-        var t = T.Compile(T.Body(body), new XsltCompilerOptions(), Main).CreateTransformation();
+        var t = T.Compile(T.Body(body), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
@@ -139,7 +139,7 @@ public sealed class Sec7Tests : IDisposable
         string alias = Path.Combine(_root, "siteAlias");
         if (!TryLinkDirectory(alias, _site)) return;
         string main = new Uri(Path.Combine(alias, "main.xsl")).AbsoluteUri;
-        var t = T.Compile(T.Body($"<xsl:value-of select=\"doc('{new Uri(Path.Combine(alias, "data.xml")).AbsoluteUri}')\"/>"), new XsltCompilerOptions(), main).CreateTransformation();
+        var t = T.Compile(T.Body($"<xsl:value-of select=\"doc('{new Uri(Path.Combine(alias, "data.xml")).AbsoluteUri}')\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }, main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         Assert.Contains("site", t.Transform().Serialize());
     }
@@ -227,7 +227,7 @@ public sealed class Sec7Tests : IDisposable
     {
         string sheet = T.Sheet("<xsl:template match=\"/\"><xsl:result-document href=\"s.xml\"><out/></xsl:result-document></xsl:template>").Replace("version=\"2.0\"", "version=\"3.0\"");
         File.WriteAllText(Path.Combine(_site, "s.xml"), "keep");
-        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
+        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
         var t = T.Compile(sheet, o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         t.BaseOutputUri = new Uri(Path.Combine(_site, "out.xml"));

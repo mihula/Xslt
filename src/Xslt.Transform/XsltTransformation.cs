@@ -33,7 +33,7 @@ public sealed partial class XsltTransformation
     public XsltSecurityOptions Security
     {
         get => _security ??= XsltSecurityOptions.From(_policy);
-        set { _security = value; if (value == null) _policy = SecurityPolicy.Legacy; }
+        set { _security = value; if (value == null) _policy = SecurityPolicy.Restricted; }
     }
 
     /// <summary>The initial context item (usually a document node, but any item); may be null when <see cref="InitialTemplate"/> is used.</summary>

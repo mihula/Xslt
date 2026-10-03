@@ -35,7 +35,7 @@ public class CallTemplateTests
         Assert.Equal("5000", T.Out(T.Sheet(
             "<xsl:template match=\"/\"><xsl:call-template name=\"count\"/></xsl:template>" +
             "<xsl:template name=\"count\"><xsl:param name=\"n\" select=\"0\"/><xsl:choose><xsl:when test=\"$n = 5000\"><xsl:value-of select=\"$n\"/></xsl:when>" +
-            "<xsl:otherwise><xsl:call-template name=\"count\"><xsl:with-param name=\"n\" select=\"$n + 1\"/></xsl:call-template></xsl:otherwise></xsl:choose></xsl:template>")));
+            "<xsl:otherwise><xsl:call-template name=\"count\"><xsl:with-param name=\"n\" select=\"$n + 1\"/></xsl:call-template></xsl:otherwise></xsl:choose></xsl:template>"), options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }));
 
     [Fact]
     public void CallTemplate_UnknownTemplate_IsXTSE0650() =>

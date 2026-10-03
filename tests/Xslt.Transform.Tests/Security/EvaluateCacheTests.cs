@@ -60,7 +60,7 @@ public sealed class EvaluateCacheTests
     [Fact]
     public void DistinctExpressionTexts_DoNotGrowTheCacheBeyondItsBound()
     {
-        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(., ' + 1')\"/>"));
+        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(., ' + 1')\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
         string expected = (Distinct * (long)(Distinct + 1) / 2 + Distinct).ToString();
         Assert.Equal(expected, Run(exe));
         var instruction = Assert.Single(Reachable<EvaluateInstruction>(exe.Model));
@@ -73,7 +73,7 @@ public sealed class EvaluateCacheTests
     public void DistinctBaseUris_DoNotGrowTheCacheBeyondItsBound()
     {
         // the base URI is part of the key and is as much input as the text
-        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"'string-length(static-base-uri()) - 9'\" base-uri=\"http://x/{.}\"/>"));
+        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"'string-length(static-base-uri()) - 9'\" base-uri=\"http://x/{.}\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
         long expected = 0;
         for (int i = 1; i <= Distinct; i++) expected += i.ToString().Length;
         Assert.Equal(expected.ToString(), Run(exe));
@@ -83,7 +83,7 @@ public sealed class EvaluateCacheTests
     [Fact]
     public void FewExpressions_StayCached()
     {
-        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(. mod 3, ' + 1')\"/>"));
+        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(. mod 3, ' + 1')\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
         Run(exe);
         Assert.Equal(3, Assert.Single(Reachable<EvaluateInstruction>(exe.Model)).CachedExpressions);
     }
@@ -92,7 +92,7 @@ public sealed class EvaluateCacheTests
     public void ConcurrentRunsOfOneExecutable_ShareTheCacheSafely()
     {
         // 8 runs at once, each with misses (distinct texts), hits (repeated texts) and several overflows of the bound: correct results, no deadlock, the bound holds
-        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(., ' + 1')\"/><xsl:evaluate xpath=\"concat(. mod 7, ' * 0')\"/>"));
+        var exe = T.Compile(Sheet("<xsl:evaluate xpath=\"concat(., ' + 1')\"/><xsl:evaluate xpath=\"concat(. mod 7, ' * 0')\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
         string expected = (Distinct * (long)(Distinct + 1) / 2 + Distinct).ToString();
         var results = new string[8];
         var threads = Enumerable.Range(0, results.Length).Select(i => new Thread(() => results[i] = Run(exe))).ToList();

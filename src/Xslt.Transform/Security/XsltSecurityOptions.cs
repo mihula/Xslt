@@ -4,8 +4,8 @@ namespace Xslt.Transform;
 
 /// <summary>
 /// Mutable builder of the immutable <see cref="SecurityPolicy"/>: XML parsing limits, which resources the built-in loaders may read and where
-/// <c>xsl:result-document</c> may write. <see cref="Build"/> freezes it, <see cref="ToBuilder"/> and <see cref="From"/> go back. The defaults equal
-/// <see cref="SecurityPolicy.Legacy"/>; see docs/security.md. Resolvers and handlers supplied by the host are trusted.
+/// <c>xsl:result-document</c> may write. <see cref="Build"/> freezes it, <see cref="ToBuilder"/> and <see cref="From"/> go back. The property defaults of
+/// <c>new XsltSecurityOptions()</c> equal <see cref="SecurityPolicy.Legacy"/>; <see cref="XsltCompilerOptions.Security"/> starts from <see cref="Restricted"/> instead (SEC10a); see docs/security.md. Resolvers and handlers supplied by the host are trusted.
 /// </summary>
 public sealed class XsltSecurityOptions
 {
@@ -47,6 +47,12 @@ public sealed class XsltSecurityOptions
 
     /// <summary>The preset <see cref="SecurityPolicy.Permissive"/> as a builder: everything local is allowed, DTDs with external subsets are loaded; the network stays off. For trusted inputs and conformance testing.</summary>
     public static XsltSecurityOptions Permissive => From(SecurityPolicy.Permissive);
+
+    /// <summary>The preset <see cref="SecurityPolicy.Restricted"/> as a builder: the secure preset for untrusted stylesheets and documents (the default of <see cref="XsltCompilerOptions.Security"/> since SEC10a).</summary>
+    public static XsltSecurityOptions Restricted => From(SecurityPolicy.Restricted);
+
+    /// <summary>The preset <see cref="SecurityPolicy.Legacy"/> as a builder: the behaviour before SEC10a (files below the base directories for reading and writing, no limits, dynamic evaluation and <c>fn:transform</c> on). The migration path for hosts that relied on the old default.</summary>
+    public static XsltSecurityOptions Legacy => From(SecurityPolicy.Legacy);
 
     /// <summary>A builder initialised from <paramref name="policy"/>.</summary>
     public static XsltSecurityOptions From(SecurityPolicy policy)

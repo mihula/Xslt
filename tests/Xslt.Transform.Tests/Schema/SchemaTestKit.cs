@@ -58,7 +58,7 @@ internal static class SchemaTestKit
     }
 
     public static XsltCompilerOptions Aware(XsdSchemaSet? set = null, XsltProcessorVersion version = XsltProcessorVersion.Xslt20) =>
-        new() { SchemaAware = true, SchemaSet = set, ProcessorVersion = version };
+        new() { Security = XsltSecurityOptions.Legacy, SchemaAware = true, SchemaSet = set, ProcessorVersion = version };
 
     public static string Sheet(string body, string version = "2.0", string attrs = "") =>
         $"<xsl:stylesheet version=\"{version}\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:e=\"urn:e\" exclude-result-prefixes=\"#all\" {attrs}>{body}</xsl:stylesheet>";
