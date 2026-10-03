@@ -163,6 +163,44 @@ public sealed class HostServicesTests
     }
 
     [Fact]
+    public void CopyOfAContextWithLoaderAndGlobals_AllocatesAsMuchAsACopyOfAPlainContext_LIM4b()
+    {
+        long plain = BytesPerCopy(new DynamicContext((IItem?)null));
+        var withBoth = new DynamicContext((IItem?)null) { XQueryLoader = Hook<IXQueryModuleLoader>(), GlobalVariables = (_, _) => null };
+        long both = BytesPerCopy(withBoth);
+        Assert.True(plain == both, $"plain {plain}, with loader and globals {both}");
+        Assert.True(withBoth.HasExplicitXQueryLoader);
+        Assert.False(new DynamicContext((IItem?)null).HasExplicitXQueryLoader);
+    }
+
+    [Fact]
+    public void NoSideTableKeyedByDynamicContext_Remains_LIM4b()
+    {
+        // invariant I7: the loader and the global-variable hook live in the holder, there is no ConditionalWeakTable keyed by the context any more
+        var tables = typeof(DynamicContext).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+            .Where(f => f.FieldType.IsGenericType && f.FieldType.GetGenericTypeDefinition() == typeof(System.Runtime.CompilerServices.ConditionalWeakTable<,>));
+        Assert.Empty(tables);
+    }
+
+    [Fact]
+    public void LoaderAndGlobals_SurviveASecurityChange_AndSecuritySurvivesThem()
+    {
+        var loader = Hook<IXQueryModuleLoader>();
+        Func<QName, DynamicContext, ISequence?> globals = (_, _) => null;
+        var c = new DynamicContext((IItem?)null) { XQueryLoader = loader, GlobalVariables = globals };
+        c.Security = SecurityPolicy.Restricted;
+        Assert.Same(loader, c.XQueryLoader);
+        Assert.Same(globals, c.GlobalVariables);
+        Assert.NotNull(c.Security);
+        c.Security = null;
+        Assert.Same(loader, c.XQueryLoader);
+        Assert.Same(globals, c.GlobalVariables);
+        c.GlobalVariables = null;
+        Assert.Null(c.GlobalVariables);
+        Assert.Same(loader, c.XQueryLoader);
+    }
+
+    [Fact]
     public void CopyOfAContextWithHostSecurity_AllocatesAsMuchAsACopyOfAPlainContext()
     {
         long plain = BytesPerCopy(new DynamicContext((IItem?)null));

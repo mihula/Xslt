@@ -47,8 +47,9 @@ public sealed class Lim4aXsltModuleTests : IDisposable
     private string Run(string fn, SecurityPolicy policy)
     {
         var sc = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).BaseUri(new Uri(Path.Combine(_site, "main.xsl")).AbsoluteUri).Build();
-        var ctx = new DynamicContext((IItem?)null) { Static = sc, XQueryLoader = new XQueryModuleHost(null, policy) };
+        var ctx = new DynamicContext((IItem?)null) { Static = sc };
         AsRunContext(ctx, policy);
+        ctx.XQueryLoader = new XQueryModuleHost(null, policy);   // LIM4b: the loader lives in the holder, so it is set after the holder of the run is installed (a replaced holder starts empty)
         string query = $"load-xquery-module('urn:m', map{{'location-hints': 'rebase.xqm'}})?functions?(QName('urn:m','{fn}'))?0()";
         try { return string.Join(" ", XPathExpression.Compile(query, sc).Evaluate(ctx).Select(i => i.StringValue)); }
         catch (XPathErrorException e) { return e.ErrorCode; }
