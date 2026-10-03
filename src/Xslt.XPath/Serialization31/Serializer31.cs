@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 
@@ -13,15 +14,22 @@ namespace Xslt.XPath.Serialization31;
 public static class Serializer31
 {
     /// <summary>Serializes <paramref name="items"/> as text.</summary>
-    public static string Serialize(ISequence items, SerializationParameters p)
+    public static string Serialize(ISequence items, SerializationParameters p) => Serialize(items, p, null);
+
+    /// <summary>SECREV2-3: as above; the xml, xhtml, html and text methods stop at <paramref name="maxLength"/> characters (XSEC0002), counting indentation, and every result is checked against it.</summary>
+    internal static string Serialize(ISequence items, SerializationParameters p, long? maxLength)
     {
+        string r;
         switch (p.Method)
         {
-            case "json": return Json(items, p);
-            case "adaptive": return NormalizeText(Adaptive(items, p), p);
+            case "json": r = Json(items, p); break;
+            case "adaptive": r = NormalizeText(Adaptive(items, p), p); break;
             default:
-                return new MarkupWriter(p).Write(Normalize(items, p));
+                r = new MarkupWriter(p, maxLength).Write(Normalize(items, p));
+                break;
         }
+        if (maxLength is { } max) Security.LimitChecks.String(r.Length, max);
+        return r;
     }
 
     private static string NormalizeText(string s, SerializationParameters p) => p.NormalizationForm switch
@@ -34,7 +42,9 @@ public static class Serializer31
     };
 
     /// <summary>Resolves the <c>$params</c> argument of <c>fn:serialize</c> (a map or an <c>output:serialization-parameters</c> element) and serializes.</summary>
-    public static string Serialize(ISequence items, IItem? parameters)
+    public static string Serialize(ISequence items, IItem? parameters) => Serialize(items, parameters, null);
+
+    internal static string Serialize(ISequence items, IItem? parameters, long? maxLength)
     {
         var p = parameters switch
         {
@@ -43,7 +53,7 @@ public static class Serializer31
             XdmNode { Kind: NodeKind.Element } e => SerializationParameters.FromElement(e),
             _ => throw new XPathException("XPTY0004", "The serialization parameters must be a map or an output:serialization-parameters element"),
         };
-        return Serialize(items, p);
+        return Serialize(items, p, maxLength);
     }
 
     // ------------------------------------------------------------------ sequence normalization (xml, xhtml, html, text)
@@ -299,5 +309,5 @@ public sealed class StandaloneSerializerHook : ISerializerHook
 {
     public static readonly StandaloneSerializerHook Instance = new();
 
-    public string Serialize(ISequence items, IItem? parameters, DynamicContext context) => Serializer31.Serialize(items, parameters);
+    public string Serialize(ISequence items, IItem? parameters, DynamicContext context) => Serializer31.Serialize(items, parameters, LimitChecks.MaxString(context));
 }

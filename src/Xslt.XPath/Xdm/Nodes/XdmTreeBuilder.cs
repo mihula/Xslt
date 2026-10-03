@@ -32,6 +32,7 @@ public sealed class XdmTreeBuilder
     private char[] _text = new char[256];
     private char[] _misc = new char[64];
     private int _textLen, _miscLen, _count;
+    private readonly long _maxNodes;   // SECREV2-4: checked where the node arrays grow (so at most twice over) and at Complete; long.MaxValue: unlimited
     private readonly List<QName> _names = [];
     private readonly Dictionary<(string, string, string), int> _nameMap = [];
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
@@ -64,6 +65,7 @@ public sealed class XdmTreeBuilder
     {
         _baseUri = baseUri;
         _standalone = options?.StandaloneRoot ?? false;
+        _maxNodes = options?.MaxNodes ?? long.MaxValue;
         int d = NewNode(NodeKind.Document, -1, -1);
         _vStart[d] = 0;
         _open.Push(d);
@@ -333,6 +335,7 @@ public sealed class XdmTreeBuilder
     public XdmDocument Complete()
     {
         if (_open.Count != 1) throw new InvalidOperationException("Unclosed element");
+        if (_count > _maxNodes) TooManyNodes();
         if (_standalone) return CompleteStandalone();
         _end[0] = _count;
         _vLen[0] = _textLen;
@@ -457,6 +460,7 @@ public sealed class XdmTreeBuilder
     {
         if (_count == _kind.Length)
         {
+            if (_count > _maxNodes) TooManyNodes();
             int n = _count * 2;
             Array.Resize(ref _kind, n); Array.Resize(ref _name, n); Array.Resize(ref _parent, n); Array.Resize(ref _end, n);
             Array.Resize(ref _vStart, n); Array.Resize(ref _vLen, n); Array.Resize(ref _attrCount, n);
@@ -466,6 +470,8 @@ public sealed class XdmTreeBuilder
         _end[i] = 0; _vStart[i] = 0; _vLen[i] = 0; _attrCount[i] = 0;
         return i;
     }
+
+    private void TooManyNodes() => throw Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The tree has more than {_maxNodes} nodes (MaxNodes)");
 
     private void SetMisc(int i, string value)
     {

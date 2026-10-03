@@ -145,7 +145,7 @@ internal static class XPath10Compat
     /// fn:number applied to both items for the relational operators, or when either item is numeric, and with the ordinary
     /// XPath 2.0 general comparison rules in all other cases (so xs:string against xs:boolean is still XPTY0004).
     /// </summary>
-    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, XPathCollation? collation = null)
+    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, XPathCollation? collation = null, Security.ExecutionBudget? budget = null)
     {
         var vop = ToValueOp(op);
         if (IsSingleBoolean(a) || IsSingleBoolean(b))
@@ -156,6 +156,7 @@ internal static class XPath10Compat
         for (int j = 0; j < nb; j++) bAtoms[j] = Atomics.AtomizeItem(b[j]);
         for (int i = 0; i < na; i++)
         {
+            budget?.Tick(nb);   // SECREV2-1 (limits only)
             var x = Atomics.AtomizeItem(a[i]);
             for (int j = 0; j < nb; j++)
                 if (Pair(vop, x, bAtoms[j], collation)) return true;

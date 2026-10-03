@@ -332,9 +332,9 @@ public static partial class XPathEvaluator
             case BinaryOp.And:
                 return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
-                if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation));
+                if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, c.Limits?.Budget));
                 if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
-                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, b.Left is VarRef, b.Right is VarRef, c.Namespaces, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31));
+                return XsBoolean.Of(Atomics.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, b.Left is VarRef, b.Right is VarRef, c.Namespaces, c.Static.LanguageVersion >= XPathLanguageVersion.XPath31, c.Limits?.Budget));
             case >= BinaryOp.ValEq and <= BinaryOp.ValGe:
                 {
                     var ls = Eval(b.Left, c);
@@ -896,6 +896,8 @@ public static partial class XPathEvaluator
             if (!IsNcName(s)) throw new XPathException("FORG0001", $"Invalid xs:QName \"{s}\"");
             return new XsQName(new QName(c.Namespaces?.DefaultElementNamespace ?? "", s));
         }
+        if (c.Limits is { } lim && a is XsString or XsUntypedAtomic && (target == XsType.Decimal || Atomics.IsIntegerFamily(target)))
+            Security.LimitChecks.NumberLexical(a.StringValue.Length, lim.MaxStringLength);   // SECREV2-2: policy only
         return Atomics.Cast(a, target);
     }
 

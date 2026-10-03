@@ -40,7 +40,7 @@ internal static class FormattingAdapter
             string? lang = a.Length > 2 ? FormattingFunctions.StringArg(a[2], name) : null;
             string? calendar = a.Length > 3 ? FormattingFunctions.StringArg(a[3], name) : null;
             string? place = a.Length > 4 ? FormattingFunctions.StringArg(a[4], name) : null;
-            return XsString.Of(XP.DateFormatter.Format(v, picture, lang, calendar, place, c.Namespaces));
+            return XsString.Of(XP.DateFormatter.Format(v, picture, lang, calendar, place, c.Namespaces, XPath.Security.LimitChecks.MaxString(c)));
         });
     }
 

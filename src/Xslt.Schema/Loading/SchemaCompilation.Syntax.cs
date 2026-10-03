@@ -10,11 +10,18 @@ internal sealed partial class SchemaCompilation
 {
     private static readonly Dictionary<string, HashSet<string>> WordSets = [];
 
+    private const int MaxWordSets = 1024;
+
     private static HashSet<string> Words(string s)
     {
         lock (WordSets)
         {
-            if (!WordSets.TryGetValue(s, out var set)) WordSets[s] = set = new(s.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            // SECREV2 (suspected): a cache keyed by text that schemas supply must not grow without bound in a long-lived host; the entries are cheap to rebuild.
+            if (!WordSets.TryGetValue(s, out var set))
+            {
+                if (WordSets.Count >= MaxWordSets) WordSets.Clear();
+                WordSets[s] = set = new(s.Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+            }
             return set;
         }
     }

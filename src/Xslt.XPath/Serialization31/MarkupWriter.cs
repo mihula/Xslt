@@ -53,8 +53,11 @@ internal sealed class MarkupWriter
     private readonly Func<int, bool>? _canEncode;
     private readonly StringBuilder _sb = new();
 
-    public MarkupWriter(SerializationParameters p)
+    private readonly long _max;   // SECREV2-3: the longest text this writer may produce (long.MaxValue: no limit)
+
+    public MarkupWriter(SerializationParameters p, long? maxLength = null)
     {
+        _max = maxLength ?? long.MaxValue;
         _p = p;
         _method = p.Method;
         _html = _method == "html";
@@ -169,6 +172,7 @@ internal sealed class MarkupWriter
 
     private void WriteNode(INode node, Dictionary<string, string> scope, int depth, bool indentOk, bool raw = false)
     {
+        if (_sb.Length > _max) TooLong();
         switch (node.Kind)
         {
             case NodeKind.Element: WriteElement(node, scope, depth, indentOk, raw); break;
@@ -333,7 +337,13 @@ internal sealed class MarkupWriter
         _sb.Append("</").Append(elementName).Append('>');
     }
 
-    private void Newline(int depth) => _sb.Append('\n').Append(' ', 2 * depth);
+    private void Newline(int depth)
+    {
+        _sb.Append('\n').Append(' ', 2 * depth);
+        if (_sb.Length > _max) TooLong();   // SECREV2-3: indentation is quadratic in the depth of a tree and counted nowhere else
+    }
+
+    private void TooLong() => throw Security.SecurityPolicyException.LimitExceeded($"The serialized text exceeds the limit of {_max} characters (MaxStringLength)");
 
     private void WriteMeta()
     {

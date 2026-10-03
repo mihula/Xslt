@@ -38,7 +38,7 @@ internal static class AnalyzeString
         var rx = RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
         if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
 
-        var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true });
+        var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true, MaxNodes = LimitChecks.MaxNodes(c) });
         b.StartElement(ResultName);
         b.Namespace("", FunctionLibrary.FnNamespace);
         int last = 0;

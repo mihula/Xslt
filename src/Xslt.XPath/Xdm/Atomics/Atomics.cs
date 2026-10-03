@@ -735,7 +735,7 @@ public static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
+    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false, Security.ExecutionBudget? budget = null)
     {
         var vop = ToValueOp(op);
         if (ContainsArray(a)) { a = AtomizeToSequence(a); aIsStable = false; }
@@ -762,6 +762,7 @@ public static partial class Atomics
         var bAtoms = Atomize(b);
         for (int i = 0; i < na; i++)
         {
+            budget?.Tick(bAtoms.Length);   // SECREV2-1: the pair loop is quadratic; charge one row of pairs and poll the clock (limits only)
             var x = AtomizeItem(a[i]);
             for (int j = 0; j < bAtoms.Length; j++)
                 if (GeneralPair(vop, x, bAtoms[j], collation, namespaces, binaryOrdering)) return true;

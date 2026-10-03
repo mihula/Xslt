@@ -53,9 +53,13 @@ public sealed class XdmResult
 
     public void Serialize(TextWriter writer) => Write(Serialization, writer);
 
+    /// <summary>SECREV2-3: the most characters <see cref="Serialize()"/> may write (<c>MaxOutputCharacters</c> of the run that made this result), counting what the serializer adds (indentation); null: no limit.</summary>
+    internal long? SerializedLimit { get; set; }
+
     private void Write(SerializationParameters parameters, TextWriter writer)
     {
         ThrowIfStreamed();
+        if (SerializedLimit is { } limit && parameters.Indent) writer = new Output.LimitedTextWriter(writer, limit);   // only indentation adds text that the tree count cannot see; no wrapper (no allocation) otherwise
         if (ItemMode && ResultSequence != null) ItemSerialization.Write(ResultSequence, parameters, writer);
         else if (parameters.IsItemMethod) ItemSerialization.Write(XdmSequence.Of(Root), parameters, writer);
         else if (Events != null) Serializer.Write(Events, parameters, writer);

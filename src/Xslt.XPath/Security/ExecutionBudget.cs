@@ -19,6 +19,8 @@ public sealed class ExecutionBudget
     private readonly CancellationToken _token;
     private int _depth = -1;   // the entry call of the run (outermost template or function) is not a recursion
     private readonly int _maxDepth;   // int.MaxValue: no recursion limit
+    private long _nodeFuel = long.MaxValue;   // SECREV2-4: nodes that XQuery constructors may still build in this run (MaxNodes); long.MaxValue: not counted
+    private long _maxNodes = long.MaxValue;
 
     private ExecutionBudget(long? maxSteps, TimeSpan? timeout, CancellationToken token, int? maxDepth)
     {
@@ -38,7 +40,26 @@ public sealed class ExecutionBudget
         maxSteps == null && wallClockTimeout == null && maxRecursionDepth == null && !token.CanBeCanceled ? null : new ExecutionBudget(maxSteps, wallClockTimeout, token, maxRecursionDepth);
 
     /// <summary>The budget for <paramref name="limits"/> (<c>MaxSteps</c>, <c>WallClockTimeout</c>, <c>MaxRecursionDepth</c>) and <paramref name="token"/>; null when unlimited.</summary>
-    public static ExecutionBudget? Create(SecurityLimits limits, CancellationToken token = default) => Create(limits.MaxSteps, limits.WallClockTimeout, token, limits.MaxRecursionDepth);
+    public static ExecutionBudget? Create(SecurityLimits limits, CancellationToken token = default)
+    {
+        var b = Create(limits.MaxSteps, limits.WallClockTimeout, token, limits.MaxRecursionDepth);
+        if (limits.MaxNodes is { } nodes)
+        {
+            // SECREV2-4: a policy with MaxNodes gets a budget even without any other limit, so that the nodes built by XQuery constructors are counted per run.
+            b ??= new ExecutionBudget(null, null, token, null);
+            b._maxNodes = nodes; b._nodeFuel = nodes;
+        }
+        return b;
+    }
+
+    /// <summary>
+    /// SECREV2-4: counts <paramref name="count"/> nodes built by an XQuery element or document constructor against <c>MaxNodes</c> for the whole run (XSEC0002 when exceeded);
+    /// a constructor builds a tree of its own, so the per-tree check alone cannot see ten million small elements.
+    /// </summary>
+    internal void CountNodes(long count)
+    {
+        if ((_nodeFuel -= count) < 0) throw SecurityPolicyException.LimitExceeded($"More than {_maxNodes} nodes were constructed (MaxNodes)");
+    }
 
     /// <summary>
     /// SEC12 (F6): enters one template rule or stylesheet function call. More than <c>MaxRecursionDepth</c> calls inside the outermost one is <c>XSEC0002</c>, long before the stack guard would fire.
