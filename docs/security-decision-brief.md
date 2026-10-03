@@ -224,7 +224,7 @@ Consequences. Cost: one small shared object per run, only when the limit is set.
 
 **(c) Recommendation: B.** It closes the multiplication with no new API. Reconsider C only if a host reports file-count floods.
 
-**Status: implemented (step 4d)** together with RT-10: `OutputCounter` on `RunState`, passed to `FinalSinks.Limit` at the three sink creation sites; character-map replacements count at their replacement length. Tests in `RedTeamStep4Tests`.
+**Status: implemented (step 4d)** together with RT-10: `OutputCounter` on `RunState`, passed to `FinalSinks.Limit` at the three sink creation sites; character-map replacements count at their replacement length. Tests in `RedTeamStep4Tests`. Allocation note (quick, default path): `RunState` gained one reference field for the counter, so each XSLT run allocates 8 bytes more (27 of 54 scenarios no longer byte-identical; total 384 414.8 against 384 415.0 KB, +0.00 percent; the zero-cost pair optin-off-plain and optin-off-explicit stay equal); a design without the field would need the counter in an object that exists only with a limit, which MaxOutputCharacters alone does not create today.
 
 **(d) Implementation.** A per-run counter object passed to `FinalSinks.Limit`; a test with two result documents that together exceed the limit; the "per final result" sentences of [security.md](security.md) rewritten. Gate: `Sec9Tests`, hostile output-flood tests, `quick --compare` byte-identical.
 
