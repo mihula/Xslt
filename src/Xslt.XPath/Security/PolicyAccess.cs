@@ -11,8 +11,10 @@ namespace Xslt.XPath.Security;
 /// starts whenever a host sets <see cref="DynamicContext.Security"/> and for every XSLT run. Nothing is static, so nothing leaks between runs or tenants.
 /// The execution budget and the limits the evaluator reads are not here: they are the <see cref="RunLimits"/> of the same holder.
 /// </summary>
-internal class SecurityState(SecurityPolicy policy, bool xsltRun = false)
+internal class SecurityState(SecurityPolicy policy, bool xsltRun = false, bool isDefault = false)
 {
+    /// <summary>SEC10b: true for the state an entry point attaches when the host set no policy (<see cref="SecurityPolicy.Legacy"/> access rules, one document cache per evaluation). It is not a host policy: <see cref="DynamicContext.Security"/> stays null, so the feature switches (<c>fn:transform</c>, <c>fn:load-xquery-module</c>) see no policy.</summary>
+    public bool Implicit { get; } = isDefault;
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
     public SecurityPolicy Policy { get; } = policy;
@@ -25,7 +27,7 @@ internal class SecurityState(SecurityPolicy policy, bool xsltRun = false)
 /// the compiler; a <c>declare base-uri</c> of the query does not move the roots), a static expression of a stylesheet (the module, not an <c>xml:base</c>), and anything that runs
 /// inside another run (the roots of that run). A subclass, so that the state of an XSLT run does not grow; the scope is built on the first read.
 /// </summary>
-internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited) : SecurityState(policy)
+internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBaseUri, AccessScope? inherited, bool isDefault = false) : SecurityState(policy, false, isDefault)
 {
     private AccessScope? _scope = inherited?.Under(policy);
     public AccessScope Scope => _scope ??= new AccessScope(Policy, [rootBaseUri]);
@@ -39,15 +41,12 @@ internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBas
 internal static class PolicyAccess
 {
     /// <summary>
-    /// THE SWITCH (SEC10 flips it). False: a context without a policy keeps the behaviour before SEC8 (<c>doc()</c> and <c>json-doc()</c> read any local file; <c>unparsed-text*</c> need a resolver).
-    /// True: such a context is treated as if it carried <see cref="SecurityPolicy.Legacy"/>: local files only below the directory of the static base URI, no network, XSEC0001 otherwise.
+    /// The policy in force: the context's, else <see cref="SecurityPolicy.Legacy"/> (SEC10b): a context without a policy reads local files only below the directory of the static base URI, no network,
+    /// XSEC0001 otherwise. There is no unpoliced path any more. Limits and features of a host policy do not apply to such a context (<see cref="DynamicContext.Security"/> stays null).
     /// </summary>
-    internal static readonly bool PolicyRequiredWithoutHost = false;
+    public static SecurityPolicy Effective(DynamicContext c) => c.SecurityState?.Policy ?? SecurityPolicy.Legacy;
 
-    /// <summary>The policy in force: the context's, else <see cref="SecurityPolicy.Legacy"/> when <see cref="PolicyRequiredWithoutHost"/>, else null (legacy behaviour).</summary>
-    public static SecurityPolicy? Effective(DynamicContext c) => c.SecurityState?.Policy ?? (PolicyRequiredWithoutHost ? SecurityPolicy.Legacy : null);
-
-    private static SecurityState StateFor(DynamicContext c, SecurityPolicy policy) => c.SecurityState ?? c.EnsureSecurityState(policy);
+    private static SecurityState StateFor(DynamicContext c, SecurityPolicy policy) => c.SecurityState ?? c.EnsureSecurityState(policy, isDefault: true);
 
     /// <summary>
     /// The access scope of a read in the context <paramref name="c"/> under <paramref name="policy"/>: the roots its host fixed (<see cref="RootedSecurityState"/>), else the directory of
@@ -67,13 +66,12 @@ internal static class PolicyAccess
     }
 
     /// <summary>
-    /// Reads the text resource <paramref name="uri"/> under the policy of the context (UTF-8 unless a byte order mark or <paramref name="encodingName"/> says otherwise). Returns false when
-    /// there is no policy (the caller keeps its legacy behaviour). FOUT1170 when it cannot be read, FOUT1190 for decoding errors and unsupported encodings, XSEC0001 when denied.
+    /// Reads the text resource <paramref name="uri"/> under the policy of the context (UTF-8 unless a byte order mark or <paramref name="encodingName"/> says otherwise). FOUT1170 when it cannot be read, FOUT1190 for decoding errors and unsupported encodings, XSEC0001 when denied.
     /// </summary>
-    public static bool TryReadText(DynamicContext c, string uri, string? encodingName, string fn, bool xmlCharsOnly, out string text)
+    public static string ReadText(DynamicContext c, string uri, string? encodingName, string fn, bool xmlCharsOnly)
     {
-        text = "";
-        if (Effective(c) is not { } policy) return false;
+        string text;
+        var policy = Effective(c);
         if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) throw new XPathException("FOUT1170", ScopeFor(c, policy).Redact($"{fn}: invalid URI '{uri}'"));
         Encoding? encoding = null;
         if (encodingName != null)
@@ -83,7 +81,7 @@ internal static class PolicyAccess
         }
         var state = StateFor(c, policy);
         var key = (u.AbsoluteUri, encodingName ?? "");
-        if (state.Texts != null && state.Texts.TryGetValue(key, out var cached)) { text = cached; return true; }
+        if (state.Texts != null && state.Texts.TryGetValue(key, out var cached)) return cached;
         var scope = ScopeFor(c, policy);
         try
         {
@@ -102,7 +100,7 @@ internal static class PolicyAccess
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
         if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathException("FOUT1190", scope.Redact($"{fn}: '{uri}' contains characters that are not valid in XML"));
         (state.Texts ??= [])[key] = text;
-        return true;
+        return text;
     }
 
     private static bool AllXmlChars(string s)

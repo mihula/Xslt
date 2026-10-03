@@ -155,7 +155,7 @@ public sealed class DynamicContext
     /// </summary>
     public Xslt.XPath.Security.SecurityPolicy? Security
     {
-        get => _host?.Security?.Policy;
+        get => _host?.Security is { Implicit: false } state ? state.Policy : null;   // the default state of an entry point (SEC10b) is not a host policy
         set
         {
             if (value == null) { if (_host?.Security != null) Host = _host.WithSecurity(null, null); }
@@ -168,8 +168,21 @@ public sealed class DynamicContext
     /// the run or compilation this evaluation is part of). The static base URI of the expressions, which their author controls, plays no part (see <c>RootedSecurityState</c>).
     /// The budget this context already ticks stays: a run that loads a module is still one run.
     /// </summary>
-    internal void SetRootedSecurity(Xslt.XPath.Security.SecurityPolicy policy, string? rootBaseUri, Xslt.XPath.Security.AccessScope? inherited = null) =>
-        AttachSecurity(new Xslt.XPath.Security.RootedSecurityState(policy, rootBaseUri, inherited));
+    internal void SetRootedSecurity(Xslt.XPath.Security.SecurityPolicy policy, string? rootBaseUri, Xslt.XPath.Security.AccessScope? inherited = null, bool isDefault = false) =>
+        AttachSecurity(new Xslt.XPath.Security.RootedSecurityState(policy, rootBaseUri, inherited, isDefault));
+
+    /// <summary>
+    /// SEC10b, for a context an entry point owns (a copy it made): gives it a fresh execution budget when it has none and either <paramref name="token"/> can be cancelled or its policy sets a step, time or
+    /// depth limit. A context that already has a budget (it belongs to a run) keeps it.
+    /// </summary>
+    internal void AttachBudget(CancellationToken token)
+    {
+        if (_host?.Limits?.Budget != null) return;
+        var limits = _host?.Security?.Policy.Limits;
+        var budget = limits != null ? Xslt.XPath.Security.ExecutionBudget.Create(limits, token) : Xslt.XPath.Security.ExecutionBudget.Create(null, null, token);
+        if (budget == null) return;
+        Host = (_host ?? HostServices.Empty).WithSecurity(_host?.Security, Xslt.XPath.Security.RunLimits.For(limits ?? new Xslt.XPath.Security.SecurityLimits(), budget));
+    }
 
     /// <summary>Gives this context the security state of <paramref name="other"/> (the same policy, roots, caches and budget) when it has one; for a copy that was made without it.</summary>
     internal void ShareSecurityOf(DynamicContext other)
@@ -183,11 +196,38 @@ public sealed class DynamicContext
     internal Xslt.XPath.Security.RunLimits? Limits => _limited ? _host!.Limits : null;
 
     /// <summary>The state of this context, created with <paramref name="policy"/> when there is none (it is then local to this context and the copies made from it afterwards).</summary>
-    internal Xslt.XPath.Security.SecurityState EnsureSecurityState(Xslt.XPath.Security.SecurityPolicy policy)
+    internal Xslt.XPath.Security.SecurityState EnsureSecurityState(Xslt.XPath.Security.SecurityPolicy policy, bool isDefault = false)
     {
         var s = SecurityState;
-        if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy));
+        if (s == null) AttachSecurity(s = new Xslt.XPath.Security.SecurityState(policy, isDefault: isDefault));
         return s;
+    }
+
+    /// <summary>
+    /// SEC10b, for the entry points (<c>XPathExpression.Evaluate</c>, <c>XPathEvaluator.Evaluate</c>, <c>XQueryExecutable.Evaluate</c>): this context itself when it already has a security state and, when
+    /// <paramref name="token"/> can be cancelled or the policy sets a step, time or depth limit, a budget; otherwise a copy that has them. The copy carries the default state (the access rules of
+    /// <see cref="Xslt.XPath.Security.SecurityPolicy.Legacy"/>, one document cache for the whole evaluation, no host policy visible) when there was none, and a fresh budget of the policy's limits
+    /// (with <paramref name="token"/>) when there was none. Nothing is allocated for a context that needs neither (the caller checks <paramref name="needsState"/> first).
+    /// </summary>
+    internal DynamicContext ForEntryPoint(bool needsState, CancellationToken token)
+    {
+        bool addState = needsState && _host?.Security == null;
+        Xslt.XPath.Security.ExecutionBudget? budget = null;
+        if (_host?.Limits?.Budget == null)
+        {
+            var limits = _host?.Security?.Policy.Limits;
+            budget = limits != null ? Xslt.XPath.Security.ExecutionBudget.Create(limits, token) : Xslt.XPath.Security.ExecutionBudget.Create(null, null, token);
+        }
+        if (!addState && budget == null) return this;
+        var c = Clone();
+        var state = _host?.Security ?? (addState ? new Xslt.XPath.Security.SecurityState(Xslt.XPath.Security.SecurityPolicy.Legacy, isDefault: true) : null);
+        if (budget != null)
+        {
+            var policyLimits = state?.Policy.Limits ?? new Xslt.XPath.Security.SecurityLimits();
+            c.Host = (c._host ?? HostServices.Empty).WithSecurity(state, Xslt.XPath.Security.RunLimits.For(policyLimits, budget));
+        }
+        else c.Host = (c._host ?? HostServices.Empty).WithSecurity(state, _host?.Limits);
+        return c;
     }
 
     /// <summary>

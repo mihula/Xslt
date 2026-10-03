@@ -73,8 +73,8 @@ public sealed class CapabilityMatrixTests : IDisposable
         }
         Assert.Equal("XSEC0001", Eval(Restricted, Out("out.xml")));
         Assert.Equal("out", Eval(Permissive, Out("out.xml")));
-        // Documented gap until SEC10 flips the default: with no policy and no resolver an XPath-only host still reads any local file.
-        Assert.Equal("out", Eval(null, Out("out.xml")));
+        // SEC10b: with no policy and no resolver an XPath-only host gets the default access rules (below the base directory, no network).
+        Assert.Equal("XSEC0001", Eval(null, Out("out.xml")));
     }
 
     [Fact]

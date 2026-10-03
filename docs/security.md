@@ -3,7 +3,7 @@
 Since SEC10a the XSLT processor is safe by default: a host that configures nothing gets the `Restricted` preset (reads below the stylesheet directory only, no network,
 no result-document files, `xsl:evaluate` and `fn:transform` off, resource limits, redacted paths). All knobs live in one public class, `XsltSecurityOptions`
 (`XsltCompilerOptions.Security`, copied into the `XsltExecutable`, overridable per run with `XsltTransformation.Security`). Trusted input opts out explicitly,
-see "Default policy and migration (SEC10a)". XPath-only and XQuery hosts are not covered by that flip yet (SEC10b).
+see "Default policy and migration (SEC10a)". XPath-only and XQuery hosts get their own default since SEC10b, see "Default for XPath-only and XQuery hosts (SEC10b)".
 
 See [security-analysis.md](security-analysis.md) for the threat model review, known gaps and the planned unified policy.
 
@@ -58,9 +58,41 @@ options.Security.Features |= SecurityFeatures.DynamicEvaluation;   // xsl:evalua
 - **Error texts no longer show host paths**; code that parses them needs `Redaction = new SecurityRedaction { RedactPaths = false }`.
 - **A carried policy costs time.** Because `Restricted` sets limits, every context copy of a run carries the policy (LIM4a made that cheap: `quick --policy restricted` against `Permissive` +0.001 percent allocation, `budget --policy restricted` aggregate median +1.1 percent; the BL1 notes and the SEC10a numbers in [benchmarking.md](benchmarking.md) and the decision brief section 10). Hosts that process trusted input and want the old speed choose `Legacy` or `Permissive`.
 
-**What did not change in SEC10a (SEC10b).** XPath-only and XQuery use keep their rules: a `DynamicContext` or `XQueryCompiler` without a policy still behaves as before SEC8 for `fn:doc` and `json-doc` (any local file; see "Switch for SEC10"), has no limits and no budget, and the policy-less fallback of `fn:transform` for such contexts stays `Legacy`. Switching that fallback to `Restricted` turns off `fn:transform` for every XPath or XQuery host (118 of 121 QT3 `fn:transform` cases regressed when it was tried), so a host that calls `XsltFnTransform.Register()` and evaluates XPath without a policy has asked for it. The fallback is reachable only from host-evaluated expressions, never from a stylesheet or query that runs under its host's policy, and it goes away with the SEC10b default (RS-03). Hosts that evaluate untrusted XPath or XQuery set `DynamicContext.Security` / `XQueryCompiler.Security` to `SecurityPolicy.Restricted` themselves. Schema loading (`SchemaSecurityOptions`) already prohibits DOCTYPEs by default and is unchanged.
+**XPath-only and XQuery in SEC10a.** The flip of SEC10a covered XSLT only; XPath-only and XQuery got their default with SEC10b (next section).
 
 **Repository tools and tests.** The conformance runners (`XsltRunner`, `Qt3Runner`, `XsdTestRunner`), `tools/Benchmarks` (`--policy`, default `permissive`) and `StreamBench` name their policy explicitly; `SecurityFuzz` treats "no policy" as `Legacy` for probes and `Permissive` for seed validation. Tests that relied on the old default (several dozen in `Xslt.Transform.Tests`, one in `Xslt.Consumer.Tests`, three in `Xslt.XQuery.Tests`: `xsl:evaluate`, `fn:transform`, result documents without a handler, deep recursion, file-system rule tests) now compile under an explicit `XsltSecurityOptions.Legacy`. New tests: `Security/Hostile/DefaultPolicyTests.cs` (hostile inputs refused with no host configuration, and the opt-outs).
+
+
+## Default for XPath-only and XQuery hosts (SEC10b)
+
+What a host that evaluates XPath or XQuery without XSLT, and without setting a policy, gets since SEC10b. It is **not** the `Restricted` preset: the access rules are those of `Legacy`, the limits and the budget stay opt-in (decision D3 of [security-decision-brief.md](security-decision-brief.md)), and the dynamic-code functions are off.
+
+| | Before SEC10b | Since SEC10b |
+|---|---|---|
+| `fn:doc`, `fn:json-doc`, `fn:unparsed-text*` without a policy | `doc()` and `json-doc()` read any local file, `unparsed-text*` failed with `FOUT1170` (no text resolver) | Read below the directory of the static base URI only (`Legacy` access rules), no network, `XSEC0001` otherwise; `unparsed-text*` and `json-doc` read files too. A host `DocumentResolver` or `UnparsedTextResolver` stays trusted and is asked first |
+| `fn:doc-available` of a denied URI without a policy | `false` | `false` (unchanged; with a host policy a denial still aborts, S2 is a separate step) |
+| Document cache | process-wide, weak (`LegacyDocCache`) | one cache per evaluation (`doc('a') is doc('a')` holds inside one evaluation, nothing is shared between evaluations or hosts); `LegacyDocCache` and the unpoliced branch of `fn:doc` are deleted |
+| `fn:transform` without a policy | the process-wide hook (installed by `new XsltCompiler()` or `XsltFnTransform.Register()`) ran under `Legacy` | `Restricted` unless the host registers another fallback: `XSEC0005`. RS-03 closed |
+| Budget (`MaxSteps`, `WallClockTimeout`, `MaxRecursionDepth`) and cancellation | none at all | opt-in: a policy on the context (`DynamicContext.Security`) or compiler (`XQueryCompiler.Security`) with one of the three limits gets a fresh budget per evaluation (`XSEC0003`); a `CancellationToken` passed to the new overloads cancels (`XSEC0004`) |
+| Limits (`MaxSequenceLength`, `MaxStringLength`, regular-expression time) | opt-in through the policy | opt-in through the policy (unchanged) |
+
+**Where the state is attached.** `XPathExpression.Evaluate`, `XPathEvaluator.Evaluate(string, ...)` and `XQueryExecutable.Evaluate` work on a copy of the caller's context; the caller's context is not changed. XQuery always attaches the state (a query can call `doc` in any module or function body); XPath only when the compiled expression names `fn:doc`, `fn:doc-available`, `fn:unparsed-text*`, `fn:json-doc`, `fn:function-lookup`, `fn:transform` or `fn:load-xquery-module` (a static scan at compile time), so an ordinary expression allocates nothing for this. The state is flagged "default": `DynamicContext.Security` stays `null` (it is not a host policy), so the feature switches see no policy. A function item that is called later, outside the evaluation that made it, still falls back to a state attached lazily to the copy that calls it (policy enforced, cache per copy).
+
+**New API.** `XPathExpression.Evaluate(DynamicContext, CancellationToken)`, `XQueryExecutable.Evaluate(DynamicContext, CancellationToken)`, `XQueryExecutable.Evaluate(XQueryContext, CancellationToken)`, `XsltFnTransform.Register(SecurityPolicy)`.
+
+**Migration.**
+
+```csharp
+// trusted XPath: read any local file as before
+var ctx = new DynamicContext(item) { Security = SecurityPolicy.Permissive };
+// fn:transform for hosts that evaluate XPath/XQuery without a policy (conformance runners, applications that use only the XPath package)
+XsltFnTransform.Register(SecurityPolicy.Permissive);
+// bound an untrusted evaluation
+var restricted = new DynamicContext(item) { Security = SecurityPolicy.Restricted };
+var result = expression.Evaluate(restricted, cancellationToken);   // XSEC0003 after 100 000 000 steps or 5 minutes, XSEC0004 on cancellation
+```
+
+`XsltFnTransform.Register()` (no argument) still installs the hook but an evaluation without a policy then gets `XSEC0005`; an evaluation with its own policy keeps it. `fn:load-xquery-module` without a policy is unchanged (it needs an `IModuleResolver` or a policy; RS-03 named it too and it is still open). Tests: `Sec8AccessTests` (`*_SEC10b`), `XQuerySecurityTests` (`*_SEC10b`), `Xslt.Transform.Tests/Security/Sec10bTests`, `CapabilityMatrixTests.Row02`.
 
 ## Defaults and options
 
@@ -85,12 +117,12 @@ The "Default" column is the value of the property on a fresh `new XsltSecurityOp
 `XsltSecurityOptions.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` moved to the `Xslt.XPath` assembly but keep the namespace `Xslt.Transform`.
 Presets: `SecurityPolicy.Legacy` (the defaults before SEC10a; the migration preset), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set; limits include `MaxSteps`, `WallClockTimeout`, `MaxStringLength` and `MaxSequenceLength` since S1).
-Since SEC10a `XsltCompilerOptions.Security` starts as `Restricted` (XPath-only and XQuery: SEC10b). The policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
+Since SEC10a `XsltCompilerOptions.Security` starts as `Restricted` (XPath-only and XQuery: the default access rules of SEC10b). The policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
 `MaxSteps`, `WallClockTimeout` and cancellation are enforced since SEC6 (see "Execution budget"); regex timeout, string, sequence and output limits are enforced since SEC5 (see "Resource limits"); `Features.FnTransform`, `Features.DynamicEvaluation`, `RedactPaths`, `MaxExpressionDepth`, `MaxMessages`, `MaxMessageCharacters` and `MaxNestedTransforms` are enforced since SEC9 (see "Nested runs, redaction and messages (SEC9)"). `DynamicContext.Security` is null unless a host or the XSLT run sets it; since SEC8 it also governs `fn:doc`, `unparsed-text*` and `json-doc` outside XSLT (see "XPath-only and XQuery use").
 
 ## URI and path policy (SEC7)
 
-Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access is unchanged. The XSLT default is flipped (SEC10a); XPath-only and XQuery are not yet (SEC10b).
+Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access is unchanged. The XSLT default is flipped (SEC10a); XPath-only and XQuery have the default access rules of SEC10b.
 
 **Local paths** (`BaseRelative` read and write). The path is canonicalised (`Path.GetFullPath`: `.`/`..` removed, 8.3 names expanded), UNC and device paths (`\server\share`, `\?\`, `\.\`, `CON`/`NUL`) and NTFS streams (`file.xml:stream`) are refused, then every symbolic link and junction on the final path and on each existing parent is followed (`FileSystemInfo.ResolveLinkTarget(true)`) and the physical path is tested against the likewise resolved roots with the OS case rule. A link that leaves the roots is `XSEC0001`; a link that stays inside is followed. Files are opened by the resolved path with `FileShare.Read` and the resolution is repeated after the open (a swapped link gives `XSEC0001`). Roots are resolved lazily on the first check.
 
@@ -205,7 +237,7 @@ Every copy of a context shares the holder, so every copy sees the policy of its 
 
 **Module imports (XQ6).** `import module ... at` is a file/URI boundary decided at compile time. A host `XQueryCompiler.ModuleResolver` is trusted (not checked against the policy, like `DocumentResolver`). Otherwise the default `FileModuleResolver` reads the location hints (relative ones against the base URI of the importing module) through `AccessScope` with `XQueryCompiler.Security`, so the same file/network rules apply and a denial is the static error `XSEC0001`; with no policy and no resolver the default loader is off and every import is `XQST0059` (stricter than `doc()` before SEC10). A hint that cannot be read is skipped; an import left without a module is `XQST0059`.
 
-**Switch for SEC10.** With no policy and no resolver the behaviour is still the one before SEC8: `doc()` and `json-doc()` read any local file, `unparsed-text*` fail with `FOUT1170` (no text resolver), and a small legacy cache (`QNameUriFunctions.LegacyDocCache`, process-wide, weak references) remains for exactly that case; it holds only what the caller could read anyway. `PolicyAccess.PolicyRequiredWithoutHost` (internal, `false`) is the single switch: set to `true` such contexts behave as if they carried `SecurityPolicy.Legacy` (files below the base directory only, no network, `XSEC0001` otherwise) and the legacy branch and `LegacyDocCache` can be deleted. The `true` branch is NOT yet exercised by a test and is not flip-ready as it stands: without a host policy the state is created lazily on the context copy that first calls `doc()`, so sibling and parent copies do not share it and `doc('a') is doc('a')` may then be false across copies. SEC10 must attach the state (a policy and its cache) at the entry points (`XPathEvaluator`, `XPathExpression.Evaluate`, `XQueryExecutable.Evaluate`) instead of relying on this fallback.
+**Switch for SEC10 (removed in SEC10b).** `PolicyAccess.PolicyRequiredWithoutHost` and `QNameUriFunctions.LegacyDocCache` no longer exist; see "Default for XPath-only and XQuery hosts (SEC10b)".
 
 Limits `MaxNodes` and `MaxDocumentBytes` are enforced by the built-in loaders since SEC12 (see SEC11-F4); the results of host resolvers are not limited. The XPath/XQuery evaluator ticks the `ExecutionBudget` only inside an XSLT run (SEC9, see "Execution budget"); an XPath-only or XQuery host has no budget, so `MaxSteps` and `WallClockTimeout` do not bound its evaluation. Still open (SEC11): a budget object that XPath-only and XQuery hosts opt into. The `instance of` helper `QueryModule.Matches` builds its own context without a policy; it cannot load resources.
 

@@ -37,7 +37,7 @@ internal static partial class JsonFunctions
         try
         {
             if (!ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText)) text = c.UnparsedTextResolver.RetrieveJson(uri, c);   // host resolver (the XSLT run installs the policy-checked one)
-            else if (!Xslt.XPath.Security.PolicyAccess.TryReadText(c, uri, null, fn, false, out text)) text = ReadLocal(uri, fn);   // SEC8: policy first; legacy without one
+            else text = Xslt.XPath.Security.PolicyAccess.ReadText(c, uri, null, fn, false);   // SEC8/SEC10b: always through the policy (the context's, else the default access rules)
         }
         catch (XPathException e) when (e.ErrorCode == "FOUT1190") { throw new XPathException("FOUT1200", e.Message); }   // the resource cannot be decoded
         return ToXdm(JsonParser.Parse(text, o, c), o);
@@ -50,18 +50,6 @@ internal static partial class JsonFunctions
         if (u.IsAbsoluteUri) return href;
         if (c.Static.BaseUri is { } b && Uri.TryCreate(b, UriKind.Absolute, out var bu) && Uri.TryCreate(bu, href, out var r)) return r.IsFile ? r.AbsoluteUri : r.ToString();
         throw new XPathException("FOUT1170", $"{fn}: the relative URI \"{href}\" cannot be resolved: there is no base URI");
-    }
-
-    private static string ReadLocal(string uri, string fn)
-    {
-        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || !u.IsFile)
-            throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}'");
-        try { using var reader = new StreamReader(u.LocalPath, new UTF8Encoding(false, true), true); return reader.ReadToEnd(); }
-        catch (DecoderFallbackException e) { throw new XPathException("FOUT1200", $"{fn}: '{uri}' cannot be decoded: {e.Message}"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            throw new XPathException("FOUT1170", $"{fn}: cannot retrieve '{uri}': {e.Message}");
-        }
     }
 
     private static ISequence ToXdm(JNode n, JsonOptions o)

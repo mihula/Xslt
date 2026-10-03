@@ -159,22 +159,57 @@ public sealed class Sec8AccessTests : IDisposable
     }
 
     [Fact]
-    public void NoPolicyAndNoResolver_KeepsTodaysBehaviour()
+    public void NoPolicyAndNoResolver_UsesTheDefaultAccessRules_SEC10b()
     {
-        // Defaults are flipped only by SEC10 (PolicyAccess.PolicyRequiredWithoutHost).
-        Assert.False(PolicyAccess.PolicyRequiredWithoutHost);
-        Assert.Equal("secret", Eval($"string(doc('{OutsideUri("secret.xml")}')/r)", null));
-        Assert.Equal("2", Eval($"string(json-doc('{OutsideUri("secret.json")}')?k)", null));
-        Assert.Equal("FOUT1170", Code($"unparsed-text('{OutsideUri("secret.txt")}')", null));   // no text resolver: as before
+        // SEC10b: a context without a policy reads below the directory of the static base URI only (the Legacy access rules), no unpoliced path.
+        Assert.Equal("XSEC0001", Code($"doc('{OutsideUri("secret.xml")}')", null));
+        Assert.Equal("XSEC0001", Code($"json-doc('{OutsideUri("secret.json")}')", null));
+        Assert.Equal("XSEC0001", Code($"unparsed-text('{OutsideUri("secret.txt")}')", null));
+        Assert.Equal("false", Eval($"string(doc-available('{OutsideUri("secret.xml")}'))", null));   // as before: not retrievable, not an error
+        Assert.Equal("in", Eval("string(doc('a.xml')/r)", null));
+        Assert.Equal("1", Eval("string(json-doc('j.json')?k)", null));
+        Assert.Equal("hello", Eval("unparsed-text('t.txt')", null));
     }
 
     [Fact]
-    public void ClearingThePolicy_RestoresTheLegacyBehaviour()
+    public void NoPolicy_DocumentIdentityHoldsAcrossCopies_AndTheContextIsNotChanged_SEC10b()
     {
-        var ctx = Context(BaseRelative);
+        var ctx = Context(null);
+        var r = Run("count(distinct-values((for $i in 1 to 3 return doc('a.xml')) ! generate-id(.)))", ctx);
+        Assert.Equal("1", Evaluation.X.Str(r));
+        Assert.Null(ctx.Security);
+        Assert.Null(ctx.Host);   // the default state lives in the copy of the evaluation
+    }
+
+    [Fact]
+    public void CancelledToken_StopsAnXPathEvaluation_Xsec0004_SEC10b()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var ctx = Context(null);
+        var e = XPathExpression.Compile("sum(for $i in 1 to 100000 return $i)", ctx.Static);
+        var ex = Assert.Throws<SecurityPolicyException>(() => e.Evaluate(ctx, cts.Token));
+        Assert.Equal("XSEC0004", ex.ErrorCode);
+    }
+
+    [Fact]
+    public void PolicyWithMaxSteps_BoundsAnXPathOnlyEvaluation_Xsec0003_SEC10b()
+    {
+        var ctx = Context(SecurityPolicy.Legacy with { Limits = new SecurityLimits { MaxSteps = 1000 } });
+        var e = XPathExpression.Compile("sum(for $i in 1 to 100000 return $i * 2)", ctx.Static);
+        var ex = Assert.Throws<SecurityPolicyException>(() => e.Evaluate(ctx));
+        Assert.Equal("XSEC0003", ex.ErrorCode);
+        // each evaluation has its own budget: a cheap one still succeeds afterwards
+        Assert.Equal("3", Evaluation.X.Str(Run("1 + 2", ctx)));
+    }
+
+    [Fact]
+    public void ClearingThePolicy_RestoresTheDefaultAccessRules()
+    {
+        var ctx = Context(SecurityPolicy.Permissive);
         ctx.Security = null;
         Assert.Null(ctx.Security);
-        Assert.Equal("secret", Evaluation.X.Str(Run($"string(doc('{OutsideUri("secret.xml")}')/r)", ctx)));
+        Assert.Equal("XSEC0001", Code($"doc('{OutsideUri("secret.xml")}')", null, ctx));
     }
 
     [Fact]

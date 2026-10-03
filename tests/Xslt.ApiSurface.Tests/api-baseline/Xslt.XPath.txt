@@ -183,6 +183,7 @@ Xslt.XPath.Evaluation.XPathEvaluator | public const string GlobalInitializationE
 Xslt.XPath.Evaluation.XPathEvaluator | public static Xslt.XPath.Xdm.ISequence Evaluate(string xpath, Xslt.XPath.Xdm.INode contextNode, Xslt.XPath.Parsing.StaticNamespaces ns = null, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> vars = null)
 Xslt.XPath.Evaluation.XPathExpression | public sealed class Xslt.XPath.Evaluation.XPathExpression
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx)
+Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx, System.Threading.CancellationToken token)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem)
 Xslt.XPath.Evaluation.XPathExpression | public override string ToString()
 Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc = null)

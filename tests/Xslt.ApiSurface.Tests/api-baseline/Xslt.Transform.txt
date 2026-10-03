@@ -62,6 +62,7 @@ Xslt.Transform.XsltExecutable | public sealed class Xslt.Transform.XsltExecutabl
 Xslt.Transform.XsltExecutable | public Xslt.Transform.XsltTransformation CreateTransformation()
 Xslt.Transform.XsltFnTransform | public static class Xslt.Transform.XsltFnTransform
 Xslt.Transform.XsltFnTransform | public static void Register()
+Xslt.Transform.XsltFnTransform | public static void Register(Xslt.XPath.Security.SecurityPolicy policy)
 Xslt.Transform.XsltPackageSource | public sealed class Xslt.Transform.XsltPackageSource : System.IEquatable<Xslt.Transform.XsltPackageSource>
 Xslt.Transform.XsltPackageSource | public ctor(string Name, string Version, System.Uri BaseUri, System.Func<System.IO.Stream> Open)
 Xslt.Transform.XsltProcessorVersion | public enum Xslt.Transform.XsltProcessorVersion : int

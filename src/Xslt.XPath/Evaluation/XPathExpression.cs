@@ -10,7 +10,10 @@ namespace Xslt.XPath.Evaluation;
 /// </summary>
 public sealed class XPathExpression
 {
-    private XPathExpression(string source, Expr ast, StaticContext sc) { Source = source; Ast = ast; StaticContext = sc; }
+    private XPathExpression(string source, Expr ast, StaticContext sc, bool usesResources) { Source = source; Ast = ast; StaticContext = sc; _usesResources = usesResources; }
+
+    /// <summary>SEC10b: true when the expression names a function that reads a resource (<c>fn:doc</c>, <c>fn:unparsed-text*</c>, <c>fn:json-doc</c>, ...) or can look one up by name: only then does an evaluation get a state of its own.</summary>
+    private readonly bool _usesResources;
 
     /// <summary>The XPath text this expression was compiled from.</summary>
     public string Source { get; }
@@ -31,8 +34,9 @@ public sealed class XPathExpression
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
         var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema);
-        new Checker(sc).Check(ast, sc.VariableNames);
-        return new XPathExpression(xpath, ast, sc);
+        var checker = new Checker(sc);
+        checker.Check(ast, sc.VariableNames);
+        return new XPathExpression(xpath, ast, sc, checker.UsesResources);
     }
 
     /// <summary>
@@ -44,16 +48,26 @@ public sealed class XPathExpression
     {
         ArgumentNullException.ThrowIfNull(ast);
         ArgumentNullException.ThrowIfNull(sc);
-        new Checker(sc).Check(ast, variables ?? sc.VariableNames);
-        return new XPathExpression(source, ast, sc);
+        var checker = new Checker(sc);
+        checker.Check(ast, variables ?? sc.VariableNames);
+        return new XPathExpression(source, ast, sc, checker.UsesResources);
     }
 
     /// <summary>Evaluates against <paramref name="ctx"/>. A context without its own static settings runs under this expression's static context.</summary>
-    public XdmSequence Evaluate(DynamicContext ctx)
+    public XdmSequence Evaluate(DynamicContext ctx) => Evaluate(ctx, CancellationToken.None);
+
+    /// <summary>
+    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget (SEC10b): <paramref name="token"/> cancels the evaluation (<c>XSEC0004</c>), and a policy on the context that sets
+    /// <c>MaxSteps</c>, <c>WallClockTimeout</c> or <c>MaxRecursionDepth</c> bounds it (<c>XSEC0003</c>); a context that already has a budget (it belongs to a run) keeps it. Each call gets its own budget.
+    /// An expression that reads resources (<c>fn:doc</c> and the like) runs under the context's policy, or without one under the default access rules (files below the directory of the static base URI, no network),
+    /// with one document cache for the evaluation. The context itself is not changed.
+    /// </summary>
+    public XdmSequence Evaluate(DynamicContext ctx, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         if (ctx.UsesImplicitStatic && !ReferenceEquals(StaticContext, StaticContext.Default))
             ctx = ctx.CloneWithStatic(StaticContext);
+        if (_usesResources || ctx.Host != null || token.CanBeCanceled) ctx = ctx.ForEntryPoint(_usesResources, token);
         return XPathEvaluator.EvaluateToXdm(Ast, ctx);
     }
 
@@ -64,6 +78,13 @@ public sealed class XPathExpression
 
     private sealed class Checker(StaticContext sc)
     {
+        /// <summary>Set when the tree calls or references a function of <see cref="ResourceFunctionNames"/>.</summary>
+        public bool UsesResources { get; private set; }
+
+        private static readonly HashSet<string> ResourceFunctionNames = ["doc", "doc-available", "unparsed-text", "unparsed-text-lines", "unparsed-text-available", "json-doc", "function-lookup", "load-xquery-module", "transform"];
+
+        private void NoteFunction(QName name) { if (name.Namespace == Functions.FunctionLibrary.FnNamespace && ResourceFunctionNames.Contains(name.Local)) UsesResources = true; }
+
         // vars == null: variable check disabled. Extending creates a new set.
         public void Check(Expr e, IReadOnlySet<QName>? vars)
         {
@@ -74,6 +95,7 @@ public sealed class XPathExpression
                         throw new XPathStaticException("XPST0008", $"Variable ${v.Name} is not declared");
                     break;
                 case FunctionCall f:
+                    NoteFunction(f.Name);
                     if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _) && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, sc.Schema, sc.LanguageVersion, out _))
                         throw new XPathStaticException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
                     foreach (var a in f.Args) Check(a, vars);
@@ -88,6 +110,7 @@ public sealed class XPathExpression
                 case Quantified q: CheckBindings(q.Bindings, q.Satisfies, vars); break;
                 case Let l: CheckBindings(l.Bindings, l.Return, vars); break;
                 case NamedFunctionRef nf:
+                    NoteFunction(nf.Name);
                     if (!sc.Functions.TryGet(nf.Name, nf.Arity, out _) && !SchemaCasting.TryGetConstructor(nf.Name, nf.Arity, sc.Schema, sc.LanguageVersion, out _))
                         throw new XPathStaticException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
                     break;

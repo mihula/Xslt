@@ -28,8 +28,10 @@ Xslt.XQuery.XQueryExecutable | public System.Collections.Generic.IReadOnlyList<X
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Evaluation.StaticContext StaticContext { get; }
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Serialization31.SerializationParameters GetSerializationParameters(Xslt.XPath.Xdm.XdmMap parameters = null, Xslt.XQuery.XQueryContext context = null)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext context)
+Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext context, System.Threading.CancellationToken token)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> externals = null)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XQuery.XQueryContext context)
+Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XQuery.XQueryContext context, System.Threading.CancellationToken token)
 Xslt.XQuery.XQueryExecutable | public bool IsUpdating { get; }
 Xslt.XQuery.XQueryExecutable | public string Serialize(Xslt.XPath.Xdm.XdmSequence result, Xslt.XPath.Serialization31.SerializationParameters parameters, Xslt.XQuery.XQueryContext context = null)
 Xslt.XQuery.XQueryExecutable | public string Serialize(Xslt.XPath.Xdm.XdmSequence result, Xslt.XPath.Xdm.XdmMap parameters = null, Xslt.XQuery.XQueryContext context = null)

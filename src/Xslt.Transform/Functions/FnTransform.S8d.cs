@@ -20,16 +20,20 @@ namespace Xslt.Transform.Functions;
 /// <c>stylesheet-location</c>, <c>base-output-uri</c>, the base URIs of <c>stylesheet-node</c>, <c>source-node</c> and <c>global-context-item</c>) and the static base URI of the call
 /// resolve relative references and name things; none of them creates or widens a root.
 /// </remarks>
-internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null, Runtime.RunState? run = null, int depth = 0) : ITransformHook
+internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.SecurityPolicy? runSecurity = null, Runtime.RunState? run = null, int depth = 0, XPath.Security.SecurityPolicy? fallback = null) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
     /// <summary>Makes the hook available to every <see cref="DynamicContext"/> without an explicit one (idempotent).</summary>
     public static void RegisterDefault() => TransformHookRegistry.Default ??= new FnTransformHook(null);
 
+    /// <summary>Installs the process-wide hook with <paramref name="fallback"/> as the policy of an evaluation that carries none (replaces an earlier installation).</summary>
+    public static void Register(XPath.Security.SecurityPolicy fallback) => TransformHookRegistry.Default = new FnTransformHook(null, fallback: fallback);
+
     public ISequence Transform(XdmMap options, DynamicContext c)
     {
-        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? XPath.Security.SecurityPolicy.Legacy;   // only a host-evaluated XPath/XQuery context without any policy gets here (static expressions and runs carry one); SEC10b
+        // SEC10b (RS-03): an evaluation that carries no policy (a host-evaluated XPath or XQuery context) gets the policy the host registered, else Restricted, which switches fn:transform off. There is no silent Legacy.
+        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? fallback ?? XPath.Security.SecurityPolicy.Restricted;
         // SEC9: the switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
         if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
         if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
