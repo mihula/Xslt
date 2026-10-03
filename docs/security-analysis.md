@@ -15,6 +15,8 @@ are marked *(unverified)*.
 
 **Naming note (SEC4):** the owner's "Secure" preset is named `SecurityPolicy.Restricted` in code (see the amended SEC4 row). `SecurityPolicy.Legacy` is the behaviour before the policy existed (the defaults of `new XsltSecurityOptions()`), `Permissive` the old `XsltSecurityOptions.Permissive`.
 
+**Status note (SEC10a):** the "Current default" column below describes the code before SEC10a. Since SEC10a `XsltCompilerOptions.Security` starts as `Restricted` for XSLT (migration: [security.md](security.md), "Default policy and migration (SEC10a)"); XPath-only and XQuery defaults are still as listed (SEC10b).
+
 ## 1. Threat model and trust boundaries
 
 | Actor | In scope | Notes |

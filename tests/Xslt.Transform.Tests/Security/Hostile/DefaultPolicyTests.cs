@@ -90,6 +90,8 @@ public sealed class DefaultPolicyTests : IDisposable
         // a host handler is trusted and still works
         var seen = new List<string>();
         Assert.Equal("", Run("<xsl:result-document href=\"r.xml\"><out/></xsl:result-document>", setup: t => t.ResultDocumentHandler = (uri, _) => { seen.Add(uri.ToString()); }));
+        Assert.Single(seen);
+        Assert.False(File.Exists(Path.Combine(_site, "r.xml")));
     }
 
     [Fact]
@@ -124,14 +126,15 @@ public sealed class DefaultPolicyTests : IDisposable
     }
 
     [Fact]
-    public void Default_ADoctypeWithAnExternalEntityDoesNotReadTheFile()
+    public void Default_ADocumentWithAnExternalEntityDoesNotReadTheFile()
     {
         string xml = $"<!DOCTYPE d [<!ENTITY x SYSTEM \"{SecretXml}\">]><d>&x;</d>";
-        // the external entity is never loaded (the internal subset only); the document is a hostile one and fails or yields no secret
-        string outcome = Run("<xsl:value-of select=\".\"/>", xml: "<d/>");
-        Assert.DoesNotContain("secret", outcome);
-        string viaDoc = Run($"<xsl:value-of select=\"serialize(parse-xml('{xml.Replace("'", "''").Replace("<", "&lt;")}'))\"/>");
+        _tree.File("site/evil.xml", xml);
+        // the external entity is never loaded (internal subset only): an error or an empty value, not the file
+        string viaDoc = Run("<xsl:value-of select=\"string(doc('evil.xml'))\"/>");
         Assert.DoesNotContain("secret", viaDoc);
+        string viaParse = Run($"<xsl:value-of select=\"serialize(parse-xml('{xml.Replace("<", "&lt;")}'))\"/>");
+        Assert.DoesNotContain("secret", viaParse);
     }
 
     // ---------------------------------------------------------------- the opt-outs

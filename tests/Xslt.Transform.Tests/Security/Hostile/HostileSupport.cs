@@ -44,7 +44,7 @@ internal static class H
 
     public static string Serialize(XdmResult r) => r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
 
-    /// <summary>Compiles and runs <paramref name="xsl"/> under <paramref name="policy"/> (null: the library defaults) and returns the serialized result.</summary>
+    /// <summary>Compiles and runs <paramref name="xsl"/> under <paramref name="policy"/> (null: the library default, `Restricted` since SEC10a) and returns the serialized result.</summary>
     public static string Out(string xsl, SecurityPolicy? policy = null, string xml = "<doc/>", Action<XsltTransformation>? setup = null, string baseUri = "file:///test/main.xsl", CancellationToken token = default)
     {
         var options = new XsltCompilerOptions();

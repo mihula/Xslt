@@ -42,7 +42,7 @@ public sealed class Sec9Tests
     // ---------------------------------------------------------------- (1) the switches
 
     [Fact]
-    public void FnTransform_IsOnByDefaultAndInPermissive()
+    public void FnTransform_IsOnInLegacyAndPermissive()
     {
         Assert.Contains("ok", Out(Sheet(Transform("ok"))));
         Assert.Contains("ok", Out(Sheet(Transform("ok")), setup: With(SecurityPolicy.Permissive)));
@@ -71,7 +71,7 @@ public sealed class Sec9Tests
     private const string Evaluate = "<xsl:evaluate xpath=\"'1+1'\"/>";
 
     [Fact]
-    public void Evaluate_IsOnByDefaultAndInPermissive()
+    public void Evaluate_IsOnInLegacyAndPermissive()
     {
         Assert.Equal("2", Out(Sheet(Evaluate)));
         Assert.Equal("2", Out(Sheet(Evaluate), setup: With(SecurityPolicy.Permissive)));
@@ -313,7 +313,7 @@ public sealed class Sec9Tests
     }
 
     [Fact]
-    public void RedactPaths_DefaultAndPermissiveAreUnchanged()
+    public void RedactPaths_LegacyAndPermissiveAreUnchanged()
     {
         string sheet = Sheet($"<xsl:message select=\"'{PrivateUri}'\"/>");
         foreach (var setup in new[] { (Action<XsltTransformation>)(_ => { }), With(SecurityPolicy.Permissive), With(SecurityPolicy.Legacy) })
