@@ -7,12 +7,6 @@ Xslt.Transform.FileAccessMode | public enum Xslt.Transform.FileAccessMode : int
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode BaseRelative = 1
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode Deny = 0
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode Unrestricted = 2
-Xslt.XPath.Evaluation.AtomicMap<T> | public sealed class Xslt.XPath.Evaluation.AtomicMap<T>
-Xslt.XPath.Evaluation.AtomicMap<T> | public T GetOrAdd(Xslt.XPath.Xdm.IAtomicValue v, System.Func<T> create, out bool added)
-Xslt.XPath.Evaluation.AtomicMap<T> | public bool SameKey(Xslt.XPath.Xdm.IAtomicValue a, Xslt.XPath.Xdm.IAtomicValue b)
-Xslt.XPath.Evaluation.AtomicMap<T> | public bool TryGetValue(Xslt.XPath.Xdm.IAtomicValue v, out T item)
-Xslt.XPath.Evaluation.AtomicMap<T> | public ctor(Xslt.XPath.Evaluation.XPathCollation collation, bool nanEqualsNan)
-Xslt.XPath.Evaluation.AtomicMap<T> | public int Count { get; }
 Xslt.XPath.Evaluation.CodepointCollation | public sealed class Xslt.XPath.Evaluation.CodepointCollation : Xslt.XPath.Evaluation.XPathCollation
 Xslt.XPath.Evaluation.CodepointCollation | public ctor()
 Xslt.XPath.Evaluation.CodepointCollation | public override bool Equal(string a, string b)
@@ -20,7 +14,6 @@ Xslt.XPath.Evaluation.CodepointCollation | public override int Compare(string a,
 Xslt.XPath.Evaluation.CodepointCollation | public override string Key(string s)
 Xslt.XPath.Evaluation.CodepointCollation | public override string Uri { get; }
 Xslt.XPath.Evaluation.CodepointCollation | public static readonly Xslt.XPath.Evaluation.CodepointCollation Instance
-Xslt.XPath.Evaluation.Coercion | public static class Xslt.XPath.Evaluation.Coercion
 Xslt.XPath.Evaluation.CollationRegistry | public sealed class Xslt.XPath.Evaluation.CollationRegistry
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.CollationRegistry Register(System.Func<string, Xslt.XPath.Evaluation.XPathCollation> resolver)
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.CollationRegistry Register(Xslt.XPath.Evaluation.XPathCollation collation)
@@ -137,7 +130,6 @@ Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithVariableNames(params string[] localNames)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithVariables(System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.QName> names)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXPath10Compatibility(bool enabled = true)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXQuerySettings(Xslt.XPath.Evaluation.XQueryStaticSettings settings)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXsd11(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithoutPredeclaredPrefix(string prefix)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithoutVariableCheck()
@@ -178,9 +170,6 @@ Xslt.XPath.Evaluation.XPathCollation | public virtual bool EndsWith(string s, st
 Xslt.XPath.Evaluation.XPathCollation | public virtual bool Equal(string a, string b)
 Xslt.XPath.Evaluation.XPathCollation | public virtual bool StartsWith(string s, string prefix)
 Xslt.XPath.Evaluation.XPathCollation | public virtual int IndexOf(string s, string sub, out int matchLength)
-Xslt.XPath.Evaluation.XPathEvaluator | public static class Xslt.XPath.Evaluation.XPathEvaluator
-Xslt.XPath.Evaluation.XPathEvaluator | public const string GlobalInitializationErrorKey = "Xslt.XQuery.GlobalInitialization"
-Xslt.XPath.Evaluation.XPathEvaluator | public static Xslt.XPath.Xdm.ISequence Evaluate(string xpath, Xslt.XPath.Xdm.INode contextNode, Xslt.XPath.Parsing.StaticNamespaces ns = null, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> vars = null)
 Xslt.XPath.Evaluation.XPathExpression | public sealed class Xslt.XPath.Evaluation.XPathExpression
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx, System.Threading.CancellationToken token)
@@ -194,9 +183,6 @@ Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XQuery31 = 131
 Xslt.XPath.Evaluation.XQueryHookRegistry | public static class Xslt.XPath.Evaluation.XQueryHookRegistry
 Xslt.XPath.Evaluation.XQueryHookRegistry | public static Xslt.XPath.Evaluation.IXQueryModuleLoader ForRun(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget budget)
-Xslt.XPath.Evaluation.XQueryStaticSettings | public sealed class Xslt.XPath.Evaluation.XQueryStaticSettings : System.IEquatable<Xslt.XPath.Evaluation.XQueryStaticSettings>
-Xslt.XPath.Evaluation.XQueryStaticSettings | public ctor(bool BoundarySpacePreserve = false, bool OrderingOrdered = true, bool EmptyGreatest = false, bool ConstructionPreserve = false, bool CopyNamespacesPreserve = true, bool CopyNamespacesInherit = true)
-Xslt.XPath.Evaluation.XQueryStaticSettings | public static readonly Xslt.XPath.Evaluation.XQueryStaticSettings Default
 Xslt.XPath.Evaluation.XmlParserHookRegistry | public static class Xslt.XPath.Evaluation.XmlParserHookRegistry
 Xslt.XPath.Extensions.ExtensionContext | public sealed class Xslt.XPath.Extensions.ExtensionContext
 Xslt.XPath.Extensions.ExtensionContext | public System.DateTimeOffset CurrentDateTime { get; }
@@ -433,10 +419,8 @@ Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces
 Xslt.XPath.Parsing.StaticNamespaces | public bool TryResolve(string prefix, out string uri)
 Xslt.XPath.Parsing.StaticNamespaces | public const string XPathFunctionsNamespace = "http://www.w3.org/2005/xpath-functions"
 Xslt.XPath.Parsing.StaticNamespaces | public ctor()
-Xslt.XPath.Parsing.XPathParser | public static class Xslt.XPath.Parsing.XPathParser
 Xslt.XPath.Parsing.XPathStaticException | public sealed class Xslt.XPath.Parsing.XPathStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Parsing.XPathStaticException | public ctor(string errorCode, string message, int position = -1)
-Xslt.XPath.Parsing.XQueryParser | public static class Xslt.XPath.Parsing.XQueryParser
 Xslt.XPath.Schema.BuiltInSchemaContext | public sealed class Xslt.XPath.Schema.BuiltInSchemaContext : Xslt.XPath.Schema.ISchemaContext
 Xslt.XPath.Schema.BuiltInSchemaContext | public Xslt.XPath.Schema.ISchemaType Of(Xslt.XPath.Xdm.XsType tag)
 Xslt.XPath.Schema.BuiltInSchemaContext | public bool IsSchemaAware { get; }

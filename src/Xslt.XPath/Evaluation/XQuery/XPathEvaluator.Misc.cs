@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     /// <summary>XQ4: extension expressions, ordered/unordered, validate and string constructors.</summary>
     private static ISequence EvalXQueryMisc(XQueryExpr e, DynamicContext c) => e switch

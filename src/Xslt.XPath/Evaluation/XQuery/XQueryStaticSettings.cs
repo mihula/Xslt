@@ -6,7 +6,7 @@ namespace Xslt.XPath.Evaluation;
 /// <c>unordered</c> the ordering mode. The parser tracks the same record while it reads the prolog (<c>ParserCore.Settings</c>) because the
 /// boundary-space declaration is applied at parse time to direct constructors (package XQ5).
 /// </summary>
-public sealed record XQueryStaticSettings(
+internal sealed record XQueryStaticSettings(
     bool BoundarySpacePreserve = false,
     bool OrderingOrdered = true,
     bool EmptyGreatest = false,

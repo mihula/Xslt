@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.XPath.Evaluation;
 
 // Computed constructors (package XQ3): XQuery 3.1 section 3.9.3. The content rules live in ContentBuilder.
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
     private const string XmlnsNamespace = "http://www.w3.org/2000/xmlns/";

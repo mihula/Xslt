@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     /// <summary><see cref="Exception.Data"/> key set on an error raised by the initializer of a global variable: it is not caught by <c>try</c>/<c>catch</c>.</summary>
     public const string GlobalInitializationErrorKey = "Xslt.XQuery.GlobalInitialization";

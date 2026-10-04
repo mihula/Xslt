@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     /// <summary>XQuery <c>typeswitch</c>: the operand is evaluated once; the first case with a matching sequence type is taken.</summary>
     private static ISequence EvalTypeswitch(Typeswitch e, DynamicContext c)

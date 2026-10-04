@@ -64,7 +64,7 @@ public sealed class StaticContext
     public ISchemaContext Schema { get; private set; } = BuiltInSchemaContext.Instance;
 
     /// <summary>XQuery prolog settings of the module (boundary-space, ordering, empty order, construction, copy-namespaces); the defaults at every other level.</summary>
-    public XQueryStaticSettings XQuery { get; private set; } = XQueryStaticSettings.Default;
+    internal XQueryStaticSettings XQuery { get; private set; } = XQueryStaticSettings.Default;
 
     /// <summary>
     /// The XPath language level (default <see cref="XPathLanguageVersion.XPath20"/>). It is part of the compiled expression: the parser and the
@@ -164,7 +164,7 @@ public sealed class StaticContext
     public StaticContext WithMaxExpressionDepth(int depth) => With(c => c.MaxExpressionDepth = depth);
 
     /// <summary>Returns a copy with the XQuery prolog settings <paramref name="settings"/>.</summary>
-    public StaticContext WithXQuerySettings(XQueryStaticSettings settings)
+    internal StaticContext WithXQuerySettings(XQueryStaticSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return With(c => c.XQuery = settings);
