@@ -8,7 +8,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// The format-number function (F&O 3.1 section 4.7 (XSLT 2.0 section 16.4)): analysis of the picture string and formatting of the number.
 /// Numbers are handled as exact decimal digit strings, so doubles and decimals of any magnitude are formatted without loss.
 /// </summary>
-public static class NumberPicture
+internal static class NumberPicture
 {
     /// <summary>The analysed form of one sub-picture.</summary>
     private sealed class SubPicture

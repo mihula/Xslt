@@ -302,11 +302,6 @@ Xslt.XPath.Extensions.XPathOptionalAttribute | public sealed class Xslt.XPath.Ex
 Xslt.XPath.Extensions.XPathOptionalAttribute | public ctor()
 Xslt.XPath.Extensions.XPathTypeAttribute | public sealed class Xslt.XPath.Extensions.XPathTypeAttribute : System.Attribute
 Xslt.XPath.Extensions.XPathTypeAttribute | public ctor(string type)
-Xslt.XPath.Functions.Formatting.Alphabets | public sealed class Xslt.XPath.Functions.Formatting.Alphabets
-Xslt.XPath.Functions.Formatting.Alphabets | public static Xslt.XPath.Functions.Formatting.Alphabets Find(int firstLetter, string letterValue)
-Xslt.XPath.Functions.Formatting.Alphabets | public string Format(long n, string fallback)
-Xslt.XPath.Functions.Formatting.DateFormatter | public static class Xslt.XPath.Functions.Formatting.DateFormatter
-Xslt.XPath.Functions.Formatting.DateFormatter | public static string Format(Xslt.XPath.Xdm.IAtomicValue value, string picture, string language, string calendar, string place, Xslt.XPath.Parsing.StaticNamespaces namespaces)
 Xslt.XPath.Functions.Formatting.DecimalFormat | public sealed class Xslt.XPath.Functions.Formatting.DecimalFormat : System.IEquatable<Xslt.XPath.Functions.Formatting.DecimalFormat>
 Xslt.XPath.Functions.Formatting.DecimalFormat | public ctor(int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN, int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 101)
 Xslt.XPath.Functions.Formatting.DecimalFormat | public static Xslt.XPath.Functions.Formatting.DecimalFormat FromMap(Xslt.XPath.Xdm.XdmMap map, Xslt.XPath.Functions.Formatting.DecimalFormat baseFormat = null)
@@ -318,37 +313,6 @@ Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static class Xslt.XP
 Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static System.IDisposable Use(System.Collections.Generic.IReadOnlyDictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> formats)
 Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Find(string lexicalName, Xslt.XPath.Parsing.StaticNamespaces namespaces)
 Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Unnamed { get; }
-Xslt.XPath.Functions.Formatting.DigitPattern | public sealed class Xslt.XPath.Functions.Formatting.DigitPattern
-Xslt.XPath.Functions.Formatting.DigitPattern | public ctor()
-Xslt.XPath.Functions.Formatting.DigitPattern | public static Xslt.XPath.Functions.Formatting.DigitPattern TryParse(string token, System.Func<string, Xslt.XPath.Xdm.XPathException> error, bool fractional = false)
-Xslt.XPath.Functions.Formatting.DigitPattern | public string Render(System.Numerics.BigInteger n, int? minWidth = null)
-Xslt.XPath.Functions.Formatting.DigitPattern | public string Render(string digits, int? minWidth = null)
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public sealed class Xslt.XPath.Functions.Formatting.FormattingFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public ctor()
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.Formatting.IetfDate | public static class Xslt.XPath.Functions.Formatting.IetfDate
-Xslt.XPath.Functions.Formatting.IetfDate | public static Xslt.XPath.Xdm.XsDateTime Parse(string input)
-Xslt.XPath.Functions.Formatting.IntegerFormatter | public static class Xslt.XPath.Functions.Formatting.IntegerFormatter
-Xslt.XPath.Functions.Formatting.IntegerFormatter | public static string Format(System.Numerics.BigInteger value, string picture, string language)
-Xslt.XPath.Functions.Formatting.NumberFormat | public sealed class Xslt.XPath.Functions.Formatting.NumberFormat
-Xslt.XPath.Functions.Formatting.NumberFormat | public static Xslt.XPath.Functions.Formatting.NumberFormat Parse(string format)
-Xslt.XPath.Functions.Formatting.NumberFormat | public string Format(System.Collections.Generic.IReadOnlyList<System.Numerics.BigInteger?> numbers, Xslt.XPath.Functions.Formatting.NumberingOptions options)
-Xslt.XPath.Functions.Formatting.NumberPicture | public static class Xslt.XPath.Functions.Formatting.NumberPicture
-Xslt.XPath.Functions.Formatting.NumberPicture | public static string Format(Xslt.XPath.Xdm.IAtomicValue value, string picture, Xslt.XPath.Functions.Formatting.DecimalFormat fmt)
-Xslt.XPath.Functions.Formatting.NumberWords | public static class Xslt.XPath.Functions.Formatting.NumberWords
-Xslt.XPath.Functions.Formatting.NumberWords | public static bool IsSupportedLanguage(string lang)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string EnglishOrdinalSuffix(long n)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string PrimaryLanguage(string lang)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string ToWords(long n, string lang, string ordinal)
-Xslt.XPath.Functions.Formatting.Numberer | public static class Xslt.XPath.Functions.Formatting.Numberer
-Xslt.XPath.Functions.Formatting.Numberer | public static string FormatNumber(System.Numerics.BigInteger n, string token, Xslt.XPath.Functions.Formatting.NumberingOptions o)
-Xslt.XPath.Functions.Formatting.NumberingOptions | public sealed class Xslt.XPath.Functions.Formatting.NumberingOptions : System.IEquatable<Xslt.XPath.Functions.Formatting.NumberingOptions>
-Xslt.XPath.Functions.Formatting.NumberingOptions | public bool IsOrdinal { get; }
-Xslt.XPath.Functions.Formatting.NumberingOptions | public ctor(string Language = "en", string LetterValue = null, string Ordinal = null, string GroupingSeparator = null, int GroupingSize = 0)
-Xslt.XPath.Functions.Formatting.NumberingOptions | public static readonly Xslt.XPath.Functions.Formatting.NumberingOptions Default
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public sealed class Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public ctor()
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
 Xslt.XPath.Functions.FunctionLibrary | public sealed class Xslt.XPath.Functions.FunctionLibrary
 Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Clone()
 Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Register(Xslt.XPath.Xdm.QName name, int arity, Xslt.XPath.Functions.XPathFunction fn)
@@ -366,46 +330,6 @@ Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.Functi
 Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default20 { get; }
 Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default31 { get; }
 Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary ForVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.FunctionModules | public static class Xslt.XPath.Functions.FunctionModules
-Xslt.XPath.Functions.FunctionRegistry | public sealed class Xslt.XPath.Functions.FunctionRegistry
-Xslt.XPath.Functions.FunctionRegistry | public Xslt.XPath.Functions.FunctionRegistry Register(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn, Xslt.XPath.Evaluation.XPathLanguageVersion since = 20)
-Xslt.XPath.Functions.FunctionRegistry | public Xslt.XPath.Functions.FunctionRegistry RegisterFn(string local, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn, Xslt.XPath.Evaluation.XPathLanguageVersion since = 20)
-Xslt.XPath.Functions.FunctionRegistry | public ctor(Xslt.XPath.Functions.FunctionLibrary library, Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public sealed class Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public ctor()
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.IFunctionModule | public interface Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.IFunctionModule | public abstract void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public sealed class Xslt.XPath.Functions.Json.JsonFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public ctor()
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public sealed class Xslt.XPath.Functions.Maps.ArrayFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public ctor()
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public sealed class Xslt.XPath.Functions.Maps.MapFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public ctor()
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public sealed class Xslt.XPath.Functions.Mathematics.MathFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public const string MathNamespace = "http://www.w3.org/2005/xpath-functions/math"
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public ctor()
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public sealed class Xslt.XPath.Functions.Misc31.Misc31FunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public ctor()
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.RegexFunctionsModule | public sealed class Xslt.XPath.Functions.RegexFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.RegexFunctionsModule | public ctor()
-Xslt.XPath.Functions.RegexFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.RegexTranslator | public static class Xslt.XPath.Functions.RegexTranslator
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, System.TimeSpan? matchTimeout)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, Xslt.XPath.Evaluation.XPathLanguageVersion version, bool xsd11 = false)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, Xslt.XPath.Evaluation.XPathLanguageVersion version, bool xsd11, System.TimeSpan? matchTimeout)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false, System.TimeSpan? matchTimeout = null)
-Xslt.XPath.Functions.RegexTranslator | public static int[] GroupParents(System.Text.RegularExpressions.Regex rx)
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public sealed class Xslt.XPath.Functions.Signatures.FunctionSignaturesModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public ctor()
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
 Xslt.XPath.Functions.XPathFunction | public delegate Xslt.XPath.Functions.XPathFunction : System.ICloneable, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Functions.XPathFunction | public ctor(object object, System.IntPtr method)
 Xslt.XPath.Functions.XPathFunction | public virtual System.IAsyncResult BeginInvoke(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.ISequence[] args, System.AsyncCallback callback, object object)

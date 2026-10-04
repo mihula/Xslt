@@ -10,7 +10,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// component specifiers): mandatory digit signs (decimal digits of one family), optional digit signs '#' that precede them, and
 /// grouping separators (any other non-alphanumeric character) between digit signs.
 /// </summary>
-public sealed class DigitPattern
+internal sealed class DigitPattern
 {
     /// <summary>The code point of the zero of the digit family.</summary>
     public int Zero { get; private init; } = '0';

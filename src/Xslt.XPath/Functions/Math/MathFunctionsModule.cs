@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Mathematics;
 
 /// <summary>Work package X5: the <c>math:*</c> functions of F&amp;O 3.0 section 4 (namespace http://www.w3.org/2005/xpath-functions/math), available from XPath 3.0.</summary>
-public sealed class MathFunctionsModule : IFunctionModule
+internal sealed class MathFunctionsModule : IFunctionModule
 {
     /// <summary>The namespace of the math functions.</summary>
     public const string MathNamespace = "http://www.w3.org/2005/xpath-functions/math";

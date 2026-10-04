@@ -7,7 +7,7 @@ namespace Xslt.XPath.Functions.FunctionItems;
 /// Work package X1: functions on function items that need nothing but the library and the function item hierarchy
 /// (<c>fn:function-name</c>, <c>fn:function-arity</c>, <c>fn:function-lookup</c>), XPath 3.0 and later.
 /// </summary>
-public sealed class FunctionItemFunctionsModule : IFunctionModule
+internal sealed class FunctionItemFunctionsModule : IFunctionModule
 {
     public void Register(FunctionRegistry r)
     {

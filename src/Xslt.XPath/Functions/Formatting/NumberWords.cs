@@ -6,7 +6,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// Numbers written as words, per language. English and German are provided; any other language falls back to English
 /// (the documented implementation-defined default). Words are lower case here; the caller applies upper or title case.
 /// </summary>
-public static class NumberWords
+internal static class NumberWords
 {
     public static bool IsSupportedLanguage(string lang) => lang is "en" or "de" or "it";
 

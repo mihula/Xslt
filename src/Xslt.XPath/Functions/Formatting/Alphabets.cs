@@ -1,7 +1,7 @@
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>Alphabetic numbering sequences of other scripts (bijective numbering over a fixed alphabet).</summary>
-public sealed class Alphabets
+internal sealed class Alphabets
 {
     private static readonly Dictionary<int, Alphabets> ByFirstLetter = Build();
 

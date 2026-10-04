@@ -7,7 +7,7 @@ namespace Xslt.XPath.Functions.Json;
 /// (the 2.0 library does not know them and reports XPST0017). <c>fn:serialize</c> goes through <c>DynamicContext.Serializer</c> and falls back to the
 /// standalone <see cref="Serialization31.Serializer31"/> when the host installs none.
 /// </summary>
-public sealed class JsonFunctionsModule : IFunctionModule
+internal sealed class JsonFunctionsModule : IFunctionModule
 {
     public void Register(FunctionRegistry r)
     {

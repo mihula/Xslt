@@ -15,7 +15,7 @@ namespace Xslt.XPath.Functions;
 /// A group of library functions registered together. Each work package of docs/xpath31-plan.md fills its own module
 /// (a file in its own directory); no package edits this list.
 /// </summary>
-public interface IFunctionModule
+internal interface IFunctionModule
 {
     void Register(FunctionRegistry registry);
 }
@@ -24,7 +24,7 @@ public interface IFunctionModule
 /// Registration target handed to modules: forwards to a <see cref="FunctionLibrary"/> being built for
 /// <see cref="Version"/>, skipping every function whose minimum version is higher.
 /// </summary>
-public sealed class FunctionRegistry(FunctionLibrary library, XPathLanguageVersion version)
+internal sealed class FunctionRegistry(FunctionLibrary library, XPathLanguageVersion version)
 {
     /// <summary>The library under construction.</summary>
     public FunctionLibrary Library { get; } = library;
@@ -51,7 +51,7 @@ public sealed class FunctionRegistry(FunctionLibrary library, XPathLanguageVersi
 }
 
 /// <summary>The one list of function modules, in registration order (later modules may shadow earlier entries).</summary>
-public static class FunctionModules
+internal static class FunctionModules
 {
     /// <summary>The XPath 2.0 modules (the exact 2.0 table).</summary>
     public static IReadOnlyList<IFunctionModule> Core20 { get; } =

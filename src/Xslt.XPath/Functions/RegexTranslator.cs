@@ -21,7 +21,7 @@ namespace Xslt.XPath.Functions;
 /// (<c>(?i:..)</c>), never to <c>\p{..}</c> categories, as the specification requires (<c>\p{Lu}</c> with <c>i</c> does not match "m").
 /// </para>
 /// </summary>
-public static class RegexTranslator
+internal static class RegexTranslator
 {
     private static readonly ConcurrentDictionary<(string, string, bool, bool, bool, bool, long), Regex> Cache = new();
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Regex, int[]> GroupParentTable = new();

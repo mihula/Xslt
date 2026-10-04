@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>fn:parse-ietf-date (F&amp;O 3.1 section 9.8.5): the grammar of RFC 822 / RFC 1123 / asctime style dates.</summary>
-public static class IetfDate
+internal static class IetfDate
 {
     private const string S = @"[ \t\r\n]+";
     private const string Dsep = @"(?:[ \t\r\n]+|[ \t\r\n]*-[ \t\r\n]*)";
