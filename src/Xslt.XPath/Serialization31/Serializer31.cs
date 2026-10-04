@@ -305,7 +305,7 @@ public static class Serializer31
 /// <summary>
 /// An <see cref="ISerializerHook"/> backed by <see cref="Serializer31"/>; <c>fn:serialize</c> uses it when the host installs no serializer.
 /// </summary>
-public sealed class StandaloneSerializerHook : ISerializerHook
+internal sealed class StandaloneSerializerHook : ISerializerHook
 {
     public static readonly StandaloneSerializerHook Instance = new();
 

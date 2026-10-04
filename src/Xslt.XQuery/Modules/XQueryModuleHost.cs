@@ -14,7 +14,7 @@ namespace Xslt.XQuery;
 /// <para>Errors: FOQM0001 (empty module URI), FOQM0002 (no module found, or its target namespace differs), FOQM0003 (static error in the module, also for a main module), FOQM0006 (an
 /// <c>xquery-version</c> other than 1.0, 3.0 and 3.1: the QT3 suite expects "no suitable processor"; FOQM0004 is not raised), FOQM0005 (type mismatch of the context item or a variable value), XPTY0004 (an option of the wrong type); dynamic errors of variable initializers are returned as they are.</para>
 /// </summary>
-public sealed class XQueryModuleHost : IXQueryModuleLoader
+internal sealed class XQueryModuleHost : IXQueryModuleLoader
 {
     private const string Fn = "fn:load-xquery-module";
     private const int MaxNesting = 64;

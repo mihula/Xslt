@@ -41,7 +41,7 @@ public sealed class CodepointCollation : XPathCollation
 }
 
 /// <summary>http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive: ASCII letters fold to lower case, then codepoint order.</summary>
-public sealed class HtmlAsciiCaseInsensitiveCollation : XPathCollation
+internal sealed class HtmlAsciiCaseInsensitiveCollation : XPathCollation
 {
     public const string UriValue = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive";
     public static readonly HtmlAsciiCaseInsensitiveCollation Instance = new();
@@ -60,7 +60,7 @@ public sealed class HtmlAsciiCaseInsensitiveCollation : XPathCollation
 }
 
 /// <summary>A linguistic collation built on the .NET culture data: a culture, comparison options and an optional upper-first rule.</summary>
-public sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst, bool identical = false, bool backwards = false) : XPathCollation
+internal sealed class CultureCollation(string uri, CompareInfo info, CompareOptions options, bool upperFirst, bool identical = false, bool backwards = false) : XPathCollation
 {
     public override string Uri => uri;
 

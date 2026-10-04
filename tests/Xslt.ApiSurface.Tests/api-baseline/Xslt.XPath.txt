@@ -25,14 +25,6 @@ Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathColl
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation ForLang(string lang, string caseOrder)
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation TryResolve(string uri, string baseUri)
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation TryResolveList(string list, string baseUri)
-Xslt.XPath.Evaluation.CultureCollation | public sealed class Xslt.XPath.Evaluation.CultureCollation : Xslt.XPath.Evaluation.XPathCollation
-Xslt.XPath.Evaluation.CultureCollation | public ctor(string uri, System.Globalization.CompareInfo info, System.Globalization.CompareOptions options, bool upperFirst, bool identical = false, bool backwards = false)
-Xslt.XPath.Evaluation.CultureCollation | public override bool EndsWith(string s, string suffix)
-Xslt.XPath.Evaluation.CultureCollation | public override bool StartsWith(string s, string prefix)
-Xslt.XPath.Evaluation.CultureCollation | public override int Compare(string a, string b)
-Xslt.XPath.Evaluation.CultureCollation | public override int IndexOf(string s, string sub, out int matchLength)
-Xslt.XPath.Evaluation.CultureCollation | public override string Key(string s)
-Xslt.XPath.Evaluation.CultureCollation | public override string Uri { get; }
 Xslt.XPath.Evaluation.DynamicContext | public sealed class Xslt.XPath.Evaluation.DynamicContext
 Xslt.XPath.Evaluation.DynamicContext | public System.Action<string, Xslt.XPath.Xdm.ISequence> TraceHandler { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public System.DateTimeOffset CurrentDateTime { get; }
@@ -45,12 +37,7 @@ Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicConte
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext WithFocus(Xslt.XPath.Xdm.IItem item, int position, int size)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext WithVariable(Xslt.XPath.Xdm.QName name, Xslt.XPath.Xdm.ISequence value)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IEnvironmentProvider EnvironmentProvider { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IFunctionItemResolver FunctionItemResolver { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.ISerializerHook Serializer { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.ITransformHook TransformHook { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IUnparsedTextResolver UnparsedTextResolver { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXQueryModuleLoader XQueryLoader { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXmlParserHook XmlParser { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.StaticContext Static { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Parsing.StaticNamespaces Namespaces { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Schema.ISchemaContext Schema { get; }
@@ -61,30 +48,12 @@ Xslt.XPath.Evaluation.DynamicContext | public ctor()
 Xslt.XPath.Evaluation.DynamicContext | public ctor(Xslt.XPath.Xdm.IItem contextItem, int position = 1, int size = 1)
 Xslt.XPath.Evaluation.DynamicContext | public int ImplicitTimezoneMinutes { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public string DefaultCollation { get; }
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public sealed class Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation : Xslt.XPath.Evaluation.XPathCollation
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public const string UriValue = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive"
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public ctor()
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override int Compare(string a, string b)
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override string Key(string s)
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override string Uri { get; }
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public static readonly Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation Instance
 Xslt.XPath.Evaluation.IEnvironmentProvider | public interface Xslt.XPath.Evaluation.IEnvironmentProvider
 Xslt.XPath.Evaluation.IEnvironmentProvider | public abstract System.Collections.Generic.IReadOnlyList<string> VariableNames { get; }
 Xslt.XPath.Evaluation.IEnvironmentProvider | public abstract string GetVariable(string name)
-Xslt.XPath.Evaluation.IFunctionItemResolver | public interface Xslt.XPath.Evaluation.IFunctionItemResolver
-Xslt.XPath.Evaluation.IFunctionItemResolver | public abstract Xslt.XPath.Xdm.IItem Resolve(Xslt.XPath.Xdm.QName name, int arity, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.ISerializerHook | public interface Xslt.XPath.Evaluation.ISerializerHook
-Xslt.XPath.Evaluation.ISerializerHook | public abstract string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.ITransformHook | public interface Xslt.XPath.Evaluation.ITransformHook
-Xslt.XPath.Evaluation.ITransformHook | public abstract Xslt.XPath.Xdm.ISequence Transform(Xslt.XPath.Xdm.XdmMap options, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public interface Xslt.XPath.Evaluation.IUnparsedTextResolver
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public abstract string Retrieve(string uri, string encoding, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public string RetrieveJson(string uri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXQueryModuleLoader | public interface Xslt.XPath.Evaluation.IXQueryModuleLoader
-Xslt.XPath.Evaluation.IXQueryModuleLoader | public abstract Xslt.XPath.Xdm.XdmMap LoadModule(string moduleUri, Xslt.XPath.Xdm.XdmMap options, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXmlParserHook | public interface Xslt.XPath.Evaluation.IXmlParserHook
-Xslt.XPath.Evaluation.IXmlParserHook | public abstract Xslt.XPath.Xdm.INode ParseXml(string text, string baseUri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXmlParserHook | public abstract Xslt.XPath.Xdm.INode ParseXmlFragment(string text, string baseUri, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.LanguageFeatureTable | public static class Xslt.XPath.Evaluation.LanguageFeatureTable
 Xslt.XPath.Evaluation.LanguageFeatureTable | public static Xslt.XPath.Evaluation.LanguageFeatures For(Xslt.XPath.Evaluation.XPathLanguageVersion version)
 Xslt.XPath.Evaluation.LanguageFeatures | public enum Xslt.XPath.Evaluation.LanguageFeatures : long
@@ -155,7 +124,6 @@ Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.Stati
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder XPath10Compatibility(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder Xsd11(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext.Builder | public ctor()
-Xslt.XPath.Evaluation.TransformHookRegistry | public static class Xslt.XPath.Evaluation.TransformHookRegistry
 Xslt.XPath.Evaluation.XPathCollation | public abstract class Xslt.XPath.Evaluation.XPathCollation
 Xslt.XPath.Evaluation.XPathCollation | protected ctor()
 Xslt.XPath.Evaluation.XPathCollation | public abstract int Compare(string a, string b)
@@ -176,9 +144,6 @@ Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath30 = 30
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath31 = 31
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XQuery31 = 131
-Xslt.XPath.Evaluation.XQueryHookRegistry | public static class Xslt.XPath.Evaluation.XQueryHookRegistry
-Xslt.XPath.Evaluation.XQueryHookRegistry | public static Xslt.XPath.Evaluation.IXQueryModuleLoader ForRun(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget budget)
-Xslt.XPath.Evaluation.XmlParserHookRegistry | public static class Xslt.XPath.Evaluation.XmlParserHookRegistry
 Xslt.XPath.Extensions.ExtensionContext | public sealed class Xslt.XPath.Extensions.ExtensionContext
 Xslt.XPath.Extensions.ExtensionContext | public System.DateTimeOffset CurrentDateTime { get; }
 Xslt.XPath.Extensions.ExtensionContext | public System.IO.Stream OpenRead(System.Uri uri)
@@ -435,10 +400,6 @@ Xslt.XPath.Serialization31.SerializationParameters | public void Overlay(Xslt.XP
 Xslt.XPath.Serialization31.Serializer31 | public static class Xslt.XPath.Serialization31.Serializer31
 Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Serialization31.SerializationParameters p)
 Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters)
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public sealed class Xslt.XPath.Serialization31.StandaloneSerializerHook : Xslt.XPath.Evaluation.ISerializerHook
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public ctor()
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public static readonly Xslt.XPath.Serialization31.StandaloneSerializerHook Instance
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Xdm.ArraySequence | public sealed class Xslt.XPath.Xdm.ArraySequence : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.ArraySequence | public System.Collections.Generic.IEnumerator<Xslt.XPath.Xdm.IItem> GetEnumerator()
 Xslt.XPath.Xdm.ArraySequence | public Xslt.XPath.Xdm.IItem this[int index] { get; }

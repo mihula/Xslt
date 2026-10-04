@@ -42,9 +42,6 @@ Xslt.XQuery.XQueryExecutable | public void Serialize(Xslt.XPath.Xdm.XdmSequence 
 Xslt.XQuery.XQueryLibrary | public sealed class Xslt.XQuery.XQueryLibrary
 Xslt.XQuery.XQueryLibrary | public Xslt.XPath.Xdm.XdmMap Load(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.IItem contextItem = null, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> variables = null)
 Xslt.XQuery.XQueryLibrary | public string TargetNamespace { get; }
-Xslt.XQuery.XQueryModuleHost | public sealed class Xslt.XQuery.XQueryModuleHost : Xslt.XPath.Evaluation.IXQueryModuleLoader
-Xslt.XQuery.XQueryModuleHost | public Xslt.XPath.Xdm.XdmMap LoadModule(string moduleUri, Xslt.XPath.Xdm.XdmMap options, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XQuery.XQueryModuleHost | public ctor(Xslt.XQuery.IModuleResolver resolver = null, Xslt.XPath.Security.SecurityPolicy security = null, Xslt.XPath.Security.ExecutionBudget budget = null)
 Xslt.XQuery.XQueryModuleSource | public sealed class Xslt.XQuery.XQueryModuleSource
 Xslt.XQuery.XQueryModuleSource | public ctor(string text, string location)
 Xslt.XQuery.XQueryOption | public sealed class Xslt.XQuery.XQueryOption : System.IEquatable<Xslt.XQuery.XQueryOption>
