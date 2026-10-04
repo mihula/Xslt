@@ -19,31 +19,31 @@ namespace Xslt.Schema.Loading;
 //   Anonymous and local components are created too; they are listed in the SchemaCompilationContext (base before derived), the builder only holds named globals.
 
 /// <summary>SC2 seam: built-in types the loader cannot get from <see cref="BuiltInSchemaContext"/> (<c>xs:NMTOKENS</c>, <c>xs:IDREFS</c>, <c>xs:ENTITIES</c>, <c>xs:NOTATION</c> ...). Consulted first.</summary>
-public interface IBuiltInTypeProvider
+internal interface IBuiltInTypeProvider
 {
     bool TryGetType(QName name, out ISchemaType type);
 }
 
 /// <summary>SC2 seam: called for every simple type (named or anonymous, base before derived) after loading. Typically sets <see cref="XsdSimpleType.Validator"/>, checks facets (cos-*, src-simple-type.* beyond the structural ones) and reports through the context.</summary>
-public interface ISimpleTypeCompleter
+internal interface ISimpleTypeCompleter
 {
     void Complete(XsdSimpleType type, SchemaCompilationContext context);
 }
 
 /// <summary>SC4 seam: called for every complex type (named or anonymous, base before derived) after the simple types are completed. Typically computes the effective content model, the automaton, UPA and the derivation checks and reports through the context.</summary>
-public interface IComplexTypeCompleter
+internal interface IComplexTypeCompleter
 {
     void Complete(XsdComplexType type, SchemaCompilationContext context);
 }
 
 /// <summary>A step that needs the whole schema (substitution groups, Element Declarations Consistent across types, identity constraint resolution, ...). Runs after the type completers.</summary>
-public interface ISchemaCompletionStep
+internal interface ISchemaCompletionStep
 {
     void Run(SchemaCompilationContext context);
 }
 
 /// <summary>What the completers see: the built schema set, every component the loader created and a diagnostics sink.</summary>
-public sealed class SchemaCompilationContext
+internal sealed class SchemaCompilationContext
 {
     private readonly Action<string, SchemaDiagnosticSeverity, string, SchemaComponent?> _report;
 

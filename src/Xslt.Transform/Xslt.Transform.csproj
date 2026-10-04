@@ -26,4 +26,12 @@
     <InternalsVisibleTo Include="Xslt.Transform.Tests" />
   </ItemGroup>
 
+  <!-- TEMPORARY (API review Q8): tool friends, omitted when IncludeToolFriends=false (pack). -->
+  <ItemGroup Condition="'$(IncludeToolFriends)' == 'true'">
+    <InternalsVisibleTo Include="Qt3Runner" />
+    <InternalsVisibleTo Include="XsltRunner" />
+    <InternalsVisibleTo Include="Benchmarks" />
+    <InternalsVisibleTo Include="SecurityFuzz" />
+  </ItemGroup>
+
 </Project>

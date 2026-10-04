@@ -8,7 +8,7 @@ namespace Xslt.Transform.Output;
 /// <see cref="StringSink"/> (simple content as a string) and the serializer sink.
 /// Attributes and namespaces are only legal directly after <see cref="StartElement"/> (XTDE0410 otherwise).
 /// </summary>
-public interface IResultSink
+internal interface IResultSink
 {
     void StartElement(QName name);
     void Attribute(QName name, string value);

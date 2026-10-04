@@ -2,20 +2,6 @@
 Xslt.Transform.MultipleMatchPolicy | public enum Xslt.Transform.MultipleMatchPolicy : int
 Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPolicy Fail = 1
 Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPolicy UseLast = 0
-Xslt.Transform.Output.IResultSink | public interface Xslt.Transform.Output.IResultSink
-Xslt.Transform.Output.IResultSink | public Xslt.Transform.Output.IResultSink Wrapped { get; }
-Xslt.Transform.Output.IResultSink | public abstract void Attribute(Xslt.XPath.Xdm.QName name, string value)
-Xslt.Transform.Output.IResultSink | public abstract void Comment(string value)
-Xslt.Transform.Output.IResultSink | public abstract void EndElement()
-Xslt.Transform.Output.IResultSink | public abstract void Item(Xslt.XPath.Xdm.IItem item)
-Xslt.Transform.Output.IResultSink | public abstract void Namespace(string prefix, string uri)
-Xslt.Transform.Output.IResultSink | public abstract void ProcessingInstruction(string target, string data)
-Xslt.Transform.Output.IResultSink | public abstract void StartElement(Xslt.XPath.Xdm.QName name)
-Xslt.Transform.Output.IResultSink | public abstract void Text(string value)
-Xslt.Transform.Output.IResultSink | public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled)
-Xslt.Transform.Output.IResultSink | public void NoInheritNamespaces()
-Xslt.Transform.Output.IResultSink | public void RawText(string value)
-Xslt.Transform.Output.IResultSink | public void TypedAttribute(Xslt.XPath.Xdm.QName name, string value, Xslt.XPath.Schema.ISchemaType type)
 Xslt.Transform.PackageVersionPolicy | public enum Xslt.Transform.PackageVersionPolicy : int
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Highest = 0
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Lowest = 1

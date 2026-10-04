@@ -24,7 +24,7 @@ namespace Xslt.Schema.Validation;
 /// </para>
 /// A validator instance is single-threaded and runs one document (or one subtree after <see cref="BeginSubtree"/>) at a time; <see cref="StartDocument"/> resets it.
 /// </summary>
-public sealed class SchemaValidator
+internal sealed class SchemaValidator
 {
     public const string XsiNamespace = "http://www.w3.org/2001/XMLSchema-instance";
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";

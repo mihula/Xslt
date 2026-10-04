@@ -32,7 +32,7 @@ internal sealed class GroupNode : CNode
 /// The content model of one complex type compiled for matching: the particle tree with occurrence counters (no unfolding, so
 /// <c>maxOccurs="1000000"</c> costs nothing). Create through <see cref="ContentModelFactory.GetModel"/>; immutable and thread-safe, shared by all matchers.
 /// </summary>
-public sealed class CompiledContentModel
+internal sealed class CompiledContentModel
 {
     internal CompiledContentModel(XsdComplexType type, CNode? root, int nodeCount, List<ContentModelDiagnostic> diagnostics)
     {

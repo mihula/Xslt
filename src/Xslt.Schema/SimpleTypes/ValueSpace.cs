@@ -11,7 +11,7 @@ namespace Xslt.Schema.SimpleTypes;
 /// (partial for xs:duration and for date/time values with and without timezone, <see cref="TryCompare"/> answers null for incomparable values),
 /// digit counts for decimals and the canonical lexical representation. Annotated values are unwrapped first.
 /// </summary>
-public static class ValueSpace
+internal static class ValueSpace
 {
     /// <summary>The primitive value space an atomic type tag belongs to; the integer and string derivations share the space of their ancestor.</summary>
     public static XsType Primitive(XsType t) => t switch

@@ -3,20 +3,20 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Schema;
 
 /// <summary>Whether a schema type is a simple type (atomic, list, union) or a complex type.</summary>
-public enum SchemaTypeKind { Simple, Complex }
+internal enum SchemaTypeKind { Simple, Complex }
 
 /// <summary>Variety of a simple type (XSD Part 2, 4.1.1); <see cref="None"/> for complex types.</summary>
-public enum SimpleTypeVariety { None, Atomic, List, Union }
+internal enum SimpleTypeVariety { None, Atomic, List, Union }
 
 /// <summary>Content type of a complex type (XSD Part 1, 3.4.1); <see cref="NotApplicable"/> for simple types.</summary>
-public enum ComplexContentKind { NotApplicable, Empty, Simple, ElementOnly, Mixed }
+internal enum ComplexContentKind { NotApplicable, Empty, Simple, ElementOnly, Mixed }
 
 /// <summary>
 /// What XPath needs to know about a schema type at run time (type annotations, <c>instance of</c>, <c>cast</c>, typed atomization).
 /// <c>Xslt.XPath</c> only ever sees this interface; the component model that implements it lives in <c>Xslt.Schema</c>.
 /// The built-in types are exposed by <see cref="BuiltInSchemaContext"/>.
 /// </summary>
-public interface ISchemaType
+internal interface ISchemaType
 {
     /// <summary>Expanded name; default(QName) (empty local name) for an anonymous type.</summary>
     QName Name { get; }
@@ -44,7 +44,7 @@ public interface ISchemaType
 }
 
 /// <summary>Derivation tests over <see cref="ISchemaType"/>.</summary>
-public static class SchemaTypeExtensions
+internal static class SchemaTypeExtensions
 {
     /// <summary>True when <paramref name="type"/> is <paramref name="ancestor"/> or reaches it through the <see cref="ISchemaType.BaseType"/> chain; named types are compared by expanded name when the instances differ.</summary>
     public static bool IsDerivedFrom(this ISchemaType type, ISchemaType ancestor)

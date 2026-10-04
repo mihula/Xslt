@@ -24,7 +24,7 @@ public sealed class XsdValidator
     public SchemaValidatorOptions Options { get; }
 
     /// <summary>A validator state machine for push use, configured with these options.</summary>
-    public SchemaValidator CreateValidator(IValidatedContentSink? sink = null, SchemaValidatorOptions? options = null) => new(_schemas, options ?? Options, sink);
+    internal SchemaValidator CreateValidator(IValidatedContentSink? sink = null, SchemaValidatorOptions? options = null) => new(_schemas, options ?? Options, sink);
 
     // ---- (a) readers and text
 
@@ -84,7 +84,7 @@ public sealed class XsdValidator
     /// the source tree is not modified. An element is validated as a subtree root with the given <paramref name="mode"/> (default <see cref="SchemaValidatorOptions.Mode"/>),
     /// optionally against a <paramref name="type"/> (<c>xsl:validate type=</c>).
     /// </summary>
-    public ValidationResult Validate(XdmNode source, ValidationMode? mode = null, XPath.Schema.ISchemaType? type = null, bool buildTree = true)
+    internal ValidationResult Validate(XdmNode source, ValidationMode? mode = null, XPath.Schema.ISchemaType? type = null, bool buildTree = true)
     {
         var options = Options;
         var m = mode ?? options.Mode;

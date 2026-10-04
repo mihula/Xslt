@@ -11,7 +11,7 @@ namespace Xslt.Schema.SimpleTypes;
 /// F&amp;O extensions are not allowed: back-references, non-capturing groups and reluctant quantifiers. The character class grammar
 /// (<c>\i \c \I \C</c>, subtraction <c>[a-z-[aeiou]]</c>, <c>\p{..}</c>) is shared and is compiled by <see cref="RegexTranslator"/> in its strict XSD 1.0 mode.
 /// </summary>
-public static class XsdPattern
+internal static class XsdPattern
 {
     /// <summary>Compiles <paramref name="pattern"/>; false with a message when it is not a valid XSD 1.0 regular expression.</summary>
     public static bool TryCompile(string pattern, out Regex? regex, out string? error) => TryCompile(pattern, null, out regex, out error);

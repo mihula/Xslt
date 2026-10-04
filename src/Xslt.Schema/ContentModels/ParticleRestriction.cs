@@ -10,7 +10,7 @@ namespace Xslt.Schema.ContentModels;
 /// Pointless groups (one child, trivial occurrence) are collapsed first. Deviation: an element is also accepted for a base element it can substitute for (the XSD 1.1 rule),
 /// which is more lenient than the strict 1.0 name-equality of NameAndTypeOK.
 /// </summary>
-public static class ParticleRestriction
+internal static class ParticleRestriction
 {
     private const long Inf = long.MaxValue / 4;
 

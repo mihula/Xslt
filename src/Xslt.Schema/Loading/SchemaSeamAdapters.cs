@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.Loading;
 
 /// <summary>The SC2 package behind the loader seams: built-in types with validators (NMTOKENS, IDREFS, ENTITIES, NOTATION) and the simple-type schema-component checks, which also install <see cref="XsdSimpleType.Validator"/>.</summary>
-public sealed class SimpleTypesSeam : IBuiltInTypeProvider, ISimpleTypeCompleter
+internal sealed class SimpleTypesSeam : IBuiltInTypeProvider, ISimpleTypeCompleter
 {
     public bool TryGetType(QName name, out ISchemaType type) => BuiltInSimpleTypes.TryGet(name, out type);
 
@@ -18,7 +18,7 @@ public sealed class SimpleTypesSeam : IBuiltInTypeProvider, ISimpleTypeCompleter
 }
 
 /// <summary>The SC4 package behind the loader seam: effective content, content model compilation (UPA, Element Declarations Consistent, xs:all) and the derivation checks of every complex type.</summary>
-public sealed class ContentModelsSeam : IComplexTypeCompleter
+internal sealed class ContentModelsSeam : IComplexTypeCompleter
 {
     private XsdSchemaSet? _schema;
     private ContentModelFactory? _factory;

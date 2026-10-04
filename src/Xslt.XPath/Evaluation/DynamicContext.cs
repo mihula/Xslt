@@ -67,7 +67,7 @@ public sealed class DynamicContext
     internal bool XPath10Compatibility => _static?.XPath10Compatibility ?? false;
     public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
     /// <summary>The in-scope schema components (taken from the static context; the built-in context when none was set). Never null.</summary>
-    public Xslt.XPath.Schema.ISchemaContext Schema => _static?.Schema ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
+    internal Xslt.XPath.Schema.ISchemaContext Schema => _static?.Schema ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
     /// <summary>
     /// Resolves an absolute document URI for fn:doc / fn:doc-available (null = not retrievable -> FODC0002).
     /// Null by default: documents are then loaded from the local file system relative to the static base URI.

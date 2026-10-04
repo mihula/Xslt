@@ -3,7 +3,7 @@ using Xslt.Schema.Components;
 namespace Xslt.Schema.ContentModels;
 
 /// <summary>Complete attribute uses and wildcard of a complex type after resolving attribute groups and the derivation from the base type.</summary>
-public sealed class AttributeResolution
+internal sealed class AttributeResolution
 {
     public List<XsdAttributeUse> Uses { get; } = [];
     public XsdWildcard? Wildcard { get; set; }
@@ -15,7 +15,7 @@ public sealed class AttributeResolution
 /// <see cref="XsdComplexType.Particle"/>, <see cref="XsdComplexType.AttributeUses"/> and <see cref="XsdComplexType.AttributeWildcard"/> hold the complete values
 /// of the component (including what is inherited from the base type), not just the explicit part of the schema document.
 /// </summary>
-public static class DerivationBuilders
+internal static class DerivationBuilders
 {
     /// <summary>
     /// The effective particle of a type derived by extension (XSD 1.0, 3.4.2): the base particle alone when nothing is added, the explicit particle when the base

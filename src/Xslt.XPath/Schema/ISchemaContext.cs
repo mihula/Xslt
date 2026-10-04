@@ -6,7 +6,7 @@ namespace Xslt.XPath.Schema;
 /// The in-scope schema components of a static or dynamic context: lookup of types and global declarations by expanded name.
 /// It is never null in the evaluation contexts: when no schema is in use they expose <see cref="BuiltInSchemaContext.Instance"/>.
 /// </summary>
-public interface ISchemaContext
+internal interface ISchemaContext
 {
     /// <summary>False for the built-in context (untyped processing); true when a user schema is in scope. The engine uses it to stay on the zero-cost untyped paths.</summary>
     bool IsSchemaAware { get; }

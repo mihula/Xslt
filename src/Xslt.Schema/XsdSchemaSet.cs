@@ -62,39 +62,43 @@ public sealed class XsdSchemaSet : ISchemaContext, ISchemaNodeValidator
 
     INode ISchemaNodeValidator.Validate(INode node, string mode, ISchemaType? type) => XQueryValidation.Validate(this, node, mode, type);
 
-    public IReadOnlyCollection<ISchemaType> Types => _types.Values;
-    public IReadOnlyCollection<XsdElementDecl> Elements => _elements.Values;
-    public IReadOnlyCollection<XsdAttributeDecl> Attributes => _attributes.Values;
-    public IReadOnlyCollection<XsdGroupDefinition> Groups => _groups.Values;
-    public IReadOnlyCollection<XsdAttributeGroup> AttributeGroups => _attributeGroups.Values;
-    public IReadOnlyCollection<XsdNotation> Notations => _notations.Values;
-    public IReadOnlyCollection<XsdIdentityConstraint> IdentityConstraints => _constraints.Values;
+    bool ISchemaContext.TryGetType(QName name, out ISchemaType type) => TryGetType(name, out type);
+    bool ISchemaContext.TryGetElement(QName name, out ISchemaElementDecl declaration) => TryGetElement(name, out declaration);
+    bool ISchemaContext.TryGetAttribute(QName name, out ISchemaAttributeDecl declaration) => TryGetAttribute(name, out declaration);
+
+    internal IReadOnlyCollection<ISchemaType> Types => _types.Values;
+    internal IReadOnlyCollection<XsdElementDecl> Elements => _elements.Values;
+    internal IReadOnlyCollection<XsdAttributeDecl> Attributes => _attributes.Values;
+    internal IReadOnlyCollection<XsdGroupDefinition> Groups => _groups.Values;
+    internal IReadOnlyCollection<XsdAttributeGroup> AttributeGroups => _attributeGroups.Values;
+    internal IReadOnlyCollection<XsdNotation> Notations => _notations.Values;
+    internal IReadOnlyCollection<XsdIdentityConstraint> IdentityConstraints => _constraints.Values;
 
     /// <summary>User-defined type first, then the built-in types.</summary>
-    public bool TryGetType(QName name, out ISchemaType type) => _types.TryGetValue(name, out type!) || Xslt.Schema.SimpleTypes.BuiltInSimpleTypes.TryGet(name, out type);
+    internal bool TryGetType(QName name, out ISchemaType type) => _types.TryGetValue(name, out type!) || Xslt.Schema.SimpleTypes.BuiltInSimpleTypes.TryGet(name, out type);
 
-    public bool TryGetElement(QName name, out ISchemaElementDecl declaration)
+    internal bool TryGetElement(QName name, out ISchemaElementDecl declaration)
     {
         if (_elements.TryGetValue(name, out var e)) { declaration = e; return true; }
         declaration = null!;
         return false;
     }
 
-    public bool TryGetAttribute(QName name, out ISchemaAttributeDecl declaration)
+    internal bool TryGetAttribute(QName name, out ISchemaAttributeDecl declaration)
     {
         if (_attributes.TryGetValue(name, out var a)) { declaration = a; return true; }
         declaration = null!;
         return false;
     }
 
-    public bool TryGetGroup(QName name, out XsdGroupDefinition group) => _groups.TryGetValue(name, out group!);
-    public bool TryGetAttributeGroup(QName name, out XsdAttributeGroup group) => _attributeGroups.TryGetValue(name, out group!);
-    public bool TryGetNotation(QName name, out XsdNotation notation) => _notations.TryGetValue(name, out notation!);
-    public bool TryGetIdentityConstraint(QName name, out XsdIdentityConstraint constraint) => _constraints.TryGetValue(name, out constraint!);
+    internal bool TryGetGroup(QName name, out XsdGroupDefinition group) => _groups.TryGetValue(name, out group!);
+    internal bool TryGetAttributeGroup(QName name, out XsdAttributeGroup group) => _attributeGroups.TryGetValue(name, out group!);
+    internal bool TryGetNotation(QName name, out XsdNotation notation) => _notations.TryGetValue(name, out notation!);
+    internal bool TryGetIdentityConstraint(QName name, out XsdIdentityConstraint constraint) => _constraints.TryGetValue(name, out constraint!);
 }
 
 /// <summary>Mutable collector for the components of an <see cref="XsdSchemaSet"/>; <see cref="Build"/> freezes a copy.</summary>
-public sealed class XsdSchemaSetBuilder
+internal sealed class XsdSchemaSetBuilder
 {
     internal Dictionary<QName, ISchemaType> Types { get; } = [];
     internal Dictionary<QName, XsdElementDecl> Elements { get; } = [];
@@ -105,13 +109,13 @@ public sealed class XsdSchemaSetBuilder
     internal Dictionary<QName, XsdIdentityConstraint> IdentityConstraints { get; } = [];
 
     /// <summary>Adds a named global type; false when the name is already taken (a duplicate definition, the loader reports it).</summary>
-    public bool AddType(ISchemaType type) => !type.IsAnonymous && Types.TryAdd(type.Name, type);
-    public bool AddElement(XsdElementDecl e) => Elements.TryAdd(e.Name, e);
-    public bool AddAttribute(XsdAttributeDecl a) => Attributes.TryAdd(a.Name, a);
-    public bool AddGroup(XsdGroupDefinition g) => Groups.TryAdd(g.Name, g);
-    public bool AddAttributeGroup(XsdAttributeGroup g) => AttributeGroups.TryAdd(g.Name, g);
-    public bool AddNotation(XsdNotation n) => Notations.TryAdd(n.Name, n);
-    public bool AddIdentityConstraint(XsdIdentityConstraint c) => IdentityConstraints.TryAdd(c.Name, c);
+    internal bool AddType(ISchemaType type) => !type.IsAnonymous && Types.TryAdd(type.Name, type);
+    internal bool AddElement(XsdElementDecl e) => Elements.TryAdd(e.Name, e);
+    internal bool AddAttribute(XsdAttributeDecl a) => Attributes.TryAdd(a.Name, a);
+    internal bool AddGroup(XsdGroupDefinition g) => Groups.TryAdd(g.Name, g);
+    internal bool AddAttributeGroup(XsdAttributeGroup g) => AttributeGroups.TryAdd(g.Name, g);
+    internal bool AddNotation(XsdNotation n) => Notations.TryAdd(n.Name, n);
+    internal bool AddIdentityConstraint(XsdIdentityConstraint c) => IdentityConstraints.TryAdd(c.Name, c);
 
-    public XsdSchemaSet Build() => new(this);
+    internal XsdSchemaSet Build() => new(this);
 }

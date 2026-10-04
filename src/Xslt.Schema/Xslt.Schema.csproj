@@ -26,4 +26,16 @@
     <InternalsVisibleTo Include="Xslt.Transform" />
   </ItemGroup>
 
+  <!-- TEMPORARY (API review Q8): friend assemblies of the tools and of the test projects that reach schema internals. Tool grants are omitted when IncludeToolFriends=false (pack). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xslt.Transform.Tests" />
+    <InternalsVisibleTo Include="Xslt.XPath.Tests" />
+    <InternalsVisibleTo Include="Xslt.XQuery.Tests" />
+    <InternalsVisibleTo Include="XsltRunner.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IncludeToolFriends)' == 'true'">
+    <InternalsVisibleTo Include="Qt3Runner" />
+    <InternalsVisibleTo Include="XsltRunner" />
+  </ItemGroup>
+
 </Project>

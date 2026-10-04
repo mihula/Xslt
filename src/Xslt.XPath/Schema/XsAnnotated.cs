@@ -9,7 +9,7 @@ namespace Xslt.XPath.Schema;
 /// and function conversion test. Only schema-aware code creates it, so untyped processing allocates and branches exactly as before.
 /// Code that pattern-matches a concrete class (<c>is XsInteger</c>) calls <see cref="Unwrap"/> first.
 /// </summary>
-public sealed class XsAnnotated : ItemBase, IAtomicValue
+internal sealed class XsAnnotated : ItemBase, IAtomicValue
 {
     public IAtomicValue Value { get; }
     public ISchemaType Annotation { get; }

@@ -8,7 +8,7 @@ namespace Xslt.Schema.ContentModels;
 /// after their model was requested. The schema set (optional) provides the substitution groups: a leaf for a global element declaration also accepts the non-abstract
 /// members of its group.
 /// </summary>
-public sealed class ContentModelFactory
+internal sealed class ContentModelFactory
 {
     private readonly ConcurrentDictionary<XsdComplexType, CompiledContentModel> _models = new(ReferenceEqualityComparer.Instance);
     private readonly ConcurrentDictionary<XsdComplexType, IReadOnlyList<ContentModelDiagnostic>> _checks = new(ReferenceEqualityComparer.Instance);

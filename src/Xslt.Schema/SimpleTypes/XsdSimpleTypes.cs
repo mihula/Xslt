@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.SimpleTypes;
 
 /// <summary>Result of validating a lexical form against a simple type (<see cref="XsdSimpleTypes.Validate"/>).</summary>
-public sealed class SimpleTypeResult
+internal sealed class SimpleTypeResult
 {
     public bool IsValid { get; init; }
     /// <summary>The typed value: one value for an atomic type, one per item for a list type, the value of the accepting member for a union. Values of user-defined atomic types are <see cref="XsAnnotated"/>; built-in types give the plain atomic values.</summary>
@@ -45,7 +45,7 @@ internal sealed class Outcome
 /// facets, bases and members of a type must not change after the first validation or compilation.
 /// </para>
 /// </summary>
-public static class XsdSimpleTypes
+internal static class XsdSimpleTypes
 {
     /// <summary>The delegate installed in <see cref="XsdSimpleType.Validator"/> so that <see cref="ISchemaType.TryValidate"/> works.</summary>
     public static readonly SimpleTypeValidator ValidatorDelegate = Adapter;

@@ -20,7 +20,7 @@ public sealed class ActualResult
     public string? ErrorMessage { get; init; }
     public OutputDocument? Output { get; init; }
     /// <summary>SC11b (<c>--schema</c>): the schemas of the stylesheet, in scope for the XPath assertions (schema-element tests on the typed result tree).</summary>
-    public Xslt.XPath.Schema.ISchemaContext? Schema { get; init; }
+    internal Xslt.XPath.Schema.ISchemaContext? Schema { get; init; }
     public IReadOnlyList<(Uri Uri, OutputDocument Doc)> ResultDocuments { get; init; } = [];
     public IReadOnlyList<string> Messages { get; init; } = [];
     /// <summary>The warnings the processor reported (assert-warning).</summary>
