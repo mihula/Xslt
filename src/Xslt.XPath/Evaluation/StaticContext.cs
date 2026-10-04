@@ -22,7 +22,7 @@ public sealed class StaticContext
     /// <summary>Prefix bindings plus the default element and function namespaces used by the parser.</summary>
     public StaticNamespaces Namespaces { get; private set; }
     /// <summary>The function library expressions are checked and evaluated against.</summary>
-    public FunctionLibrary Functions { get; private set; }
+    internal FunctionLibrary Functions { get; private set; }
     /// <summary>Static base URI, or null when none was set.</summary>
     public string? BaseUri { get; private set; }
     /// <summary>Statically known variable names, or null when unbound variables are not checked at compile time.</summary>
@@ -109,7 +109,7 @@ public sealed class StaticContext
     public StaticContext WithNamespaces(StaticNamespaces ns) => With(c => c.Namespaces = ns.Clone());
 
     /// <summary>Uses <paramref name="library"/> as is (it must not be modified afterwards).</summary>
-    public StaticContext WithFunctions(FunctionLibrary library)
+    internal StaticContext WithFunctions(FunctionLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
         return With(c => { c.Functions = library; c._extensionSets = null; });
@@ -129,7 +129,7 @@ public sealed class StaticContext
     }
 
     /// <summary>Adds one function to a private copy of the current library.</summary>
-    public StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
+    internal StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
         With(c => c.Functions = Functions.Clone().Register(name, minArgs, maxArgs, fn));
 
     /// <summary>
@@ -259,8 +259,8 @@ public sealed class StaticContext
 
         /// <summary>Sets the expression nesting limit (see <see cref="StaticContext.MaxExpressionDepth"/>).</summary>
         public Builder MaxExpressionDepth(int depth) { _maxDepth = depth; return this; }
-        public Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
-        public Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
+        internal Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
+        internal Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
         {
             if (!_fnsOwned) { _fns = _fns.Clone(); _fnsOwned = true; }
             _fns.Register(name, minArgs, maxArgs, fn);

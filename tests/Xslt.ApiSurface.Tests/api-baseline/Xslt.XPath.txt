@@ -52,7 +52,6 @@ Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IUnparsedTex
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXQueryModuleLoader XQueryLoader { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXmlParserHook XmlParser { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.StaticContext Static { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Functions.FunctionLibrary Functions { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Parsing.StaticNamespaces Namespaces { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Schema.ISchemaContext Schema { get; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Security.SecurityPolicy Security { get; set; }
@@ -119,8 +118,6 @@ Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultElementNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultFunctionNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithExtensionFunctions(Xslt.XPath.Extensions.ExtensionFunctionSet set)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithFunction(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithFunctions(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithLanguageVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithMaxExpressionDepth(int depth)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithNamespace(string prefix, string uri)
@@ -141,7 +138,6 @@ Xslt.XPath.Evaluation.StaticContext | public string DefaultFunctionNamespace { g
 Xslt.XPath.Evaluation.StaticContext.Builder | public sealed class Xslt.XPath.Evaluation.StaticContext.Builder
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext Build()
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddExtensionFunctions(Xslt.XPath.Extensions.ExtensionFunctionSet set)
-Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddFunction(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddNamespace(string prefix, string uri)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddVariable(Xslt.XPath.Xdm.QName name)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddVariable(string localName)
@@ -151,7 +147,6 @@ Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.Stati
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultCollation(string uriOrList)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultElementNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultFunctionNamespace(string uri)
-Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder Functions(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder LanguageVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder MaxExpressionDepth(int depth)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder StrictQNameConstructor(bool enabled = true)
@@ -235,7 +230,6 @@ Xslt.XPath.Extensions.ExtensionFunctionSet | public bool Contains(Xslt.XPath.Xdm
 Xslt.XPath.Extensions.ExtensionFunctionSet | public bool IsNamespaceAllowed(string namespaceUri)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public bool TryGetDescriptor(Xslt.XPath.Xdm.QName name, int arity, out Xslt.XPath.Extensions.ExtensionFunctionDescriptor descriptor)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public string Describe()
-Xslt.XPath.Extensions.ExtensionFunctionSet | public void RegisterInto(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public void Warmup()
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public sealed class Xslt.XPath.Extensions.ExtensionFunctionSetBuilder
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public Xslt.XPath.Extensions.ExtensionFunctionSet Build()
@@ -302,39 +296,6 @@ Xslt.XPath.Extensions.XPathOptionalAttribute | public sealed class Xslt.XPath.Ex
 Xslt.XPath.Extensions.XPathOptionalAttribute | public ctor()
 Xslt.XPath.Extensions.XPathTypeAttribute | public sealed class Xslt.XPath.Extensions.XPathTypeAttribute : System.Attribute
 Xslt.XPath.Extensions.XPathTypeAttribute | public ctor(string type)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public sealed class Xslt.XPath.Functions.Formatting.DecimalFormat : System.IEquatable<Xslt.XPath.Functions.Formatting.DecimalFormat>
-Xslt.XPath.Functions.Formatting.DecimalFormat | public ctor(int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN, int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 101)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static Xslt.XPath.Functions.Formatting.DecimalFormat FromMap(Xslt.XPath.Xdm.XdmMap map, Xslt.XPath.Functions.Formatting.DecimalFormat baseFormat = null)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static bool IsNCName(string s)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static readonly Xslt.XPath.Functions.Formatting.DecimalFormat Default
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static string Str(int codePoint)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public void Validate()
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static class Xslt.XPath.Functions.Formatting.DecimalFormatScope
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static System.IDisposable Use(System.Collections.Generic.IReadOnlyDictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> formats)
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Find(string lexicalName, Xslt.XPath.Parsing.StaticNamespaces namespaces)
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Unnamed { get; }
-Xslt.XPath.Functions.FunctionLibrary | public sealed class Xslt.XPath.Functions.FunctionLibrary
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Clone()
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Register(Xslt.XPath.Xdm.QName name, int arity, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Register(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary RegisterFn(string local, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary RegisterLookupOverride(Xslt.XPath.Xdm.QName name, int arity, System.Func<Xslt.XPath.Evaluation.DynamicContext, Xslt.XPath.Functions.XPathFunction> chooser)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary WithVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.FunctionLibrary | public bool TryGet(Xslt.XPath.Xdm.QName name, int arity, out Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public bool TryGetLookupOverride(Xslt.XPath.Xdm.QName name, int arity, out System.Func<Xslt.XPath.Evaluation.DynamicContext, Xslt.XPath.Functions.XPathFunction> chooser)
-Xslt.XPath.Functions.FunctionLibrary | public const string FnNamespace = "http://www.w3.org/2005/xpath-functions"
-Xslt.XPath.Functions.FunctionLibrary | public const string XsNamespace = "http://www.w3.org/2001/XMLSchema"
-Xslt.XPath.Functions.FunctionLibrary | public ctor()
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary CreateDefault()
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default20 { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default31 { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary ForVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.XPathFunction | public delegate Xslt.XPath.Functions.XPathFunction : System.ICloneable, System.Runtime.Serialization.ISerializable
-Xslt.XPath.Functions.XPathFunction | public ctor(object object, System.IntPtr method)
-Xslt.XPath.Functions.XPathFunction | public virtual System.IAsyncResult BeginInvoke(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.ISequence[] args, System.AsyncCallback callback, object object)
-Xslt.XPath.Functions.XPathFunction | public virtual Xslt.XPath.Xdm.ISequence EndInvoke(System.IAsyncResult result)
-Xslt.XPath.Functions.XPathFunction | public virtual Xslt.XPath.Xdm.ISequence Invoke(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.ISequence[] args)
 Xslt.XPath.Parsing.StaticNamespaces | public sealed class Xslt.XPath.Parsing.StaticNamespaces
 Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces Add(string prefix, string uri)
 Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces Clone()

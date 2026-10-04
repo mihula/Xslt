@@ -6,7 +6,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// <summary>
 /// The symbols of one decimal format (F&amp;O 3.1 section 4.7.2, XSLT 3.0 section 16.4.1). Characters are Unicode code points.
 /// </summary>
-public sealed record DecimalFormat(
+internal sealed record DecimalFormat(
     int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN,
     int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 'e')
 {

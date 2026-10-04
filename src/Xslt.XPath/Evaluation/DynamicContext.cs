@@ -52,7 +52,7 @@ public sealed class DynamicContext
     internal bool UsesImplicitStatic => _static == null;
 
     /// <summary>Function library; delegates to <see cref="Static"/> unless explicitly overridden.</summary>
-    public FunctionLibrary Functions
+    internal FunctionLibrary Functions
     {
         get => _functions ?? Static.Functions;
         set => _functions = value;
