@@ -6,7 +6,7 @@ namespace Xslt.XPath.Xdm.Nodes;
 /// The 12 XPath axes implemented generically over <see cref="INode"/>. Results are in axis order
 /// (reverse axes: reverse document order). XdmNode inputs take allocation-light fast paths.
 /// </summary>
-public static class NodeAxes
+internal static class NodeAxes
 {
     internal static IEnumerable<INode> Select(INode node, Axis axis) => axis switch
     {

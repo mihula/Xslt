@@ -25,7 +25,7 @@ public sealed class XsBinary : ItemBase, IAtomicValue
     public bool ValueEquals(XsBinary o) => _type == o._type && _bytes.AsSpan().SequenceEqual(o._bytes);
 }
 
-public static partial class Atomics
+internal static partial class Atomics
 {
     private static IAtomicValue CastToBinary(IAtomicValue v, XsType target)
     {

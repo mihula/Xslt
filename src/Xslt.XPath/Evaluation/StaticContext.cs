@@ -173,10 +173,10 @@ public sealed class StaticContext
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
     /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
-    public Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
+    internal Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
 
     /// <summary>A copy with other XQuery construction settings (the prolog processor of the XQuery module sets them).</summary>
-    public StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
+    internal StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return With(c => c.Construction = options);

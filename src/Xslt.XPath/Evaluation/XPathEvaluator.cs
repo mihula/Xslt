@@ -912,6 +912,7 @@ internal static partial class XPathEvaluator
 /// <summary>Lazy integer range for the 'to' operator: no per-item storage.</summary>
 internal sealed class RangeSequence(long start, int count) : ISequence
 {
+    void ISequence.Seal() { }
     public int Count => count;
     public long Start => start;
     public IItem this[int index]

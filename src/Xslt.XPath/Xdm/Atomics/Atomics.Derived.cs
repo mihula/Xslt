@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Xslt.XPath.Xdm;
 
-public static partial class Atomics
+internal static partial class Atomics
 {
     // ---------------------------------------------------------------- derived integer types
 

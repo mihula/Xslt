@@ -3,7 +3,7 @@ using Xslt.XPath.Ast;
 namespace Xslt.XPath.Xdm;
 
 /// <summary>Date, time and duration support: casting, comparison and arithmetic (F&amp;O 10, 17).</summary>
-public static partial class Atomics
+internal static partial class Atomics
 {
     [ThreadStatic] private static int? _ambientTimezone;
 

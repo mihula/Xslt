@@ -436,14 +436,13 @@ public class GuideSamplesTests
         {
             // --- docs/xdm.md block 3
             ISequence legacy = three.ToSequence();
-            Console.WriteLine(legacy.GetType().Name + " " + legacy.ToXdm().Count);   // ArraySequence 3
-            Console.WriteLine(Seq.Of(XsInteger.Of(1)).GetType().Name);               // XsInteger
+            Console.WriteLine(legacy.Count + " " + legacy.ToXdm().Count);   // 3 3
             IItem item1 = XsInteger.Of(5);
             ISequence asSeq = item1;
             Console.WriteLine($"{asSeq.Count} {ReferenceEquals(asSeq[0], item1)}");  // 1 True
             // --- end
         });
-        Assert.Equal("ArraySequence 3\nXsInteger\n1 True\n", output);
+        Assert.Equal("3 3\n1 True\n", output);
     }
 
     [Fact, DocSample("docs/xdm.md", 4)]
@@ -465,36 +464,32 @@ public class GuideSamplesTests
         var output = Capture(() =>
         {
             // --- docs/xdm.md block 5
-            Console.WriteLine(Atomics.Cast(XsString.Of(" 42 "), XsType.Integer).StringValue);   // 42 (whitespace trimmed)
-            Console.WriteLine(Atomics.Cast(new XsDouble(3.9), XsType.Integer).StringValue);     // 3 (truncates)
-            Console.WriteLine(Atomics.Cast(XsString.Of("true"), XsType.Boolean).StringValue);   // true
-            Console.WriteLine(Atomics.IsCastable(XsString.Of("abc"), XsType.Integer));          // False
-            try { Atomics.Cast(XsString.Of("abc"), XsType.Integer); } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " | " + e.Message); }
-            try { Atomics.Cast(XsBoolean.True, XsType.AnyUri); } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " | " + e.Message); }
+            static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
+            static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathException e) { return e.ErrorCode; } }
+
+            Console.WriteLine(Eval("xs:integer(' 42 ')"));                  // 42 (whitespace trimmed)
+            Console.WriteLine(Eval("xs:integer(3.9e0)"));                    // 3 (truncates)
+            Console.WriteLine(Eval("'abc' castable as xs:integer"));         // false
+            Console.WriteLine(Code("xs:integer('abc')"));                    // FORG0001
+            Console.WriteLine(Code("xs:anyURI(true())"));                    // XPTY0004
+            Console.WriteLine(Eval("1 div 3"));                              // 0.3333333333333333333333333333
+            Console.WriteLine(Eval("(1 + 0.5e0) instance of xs:double"));    // true
+            Console.WriteLine(Eval("1 eq 1e0"));                             // true
+            Console.WriteLine(Code("1 eq '1'"));                             // XPTY0004
+            Console.WriteLine(Eval("xs:untypedAtomic('5') = 5"));            // true
+            Console.WriteLine(Eval("boolean(''), boolean(())"));             // false false
+            Console.WriteLine(Code("boolean((1, 2, 3))"));                   // FORG0006
             // --- end
         });
-        Assert.StartsWith("42\n3\ntrue\nFalse\nFORG0001 | ", output);
+        Assert.Equal("42\n3\nfalse\nFORG0001\nXPTY0004\n0.3333333333333333333333333333\ntrue\ntrue\nXPTY0004\ntrue\nfalse false\nFORG0006\n", output);
     }
 
-    // --- docs/xdm.md block 6 (FINDING API1-F4; comment because it cannot compile for a consumer)
-    //   Atomics.Arithmetic(BinaryOp.Div, ...), Atomics.ValueCompare(BinaryOp.ValEq, ...), Atomics.GeneralCompare(BinaryOp.GenEq, ...)
-    // --- end
-    [Fact(Skip = "FINDING API1-F4: docs/xdm.md block 6 (line ~159) calls Atomics.Arithmetic, Atomics.ValueCompare and Atomics.GeneralCompare with Xslt.XPath.Ast.BinaryOp; the methods and the enum are internal since R2d. The section documents operators that a consumer can no longer reach.")]
-    [DocSample("docs/xdm.md", 6)]
-    public void Xdm_AtomicOperators_DoNotCompileForConsumers() { }
-
-    // --- docs/xdm.md block 9 (FINDING API1-F5): the sample also calls NodeAxes.Select(node, Axis.Following) and NodeAxes.IsReverse(Axis.Preceding);
-    // NodeAxes.Select/IsReverse and the Axis enum are internal since R2d. The part that compiles is run below.
-    [Fact(Skip = "FINDING API1-F5: docs/xdm.md block 9 (line ~230) uses NodeAxes.Select/NodeAxes.IsReverse with Xslt.XPath.Ast.Axis, internal since R2d. The rest of the block is run by Xdm_NodeNavigation_PublicPartOfTheSample.")]
-    [DocSample("docs/xdm.md", 9)]
-    public void Xdm_NodeAxes_DoNotCompileForConsumers() { }
-
-    [Fact]
-    public void Xdm_NodeNavigation_PublicPartOfTheSample()
+    [Fact, DocSample("docs/xdm.md", 8)]
+    public void Xdm_NodeNavigation()
     {
         var output = Capture(() =>
         {
-            // --- docs/xdm.md block 9, without the NodeAxes/Axis lines
+            // --- docs/xdm.md block 8
             XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");
             XdmNode root = doc.Root;
             Console.WriteLine($"{root.Kind} nodes={doc.NodeCount}");
@@ -503,20 +498,21 @@ public class GuideSamplesTests
             foreach (INode a in r.Children) Console.WriteLine($"{a.Kind} {a.Name} '{a.StringValue}' attrs={a.Attributes.Count()}");
             var second = (XdmNode)r.Children.ElementAt(1);
             Console.WriteLine(string.Join(",", second.PrecedingSiblings().Select(n => n.Name.Local)));
+            Console.WriteLine(string.Join(",", second.Following().Select(n => n.Kind + ":" + n.Name.Local)));
+            Console.WriteLine(string.Join(",", second.AncestorsOrSelf().Select(n => n.Kind + ":" + n.Name.Local)));
             Console.WriteLine(second.TypedValue.Type + " " + second.TypedValue.StringValue);
             Console.WriteLine(second.Equals(doc.GetNode(second.Index)) + " " + second.CompareDocumentOrder(r));
             // --- end
         });
-        Assert.StartsWith("Document nodes=", output);
-        Assert.Contains("\na\n", output);
+        Assert.Equal("Document nodes=10\nr ns-decls=p,xml\nElement a 'x' attrs=1\nElement a 'y' attrs=1\nElement p:b '' attrs=0\na\nElement:b\nElement:a,Element:r,Document:\nUntypedAtomic y\nTrue 1\n", output);
     }
 
-    [Fact, DocSample("docs/xdm.md", 7)]
+    [Fact, DocSample("docs/xdm.md", 6)]
     public void Xdm_DateValues()
     {
         var output = Capture(() =>
         {
-            // --- docs/xdm.md block 7
+            // --- docs/xdm.md block 6
             var d = XsDate.Parse("2024-02-29+01:00");
             Console.WriteLine($"{d.Year}-{d.Month}-{d.Day} tz={d.TimezoneMinutes} {d.StringValue}");
             // --- end
@@ -524,12 +520,12 @@ public class GuideSamplesTests
         Assert.Equal("2024-2-29 tz=60 2024-02-29+01:00\n", output);
     }
 
-    [Fact, DocSample("docs/xdm.md", 8)]
+    [Fact, DocSample("docs/xdm.md", 7)]
     public void Xdm_TreeBuilder()
     {
         var output = Capture(() =>
         {
-            // --- docs/xdm.md block 8
+            // --- docs/xdm.md block 7
             var b = new XdmTreeBuilder("urn:base");
             b.StartElement(new QName("", "list"));
             b.Attribute(new QName("", "n"), "2");

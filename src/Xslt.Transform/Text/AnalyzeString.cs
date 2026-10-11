@@ -16,6 +16,7 @@ namespace Xslt.Transform.Text;
 /// </summary>
 internal sealed class RegexGroupHolder : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "regex-group");
 
     public Match? Match;

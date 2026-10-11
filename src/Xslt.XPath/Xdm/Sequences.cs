@@ -2,7 +2,7 @@ using System.Collections;
 
 namespace Xslt.XPath.Xdm;
 
-public static class Seq
+internal static class Seq
 {
     public static readonly ISequence Empty = new EmptySequence();
 
@@ -52,14 +52,16 @@ public static class Seq
 
 internal sealed class EmptySequence : ISequence
 {
+    void ISequence.Seal() { }
     public int Count => 0;
     public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
     public IEnumerator<IItem> GetEnumerator() { yield break; }
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
-public sealed class ArraySequence(IItem[] items) : ISequence
+internal sealed class ArraySequence(IItem[] items) : ISequence
 {
+    void ISequence.Seal() { }
     internal IItem[] Items => items;
     public int Count => items.Length;
     public IItem this[int index] => items[index];

@@ -14,7 +14,7 @@ public class XsDuration : ItemBase, IAtomicValue
     public decimal Seconds { get; }
     private string? _text;
 
-    protected XsDuration(long months, decimal seconds)
+    private protected XsDuration(long months, decimal seconds)
     {
         if ((months < 0 && seconds > 0) || (months > 0 && seconds < 0))
             throw new XPathException("FORG0001", "Duration components must have the same sign");

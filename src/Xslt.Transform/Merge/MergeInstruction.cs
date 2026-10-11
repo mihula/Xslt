@@ -19,6 +19,7 @@ namespace Xslt.Transform.Merge;
 /// </summary>
 internal sealed class MergeState(string?[] sourceNames, ISequence[] groups, ISequence all, ISequence key) : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "merge");
 
     public ISequence All { get; } = all;

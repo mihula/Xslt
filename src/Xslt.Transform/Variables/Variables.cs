@@ -100,6 +100,7 @@ internal sealed class VariableInstruction(VarDef def) : Instruction, IVariableBi
 /// <summary>A variable value whose evaluation failed; the error is raised when the variable is used.</summary>
 internal sealed class FailedValue(Exception error) : ISequence
 {
+    void ISequence.Seal() { }
     public int Count => throw error;
     public IItem this[int index] => throw error;
     public IEnumerator<IItem> GetEnumerator() => throw error;

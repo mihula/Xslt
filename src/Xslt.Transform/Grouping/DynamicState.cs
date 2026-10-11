@@ -14,6 +14,7 @@ namespace Xslt.Transform.Grouping;
 /// </summary>
 internal sealed class DynamicState : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "dynamic-state");
 
     private static readonly ConditionalWeakTable<RunState, DynamicState> States = new();

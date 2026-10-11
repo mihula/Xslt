@@ -11,6 +11,7 @@ namespace Xslt.XPath.Xdm;
 [CollectionBuilder(typeof(XdmSequence), nameof(Create))]
 public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 {
+    void ISequence.Seal() { }
     private readonly IItem? _single;   // set only when exactly one item and _array == null
     private readonly IItem[]? _array;  // set only for slices with _length >= 2
     private readonly int _offset;
