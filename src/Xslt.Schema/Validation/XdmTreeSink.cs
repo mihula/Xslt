@@ -7,7 +7,7 @@ namespace Xslt.Schema.Validation;
 /// Builds an annotated <see cref="XdmDocument"/> from the assessed stream of a <see cref="SchemaValidator"/> through <see cref="XdmTreeBuilder"/>
 /// (type annotations and <c>nilled</c> on elements, type annotations on attributes, defaulted attributes and inserted default text included).
 /// </summary>
-public sealed class XdmTreeSink : IValidatedContentSink
+internal sealed class XdmTreeSink : IValidatedContentSink
 {
     private readonly XdmTreeBuilder _builder;
     private int _depth;

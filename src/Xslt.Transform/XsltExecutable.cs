@@ -15,6 +15,15 @@ public sealed class XsltExecutable
 
     internal XsltExecutable(StylesheetModel model, XPath.Security.SecurityPolicy policy, string? baseUri) { Model = model; Policy = policy; BaseUri = baseUri; }
 
+    private StreamabilityReport? _streamability;
+
+    /// <summary>
+    /// The streamability verdicts of this stylesheet's constructs (XSLT 3.0): which template rules of streamable modes, accumulators and <c>xsl:source-document</c>
+    /// instructions the analysis accepts. Empty unless the stylesheet was compiled at XSLT 3.0 with <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> or
+    /// <see cref="XsltCompilerOptions.StreamingExecution"/> set; with only the latter nothing is thrown for a rejected construct, the report says so.
+    /// </summary>
+    public StreamabilityReport Streamability => _streamability ??= StreamabilityReport.From(Model.Streamability);
+
     /// <summary>Creates the per-run state (cheap).</summary>
     public XsltTransformation CreateTransformation() => new(this);
 }

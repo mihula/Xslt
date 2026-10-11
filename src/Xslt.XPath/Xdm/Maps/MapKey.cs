@@ -8,7 +8,7 @@ namespace Xslt.XPath.Xdm;
 /// (NaN equals NaN); xs:string, xs:anyURI and xs:untypedAtomic compare as strings by codepoints; date/time keys are the same when both have or
 /// both lack a timezone and compare equal; values of unrelated types are never the same key. Never throws.
 /// </summary>
-public sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
+internal sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
 {
     public static readonly MapKeyComparer Instance = new();
 

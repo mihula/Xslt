@@ -69,13 +69,13 @@ public sealed class StreamingOptions
     /// <summary>Snapshot the attributes and namespace declarations of every element when it is entered, so that
     /// <see cref="StreamingCursor.MaterializeWindow"/> can build the skeleton of the ancestor chain. Costs a few small
     /// allocations per element (the default path stays allocation free). Default false.</summary>
-    public bool TrackAncestors { get; set; }
+    internal bool TrackAncestors { get; set; }
 }
 
 /// <summary>Minimal push receiver for streamed content (the shape of the XSLT result sink without the XSLT dependency):
 /// the streaming copy/window routines write to it; Xslt.Transform adapts its <c>IResultSink</c>.
 /// Attributes and namespaces directly follow <see cref="StartElement"/>.</summary>
-public interface IStreamContentSink
+internal interface IStreamContentSink
 {
     void StartElement(QName name);
     void Attribute(QName name, string value);
@@ -88,7 +88,7 @@ public interface IStreamContentSink
 
 /// <summary>Limits of a window (null = unlimited). Nodes counts elements, attributes, text, comment and PI nodes (ancestor skeleton
 /// included); Characters counts text, comment, PI-data and attribute-value characters.</summary>
-public sealed class StreamWindowOptions
+internal sealed class StreamWindowOptions
 {
     public bool WithAncestors { get; set; } = true;
     public long? MaxNodes { get; set; }
@@ -96,11 +96,11 @@ public sealed class StreamWindowOptions
 }
 
 /// <summary>Size of a materialised window.</summary>
-public readonly record struct StreamWindowStats(long Nodes, long Characters, int AncestorCount);
+internal readonly record struct StreamWindowStats(long Nodes, long Characters, int AncestorCount);
 
 /// <summary>A bounded window: <see cref="Document"/> holds the skeleton of the ancestor chain (names, attributes, namespace
 /// declarations; no siblings) around the full subtree of <see cref="Element"/>, which is the node the cursor was on.</summary>
-public sealed class StreamWindow
+internal sealed class StreamWindow
 {
     public StreamWindow(XdmDocument document, XdmNode element, long sequenceNumber, StreamWindowStats stats)
     { Document = document; Element = element; SequenceNumber = sequenceNumber; Stats = stats; }
@@ -112,7 +112,7 @@ public sealed class StreamWindow
 }
 
 /// <summary>Raised (code STRM0001) when a window exceeds its limits. The cursor is unusable afterwards (finished).</summary>
-public sealed class StreamWindowLimitException : XPathException
+internal sealed class StreamWindowLimitException : XPathException
 {
     public StreamWindowLimitException(string message) : base("STRM0001", message) { }
 }
@@ -183,7 +183,7 @@ public sealed class StreamingCursor : IDisposable
     private int _cachedGen = -1;
 
     /// <summary>Cursor over a custom token source; the source is disposed with the cursor when <paramref name="ownsSource"/> is true.</summary>
-    public StreamingCursor(IStreamTokenSource source, StreamingOptions? options = null, bool ownsSource = true)
+    internal StreamingCursor(IStreamTokenSource source, StreamingOptions? options = null, bool ownsSource = true)
     {
         _src = source ?? throw new ArgumentNullException(nameof(source));
         _owns = ownsSource;
@@ -203,12 +203,27 @@ public sealed class StreamingCursor : IDisposable
     public static StreamingCursor FromString(string xml, StreamingOptions? options = null) =>
         new(XmlReaderTokenSource.Create(new StringReader(xml)), options);
 
+    /// <summary>
+    /// Lazily yields, in document order, the nodes that the simple location path <paramref name="path"/> selects (for example <c>//order[@status='open']/@id</c>),
+    /// reading the document once and skipping subtrees that cannot contribute. The cursor sits on each yielded element while it is current, so cursor accessors
+    /// (<see cref="GetAttribute"/>, <see cref="Depth"/>) work inside the loop. Only the streamable subset is accepted: axes child, descendant, descendant-or-self, self and
+    /// a final attribute step; predicates <c>[@a]</c>, <c>[@a='literal']</c> and <c>and</c> of those; at most 63 steps. Anything else is rejected with XTSE3430 when
+    /// this method is called. Do not move the cursor yourself while enumerating.
+    /// </summary>
+    public IEnumerable<StreamNode> Select(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (Xslt.XPath.Parsing.XPathParser.Parse(path) is not Xslt.XPath.Ast.Path parsed)
+            throw Errors.Streamability("only a location path can be streamed: " + path);
+        return StreamSelect.FromPath(this, parsed).AsEnumerable();
+    }
+
     // ------------------------------------------------------------------ state
 
     /// <summary>The options this cursor was created with.</summary>
     public StreamingOptions Options => _options;
     /// <summary>The token source's name table (used to atomize names for <see cref="NameMatcher"/>), if any.</summary>
-    public XmlNameTable? NameTable => _src.NameTable;
+    internal XmlNameTable? NameTable => _src.NameTable;
     internal IStreamTokenSource Source => _src;
     /// <summary>Bumped on every movement; handles of leaf nodes are valid while it is unchanged.</summary>
     public int Generation => _gen;
@@ -347,7 +362,7 @@ public sealed class StreamingCursor : IDisposable
     }
 
     /// <summary>True when the current node passes <paramref name="matcher"/> (element principal node kind).</summary>
-    public bool Matches(in NameMatcher matcher) => _has && matcher.Matches(this);
+    internal bool Matches(in NameMatcher matcher) => _has && matcher.Matches(this);
 
     /// <summary>Value of attribute (<paramref name="ns"/>, <paramref name="local"/>) of the current element, or null. Allocates the value string.</summary>
     public string? GetAttribute(string local, string ns = "")
@@ -479,7 +494,7 @@ public sealed class StreamingCursor : IDisposable
     /// the cursor then has no current node and the element handle is dead. Requires <see cref="StreamingOptions.SubtreeBuffering"/>
     /// (and <see cref="StreamingOptions.TrackAncestors"/> when ancestors are wanted and the element is not the root element).
     /// Throws <see cref="StreamWindowLimitException"/> when a limit is exceeded (the cursor is then finished).</summary>
-    public StreamWindow MaterializeWindow(StreamWindowOptions? options = null)
+    internal StreamWindow MaterializeWindow(StreamWindowOptions? options = null)
     {
         RequireBuffering();
         RequireConsumableElement("a window");
@@ -510,7 +525,7 @@ public sealed class StreamingCursor : IDisposable
     /// <summary>Streams the current node (element subtree, text, comment or PI) to <paramref name="sink"/> without building a tree
     /// (the XSLT copy-of semantics: the root element carries its in-scope namespaces). An element is consumed (cursor has no current
     /// node afterwards); a leaf is copied without moving. Document nodes are not supported (XTSE3430).</summary>
-    public void CopyCurrentTo(IStreamContentSink sink)
+    internal void CopyCurrentTo(IStreamContentSink sink)
     {
         if (sink == null) throw new ArgumentNullException(nameof(sink));
         if (!_has) throw Errors.NoCurrent();
@@ -527,7 +542,7 @@ public sealed class StreamingCursor : IDisposable
 
     /// <summary>Consumes the current element (or reads the current text node) and pushes its string value to the sink as one text event
     /// (nothing is pushed for an empty value).</summary>
-    public void ConsumeStringValueTo(IStreamContentSink sink)
+    internal void ConsumeStringValueTo(IStreamContentSink sink)
     {
         if (sink == null) throw new ArgumentNullException(nameof(sink));
         if (_has && _kind == NodeKind.Element) RequireConsumableElement("a string value");

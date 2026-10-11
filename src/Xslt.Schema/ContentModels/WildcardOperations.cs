@@ -9,7 +9,7 @@ namespace Xslt.Schema.ContentModels;
 /// XSD 1.0 can only express those two shapes of negation, so a result with any other excluded set is "not expressible" and the operation returns null.
 /// The result's processContents is the one of the first operand.
 /// </summary>
-public static class WildcardOperations
+internal static class WildcardOperations
 {
     public static XsdWildcard Any(ProcessContents pc = ProcessContents.Strict) => new() { Variety = NamespaceConstraintVariety.Any, ProcessContents = pc };
 

@@ -52,7 +52,7 @@ public sealed class DynamicContext
     internal bool UsesImplicitStatic => _static == null;
 
     /// <summary>Function library; delegates to <see cref="Static"/> unless explicitly overridden.</summary>
-    public FunctionLibrary Functions
+    internal FunctionLibrary Functions
     {
         get => _functions ?? Static.Functions;
         set => _functions = value;
@@ -67,7 +67,7 @@ public sealed class DynamicContext
     internal bool XPath10Compatibility => _static?.XPath10Compatibility ?? false;
     public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
     /// <summary>The in-scope schema components (taken from the static context; the built-in context when none was set). Never null.</summary>
-    public Xslt.XPath.Schema.ISchemaContext Schema => _static?.Schema ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
+    internal Xslt.XPath.Schema.ISchemaContext Schema => _static?.Schema ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;
     /// <summary>
     /// Resolves an absolute document URI for fn:doc / fn:doc-available (null = not retrievable -> FODC0002).
     /// Null by default: documents are then loaded from the local file system relative to the static base URI.
@@ -98,7 +98,7 @@ public sealed class DynamicContext
     internal HostServices? Host { get => _host; set { _host = value; _limited = value?.Limits != null; } }
 
     /// <summary>Host hook for <c>fn:serialize</c>; the default raises SEPM0016.</summary>
-    public ISerializerHook Serializer
+    internal ISerializerHook Serializer
     {
         get => _host?.Serializer ?? DefaultHooks.Serializer;
         set { if (!ReferenceEquals(value, _host?.Serializer)) Host = (_host ?? HostServices.Empty) with { Serializer = value }; }
@@ -116,20 +116,20 @@ public sealed class DynamicContext
         set { if (!ReferenceEquals(value, _host?.Environment)) Host = (_host ?? HostServices.Empty) with { Environment = value }; }
     }
     /// <summary>Host hook for <c>fn:parse-xml</c> / <c>fn:parse-xml-fragment</c>; the default raises FODC0006.</summary>
-    public IXmlParserHook XmlParser
+    internal IXmlParserHook XmlParser
     {
         get => _host?.XmlParser ?? XmlParserHookRegistry.Default ?? DefaultHooks.XmlParser;
         set { if (!ReferenceEquals(value, _host?.XmlParser)) Host = (_host ?? HostServices.Empty) with { XmlParser = value }; }
     }
     /// <summary>Host hook resolving named function references to user and host functions; the default resolves nothing.</summary>
-    public IFunctionItemResolver FunctionItemResolver
+    internal IFunctionItemResolver FunctionItemResolver
     {
         get => _host?.FunctionItems ?? DefaultHooks.FunctionItems;
         set { if (!ReferenceEquals(value, _host?.FunctionItems)) Host = (_host ?? HostServices.Empty) with { FunctionItems = value }; }
     }
 
     /// <summary>Host hook for <c>fn:transform</c>; falls back to <see cref="TransformHookRegistry.Default"/>, then raises FOXT0004.</summary>
-    public ITransformHook TransformHook
+    internal ITransformHook TransformHook
     {
         get => _host?.Transform ?? TransformHookRegistry.Default ?? DefaultHooks.Transform;
         set { if (!ReferenceEquals(value, _host?.Transform)) Host = (_host ?? HostServices.Empty) with { Transform = value }; }
@@ -139,7 +139,7 @@ public sealed class DynamicContext
     /// Host hook for <c>fn:load-xquery-module</c>: the explicit loader of this context, else <see cref="XQueryHookRegistry.Default"/>, else one that raises FOQM0006.
     /// Held in the host-services holder (LIM4b), so contexts of hosts without an XQuery engine do not grow and a copy writes nothing.
     /// </summary>
-    public IXQueryModuleLoader XQueryLoader
+    internal IXQueryModuleLoader XQueryLoader
     {
         get => _host?.XQueryLoader ?? XQueryHookRegistry.Default ?? DefaultHooks.XQueryLoader;
         set { if (!ReferenceEquals(value, _host?.XQueryLoader)) Host = (_host ?? HostServices.Empty) with { XQueryLoader = value }; }

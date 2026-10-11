@@ -7,7 +7,7 @@ namespace Xslt.XPath.Xdm.Nodes;
 /// <param name="PreserveNamespaces">copy-namespaces <c>preserve</c> (default) keeps all in-scope namespaces of a copied element; <c>no-preserve</c> keeps only the ones its name and attributes use.</param>
 /// <param name="InheritNamespaces">copy-namespaces <c>inherit</c> (default) lets a child element see the in-scope namespaces of its new parent; <c>no-inherit</c> does not.</param>
 /// <param name="StripTypes">construction <c>strip</c> (default) or <c>preserve</c>.</param>
-public sealed record ConstructionOptions(bool PreserveNamespaces = true, bool InheritNamespaces = true, bool StripTypes = true)
+internal sealed record ConstructionOptions(bool PreserveNamespaces = true, bool InheritNamespaces = true, bool StripTypes = true)
 {
     public static ConstructionOptions Default { get; } = new();
 }
@@ -27,7 +27,7 @@ public sealed record ConstructionOptions(bool PreserveNamespaces = true, bool In
 /// <see cref="StartElement"/> ... <see cref="EndElement"/> (an element builder: exactly one root element), then <see cref="Complete"/>. The static
 /// <c>New*</c> methods build the other node kinds. Every result is the root of its own tree (document order, <c>is</c> and <c>root()</c> follow).
 /// </summary>
-public sealed class ContentBuilder
+internal sealed class ContentBuilder
 {
     private const string XmlNs = "http://www.w3.org/XML/1998/namespace";
     private const string XmlnsNs = "http://www.w3.org/2000/xmlns/";

@@ -12,7 +12,7 @@ namespace Xslt.XPath.Functions;
 /// versions 3.0 and later (shadowing the 2.0 entries in <c>StringFunctions</c>, which stay untouched) so that they use the 3.x
 /// regular expression syntax (non-capturing groups, the <c>q</c> flag); <c>fn:analyze-string</c> is new in 3.0.
 /// </summary>
-public sealed class RegexFunctionsModule : IFunctionModule
+internal sealed class RegexFunctionsModule : IFunctionModule
 {
     private const XPathLanguageVersion V30 = XPathLanguageVersion.XPath30;
     private const string FnNs = FunctionLibrary.FnNamespace;

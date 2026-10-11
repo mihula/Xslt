@@ -261,6 +261,7 @@ public class XdmSequenceTests
 
     private sealed class ListSeq(IItem[] items) : ISequence
     {
+        void ISequence.Seal() { }
         public int Count => items.Length;
         public IItem this[int i] => items[i];
         public IEnumerator<IItem> GetEnumerator() => ((IEnumerable<IItem>)items).GetEnumerator();

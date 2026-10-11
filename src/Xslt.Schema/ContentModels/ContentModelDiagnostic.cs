@@ -6,13 +6,13 @@ namespace Xslt.Schema.ContentModels;
 /// A schema-component constraint violation found by the content-model checks (XSD 1.0 constraint ids such as <c>cos-nonambig</c>).
 /// The package keeps its own id list (<see cref="ContentModelCodes"/>) so that parallel tasks do not collide in <see cref="SchemaErrors"/>; tests assert codes, never messages.
 /// </summary>
-public sealed record ContentModelDiagnostic(string Code, string Message, SchemaComponent? Component = null)
+internal sealed record ContentModelDiagnostic(string Code, string Message, SchemaComponent? Component = null)
 {
     public override string ToString() => Code + ": " + Message;
 }
 
 /// <summary>Constraint ids raised by the content-model package.</summary>
-public static class ContentModelCodes
+internal static class ContentModelCodes
 {
     // Schema construction
     public const string NonAmbiguous = "cos-nonambig";

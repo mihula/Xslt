@@ -10,7 +10,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>XPath 2.0 expression evaluator (tree walker over the <see cref="Expr"/> AST).</summary>
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     private static readonly ISequence[] NoArgs = [];
 
@@ -912,6 +912,7 @@ public static partial class XPathEvaluator
 /// <summary>Lazy integer range for the 'to' operator: no per-item storage.</summary>
 internal sealed class RangeSequence(long start, int count) : ISequence
 {
+    void ISequence.Seal() { }
     public int Count => count;
     public long Start => start;
     public IItem this[int index]

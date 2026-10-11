@@ -71,7 +71,7 @@ public sealed class SchemaValidatorOptions
     /// <summary>Check identity constraints (unique, key, keyref) and ID/IDREF with the default <see cref="IdentityConstraintTracker"/> (default true).</summary>
     public bool CheckIdentityConstraints { get; set; } = true;
     /// <summary>Creates the tracker of a run instead of the default one; a factory returning null disables identity checking. Every use of the tracker is null-safe.</summary>
-    public Func<XsdSchemaSet, IIdentityConstraintTracker?>? IdentityTrackerFactory { get; set; }
+    internal Func<XsdSchemaSet, IIdentityConstraintTracker?>? IdentityTrackerFactory { get; set; }
     /// <summary>Stop recording errors after this many (0 = unlimited); validation continues so that the result stays correct.</summary>
     public int MaxErrors { get; set; }
 }
@@ -83,19 +83,19 @@ public sealed class ValidatedAttribute
     /// <summary>The value as written (or the default value inserted).</summary>
     public string Value { get; init; } = "";
     /// <summary>The simple type it was validated against; null when not assessed (<c>xs:untypedAtomic</c>).</summary>
-    public ISchemaType? Type { get; init; }
+    internal ISchemaType? Type { get; init; }
     /// <summary>The typed value (several for a list type); null when not assessed or invalid.</summary>
     public IReadOnlyList<IAtomicValue>? TypedValue { get; init; }
     /// <summary>True for an attribute inserted from a default or fixed value.</summary>
     public bool Defaulted { get; init; }
     public Validity Validity { get; init; }
-    public XsdAttributeDecl? Declaration { get; init; }
+    internal XsdAttributeDecl? Declaration { get; init; }
     /// <summary>The ID role the identity tracker assigned (xs:ID, xs:IDREF(S)); the tree sink marks the XDM id tables from it.</summary>
-    public IdentityIdKind IdKind { get; set; }
+    internal IdentityIdKind IdKind { get; set; }
 }
 
 /// <summary>The assessed start tag of an element.</summary>
-public sealed class ValidatedElementStart
+internal sealed class ValidatedElementStart
 {
     public QName Name { get; init; }
     /// <summary>Namespace declarations written on this element (prefix, uri), in document order.</summary>
@@ -111,7 +111,7 @@ public sealed class ValidatedElementStart
 }
 
 /// <summary>The end of an element with its final validity and typed value.</summary>
-public sealed class ValidatedElementEnd
+internal sealed class ValidatedElementEnd
 {
     public QName Name { get; init; }
     public Validity Validity { get; init; }
@@ -132,7 +132,7 @@ public sealed class ValidatedElementEnd
 /// <see cref="StartElement"/> carries everything that must be set while the element is open (annotation, nilled, attributes with their annotations);
 /// text, comments and processing instructions are passed through unchanged, in order.
 /// </summary>
-public interface IValidatedContentSink
+internal interface IValidatedContentSink
 {
     void StartDocument(string? baseUri);
     void StartElement(ValidatedElementStart element);

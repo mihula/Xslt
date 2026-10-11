@@ -382,7 +382,7 @@ public sealed class XdmTreeBuilder
     /// Annotates the element that is currently open (the last <see cref="StartElement"/> not yet ended) with the schema type it was validated against,
     /// and records whether it is nilled (xsi:nil). Only schema-aware callers use this; a tree without annotations keeps no annotation storage.
     /// </summary>
-    public void AnnotateCurrentElement(ISchemaType type, bool nilled = false)
+    internal void AnnotateCurrentElement(ISchemaType type, bool nilled = false)
     {
         ArgumentNullException.ThrowIfNull(type);
         int el = _open.Peek();
@@ -393,7 +393,7 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Annotates the attribute added last (it must be the most recently added node) with its schema type.</summary>
-    public void AnnotateLastAttribute(ISchemaType type)
+    internal void AnnotateLastAttribute(ISchemaType type)
     {
         ArgumentNullException.ThrowIfNull(type);
         int a = _count - 1;

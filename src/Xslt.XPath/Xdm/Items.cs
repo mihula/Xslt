@@ -8,6 +8,12 @@ public interface ISequence : IEnumerable<IItem>
     int Count { get; }
     IItem this[int index] { get; }          // 0-based
     bool IsEmpty => Count == 0;
+
+    /// <summary>
+    /// Closes the data model to implementations outside the library: an <c>internal</c> abstract member cannot be implemented by an external type, so the item and sequence
+    /// types of the engine are the only implementations (hosts create values through <see cref="XdmSequence"/>, the <c>Xs*</c> classes and the tree builder). Not called.
+    /// </summary>
+    internal void Seal();
 }
 
 /// <summary>An XDM item: atomic value or node. Every item is also a singleton sequence (no wrapper allocation).</summary>
@@ -63,6 +69,11 @@ public interface INode : IItem
 /// <summary>Convenience base so items get sequence behaviour for free.</summary>
 public abstract class ItemBase : IItem
 {
+    /// <summary>The base class cannot be derived from outside the library (the data model is closed, see <see cref="ISequence"/>).</summary>
+    private protected ItemBase() { }
+
+    void ISequence.Seal() { }
+
     public abstract string StringValue { get; }
     int ISequence.Count => 1;
     IItem ISequence.this[int index] => index == 0 ? this : throw new ArgumentOutOfRangeException(nameof(index));

@@ -24,7 +24,7 @@ public enum XPathLanguageVersion
 /// so the table is complete from the start.
 /// </summary>
 [Flags]
-public enum LanguageFeatures : long
+internal enum LanguageFeatures : long
 {
     None = 0,
     /// <summary><c>a || b</c> (string concatenation).</summary>
@@ -66,7 +66,7 @@ public enum LanguageFeatures : long
 }
 
 /// <summary>The feature table: one row per language version, each a superset of the previous one.</summary>
-public static class LanguageFeatureTable
+internal static class LanguageFeatureTable
 {
     private const LanguageFeatures F20 = LanguageFeatures.None;
 

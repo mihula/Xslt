@@ -8,7 +8,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// installs a set around evaluating an expression with <see cref="Use"/>; the scope follows the logical call flow, so concurrent
 /// evaluations do not see each other's formats. The key of the unnamed format is the empty string, a named one is "Q{uri}local".
 /// </summary>
-public static class DecimalFormatScope
+internal static class DecimalFormatScope
 {
     private static readonly AsyncLocal<IReadOnlyDictionary<string, DecimalFormat>?> Current = new();
 

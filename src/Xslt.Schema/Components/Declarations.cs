@@ -4,13 +4,13 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.Components;
 
 /// <summary>Scope of a declaration: top level of a schema document, or local to a complex type.</summary>
-public enum DeclarationScope { Global, Local }
+internal enum DeclarationScope { Global, Local }
 
 /// <summary>A term of a particle: element declaration, model group or wildcard (XSD Part 1, 3.9.1).</summary>
-public abstract class XsdTerm : SchemaComponent { }
+internal abstract class XsdTerm : SchemaComponent { }
 
 /// <summary>An element declaration (XSD Part 1, 3.3).</summary>
-public sealed class XsdElementDecl : XsdTerm, ISchemaElementDecl
+internal sealed class XsdElementDecl : XsdTerm, ISchemaElementDecl
 {
     public QName Name { get; set; }
     public DeclarationScope Scope { get; set; } = DeclarationScope.Global;
@@ -32,7 +32,7 @@ public sealed class XsdElementDecl : XsdTerm, ISchemaElementDecl
 }
 
 /// <summary>An attribute declaration (XSD Part 1, 3.2).</summary>
-public sealed class XsdAttributeDecl : SchemaComponent, ISchemaAttributeDecl
+internal sealed class XsdAttributeDecl : SchemaComponent, ISchemaAttributeDecl
 {
     public QName Name { get; set; }
     public DeclarationScope Scope { get; set; } = DeclarationScope.Global;
@@ -44,7 +44,7 @@ public sealed class XsdAttributeDecl : SchemaComponent, ISchemaAttributeDecl
 }
 
 /// <summary>An attribute use (XSD Part 1, 3.5): the declaration plus required, default and fixed overrides.</summary>
-public sealed class XsdAttributeUse : SchemaComponent
+internal sealed class XsdAttributeUse : SchemaComponent
 {
     public XsdAttributeDecl Declaration { get; set; } = null!;
     public bool Required { get; set; }
@@ -55,7 +55,7 @@ public sealed class XsdAttributeUse : SchemaComponent
 }
 
 /// <summary>A named attribute group definition (XSD Part 1, 3.6).</summary>
-public sealed class XsdAttributeGroup : SchemaComponent
+internal sealed class XsdAttributeGroup : SchemaComponent
 {
     public QName Name { get; set; }
     public List<XsdAttributeUse> AttributeUses { get; } = [];
@@ -63,10 +63,10 @@ public sealed class XsdAttributeGroup : SchemaComponent
 }
 
 /// <summary>Compositor of a model group (XSD Part 1, 3.8.1).</summary>
-public enum Compositor { Sequence, Choice, All }
+internal enum Compositor { Sequence, Choice, All }
 
 /// <summary>A particle: a term with occurrence bounds (XSD Part 1, 3.9). <see cref="Unbounded"/> as <see cref="MaxOccurs"/> means no upper bound.</summary>
-public sealed class XsdParticle : SchemaComponent
+internal sealed class XsdParticle : SchemaComponent
 {
     public const int Unbounded = -1;
     public int MinOccurs { get; set; } = 1;
@@ -76,27 +76,27 @@ public sealed class XsdParticle : SchemaComponent
 }
 
 /// <summary>A model group (sequence, choice, all) of particles (XSD Part 1, 3.8).</summary>
-public sealed class XsdModelGroup : XsdTerm
+internal sealed class XsdModelGroup : XsdTerm
 {
     public Compositor Compositor { get; set; }
     public List<XsdParticle> Particles { get; } = [];
 }
 
 /// <summary>A named model group definition, <c>xs:group</c> at top level (XSD Part 1, 3.7).</summary>
-public sealed class XsdGroupDefinition : SchemaComponent
+internal sealed class XsdGroupDefinition : SchemaComponent
 {
     public QName Name { get; set; }
     public XsdModelGroup Group { get; set; } = null!;
 }
 
 /// <summary>How a wildcard constrains namespaces (XSD Part 1, 3.10.1).</summary>
-public enum NamespaceConstraintVariety { Any, Not, Enumeration }
+internal enum NamespaceConstraintVariety { Any, Not, Enumeration }
 
 /// <summary>Assessment of wildcard matches.</summary>
-public enum ProcessContents { Strict, Lax, Skip }
+internal enum ProcessContents { Strict, Lax, Skip }
 
 /// <summary>An <c>xs:any</c> or <c>xs:anyAttribute</c> wildcard (XSD Part 1, 3.10).</summary>
-public sealed class XsdWildcard : XsdTerm
+internal sealed class XsdWildcard : XsdTerm
 {
     public NamespaceConstraintVariety Variety { get; set; } = NamespaceConstraintVariety.Any;
     /// <summary>Namespaces of <see cref="NamespaceConstraintVariety.Enumeration"/>, or the excluded ones of <see cref="NamespaceConstraintVariety.Not"/> (the empty string stands for absent, "no namespace").</summary>
@@ -112,10 +112,10 @@ public sealed class XsdWildcard : XsdTerm
 }
 
 /// <summary>Category of an identity constraint (XSD Part 1, 3.11).</summary>
-public enum IdentityConstraintCategory { Unique, Key, KeyRef }
+internal enum IdentityConstraintCategory { Unique, Key, KeyRef }
 
 /// <summary>An identity constraint: selector and field XPaths in the restricted XSD subset, kept as text (matcher: SC5b).</summary>
-public sealed class XsdIdentityConstraint : SchemaComponent
+internal sealed class XsdIdentityConstraint : SchemaComponent
 {
     public QName Name { get; set; }
     public IdentityConstraintCategory Category { get; set; }
@@ -129,7 +129,7 @@ public sealed class XsdIdentityConstraint : SchemaComponent
 }
 
 /// <summary>A notation declaration (XSD Part 1, 3.12).</summary>
-public sealed class XsdNotation : SchemaComponent
+internal sealed class XsdNotation : SchemaComponent
 {
     public QName Name { get; set; }
     public string? PublicId { get; set; }

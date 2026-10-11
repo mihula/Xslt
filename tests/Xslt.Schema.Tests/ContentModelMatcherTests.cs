@@ -277,8 +277,9 @@ public class ContentModelMatcherTests
     [InlineData(ProcessContents.Strict)]
     [InlineData(ProcessContents.Lax)]
     [InlineData(ProcessContents.Skip)]
-    public void Wildcard_match_reports_process_contents(ProcessContents pc)
+    public void Wildcard_match_reports_process_contents(object pcValue)
     {
+        var pc = (ProcessContents)pcValue;
         var t = Type("t", Seq(Any(0, Unb, pc)));
         var m = F.CreateMatcher();
         m.Start(t);

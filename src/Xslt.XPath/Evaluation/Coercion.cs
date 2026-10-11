@@ -9,7 +9,7 @@ namespace Xslt.XPath.Evaluation;
 /// function items: atomization, <c>xs:untypedAtomic</c> to the expected atomic type, numeric and URI promotion, function coercion.
 /// A host (XSLT <c>as</c> attributes) may reuse <see cref="Coerce"/>. Only reached from 3.x constructs; the 2.0 function conversion rules stay with the built-ins.
 /// </summary>
-public static class Coercion
+internal static class Coercion
 {
     /// <summary>True for <c>item()*</c>: nothing to convert or check.</summary>
     internal static bool IsTrivial(SequenceType t) => t is { IsAnyItem: true, Occurrence: '*' };

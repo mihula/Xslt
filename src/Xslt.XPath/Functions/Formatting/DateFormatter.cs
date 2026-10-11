@@ -11,7 +11,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// are AD (the default) and ISO (any other calendar falls back to AD with a "[Calendar: AD]" prefix); timezone names ([ZN]) are
 /// not provided and use the numeric fallback; the day of the week is numbered from Monday (1) to Sunday (7).
 /// </summary>
-public static class DateFormatter
+internal static class DateFormatter
 {
     private static readonly string[] MonthNames =
         ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

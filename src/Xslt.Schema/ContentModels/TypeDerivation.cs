@@ -4,7 +4,7 @@ using Xslt.XPath.Schema;
 namespace Xslt.Schema.ContentModels;
 
 /// <summary>Derivation queries over <see cref="ISchemaType"/> that honour <c>final</c> and <c>block</c> (XSD Part 1, 3.4.6 Type Derivation OK, 3.3.6 Substitution Group OK).</summary>
-public static class TypeDerivation
+internal static class TypeDerivation
 {
     public static bool SameType(ISchemaType a, ISchemaType b) =>
         ReferenceEquals(a, b) || (Named(a) && Named(b) && a.Name == b.Name);

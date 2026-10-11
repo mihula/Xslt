@@ -22,8 +22,6 @@ classDiagram
     IItem <|-- IAtomicValue
     IItem <|-- INode
     ISequence <|.. XdmSequence
-    ISequence <|.. ArraySequence
-    ISequence <|.. RangeSequence
     IItem <|.. ItemBase
     ItemBase <|-- XsString
     ItemBase <|-- XsInteger
@@ -42,7 +40,7 @@ classDiagram
     INode <|.. StreamNode
 ```
 
-`XdmSequence` is a `readonly struct`; `RangeSequence` and the empty sequence are internal. All `Xs*` classes implement `IAtomicValue`, `XdmNode` and `StreamNode` implement `INode`, and every concrete item type is a sealed class deriving from the abstract `ItemBase`.
+`XdmSequence` is a `readonly struct`; the other sequence implementations (range, array, empty) are internal. The data model is **closed**: `ISequence`, `IItem`, `INode` and `IAtomicValue` cannot be implemented outside the library (an `internal` abstract member on `ISequence`, a `private protected` constructor on `ItemBase`, an internal abstract member on `XdmFunctionItem`), so hosts create values with `XdmSequence`, the `Xs*` factories and `XdmTreeBuilder`. All `Xs*` classes implement `IAtomicValue`, `XdmNode` and `StreamNode` implement `INode`, and every concrete item type is a sealed class deriving from the abstract `ItemBase`.
 
 Rules:
 
@@ -101,18 +99,17 @@ Prefer `AddRange(XdmSequence)` over `Add(ISequence)` when you already hold an `X
 
 ### The classic `ISequence`
 
-Evaluator internals and function implementations use the interface `ISequence` (`Seq.Empty`, items themselves, `ArraySequence`, a lazy `RangeSequence` for `1 to N`). `XdmSequence` is the public result type. Convert freely:
+Parameters of the public API (variables, `XsltTransformation` parameters) are typed `ISequence`; `XdmSequence` is the result type. The engine behind the interface (items themselves, array and range sequences) is internal. Convert freely:
 
 ```csharp
 ISequence legacy = three.ToSequence();
-Console.WriteLine(legacy.GetType().Name + " " + legacy.ToXdm().Count);   // ArraySequence 3
-Console.WriteLine(Seq.Of(XsInteger.Of(1)).GetType().Name);               // XsInteger
+Console.WriteLine(legacy.Count + " " + legacy.ToXdm().Count);   // 3 3
 IItem item1 = XsInteger.Of(5);
 ISequence asSeq = item1;
 Console.WriteLine($"{asSeq.Count} {ReferenceEquals(asSeq[0], item1)}");  // 1 True
 ```
 
-`ToXdm()` is free for `XdmSequence`, single items and `ArraySequence`; other implementations are copied through a builder. Assigning an `XdmSequence` to an `ISequence` variable boxes it.
+`ToXdm()` is free for `XdmSequence`, single items and the array-backed sequences; other implementations are copied through a builder. Assigning an `XdmSequence` to an `ISequence` variable boxes it.
 
 ## Atomic values
 
@@ -130,50 +127,36 @@ True False
 
 `StringValue` is the canonical lexical form (`XsFormat`).
 
-### Casting
+### Casting, arithmetic, comparison, effective boolean value
 
-`Atomics.Cast(value, XsType)`, `Atomics.TryCast`, `Atomics.IsCastable`. Failures throw `XPathException`: FORG0001 for a bad lexical value, XPTY0004 for a cast that is never allowed, FOCA0002/FOCA0003 for NaN/INF/out-of-range numeric conversions.
-
-```csharp
-Console.WriteLine(Atomics.Cast(XsString.Of(" 42 "), XsType.Integer).StringValue);   // 42 (whitespace trimmed)
-Console.WriteLine(Atomics.Cast(new XsDouble(3.9), XsType.Integer).StringValue);     // 3 (truncates)
-Console.WriteLine(Atomics.Cast(XsString.Of("true"), XsType.Boolean).StringValue);   // true
-Console.WriteLine(Atomics.IsCastable(XsString.Of("abc"), XsType.Integer));          // False
-try { Atomics.Cast(XsString.Of("abc"), XsType.Integer); } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " | " + e.Message); }
-try { Atomics.Cast(XsBoolean.True, XsType.AnyUri); } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " | " + e.Message); }
-```
-
-```
-42
-3
-true
-False
-FORG0001 | FORG0001: Invalid value "abc" for cast to Integer
-XPTY0004 | XPTY0004: Cannot cast Boolean to AnyUri
-```
-
-`Atomics.Cast` cannot resolve a prefixed string to `xs:QName` (no namespace context): it throws FONS0004. Inside an expression (`xs:QName('p:x')`, `cast as xs:QName`) the evaluator resolves prefixes through the dynamic context instead.
-
-### Arithmetic, comparison, effective boolean value
+The conversion and operator engine (`Atomics`) is internal; hosts reach it through the expression language, which is the specified behaviour anyway. Evaluate an expression to cast, compute or compare values (`XPathExpression.Compile(...).Evaluate(...)`; context items and the variables of a `DynamicContext` carry host values in). Failures are `XPathException`s with the W3C code: FORG0001 for a bad lexical value, XPTY0004 for a cast or comparison that is never allowed, FOCA0002/FOCA0003 for NaN/INF/out-of-range numeric conversions, FORG0006 for an effective boolean value that is not defined.
 
 ```csharp
-Console.WriteLine(Atomics.Arithmetic(BinaryOp.Div, XsInteger.Of(1), XsInteger.Of(3)).StringValue);   // 0.3333333333333333333333333333
-Console.WriteLine(Atomics.Arithmetic(BinaryOp.Add, XsInteger.Of(1), new XsDouble(0.5)).GetType().Name);  // XsDouble
-Console.WriteLine(Atomics.ValueCompare(BinaryOp.ValEq, XsInteger.Of(1), new XsDouble(1)));         // True
-try { Atomics.ValueCompare(BinaryOp.ValEq, XsInteger.Of(1), XsString.Of("1")); } catch (XPathException e) { Console.WriteLine(e.ErrorCode); }  // XPTY0004
-Console.WriteLine(Atomics.GeneralCompare(BinaryOp.GenEq, new XsUntypedAtomic("5"), XsInteger.Of(5)));   // True
-Console.WriteLine(Atomics.EffectiveBooleanValue(XsString.Of("")) + " " + Atomics.EffectiveBooleanValue(three.Subsequence(0, 0)));  // False False
-try { Atomics.EffectiveBooleanValue(three); } catch (XPathException e) { Console.WriteLine(e.ErrorCode); }  // FORG0006
+static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
+static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathException e) { return e.ErrorCode; } }
+
+Console.WriteLine(Eval("xs:integer(' 42 ')"));                  // 42 (whitespace trimmed)
+Console.WriteLine(Eval("xs:integer(3.9e0)"));                    // 3 (truncates)
+Console.WriteLine(Eval("'abc' castable as xs:integer"));         // false
+Console.WriteLine(Code("xs:integer('abc')"));                    // FORG0001
+Console.WriteLine(Code("xs:anyURI(true())"));                    // XPTY0004
+Console.WriteLine(Eval("1 div 3"));                              // 0.3333333333333333333333333333
+Console.WriteLine(Eval("(1 + 0.5e0) instance of xs:double"));    // true
+Console.WriteLine(Eval("1 eq 1e0"));                             // true
+Console.WriteLine(Code("1 eq '1'"));                             // XPTY0004
+Console.WriteLine(Eval("xs:untypedAtomic('5') = 5"));            // true
+Console.WriteLine(Eval("boolean(''), boolean(())"));             // false false
+Console.WriteLine(Code("boolean((1, 2, 3))"));                   // FORG0006
 ```
 
-(`BinaryOp` lives in `Xslt.XPath.Ast`.)
+A cast to `xs:QName` of a prefixed string needs the namespace context of the expression (`xs:QName('p:x')` resolves the prefix through the static context).
 
 Comparison rules:
 
-- **Value comparison** (`eq`, `ne`, `lt`, `le`, `gt`, `ge`; `Atomics.ValueCompare`): both operands must be in the same category: numeric, string-like (`xs:string`, `xs:anyURI`, `xs:untypedAtomic`, compared by codepoint), boolean, date, or QName (`eq`/`ne` only). Anything else raises XPTY0004. Numerics are promoted to the wider type (integer, decimal, float, double). NaN is unordered: `eq`, `lt`, ... are false and `ne` is true.
-- **General comparison** (`=`, `!=`, `<`, ...; `Atomics.GeneralCompare`): existential over both sequences (an empty operand gives false). For each pair an untypedAtomic operand is converted to the other operand's type (to double for numerics); two untypedAtomic values compare as strings.
-- **Total order** (`Atomics.Compare`, used by `min`/`max`): NaN sorts before every other number and equals NaN; strings by Unicode codepoint (`Atomics.CodepointCompare`, correct above U+FFFF).
-- **Effective boolean value** (`Atomics.EffectiveBooleanValue`): empty is false; a sequence whose first item is a node is true; otherwise a single boolean/string/untyped/anyURI/number is tested; anything else raises FORG0006.
+- **Value comparison** (`eq`, `ne`, `lt`, `le`, `gt`, `ge`): both operands must be in the same category: numeric, string-like (`xs:string`, `xs:anyURI`, `xs:untypedAtomic`, compared by codepoint), boolean, date, or QName (`eq`/`ne` only). Anything else raises XPTY0004. Numerics are promoted to the wider type (integer, decimal, float, double). NaN is unordered: `eq`, `lt`, ... are false and `ne` is true.
+- **General comparison** (`=`, `!=`, `<`, ...): existential over both sequences (an empty operand gives false). For each pair an untypedAtomic operand is converted to the other operand's type (to double for numerics); two untypedAtomic values compare as strings.
+- **Total order** (`min`/`max`, `order by`): NaN sorts before every other number and equals NaN; strings by Unicode codepoint (correct above U+FFFF).
+- **Effective boolean value** (`boolean()`, `if`, `where`): empty is false; a sequence whose first item is a node is true; otherwise a single boolean/string/untyped/anyURI/number is tested; anything else raises FORG0006.
 
 ### Dates
 
@@ -188,7 +171,7 @@ Console.WriteLine($"{d.Year}-{d.Month}-{d.Day} tz={d.TimezoneMinutes} {d.StringV
 2024-2-29 tz=60 2024-02-29+01:00
 ```
 
-Comparison of timezone-less dates uses `Atomics.ImplicitTimezoneMinutes`, a process-wide static (default 0).
+Comparison of timezone-less dates uses `DynamicContext.ImplicitTimezoneMinutes` (default 0; the value that `fn:implicit-timezone()` returns).
 
 ### QName
 
@@ -236,9 +219,8 @@ Console.WriteLine($"{r.Name} ns-decls={string.Join(",", r.InScopeNamespaces().Se
 foreach (INode a in r.Children) Console.WriteLine($"{a.Kind} {a.Name} '{a.StringValue}' attrs={a.Attributes.Count()}");
 var second = (XdmNode)r.Children.ElementAt(1);
 Console.WriteLine(string.Join(",", second.PrecedingSiblings().Select(n => n.Name.Local)));
-Console.WriteLine(string.Join(",", NodeAxes.Select(second, Axis.Following).Select(n => n.Kind + ":" + n.Name.Local)));
-Console.WriteLine(string.Join(",", NodeAxes.Select(second, Axis.AncestorOrSelf).Select(n => n.Kind + ":" + n.Name.Local)));
-Console.WriteLine(NodeAxes.IsReverse(Axis.Preceding));
+Console.WriteLine(string.Join(",", second.Following().Select(n => n.Kind + ":" + n.Name.Local)));
+Console.WriteLine(string.Join(",", second.AncestorsOrSelf().Select(n => n.Kind + ":" + n.Name.Local)));
 Console.WriteLine(second.TypedValue.Type + " " + second.TypedValue.StringValue);
 Console.WriteLine(second.Equals(doc.GetNode(second.Index)) + " " + second.CompareDocumentOrder(r));
 ```
@@ -257,7 +239,7 @@ UntypedAtomic y
 True 1
 ```
 
-(`Axis` is in `Xslt.XPath.Ast`.) `NodeAxes.Select(node, axis)` implements the 12 axes generically over `INode`, in axis order (reverse axes nearest-first). `XdmNode` also exposes them directly: `Descendants()`, `DescendantsOrSelf()`, `Ancestors()`, `AncestorsOrSelf()`, `FollowingSiblings()`, `PrecedingSiblings()`, `Following()`, `Preceding()`. `Children` excludes attributes; `Attributes` excludes namespace declarations (they are recorded separately and exposed by `InScopeNamespaces()`, which also yields the implicit `xml` prefix).
+`XdmNode` exposes the axes directly, in axis order (reverse axes nearest-first): `Descendants()`, `DescendantsOrSelf()`, `Ancestors()`, `AncestorsOrSelf()`, `FollowingSiblings()`, `PrecedingSiblings()`, `Following()`, `Preceding()`. `Children` excludes attributes; `Attributes` excludes namespace declarations (they are recorded separately and exposed by `InScopeNamespaces()`, which also yields the implicit `xml` prefix).
 
 ### Storage model
 

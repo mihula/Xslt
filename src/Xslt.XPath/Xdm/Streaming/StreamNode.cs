@@ -110,16 +110,16 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
     public void RequireCurrent() { EnsureAlive(); Cursor.RequireCurrent(this); }
 
     /// <summary>Bounded window (subtree plus ancestor skeleton); see <see cref="StreamingCursor.MaterializeWindow"/>. Consumes the node.</summary>
-    public StreamWindow MaterializeWindow(StreamWindowOptions? options = null) { RequireCurrent(); return Cursor.MaterializeWindow(options); }
+    internal StreamWindow MaterializeWindow(StreamWindowOptions? options = null) { RequireCurrent(); return Cursor.MaterializeWindow(options); }
 
     /// <summary>Streams this node to a sink without building a tree (consumes an element).</summary>
-    public void CopyTo(IStreamContentSink sink) { RequireCurrent(); Cursor.CopyCurrentTo(sink); }
+    internal void CopyTo(IStreamContentSink sink) { RequireCurrent(); Cursor.CopyCurrentTo(sink); }
 
     /// <summary>Consumes this element and returns its string value.</summary>
     public string ConsumeStringValue() { RequireCurrent(); return Cursor.ConsumeStringValue(); }
 
     /// <summary>Consumes this element and pushes its string value to a sink.</summary>
-    public void ConsumeStringValueTo(IStreamContentSink sink) { RequireCurrent(); Cursor.ConsumeStringValueTo(sink); }
+    internal void ConsumeStringValueTo(IStreamContentSink sink) { RequireCurrent(); Cursor.ConsumeStringValueTo(sink); }
 
     public int CompareDocumentOrder(INode other)
     {

@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     /// <summary>
     /// FLWOR expression (XQuery 3.1 section 3.12). The tuple stream is the immutable <see cref="VarScope"/> chain: for/let/where/count/window

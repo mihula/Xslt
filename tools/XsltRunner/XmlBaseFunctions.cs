@@ -14,7 +14,7 @@ public static class XmlBaseFunctions
 {
     private const string XmlNamespace = "http://www.w3.org/XML/1998/namespace";
 
-    public static readonly FunctionLibrary Library = Create();
+    internal static readonly FunctionLibrary Library = Create();
 
     private static FunctionLibrary Create() =>
         FunctionLibrary.Default.Clone().Register(new QName(FunctionLibrary.FnNamespace, "base-uri"), 0, 1, static (c, a) =>

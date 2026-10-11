@@ -7,7 +7,7 @@ namespace Xslt.XPath.Evaluation;
 // Xslt.Transform: the host (the XSLT engine, a test runner) installs implementations.
 
 /// <summary>Serializes an XDM sequence to text for <c>fn:serialize</c> (work package X6).</summary>
-public interface ISerializerHook
+internal interface ISerializerHook
 {
     /// <param name="items">The sequence to serialize.</param>
     /// <param name="parameters">The serialization parameters (a map item or an <c>output:serialization-parameters</c> element), or null.</param>
@@ -37,7 +37,7 @@ public interface IEnvironmentProvider
 }
 
 /// <summary>Parses XML text for <c>fn:parse-xml</c> and <c>fn:parse-xml-fragment</c> (and the XML half of <c>fn:json-doc</c> helpers).</summary>
-public interface IXmlParserHook
+internal interface IXmlParserHook
 {
     /// <summary>Parses a complete document; throws <see cref="XPathException"/> FODC0006 when it is not well-formed.</summary>
     INode ParseXml(string text, string? baseUri, DynamicContext context);
@@ -50,27 +50,27 @@ public interface IXmlParserHook
 /// stylesheet-visible host functions. Returns a function item (a type introduced by work package X1) or null when there is none,
 /// in which case the caller raises XPST0017 / returns the empty sequence.
 /// </summary>
-public interface IFunctionItemResolver
+internal interface IFunctionItemResolver
 {
     IItem? Resolve(QName name, int arity, DynamicContext context);
 }
 
 /// <summary>Runs an XSLT transformation for <c>fn:transform</c>; the XSLT engine installs one (see <see cref="TransformHookRegistry"/>).</summary>
-public interface ITransformHook
+internal interface ITransformHook
 {
     /// <summary>Performs the transformation described by the options map and returns the result map (F&amp;O 3.1 section 14.7.1).</summary>
     ISequence Transform(XdmMap options, DynamicContext context);
 }
 
 /// <summary>Process-wide default for the <c>fn:transform</c> hook, so that contexts the XSLT engine does not create itself (static evaluation) can still use it.</summary>
-public static class TransformHookRegistry
+internal static class TransformHookRegistry
 {
     /// <summary>The hook used by a context without an explicit one; null means FOXT0004.</summary>
     public static ITransformHook? Default { get; set; }
 }
 
 /// <summary>Process-wide default for the <c>fn:parse-xml</c> hook (contexts the XSLT engine does not create, such as static evaluation, still parse XML).</summary>
-public static class XmlParserHookRegistry
+internal static class XmlParserHookRegistry
 {
     /// <summary>The parser used by a context without an explicit one; null means FODC0006.</summary>
     public static IXmlParserHook? Default { get; set; }
@@ -80,7 +80,7 @@ public static class XmlParserHookRegistry
 /// Loads an XQuery library module for <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2, work package XQ8). <c>Xslt.XQuery</c> implements it (<c>XQueryModuleHost</c>);
 /// without an installed engine the default raises FOQM0006.
 /// </summary>
-public interface IXQueryModuleLoader
+internal interface IXQueryModuleLoader
 {
     /// <summary>Loads the library module of <paramref name="moduleUri"/> and returns the result map with the entries <c>variables</c> and <c>functions</c>.</summary>
     /// <param name="moduleUri">The target namespace of the module (the first argument; not yet checked, the loader raises FOQM0001 for the empty string).</param>
@@ -93,7 +93,7 @@ public interface IXQueryModuleLoader
 /// Process-wide defaults for the <c>fn:load-xquery-module</c> hook, mirroring <see cref="TransformHookRegistry"/>. Both are null until a host calls <c>XQueryEngine.Install()</c> of
 /// <c>Xslt.XQuery</c>, so <c>Xslt.XPath</c> and <c>Xslt.Transform</c> take no dependency on the XQuery engine and a host that never installs one pays nothing.
 /// </summary>
-public static class XQueryHookRegistry
+internal static class XQueryHookRegistry
 {
     /// <summary>The loader used by a context without an explicit one; null means FOQM0006.</summary>
     public static IXQueryModuleLoader? Default { get; set; }

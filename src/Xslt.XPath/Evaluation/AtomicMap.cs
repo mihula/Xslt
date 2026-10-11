@@ -10,7 +10,7 @@ namespace Xslt.XPath.Evaluation;
 /// (collation key for strings, the double value for numbers) followed by an <c>eq</c> check where the hash is not exact, so
 /// grouping and key indexes are O(1) per value. Values of incomparable types are simply different keys (never an error).
 /// </summary>
-public sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
+internal sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
 {
     private readonly Dictionary<object, T> _exact = [];
     private readonly Dictionary<object, List<(IAtomicValue Value, T Item)>> _inexact = [];

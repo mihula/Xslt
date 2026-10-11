@@ -12,6 +12,7 @@ namespace Xslt.Transform.Functions.Defined;
 /// </summary>
 internal sealed class RunStateHolder(RunState run) : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "run-state");
 
     public RunState Run { get; } = run;

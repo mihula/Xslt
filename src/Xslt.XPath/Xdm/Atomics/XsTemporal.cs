@@ -13,7 +13,7 @@ public abstract class XsTemporal : ItemBase, IAtomicValue
     public bool HasTimezone => TimezoneMinutes.HasValue;
     public abstract XsType Type { get; }
 
-    protected XsTemporal(int? tz)
+    private protected XsTemporal(int? tz)
     {
         DtLex.CheckTz(tz);
         TimezoneMinutes = tz;

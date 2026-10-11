@@ -7,7 +7,7 @@ namespace Xslt.XPath.Functions.Misc31;
 /// Work package X5: 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
 /// XPath 2.0 mode never sees them. fn:random-number-generator is in RandomNumberGenerator.cs.
 /// </summary>
-public sealed class Misc31FunctionsModule : IFunctionModule
+internal sealed class Misc31FunctionsModule : IFunctionModule
 {
     public void Register(FunctionRegistry r)
     {

@@ -79,6 +79,6 @@ public class SecurityMigrationDocTests
             Assert.NotEmpty(denied.Evaluate(ctx));   // Permissive reads it
         }
         finally { File.Delete(outside); }
-        TransformHookRegistry.Default = null;   // the snippet registered a process-wide hook; leave the process as it was
+        XsltFnTransform.Register();   // the snippet registered a process-wide hook with a Permissive fallback; put back the default fallback (policy-less fn:transform gives XSEC0005)
     }
 }

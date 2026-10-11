@@ -8,7 +8,7 @@ namespace Xslt.XPath.Xdm.Streaming;
 /// it falls back to ordinal string comparison (still allocation free) if the reader uses another table.
 /// The principal node kind is Element, or Attribute for the attribute axis.
 /// </summary>
-public readonly struct NameMatcher
+internal readonly struct NameMatcher
 {
     private readonly NodeTestKind _kind;
     private readonly NodeKind _principal;

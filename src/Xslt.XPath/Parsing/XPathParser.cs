@@ -7,7 +7,7 @@ using Range = Xslt.XPath.Ast.Range;
 
 namespace Xslt.XPath.Parsing;
 
-public static class XPathParser
+internal static class XPathParser
 {
     /// <summary>
     /// Parses an expression at the given language level (default XPath 2.0, which rejects every 3.x construct with XPST0003).

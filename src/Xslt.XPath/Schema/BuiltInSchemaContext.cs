@@ -8,7 +8,7 @@ namespace Xslt.XPath.Schema;
 /// xs:anySimpleType and xs:anyAtomicType) and no element or attribute declarations. It is the default of <see cref="StaticContext.Schema"/>
 /// so the context is never null. Instances are immutable and thread-safe.
 /// </summary>
-public sealed class BuiltInSchemaContext : ISchemaContext
+internal sealed class BuiltInSchemaContext : ISchemaContext
 {
     public const string XsNamespace = "http://www.w3.org/2001/XMLSchema";
 
@@ -94,7 +94,7 @@ public sealed class BuiltInSchemaContext : ISchemaContext
 }
 
 /// <summary>A built-in simple or complex type of the XML Schema namespace. Values are validated by the existing cast code (<see cref="Atomics.TryCast"/>).</summary>
-public sealed class BuiltInSchemaType : ISchemaType
+internal sealed class BuiltInSchemaType : ISchemaType
 {
     private readonly XsType? _tag;
 

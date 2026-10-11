@@ -8,6 +8,7 @@ namespace Xslt.Transform.Runtime;
 /// <summary>Holds "the current item" (what <c>current()</c> returns); bound as a reserved variable so XPath functions can reach it.</summary>
 internal sealed class CurrentHolder : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "current");
 
     public IItem? Value;
@@ -21,6 +22,7 @@ internal sealed class CurrentHolder : ISequence
 /// <summary>Reserved variable that gives XPath functions implemented by the stylesheet (xsl:function) access to the run state.</summary>
 internal sealed class RunHolder(RunState run) : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "run");
 
     public RunState Run { get; } = run;
@@ -34,6 +36,7 @@ internal sealed class RunHolder(RunState run) : ISequence
 /// <summary>A value evaluated on first use (global variables); a cycle is XTDE0640.</summary>
 internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequence
 {
+    void ISequence.Seal() { }
     private ISequence? _value;
     private bool _running;
 

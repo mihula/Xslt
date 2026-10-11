@@ -10,7 +10,7 @@ docs/extension-functions-design.md | 2 | 4a17a7c908e472ac | [XPathNamespace("urn
 docs/extension-functions.md | 1 | c6f5ee06ee399f03 | var ext = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 2 | 9be2e35327eee787 | StaticContext context = StaticContext.CreateBuilder()
 docs/extension-functions.md | 3 | 70aca221df09a151 | var set = new ExtensionFunctionSetBuilder()
-docs/extension-functions.md | 4 | 708f5230ccf00ffe | var raw = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 4 | 5b310e97c4fc3958 | var raw = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 5 | bda1cd9d36c221d5 | [XPathNamespace("urn:acme:fn")]
 docs/extension-functions.md | 6 | 4454ce6eca9c14be | var withInstance = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 7 | da26378b6288a0d1 | var set = new ExtensionFunctionSetBuilder()
@@ -55,19 +55,18 @@ docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file 
 docs/streaming-analysis.md | 1 | b44215336c2880ab | // src/Xslt.Transform/XsltCompilerOptions.S6a.cs
 docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
-docs/streaming.md | 3 | aae6a34aeb2e75a3 | using Xslt.XPath.Ast;
-docs/streaming.md | 4 | e92db99d688d45c2 | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 4 | 4621da4a4aa48308 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 5 | a9c11eb2d4d6ef26 | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
 docs/streaming.md | 6 | d95866cad00774fa | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
 docs/xdm.md | 1 | 9ba18d9c4be1768b | XdmSequence empty = [];
 docs/xdm.md | 2 | 6325f317b0508e00 | var b = new XdmSequence.Builder();
-docs/xdm.md | 3 | c8cc57a0d66f279e | ISequence legacy = three.ToSequence();
+docs/xdm.md | 3 | e88957db961b3e8d | ISequence legacy = three.ToSequence();
 docs/xdm.md | 4 | 248a89d86b06dd2a | Console.WriteLine(ReferenceEquals(XsInteger.Of(5), XsInteger.Of(5)) + " " + ReferenceEquals(XsInteger.Of(5000), XsInteger.Of(5000)));
-docs/xdm.md | 5 | a2516bc7502130b2 | Console.WriteLine(Atomics.Cast(XsString.Of(" 42 "), XsType.Integer).StringValue);   // 42 (whitespace trimmed)
-docs/xdm.md | 6 | fd53ea4dc5b1fdde | Console.WriteLine(Atomics.Arithmetic(BinaryOp.Div, XsInteger.Of(1), XsInteger.Of(3)).StringValue);   // 0.3333333333333333333333333333
-docs/xdm.md | 7 | 058f8c3b88161bf2 | var d = XsDate.Parse("2024-02-29+01:00");
-docs/xdm.md | 8 | a12a1c25d7624c20 | var b = new XdmTreeBuilder("urn:base");
-docs/xdm.md | 9 | 40ab49da87133b30 | XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");
+docs/xdm.md | 5 | 11ee4010587181b8 | static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
+docs/xdm.md | 6 | 058f8c3b88161bf2 | var d = XsDate.Parse("2024-02-29+01:00");
+docs/xdm.md | 7 | a12a1c25d7624c20 | var b = new XdmTreeBuilder("urn:base");
+docs/xdm.md | 8 | c92b73b7dd3ccf5c | XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");
 src/Xslt.Transform/README.nuget.md | 1 | 822dfb5ef78d8d45 | using Xslt.Transform;
 src/Xslt.Transform/README.nuget.md | 2 | e6547c91dd297bed | using Xslt.XPath.Extensions;
 src/Xslt.XPath/README.nuget.md | 1 | d30db2d6c2b93471 | using Xslt.XPath.Evaluation;

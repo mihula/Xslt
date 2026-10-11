@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.Validation;
 
 /// <summary>What a simple-typed node is for the document-level ID checks (XSD Part 2, 3.3.8 to 3.3.11, Part 1 3.3.4 cvc-id).</summary>
-public enum IdentityIdKind
+internal enum IdentityIdKind
 {
     /// <summary>Not of a type derived from xs:ID, xs:IDREF, xs:ENTITY (or a list of them).</summary>
     None,
@@ -18,10 +18,10 @@ public enum IdentityIdKind
 }
 
 /// <summary>One violation found by the tracker; <see cref="Code"/> is an XSD constraint id (<c>cvc-identity-constraint.4.1</c>, <c>cvc-id.2</c>, ...), see <see cref="SchemaErrors"/>.</summary>
-public readonly record struct IdentityError(string Code, string Message, QName Constraint = default);
+internal readonly record struct IdentityError(string Code, string Message, QName Constraint = default);
 
 /// <summary>Result of <see cref="IIdentityConstraintTracker.Attribute"/> and <see cref="IIdentityConstraintTracker.EndElement"/>.</summary>
-public readonly struct IdentityResult(IdentityIdKind kind, IReadOnlyList<IdentityError> errors)
+internal readonly struct IdentityResult(IdentityIdKind kind, IReadOnlyList<IdentityError> errors)
 {
     public static readonly IdentityResult None = new(IdentityIdKind.None, []);
     /// <summary>The ID role of the node just reported: the validator driver uses it to fill the XDM ID tables.</summary>
@@ -34,7 +34,7 @@ public readonly struct IdentityResult(IdentityIdKind kind, IReadOnlyList<Identit
 /// validated subtree; <see cref="EndDocument"/> resets it. Calls per element: <see cref="StartElement"/>, then <see cref="Attribute"/> for every attribute (xsi:* and xmlns
 /// excluded), then the children, then <see cref="EndElement"/>.
 /// </summary>
-public interface IIdentityConstraintTracker
+internal interface IIdentityConstraintTracker
 {
     /// <summary>An element starts; <paramref name="declaration"/> is the element declaration it was assessed against (null for lax/skip content without one). Opens a scope when the declaration owns identity constraints.</summary>
     void StartElement(QName name, XsdElementDecl? declaration);

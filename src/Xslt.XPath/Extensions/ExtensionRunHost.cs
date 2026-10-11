@@ -11,6 +11,7 @@ namespace Xslt.XPath.Extensions;
 /// </summary>
 internal sealed class ExtensionRunHost : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "ext-host");
 
     private Dictionary<Type, object>? _cache;
@@ -59,6 +60,7 @@ internal sealed class ExtensionRunHost : ISequence
 /// <summary>EX4: per-call state bound for the duration of one extension call (the call timeout token, the trust flag of the function).</summary>
 internal sealed class ExtensionCallState(CancellationToken token, bool trusted) : ISequence
 {
+    void ISequence.Seal() { }
     public static readonly QName VariableName = new("urn:xslt-transform:internal", "ext-call");
 
     public CancellationToken Token { get; } = token;

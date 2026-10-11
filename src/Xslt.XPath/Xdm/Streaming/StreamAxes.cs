@@ -8,7 +8,7 @@ namespace Xslt.XPath.Xdm.Streaming;
 /// only valid while the context node is the current node. preceding, preceding-sibling and following throw XTSE3430
 /// (use <see cref="StreamNode.Materialize"/> for bounded subtrees). Results are in axis order (reverse axes: nearest first).
 /// </summary>
-public static class StreamAxes
+internal static class StreamAxes
 {
     internal static bool IsSupported(Axis axis) => axis is Axis.Child or Axis.Descendant or Axis.DescendantOrSelf or Axis.Self
         or Axis.Attribute or Axis.Parent or Axis.Ancestor or Axis.AncestorOrSelf or Axis.FollowingSibling;

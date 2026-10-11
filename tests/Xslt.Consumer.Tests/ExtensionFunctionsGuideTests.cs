@@ -217,16 +217,19 @@ namespace Xslt.Consumer.Tests
             Assert.Equal("9", Run(method, "<xsl:value-of select=\"acme:max(4, 9)\"/>"));
         }
 
-        // --- guide: "Raw functions" (FINDING API1-F1, see the Skip reason; the sample below is the guide's text, kept as a comment because it cannot compile)
-        //   var raw = new ExtensionFunctionSetBuilder()
-        //       .RawFunction("urn:acme:fn", "count-args", 0, -1, (ExtensionContext context, ISequence[] args) => XsInteger.Of(args.Length))
-        //       .RawFunction("urn:acme:fn", "first", 1, 1, (context, args) => args[0].Count == 0 ? XdmSequence.Empty : XdmSequence.Of(args[0].First()),
-        //           new FunctionSignature([new SequenceType(null, null, '*', IsAnyItem: true)], new SequenceType(null, null, '?', IsAnyItem: true)))
-        //       .Build();
-        // --- end
-        [Fact(Skip = "FINDING API1-F1: docs/extension-functions.md 'Raw functions' (lines ~104-114) documents ExtensionFunctionSetBuilder.RawFunction, FunctionSignature and Xslt.XPath.Ast.SequenceType, all internal since R2d (c4c4742); the sample does not compile for a consumer.")]
+        [Fact]
         [DocSample("docs/extension-functions.md", 4)]
-        public void Registration_RawFunctions_GuideSampleDoesNotCompileForConsumers() { }
+        public void Registration_RawAccess_XdmSequenceParameters()
+        {
+            // --- guide: "Raw access: XdmSequence parameters"
+            var raw = new ExtensionFunctionSetBuilder()
+                .Function("urn:acme:fn", "count-args", (params object[] args) => args.Length)                // any number of single items, unconverted
+                .Function("urn:acme:fn", "first", (XdmSequence items) => items.IsEmpty ? XdmSequence.Empty : XdmSequence.Of(items.First),
+                    o => o.Returns("item()?"))                                                           // item()* in, item()? out
+                .Build();
+            // --- end
+            Assert.Equal("3 0 x", Run(raw, "<xsl:value-of select=\"acme:count-args(1, 2, 3), acme:count-args(), acme:first(('x', 'y'))\"/>"));
+        }
 
         [Fact]
         [DocSample("docs/extension-functions.md", 5, 6)]
@@ -707,7 +710,6 @@ namespace Xslt.Consumer.Tests
             Assert.Equal("121", Run(set, "<xsl:value-of select=\"acme:net-to-gross(100)\"/>"));
             Assert.Contains("motionless", set.Describe());
             Assert.Equal("XEXT0015", RegistrationCode(() => new ExtensionFunctionSetBuilder().Function(Ns, "bad", (INode[] nodes) => nodes.Length, o => o.Streamability(ExtensionStreamability.Motionless)).Build()));
-            // FINDING API1-F1: the XEXT0015 case "Motionless on a raw function without signature" cannot be written, RawFunction is internal.
         }
 
         // ------------------------------------------------------------------------------------------------ 11. performance

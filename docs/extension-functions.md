@@ -97,21 +97,19 @@ var set = new ExtensionFunctionSetBuilder()
 - A function returning `void` returns the empty sequence. `Task`, `Task<T>`, `ValueTask` results are rejected with `XEXT0011`: the engine never blocks on async code.
 - Lambdas lose nullable annotations of the return type: `(string[] items) => items.Length > 0 ? items[0] : null` returns `string` and a `null` is `XEXT0002`. Write the return type (`string? (string[] items) => ...`) to get the occurrence `?` (the empty sequence for `null`).
 
-### Raw functions
+### Raw access: `XdmSequence` parameters
 
-A raw function receives the unconverted arguments and returns any sequence; it covers a range of arities (a negative maximum means variadic). Use it when the typed mapping is in the way (a function that inspects its arguments, a catch-all).
+There is no separate "raw function" registration. When the typed mapping is in the way (a function that inspects its arguments, a catch-all), declare the parameters as `XdmSequence` (or `ISequence`): the argument arrives unconverted, as the `item()*` it is, and a `params object[]` array (each argument one item) makes the function variadic. A result of `XdmSequence` is not converted either; `Returns("...")` states and checks its XDM type.
 
 ```csharp
 var raw = new ExtensionFunctionSetBuilder()
-    .RawFunction("urn:acme:fn", "count-args", 0, -1,                       // any number of arguments
-        (ExtensionContext context, ISequence[] args) => XsInteger.Of(args.Length))
-    .RawFunction("urn:acme:fn", "first", 1, 1,
-        (context, args) => args[0].Count == 0 ? XdmSequence.Empty : XdmSequence.Of(args[0].First()),
-        new FunctionSignature([new SequenceType(null, null, '*', IsAnyItem: true)], new SequenceType(null, null, '?', IsAnyItem: true)))   // item()* as item()?
+    .Function("urn:acme:fn", "count-args", (params object[] args) => args.Length)                // any number of single items, unconverted
+    .Function("urn:acme:fn", "first", (XdmSequence items) => items.IsEmpty ? XdmSequence.Empty : XdmSequence.Of(items.First),
+        o => o.Returns("item()?"))                                                           // item()* in, item()? out
     .Build();
 ```
 
-`acme:count-args(1, 2, 3), acme:count-args(), acme:first(('x', 'y'))` gives `3 0 x`. Without a `FunctionSignature` (allowed only for a single arity, and the number of parameter types must equal it; `SequenceType` is `Xslt.XPath.Ast.SequenceType`, an `Occurrence` of `' '`, `'?'`, `'*'` or `'+'`) function items of the raw function (`acme:count-args#2`, `function-lookup`) are untyped, and `Streamability.Motionless` is refused. `Returns("...")` still checks the result (`XPTY0004`). A raw function always receives an `ExtensionContext`.
+`acme:count-args(1, 2, 3), acme:count-args(), acme:first(('x', 'y'))` gives `3 0 x`. The earlier `RawFunction(name, min, max, ...)` registration with a hand-written signature is not part of the public API: it needed the internal AST type `SequenceType` (see [api-review.md](api-review.md), API1-F1, resolved by removal). A function that needs the `ExtensionContext` takes it as an additional first parameter, as for every typed function.
 
 ### Attributes: `Type<T>()`
 
@@ -319,7 +317,7 @@ private sealed class MoneyMapper : ExtensionTypeMapper<Money>
 
 An unmapped host type in a signature is `XEXT0010`. Exceptions thrown by a mapper become `XEXT0001`.
 
-**Overriding the XDM type.** `[XPathType("...")]` (on a parameter, a lambda parameter, or `[return: ...]`) states the XDM type the .NET type alone does not say, and `Returns("...")` does the same for results of `ISequence`, `XdmSequence` and raw functions; the result is then checked against it:
+**Overriding the XDM type.** `[XPathType("...")]` (on a parameter, a lambda parameter, or `[return: ...]`) states the XDM type the .NET type alone does not say, and `Returns("...")` does the same for results of `ISequence` and `XdmSequence`; the result is then checked against it:
 
 ```csharp
 var set = new ExtensionFunctionSetBuilder()
@@ -604,7 +602,7 @@ var set = new ExtensionFunctionSetBuilder()
     .Build();
 ```
 
-`ExtensionStreamability.Unclassified` is the default. `Motionless` says the function only reads its atomic arguments: the analysis then treats it like a built-in function with grounded, motionless operands and a grounded result (a streamed node argument is atomized by the call conversion, so it is allowed). `Build()` refuses `Motionless` with `XEXT0015` when a parameter is not atomic (a node parameter, `item()`) or for a raw function without a signature. `Describe()` marks it `motionless`.
+`ExtensionStreamability.Unclassified` is the default. `Motionless` says the function only reads its atomic arguments: the analysis then treats it like a built-in function with grounded, motionless operands and a grounded result (a streamed node argument is atomized by the call conversion, so it is allowed). `Build()` refuses `Motionless` with `XEXT0015` when a parameter is not atomic (a node parameter, `item()`). `Describe()` marks it `motionless`.
 
 Today the declaration only keeps the analysis from reporting `Unknown`: the streaming executor accepts no prefixed function in a streamed body, so even a `Motionless` call runs in memory. No node is ever handed to a host function while streaming. See [streaming-analysis.md](streaming-analysis.md) and [streaming-execution.md](streaming-execution.md).
 
@@ -664,7 +662,7 @@ Registration codes are the `ErrorCode` of an `ExtensionRegistrationException` (t
 | `XEXT0012` | registration | The namespace is empty or reserved (`ExtensionFunctionSetBuilder.ReservedNamespaces`) |
 | `XEXT0013` | registration | The same namespace, name and an overlapping arity registered twice (also two mappers for one type) |
 | `XEXT0014` | registration | The namespace is not in the builder's `AllowNamespaces` list |
-| `XEXT0015` | registration | Invalid registration: a function name that is not an NCName, a type without `[XPathNamespace]` or without attributed methods, a non-public attributed method, an instance method without instance or a static method with a target, a bad optional/`params` shape, `Motionless` with non-atomic parameters or a raw function without signature, a mapper without an item type |
+| `XEXT0015` | registration | Invalid registration: a function name that is not an NCName, a type without `[XPathNamespace]` or without attributed methods, a non-public attributed method, an instance method without instance or a static method with a target, a bad optional/`params` shape, `Motionless` with non-atomic parameters, a mapper without an item type |
 | `XEXT0016` | run time | An instance method was called but the host supplied no instance: no `Services` provider, the provider has no such service, or a factory returned `null` |
 
 ### Other errors you will meet

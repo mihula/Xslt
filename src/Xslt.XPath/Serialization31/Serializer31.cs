@@ -11,7 +11,7 @@ namespace Xslt.XPath.Serialization31;
 /// A small standalone serializer for <c>fn:serialize</c> (work package X6): methods xml, xhtml, html, text, json and adaptive over XDM sequences,
 /// maps and arrays. It does not depend on <c>Xslt.Transform</c>; the XSLT serializer keeps its own code until S7 unifies the two.
 /// </summary>
-public static class Serializer31
+internal static class Serializer31
 {
     /// <summary>Serializes <paramref name="items"/> as text.</summary>
     public static string Serialize(ISequence items, SerializationParameters p) => Serialize(items, p, null);
@@ -305,7 +305,7 @@ public static class Serializer31
 /// <summary>
 /// An <see cref="ISerializerHook"/> backed by <see cref="Serializer31"/>; <c>fn:serialize</c> uses it when the host installs no serializer.
 /// </summary>
-public sealed class StandaloneSerializerHook : ISerializerHook
+internal sealed class StandaloneSerializerHook : ISerializerHook
 {
     public static readonly StandaloneSerializerHook Instance = new();
 

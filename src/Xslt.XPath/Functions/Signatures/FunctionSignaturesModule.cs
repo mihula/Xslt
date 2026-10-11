@@ -9,7 +9,7 @@ namespace Xslt.XPath.Functions.Signatures;
 /// real parameter and result types for every library function. The table also covers the <c>xs:</c> constructor functions.
 /// A signature for a function the library does not (yet) contain is harmless: signatures are only consulted for existing functions.
 /// </summary>
-public sealed class FunctionSignaturesModule : IFunctionModule
+internal sealed class FunctionSignaturesModule : IFunctionModule
 {
     private static readonly Lazy<IReadOnlyList<(QName Name, int Arity, FunctionSignature Signature)>> Table = new(Build);
 

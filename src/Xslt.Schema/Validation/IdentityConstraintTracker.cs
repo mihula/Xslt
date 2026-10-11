@@ -13,7 +13,7 @@ namespace Xslt.Schema.Validation;
 /// a closing selection adds its key sequence to the frame's table (unique/key duplicates are reported there), a closing frame checks its key references.
 /// A keyref whose referenced constraint is owned by an enclosing element is checked when that element closes.
 /// </summary>
-public sealed class IdentityConstraintTracker : IIdentityConstraintTracker
+internal sealed class IdentityConstraintTracker : IIdentityConstraintTracker
 {
     private const string XsdNs = "http://www.w3.org/2001/XMLSchema";
 

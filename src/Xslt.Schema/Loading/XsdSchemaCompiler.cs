@@ -26,11 +26,11 @@ public sealed class XsdSchemaCompiler
     public bool FollowImportHints { get; set; } = true;
 
     /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c> (NMTOKENS, IDREFS, ENTITIES, NOTATION); the default is the simple-type package.</summary>
-    public IBuiltInTypeProvider? BuiltInTypes { get; set; } = new SimpleTypesSeam();
+    internal IBuiltInTypeProvider? BuiltInTypes { get; set; } = new SimpleTypesSeam();
     /// <summary>SC2 seam.</summary>
-    public ISimpleTypeCompleter? SimpleTypeCompleter { get; set; }
+    internal ISimpleTypeCompleter? SimpleTypeCompleter { get; set; }
     /// <summary>SC4 seam.</summary>
-    public IComplexTypeCompleter? ComplexTypeCompleter { get; set; }
+    internal IComplexTypeCompleter? ComplexTypeCompleter { get; set; }
     /// <summary>Installs the simple-type package (SC2: built-ins, facet checks, validators) and the content-model package (SC4: effective content, UPA, derivation checks) behind the seams.</summary>
     public XsdSchemaCompiler UseFullChecking()
     {
@@ -42,7 +42,7 @@ public sealed class XsdSchemaCompiler
     }
 
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
-    public IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
+    internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
     /// <summary>Reads the schema document at <paramref name="location"/> (a root document: trusted, its directory becomes readable for its own references).</summary>
     public void Load(Uri location)

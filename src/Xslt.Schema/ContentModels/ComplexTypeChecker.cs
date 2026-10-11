@@ -10,7 +10,7 @@ namespace Xslt.Schema.ContentModels;
 /// final/block, substitution groups, value constraints. The checks work on effective components (see <see cref="DerivationBuilders"/>) and return diagnostics;
 /// nothing throws and nothing is modified. Lexical validity of default/fixed values is delegated to <see cref="ValueValidator"/> (the simple-type package) when set.
 /// </summary>
-public sealed class ComplexTypeChecker
+internal sealed class ComplexTypeChecker
 {
     private readonly ContentModelFactory _factory;
 

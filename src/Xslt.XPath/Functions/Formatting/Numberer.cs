@@ -5,7 +5,7 @@ using System.Text;
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>The per-instruction (or per-picture-marker) options of number to string conversion (XSLT 2.0 section 12.3).</summary>
-public sealed record NumberingOptions(
+internal sealed record NumberingOptions(
     string Language = "en", string? LetterValue = null, string? Ordinal = null, string? GroupingSeparator = null, int GroupingSize = 0)
 {
     public static readonly NumberingOptions Default = new();
@@ -15,7 +15,7 @@ public sealed record NumberingOptions(
 }
 
 /// <summary>A parsed <c>format</c> attribute: prefix, format tokens with their separators, suffix.</summary>
-public sealed class NumberFormat
+internal sealed class NumberFormat
 {
     public string Prefix { get; }
     public string Suffix { get; }
@@ -102,7 +102,7 @@ public sealed class NumberFormat
 }
 
 /// <summary>Converts a non-negative integer to a string according to one format token.</summary>
-public static class Numberer
+internal static class Numberer
 {
     /// <summary>A numbering sequence of consecutive code points per range, plus an optional character for zero.</summary>
     private sealed record CodePointSequence(int? Zero, (int From, int To, int Char)[] Ranges);

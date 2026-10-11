@@ -42,7 +42,7 @@ public sealed class XdmDocument
     /// <summary>True when any node carries a schema type annotation.</summary>
     public bool HasTypeAnnotations => Annotations != null;
     /// <summary>The schema type of a node, or null when it is not annotated (untyped).</summary>
-    public ISchemaType? GetTypeAnnotation(int index) => Annotations is { } a ? a.Types[a.Ids[index]] : null;
+    internal ISchemaType? GetTypeAnnotation(int index) => Annotations is { } a ? a.Types[a.Ids[index]] : null;
     /// <summary>True when the element is nilled.</summary>
     public bool IsNilled(int index) => Annotations?.Nilled is { } n && n[index];
 

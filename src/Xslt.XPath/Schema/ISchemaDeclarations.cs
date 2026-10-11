@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Schema;
 
 /// <summary>A global or local element declaration as XPath sees it (<c>schema-element(N)</c>, <c>element(N, T)</c>).</summary>
-public interface ISchemaElementDecl
+internal interface ISchemaElementDecl
 {
     QName Name { get; }
     ISchemaType Type { get; }
@@ -21,7 +21,7 @@ public interface ISchemaElementDecl
 }
 
 /// <summary>A global or local attribute declaration (<c>schema-attribute(N)</c>, <c>attribute(N, T)</c>).</summary>
-public interface ISchemaAttributeDecl
+internal interface ISchemaAttributeDecl
 {
     QName Name { get; }
     ISchemaType Type { get; }

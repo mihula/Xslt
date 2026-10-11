@@ -58,7 +58,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
             : new XsUntypedAtomic(StringValue);
 
     /// <summary>The schema type annotation of this node, or null when it is not annotated (untyped: xs:untyped / xs:untypedAtomic).</summary>
-    public Schema.ISchemaType? TypeAnnotation => Document.GetTypeAnnotation(Index);
+    internal Schema.ISchemaType? TypeAnnotation => Document.GetTypeAnnotation(Index);
 
     /// <summary>True when this element is nilled (xsi:nil="true" validated against a nillable declaration).</summary>
     public bool IsNilled => Document.IsNilled(Index);

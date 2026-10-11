@@ -4,6 +4,18 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Breaking: the public API is cut down to the designed surface (API freeze pass, steps 4 to 9)
+
+The public surface of the four packages shrinks from 290 to 141 public types (nested types included). Everything the review classified as accidental is now `internal`: the parsers and the evaluator (`XPathParser`, `XQueryParser`, `XPathEvaluator`, `Coercion`, `AtomicMap`, `XQueryStaticSettings`), the function library and modules (`FunctionLibrary`, `XPathFunction`, `FunctionRegistry`, the `*FunctionsModule` classes), the formatting engines and `DecimalFormat`, `RegexTranslator`, the hook interfaces and registries (`ITransformHook`, `IXmlParserHook`, `ISerializerHook`, ...), the schema seam (`ISchemaContext`, `ISchemaType`, ...) and the component model, content models, simple types and validation plumbing of `Xslt.Schema`, `Seq`, `Atomics`, `NodeAxes`, `ArraySequence`, the function item subclasses, `ExecutionBudget`, `Serializer31`, `LanguageFeatures`, `IResultSink`, `NodeSerialization`, `PostureProbe`, `StreamSelect` and the token-source and window layers of the streaming cursor.
+
+Public members that named those types went with them: `StaticContext.Functions/WithFunction(s)/Schema/WithSchema`, `DynamicContext.Functions/Schema` and the hook properties, `XdmNode.TypeAnnotation`, `XsdSchemaSet.Types/Elements/TryGet*` (the set implements `ISchemaContext` explicitly), `XsdSchemaCompiler.BuiltInTypes/CompletionSteps/...`, `XsdValidator.CreateValidator`, `XsdSchemaSetBuilder`, `StreamingCursor.Matches/MaterializeWindow/CopyCurrentTo`. Hosts register C# functions only through `ExtensionFunctionSet`; the raw `RawFunction` registration is gone from the guide (use `XdmSequence`/`ISequence`/`object` parameters and `params`, see [docs/extension-functions.md](docs/extension-functions.md)); casting and comparison of values go through XPath expressions ([docs/xdm.md](docs/xdm.md)).
+
+The data model is closed: `ISequence`, `IItem`, `INode` and `IAtomicValue` cannot be implemented outside the library, `ItemBase` and `XdmFunctionItem` cannot be derived (private protected constructors, internal abstract members).
+
+New API: `StreamingCursor.Select(string path)` (the streamable path subset; replaces the public `StreamSelect`), `XsltExecutable.Streamability` (`StreamabilityReport`, `StreamabilityEntry`, `StreamabilityVerdict`: which constructs the streamability analysis accepts; replaces `PostureProbe`). `XsltFnTransform` stays public.
+
+Packaging: the dependencies between the four packages are exact (`[0.1.0-preview.1]`), and the packed assemblies carry no `InternalsVisibleTo` for the conformance and benchmark tools (`-p:IncludeToolFriends=false`, see [docs/packaging.md](docs/packaging.md)). No behaviour change; the API baseline (`tests/Xslt.ApiSurface.Tests`) records the diff of every step, and it now also lists auto-property accessors, which the first version of the dump had dropped. Details and decisions: [docs/api-review.md](docs/api-review.md), "Freeze pass results".
+
 ### Security: resource limits that the second review found to be bypassable (SECREV2-1 to SECREV2-6)
 
 Under a policy with limits (the default `Restricted` and any policy you set limits on; `Permissive` and `Legacy` are unchanged), these now end in `XSEC0002`/`XSEC0003` instead of running for minutes or throwing `OutOfMemoryException`:

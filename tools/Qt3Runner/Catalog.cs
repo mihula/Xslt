@@ -59,7 +59,7 @@ public sealed class QtEnvironment
     public List<(string Uri, string File, string? Encoding)> Resources { get; } = [];
     public List<EnvCollection> Collections { get; } = [];
     /// <summary>The environment's decimal-format elements (key "" = unnamed, else "Q{uri}local").</summary>
-    public Dictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> DecimalFormats { get; } = [];
+    internal Dictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> DecimalFormats { get; } = [];
 }
 
 public sealed class TestCase

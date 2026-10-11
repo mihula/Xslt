@@ -78,7 +78,7 @@ public sealed class ExtensionFunctionSet
     /// Registers the functions and their signatures in <paramref name="library"/> (a private, modifiable library such as a clone of a standard
     /// one). A later registration of the same name and arity replaces an earlier one.
     /// </summary>
-    public void RegisterInto(FunctionLibrary library)
+    internal void RegisterInto(FunctionLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
         foreach (var f in _functions)

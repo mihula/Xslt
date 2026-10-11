@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Evaluation;
 
-public static partial class XPathEvaluator
+internal static partial class XPathEvaluator
 {
     /// <summary>Computed constructors are package XQ3 (XPathEvaluator.Computed.cs), direct constructors package XQ5.</summary>
     private static ISequence EvalConstructor(XQueryExpr e, DynamicContext c) => e switch

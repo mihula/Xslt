@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>fn:format-integer (F&amp;O 3.1 section 4.6): picture = primary format token, optionally ";" and a format modifier.</summary>
-public static class IntegerFormatter
+internal static class IntegerFormatter
 {
     private static readonly Regex Modifier = new(@"^(?<co>[co](?:\((?<cov>.+)\))?)?(?<at>[at](?:\((?<atv>.+)\))?)?$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 

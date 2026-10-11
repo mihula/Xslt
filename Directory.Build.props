@@ -23,6 +23,10 @@
 
     <IsPackable>false</IsPackable>
 
+    <!-- API review Q8: the conformance and benchmark tools get InternalsVisibleTo as a TEMPORARY measure. The grants are omitted from the shipped assemblies:
+         pass -p:IncludeToolFriends=false when building for pack (docs/packaging.md). Default true so the whole solution builds and the tools run. -->
+    <IncludeToolFriends Condition="'$(IncludeToolFriends)' == ''">true</IncludeToolFriends>
+
     <!-- Missing XML docs are tracked separately; keep the build at zero warnings meanwhile. -->
     <!-- Existing doc-comment defects (param/paramref/cref/XML form) are suppressed too: they are fixed together with the missing docs. -->
     <NoWarn>$(NoWarn);CS1591;CS1570;CS1573;CS1574;CS1734;CS0419</NoWarn>

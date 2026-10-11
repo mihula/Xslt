@@ -9,7 +9,7 @@ namespace Xslt.Schema.SimpleTypes;
 /// <c>xs:IDREFS</c> and <c>xs:ENTITIES</c> (each a restriction of an anonymous list of its item type with <c>minLength</c> 1). Every other built-in type
 /// is the <see cref="BuiltInSchemaContext"/> instance; <see cref="TryGet"/> answers for both. Loaders resolve <c>xs:</c> names through it.
 /// </summary>
-public static class BuiltInSimpleTypes
+internal static class BuiltInSimpleTypes
 {
     private static readonly BuiltInSchemaContext Core = BuiltInSchemaContext.Instance;
 

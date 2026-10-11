@@ -29,6 +29,9 @@ internal sealed record FunctionSignature(SequenceType[] ParamTypes, SequenceType
 /// </summary>
 public abstract class XdmFunctionItem : ItemBase
 {
+    /// <summary>Function items cannot be derived outside the library (this constructor, and the internal abstract <see cref="Signature"/>).</summary>
+    private protected XdmFunctionItem() { }
+
     /// <summary>The function name, or null for an anonymous function.</summary>
     public virtual QName? Name => null;
 
@@ -72,7 +75,7 @@ public abstract class XdmFunctionItem : ItemBase
 }
 
 /// <summary>A function of the <see cref="FunctionLibrary"/> referenced by name (<c>fn:abs#1</c>, <c>function-lookup</c>); remembers the focus of its creation for context-dependent functions.</summary>
-public sealed class BuiltInFunctionItem : XdmFunctionItem
+internal sealed class BuiltInFunctionItem : XdmFunctionItem
 {
     private readonly XPathFunction _fn;
     private readonly IItem? _focusItem;
@@ -113,7 +116,7 @@ internal sealed class UserFunctionItem(QName name, FunctionSignature signature, 
 }
 
 /// <summary>An inline function expression evaluated: parameters, body and the variable scope it closes over. The body runs without a focus.</summary>
-public sealed class InlineFunctionItem : XdmFunctionItem
+internal sealed class InlineFunctionItem : XdmFunctionItem
 {
     private readonly FunctionParam[] _params;
     private readonly Expr _body;
@@ -151,7 +154,7 @@ public sealed class InlineFunctionItem : XdmFunctionItem
 }
 
 /// <summary>Partial function application: some arguments of <paramref name="target"/> are fixed, the others (null entries) are the parameters of the new function.</summary>
-public sealed class PartialFunctionItem : XdmFunctionItem
+internal sealed class PartialFunctionItem : XdmFunctionItem
 {
     private readonly XdmFunctionItem _target;
     private readonly ISequence?[] _bound;
@@ -179,7 +182,7 @@ public sealed class PartialFunctionItem : XdmFunctionItem
 }
 
 /// <summary>Function coercion (XPath 3.1 section 3.4.4): a function item given where another function type is expected, wrapping it so that arguments and result are converted.</summary>
-public sealed class CoercedFunctionItem : XdmFunctionItem
+internal sealed class CoercedFunctionItem : XdmFunctionItem
 {
     private readonly XdmFunctionItem _target;
     private readonly FunctionSignature _signature;

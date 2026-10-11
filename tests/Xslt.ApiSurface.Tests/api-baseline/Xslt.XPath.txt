@@ -7,12 +7,6 @@ Xslt.Transform.FileAccessMode | public enum Xslt.Transform.FileAccessMode : int
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode BaseRelative = 1
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode Deny = 0
 Xslt.Transform.FileAccessMode | public const Xslt.Transform.FileAccessMode Unrestricted = 2
-Xslt.XPath.Evaluation.AtomicMap<T> | public sealed class Xslt.XPath.Evaluation.AtomicMap<T>
-Xslt.XPath.Evaluation.AtomicMap<T> | public T GetOrAdd(Xslt.XPath.Xdm.IAtomicValue v, System.Func<T> create, out bool added)
-Xslt.XPath.Evaluation.AtomicMap<T> | public bool SameKey(Xslt.XPath.Xdm.IAtomicValue a, Xslt.XPath.Xdm.IAtomicValue b)
-Xslt.XPath.Evaluation.AtomicMap<T> | public bool TryGetValue(Xslt.XPath.Xdm.IAtomicValue v, out T item)
-Xslt.XPath.Evaluation.AtomicMap<T> | public ctor(Xslt.XPath.Evaluation.XPathCollation collation, bool nanEqualsNan)
-Xslt.XPath.Evaluation.AtomicMap<T> | public int Count { get; }
 Xslt.XPath.Evaluation.CodepointCollation | public sealed class Xslt.XPath.Evaluation.CodepointCollation : Xslt.XPath.Evaluation.XPathCollation
 Xslt.XPath.Evaluation.CodepointCollation | public ctor()
 Xslt.XPath.Evaluation.CodepointCollation | public override bool Equal(string a, string b)
@@ -20,26 +14,18 @@ Xslt.XPath.Evaluation.CodepointCollation | public override int Compare(string a,
 Xslt.XPath.Evaluation.CodepointCollation | public override string Key(string s)
 Xslt.XPath.Evaluation.CodepointCollation | public override string Uri { get; }
 Xslt.XPath.Evaluation.CodepointCollation | public static readonly Xslt.XPath.Evaluation.CodepointCollation Instance
-Xslt.XPath.Evaluation.Coercion | public static class Xslt.XPath.Evaluation.Coercion
 Xslt.XPath.Evaluation.CollationRegistry | public sealed class Xslt.XPath.Evaluation.CollationRegistry
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.CollationRegistry Register(System.Func<string, Xslt.XPath.Evaluation.XPathCollation> resolver)
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.CollationRegistry Register(Xslt.XPath.Evaluation.XPathCollation collation)
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.XPathCollation TryResolve(string uri, string baseUri)
 Xslt.XPath.Evaluation.CollationRegistry | public Xslt.XPath.Evaluation.XPathCollation TryResolveList(string list, string baseUri)
 Xslt.XPath.Evaluation.CollationRegistry | public ctor()
+Xslt.XPath.Evaluation.CollationRegistry | public static Xslt.XPath.Evaluation.CollationRegistry Default { get; }
 Xslt.XPath.Evaluation.Collations | public static class Xslt.XPath.Evaluation.Collations
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation Codepoint { get; }
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation ForLang(string lang, string caseOrder)
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation TryResolve(string uri, string baseUri)
 Xslt.XPath.Evaluation.Collations | public static Xslt.XPath.Evaluation.XPathCollation TryResolveList(string list, string baseUri)
-Xslt.XPath.Evaluation.CultureCollation | public sealed class Xslt.XPath.Evaluation.CultureCollation : Xslt.XPath.Evaluation.XPathCollation
-Xslt.XPath.Evaluation.CultureCollation | public ctor(string uri, System.Globalization.CompareInfo info, System.Globalization.CompareOptions options, bool upperFirst, bool identical = false, bool backwards = false)
-Xslt.XPath.Evaluation.CultureCollation | public override bool EndsWith(string s, string suffix)
-Xslt.XPath.Evaluation.CultureCollation | public override bool StartsWith(string s, string prefix)
-Xslt.XPath.Evaluation.CultureCollation | public override int Compare(string a, string b)
-Xslt.XPath.Evaluation.CultureCollation | public override int IndexOf(string s, string sub, out int matchLength)
-Xslt.XPath.Evaluation.CultureCollation | public override string Key(string s)
-Xslt.XPath.Evaluation.CultureCollation | public override string Uri { get; }
 Xslt.XPath.Evaluation.DynamicContext | public sealed class Xslt.XPath.Evaluation.DynamicContext
 Xslt.XPath.Evaluation.DynamicContext | public System.Action<string, Xslt.XPath.Xdm.ISequence> TraceHandler { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public System.DateTimeOffset CurrentDateTime { get; }
@@ -52,104 +38,65 @@ Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicConte
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext WithFocus(Xslt.XPath.Xdm.IItem item, int position, int size)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.DynamicContext WithVariable(Xslt.XPath.Xdm.QName name, Xslt.XPath.Xdm.ISequence value)
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IEnvironmentProvider EnvironmentProvider { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IFunctionItemResolver FunctionItemResolver { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.ISerializerHook Serializer { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.ITransformHook TransformHook { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IUnparsedTextResolver UnparsedTextResolver { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXQueryModuleLoader XQueryLoader { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.IXmlParserHook XmlParser { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Evaluation.StaticContext Static { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Functions.FunctionLibrary Functions { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Parsing.StaticNamespaces Namespaces { get; set; }
-Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Schema.ISchemaContext Schema { get; }
 Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Security.SecurityPolicy Security { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Xdm.IItem ContextItem { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public Xslt.XPath.Xdm.QName? InvokedThroughItem { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public bool InDynamicInvocation { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public bool TryGetVariable(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Xdm.ISequence value)
 Xslt.XPath.Evaluation.DynamicContext | public const string CodepointCollation = "http://www.w3.org/2005/xpath-functions/collation/codepoint"
 Xslt.XPath.Evaluation.DynamicContext | public ctor()
 Xslt.XPath.Evaluation.DynamicContext | public ctor(Xslt.XPath.Xdm.IItem contextItem, int position = 1, int size = 1)
 Xslt.XPath.Evaluation.DynamicContext | public int ImplicitTimezoneMinutes { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public int Position { get; set; }
+Xslt.XPath.Evaluation.DynamicContext | public int Size { get; set; }
 Xslt.XPath.Evaluation.DynamicContext | public string DefaultCollation { get; }
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public sealed class Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation : Xslt.XPath.Evaluation.XPathCollation
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public const string UriValue = "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive"
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public ctor()
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override int Compare(string a, string b)
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override string Key(string s)
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public override string Uri { get; }
-Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation | public static readonly Xslt.XPath.Evaluation.HtmlAsciiCaseInsensitiveCollation Instance
 Xslt.XPath.Evaluation.IEnvironmentProvider | public interface Xslt.XPath.Evaluation.IEnvironmentProvider
 Xslt.XPath.Evaluation.IEnvironmentProvider | public abstract System.Collections.Generic.IReadOnlyList<string> VariableNames { get; }
 Xslt.XPath.Evaluation.IEnvironmentProvider | public abstract string GetVariable(string name)
-Xslt.XPath.Evaluation.IFunctionItemResolver | public interface Xslt.XPath.Evaluation.IFunctionItemResolver
-Xslt.XPath.Evaluation.IFunctionItemResolver | public abstract Xslt.XPath.Xdm.IItem Resolve(Xslt.XPath.Xdm.QName name, int arity, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.ISerializerHook | public interface Xslt.XPath.Evaluation.ISerializerHook
-Xslt.XPath.Evaluation.ISerializerHook | public abstract string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.ITransformHook | public interface Xslt.XPath.Evaluation.ITransformHook
-Xslt.XPath.Evaluation.ITransformHook | public abstract Xslt.XPath.Xdm.ISequence Transform(Xslt.XPath.Xdm.XdmMap options, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public interface Xslt.XPath.Evaluation.IUnparsedTextResolver
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public abstract string Retrieve(string uri, string encoding, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public string RetrieveJson(string uri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXQueryModuleLoader | public interface Xslt.XPath.Evaluation.IXQueryModuleLoader
-Xslt.XPath.Evaluation.IXQueryModuleLoader | public abstract Xslt.XPath.Xdm.XdmMap LoadModule(string moduleUri, Xslt.XPath.Xdm.XdmMap options, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXmlParserHook | public interface Xslt.XPath.Evaluation.IXmlParserHook
-Xslt.XPath.Evaluation.IXmlParserHook | public abstract Xslt.XPath.Xdm.INode ParseXml(string text, string baseUri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.IXmlParserHook | public abstract Xslt.XPath.Xdm.INode ParseXmlFragment(string text, string baseUri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.LanguageFeatureTable | public static class Xslt.XPath.Evaluation.LanguageFeatureTable
-Xslt.XPath.Evaluation.LanguageFeatureTable | public static Xslt.XPath.Evaluation.LanguageFeatures For(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Evaluation.LanguageFeatures | public enum Xslt.XPath.Evaluation.LanguageFeatures : long
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ArrayConstructor = 2048
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ArrowOperator = 8192
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures BracedUriLiteral = 8
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures DynamicFunctionCall = 256
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ExtendedNumericLiterals = 512
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures InlineFunction = 32
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures LetExpression = 4
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures Library30 = 16384
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures Lookup = 4096
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures MapConstructor = 1024
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures NamedFunctionRef = 16
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures None = 0
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures PartialApplication = 64
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures SimpleMap = 2
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures StringConcat = 1
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures SwitchExpression = 128
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryExpressions = 32768
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryLexical = 131072
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryProlog = 65536
 Xslt.XPath.Evaluation.StaticContext | public sealed class Xslt.XPath.Evaluation.StaticContext
 Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Extensions.ExtensionFunctionSet> ExtensionFunctions { get; }
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.LanguageFeatures Features { get; }
+Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlySet<Xslt.XPath.Xdm.QName> VariableNames { get; }
+Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.CollationRegistry Collations { get; }
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithBaseUri(string baseUri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithCollations(Xslt.XPath.Evaluation.CollationRegistry registry)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultCollation(Xslt.XPath.Evaluation.XPathCollation collation)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultCollation(string uriOrList)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultElementNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultFunctionNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithExtensionFunctions(Xslt.XPath.Extensions.ExtensionFunctionSet set)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithFunction(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithFunctions(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithLanguageVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithMaxExpressionDepth(int depth)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithNamespace(string prefix, string uri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithNamespaces(Xslt.XPath.Parsing.StaticNamespaces ns)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithSchema(Xslt.XPath.Schema.ISchemaContext schema)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithStrictQNameConstructor(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithVariableNames(params string[] localNames)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithVariables(System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.QName> names)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXPath10Compatibility(bool enabled = true)
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXQuerySettings(Xslt.XPath.Evaluation.XQueryStaticSettings settings)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithXsd11(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithoutPredeclaredPrefix(string prefix)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithoutVariableCheck()
+Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.XPathCollation DefaultCollationInstance { get; }
+Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.XPathLanguageVersion LanguageVersion { get; }
+Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Parsing.StaticNamespaces Namespaces { get; }
+Xslt.XPath.Evaluation.StaticContext | public bool StrictQNameConstructor { get; }
+Xslt.XPath.Evaluation.StaticContext | public bool XPath10Compatibility { get; }
+Xslt.XPath.Evaluation.StaticContext | public bool Xsd11 { get; }
+Xslt.XPath.Evaluation.StaticContext | public int MaxExpressionDepth { get; }
 Xslt.XPath.Evaluation.StaticContext | public static Xslt.XPath.Evaluation.StaticContext Default { get; }
 Xslt.XPath.Evaluation.StaticContext | public static Xslt.XPath.Evaluation.StaticContext.Builder CreateBuilder()
+Xslt.XPath.Evaluation.StaticContext | public string BaseUri { get; }
 Xslt.XPath.Evaluation.StaticContext | public string DefaultCollation { get; }
 Xslt.XPath.Evaluation.StaticContext | public string DefaultElementNamespace { get; }
 Xslt.XPath.Evaluation.StaticContext | public string DefaultFunctionNamespace { get; }
 Xslt.XPath.Evaluation.StaticContext.Builder | public sealed class Xslt.XPath.Evaluation.StaticContext.Builder
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext Build()
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddExtensionFunctions(Xslt.XPath.Extensions.ExtensionFunctionSet set)
-Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddFunction(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddNamespace(string prefix, string uri)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddVariable(Xslt.XPath.Xdm.QName name)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder AddVariable(string localName)
@@ -159,7 +106,6 @@ Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.Stati
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultCollation(string uriOrList)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultElementNamespace(string uri)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder DefaultFunctionNamespace(string uri)
-Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder Functions(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder LanguageVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder MaxExpressionDepth(int depth)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder StrictQNameConstructor(bool enabled = true)
@@ -168,7 +114,6 @@ Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.Stati
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder XPath10Compatibility(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext.Builder | public Xslt.XPath.Evaluation.StaticContext.Builder Xsd11(bool enabled = true)
 Xslt.XPath.Evaluation.StaticContext.Builder | public ctor()
-Xslt.XPath.Evaluation.TransformHookRegistry | public static class Xslt.XPath.Evaluation.TransformHookRegistry
 Xslt.XPath.Evaluation.XPathCollation | public abstract class Xslt.XPath.Evaluation.XPathCollation
 Xslt.XPath.Evaluation.XPathCollation | protected ctor()
 Xslt.XPath.Evaluation.XPathCollation | public abstract int Compare(string a, string b)
@@ -178,26 +123,19 @@ Xslt.XPath.Evaluation.XPathCollation | public virtual bool EndsWith(string s, st
 Xslt.XPath.Evaluation.XPathCollation | public virtual bool Equal(string a, string b)
 Xslt.XPath.Evaluation.XPathCollation | public virtual bool StartsWith(string s, string prefix)
 Xslt.XPath.Evaluation.XPathCollation | public virtual int IndexOf(string s, string sub, out int matchLength)
-Xslt.XPath.Evaluation.XPathEvaluator | public static class Xslt.XPath.Evaluation.XPathEvaluator
-Xslt.XPath.Evaluation.XPathEvaluator | public const string GlobalInitializationErrorKey = "Xslt.XQuery.GlobalInitialization"
-Xslt.XPath.Evaluation.XPathEvaluator | public static Xslt.XPath.Xdm.ISequence Evaluate(string xpath, Xslt.XPath.Xdm.INode contextNode, Xslt.XPath.Parsing.StaticNamespaces ns = null, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> vars = null)
 Xslt.XPath.Evaluation.XPathExpression | public sealed class Xslt.XPath.Evaluation.XPathExpression
+Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Evaluation.StaticContext StaticContext { get; }
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx, System.Threading.CancellationToken token)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem)
 Xslt.XPath.Evaluation.XPathExpression | public override string ToString()
 Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc = null)
+Xslt.XPath.Evaluation.XPathExpression | public string Source { get; }
 Xslt.XPath.Evaluation.XPathLanguageVersion | public enum Xslt.XPath.Evaluation.XPathLanguageVersion : int
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath20 = 20
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath30 = 30
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath31 = 31
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XQuery31 = 131
-Xslt.XPath.Evaluation.XQueryHookRegistry | public static class Xslt.XPath.Evaluation.XQueryHookRegistry
-Xslt.XPath.Evaluation.XQueryHookRegistry | public static Xslt.XPath.Evaluation.IXQueryModuleLoader ForRun(Xslt.XPath.Security.SecurityPolicy policy, Xslt.XPath.Security.ExecutionBudget budget)
-Xslt.XPath.Evaluation.XQueryStaticSettings | public sealed class Xslt.XPath.Evaluation.XQueryStaticSettings : System.IEquatable<Xslt.XPath.Evaluation.XQueryStaticSettings>
-Xslt.XPath.Evaluation.XQueryStaticSettings | public ctor(bool BoundarySpacePreserve = false, bool OrderingOrdered = true, bool EmptyGreatest = false, bool ConstructionPreserve = false, bool CopyNamespacesPreserve = true, bool CopyNamespacesInherit = true)
-Xslt.XPath.Evaluation.XQueryStaticSettings | public static readonly Xslt.XPath.Evaluation.XQueryStaticSettings Default
-Xslt.XPath.Evaluation.XmlParserHookRegistry | public static class Xslt.XPath.Evaluation.XmlParserHookRegistry
 Xslt.XPath.Extensions.ExtensionContext | public sealed class Xslt.XPath.Extensions.ExtensionContext
 Xslt.XPath.Extensions.ExtensionContext | public System.DateTimeOffset CurrentDateTime { get; }
 Xslt.XPath.Extensions.ExtensionContext | public System.IO.Stream OpenRead(System.Uri uri)
@@ -207,6 +145,7 @@ Xslt.XPath.Extensions.ExtensionContext | public System.Uri ResolveReadAccess(Sys
 Xslt.XPath.Extensions.ExtensionContext | public T GetRequiredService<T>()
 Xslt.XPath.Extensions.ExtensionContext | public T GetService<T>()
 Xslt.XPath.Extensions.ExtensionContext | public Xslt.XPath.Xdm.IItem ContextItem { get; }
+Xslt.XPath.Extensions.ExtensionContext | public Xslt.XPath.Xdm.QName FunctionName { get; }
 Xslt.XPath.Extensions.ExtensionContext | public bool HasContextItem { get; }
 Xslt.XPath.Extensions.ExtensionContext | public bool IsTrusted { get; }
 Xslt.XPath.Extensions.ExtensionContext | public int ImplicitTimezoneMinutes { get; }
@@ -231,9 +170,23 @@ Xslt.XPath.Extensions.ExtensionExceptionDetail | public const Xslt.XPath.Extensi
 Xslt.XPath.Extensions.ExtensionExceptionDetail | public const Xslt.XPath.Extensions.ExtensionExceptionDetail Type = 0
 Xslt.XPath.Extensions.ExtensionExceptionDetail | public const Xslt.XPath.Extensions.ExtensionExceptionDetail TypeAndMessage = 1
 Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public sealed class Xslt.XPath.Extensions.ExtensionFunctionDescriptor
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public System.Collections.Generic.IReadOnlyList<string> ParameterTypes { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public System.TimeSpan? CallTimeout { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public Xslt.XPath.Extensions.ExtensionStreamability Streamability { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public Xslt.XPath.Xdm.QName Name { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool AvailableInUseWhen { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool Deterministic { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool IsRaw { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool Trusted { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool UsesContext { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public bool VisibleInDynamicEvaluation { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public int MaxArity { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public int MinArity { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public string Description { get; }
 Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public string DisplayName { get; }
 Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public string LocalName { get; }
 Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public string Namespace { get; }
+Xslt.XPath.Extensions.ExtensionFunctionDescriptor | public string ReturnType { get; }
 Xslt.XPath.Extensions.ExtensionFunctionOptions | public sealed class Xslt.XPath.Extensions.ExtensionFunctionOptions
 Xslt.XPath.Extensions.ExtensionFunctionOptions | public Xslt.XPath.Extensions.ExtensionFunctionOptions AvailableInUseWhen(bool value)
 Xslt.XPath.Extensions.ExtensionFunctionOptions | public Xslt.XPath.Extensions.ExtensionFunctionOptions CallTimeout(System.TimeSpan timeout)
@@ -245,11 +198,15 @@ Xslt.XPath.Extensions.ExtensionFunctionOptions | public Xslt.XPath.Extensions.Ex
 Xslt.XPath.Extensions.ExtensionFunctionOptions | public Xslt.XPath.Extensions.ExtensionFunctionOptions VisibleInDynamicEvaluation(bool value = true)
 Xslt.XPath.Extensions.ExtensionFunctionOptions | public ctor()
 Xslt.XPath.Extensions.ExtensionFunctionSet | public sealed class Xslt.XPath.Extensions.ExtensionFunctionSet
+Xslt.XPath.Extensions.ExtensionFunctionSet | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Extensions.ExtensionFunctionDescriptor> Functions { get; }
+Xslt.XPath.Extensions.ExtensionFunctionSet | public System.Collections.Generic.IReadOnlyList<string> Namespaces { get; }
+Xslt.XPath.Extensions.ExtensionFunctionSet | public System.IServiceProvider Services { get; }
+Xslt.XPath.Extensions.ExtensionFunctionSet | public Xslt.XPath.Extensions.ExtensionExceptionDetail ExceptionDetail { get; }
 Xslt.XPath.Extensions.ExtensionFunctionSet | public bool Contains(Xslt.XPath.Xdm.QName name, int arity)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public bool IsNamespaceAllowed(string namespaceUri)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public bool TryGetDescriptor(Xslt.XPath.Xdm.QName name, int arity, out Xslt.XPath.Extensions.ExtensionFunctionDescriptor descriptor)
+Xslt.XPath.Extensions.ExtensionFunctionSet | public static Xslt.XPath.Extensions.ExtensionFunctionSet Empty { get; }
 Xslt.XPath.Extensions.ExtensionFunctionSet | public string Describe()
-Xslt.XPath.Extensions.ExtensionFunctionSet | public void RegisterInto(Xslt.XPath.Functions.FunctionLibrary library)
 Xslt.XPath.Extensions.ExtensionFunctionSet | public void Warmup()
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public sealed class Xslt.XPath.Extensions.ExtensionFunctionSetBuilder
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public Xslt.XPath.Extensions.ExtensionFunctionSet Build()
@@ -277,6 +234,7 @@ Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public Xslt.XPath.Extensions
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public Xslt.XPath.Extensions.ExtensionFunctionSetBuilder Type<T>(System.Func<System.IServiceProvider, T> factory, Xslt.XPath.Extensions.ExtensionLifetime lifetime, System.Action<Xslt.XPath.Extensions.ExtensionFunctionOptions> configure = null)
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public Xslt.XPath.Extensions.ExtensionFunctionSetBuilder Type<T>(T instance, System.Action<Xslt.XPath.Extensions.ExtensionFunctionOptions> configure = null)
 Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public ctor()
+Xslt.XPath.Extensions.ExtensionFunctionSetBuilder | public static System.Collections.Generic.IReadOnlySet<string> ReservedNamespaces { get; }
 Xslt.XPath.Extensions.ExtensionInvokerMode | public enum Xslt.XPath.Extensions.ExtensionInvokerMode : int
 Xslt.XPath.Extensions.ExtensionInvokerMode | public const Xslt.XPath.Extensions.ExtensionInvokerMode Compiled = 0
 Xslt.XPath.Extensions.ExtensionInvokerMode | public const Xslt.XPath.Extensions.ExtensionInvokerMode Reflection = 1
@@ -299,6 +257,7 @@ Xslt.XPath.Extensions.ExtensionNamespaceBuilder | public Xslt.XPath.Extensions.E
 Xslt.XPath.Extensions.ExtensionNamespaceBuilder | public string NamespaceUri { get; }
 Xslt.XPath.Extensions.ExtensionRegistrationException | public sealed class Xslt.XPath.Extensions.ExtensionRegistrationException : System.ArgumentException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Extensions.ExtensionRegistrationException | public ctor(string errorCode, string message, string paramName = null)
+Xslt.XPath.Extensions.ExtensionRegistrationException | public string ErrorCode { get; }
 Xslt.XPath.Extensions.ExtensionStreamability | public enum Xslt.XPath.Extensions.ExtensionStreamability : int
 Xslt.XPath.Extensions.ExtensionStreamability | public const Xslt.XPath.Extensions.ExtensionStreamability Motionless = 1
 Xslt.XPath.Extensions.ExtensionStreamability | public const Xslt.XPath.Extensions.ExtensionStreamability Unclassified = 0
@@ -308,123 +267,22 @@ Xslt.XPath.Extensions.ExtensionTypeMapper<T> | public abstract T FromItem(Xslt.X
 Xslt.XPath.Extensions.ExtensionTypeMapper<T> | public abstract Xslt.XPath.Xdm.IItem ToItem(T value)
 Xslt.XPath.Extensions.ExtensionTypeMapper<T> | public abstract string XdmItemType { get; }
 Xslt.XPath.Extensions.XPathFunctionAttribute | public sealed class Xslt.XPath.Extensions.XPathFunctionAttribute : System.Attribute
+Xslt.XPath.Extensions.XPathFunctionAttribute | public Xslt.XPath.Extensions.ExtensionStreamability Streamability { get; set; }
+Xslt.XPath.Extensions.XPathFunctionAttribute | public bool Deterministic { get; set; }
+Xslt.XPath.Extensions.XPathFunctionAttribute | public bool Trusted { get; set; }
+Xslt.XPath.Extensions.XPathFunctionAttribute | public bool VisibleInDynamicEvaluation { get; set; }
 Xslt.XPath.Extensions.XPathFunctionAttribute | public ctor()
 Xslt.XPath.Extensions.XPathFunctionAttribute | public ctor(string name)
+Xslt.XPath.Extensions.XPathFunctionAttribute | public string Description { get; set; }
+Xslt.XPath.Extensions.XPathFunctionAttribute | public string Name { get; }
 Xslt.XPath.Extensions.XPathNamespaceAttribute | public sealed class Xslt.XPath.Extensions.XPathNamespaceAttribute : System.Attribute
 Xslt.XPath.Extensions.XPathNamespaceAttribute | public ctor(string namespaceUri)
+Xslt.XPath.Extensions.XPathNamespaceAttribute | public string NamespaceUri { get; }
 Xslt.XPath.Extensions.XPathOptionalAttribute | public sealed class Xslt.XPath.Extensions.XPathOptionalAttribute : System.Attribute
 Xslt.XPath.Extensions.XPathOptionalAttribute | public ctor()
 Xslt.XPath.Extensions.XPathTypeAttribute | public sealed class Xslt.XPath.Extensions.XPathTypeAttribute : System.Attribute
 Xslt.XPath.Extensions.XPathTypeAttribute | public ctor(string type)
-Xslt.XPath.Functions.Formatting.Alphabets | public sealed class Xslt.XPath.Functions.Formatting.Alphabets
-Xslt.XPath.Functions.Formatting.Alphabets | public static Xslt.XPath.Functions.Formatting.Alphabets Find(int firstLetter, string letterValue)
-Xslt.XPath.Functions.Formatting.Alphabets | public string Format(long n, string fallback)
-Xslt.XPath.Functions.Formatting.DateFormatter | public static class Xslt.XPath.Functions.Formatting.DateFormatter
-Xslt.XPath.Functions.Formatting.DateFormatter | public static string Format(Xslt.XPath.Xdm.IAtomicValue value, string picture, string language, string calendar, string place, Xslt.XPath.Parsing.StaticNamespaces namespaces)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public sealed class Xslt.XPath.Functions.Formatting.DecimalFormat : System.IEquatable<Xslt.XPath.Functions.Formatting.DecimalFormat>
-Xslt.XPath.Functions.Formatting.DecimalFormat | public ctor(int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN, int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 101)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static Xslt.XPath.Functions.Formatting.DecimalFormat FromMap(Xslt.XPath.Xdm.XdmMap map, Xslt.XPath.Functions.Formatting.DecimalFormat baseFormat = null)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static bool IsNCName(string s)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static readonly Xslt.XPath.Functions.Formatting.DecimalFormat Default
-Xslt.XPath.Functions.Formatting.DecimalFormat | public static string Str(int codePoint)
-Xslt.XPath.Functions.Formatting.DecimalFormat | public void Validate()
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static class Xslt.XPath.Functions.Formatting.DecimalFormatScope
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static System.IDisposable Use(System.Collections.Generic.IReadOnlyDictionary<string, Xslt.XPath.Functions.Formatting.DecimalFormat> formats)
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Find(string lexicalName, Xslt.XPath.Parsing.StaticNamespaces namespaces)
-Xslt.XPath.Functions.Formatting.DecimalFormatScope | public static Xslt.XPath.Functions.Formatting.DecimalFormat Unnamed { get; }
-Xslt.XPath.Functions.Formatting.DigitPattern | public sealed class Xslt.XPath.Functions.Formatting.DigitPattern
-Xslt.XPath.Functions.Formatting.DigitPattern | public ctor()
-Xslt.XPath.Functions.Formatting.DigitPattern | public static Xslt.XPath.Functions.Formatting.DigitPattern TryParse(string token, System.Func<string, Xslt.XPath.Xdm.XPathException> error, bool fractional = false)
-Xslt.XPath.Functions.Formatting.DigitPattern | public string Render(System.Numerics.BigInteger n, int? minWidth = null)
-Xslt.XPath.Functions.Formatting.DigitPattern | public string Render(string digits, int? minWidth = null)
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public sealed class Xslt.XPath.Functions.Formatting.FormattingFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public ctor()
-Xslt.XPath.Functions.Formatting.FormattingFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.Formatting.IetfDate | public static class Xslt.XPath.Functions.Formatting.IetfDate
-Xslt.XPath.Functions.Formatting.IetfDate | public static Xslt.XPath.Xdm.XsDateTime Parse(string input)
-Xslt.XPath.Functions.Formatting.IntegerFormatter | public static class Xslt.XPath.Functions.Formatting.IntegerFormatter
-Xslt.XPath.Functions.Formatting.IntegerFormatter | public static string Format(System.Numerics.BigInteger value, string picture, string language)
-Xslt.XPath.Functions.Formatting.NumberFormat | public sealed class Xslt.XPath.Functions.Formatting.NumberFormat
-Xslt.XPath.Functions.Formatting.NumberFormat | public static Xslt.XPath.Functions.Formatting.NumberFormat Parse(string format)
-Xslt.XPath.Functions.Formatting.NumberFormat | public string Format(System.Collections.Generic.IReadOnlyList<System.Numerics.BigInteger?> numbers, Xslt.XPath.Functions.Formatting.NumberingOptions options)
-Xslt.XPath.Functions.Formatting.NumberPicture | public static class Xslt.XPath.Functions.Formatting.NumberPicture
-Xslt.XPath.Functions.Formatting.NumberPicture | public static string Format(Xslt.XPath.Xdm.IAtomicValue value, string picture, Xslt.XPath.Functions.Formatting.DecimalFormat fmt)
-Xslt.XPath.Functions.Formatting.NumberWords | public static class Xslt.XPath.Functions.Formatting.NumberWords
-Xslt.XPath.Functions.Formatting.NumberWords | public static bool IsSupportedLanguage(string lang)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string EnglishOrdinalSuffix(long n)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string PrimaryLanguage(string lang)
-Xslt.XPath.Functions.Formatting.NumberWords | public static string ToWords(long n, string lang, string ordinal)
-Xslt.XPath.Functions.Formatting.Numberer | public static class Xslt.XPath.Functions.Formatting.Numberer
-Xslt.XPath.Functions.Formatting.Numberer | public static string FormatNumber(System.Numerics.BigInteger n, string token, Xslt.XPath.Functions.Formatting.NumberingOptions o)
-Xslt.XPath.Functions.Formatting.NumberingOptions | public sealed class Xslt.XPath.Functions.Formatting.NumberingOptions : System.IEquatable<Xslt.XPath.Functions.Formatting.NumberingOptions>
-Xslt.XPath.Functions.Formatting.NumberingOptions | public bool IsOrdinal { get; }
-Xslt.XPath.Functions.Formatting.NumberingOptions | public ctor(string Language = "en", string LetterValue = null, string Ordinal = null, string GroupingSeparator = null, int GroupingSize = 0)
-Xslt.XPath.Functions.Formatting.NumberingOptions | public static readonly Xslt.XPath.Functions.Formatting.NumberingOptions Default
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public sealed class Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public ctor()
-Xslt.XPath.Functions.FunctionItems.FunctionItemFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.FunctionLibrary | public sealed class Xslt.XPath.Functions.FunctionLibrary
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Clone()
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Register(Xslt.XPath.Xdm.QName name, int arity, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary Register(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary RegisterFn(string local, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary RegisterLookupOverride(Xslt.XPath.Xdm.QName name, int arity, System.Func<Xslt.XPath.Evaluation.DynamicContext, Xslt.XPath.Functions.XPathFunction> chooser)
-Xslt.XPath.Functions.FunctionLibrary | public Xslt.XPath.Functions.FunctionLibrary WithVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.FunctionLibrary | public bool TryGet(Xslt.XPath.Xdm.QName name, int arity, out Xslt.XPath.Functions.XPathFunction fn)
-Xslt.XPath.Functions.FunctionLibrary | public bool TryGetLookupOverride(Xslt.XPath.Xdm.QName name, int arity, out System.Func<Xslt.XPath.Evaluation.DynamicContext, Xslt.XPath.Functions.XPathFunction> chooser)
-Xslt.XPath.Functions.FunctionLibrary | public const string FnNamespace = "http://www.w3.org/2005/xpath-functions"
-Xslt.XPath.Functions.FunctionLibrary | public const string XsNamespace = "http://www.w3.org/2001/XMLSchema"
-Xslt.XPath.Functions.FunctionLibrary | public ctor()
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary CreateDefault()
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default20 { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary Default31 { get; }
-Xslt.XPath.Functions.FunctionLibrary | public static Xslt.XPath.Functions.FunctionLibrary ForVersion(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.FunctionModules | public static class Xslt.XPath.Functions.FunctionModules
-Xslt.XPath.Functions.FunctionRegistry | public sealed class Xslt.XPath.Functions.FunctionRegistry
-Xslt.XPath.Functions.FunctionRegistry | public Xslt.XPath.Functions.FunctionRegistry Register(Xslt.XPath.Xdm.QName name, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn, Xslt.XPath.Evaluation.XPathLanguageVersion since = 20)
-Xslt.XPath.Functions.FunctionRegistry | public Xslt.XPath.Functions.FunctionRegistry RegisterFn(string local, int minArgs, int maxArgs, Xslt.XPath.Functions.XPathFunction fn, Xslt.XPath.Evaluation.XPathLanguageVersion since = 20)
-Xslt.XPath.Functions.FunctionRegistry | public ctor(Xslt.XPath.Functions.FunctionLibrary library, Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public sealed class Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public ctor()
-Xslt.XPath.Functions.HigherOrder.HigherOrderFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.IFunctionModule | public interface Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.IFunctionModule | public abstract void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public sealed class Xslt.XPath.Functions.Json.JsonFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public ctor()
-Xslt.XPath.Functions.Json.JsonFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public sealed class Xslt.XPath.Functions.Maps.ArrayFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public ctor()
-Xslt.XPath.Functions.Maps.ArrayFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public sealed class Xslt.XPath.Functions.Maps.MapFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public ctor()
-Xslt.XPath.Functions.Maps.MapFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public sealed class Xslt.XPath.Functions.Mathematics.MathFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public const string MathNamespace = "http://www.w3.org/2005/xpath-functions/math"
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public ctor()
-Xslt.XPath.Functions.Mathematics.MathFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public sealed class Xslt.XPath.Functions.Misc31.Misc31FunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public ctor()
-Xslt.XPath.Functions.Misc31.Misc31FunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.RegexFunctionsModule | public sealed class Xslt.XPath.Functions.RegexFunctionsModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.RegexFunctionsModule | public ctor()
-Xslt.XPath.Functions.RegexFunctionsModule | public void Register(Xslt.XPath.Functions.FunctionRegistry r)
-Xslt.XPath.Functions.RegexTranslator | public static class Xslt.XPath.Functions.RegexTranslator
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, System.TimeSpan? matchTimeout)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, Xslt.XPath.Evaluation.XPathLanguageVersion version, bool xsd11 = false)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, Xslt.XPath.Evaluation.XPathLanguageVersion version, bool xsd11, System.TimeSpan? matchTimeout)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups = false)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag)
-Xslt.XPath.Functions.RegexTranslator | public static System.Text.RegularExpressions.Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false, System.TimeSpan? matchTimeout = null)
-Xslt.XPath.Functions.RegexTranslator | public static int[] GroupParents(System.Text.RegularExpressions.Regex rx)
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public sealed class Xslt.XPath.Functions.Signatures.FunctionSignaturesModule : Xslt.XPath.Functions.IFunctionModule
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public ctor()
-Xslt.XPath.Functions.Signatures.FunctionSignaturesModule | public void Register(Xslt.XPath.Functions.FunctionRegistry registry)
-Xslt.XPath.Functions.XPathFunction | public delegate Xslt.XPath.Functions.XPathFunction : System.ICloneable, System.Runtime.Serialization.ISerializable
-Xslt.XPath.Functions.XPathFunction | public ctor(object object, System.IntPtr method)
-Xslt.XPath.Functions.XPathFunction | public virtual System.IAsyncResult BeginInvoke(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.ISequence[] args, System.AsyncCallback callback, object object)
-Xslt.XPath.Functions.XPathFunction | public virtual Xslt.XPath.Xdm.ISequence EndInvoke(System.IAsyncResult result)
-Xslt.XPath.Functions.XPathFunction | public virtual Xslt.XPath.Xdm.ISequence Invoke(Xslt.XPath.Evaluation.DynamicContext context, Xslt.XPath.Xdm.ISequence[] args)
+Xslt.XPath.Extensions.XPathTypeAttribute | public string Type { get; }
 Xslt.XPath.Parsing.StaticNamespaces | public sealed class Xslt.XPath.Parsing.StaticNamespaces
 Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces Add(string prefix, string uri)
 Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces Clone()
@@ -433,91 +291,11 @@ Xslt.XPath.Parsing.StaticNamespaces | public Xslt.XPath.Parsing.StaticNamespaces
 Xslt.XPath.Parsing.StaticNamespaces | public bool TryResolve(string prefix, out string uri)
 Xslt.XPath.Parsing.StaticNamespaces | public const string XPathFunctionsNamespace = "http://www.w3.org/2005/xpath-functions"
 Xslt.XPath.Parsing.StaticNamespaces | public ctor()
-Xslt.XPath.Parsing.XPathParser | public static class Xslt.XPath.Parsing.XPathParser
+Xslt.XPath.Parsing.StaticNamespaces | public string DefaultElementNamespace { get; set; }
+Xslt.XPath.Parsing.StaticNamespaces | public string DefaultFunctionNamespace { get; set; }
 Xslt.XPath.Parsing.XPathStaticException | public sealed class Xslt.XPath.Parsing.XPathStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Parsing.XPathStaticException | public ctor(string errorCode, string message, int position = -1)
-Xslt.XPath.Parsing.XQueryParser | public static class Xslt.XPath.Parsing.XQueryParser
-Xslt.XPath.Schema.BuiltInSchemaContext | public sealed class Xslt.XPath.Schema.BuiltInSchemaContext : Xslt.XPath.Schema.ISchemaContext
-Xslt.XPath.Schema.BuiltInSchemaContext | public Xslt.XPath.Schema.ISchemaType Of(Xslt.XPath.Xdm.XsType tag)
-Xslt.XPath.Schema.BuiltInSchemaContext | public bool IsSchemaAware { get; }
-Xslt.XPath.Schema.BuiltInSchemaContext | public bool TryGetAttribute(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaAttributeDecl declaration)
-Xslt.XPath.Schema.BuiltInSchemaContext | public bool TryGetElement(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaElementDecl declaration)
-Xslt.XPath.Schema.BuiltInSchemaContext | public bool TryGetType(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaType type)
-Xslt.XPath.Schema.BuiltInSchemaContext | public bool TryOf(Xslt.XPath.Xdm.XsType tag, out Xslt.XPath.Schema.ISchemaType type)
-Xslt.XPath.Schema.BuiltInSchemaContext | public const string XsNamespace = "http://www.w3.org/2001/XMLSchema"
-Xslt.XPath.Schema.BuiltInSchemaType | public sealed class Xslt.XPath.Schema.BuiltInSchemaType : Xslt.XPath.Schema.ISchemaType
-Xslt.XPath.Schema.BuiltInSchemaType | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Schema.ISchemaType> MemberTypes { get; }
-Xslt.XPath.Schema.BuiltInSchemaType | public Xslt.XPath.Schema.ISchemaType ItemType { get; }
-Xslt.XPath.Schema.BuiltInSchemaType | public Xslt.XPath.Schema.SimpleTypeVariety Variety { get; }
-Xslt.XPath.Schema.BuiltInSchemaType | public Xslt.XPath.Xdm.XsType? PrimitiveType { get; }
-Xslt.XPath.Schema.BuiltInSchemaType | public bool TryValidate(string lexical, System.Func<string, string> prefixResolver, out Xslt.XPath.Xdm.IAtomicValue[] values, out string error)
-Xslt.XPath.Schema.BuiltInSchemaType | public override string ToString()
-Xslt.XPath.Schema.ComplexContentKind | public enum Xslt.XPath.Schema.ComplexContentKind : int
-Xslt.XPath.Schema.ComplexContentKind | public const Xslt.XPath.Schema.ComplexContentKind ElementOnly = 3
-Xslt.XPath.Schema.ComplexContentKind | public const Xslt.XPath.Schema.ComplexContentKind Empty = 1
-Xslt.XPath.Schema.ComplexContentKind | public const Xslt.XPath.Schema.ComplexContentKind Mixed = 4
-Xslt.XPath.Schema.ComplexContentKind | public const Xslt.XPath.Schema.ComplexContentKind NotApplicable = 0
-Xslt.XPath.Schema.ComplexContentKind | public const Xslt.XPath.Schema.ComplexContentKind Simple = 2
-Xslt.XPath.Schema.ISchemaAttributeDecl | public interface Xslt.XPath.Schema.ISchemaAttributeDecl
-Xslt.XPath.Schema.ISchemaAttributeDecl | public abstract Xslt.XPath.Schema.ISchemaType Type { get; }
-Xslt.XPath.Schema.ISchemaAttributeDecl | public abstract Xslt.XPath.Xdm.QName Name { get; }
-Xslt.XPath.Schema.ISchemaContext | public interface Xslt.XPath.Schema.ISchemaContext
-Xslt.XPath.Schema.ISchemaContext | public abstract bool IsSchemaAware { get; }
-Xslt.XPath.Schema.ISchemaContext | public abstract bool TryGetAttribute(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaAttributeDecl declaration)
-Xslt.XPath.Schema.ISchemaContext | public abstract bool TryGetElement(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaElementDecl declaration)
-Xslt.XPath.Schema.ISchemaContext | public abstract bool TryGetType(Xslt.XPath.Xdm.QName name, out Xslt.XPath.Schema.ISchemaType type)
-Xslt.XPath.Schema.ISchemaContext | public bool HasNamespace(string namespaceUri)
-Xslt.XPath.Schema.ISchemaContext | public bool IsDerived(Xslt.XPath.Schema.ISchemaType type, Xslt.XPath.Schema.ISchemaType ancestor)
-Xslt.XPath.Schema.ISchemaElementDecl | public interface Xslt.XPath.Schema.ISchemaElementDecl
-Xslt.XPath.Schema.ISchemaElementDecl | public abstract Xslt.XPath.Schema.ISchemaElementDecl SubstitutionGroupHead { get; }
-Xslt.XPath.Schema.ISchemaElementDecl | public abstract Xslt.XPath.Schema.ISchemaType Type { get; }
-Xslt.XPath.Schema.ISchemaElementDecl | public abstract Xslt.XPath.Xdm.QName Name { get; }
-Xslt.XPath.Schema.ISchemaElementDecl | public abstract bool IsAbstract { get; }
-Xslt.XPath.Schema.ISchemaElementDecl | public abstract bool Nillable { get; }
-Xslt.XPath.Schema.ISchemaElementDecl | public bool IsSubstitutableFor(Xslt.XPath.Schema.ISchemaElementDecl head)
-Xslt.XPath.Schema.ISchemaNodeValidator | public interface Xslt.XPath.Schema.ISchemaNodeValidator
-Xslt.XPath.Schema.ISchemaNodeValidator | public abstract Xslt.XPath.Xdm.INode Validate(Xslt.XPath.Xdm.INode node, string mode, Xslt.XPath.Schema.ISchemaType type)
-Xslt.XPath.Schema.ISchemaType | public interface Xslt.XPath.Schema.ISchemaType
-Xslt.XPath.Schema.ISchemaType | public Xslt.XPath.Schema.ISchemaType SimpleContentType { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract System.Collections.Generic.IReadOnlyList<Xslt.XPath.Schema.ISchemaType> MemberTypes { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Schema.ComplexContentKind ContentKind { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Schema.ISchemaType BaseType { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Schema.ISchemaType ItemType { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Schema.SchemaTypeKind Kind { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Schema.SimpleTypeVariety Variety { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Xdm.QName Name { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract Xslt.XPath.Xdm.XsType? PrimitiveType { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract bool IsAbstract { get; }
-Xslt.XPath.Schema.ISchemaType | public abstract bool TryValidate(string lexical, System.Func<string, string> prefixResolver, out Xslt.XPath.Xdm.IAtomicValue[] values, out string error)
-Xslt.XPath.Schema.ISchemaType | public bool IsAnonymous { get; }
-Xslt.XPath.Schema.SchemaTypeExtensions | public static class Xslt.XPath.Schema.SchemaTypeExtensions
-Xslt.XPath.Schema.SchemaTypeExtensions | public static bool IsDerivedFrom(Xslt.XPath.Schema.ISchemaType type, Xslt.XPath.Schema.ISchemaType ancestor)
-Xslt.XPath.Schema.SchemaTypeKind | public enum Xslt.XPath.Schema.SchemaTypeKind : int
-Xslt.XPath.Schema.SchemaTypeKind | public const Xslt.XPath.Schema.SchemaTypeKind Complex = 1
-Xslt.XPath.Schema.SchemaTypeKind | public const Xslt.XPath.Schema.SchemaTypeKind Simple = 0
-Xslt.XPath.Schema.SimpleTypeVariety | public enum Xslt.XPath.Schema.SimpleTypeVariety : int
-Xslt.XPath.Schema.SimpleTypeVariety | public const Xslt.XPath.Schema.SimpleTypeVariety Atomic = 1
-Xslt.XPath.Schema.SimpleTypeVariety | public const Xslt.XPath.Schema.SimpleTypeVariety List = 2
-Xslt.XPath.Schema.SimpleTypeVariety | public const Xslt.XPath.Schema.SimpleTypeVariety None = 0
-Xslt.XPath.Schema.SimpleTypeVariety | public const Xslt.XPath.Schema.SimpleTypeVariety Union = 3
-Xslt.XPath.Schema.XsAnnotated | public sealed class Xslt.XPath.Schema.XsAnnotated : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Schema.XsAnnotated | public Xslt.XPath.Xdm.XsType Type { get; }
-Xslt.XPath.Schema.XsAnnotated | public ctor(Xslt.XPath.Xdm.IAtomicValue value, Xslt.XPath.Schema.ISchemaType annotation)
-Xslt.XPath.Schema.XsAnnotated | public override string StringValue { get; }
-Xslt.XPath.Schema.XsAnnotated | public override string ToString()
-Xslt.XPath.Schema.XsAnnotated | public static Xslt.XPath.Schema.ISchemaType AnnotationOf(Xslt.XPath.Xdm.IAtomicValue v)
-Xslt.XPath.Schema.XsAnnotated | public static Xslt.XPath.Xdm.IAtomicValue Unwrap(Xslt.XPath.Xdm.IAtomicValue v)
-Xslt.XPath.Security.ExecutionBudget | public sealed class Xslt.XPath.Security.ExecutionBudget
-Xslt.XPath.Security.ExecutionBudget | public const int PollInterval = 16
-Xslt.XPath.Security.ExecutionBudget | public long RemainingSteps { get; }
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(Xslt.XPath.Security.SecurityLimits limits, System.Threading.CancellationToken token = null)
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(long? maxSteps, System.TimeSpan? wallClockTimeout, System.Threading.CancellationToken token = null)
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(long? maxSteps, System.TimeSpan? wallClockTimeout, System.Threading.CancellationToken token, int? maxRecursionDepth)
-Xslt.XPath.Security.ExecutionBudget | public void Enter()
-Xslt.XPath.Security.ExecutionBudget | public void Leave()
-Xslt.XPath.Security.ExecutionBudget | public void Poll()
-Xslt.XPath.Security.ExecutionBudget | public void Tick()
-Xslt.XPath.Security.ExecutionBudget | public void Tick(long steps)
+Xslt.XPath.Parsing.XPathStaticException | public int Position { get; }
 Xslt.XPath.Security.SecurityErrorCodes | public static class Xslt.XPath.Security.SecurityErrorCodes
 Xslt.XPath.Security.SecurityErrorCodes | public const string AccessDenied = "XSEC0001"
 Xslt.XPath.Security.SecurityErrorCodes | public const string BudgetExhausted = "XSEC0003"
@@ -537,10 +315,37 @@ Xslt.XPath.Security.SecurityFeatures | public const Xslt.XPath.Security.Security
 Xslt.XPath.Security.SecurityFeatures | public const Xslt.XPath.Security.SecurityFeatures None = 0
 Xslt.XPath.Security.SecurityFeatures | public const Xslt.XPath.Security.SecurityFeatures ResultDocumentFiles = 16
 Xslt.XPath.Security.SecurityLimits | public sealed class Xslt.XPath.Security.SecurityLimits : System.IEquatable<Xslt.XPath.Security.SecurityLimits>
+Xslt.XPath.Security.SecurityLimits | public System.TimeSpan? RegexMatchTimeout { get; init; }
+Xslt.XPath.Security.SecurityLimits | public System.TimeSpan? WallClockTimeout { get; init; }
 Xslt.XPath.Security.SecurityLimits | public ctor()
+Xslt.XPath.Security.SecurityLimits | public int? MaxExpressionDepth { get; init; }
+Xslt.XPath.Security.SecurityLimits | public int? MaxNestedTransforms { get; init; }
+Xslt.XPath.Security.SecurityLimits | public int? MaxRecursionDepth { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxDocumentBytes { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxEntityCharacters { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxMessageCharacters { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxMessages { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxNodes { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxOutputCharacters { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxSequenceLength { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxSteps { get; init; }
+Xslt.XPath.Security.SecurityLimits | public long? MaxStringLength { get; init; }
+Xslt.XPath.Security.SecurityLimits | public static bool op_Equality(Xslt.XPath.Security.SecurityLimits left, Xslt.XPath.Security.SecurityLimits right)
+Xslt.XPath.Security.SecurityLimits | public static bool op_Inequality(Xslt.XPath.Security.SecurityLimits left, Xslt.XPath.Security.SecurityLimits right)
 Xslt.XPath.Security.SecurityPolicy | public sealed class Xslt.XPath.Security.SecurityPolicy : System.IEquatable<Xslt.XPath.Security.SecurityPolicy>
+Xslt.XPath.Security.SecurityPolicy | public Xslt.Transform.DtdMode Dtd { get; init; }
+Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.SecurityFeatures Features { get; init; }
+Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.SecurityLimits Limits { get; init; }
 Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.SecurityPolicy NarrowedBy(Xslt.XPath.Security.SecurityPolicy other)
+Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.SecurityRedaction Redaction { get; init; }
+Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.UriPolicy Read { get; init; }
+Xslt.XPath.Security.SecurityPolicy | public Xslt.XPath.Security.UriPolicy Write { get; init; }
 Xslt.XPath.Security.SecurityPolicy | public ctor()
+Xslt.XPath.Security.SecurityPolicy | public static Xslt.XPath.Security.SecurityPolicy Legacy { get; }
+Xslt.XPath.Security.SecurityPolicy | public static Xslt.XPath.Security.SecurityPolicy Permissive { get; }
+Xslt.XPath.Security.SecurityPolicy | public static Xslt.XPath.Security.SecurityPolicy Restricted { get; }
+Xslt.XPath.Security.SecurityPolicy | public static bool op_Equality(Xslt.XPath.Security.SecurityPolicy left, Xslt.XPath.Security.SecurityPolicy right)
+Xslt.XPath.Security.SecurityPolicy | public static bool op_Inequality(Xslt.XPath.Security.SecurityPolicy left, Xslt.XPath.Security.SecurityPolicy right)
 Xslt.XPath.Security.SecurityPolicyException | public sealed class Xslt.XPath.Security.SecurityPolicyException : Xslt.XPath.Xdm.XPathException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Security.SecurityPolicyException | public ctor(string errorCode, string message)
 Xslt.XPath.Security.SecurityPolicyException | public static Xslt.XPath.Security.SecurityPolicyException BudgetExhausted(string message)
@@ -550,59 +355,63 @@ Xslt.XPath.Security.SecurityPolicyException | public static Xslt.XPath.Security.
 Xslt.XPath.Security.SecurityPolicyException | public static Xslt.XPath.Security.SecurityPolicyException LimitExceeded(string message)
 Xslt.XPath.Security.SecurityPolicyException | public static Xslt.XPath.Security.SecurityPolicyException RegexBudget(string message)
 Xslt.XPath.Security.SecurityRedaction | public sealed class Xslt.XPath.Security.SecurityRedaction : System.IEquatable<Xslt.XPath.Security.SecurityRedaction>
+Xslt.XPath.Security.SecurityRedaction | public bool RedactPaths { get; init; }
 Xslt.XPath.Security.SecurityRedaction | public ctor()
+Xslt.XPath.Security.SecurityRedaction | public static bool op_Equality(Xslt.XPath.Security.SecurityRedaction left, Xslt.XPath.Security.SecurityRedaction right)
+Xslt.XPath.Security.SecurityRedaction | public static bool op_Inequality(Xslt.XPath.Security.SecurityRedaction left, Xslt.XPath.Security.SecurityRedaction right)
 Xslt.XPath.Security.UriPolicy | public sealed class Xslt.XPath.Security.UriPolicy : System.IEquatable<Xslt.XPath.Security.UriPolicy>
+Xslt.XPath.Security.UriPolicy | public System.Collections.Generic.IReadOnlyList<int> Ports { get; init; }
+Xslt.XPath.Security.UriPolicy | public System.Collections.Generic.IReadOnlyList<string> BaseDirectories { get; init; }
+Xslt.XPath.Security.UriPolicy | public System.Collections.Generic.IReadOnlyList<string> Hosts { get; init; }
+Xslt.XPath.Security.UriPolicy | public System.Collections.Generic.IReadOnlyList<string> Schemes { get; init; }
+Xslt.XPath.Security.UriPolicy | public System.Func<System.Uri, bool> Custom { get; init; }
+Xslt.XPath.Security.UriPolicy | public System.TimeSpan Timeout { get; init; }
+Xslt.XPath.Security.UriPolicy | public Xslt.Transform.FileAccessMode Files { get; init; }
 Xslt.XPath.Security.UriPolicy | public bool AllowsNetwork { get; }
+Xslt.XPath.Security.UriPolicy | public bool DenyPrivateAddresses { get; init; }
+Xslt.XPath.Security.UriPolicy | public bool FollowCrossHostRedirects { get; init; }
+Xslt.XPath.Security.UriPolicy | public bool Overwrite { get; init; }
 Xslt.XPath.Security.UriPolicy | public ctor()
+Xslt.XPath.Security.UriPolicy | public int MaxRedirects { get; init; }
+Xslt.XPath.Security.UriPolicy | public long MaxBytes { get; init; }
+Xslt.XPath.Security.UriPolicy | public static bool op_Equality(Xslt.XPath.Security.UriPolicy left, Xslt.XPath.Security.UriPolicy right)
+Xslt.XPath.Security.UriPolicy | public static bool op_Inequality(Xslt.XPath.Security.UriPolicy left, Xslt.XPath.Security.UriPolicy right)
 Xslt.XPath.Serialization31.SerializationParameters | public sealed class Xslt.XPath.Serialization31.SerializationParameters
+Xslt.XPath.Serialization31.SerializationParameters | public System.Collections.Generic.Dictionary<int, string> CharacterMaps { get; }
+Xslt.XPath.Serialization31.SerializationParameters | public System.Collections.Generic.HashSet<Xslt.XPath.Xdm.QName> CdataSectionElements { get; }
+Xslt.XPath.Serialization31.SerializationParameters | public System.Collections.Generic.HashSet<Xslt.XPath.Xdm.QName> SuppressIndentation { get; }
+Xslt.XPath.Serialization31.SerializationParameters | public System.Func<Xslt.XPath.Xdm.INode, string, bool, string> NodeSerializer { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool AllowDuplicateNames { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool ByteOrderMark { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool EscapeUriAttributes { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool IncludeContentType { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool Indent { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool OmitXmlDeclaration { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public bool UndeclarePrefixes { get; set; }
 Xslt.XPath.Serialization31.SerializationParameters | public const string OutputNamespace = "http://www.w3.org/2010/xslt-xquery-serialization"
 Xslt.XPath.Serialization31.SerializationParameters | public ctor()
 Xslt.XPath.Serialization31.SerializationParameters | public decimal HtmlVersion { get; set; }
 Xslt.XPath.Serialization31.SerializationParameters | public static Xslt.XPath.Serialization31.SerializationParameters FromElement(Xslt.XPath.Xdm.Nodes.XdmNode root)
 Xslt.XPath.Serialization31.SerializationParameters | public static Xslt.XPath.Serialization31.SerializationParameters FromMap(Xslt.XPath.Xdm.XdmMap map)
+Xslt.XPath.Serialization31.SerializationParameters | public string DoctypePublic { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string DoctypeSystem { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string Encoding { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string ItemSeparator { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string JsonNodeOutputMethod { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string MediaType { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string Method { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string NormalizationForm { get; set; }
+Xslt.XPath.Serialization31.SerializationParameters | public string Standalone { get; set; }
 Xslt.XPath.Serialization31.SerializationParameters | public string Version { get; set; }
 Xslt.XPath.Serialization31.SerializationParameters | public void Overlay(Xslt.XPath.Xdm.Nodes.XdmNode root)
 Xslt.XPath.Serialization31.SerializationParameters | public void Overlay(Xslt.XPath.Xdm.XdmMap map)
-Xslt.XPath.Serialization31.Serializer31 | public static class Xslt.XPath.Serialization31.Serializer31
-Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Serialization31.SerializationParameters p)
-Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters)
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public sealed class Xslt.XPath.Serialization31.StandaloneSerializerHook : Xslt.XPath.Evaluation.ISerializerHook
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public ctor()
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public static readonly Xslt.XPath.Serialization31.StandaloneSerializerHook Instance
-Xslt.XPath.Serialization31.StandaloneSerializerHook | public string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Xdm.ArraySequence | public sealed class Xslt.XPath.Xdm.ArraySequence : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.ArraySequence | public System.Collections.Generic.IEnumerator<Xslt.XPath.Xdm.IItem> GetEnumerator()
-Xslt.XPath.Xdm.ArraySequence | public Xslt.XPath.Xdm.IItem this[int index] { get; }
-Xslt.XPath.Xdm.ArraySequence | public ctor(Xslt.XPath.Xdm.IItem[] items)
-Xslt.XPath.Xdm.ArraySequence | public int Count { get; }
-Xslt.XPath.Xdm.Atomics | public static class Xslt.XPath.Xdm.Atomics
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.IAtomicValue AtomizeItem(Xslt.XPath.Xdm.IItem item)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.IAtomicValue Cast(Xslt.XPath.Xdm.IAtomicValue v, Xslt.XPath.Xdm.XsType target)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.IAtomicValue Negate(Xslt.XPath.Xdm.IAtomicValue a)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.IAtomicValue[] Atomize(Xslt.XPath.Xdm.ISequence seq)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.ISequence AtomizeToSequence(Xslt.XPath.Xdm.ISequence seq)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.ISequence AtomizeToSequenceTyped(Xslt.XPath.Xdm.ISequence seq)
-Xslt.XPath.Xdm.Atomics | public static Xslt.XPath.Xdm.XsType CommonIntegerType(Xslt.XPath.Xdm.XsType a, Xslt.XPath.Xdm.XsType b)
-Xslt.XPath.Xdm.Atomics | public static bool ContainsArray(Xslt.XPath.Xdm.ISequence s)
-Xslt.XPath.Xdm.Atomics | public static bool EffectiveBooleanValue(Xslt.XPath.Xdm.ISequence seq)
-Xslt.XPath.Xdm.Atomics | public static bool IsCastable(Xslt.XPath.Xdm.IAtomicValue v, Xslt.XPath.Xdm.XsType target)
-Xslt.XPath.Xdm.Atomics | public static bool IsDateTimeFamily(Xslt.XPath.Xdm.XsType t)
-Xslt.XPath.Xdm.Atomics | public static bool IsDerivedFrom(Xslt.XPath.Xdm.XsType sub, Xslt.XPath.Xdm.XsType sup)
-Xslt.XPath.Xdm.Atomics | public static bool IsDuration(Xslt.XPath.Xdm.IAtomicValue v)
-Xslt.XPath.Xdm.Atomics | public static bool IsIntegerFamily(Xslt.XPath.Xdm.XsType t)
-Xslt.XPath.Xdm.Atomics | public static bool IsStringFamily(Xslt.XPath.Xdm.XsType t)
-Xslt.XPath.Xdm.Atomics | public static bool TryCast(Xslt.XPath.Xdm.IAtomicValue v, Xslt.XPath.Xdm.XsType target, out Xslt.XPath.Xdm.IAtomicValue result)
-Xslt.XPath.Xdm.Atomics | public static int CodepointCompare(string a, string b)
-Xslt.XPath.Xdm.Atomics | public static int Compare(Xslt.XPath.Xdm.IAtomicValue a, Xslt.XPath.Xdm.IAtomicValue b, Xslt.XPath.Evaluation.XPathCollation collation = null)
-Xslt.XPath.Xdm.Atomics | public static void AtomizeInto(Xslt.XPath.Xdm.INode node, ref Xslt.XPath.Xdm.Seq.Builder b)
-Xslt.XPath.Xdm.BuiltInFunctionItem | public sealed class Xslt.XPath.Xdm.BuiltInFunctionItem : Xslt.XPath.Xdm.XdmFunctionItem, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.BuiltInFunctionItem | public override Xslt.XPath.Xdm.ISequence Invoke(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
-Xslt.XPath.Xdm.CoercedFunctionItem | public sealed class Xslt.XPath.Xdm.CoercedFunctionItem : Xslt.XPath.Xdm.XdmFunctionItem, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.CoercedFunctionItem | public override Xslt.XPath.Xdm.ISequence Invoke(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
-Xslt.XPath.Xdm.CoercedFunctionItem | public override Xslt.XPath.Xdm.QName? Name { get; }
-Xslt.XPath.Xdm.CoercedFunctionItem | public override int Arity { get; }
 Xslt.XPath.Xdm.ErrorLocation | public readonly struct Xslt.XPath.Xdm.ErrorLocation : System.IEquatable<Xslt.XPath.Xdm.ErrorLocation>
 Xslt.XPath.Xdm.ErrorLocation | public ctor(string Module, int Line, int Column)
+Xslt.XPath.Xdm.ErrorLocation | public int Column { get; init; }
+Xslt.XPath.Xdm.ErrorLocation | public int Line { get; init; }
+Xslt.XPath.Xdm.ErrorLocation | public static bool op_Equality(Xslt.XPath.Xdm.ErrorLocation left, Xslt.XPath.Xdm.ErrorLocation right)
+Xslt.XPath.Xdm.ErrorLocation | public static bool op_Inequality(Xslt.XPath.Xdm.ErrorLocation left, Xslt.XPath.Xdm.ErrorLocation right)
+Xslt.XPath.Xdm.ErrorLocation | public string Module { get; init; }
 Xslt.XPath.Xdm.IAtomicValue | public interface Xslt.XPath.Xdm.IAtomicValue : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.IAtomicValue | public abstract Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.IItem | public interface Xslt.XPath.Xdm.IItem : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.ISequence
@@ -621,18 +430,9 @@ Xslt.XPath.Xdm.ISequence | public interface Xslt.XPath.Xdm.ISequence : System.Co
 Xslt.XPath.Xdm.ISequence | public abstract Xslt.XPath.Xdm.IItem this[int index] { get; }
 Xslt.XPath.Xdm.ISequence | public abstract int Count { get; }
 Xslt.XPath.Xdm.ISequence | public bool IsEmpty { get; }
-Xslt.XPath.Xdm.InlineFunctionItem | public sealed class Xslt.XPath.Xdm.InlineFunctionItem : Xslt.XPath.Xdm.XdmFunctionItem, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.InlineFunctionItem | public override Xslt.XPath.Xdm.ISequence Invoke(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
-Xslt.XPath.Xdm.InlineFunctionItem | public override int Arity { get; }
 Xslt.XPath.Xdm.ItemBase | public abstract class Xslt.XPath.Xdm.ItemBase : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.ItemBase | protected ctor()
 Xslt.XPath.Xdm.ItemBase | public System.Collections.Generic.IEnumerator<Xslt.XPath.Xdm.IItem> GetEnumerator()
 Xslt.XPath.Xdm.ItemBase | public abstract string StringValue { get; }
-Xslt.XPath.Xdm.MapKeyComparer | public sealed class Xslt.XPath.Xdm.MapKeyComparer : System.Collections.Generic.IEqualityComparer<Xslt.XPath.Xdm.IAtomicValue>
-Xslt.XPath.Xdm.MapKeyComparer | public bool Equals(Xslt.XPath.Xdm.IAtomicValue a, Xslt.XPath.Xdm.IAtomicValue b)
-Xslt.XPath.Xdm.MapKeyComparer | public ctor()
-Xslt.XPath.Xdm.MapKeyComparer | public int GetHashCode(Xslt.XPath.Xdm.IAtomicValue v)
-Xslt.XPath.Xdm.MapKeyComparer | public static readonly Xslt.XPath.Xdm.MapKeyComparer Instance
 Xslt.XPath.Xdm.NodeKind | public enum Xslt.XPath.Xdm.NodeKind : int
 Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind Attribute = 2
 Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind Comment = 4
@@ -641,36 +441,13 @@ Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind Element = 1
 Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind Namespace = 6
 Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind ProcessingInstruction = 5
 Xslt.XPath.Xdm.NodeKind | public const Xslt.XPath.Xdm.NodeKind Text = 3
-Xslt.XPath.Xdm.Nodes.ConstructionOptions | public sealed class Xslt.XPath.Xdm.Nodes.ConstructionOptions : System.IEquatable<Xslt.XPath.Xdm.Nodes.ConstructionOptions>
-Xslt.XPath.Xdm.Nodes.ConstructionOptions | public ctor(bool PreserveNamespaces = true, bool InheritNamespaces = true, bool StripTypes = true)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public sealed class Xslt.XPath.Xdm.Nodes.ContentBuilder
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public Xslt.XPath.Xdm.INode Complete()
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.INode NewAttribute(Xslt.XPath.Xdm.QName name, string value)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.INode NewComment(string value)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.INode NewNamespace(string prefix, string uri)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.INode NewProcessingInstruction(string target, string data)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.INode NewText(string value)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.Nodes.ContentBuilder ForDocument(Xslt.XPath.Xdm.Nodes.ConstructionOptions options = null, string baseUri = null)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static Xslt.XPath.Xdm.Nodes.ContentBuilder ForElement(Xslt.XPath.Xdm.Nodes.ConstructionOptions options = null, string baseUri = null)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static string JoinAtomized(Xslt.XPath.Xdm.ISequence content)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static void CheckAttributeName(Xslt.XPath.Xdm.QName name)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public static void CheckElementName(Xslt.XPath.Xdm.QName name)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddAttribute(Xslt.XPath.Xdm.QName name, string value)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddComment(string text)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddContent(Xslt.XPath.Xdm.ISequence content)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddNamespaceDeclaration(string prefix, string uri)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddProcessingInstruction(string target, string data)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void AddText(string text)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void EndElement()
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void StartElement(Xslt.XPath.Xdm.QName name)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void StartElement(Xslt.XPath.Xdm.QName name, System.Collections.Generic.IEnumerable<System.ValueTuple<string, string>> staticNamespaces)
-Xslt.XPath.Xdm.Nodes.ContentBuilder | public void StartElement(Xslt.XPath.Xdm.QName name, System.Collections.Generic.IEnumerable<System.ValueTuple<string, string>> staticNamespaces, bool directChild)
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public sealed class Xslt.XPath.Xdm.Nodes.NamespaceNode : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.Nodes.NamespaceNode>, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.INode, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Attributes { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Children { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public Xslt.XPath.Xdm.IAtomicValue TypedValue { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public Xslt.XPath.Xdm.INode Parent { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public Xslt.XPath.Xdm.NodeKind Kind { get; }
+Xslt.XPath.Xdm.Nodes.NamespaceNode | public Xslt.XPath.Xdm.Nodes.XdmNode Element { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public Xslt.XPath.Xdm.QName Name { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public bool Equals(Xslt.XPath.Xdm.Nodes.NamespaceNode o)
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public bool HasName { get; }
@@ -680,25 +457,18 @@ Xslt.XPath.Xdm.Nodes.NamespaceNode | public override bool Equals(object o)
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public override int GetHashCode()
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public override string StringValue { get; }
 Xslt.XPath.Xdm.Nodes.NamespaceNode | public override string ToString()
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static class Xslt.XPath.Xdm.Nodes.NodeAxes
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Ancestor(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> AncestorOrSelf(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Descendant(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> DescendantOrSelf(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Following(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> FollowingSibling(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Namespaces(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Parent(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Preceding(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> PrecedingSibling(Xslt.XPath.Xdm.INode node)
-Xslt.XPath.Xdm.Nodes.NodeAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Self(Xslt.XPath.Xdm.INode node)
+Xslt.XPath.Xdm.Nodes.NamespaceNode | public string Prefix { get; }
+Xslt.XPath.Xdm.Nodes.NamespaceNode | public string Uri { get; }
 Xslt.XPath.Xdm.Nodes.XdmDocument | public sealed class Xslt.XPath.Xdm.Nodes.XdmDocument
-Xslt.XPath.Xdm.Nodes.XdmDocument | public Xslt.XPath.Schema.ISchemaType GetTypeAnnotation(int index)
+Xslt.XPath.Xdm.Nodes.XdmDocument | public System.Collections.Generic.IReadOnlyDictionary<int, string> EntityBaseUris { get; }
 Xslt.XPath.Xdm.Nodes.XdmDocument | public Xslt.XPath.Xdm.Nodes.XdmNode GetNode(int index)
 Xslt.XPath.Xdm.Nodes.XdmDocument | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
 Xslt.XPath.Xdm.Nodes.XdmDocument | public bool HasTypeAnnotations { get; }
 Xslt.XPath.Xdm.Nodes.XdmDocument | public bool IsNilled(int index)
+Xslt.XPath.Xdm.Nodes.XdmDocument | public bool NoDocumentUri { get; set; }
+Xslt.XPath.Xdm.Nodes.XdmDocument | public int Id { get; }
 Xslt.XPath.Xdm.Nodes.XdmDocument | public int NodeCount { get; }
+Xslt.XPath.Xdm.Nodes.XdmDocument | public string BaseUri { get; set; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public sealed class Xslt.XPath.Xdm.Nodes.XdmNode : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.Nodes.XdmNode>, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.INode, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<System.ValueTuple<string, string>> InScopeNamespaces()
 Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Ancestors()
@@ -711,10 +481,10 @@ Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<Xsl
 Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> FollowingSiblings()
 Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Preceding()
 Xslt.XPath.Xdm.Nodes.XdmNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> PrecedingSiblings()
-Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Schema.ISchemaType TypeAnnotation { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.IAtomicValue TypedValue { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.INode Parent { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.NodeKind Kind { get; }
+Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public Xslt.XPath.Xdm.QName Name { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public bool Equals(Xslt.XPath.Xdm.Nodes.XdmNode o)
@@ -722,6 +492,7 @@ Xslt.XPath.Xdm.Nodes.XdmNode | public bool HasName { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public bool IsNilled { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public bool IsSameNode(Xslt.XPath.Xdm.INode other)
 Xslt.XPath.Xdm.Nodes.XdmNode | public int CompareDocumentOrder(Xslt.XPath.Xdm.INode other)
+Xslt.XPath.Xdm.Nodes.XdmNode | public int Index { get; }
 Xslt.XPath.Xdm.Nodes.XdmNode | public override bool Equals(object o)
 Xslt.XPath.Xdm.Nodes.XdmNode | public override int GetHashCode()
 Xslt.XPath.Xdm.Nodes.XdmNode | public override string StringValue { get; }
@@ -735,8 +506,6 @@ Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocu
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Load(System.Xml.XmlReader reader, string baseUri = null, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Parse(string xml, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public string BaseUri { get; set; }
-Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void AnnotateCurrentElement(Xslt.XPath.Schema.ISchemaType type, bool nilled = false)
-Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void AnnotateLastAttribute(Xslt.XPath.Schema.ISchemaType type)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void Attribute(Xslt.XPath.Xdm.QName name, string value)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void Comment(string value)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void EndElement()
@@ -750,11 +519,11 @@ Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void ProcessingInstruction(string t
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void StartElement(Xslt.XPath.Xdm.QName name)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public void Text(string value)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public sealed class Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions
+Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public bool AllowDtd { get; set; }
+Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public bool StandaloneRoot { get; set; }
+Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public bool StripWhitespace { get; set; }
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public ctor()
-Xslt.XPath.Xdm.PartialFunctionItem | public sealed class Xslt.XPath.Xdm.PartialFunctionItem : Xslt.XPath.Xdm.XdmFunctionItem, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.PartialFunctionItem | public ctor(Xslt.XPath.Xdm.XdmFunctionItem target, Xslt.XPath.Xdm.ISequence[] bound)
-Xslt.XPath.Xdm.PartialFunctionItem | public override Xslt.XPath.Xdm.ISequence Invoke(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
-Xslt.XPath.Xdm.PartialFunctionItem | public override int Arity { get; }
+Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions | public long? MaxNodes { get; set; }
 Xslt.XPath.Xdm.QName | public readonly struct Xslt.XPath.Xdm.QName : System.IEquatable<Xslt.XPath.Xdm.QName>
 Xslt.XPath.Xdm.QName | public bool Equals(Xslt.XPath.Xdm.QName o)
 Xslt.XPath.Xdm.QName | public ctor(string ns, string local, string prefix = "")
@@ -763,70 +532,17 @@ Xslt.XPath.Xdm.QName | public override int GetHashCode()
 Xslt.XPath.Xdm.QName | public override string ToString()
 Xslt.XPath.Xdm.QName | public static bool op_Equality(Xslt.XPath.Xdm.QName a, Xslt.XPath.Xdm.QName b)
 Xslt.XPath.Xdm.QName | public static bool op_Inequality(Xslt.XPath.Xdm.QName a, Xslt.XPath.Xdm.QName b)
-Xslt.XPath.Xdm.Seq | public static class Xslt.XPath.Xdm.Seq
-Xslt.XPath.Xdm.Seq | public static Xslt.XPath.Xdm.ISequence Concat(Xslt.XPath.Xdm.ISequence a, Xslt.XPath.Xdm.ISequence b)
-Xslt.XPath.Xdm.Seq | public static Xslt.XPath.Xdm.ISequence Of(System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.IItem> items)
-Xslt.XPath.Xdm.Seq | public static Xslt.XPath.Xdm.ISequence Of(Xslt.XPath.Xdm.IItem item)
-Xslt.XPath.Xdm.Seq | public static readonly Xslt.XPath.Xdm.ISequence Empty
-Xslt.XPath.Xdm.Seq.Builder | public struct Xslt.XPath.Xdm.Seq.Builder
-Xslt.XPath.Xdm.Seq.Builder | public Xslt.XPath.Xdm.ISequence ToSequence()
-Xslt.XPath.Xdm.Seq.Builder | public int Count { get; }
-Xslt.XPath.Xdm.Seq.Builder | public void Add(Xslt.XPath.Xdm.IItem item)
-Xslt.XPath.Xdm.Seq.Builder | public void AddRange(Xslt.XPath.Xdm.ISequence s)
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public readonly struct Xslt.XPath.Xdm.Streaming.AttributeFilter : System.IEquatable<Xslt.XPath.Xdm.Streaming.AttributeFilter>
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public ctor(string Namespace, string Local, string Value)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public interface Xslt.XPath.Xdm.Streaming.IStreamContentSink
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Attribute(Xslt.XPath.Xdm.QName name, string value)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Comment(string value)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void EndElement()
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Namespace(string prefix, string uri)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void ProcessingInstruction(string target, string data)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void StartElement(Xslt.XPath.Xdm.QName name)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Text(string value)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public interface Xslt.XPath.Xdm.Streaming.IStreamTokenSource : System.IDisposable
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public System.ReadOnlySpan<char> LocalNameSpan { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public System.ReadOnlySpan<char> NamespaceUriSpan { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract System.Collections.Generic.IDictionary<string, string> GetNamespacesInScope()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract System.Xml.XmlNameTable NameTable { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract Xslt.XPath.Xdm.Streaming.StreamTokenKind Kind { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool AttributeValueEquals(string ns, string local, string value, char[] scratch)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool CanReadValueChunk { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool IsEmptyElement { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool IsNamespaceDeclaration { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToElement()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToFirstAttribute()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToNextAttribute()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool Read()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract int AttributeCount { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract int ReadValueChunk(char[] buffer, int offset, int count)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string GetAttribute(string ns, string local)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string LocalName { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string NamespaceUri { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string Prefix { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string Value { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract void SkipSubtree()
-Xslt.XPath.Xdm.Streaming.NameMatcher | public readonly struct Xslt.XPath.Xdm.Streaming.NameMatcher
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool Matches(Xslt.XPath.Xdm.NodeKind kind, string ns, string local)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool Matches(Xslt.XPath.Xdm.Streaming.StreamingCursor c)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool MatchesSpan(Xslt.XPath.Xdm.NodeKind kind, System.ReadOnlySpan<char> ns, System.ReadOnlySpan<char> local)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public string Local { get; }
-Xslt.XPath.Xdm.Streaming.NameMatcher | public string Namespace { get; }
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static class Xslt.XPath.Xdm.Streaming.StreamAxes
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Ancestor(Xslt.XPath.Xdm.Streaming.StreamNode node, bool orSelf)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Attribute(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Child(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Descendant(Xslt.XPath.Xdm.Streaming.StreamNode node, bool orSelf)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> FollowingSibling(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Parent(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Self(Xslt.XPath.Xdm.Streaming.StreamNode node)
+Xslt.XPath.Xdm.QName | public string Local { get; }
+Xslt.XPath.Xdm.QName | public string Namespace { get; }
+Xslt.XPath.Xdm.QName | public string Prefix { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public sealed class Xslt.XPath.Xdm.Streaming.StreamNode : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.Streaming.StreamNode>, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.INode, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.Streaming.StreamNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Attributes { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Children { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.IAtomicValue TypedValue { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.INode Parent { get; }
+Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.NodeKind Kind { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.Nodes.XdmDocument Materialize()
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.QName Name { get; }
-Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.Streaming.StreamWindow MaterializeWindow(Xslt.XPath.Xdm.Streaming.StreamWindowOptions options = null)
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool Equals(Xslt.XPath.Xdm.Streaming.StreamNode o)
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool HasName { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool IsAlive { get; }
@@ -842,47 +558,21 @@ Xslt.XPath.Xdm.Streaming.StreamNode | public override int GetHashCode()
 Xslt.XPath.Xdm.Streaming.StreamNode | public override string StringValue { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public override string ToString()
 Xslt.XPath.Xdm.Streaming.StreamNode | public string ConsumeStringValue()
-Xslt.XPath.Xdm.Streaming.StreamNode | public void ConsumeStringValueTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
-Xslt.XPath.Xdm.Streaming.StreamNode | public void CopyTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
 Xslt.XPath.Xdm.Streaming.StreamNode | public void RequireCurrent()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public sealed class Xslt.XPath.Xdm.Streaming.StreamSelect
-Xslt.XPath.Xdm.Streaming.StreamSelect | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.Streaming.StreamNode> AsEnumerable()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public Xslt.XPath.Xdm.Streaming.StreamNode Current { get; }
-Xslt.XPath.Xdm.Streaming.StreamSelect | public bool MoveNext()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public const int MaxSteps = 63
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public enum Xslt.XPath.Xdm.Streaming.StreamTokenKind : int
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Comment = 4
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind EndElement = 2
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind None = 0
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Other = 6
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind ProcessingInstruction = 5
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind StartElement = 1
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Text = 3
-Xslt.XPath.Xdm.Streaming.StreamWindow | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindow
-Xslt.XPath.Xdm.Streaming.StreamWindow | public ctor(Xslt.XPath.Xdm.Nodes.XdmDocument document, Xslt.XPath.Xdm.Nodes.XdmNode element, long sequenceNumber, Xslt.XPath.Xdm.Streaming.StreamWindowStats stats)
-Xslt.XPath.Xdm.Streaming.StreamWindowLimitException | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindowLimitException : Xslt.XPath.Xdm.XPathException, System.Runtime.Serialization.ISerializable
-Xslt.XPath.Xdm.Streaming.StreamWindowLimitException | public ctor(string message)
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindowOptions
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public ctor()
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public readonly struct Xslt.XPath.Xdm.Streaming.StreamWindowStats : System.IEquatable<Xslt.XPath.Xdm.Streaming.StreamWindowStats>
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public ctor(long Nodes, long Characters, int AncestorCount)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public sealed class Xslt.XPath.Xdm.Streaming.StreamingCursor : System.IDisposable
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Collections.Generic.IDictionary<string, string> GetInScopeNamespaces()
+Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.Streaming.StreamNode> Select(string path)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.ReadOnlySpan<char> ConsumeText()
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.ReadOnlySpan<char> CurrentText { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Xml.XmlNameTable NameTable { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.NodeKind CurrentKind { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.QName CurrentName { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamNode Current { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamWindow MaterializeWindow(Xslt.XPath.Xdm.Streaming.StreamWindowOptions options = null)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamingOptions Options { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool AttributeEquals(string local, string ns, string value)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool HasCurrent { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool IsFinished { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool Matches(in Xslt.XPath.Xdm.Streaming.NameMatcher matcher)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool MatchesName(System.ReadOnlySpan<char> ns, System.ReadOnlySpan<char> local)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool MoveNext()
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public ctor(Xslt.XPath.Xdm.Streaming.IStreamTokenSource source, Xslt.XPath.Xdm.Streaming.StreamingOptions options = null, bool ownsSource = true)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int ChildrenSeenInParent { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int Depth { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int ElementPosition { get; }
@@ -897,41 +587,20 @@ Xslt.XPath.Xdm.Streaming.StreamingCursor | public string CurrentNamespace { get;
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public string CurrentPrefix { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public string GetAttribute(string local, string ns = "")
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void ConsumeStringValueTo(System.Text.StringBuilder sb)
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public void ConsumeStringValueTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public void CopyCurrentTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void Dispose()
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void RequireCurrent(Xslt.XPath.Xdm.Streaming.StreamNode n)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void Skip()
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public sealed class Xslt.XPath.Xdm.Streaming.StreamingOptions
+Xslt.XPath.Xdm.Streaming.StreamingOptions | public bool StripWhitespace { get; set; }
+Xslt.XPath.Xdm.Streaming.StreamingOptions | public bool SubtreeBuffering { get; set; }
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public ctor()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public sealed class Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource : System.IDisposable, Xslt.XPath.Xdm.Streaming.IStreamTokenSource
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public System.Collections.Generic.IDictionary<string, string> GetNamespacesInScope()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public System.Xml.XmlNameTable NameTable { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public Xslt.XPath.Xdm.Streaming.StreamTokenKind Kind { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool AttributeValueEquals(string ns, string local, string value, char[] scratch)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool CanReadValueChunk { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool IsEmptyElement { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool IsNamespaceDeclaration { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToElement()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToFirstAttribute()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToNextAttribute()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool Read()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public ctor(System.Xml.XmlReader reader, bool ownsReader = false)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public int AttributeCount { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public int ReadValueChunk(char[] buffer, int offset, int count)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static System.Xml.XmlReaderSettings CreateSettings()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource Create(System.IO.Stream stream, string baseUri = null)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource Create(System.IO.TextReader reader, string baseUri = null)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string GetAttribute(string ns, string local)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string LocalName { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string NamespaceUri { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string Prefix { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string Value { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public void Dispose()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public void SkipSubtree()
 Xslt.XPath.Xdm.XPathErrorException | public abstract class Xslt.XPath.Xdm.XPathErrorException : System.Exception, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Xdm.XPathErrorException | protected ctor(string errorCode, string message)
 Xslt.XPath.Xdm.XPathErrorException | protected ctor(string errorCode, string message, System.Exception innerException)
+Xslt.XPath.Xdm.XPathErrorException | public Xslt.XPath.Xdm.ErrorLocation? Location { get; set; }
+Xslt.XPath.Xdm.XPathErrorException | public Xslt.XPath.Xdm.ISequence Value { get; set; }
+Xslt.XPath.Xdm.XPathErrorException | public Xslt.XPath.Xdm.QName? ErrorName { get; set; }
+Xslt.XPath.Xdm.XPathErrorException | public string ErrorCode { get; }
 Xslt.XPath.Xdm.XPathException | public class Xslt.XPath.Xdm.XPathException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Xdm.XPathException | public ctor(string errorCode, string message)
 Xslt.XPath.Xdm.XPathException | public ctor(string errorCode, string message, System.Exception innerException)
@@ -943,9 +612,7 @@ Xslt.XPath.Xdm.XdmArray | public override Xslt.XPath.Xdm.ISequence Invoke(System
 Xslt.XPath.Xdm.XdmArray | public override int Arity { get; }
 Xslt.XPath.Xdm.XdmArray | public static Xslt.XPath.Xdm.XdmArray Of(System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.ISequence> members)
 Xslt.XPath.Xdm.XdmArray | public static readonly Xslt.XPath.Xdm.XdmArray Empty
-Xslt.XPath.Xdm.XdmArray | public void AtomizeInto(ref Xslt.XPath.Xdm.Seq.Builder b)
 Xslt.XPath.Xdm.XdmFunctionItem | public abstract class Xslt.XPath.Xdm.XdmFunctionItem : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.XdmFunctionItem | protected ctor()
 Xslt.XPath.Xdm.XdmFunctionItem | public Xslt.XPath.Xdm.ISequence Call(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
 Xslt.XPath.Xdm.XdmFunctionItem | public Xslt.XPath.Xdm.ISequence Call(Xslt.XPath.Xdm.ISequence[] args, Xslt.XPath.Evaluation.DynamicContext ctx)
 Xslt.XPath.Xdm.XdmFunctionItem | public abstract Xslt.XPath.Xdm.ISequence Invoke(System.ReadOnlySpan<Xslt.XPath.Xdm.ISequence> args, Xslt.XPath.Evaluation.DynamicContext ctx)
@@ -972,7 +639,12 @@ Xslt.XPath.Xdm.XdmMap.Builder | public ctor()
 Xslt.XPath.Xdm.XdmMap.Builder | public int Count { get; }
 Xslt.XPath.Xdm.XdmMap.Builder | public void Set(Xslt.XPath.Xdm.IAtomicValue key, Xslt.XPath.Xdm.ISequence value)
 Xslt.XPath.Xdm.XdmMap.Entry | public readonly struct Xslt.XPath.Xdm.XdmMap.Entry : System.IEquatable<Xslt.XPath.Xdm.XdmMap.Entry>
+Xslt.XPath.Xdm.XdmMap.Entry | public Xslt.XPath.Xdm.IAtomicValue Key { get; init; }
+Xslt.XPath.Xdm.XdmMap.Entry | public Xslt.XPath.Xdm.ISequence Value { get; init; }
 Xslt.XPath.Xdm.XdmMap.Entry | public ctor(Xslt.XPath.Xdm.IAtomicValue Key, Xslt.XPath.Xdm.ISequence Value, long Order)
+Xslt.XPath.Xdm.XdmMap.Entry | public long Order { get; init; }
+Xslt.XPath.Xdm.XdmMap.Entry | public static bool op_Equality(Xslt.XPath.Xdm.XdmMap.Entry left, Xslt.XPath.Xdm.XdmMap.Entry right)
+Xslt.XPath.Xdm.XdmMap.Entry | public static bool op_Inequality(Xslt.XPath.Xdm.XdmMap.Entry left, Xslt.XPath.Xdm.XdmMap.Entry right)
 Xslt.XPath.Xdm.XdmSequence | public readonly struct Xslt.XPath.Xdm.XdmSequence : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.XdmSequence>, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem First { get; }
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem this[int index] { get; }
@@ -1018,7 +690,9 @@ Xslt.XPath.Xdm.XsAnyUri | public ctor(string value)
 Xslt.XPath.Xdm.XsAnyUri | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsAnyUri | public override string ToString()
 Xslt.XPath.Xdm.XsAnyUri | public static Xslt.XPath.Xdm.XsAnyUri Of(string value)
+Xslt.XPath.Xdm.XsAnyUri | public string Value { get; }
 Xslt.XPath.Xdm.XsBigInteger | public sealed class Xslt.XPath.Xdm.XsBigInteger : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
+Xslt.XPath.Xdm.XsBigInteger | public System.Numerics.BigInteger Value { get; }
 Xslt.XPath.Xdm.XsBigInteger | public Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsBigInteger | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsBigInteger | public override string ToString()
@@ -1032,6 +706,7 @@ Xslt.XPath.Xdm.XsBinary | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsBinary | public override string ToString()
 Xslt.XPath.Xdm.XsBoolean | public sealed class Xslt.XPath.Xdm.XsBoolean : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsBoolean | public Xslt.XPath.Xdm.XsType Type { get; }
+Xslt.XPath.Xdm.XsBoolean | public bool Value { get; }
 Xslt.XPath.Xdm.XsBoolean | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsBoolean | public override string ToString()
 Xslt.XPath.Xdm.XsBoolean | public static Xslt.XPath.Xdm.XsBoolean Of(bool v)
@@ -1045,9 +720,13 @@ Xslt.XPath.Xdm.XsDate | public bool Equals(Xslt.XPath.Xdm.XsDate other)
 Xslt.XPath.Xdm.XsDate | public bool HasTimezone { get; }
 Xslt.XPath.Xdm.XsDate | public const long MaxAbsYear = 4294967296
 Xslt.XPath.Xdm.XsDate | public ctor(long year, int month, int day, int? timezoneMinutes = null)
+Xslt.XPath.Xdm.XsDate | public int Day { get; }
+Xslt.XPath.Xdm.XsDate | public int Month { get; }
+Xslt.XPath.Xdm.XsDate | public int? TimezoneMinutes { get; }
 Xslt.XPath.Xdm.XsDate | public long ToUtcMinutes(int implicitTimezoneMinutes)
 Xslt.XPath.Xdm.XsDate | public long ToUtcTicks()
 Xslt.XPath.Xdm.XsDate | public long ToUtcTicks(int implicitTimezoneMinutes)
+Xslt.XPath.Xdm.XsDate | public long Year { get; }
 Xslt.XPath.Xdm.XsDate | public override bool Equals(object obj)
 Xslt.XPath.Xdm.XsDate | public override int GetHashCode()
 Xslt.XPath.Xdm.XsDate | public override string StringValue { get; }
@@ -1065,8 +744,14 @@ Xslt.XPath.Xdm.XsDateTime | public Xslt.XPath.Xdm.XsDateTime AddMonths(long mont
 Xslt.XPath.Xdm.XsDateTime | public Xslt.XPath.Xdm.XsDateTime AddSeconds(decimal seconds)
 Xslt.XPath.Xdm.XsDateTime | public Xslt.XPath.Xdm.XsDateTime WithTimezone(int? tz)
 Xslt.XPath.Xdm.XsDateTime | public ctor(long year, int month, int day, int hour, int minute, decimal second, int? tz = null)
+Xslt.XPath.Xdm.XsDateTime | public decimal Second { get; }
 Xslt.XPath.Xdm.XsDateTime | public decimal SecondsOfDay { get; }
+Xslt.XPath.Xdm.XsDateTime | public int Day { get; }
+Xslt.XPath.Xdm.XsDateTime | public int Hour { get; }
+Xslt.XPath.Xdm.XsDateTime | public int Minute { get; }
+Xslt.XPath.Xdm.XsDateTime | public int Month { get; }
 Xslt.XPath.Xdm.XsDateTime | public long LocalDays { get; }
+Xslt.XPath.Xdm.XsDateTime | public long Year { get; }
 Xslt.XPath.Xdm.XsDateTime | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsDateTime | public static Xslt.XPath.Xdm.XsDateTime FromLocal(long days, decimal secondsOfDay, int? tz)
 Xslt.XPath.Xdm.XsDateTime | public static Xslt.XPath.Xdm.XsDateTime Parse(string text)
@@ -1091,13 +776,15 @@ Xslt.XPath.Xdm.XsDecimal | public static Xslt.XPath.Xdm.XsDecimal Of(decimal v)
 Xslt.XPath.Xdm.XsDouble | public sealed class Xslt.XPath.Xdm.XsDouble : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsDouble | public Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsDouble | public ctor(double value)
+Xslt.XPath.Xdm.XsDouble | public double Value { get; }
 Xslt.XPath.Xdm.XsDouble | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsDouble | public override string ToString()
 Xslt.XPath.Xdm.XsDouble | public static Xslt.XPath.Xdm.XsDouble Of(double v)
 Xslt.XPath.Xdm.XsDuration | public class Xslt.XPath.Xdm.XsDuration : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
-Xslt.XPath.Xdm.XsDuration | protected ctor(long months, decimal seconds)
 Xslt.XPath.Xdm.XsDuration | protected virtual bool ZeroIsMonths { get; }
 Xslt.XPath.Xdm.XsDuration | public bool IsNegative { get; }
+Xslt.XPath.Xdm.XsDuration | public decimal Seconds { get; }
+Xslt.XPath.Xdm.XsDuration | public long Months { get; }
 Xslt.XPath.Xdm.XsDuration | public override bool Equals(object obj)
 Xslt.XPath.Xdm.XsDuration | public override int GetHashCode()
 Xslt.XPath.Xdm.XsDuration | public override string StringValue { get; }
@@ -1108,41 +795,51 @@ Xslt.XPath.Xdm.XsDuration | public virtual Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsFloat | public sealed class Xslt.XPath.Xdm.XsFloat : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsFloat | public Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsFloat | public ctor(float value)
+Xslt.XPath.Xdm.XsFloat | public float Value { get; }
 Xslt.XPath.Xdm.XsFloat | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsFloat | public override string ToString()
 Xslt.XPath.Xdm.XsFloat | public static Xslt.XPath.Xdm.XsFloat Of(float v)
 Xslt.XPath.Xdm.XsGDay | public sealed class Xslt.XPath.Xdm.XsGDay : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsGDay | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsGDay | public ctor(int day, int? tz = null)
+Xslt.XPath.Xdm.XsGDay | public int Day { get; }
 Xslt.XPath.Xdm.XsGDay | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsGDay | public static Xslt.XPath.Xdm.XsGDay Parse(string text)
 Xslt.XPath.Xdm.XsGMonth | public sealed class Xslt.XPath.Xdm.XsGMonth : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsGMonth | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsGMonth | public ctor(int month, int? tz = null)
+Xslt.XPath.Xdm.XsGMonth | public int Month { get; }
 Xslt.XPath.Xdm.XsGMonth | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsGMonth | public static Xslt.XPath.Xdm.XsGMonth Parse(string text)
 Xslt.XPath.Xdm.XsGMonthDay | public sealed class Xslt.XPath.Xdm.XsGMonthDay : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsGMonthDay | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsGMonthDay | public ctor(int month, int day, int? tz = null)
+Xslt.XPath.Xdm.XsGMonthDay | public int Day { get; }
+Xslt.XPath.Xdm.XsGMonthDay | public int Month { get; }
 Xslt.XPath.Xdm.XsGMonthDay | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsGMonthDay | public static Xslt.XPath.Xdm.XsGMonthDay Parse(string text)
 Xslt.XPath.Xdm.XsGYear | public sealed class Xslt.XPath.Xdm.XsGYear : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsGYear | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsGYear | public ctor(long year, int? tz = null)
+Xslt.XPath.Xdm.XsGYear | public long Year { get; }
 Xslt.XPath.Xdm.XsGYear | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsGYear | public static Xslt.XPath.Xdm.XsGYear Parse(string text)
 Xslt.XPath.Xdm.XsGYearMonth | public sealed class Xslt.XPath.Xdm.XsGYearMonth : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsGYearMonth | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsGYearMonth | public ctor(long year, int month, int? tz = null)
+Xslt.XPath.Xdm.XsGYearMonth | public int Month { get; }
+Xslt.XPath.Xdm.XsGYearMonth | public long Year { get; }
 Xslt.XPath.Xdm.XsGYearMonth | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsGYearMonth | public static Xslt.XPath.Xdm.XsGYearMonth Parse(string text)
 Xslt.XPath.Xdm.XsInteger | public sealed class Xslt.XPath.Xdm.XsInteger : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsInteger | public Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsInteger | public ctor(long value)
+Xslt.XPath.Xdm.XsInteger | public long Value { get; }
 Xslt.XPath.Xdm.XsInteger | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsInteger | public override string ToString()
 Xslt.XPath.Xdm.XsInteger | public static Xslt.XPath.Xdm.XsInteger Of(long v)
 Xslt.XPath.Xdm.XsQName | public sealed class Xslt.XPath.Xdm.XsQName : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
+Xslt.XPath.Xdm.XsQName | public Xslt.XPath.Xdm.QName Value { get; }
 Xslt.XPath.Xdm.XsQName | public Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsQName | public ctor(Xslt.XPath.Xdm.QName value)
 Xslt.XPath.Xdm.XsQName | public override string StringValue { get; }
@@ -1155,11 +852,12 @@ Xslt.XPath.Xdm.XsString | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsString | public override string ToString()
 Xslt.XPath.Xdm.XsString | public static Xslt.XPath.Xdm.XsString Of(string value)
 Xslt.XPath.Xdm.XsString | public static readonly Xslt.XPath.Xdm.XsString Empty
+Xslt.XPath.Xdm.XsString | public string Value { get; }
 Xslt.XPath.Xdm.XsTemporal | public abstract class Xslt.XPath.Xdm.XsTemporal : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsTemporal | protected abstract void Format(System.Text.StringBuilder sb)
-Xslt.XPath.Xdm.XsTemporal | protected ctor(int? tz)
 Xslt.XPath.Xdm.XsTemporal | public abstract Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsTemporal | public bool HasTimezone { get; }
+Xslt.XPath.Xdm.XsTemporal | public int? TimezoneMinutes { get; }
 Xslt.XPath.Xdm.XsTemporal | public override bool Equals(object obj)
 Xslt.XPath.Xdm.XsTemporal | public override int GetHashCode()
 Xslt.XPath.Xdm.XsTemporal | public override string StringValue { get; }
@@ -1167,7 +865,10 @@ Xslt.XPath.Xdm.XsTemporal | public override string ToString()
 Xslt.XPath.Xdm.XsTime | public sealed class Xslt.XPath.Xdm.XsTime : Xslt.XPath.Xdm.XsTemporal, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsTime | protected override void Format(System.Text.StringBuilder sb)
 Xslt.XPath.Xdm.XsTime | public ctor(int hour, int minute, decimal second, int? tz = null)
+Xslt.XPath.Xdm.XsTime | public decimal Second { get; }
 Xslt.XPath.Xdm.XsTime | public decimal SecondsOfDay { get; }
+Xslt.XPath.Xdm.XsTime | public int Hour { get; }
+Xslt.XPath.Xdm.XsTime | public int Minute { get; }
 Xslt.XPath.Xdm.XsTime | public override Xslt.XPath.Xdm.XsType Type { get; }
 Xslt.XPath.Xdm.XsTime | public static Xslt.XPath.Xdm.XsTime FromSeconds(decimal secondsOfDay, int? tz)
 Xslt.XPath.Xdm.XsTime | public static Xslt.XPath.Xdm.XsTime Parse(string text)
@@ -1221,6 +922,7 @@ Xslt.XPath.Xdm.XsUntypedAtomic | public ctor(string value)
 Xslt.XPath.Xdm.XsUntypedAtomic | public override string StringValue { get; }
 Xslt.XPath.Xdm.XsUntypedAtomic | public override string ToString()
 Xslt.XPath.Xdm.XsUntypedAtomic | public static Xslt.XPath.Xdm.XsUntypedAtomic Of(string value)
+Xslt.XPath.Xdm.XsUntypedAtomic | public string Value { get; }
 Xslt.XPath.Xdm.XsYearMonthDuration | public sealed class Xslt.XPath.Xdm.XsYearMonthDuration : Xslt.XPath.Xdm.XsDuration, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, Xslt.XPath.Xdm.IAtomicValue, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XsYearMonthDuration | protected override bool ZeroIsMonths { get; }
 Xslt.XPath.Xdm.XsYearMonthDuration | public ctor(long months)

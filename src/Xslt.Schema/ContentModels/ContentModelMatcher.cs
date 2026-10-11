@@ -4,14 +4,14 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.ContentModels;
 
 /// <summary>Outcome class of <see cref="ContentModelMatcher.TryAccept(string, string)"/>.</summary>
-public enum MatchKind { Error, Element, Wildcard }
+internal enum MatchKind { Error, Element, Wildcard }
 
 /// <summary>
 /// Result of accepting one child element. <see cref="Declaration"/> is the declaration to validate the child against (the substituting member when
 /// the child is a substitution group member); <see cref="Wildcard"/> carries the <c>processContents</c> to apply; on <see cref="MatchKind.Error"/> the matcher state is unchanged
 /// and <see cref="ErrorCode"/> is the <c>cvc-complex-type.2.*</c> id.
 /// </summary>
-public readonly struct MatchResult
+internal readonly struct MatchResult
 {
     public MatchKind Kind { get; }
     public XsdElementDecl? Declaration { get; }
@@ -26,7 +26,7 @@ public readonly struct MatchResult
 }
 
 /// <summary>An element name (or wildcard) that would be accepted next; see <see cref="ContentModelMatcher.GetExpected"/>.</summary>
-public sealed record ExpectedItem(QName? Name, XsdElementDecl? Declaration, XsdWildcard? Wildcard)
+internal sealed record ExpectedItem(QName? Name, XsdElementDecl? Declaration, XsdWildcard? Wildcard)
 {
     public override string ToString() => Wildcard is { } w ? "##" + w.Variety + (w.Namespaces.Count > 0 ? "(" + string.Join(",", w.Namespaces) + ")" : "") : Name!.Value.ToString();
 }
@@ -50,7 +50,7 @@ internal enum WalkMode { Match, Collect, Transitions }
 /// touches. Matching is deterministic for schemas that satisfy Unique Particle Attribution (<see cref="ContentModelFactory.CheckContentModel"/>) and never backtracks.
 /// A matcher is not thread-safe; reuse one per validation thread with <see cref="Start(XsdComplexType)"/>/<see cref="Reset"/> (no allocation after warm-up), and <see cref="Clone"/> it for look-ahead.
 /// </summary>
-public sealed class ContentModelMatcher
+internal sealed class ContentModelMatcher
 {
     private readonly ContentModelFactory _factory;
     private CompiledContentModel? _model;

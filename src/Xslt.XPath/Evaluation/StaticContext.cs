@@ -22,7 +22,7 @@ public sealed class StaticContext
     /// <summary>Prefix bindings plus the default element and function namespaces used by the parser.</summary>
     public StaticNamespaces Namespaces { get; private set; }
     /// <summary>The function library expressions are checked and evaluated against.</summary>
-    public FunctionLibrary Functions { get; private set; }
+    internal FunctionLibrary Functions { get; private set; }
     /// <summary>Static base URI, or null when none was set.</summary>
     public string? BaseUri { get; private set; }
     /// <summary>Statically known variable names, or null when unbound variables are not checked at compile time.</summary>
@@ -61,10 +61,10 @@ public sealed class StaticContext
     /// The in-scope schema components (types and global element/attribute declarations). Never null: the default is
     /// <see cref="BuiltInSchemaContext.Instance"/> (untyped processing, built-in types only), which keeps the untyped fast paths.
     /// </summary>
-    public ISchemaContext Schema { get; private set; } = BuiltInSchemaContext.Instance;
+    internal ISchemaContext Schema { get; private set; } = BuiltInSchemaContext.Instance;
 
     /// <summary>XQuery prolog settings of the module (boundary-space, ordering, empty order, construction, copy-namespaces); the defaults at every other level.</summary>
-    public XQueryStaticSettings XQuery { get; private set; } = XQueryStaticSettings.Default;
+    internal XQueryStaticSettings XQuery { get; private set; } = XQueryStaticSettings.Default;
 
     /// <summary>
     /// The XPath language level (default <see cref="XPathLanguageVersion.XPath20"/>). It is part of the compiled expression: the parser and the
@@ -72,7 +72,7 @@ public sealed class StaticContext
     /// </summary>
     public XPathLanguageVersion LanguageVersion { get; private set; } = XPathLanguageVersion.XPath20;
     /// <summary>The syntax and semantics switches of <see cref="LanguageVersion"/> (see <see cref="LanguageFeatureTable"/>).</summary>
-    public LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
+    internal LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
 
     private IReadOnlyList<ExtensionFunctionSet>? _extensionSets;
 
@@ -109,7 +109,7 @@ public sealed class StaticContext
     public StaticContext WithNamespaces(StaticNamespaces ns) => With(c => c.Namespaces = ns.Clone());
 
     /// <summary>Uses <paramref name="library"/> as is (it must not be modified afterwards).</summary>
-    public StaticContext WithFunctions(FunctionLibrary library)
+    internal StaticContext WithFunctions(FunctionLibrary library)
     {
         ArgumentNullException.ThrowIfNull(library);
         return With(c => { c.Functions = library; c._extensionSets = null; });
@@ -129,7 +129,7 @@ public sealed class StaticContext
     }
 
     /// <summary>Adds one function to a private copy of the current library.</summary>
-    public StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
+    internal StaticContext WithFunction(QName name, int minArgs, int maxArgs, XPathFunction fn) =>
         With(c => c.Functions = Functions.Clone().Register(name, minArgs, maxArgs, fn));
 
     /// <summary>
@@ -155,7 +155,7 @@ public sealed class StaticContext
     public StaticContext WithXsd11(bool enabled = true) => With(c => c.Xsd11 = enabled);
 
     /// <summary>A copy with the given schema context in scope (null restores the built-in one); see <see cref="Schema"/>.</summary>
-    public StaticContext WithSchema(ISchemaContext? schema) => With(c => c.Schema = schema ?? BuiltInSchemaContext.Instance);
+    internal StaticContext WithSchema(ISchemaContext? schema) => With(c => c.Schema = schema ?? BuiltInSchemaContext.Instance);
 
     /// <summary>Returns a copy with the XPath 2.0 rule for <c>xs:QName()</c> switched on (default) or off (see <see cref="StrictQNameConstructor"/>).</summary>
     public StaticContext WithStrictQNameConstructor(bool enabled = true) => With(c => c.StrictQNameConstructor = enabled);
@@ -164,7 +164,7 @@ public sealed class StaticContext
     public StaticContext WithMaxExpressionDepth(int depth) => With(c => c.MaxExpressionDepth = depth);
 
     /// <summary>Returns a copy with the XQuery prolog settings <paramref name="settings"/>.</summary>
-    public StaticContext WithXQuerySettings(XQueryStaticSettings settings)
+    internal StaticContext WithXQuerySettings(XQueryStaticSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
         return With(c => c.XQuery = settings);
@@ -173,10 +173,10 @@ public sealed class StaticContext
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
     /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
-    public Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
+    internal Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
 
     /// <summary>A copy with other XQuery construction settings (the prolog processor of the XQuery module sets them).</summary>
-    public StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
+    internal StaticContext WithConstruction(Xslt.XPath.Xdm.Nodes.ConstructionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return With(c => c.Construction = options);
@@ -259,8 +259,8 @@ public sealed class StaticContext
 
         /// <summary>Sets the expression nesting limit (see <see cref="StaticContext.MaxExpressionDepth"/>).</summary>
         public Builder MaxExpressionDepth(int depth) { _maxDepth = depth; return this; }
-        public Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
-        public Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
+        internal Builder Functions(FunctionLibrary library) { _fns = library; _fnsOwned = false; return this; }
+        internal Builder AddFunction(QName name, int minArgs, int maxArgs, XPathFunction fn)
         {
             if (!_fnsOwned) { _fns = _fns.Clone(); _fnsOwned = true; }
             _fns.Register(name, minArgs, maxArgs, fn);

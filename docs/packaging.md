@@ -16,8 +16,12 @@ Xslt.Transform  -> Xslt.XPath, Xslt.Schema
 ## Pack
 
 ```
-dotnet pack Xslt.slnx -c Release -o <dir outside the repository>
+dotnet pack Xslt.slnx -c Release -p:IncludeToolFriends=false -o <dir outside the repository>
 ```
+
+`IncludeToolFriends` (default `true`, set in `Directory.Build.props`) controls the temporary `InternalsVisibleTo` grants to the tools `Qt3Runner`, `XsltRunner`, `Benchmarks` and `SecurityFuzz` (owner decision Q8, [api-review.md](api-review.md)). They exist so the solution builds and the tools run against internal types, and they must **not** ship: pack with `-p:IncludeToolFriends=false`, which recompiles the four `src` projects without them (do not combine it with `--no-build`). A condition on `Configuration` was not used because `dotnet build -c Release` of the whole solution must still build the tools. The test-project grants (`Xslt.*.Tests`) are not conditional; they only add assembly names to the metadata. Check a pack output with `unzip -p <pkg>.nupkg lib/net10.0/<id>.dll | grep -a -E 'Qt3Runner|Benchmarks|SecurityFuzz'` (no match expected; the CI workflow does this) or by reading the `InternalsVisibleTo` attributes through reflection.
+
+Exact dependency ranges: the four packages are released in lockstep and the later ones use internals of the earlier ones, so every dependency between them is `[x.y.z]` in the nuspec (`Directory.Build.targets`, target `PinExactProjectReferenceVersions`, rewrites the version NuGet takes from the project reference). Check: `unzip -p Xslt.Transform.<version>.nupkg Xslt.Transform.nuspec` shows `<dependency id="Xslt.Schema" version="[0.1.0-preview.1]" ...>`.
 
 Result: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery` and `Xslt.Transform` as `<id>.<version>.nupkg` and the matching `.snupkg` symbol packages. Each package contains the dll, the XML documentation, `README.md` (from `README.nuget.md` of the project), `EULA.md` (the license file, `PackageLicenseFile`) and `THIRD-PARTY-NOTICES.md`.
 
@@ -31,4 +35,4 @@ A single `Version` property in `Directory.Build.props` is used by all four packa
 
 ## What is checked
 
-`dotnet build Xslt.slnx -c Release` with zero warnings (XML documentation is generated; CS1591 is suppressed until missing docs are written), `dotnet test Xslt.slnx -c Release`, and `dotnet pack` producing exactly four `.nupkg` and four `.snupkg` files, whose nuspec dependencies match the graph above (the CI workflow checks the file counts and ids). The CI workflow (`.github/workflows/ci.yml`) runs these and uploads the packages; it does not run the W3C conformance gates (they need external suites, see [testing.md](testing.md)).
+`dotnet build Xslt.slnx -c Release` with zero warnings (XML documentation is generated; CS1591 is suppressed until missing docs are written), `dotnet test Xslt.slnx -c Release`, and `dotnet pack -p:IncludeToolFriends=false` producing exactly four `.nupkg` and four `.snupkg` files, whose nuspec dependencies match the graph above (the CI workflow checks the file counts and ids). The CI workflow (`.github/workflows/ci.yml`) runs these and uploads the packages; it does not run the W3C conformance gates (they need external suites, see [testing.md](testing.md)).

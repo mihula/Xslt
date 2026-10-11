@@ -10,7 +10,7 @@ namespace Xslt.XPath.Functions.Formatting;
 /// registered for 2.0). This directory is the single implementation of the formatting logic; the XSLT side adapts to it later.
 /// Named decimal formats need a stylesheet, which a plain XPath context lacks: a name is FODF1280 here.
 /// </summary>
-public sealed class FormattingFunctionsModule : IFunctionModule
+internal sealed class FormattingFunctionsModule : IFunctionModule
 {
     public void Register(FunctionRegistry r)
     {

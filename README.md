@@ -158,7 +158,7 @@ See [docs/architecture.md](docs/architecture.md#error-model).
 | Functions | F&O 2.0 and 3.1 (higher-order, map/array, math, JSON, formatting, regex), user-defined functions via `StaticContext.WithFunction` and `xsl:function` |
 | XSLT | Templates and modes, grouping, keys, sorting, `xsl:number`, formatting, regex instructions, `xsl:result-document`, character maps, packages, accumulators, `xsl:iterate`, `xsl:try`, `xsl:merge`, `xsl:evaluate` |
 | Serialization | xml, xhtml, html 4.01, text, json, adaptive |
-| Streaming | Pull cursor with handle validity tracking, `StreamSelect` for simple paths, bounded `Materialize()`; optional static streamability analysis |
+| Streaming | Pull cursor with handle validity tracking, `StreamingCursor.Select` for simple paths, bounded `Materialize()`; optional static streamability analysis |
 | XQuery, schema | XQuery 3.1 (`Xslt.XQuery`), XSD 1.0 compiler and validator, opt-in schema-aware XSLT, XPath and XQuery |
 | Extension functions | Host-registered C# functions for XPath, XSLT and XQuery, allow-listed |
 | Safety | Safe DTD and entity handling, file and network policy, limits and budget through `SecurityPolicy`; the restricted preset is the default for XSLT since SEC10a, XPath-only and XQuery have default access rules since SEC10b ([docs/security.md](docs/security.md)) |

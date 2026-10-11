@@ -30,7 +30,7 @@
   <!-- TEMPORARY (API review R2b, docs/api-review.md 4.2/Q8): the tools below use types that are
        to be internalized. They get IVT until the harnesses are refactored onto public API; this
        list should shrink and eventually be removed. IVT ships nothing, only assembly names. -->
-  <ItemGroup>
+  <ItemGroup Condition="'$(IncludeToolFriends)' == 'true'">
     <InternalsVisibleTo Include="Qt3Runner" />
     <InternalsVisibleTo Include="XsltRunner" />
     <InternalsVisibleTo Include="Benchmarks" />

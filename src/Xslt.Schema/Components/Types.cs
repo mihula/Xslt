@@ -4,17 +4,17 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.Components;
 
 /// <summary>How a type is derived from its base (XSD Part 1, 3.4.2 and 3.14.2).</summary>
-public enum DerivationMethod { None, Restriction, Extension, List, Union }
+internal enum DerivationMethod { None, Restriction, Extension, List, Union }
 
 /// <summary>Derivation sets for <c>block</c> and <c>final</c> (XSD Part 1, 3.3.2, 3.4.2, 3.14.2).</summary>
 [Flags]
-public enum DerivationSet { None = 0, Extension = 1, Restriction = 2, Substitution = 4, List = 8, Union = 16, All = 31 }
+internal enum DerivationSet { None = 0, Extension = 1, Restriction = 2, Substitution = 4, List = 8, Union = 16, All = 31 }
 
 /// <summary>The whiteSpace facet value (XSD Part 2, 4.3.6).</summary>
-public enum WhiteSpaceHandling { Preserve, Replace, Collapse }
+internal enum WhiteSpaceHandling { Preserve, Replace, Collapse }
 
 /// <summary>Common base of the data-only component classes: an optional name, the schema document it came from and its annotation text.</summary>
-public abstract class SchemaComponent
+internal abstract class SchemaComponent
 {
     /// <summary>Base URI of the schema document that declared the component (null for programmatic components and built-ins).</summary>
     public string? SourceUri { get; set; }
@@ -23,7 +23,7 @@ public abstract class SchemaComponent
 }
 
 /// <summary>The facets of a simple type restriction (XSD Part 2, chapter 4.3). A null or empty member means the facet is not specified.</summary>
-public sealed class FacetSet
+internal sealed class FacetSet
 {
     public int? Length { get; set; }
     public int? MinLength { get; set; }
@@ -50,13 +50,13 @@ public sealed class FacetSet
 }
 
 /// <summary>One enumeration member: its lexical form and the in-scope prefix bindings at the declaration.</summary>
-public sealed record EnumerationValue(string Lexical, IReadOnlyDictionary<string, string>? Namespaces = null);
+internal sealed record EnumerationValue(string Lexical, IReadOnlyDictionary<string, string>? Namespaces = null);
 
 /// <summary>
 /// A simple type definition (XSD Part 2, 4.1): atomic restriction, list or union. Data only: the value space and the validation of lexical forms
 /// are implemented by the simple-type package (SC2), which sets <see cref="Validator"/>.
 /// </summary>
-public sealed class XsdSimpleType : SchemaComponent, ISchemaType
+internal sealed class XsdSimpleType : SchemaComponent, ISchemaType
 {
     public QName Name { get; set; }
     public ISchemaType? BaseType { get; set; }
@@ -89,10 +89,10 @@ public sealed class XsdSimpleType : SchemaComponent, ISchemaType
 }
 
 /// <summary>Validation delegate of a simple type (see <see cref="XsdSimpleType.Validator"/>).</summary>
-public delegate bool SimpleTypeValidator(XsdSimpleType type, string lexical, Func<string, string?>? prefixResolver, out IAtomicValue[] values, out string? error);
+internal delegate bool SimpleTypeValidator(XsdSimpleType type, string lexical, Func<string, string?>? prefixResolver, out IAtomicValue[] values, out string? error);
 
 /// <summary>A complex type definition (XSD Part 1, 3.4).</summary>
-public sealed class XsdComplexType : SchemaComponent, ISchemaType
+internal sealed class XsdComplexType : SchemaComponent, ISchemaType
 {
     public QName Name { get; set; }
     public ISchemaType? BaseType { get; set; }

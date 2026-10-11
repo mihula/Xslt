@@ -5,10 +5,10 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions;
 
 /// <summary>An XPath function implementation. Arguments are already evaluated (not yet converted to the declared parameter types).</summary>
-public delegate ISequence XPathFunction(DynamicContext context, ISequence[] args);
+internal delegate ISequence XPathFunction(DynamicContext context, ISequence[] args);
 
 /// <summary>Function registry keyed by (expanded QName, arity).</summary>
-public sealed class FunctionLibrary
+internal sealed class FunctionLibrary
 {
     public const string FnNamespace = StaticNamespaces.XPathFunctionsNamespace;
     public const string XsNamespace = AtomicTypes.XsNamespace;

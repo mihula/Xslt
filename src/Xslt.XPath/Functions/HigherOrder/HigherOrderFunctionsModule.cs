@@ -7,7 +7,7 @@ namespace Xslt.XPath.Functions.HigherOrder;
 /// the 2.0 library does not contain any of them. <c>fn:function-lookup</c> stays with <see cref="FunctionItems.FunctionItemFunctionsModule"/>
 /// and sees the complete library and the signature table of <see cref="Signatures.FunctionSignaturesModule"/>.
 /// </summary>
-public sealed class HigherOrderFunctionsModule : IFunctionModule
+internal sealed class HigherOrderFunctionsModule : IFunctionModule
 {
     public void Register(FunctionRegistry registry)
     {

@@ -5,7 +5,7 @@ using Xslt.XPath.Ast;
 namespace Xslt.XPath.Xdm;
 
 /// <summary>Atomization, EBV, casting, arithmetic and comparison over atomic values (XPath 2.0 / F&amp;O).</summary>
-public static partial class Atomics
+internal static partial class Atomics
 {
     /// <summary>
     /// Implicit timezone (minutes from UTC) applied to timezone-less date/time values when comparing (F&amp;O 10.4).

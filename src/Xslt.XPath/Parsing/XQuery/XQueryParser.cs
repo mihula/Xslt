@@ -4,7 +4,7 @@ using Xslt.XPath.Evaluation;
 namespace Xslt.XPath.Parsing;
 
 /// <summary>Public entry of the XQuery front end (package XQ0 seam): <see cref="XPathParser"/> for expressions, this class for modules.</summary>
-public static class XQueryParser
+internal static class XQueryParser
 {
     /// <summary>Parses a main or library module. Today every input raises XPST0003 ("not implemented"); package XQ1 supplies the prolog.</summary>
     internal static ModuleAst ParseModule(string query, StaticNamespaces? ns = null, Xslt.XPath.Schema.ISchemaContext? schema = null) =>

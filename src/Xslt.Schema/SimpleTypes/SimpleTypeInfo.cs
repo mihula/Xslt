@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Schema.SimpleTypes;
 
 /// <summary>A violation of a simple type schema component constraint (<c>cos-*</c>, facet restriction rules); <see cref="Code"/> is an id of the <see cref="SchemaErrors"/> table.</summary>
-public sealed record SimpleTypeCheckError(string Code, string Message);
+internal sealed record SimpleTypeCheckError(string Code, string Message);
 
 /// <summary>Facet values in force for a type, own facets over those of its base chain (XSD Part 2, 4.1.1 and chapter 4.3).</summary>
 internal sealed class EffectiveFacets
