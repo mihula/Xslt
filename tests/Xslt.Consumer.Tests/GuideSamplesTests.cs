@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
+using Xslt.XPath.Security;
 
 namespace Xslt.Consumer.Tests;
 

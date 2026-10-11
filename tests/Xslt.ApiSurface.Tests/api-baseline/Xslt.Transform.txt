@@ -123,11 +123,11 @@ Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorV
 Xslt.Transform.XsltSecurityOptions | public sealed class Xslt.Transform.XsltSecurityOptions
 Xslt.Transform.XsltSecurityOptions | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
 Xslt.Transform.XsltSecurityOptions | public System.Collections.Generic.IList<string> AllowedOutputDirectories { get; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.DtdMode Dtd { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.FileAccessMode FileAccess { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.FileAccessMode ResultDocumentAccess { get; set; }
 Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.XsltSecurityOptions Clone()
 Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.XsltSecurityOptions ToBuilder()
+Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.DtdMode Dtd { get; set; }
+Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.FileAccessMode FileAccess { get; set; }
+Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.FileAccessMode ResultDocumentAccess { get; set; }
 Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityFeatures Features { get; set; }
 Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityLimits Limits { get; set; }
 Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityPolicy Build()

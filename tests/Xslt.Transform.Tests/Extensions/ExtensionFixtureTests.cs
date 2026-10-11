@@ -4,6 +4,7 @@ using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using XsltRunner;
+using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Extensions;
 

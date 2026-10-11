@@ -4,6 +4,14 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Breaking: naming and consistency pass (api-review step 10, owner decision Q2 = A)
+
+One breaking pre-1.0 change (versions stay `0.x` previews). Each row is its own commit; the API baselines in `tests/Xslt.ApiSurface.Tests/api-baseline/` show only these moves.
+
+| Old | New |
+| --- | --- |
+| `Xslt.Transform.DtdMode`, `Xslt.Transform.FileAccessMode` (declared in the `Xslt.XPath` assembly) | `Xslt.XPath.Security.DtdMode`, `Xslt.XPath.Security.FileAccessMode` (add `using Xslt.XPath.Security;`) |
+
 ### Breaking: the public API is cut down to the designed surface (API freeze pass, steps 4 to 9)
 
 The public surface of the four packages shrinks from 290 to 141 public types (nested types included). Everything the review classified as accidental is now `internal`: the parsers and the evaluator (`XPathParser`, `XQueryParser`, `XPathEvaluator`, `Coercion`, `AtomicMap`, `XQueryStaticSettings`), the function library and modules (`FunctionLibrary`, `XPathFunction`, `FunctionRegistry`, the `*FunctionsModule` classes), the formatting engines and `DecimalFormat`, `RegexTranslator`, the hook interfaces and registries (`ITransformHook`, `IXmlParserHook`, `ISerializerHook`, ...), the schema seam (`ISchemaContext`, `ISchemaType`, ...) and the component model, content models, simple types and validation plumbing of `Xslt.Schema`, `Seq`, `Atomics`, `NodeAxes`, `ArraySequence`, the function item subclasses, `ExecutionBudget`, `Serializer31`, `LanguageFeatures`, `IResultSink`, `NodeSerialization`, `PostureProbe`, `StreamSelect` and the token-source and window layers of the streaming cursor.

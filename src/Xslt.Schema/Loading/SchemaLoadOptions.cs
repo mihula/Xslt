@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using Xslt.XPath.Security;
 
 namespace Xslt.Schema.Loading;
 

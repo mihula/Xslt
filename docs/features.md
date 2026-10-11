@@ -122,6 +122,8 @@ options.Security.Dtd = DtdMode.Prohibit;
 // doc('x.xml') in a stylesheet compiled with these options fails with XSEC0001
 ```
 
+`DtdMode` and `FileAccessMode` are in the namespace `Xslt.XPath.Security`.
+
 CPU and memory exhaustion by stylesheet logic is out of scope. Full model: [security.md](security.md).
 
 ### 2.8 Streaming
