@@ -59,33 +59,10 @@ Xslt.XPath.Evaluation.IEnvironmentProvider | public abstract string GetVariable(
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public interface Xslt.XPath.Evaluation.IUnparsedTextResolver
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public abstract string Retrieve(string uri, string encoding, Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XPath.Evaluation.IUnparsedTextResolver | public string RetrieveJson(string uri, Xslt.XPath.Evaluation.DynamicContext context)
-Xslt.XPath.Evaluation.LanguageFeatureTable | public static class Xslt.XPath.Evaluation.LanguageFeatureTable
-Xslt.XPath.Evaluation.LanguageFeatureTable | public static Xslt.XPath.Evaluation.LanguageFeatures For(Xslt.XPath.Evaluation.XPathLanguageVersion version)
-Xslt.XPath.Evaluation.LanguageFeatures | public enum Xslt.XPath.Evaluation.LanguageFeatures : long
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ArrayConstructor = 2048
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ArrowOperator = 8192
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures BracedUriLiteral = 8
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures DynamicFunctionCall = 256
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures ExtendedNumericLiterals = 512
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures InlineFunction = 32
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures LetExpression = 4
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures Library30 = 16384
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures Lookup = 4096
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures MapConstructor = 1024
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures NamedFunctionRef = 16
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures None = 0
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures PartialApplication = 64
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures SimpleMap = 2
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures StringConcat = 1
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures SwitchExpression = 128
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryExpressions = 32768
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryLexical = 131072
-Xslt.XPath.Evaluation.LanguageFeatures | public const Xslt.XPath.Evaluation.LanguageFeatures XQueryProlog = 65536
 Xslt.XPath.Evaluation.StaticContext | public sealed class Xslt.XPath.Evaluation.StaticContext
 Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Extensions.ExtensionFunctionSet> ExtensionFunctions { get; }
 Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlySet<Xslt.XPath.Xdm.QName> VariableNames { get; }
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.CollationRegistry Collations { get; }
-Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.LanguageFeatures Features { get; }
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithBaseUri(string baseUri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithCollations(Xslt.XPath.Evaluation.CollationRegistry registry)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultCollation(Xslt.XPath.Evaluation.XPathCollation collation)
@@ -319,17 +296,6 @@ Xslt.XPath.Parsing.StaticNamespaces | public string DefaultFunctionNamespace { g
 Xslt.XPath.Parsing.XPathStaticException | public sealed class Xslt.XPath.Parsing.XPathStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Parsing.XPathStaticException | public ctor(string errorCode, string message, int position = -1)
 Xslt.XPath.Parsing.XPathStaticException | public int Position { get; }
-Xslt.XPath.Security.ExecutionBudget | public sealed class Xslt.XPath.Security.ExecutionBudget
-Xslt.XPath.Security.ExecutionBudget | public const int PollInterval = 16
-Xslt.XPath.Security.ExecutionBudget | public long RemainingSteps { get; }
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(Xslt.XPath.Security.SecurityLimits limits, System.Threading.CancellationToken token = null)
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(long? maxSteps, System.TimeSpan? wallClockTimeout, System.Threading.CancellationToken token = null)
-Xslt.XPath.Security.ExecutionBudget | public static Xslt.XPath.Security.ExecutionBudget Create(long? maxSteps, System.TimeSpan? wallClockTimeout, System.Threading.CancellationToken token, int? maxRecursionDepth)
-Xslt.XPath.Security.ExecutionBudget | public void Enter()
-Xslt.XPath.Security.ExecutionBudget | public void Leave()
-Xslt.XPath.Security.ExecutionBudget | public void Poll()
-Xslt.XPath.Security.ExecutionBudget | public void Tick()
-Xslt.XPath.Security.ExecutionBudget | public void Tick(long steps)
 Xslt.XPath.Security.SecurityErrorCodes | public static class Xslt.XPath.Security.SecurityErrorCodes
 Xslt.XPath.Security.SecurityErrorCodes | public const string AccessDenied = "XSEC0001"
 Xslt.XPath.Security.SecurityErrorCodes | public const string BudgetExhausted = "XSEC0003"
@@ -439,9 +405,6 @@ Xslt.XPath.Serialization31.SerializationParameters | public string Standalone { 
 Xslt.XPath.Serialization31.SerializationParameters | public string Version { get; set; }
 Xslt.XPath.Serialization31.SerializationParameters | public void Overlay(Xslt.XPath.Xdm.Nodes.XdmNode root)
 Xslt.XPath.Serialization31.SerializationParameters | public void Overlay(Xslt.XPath.Xdm.XdmMap map)
-Xslt.XPath.Serialization31.Serializer31 | public static class Xslt.XPath.Serialization31.Serializer31
-Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Serialization31.SerializationParameters p)
-Xslt.XPath.Serialization31.Serializer31 | public static string Serialize(Xslt.XPath.Xdm.ISequence items, Xslt.XPath.Xdm.IItem parameters)
 Xslt.XPath.Xdm.ErrorLocation | public readonly struct Xslt.XPath.Xdm.ErrorLocation : System.IEquatable<Xslt.XPath.Xdm.ErrorLocation>
 Xslt.XPath.Xdm.ErrorLocation | public ctor(string Module, int Line, int Column)
 Xslt.XPath.Xdm.ErrorLocation | public int Column { get; init; }

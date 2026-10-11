@@ -7,7 +7,7 @@ namespace Xslt.XPath.Security;
 /// every <see cref="PollInterval"/> steps (and at every function call and bulk charge, see <see cref="TickAndPoll"/>). One budget may be shared by nested runs (fn:transform, xsl:evaluate): they consume the same fuel and deadline.
 /// Single-threaded, like a run. Exhaustion throws <see cref="SecurityPolicyException"/> XSEC0003, cancellation XSEC0004.
 /// </summary>
-public sealed class ExecutionBudget
+internal sealed class ExecutionBudget
 {
     /// <summary>Steps between two polls of the clock and the cancellation token (a power of two). RT-08: 16, so that a run of a few expensive steps still meets its deadline (a poll is one token read and one clock read).</summary>
     public const int PollInterval = 16;

@@ -72,7 +72,7 @@ public sealed class StaticContext
     /// </summary>
     public XPathLanguageVersion LanguageVersion { get; private set; } = XPathLanguageVersion.XPath20;
     /// <summary>The syntax and semantics switches of <see cref="LanguageVersion"/> (see <see cref="LanguageFeatureTable"/>).</summary>
-    public LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
+    internal LanguageFeatures Features => LanguageFeatureTable.For(LanguageVersion);
 
     private IReadOnlyList<ExtensionFunctionSet>? _extensionSets;
 
