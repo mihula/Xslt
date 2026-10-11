@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- The four packages (Xslt.XPath, Xslt.Schema, Xslt.XQuery, Xslt.Transform) are released in lockstep and the later ones use internals of the earlier ones
+       (InternalsVisibleTo), so a dependency between them is pinned to the exact version, [x.y.z], instead of the open lower bound NuGet writes by default for a
+       project reference. See docs/packaging.md. -->
+  <Target Name="PinExactProjectReferenceVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
+</Project>

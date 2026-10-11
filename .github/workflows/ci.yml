@@ -20,7 +20,22 @@ jobs:
       - run: dotnet restore Xslt.slnx
       - run: dotnet build Xslt.slnx -c Release --no-restore -warnaserror
       - run: dotnet test Xslt.slnx -c Release --no-build
-      - run: dotnet pack Xslt.slnx -c Release --no-build -o ${{ runner.temp }}/nupkgs
+      # No --no-build: the tool friend assemblies (InternalsVisibleTo for Qt3Runner, XsltRunner, Benchmarks, SecurityFuzz) are omitted from the packed assemblies
+      # with IncludeToolFriends=false, which needs a rebuild of the four src projects (docs/packaging.md).
+      - run: dotnet pack Xslt.slnx -c Release -p:IncludeToolFriends=false -o ${{ runner.temp }}/nupkgs
+      - name: Check that the packed assemblies have no tool InternalsVisibleTo and that the package dependencies are exact
+        run: |
+          set -e
+          dir="${{ runner.temp }}/nupkgs"
+          for id in Xslt.XPath Xslt.Schema Xslt.XQuery Xslt.Transform; do
+            if unzip -p "$dir"/$id.*[0-9].nupkg "lib/net10.0/$id.dll" | grep -a -q -E 'Qt3Runner|Benchmarks|SecurityFuzz|XsltRunner[^.]'; then
+              echo "tool friend assembly name found in $id.dll"; exit 1
+            fi
+          done
+          for id in Xslt.Schema Xslt.XQuery Xslt.Transform; do
+            unzip -p "$dir"/$id.*[0-9].nupkg "$id.nuspec" | grep -q '<dependency id="Xslt.XPath" version="\[[^]]*\]"'
+          done
+          unzip -p "$dir"/Xslt.Transform.*[0-9].nupkg Xslt.Transform.nuspec | grep -q '<dependency id="Xslt.Schema" version="\[[^]]*\]"'
       - name: Check that exactly four packages and four symbol packages were produced
         run: |
           set -e
