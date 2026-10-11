@@ -44,7 +44,7 @@ internal static class ApiDump
     private static bool IsExposed(MemberInfo m) => m switch
     {
         Type t => IsExposed(t),
-        MethodBase mb => !IsCompilerGenerated(m) && (mb.IsPublic || mb.IsFamily || mb.IsFamilyOrAssembly),
+        MethodBase mb => (!IsCompilerGenerated(m) || mb.IsSpecialName) && (mb.IsPublic || mb.IsFamily || mb.IsFamilyOrAssembly),
         FieldInfo f => !IsCompilerGenerated(m) && (f.IsPublic || f.IsFamily || f.IsFamilyOrAssembly),
         PropertyInfo p => (p.GetMethod != null && IsExposed(p.GetMethod)) || (p.SetMethod != null && IsExposed(p.SetMethod)),
         EventInfo e => (e.AddMethod != null && IsExposed(e.AddMethod)) || (e.RemoveMethod != null && IsExposed(e.RemoveMethod)),

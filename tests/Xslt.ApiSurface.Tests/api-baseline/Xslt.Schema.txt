@@ -7,17 +7,28 @@ Xslt.Schema.Loading.SchemaCatalog | public void AddLocation(System.Uri original,
 Xslt.Schema.Loading.SchemaCatalog | public void AddNamespace(string namespaceUri, System.Uri location)
 Xslt.Schema.Loading.SchemaCatalog | public void Load(System.Uri catalog)
 Xslt.Schema.Loading.SchemaCompilationException | public sealed class Xslt.Schema.Loading.SchemaCompilationException : System.Exception, System.Runtime.Serialization.ISerializable
+Xslt.Schema.Loading.SchemaCompilationException | public System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> Diagnostics { get; }
 Xslt.Schema.Loading.SchemaCompilationException | public ctor(System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> diagnostics)
 Xslt.Schema.Loading.SchemaCompilationResult | public sealed class Xslt.Schema.Loading.SchemaCompilationResult
 Xslt.Schema.Loading.SchemaCompilationResult | public System.Collections.Generic.IEnumerable<Xslt.Schema.Loading.SchemaDiagnostic> Errors { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public System.Collections.Generic.IEnumerable<Xslt.Schema.Loading.SchemaDiagnostic> Warnings { get; }
+Xslt.Schema.Loading.SchemaCompilationResult | public System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> Diagnostics { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public Xslt.Schema.XsdSchemaSet GetSchemaOrThrow()
+Xslt.Schema.Loading.SchemaCompilationResult | public Xslt.Schema.XsdSchemaSet Schemas { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public bool HasErrors { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public ctor(Xslt.Schema.XsdSchemaSet schemas, System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> diagnostics)
 Xslt.Schema.Loading.SchemaDiagnostic | public sealed class Xslt.Schema.Loading.SchemaDiagnostic : System.IEquatable<Xslt.Schema.Loading.SchemaDiagnostic>
+Xslt.Schema.Loading.SchemaDiagnostic | public Xslt.Schema.Loading.SchemaDiagnosticSeverity Severity { get; init; }
 Xslt.Schema.Loading.SchemaDiagnostic | public bool IsError { get; }
 Xslt.Schema.Loading.SchemaDiagnostic | public ctor(string Code, Xslt.Schema.Loading.SchemaDiagnosticSeverity Severity, string Message, string SourceUri, int Line, int Column)
+Xslt.Schema.Loading.SchemaDiagnostic | public int Column { get; init; }
+Xslt.Schema.Loading.SchemaDiagnostic | public int Line { get; init; }
 Xslt.Schema.Loading.SchemaDiagnostic | public override string ToString()
+Xslt.Schema.Loading.SchemaDiagnostic | public static bool op_Equality(Xslt.Schema.Loading.SchemaDiagnostic left, Xslt.Schema.Loading.SchemaDiagnostic right)
+Xslt.Schema.Loading.SchemaDiagnostic | public static bool op_Inequality(Xslt.Schema.Loading.SchemaDiagnostic left, Xslt.Schema.Loading.SchemaDiagnostic right)
+Xslt.Schema.Loading.SchemaDiagnostic | public string Code { get; init; }
+Xslt.Schema.Loading.SchemaDiagnostic | public string Message { get; init; }
+Xslt.Schema.Loading.SchemaDiagnostic | public string SourceUri { get; init; }
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public enum Xslt.Schema.Loading.SchemaDiagnosticSeverity : int
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public const Xslt.Schema.Loading.SchemaDiagnosticSeverity Error = 1
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public const Xslt.Schema.Loading.SchemaDiagnosticSeverity Warning = 0
@@ -34,12 +45,22 @@ Xslt.Schema.Loading.SchemaResolver | public virtual System.IAsyncResult BeginInv
 Xslt.Schema.Loading.SchemaResolver | public virtual System.IO.Stream EndInvoke(System.IAsyncResult result)
 Xslt.Schema.Loading.SchemaResolver | public virtual System.IO.Stream Invoke(System.Uri location, string namespaceUri)
 Xslt.Schema.Loading.SchemaSecurityOptions | public sealed class Xslt.Schema.Loading.SchemaSecurityOptions
+Xslt.Schema.Loading.SchemaSecurityOptions | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public System.TimeSpan? RegexMatchTimeout { get; set; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaDtdMode Dtd { get; set; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaFileAccess FileAccess { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaSecurityOptions Clone()
+Xslt.Schema.Loading.SchemaSecurityOptions | public bool AllowNetwork { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public ctor()
+Xslt.Schema.Loading.SchemaSecurityOptions | public long MaxCharactersFromEntities { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public static Xslt.Schema.Loading.SchemaSecurityOptions Permissive { get; }
 Xslt.Schema.Loading.XsdSchemaCompiler | public sealed class Xslt.Schema.Loading.XsdSchemaCompiler
+Xslt.Schema.Loading.XsdSchemaCompiler | public Xslt.Schema.Loading.SchemaCatalog Catalog { get; }
 Xslt.Schema.Loading.XsdSchemaCompiler | public Xslt.Schema.Loading.SchemaCompilationResult Compile()
+Xslt.Schema.Loading.XsdSchemaCompiler | public Xslt.Schema.Loading.SchemaResolver Resolver { get; set; }
+Xslt.Schema.Loading.XsdSchemaCompiler | public Xslt.Schema.Loading.SchemaSecurityOptions Security { get; set; }
 Xslt.Schema.Loading.XsdSchemaCompiler | public Xslt.Schema.Loading.XsdSchemaCompiler UseFullChecking()
+Xslt.Schema.Loading.XsdSchemaCompiler | public bool FollowImportHints { get; set; }
 Xslt.Schema.Loading.XsdSchemaCompiler | public ctor()
 Xslt.Schema.Loading.XsdSchemaCompiler | public void Add(System.Xml.Linq.XDocument document, string baseUri = null)
 Xslt.Schema.Loading.XsdSchemaCompiler | public void Add(System.Xml.Linq.XElement schema, string baseUri = null)
@@ -54,24 +75,57 @@ Xslt.Schema.SchemaErrorFamily | public const Xslt.Schema.SchemaErrorFamily Secur
 Xslt.Schema.SchemaErrorFamily | public const Xslt.Schema.SchemaErrorFamily XPath = 3
 Xslt.Schema.SchemaErrorFamily | public const Xslt.Schema.SchemaErrorFamily Xslt = 2
 Xslt.Schema.SchemaErrorInfo | public sealed class Xslt.Schema.SchemaErrorInfo : System.IEquatable<Xslt.Schema.SchemaErrorInfo>
+Xslt.Schema.SchemaErrorInfo | public Xslt.Schema.SchemaErrorFamily Family { get; init; }
 Xslt.Schema.SchemaErrorInfo | public ctor(string Code, Xslt.Schema.SchemaErrorFamily Family, string Spec, string Message)
+Xslt.Schema.SchemaErrorInfo | public static bool op_Equality(Xslt.Schema.SchemaErrorInfo left, Xslt.Schema.SchemaErrorInfo right)
+Xslt.Schema.SchemaErrorInfo | public static bool op_Inequality(Xslt.Schema.SchemaErrorInfo left, Xslt.Schema.SchemaErrorInfo right)
+Xslt.Schema.SchemaErrorInfo | public string Code { get; init; }
+Xslt.Schema.SchemaErrorInfo | public string Message { get; init; }
+Xslt.Schema.SchemaErrorInfo | public string Spec { get; init; }
 Xslt.Schema.SchemaErrors | public static class Xslt.Schema.SchemaErrors
 Xslt.Schema.SchemaErrors | public static System.Collections.Generic.IReadOnlyList<Xslt.Schema.SchemaErrorInfo> All { get; }
 Xslt.Schema.SchemaErrors | public static Xslt.Schema.SchemaErrorInfo Get(string code)
 Xslt.Schema.SchemaErrors | public static bool TryGet(string code, out Xslt.Schema.SchemaErrorInfo info)
 Xslt.Schema.SchemaErrors | public static string Format(string code, params object[] args)
 Xslt.Schema.Validation.SchemaValidatorOptions | public sealed class Xslt.Schema.Validation.SchemaValidatorOptions
+Xslt.Schema.Validation.SchemaValidatorOptions | public Xslt.Schema.Loading.SchemaResolver SchemaResolver { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public Xslt.Schema.Loading.SchemaSecurityOptions Security { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public Xslt.Schema.Validation.ValidationMode Mode { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public bool AllowSchemaLocationHints { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public bool CheckIdentityConstraints { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public bool InsertDefaults { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public bool StripElementOnlyWhitespace { get; set; }
 Xslt.Schema.Validation.SchemaValidatorOptions | public ctor()
+Xslt.Schema.Validation.SchemaValidatorOptions | public int MaxErrors { get; set; }
+Xslt.Schema.Validation.SchemaValidatorOptions | public string BaseUri { get; set; }
 Xslt.Schema.Validation.ValidatedAttribute | public sealed class Xslt.Schema.Validation.ValidatedAttribute
+Xslt.Schema.Validation.ValidatedAttribute | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.IAtomicValue> TypedValue { get; init; }
+Xslt.Schema.Validation.ValidatedAttribute | public Xslt.Schema.Validation.Validity Validity { get; init; }
+Xslt.Schema.Validation.ValidatedAttribute | public Xslt.XPath.Xdm.QName Name { get; init; }
+Xslt.Schema.Validation.ValidatedAttribute | public bool Defaulted { get; init; }
 Xslt.Schema.Validation.ValidatedAttribute | public ctor()
+Xslt.Schema.Validation.ValidatedAttribute | public string Value { get; init; }
 Xslt.Schema.Validation.ValidationError | public sealed class Xslt.Schema.Validation.ValidationError : System.IEquatable<Xslt.Schema.Validation.ValidationError>
 Xslt.Schema.Validation.ValidationError | public ctor(string Code, string Message, string Path, int Line = 0, int Column = 0, string InnerCode = null)
+Xslt.Schema.Validation.ValidationError | public int Column { get; init; }
+Xslt.Schema.Validation.ValidationError | public int Line { get; init; }
 Xslt.Schema.Validation.ValidationError | public override string ToString()
+Xslt.Schema.Validation.ValidationError | public static bool op_Equality(Xslt.Schema.Validation.ValidationError left, Xslt.Schema.Validation.ValidationError right)
+Xslt.Schema.Validation.ValidationError | public static bool op_Inequality(Xslt.Schema.Validation.ValidationError left, Xslt.Schema.Validation.ValidationError right)
+Xslt.Schema.Validation.ValidationError | public string Code { get; init; }
+Xslt.Schema.Validation.ValidationError | public string InnerCode { get; init; }
+Xslt.Schema.Validation.ValidationError | public string Message { get; init; }
+Xslt.Schema.Validation.ValidationError | public string Path { get; init; }
 Xslt.Schema.Validation.ValidationMode | public enum Xslt.Schema.Validation.ValidationMode : int
 Xslt.Schema.Validation.ValidationMode | public const Xslt.Schema.Validation.ValidationMode Lax = 1
 Xslt.Schema.Validation.ValidationMode | public const Xslt.Schema.Validation.ValidationMode Skip = 2
 Xslt.Schema.Validation.ValidationMode | public const Xslt.Schema.Validation.ValidationMode Strict = 0
 Xslt.Schema.Validation.ValidationResult | public sealed class Xslt.Schema.Validation.ValidationResult
+Xslt.Schema.Validation.ValidationResult | public System.Collections.Generic.IReadOnlyList<Xslt.Schema.Validation.ValidationError> Errors { get; }
+Xslt.Schema.Validation.ValidationResult | public System.Collections.Generic.IReadOnlyList<string> Warnings { get; }
+Xslt.Schema.Validation.ValidationResult | public Xslt.Schema.Validation.Validity Validity { get; }
+Xslt.Schema.Validation.ValidationResult | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
+Xslt.Schema.Validation.ValidationResult | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
 Xslt.Schema.Validation.ValidationResult | public bool IsValid { get; }
 Xslt.Schema.Validation.ValidationResult | public ctor(Xslt.Schema.Validation.Validity validity, System.Collections.Generic.IReadOnlyList<Xslt.Schema.Validation.ValidationError> errors, System.Collections.Generic.IReadOnlyList<string> warnings, Xslt.XPath.Xdm.Nodes.XdmDocument document = null, Xslt.XPath.Xdm.Nodes.XdmNode root = null)
 Xslt.Schema.Validation.Validity | public enum Xslt.Schema.Validation.Validity : int
@@ -79,6 +133,7 @@ Xslt.Schema.Validation.Validity | public const Xslt.Schema.Validation.Validity I
 Xslt.Schema.Validation.Validity | public const Xslt.Schema.Validation.Validity NotKnown = 0
 Xslt.Schema.Validation.Validity | public const Xslt.Schema.Validation.Validity Valid = 1
 Xslt.Schema.Validation.XsdValidator | public sealed class Xslt.Schema.Validation.XsdValidator
+Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.SchemaValidatorOptions Options { get; }
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.IO.Stream stream, string baseUri = null, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.Xml.Linq.XDocument document, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.Xml.Linq.XElement element, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
@@ -89,4 +144,5 @@ Xslt.Schema.Validation.XsdValidator | public static System.Xml.XmlReaderSettings
 Xslt.Schema.XsdSchemaSet | public sealed class Xslt.Schema.XsdSchemaSet
 Xslt.Schema.XsdSchemaSet | public bool ContainsNamespace(string namespaceUri)
 Xslt.Schema.XsdSchemaSet | public bool IsSchemaAware { get; }
+Xslt.Schema.XsdSchemaSet | public static Xslt.Schema.XsdSchemaSet Empty { get; }
 Xslt.Schema.XsdSchemaSet | public static Xslt.Schema.XsdSchemaSet Merge(Xslt.Schema.XsdSchemaSet first, Xslt.Schema.XsdSchemaSet second)
