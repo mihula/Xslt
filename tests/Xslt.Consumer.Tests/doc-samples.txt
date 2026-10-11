@@ -10,7 +10,7 @@ docs/extension-functions-design.md | 2 | 4a17a7c908e472ac | [XPathNamespace("urn
 docs/extension-functions.md | 1 | c6f5ee06ee399f03 | var ext = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 2 | 9be2e35327eee787 | StaticContext context = StaticContext.CreateBuilder()
 docs/extension-functions.md | 3 | 70aca221df09a151 | var set = new ExtensionFunctionSetBuilder()
-docs/extension-functions.md | 4 | 708f5230ccf00ffe | var raw = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 4 | 5b310e97c4fc3958 | var raw = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 5 | bda1cd9d36c221d5 | [XPathNamespace("urn:acme:fn")]
 docs/extension-functions.md | 6 | 4454ce6eca9c14be | var withInstance = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 7 | da26378b6288a0d1 | var set = new ExtensionFunctionSetBuilder()
