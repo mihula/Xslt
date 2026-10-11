@@ -55,8 +55,8 @@ docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file 
 docs/streaming-analysis.md | 1 | b44215336c2880ab | // src/Xslt.Transform/XsltCompilerOptions.S6a.cs
 docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
-docs/streaming.md | 3 | aae6a34aeb2e75a3 | using Xslt.XPath.Ast;
-docs/streaming.md | 4 | e92db99d688d45c2 | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))
+docs/streaming.md | 4 | 4621da4a4aa48308 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 5 | a9c11eb2d4d6ef26 | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
 docs/streaming.md | 6 | d95866cad00774fa | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
 docs/xdm.md | 1 | 9ba18d9c4be1768b | XdmSequence empty = [];

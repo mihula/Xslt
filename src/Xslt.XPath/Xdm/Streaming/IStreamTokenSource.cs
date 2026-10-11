@@ -2,7 +2,7 @@ using System.Xml;
 
 namespace Xslt.XPath.Xdm.Streaming;
 
-public enum StreamTokenKind { None, StartElement, EndElement, Text, Comment, ProcessingInstruction, Other }
+internal enum StreamTokenKind { None, StartElement, EndElement, Text, Comment, ProcessingInstruction, Other }
 
 /// <summary>
 /// Extension point: a forward-only pull tokenizer feeding <see cref="StreamingCursor"/>.
@@ -17,7 +17,7 @@ public enum StreamTokenKind { None, StartElement, EndElement, Text, Comment, Pro
 /// <para>Attribute members (<see cref="MoveToFirstAttribute"/> ...) make the name/value properties refer to the
 /// attribute until <see cref="MoveToElement"/> is called.</para>
 /// </summary>
-public interface IStreamTokenSource : IDisposable
+internal interface IStreamTokenSource : IDisposable
 {
     bool Read();
     StreamTokenKind Kind { get; }
@@ -55,7 +55,7 @@ public interface IStreamTokenSource : IDisposable
 }
 
 /// <summary><see cref="IStreamTokenSource"/> over an <see cref="XmlReader"/>.</summary>
-public sealed class XmlReaderTokenSource : IStreamTokenSource
+internal sealed class XmlReaderTokenSource : IStreamTokenSource
 {
     private readonly XmlReader _r;
     private readonly bool _owns;

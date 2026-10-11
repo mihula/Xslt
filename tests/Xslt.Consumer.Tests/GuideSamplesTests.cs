@@ -367,22 +367,48 @@ public class GuideSamplesTests
         Assert.Equal("21, 10.50\n", output);
     }
 
-    // docs/streaming.md blocks 3 and 4 use Xslt.XPath.Ast, XPathParser.Parse, StreamStep, NodeTest, AttributeFilter, which are internal: see the skipped tests.
+    [Fact, DocSample("docs/streaming.md", 3)]
+    public void Streaming_SelectByPath()
+    {
+        string xml = OrdersXml;
+        var output = Capture(() =>
+        {
+            // --- docs/streaming.md block 3
+            using (var c = StreamingCursor.FromString(xml))
+            {
+                foreach (var n in c.Select("//order[@status='open']/@id"))
+                    Console.WriteLine(n.StringValue);
+            }
+            // --- end
+        });
+        Assert.Equal("o1\no3\n", output);
+    }
 
-    // --- docs/streaming.md block 3 (FINDING API1-F2; comment because it cannot compile for a consumer)
-    //   using Xslt.XPath.Ast; using Xslt.XPath.Parsing; using Path = Xslt.XPath.Ast.Path;
-    //   var sel = StreamSelect.FromPath(c, (Path)XPathParser.Parse("//order[@status='open']/@id"));
-    // --- end
-    [Fact(Skip = "FINDING API1-F2: docs/streaming.md block 3 (line ~77) uses Xslt.XPath.Ast.Path and XPathParser.Parse, internal since R2d; StreamSelect.FromPath and its constructor are internal too, so the public class StreamSelect (Current, MoveNext, AsEnumerable) cannot be created by a consumer at all; XPathParser is a public static class without public members.")]
-    [DocSample("docs/streaming.md", 3)]
-    public void Streaming_StreamSelectFromPath_DoesNotCompileForConsumers() { }
+    [Fact, DocSample("docs/streaming.md", 4)]
+    public void Streaming_SelectByPath_ElementResultsAndCursorAccessors()
+    {
+        string xml = OrdersXml;
+        var output = Capture(() =>
+        {
+            // --- docs/streaming.md block 4
+            using (var c = StreamingCursor.FromString(xml))
+            {
+                foreach (var n in c.Select("/orders/order[@status='shipped']"))
+                    Console.WriteLine("selected " + n.Name + " id=" + c.GetAttribute("id"));
+            }
+            // --- end
+        });
+        Assert.Equal("selected order id=o2\n", output);
+    }
 
-    // --- docs/streaming.md block 4 (FINDING API1-F3; comment because it cannot compile for a consumer)
-    //   var sel = new StreamSelect(c, [ new StreamStep(Axis.Child, new NodeTest(NodeTestKind.Name, new QName("", "orders"))), ... [new AttributeFilter("", "status", "shipped")] ]);
-    // --- end
-    [Fact(Skip = "FINDING API1-F3: docs/streaming.md block 4 (line ~97) builds a StreamSelect from StreamStep, Axis, NodeTest, NodeTestKind and AttributeFilter, internal since R2d.")]
-    [DocSample("docs/streaming.md", 4)]
-    public void Streaming_StreamSelectFromSteps_DoesNotCompileForConsumers() { }
+    [Fact]
+    public void Streaming_SelectRejectsWhatIsNotStreamable()
+    {
+        using var c = StreamingCursor.FromString(OrdersXml);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("//order[2]")).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("count(//order)")).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("//order/parent::*")).ErrorCode);
+    }
 
     // ------------------------------------------------------------------------------------------------ docs/xdm.md
 

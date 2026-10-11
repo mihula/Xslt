@@ -7,7 +7,7 @@ namespace Xslt.Transform.Streaming.Analysis;
 /// P6.4b: a public entry to the expression walker for conformance measurement against the W3C sweep-and-posture tests (<c>tests/sandp</c>), which
 /// assert the posture and sweep of an XPath expression evaluated in a striding context. Not used by the compiler.
 /// </summary>
-public static class PostureProbe
+internal static class PostureProbe
 {
     /// <summary>
     /// The posture and sweep ("grounded/motionless", ..., "roaming/free-ranging", or "unknown") of <paramref name="xpath"/> with a context item of the given

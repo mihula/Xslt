@@ -4,7 +4,7 @@ using Path = Xslt.XPath.Ast.Path;
 namespace Xslt.XPath.Xdm.Streaming;
 
 /// <summary>Simple attribute predicate: [@local] (Value null) or [@local = 'value'] (string comparison).</summary>
-public readonly record struct AttributeFilter(string Namespace, string Local, string? Value);
+internal readonly record struct AttributeFilter(string Namespace, string Local, string? Value);
 
 /// <summary>One step of a streamable path: child/descendant/descendant-or-self/self/attribute axis, a node test and
 /// optional attribute filters (all must hold). No positional predicates.</summary>
@@ -23,7 +23,7 @@ internal readonly record struct StreamStep(Axis Axis, NodeTest Test, AttributeFi
 /// valid while their element is open. The attribute filter comparison does not allocate if the token source supports
 /// chunked attribute reads (XmlReader does for most readers); otherwise it allocates the value string.</para>
 /// </summary>
-public sealed class StreamSelect
+internal sealed class StreamSelect
 {
     private readonly StreamingCursor _c;
     private readonly StreamStep[] _steps;

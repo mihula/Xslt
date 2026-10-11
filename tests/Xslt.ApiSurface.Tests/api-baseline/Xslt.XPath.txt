@@ -572,57 +572,6 @@ Xslt.XPath.Xdm.QName | public static bool op_Inequality(Xslt.XPath.Xdm.QName a, 
 Xslt.XPath.Xdm.QName | public string Local { get; }
 Xslt.XPath.Xdm.QName | public string Namespace { get; }
 Xslt.XPath.Xdm.QName | public string Prefix { get; }
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public readonly struct Xslt.XPath.Xdm.Streaming.AttributeFilter : System.IEquatable<Xslt.XPath.Xdm.Streaming.AttributeFilter>
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public ctor(string Namespace, string Local, string Value)
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public static bool op_Equality(Xslt.XPath.Xdm.Streaming.AttributeFilter left, Xslt.XPath.Xdm.Streaming.AttributeFilter right)
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public static bool op_Inequality(Xslt.XPath.Xdm.Streaming.AttributeFilter left, Xslt.XPath.Xdm.Streaming.AttributeFilter right)
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public string Local { get; init; }
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public string Namespace { get; init; }
-Xslt.XPath.Xdm.Streaming.AttributeFilter | public string Value { get; init; }
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public interface Xslt.XPath.Xdm.Streaming.IStreamContentSink
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Attribute(Xslt.XPath.Xdm.QName name, string value)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Comment(string value)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void EndElement()
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Namespace(string prefix, string uri)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void ProcessingInstruction(string target, string data)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void StartElement(Xslt.XPath.Xdm.QName name)
-Xslt.XPath.Xdm.Streaming.IStreamContentSink | public abstract void Text(string value)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public interface Xslt.XPath.Xdm.Streaming.IStreamTokenSource : System.IDisposable
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public System.ReadOnlySpan<char> LocalNameSpan { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public System.ReadOnlySpan<char> NamespaceUriSpan { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract System.Collections.Generic.IDictionary<string, string> GetNamespacesInScope()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract System.Xml.XmlNameTable NameTable { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract Xslt.XPath.Xdm.Streaming.StreamTokenKind Kind { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool AttributeValueEquals(string ns, string local, string value, char[] scratch)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool CanReadValueChunk { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool IsEmptyElement { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool IsNamespaceDeclaration { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToElement()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToFirstAttribute()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool MoveToNextAttribute()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract bool Read()
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract int AttributeCount { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract int ReadValueChunk(char[] buffer, int offset, int count)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string GetAttribute(string ns, string local)
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string LocalName { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string NamespaceUri { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string Prefix { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract string Value { get; }
-Xslt.XPath.Xdm.Streaming.IStreamTokenSource | public abstract void SkipSubtree()
-Xslt.XPath.Xdm.Streaming.NameMatcher | public readonly struct Xslt.XPath.Xdm.Streaming.NameMatcher
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool Matches(Xslt.XPath.Xdm.NodeKind kind, string ns, string local)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool Matches(Xslt.XPath.Xdm.Streaming.StreamingCursor c)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public bool MatchesSpan(Xslt.XPath.Xdm.NodeKind kind, System.ReadOnlySpan<char> ns, System.ReadOnlySpan<char> local)
-Xslt.XPath.Xdm.Streaming.NameMatcher | public string Local { get; }
-Xslt.XPath.Xdm.Streaming.NameMatcher | public string Namespace { get; }
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static class Xslt.XPath.Xdm.Streaming.StreamAxes
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Ancestor(Xslt.XPath.Xdm.Streaming.StreamNode node, bool orSelf)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Attribute(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Child(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Descendant(Xslt.XPath.Xdm.Streaming.StreamNode node, bool orSelf)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> FollowingSibling(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Parent(Xslt.XPath.Xdm.Streaming.StreamNode node)
-Xslt.XPath.Xdm.Streaming.StreamAxes | public static System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Self(Xslt.XPath.Xdm.Streaming.StreamNode node)
 Xslt.XPath.Xdm.Streaming.StreamNode | public sealed class Xslt.XPath.Xdm.Streaming.StreamNode : Xslt.XPath.Xdm.ItemBase, System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.Streaming.StreamNode>, Xslt.XPath.Xdm.IItem, Xslt.XPath.Xdm.INode, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.Streaming.StreamNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Attributes { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.INode> Children { get; }
@@ -631,7 +580,6 @@ Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.INode Parent { get; 
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.NodeKind Kind { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.Nodes.XdmDocument Materialize()
 Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.QName Name { get; }
-Xslt.XPath.Xdm.Streaming.StreamNode | public Xslt.XPath.Xdm.Streaming.StreamWindow MaterializeWindow(Xslt.XPath.Xdm.Streaming.StreamWindowOptions options = null)
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool Equals(Xslt.XPath.Xdm.Streaming.StreamNode o)
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool HasName { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public bool IsAlive { get; }
@@ -647,59 +595,21 @@ Xslt.XPath.Xdm.Streaming.StreamNode | public override int GetHashCode()
 Xslt.XPath.Xdm.Streaming.StreamNode | public override string StringValue { get; }
 Xslt.XPath.Xdm.Streaming.StreamNode | public override string ToString()
 Xslt.XPath.Xdm.Streaming.StreamNode | public string ConsumeStringValue()
-Xslt.XPath.Xdm.Streaming.StreamNode | public void ConsumeStringValueTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
-Xslt.XPath.Xdm.Streaming.StreamNode | public void CopyTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
 Xslt.XPath.Xdm.Streaming.StreamNode | public void RequireCurrent()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public sealed class Xslt.XPath.Xdm.Streaming.StreamSelect
-Xslt.XPath.Xdm.Streaming.StreamSelect | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.Streaming.StreamNode> AsEnumerable()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public Xslt.XPath.Xdm.Streaming.StreamNode Current { get; }
-Xslt.XPath.Xdm.Streaming.StreamSelect | public bool MoveNext()
-Xslt.XPath.Xdm.Streaming.StreamSelect | public const int MaxSteps = 63
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public enum Xslt.XPath.Xdm.Streaming.StreamTokenKind : int
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Comment = 4
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind EndElement = 2
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind None = 0
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Other = 6
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind ProcessingInstruction = 5
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind StartElement = 1
-Xslt.XPath.Xdm.Streaming.StreamTokenKind | public const Xslt.XPath.Xdm.Streaming.StreamTokenKind Text = 3
-Xslt.XPath.Xdm.Streaming.StreamWindow | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindow
-Xslt.XPath.Xdm.Streaming.StreamWindow | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
-Xslt.XPath.Xdm.Streaming.StreamWindow | public Xslt.XPath.Xdm.Nodes.XdmNode Element { get; }
-Xslt.XPath.Xdm.Streaming.StreamWindow | public Xslt.XPath.Xdm.Streaming.StreamWindowStats Stats { get; }
-Xslt.XPath.Xdm.Streaming.StreamWindow | public ctor(Xslt.XPath.Xdm.Nodes.XdmDocument document, Xslt.XPath.Xdm.Nodes.XdmNode element, long sequenceNumber, Xslt.XPath.Xdm.Streaming.StreamWindowStats stats)
-Xslt.XPath.Xdm.Streaming.StreamWindow | public long SequenceNumber { get; }
-Xslt.XPath.Xdm.Streaming.StreamWindowLimitException | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindowLimitException : Xslt.XPath.Xdm.XPathException, System.Runtime.Serialization.ISerializable
-Xslt.XPath.Xdm.Streaming.StreamWindowLimitException | public ctor(string message)
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public sealed class Xslt.XPath.Xdm.Streaming.StreamWindowOptions
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public bool WithAncestors { get; set; }
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public ctor()
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public long? MaxCharacters { get; set; }
-Xslt.XPath.Xdm.Streaming.StreamWindowOptions | public long? MaxNodes { get; set; }
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public readonly struct Xslt.XPath.Xdm.Streaming.StreamWindowStats : System.IEquatable<Xslt.XPath.Xdm.Streaming.StreamWindowStats>
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public ctor(long Nodes, long Characters, int AncestorCount)
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public int AncestorCount { get; init; }
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public long Characters { get; init; }
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public long Nodes { get; init; }
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public static bool op_Equality(Xslt.XPath.Xdm.Streaming.StreamWindowStats left, Xslt.XPath.Xdm.Streaming.StreamWindowStats right)
-Xslt.XPath.Xdm.Streaming.StreamWindowStats | public static bool op_Inequality(Xslt.XPath.Xdm.Streaming.StreamWindowStats left, Xslt.XPath.Xdm.Streaming.StreamWindowStats right)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public sealed class Xslt.XPath.Xdm.Streaming.StreamingCursor : System.IDisposable
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Collections.Generic.IDictionary<string, string> GetInScopeNamespaces()
+Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.Streaming.StreamNode> Select(string path)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.ReadOnlySpan<char> ConsumeText()
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.ReadOnlySpan<char> CurrentText { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public System.Xml.XmlNameTable NameTable { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.NodeKind CurrentKind { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.QName CurrentName { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamNode Current { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamWindow MaterializeWindow(Xslt.XPath.Xdm.Streaming.StreamWindowOptions options = null)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public Xslt.XPath.Xdm.Streaming.StreamingOptions Options { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool AttributeEquals(string local, string ns, string value)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool HasCurrent { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool IsFinished { get; }
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool Matches(in Xslt.XPath.Xdm.Streaming.NameMatcher matcher)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool MatchesName(System.ReadOnlySpan<char> ns, System.ReadOnlySpan<char> local)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public bool MoveNext()
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public ctor(Xslt.XPath.Xdm.Streaming.IStreamTokenSource source, Xslt.XPath.Xdm.Streaming.StreamingOptions options = null, bool ownsSource = true)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int ChildrenSeenInParent { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int Depth { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public int ElementPosition { get; }
@@ -714,41 +624,13 @@ Xslt.XPath.Xdm.Streaming.StreamingCursor | public string CurrentNamespace { get;
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public string CurrentPrefix { get; }
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public string GetAttribute(string local, string ns = "")
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void ConsumeStringValueTo(System.Text.StringBuilder sb)
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public void ConsumeStringValueTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
-Xslt.XPath.Xdm.Streaming.StreamingCursor | public void CopyCurrentTo(Xslt.XPath.Xdm.Streaming.IStreamContentSink sink)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void Dispose()
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void RequireCurrent(Xslt.XPath.Xdm.Streaming.StreamNode n)
 Xslt.XPath.Xdm.Streaming.StreamingCursor | public void Skip()
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public sealed class Xslt.XPath.Xdm.Streaming.StreamingOptions
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public bool StripWhitespace { get; set; }
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public bool SubtreeBuffering { get; set; }
-Xslt.XPath.Xdm.Streaming.StreamingOptions | public bool TrackAncestors { get; set; }
 Xslt.XPath.Xdm.Streaming.StreamingOptions | public ctor()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public sealed class Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource : System.IDisposable, Xslt.XPath.Xdm.Streaming.IStreamTokenSource
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public System.Collections.Generic.IDictionary<string, string> GetNamespacesInScope()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public System.Xml.XmlNameTable NameTable { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public Xslt.XPath.Xdm.Streaming.StreamTokenKind Kind { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool AttributeValueEquals(string ns, string local, string value, char[] scratch)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool CanReadValueChunk { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool IsEmptyElement { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool IsNamespaceDeclaration { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToElement()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToFirstAttribute()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool MoveToNextAttribute()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public bool Read()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public ctor(System.Xml.XmlReader reader, bool ownsReader = false)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public int AttributeCount { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public int ReadValueChunk(char[] buffer, int offset, int count)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static System.Xml.XmlReaderSettings CreateSettings()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource Create(System.IO.Stream stream, string baseUri = null)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public static Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource Create(System.IO.TextReader reader, string baseUri = null)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string GetAttribute(string ns, string local)
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string LocalName { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string NamespaceUri { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string Prefix { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public string Value { get; }
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public void Dispose()
-Xslt.XPath.Xdm.Streaming.XmlReaderTokenSource | public void SkipSubtree()
 Xslt.XPath.Xdm.XPathErrorException | public abstract class Xslt.XPath.Xdm.XPathErrorException : System.Exception, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Xdm.XPathErrorException | protected ctor(string errorCode, string message)
 Xslt.XPath.Xdm.XPathErrorException | protected ctor(string errorCode, string message, System.Exception innerException)

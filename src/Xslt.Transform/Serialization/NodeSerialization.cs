@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Serialization;
 
 /// <summary>Helpers for hosts that need the serialized form of a node outside of a final result tree.</summary>
-public static class NodeSerialization
+internal static class NodeSerialization
 {
     /// <summary>
     /// Serializes a node as an XML fragment: no XML declaration, a document node as its children (so <c>xsl:message</c> content with

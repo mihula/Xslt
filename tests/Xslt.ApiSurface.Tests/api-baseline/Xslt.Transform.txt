@@ -5,8 +5,6 @@ Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPo
 Xslt.Transform.PackageVersionPolicy | public enum Xslt.Transform.PackageVersionPolicy : int
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Highest = 0
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Lowest = 1
-Xslt.Transform.Serialization.NodeSerialization | public static class Xslt.Transform.Serialization.NodeSerialization
-Xslt.Transform.Serialization.NodeSerialization | public static string ToXmlFragment(Xslt.XPath.Xdm.INode node)
 Xslt.Transform.Serialization.SerializationParameters | public sealed class Xslt.Transform.Serialization.SerializationParameters : System.IEquatable<Xslt.Transform.Serialization.SerializationParameters>
 Xslt.Transform.Serialization.SerializationParameters | public System.Collections.Generic.IReadOnlyDictionary<int, string> CharacterMap { get; init; }
 Xslt.Transform.Serialization.SerializationParameters | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.QName> CdataSectionElements { get; init; }
@@ -53,12 +51,24 @@ Xslt.Transform.Serialization.SerializationParameters | public string Standalone 
 Xslt.Transform.Serialization.SerializationParameters | public string StandaloneRaw { get; init; }
 Xslt.Transform.Serialization.SerializationParameters | public string Version { get; init; }
 Xslt.Transform.Serialization.SerializationParameters | public string VersionRaw { get; init; }
+Xslt.Transform.StreamabilityEntry | public sealed class Xslt.Transform.StreamabilityEntry : System.IEquatable<Xslt.Transform.StreamabilityEntry>
+Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamabilityVerdict Verdict { get; init; }
+Xslt.Transform.StreamabilityEntry | public ctor(string Construct, int Line, Xslt.Transform.StreamabilityVerdict Verdict)
+Xslt.Transform.StreamabilityEntry | public int Line { get; init; }
+Xslt.Transform.StreamabilityEntry | public static bool op_Equality(Xslt.Transform.StreamabilityEntry left, Xslt.Transform.StreamabilityEntry right)
+Xslt.Transform.StreamabilityEntry | public static bool op_Inequality(Xslt.Transform.StreamabilityEntry left, Xslt.Transform.StreamabilityEntry right)
+Xslt.Transform.StreamabilityEntry | public string Construct { get; init; }
+Xslt.Transform.StreamabilityReport | public sealed class Xslt.Transform.StreamabilityReport
+Xslt.Transform.StreamabilityReport | public System.Collections.Generic.IReadOnlyList<Xslt.Transform.StreamabilityEntry> Entries { get; }
+Xslt.Transform.StreamabilityReport | public bool AllAccepted { get; }
+Xslt.Transform.StreamabilityVerdict | public enum Xslt.Transform.StreamabilityVerdict : int
+Xslt.Transform.StreamabilityVerdict | public const Xslt.Transform.StreamabilityVerdict Accepted = 1
+Xslt.Transform.StreamabilityVerdict | public const Xslt.Transform.StreamabilityVerdict NotAnalysed = 0
+Xslt.Transform.StreamabilityVerdict | public const Xslt.Transform.StreamabilityVerdict Rejected = 2
 Xslt.Transform.StreamedTransformResult | public sealed class Xslt.Transform.StreamedTransformResult
 Xslt.Transform.StreamedTransformResult | public bool Streamed { get; }
 Xslt.Transform.StreamedTransformResult | public ctor()
 Xslt.Transform.StreamedTransformResult | public string FallbackReason { get; }
-Xslt.Transform.Streaming.Analysis.PostureProbe | public static class Xslt.Transform.Streaming.Analysis.PostureProbe
-Xslt.Transform.Streaming.Analysis.PostureProbe | public static string Assess(string xpath, string contextPosture, System.Collections.Generic.IReadOnlyDictionary<string, string> namespaces = null)
 Xslt.Transform.XdmResult | public sealed class Xslt.Transform.XdmResult
 Xslt.Transform.XdmResult | public Xslt.Transform.Serialization.SerializationParameters Serialization { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.ISequence ResultSequence { get; }
@@ -94,6 +104,7 @@ Xslt.Transform.XsltCompilerOptions | public int MaxExpressionDepth { get; set; }
 Xslt.Transform.XsltDynamicException | public sealed class Xslt.Transform.XsltDynamicException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltDynamicException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltExecutable | public sealed class Xslt.Transform.XsltExecutable
+Xslt.Transform.XsltExecutable | public Xslt.Transform.StreamabilityReport Streamability { get; }
 Xslt.Transform.XsltExecutable | public Xslt.Transform.XsltTransformation CreateTransformation()
 Xslt.Transform.XsltFnTransform | public static class Xslt.Transform.XsltFnTransform
 Xslt.Transform.XsltFnTransform | public static void Register()
