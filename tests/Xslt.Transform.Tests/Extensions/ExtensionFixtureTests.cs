@@ -21,7 +21,7 @@ public class ExtensionFixtureTests
         $"<xsl:stylesheet version=\"{version}\" xmlns:xsl=\"{T.XslNs}\" xmlns:fx=\"{Fx}\" xmlns:err=\"http://www.w3.org/2005/xqt-errors\" xmlns:map=\"http://www.w3.org/2005/xpath-functions/map\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" exclude-result-prefixes=\"fx err map xs\">{decls}<xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
     private static XsltCompilerOptions Opts(ExtensionFunctionSet? set = null, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
-        new() { Security = XsltSecurityOptions.Legacy, ExtensionFunctions = set ?? ExtensionFunctionFixtures.Set, ProcessorVersion = v };
+        new() { Security = SecurityPolicyBuilder.Legacy, ExtensionFunctions = set ?? ExtensionFunctionFixtures.Set, ProcessorVersion = v };
 
     private static string Out(string body, string decls = "", string version = "3.0", ExtensionFunctionSet? set = null, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
         T.Out(Sheet(body, decls, version), options: Opts(set, v));
@@ -135,7 +135,7 @@ public class ExtensionFixtureTests
     {
         var o = new XsltCompilerOptions
         {
-            Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30,
+            Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30,
             ExtensionFunctions = ExtensionFunctionFixtures.Set,
             PackageResolver = name => name == "urn:lib"
                 ? [new XsltPackageSource("urn:lib", "1.0", new Uri("file:///test/lib.xsl"), () => new MemoryStream(Encoding.UTF8.GetBytes(lib)))]
@@ -183,9 +183,9 @@ public class ExtensionFixtureTests
             var o = Opts();
             o.StreamingExecution = streaming;
             o.StreamabilityAnalysis = analysis;
-            o.Security = XsltSecurityOptions.Permissive;
+            o.Security = SecurityPolicyBuilder.Permissive;
             var t = T.Compile(sheet, o).CreateTransformation();
-            t.Security = XsltSecurityOptions.Permissive;
+            t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
             var r = t.Transform();
             return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);

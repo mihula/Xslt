@@ -11,7 +11,7 @@ public sealed class Sec5Tests
     private static string Run(string body, SecurityLimits? limits = null, SecurityPolicy? policy = null)
     {
         var o = new XsltCompilerOptions();
-        if (policy != null) o.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) o.Security = SecurityPolicyBuilder.From(policy);
         if (limits != null) o.Security.Limits = limits;
         var t = T.Compile(T.Body(body), o).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;

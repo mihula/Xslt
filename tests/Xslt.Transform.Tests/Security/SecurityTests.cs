@@ -33,7 +33,7 @@ public sealed class SecurityTests : IDisposable
 
     private string Out(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null, string xml = "<doc/>")
     {
-        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
@@ -306,7 +306,7 @@ public sealed class SecurityTests : IDisposable
     [Fact]
     public void PermissiveAllowsLocalFilesAndExternalDtdsButNotTheNetwork()
     {
-        var p = XsltSecurityOptions.Permissive;
+        var p = SecurityPolicyBuilder.Permissive;
         Assert.Equal(DtdMode.ExternalSubset, p.Dtd);
         Assert.Equal(FileAccessMode.Unrestricted, p.FileAccess);
         Assert.Equal(FileAccessMode.Unrestricted, p.ResultDocumentAccess);
@@ -316,7 +316,7 @@ public sealed class SecurityTests : IDisposable
     [Fact]
     public void DefaultsAreRestrictive()
     {
-        var d = new XsltSecurityOptions();
+        var d = new SecurityPolicyBuilder();
         Assert.Equal(DtdMode.InternalSubset, d.Dtd);
         Assert.Equal(FileAccessMode.BaseRelative, d.FileAccess);
         Assert.Equal(FileAccessMode.BaseRelative, d.ResultDocumentAccess);

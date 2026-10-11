@@ -77,7 +77,7 @@ public static class BudgetOverhead
             Action Make(Mode m) => () =>
             {
                 var t = exe.CreateTransformation();
-                var sec = m == Mode.Ref ? XsltSecurityOptions.Permissive : Security();
+                var sec = m == Mode.Ref ? SecurityPolicyBuilder.Permissive : Security();
                 switch (m)
                 {
                     case Mode.CarryOnly:

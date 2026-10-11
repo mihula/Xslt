@@ -346,6 +346,27 @@ Xslt.XPath.Security.SecurityPolicy | public static Xslt.XPath.Security.SecurityP
 Xslt.XPath.Security.SecurityPolicy | public static Xslt.XPath.Security.SecurityPolicy Restricted { get; }
 Xslt.XPath.Security.SecurityPolicy | public static bool op_Equality(Xslt.XPath.Security.SecurityPolicy left, Xslt.XPath.Security.SecurityPolicy right)
 Xslt.XPath.Security.SecurityPolicy | public static bool op_Inequality(Xslt.XPath.Security.SecurityPolicy left, Xslt.XPath.Security.SecurityPolicy right)
+Xslt.XPath.Security.SecurityPolicyBuilder | public sealed class Xslt.XPath.Security.SecurityPolicyBuilder
+Xslt.XPath.Security.SecurityPolicyBuilder | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public System.Collections.Generic.IList<string> AllowedOutputDirectories { get; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.DtdMode Dtd { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.FileAccessMode FileAccess { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.FileAccessMode ResultDocumentAccess { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityFeatures Features { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityLimits Limits { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityPolicy Build()
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityPolicyBuilder Clone()
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityPolicyBuilder ToBuilder()
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.SecurityRedaction Redaction { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.UriPolicy ReadRules { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public Xslt.XPath.Security.UriPolicy WriteRules { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public bool AllowNetwork { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public ctor()
+Xslt.XPath.Security.SecurityPolicyBuilder | public long MaxCharactersFromEntities { get; set; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public static Xslt.XPath.Security.SecurityPolicyBuilder From(Xslt.XPath.Security.SecurityPolicy policy)
+Xslt.XPath.Security.SecurityPolicyBuilder | public static Xslt.XPath.Security.SecurityPolicyBuilder Legacy { get; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public static Xslt.XPath.Security.SecurityPolicyBuilder Permissive { get; }
+Xslt.XPath.Security.SecurityPolicyBuilder | public static Xslt.XPath.Security.SecurityPolicyBuilder Restricted { get; }
 Xslt.XPath.Security.SecurityPolicyException | public sealed class Xslt.XPath.Security.SecurityPolicyException : Xslt.XPath.Xdm.XPathException, System.Runtime.Serialization.ISerializable
 Xslt.XPath.Security.SecurityPolicyException | public ctor(string errorCode, string message)
 Xslt.XPath.Security.SecurityPolicyException | public static Xslt.XPath.Security.SecurityPolicyException BudgetExhausted(string message)

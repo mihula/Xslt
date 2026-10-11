@@ -11,6 +11,7 @@ One breaking pre-1.0 change (versions stay `0.x` previews). Each row is its own 
 | Old | New |
 | --- | --- |
 | `Xslt.Transform.DtdMode`, `Xslt.Transform.FileAccessMode` (declared in the `Xslt.XPath` assembly) | `Xslt.XPath.Security.DtdMode`, `Xslt.XPath.Security.FileAccessMode` (add `using Xslt.XPath.Security;`) |
+| `Xslt.Transform.XsltSecurityOptions` (in the `Xslt.Transform` assembly) | `Xslt.XPath.Security.SecurityPolicyBuilder` (in the `Xslt.XPath` assembly, so XQuery and schema hosts can use it too). Same members; an empty builder is still `Legacy`, not `Restricted` (SECREV2-7 is undecided) |
 
 ### Breaking: the public API is cut down to the designed surface (API freeze pass, steps 4 to 9)
 

@@ -1,4 +1,5 @@
 using Xunit;
+using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Streaming;
 
@@ -25,9 +26,9 @@ public class StreamingTemplatesTests : IDisposable
     {
         var path = Path.Combine(_dir, "in.xml");
         File.WriteAllText(path, Doc);
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = XsltSecurityOptions.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
-        t.Security = XsltSecurityOptions.Permissive;
+        t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(path).AbsoluteUri);
         var r = t.Transform();
         return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);

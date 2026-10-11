@@ -119,11 +119,11 @@ public sealed class RedTeamRegressionTests : IDisposable
         string xsl = Module("<xsl:variable name=\"x\" static=\"yes\" select=\"string(doc('../outside/secret.xml'))\"/><xsl:include _href=\"{$x}.xsl\"/>");
         foreach (var policy in new[] { SecurityPolicy.Restricted, SecurityPolicy.Legacy })
         {
-            var e = Assert.ThrowsAny<XPathErrorException>(() => T.Compile(xsl, new XsltCompilerOptions { Security = XsltSecurityOptions.From(policy) }, Main));
+            var e = Assert.ThrowsAny<XPathErrorException>(() => T.Compile(xsl, new XsltCompilerOptions { Security = SecurityPolicyBuilder.From(policy) }, Main));
             Assert.Equal("XSEC0001", e.ErrorCode);
             Assert.DoesNotContain("TOP-SECRET", e.Message);
         }
-        var restricted = Assert.ThrowsAny<XPathErrorException>(() => T.Compile(xsl, new XsltCompilerOptions { Security = XsltSecurityOptions.From(SecurityPolicy.Restricted) }, Main));
+        var restricted = Assert.ThrowsAny<XPathErrorException>(() => T.Compile(xsl, new XsltCompilerOptions { Security = SecurityPolicyBuilder.From(SecurityPolicy.Restricted) }, Main));
         Assert.DoesNotContain(_tree.Root, restricted.Message, StringComparison.OrdinalIgnoreCase);   // RedactPaths
         Assert.DoesNotContain(new Uri(_tree.Root).AbsolutePath, restricted.Message, StringComparison.OrdinalIgnoreCase);
     }

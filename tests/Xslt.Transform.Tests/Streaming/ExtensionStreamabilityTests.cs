@@ -8,6 +8,7 @@ using Xslt.XPath.Extensions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xunit;
+using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Streaming;
 
@@ -150,9 +151,9 @@ public class ExtensionStreamabilityTests
             File.WriteAllText(path, "<root><rec id='1'/><rec id='2'/></root>");
             string Run(ExtensionFunctionSet? set, bool streaming, out bool streamed)
             {
-                var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, StreamabilityAnalysis = streaming, ExtensionFunctions = set, Security = XsltSecurityOptions.Permissive });
+                var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, StreamabilityAnalysis = streaming, ExtensionFunctions = set, Security = SecurityPolicyBuilder.Permissive });
                 var t = exe.CreateTransformation();
-                t.Security = XsltSecurityOptions.Permissive;
+                t.Security = SecurityPolicyBuilder.Permissive;
                 t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
                 var r = t.Transform();
                 streamed = t.StreamingStats.Streamed;

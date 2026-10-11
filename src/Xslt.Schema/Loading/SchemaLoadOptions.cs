@@ -39,7 +39,7 @@ public enum SchemaFileAccess { Deny, BaseRelative, Unrestricted }
 public enum SchemaDtdMode { Prohibit, InternalSubset }
 
 /// <summary>
-/// Security policy of the built-in schema loader. It has the semantics of <c>XsltSecurityOptions</c> (<c>Xslt.Transform</c>): DOCTYPE prohibited by default,
+/// Security policy of the built-in schema loader. It has the semantics of <c>SecurityPolicyBuilder</c> (<c>Xslt.Transform</c>): DOCTYPE prohibited by default,
 /// local files only below the directory of the referring document (and <see cref="AllowedDirectories"/>), network off, a denied read is XSEC0001.
 /// <c>Xslt.Schema</c> cannot reference <c>Xslt.Transform</c> (the dependency points the other way), so the host copies its options into this type.
 /// A <see cref="XsdSchemaCompiler.Resolver"/> supplied by the host is trusted and not subject to the policy.

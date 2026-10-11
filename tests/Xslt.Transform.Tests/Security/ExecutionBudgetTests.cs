@@ -10,7 +10,7 @@ public sealed class ExecutionBudgetTests
 {
     private const string Ns = "xmlns:f=\"urn:f\" exclude-result-prefixes=\"f\"";
 
-    private static Action<XsltTransformation> Steps(long n) => t => t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { MaxSteps = n } };
+    private static Action<XsltTransformation> Steps(long n) => t => t.Security = new SecurityPolicyBuilder { Limits = new SecurityLimits { MaxSteps = n } };
 
     private static string Sheet(string decls) => T.Sheet(decls, Ns).Replace("version=\"2.0\"", "version=\"3.0\"");
 
@@ -58,7 +58,7 @@ public sealed class ExecutionBudgetTests
     public void WallClockTimeout_StopsAnInfiniteRun()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var code = T.Code(Sheet(LongLoop), setup: t => t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { WallClockTimeout = TimeSpan.FromMilliseconds(200) } });
+        var code = T.Code(Sheet(LongLoop), setup: t => t.Security = new SecurityPolicyBuilder { Limits = new SecurityLimits { WallClockTimeout = TimeSpan.FromMilliseconds(200) } });
         Assert.Equal("XSEC0003", code);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(30), sw.Elapsed.ToString());
     }
@@ -117,8 +117,8 @@ public sealed class ExecutionBudgetTests
     {
         var sheet = Sheet("<xsl:template match=\"/\"><xsl:for-each select=\"1 to 50000\"><xsl:if test=\"position() = last()\"><x/></xsl:if></xsl:for-each></xsl:template>");
         Assert.Equal("<x/>", T.Out(sheet));
-        Assert.Equal("<x/>", T.Out(sheet, setup: t => t.Security = new XsltSecurityOptions()));
-        Assert.Equal("<x/>", T.Out(sheet, setup: t => t.Security = XsltSecurityOptions.Permissive));
+        Assert.Equal("<x/>", T.Out(sheet, setup: t => t.Security = new SecurityPolicyBuilder()));
+        Assert.Equal("<x/>", T.Out(sheet, setup: t => t.Security = SecurityPolicyBuilder.Permissive));
     }
 
     [Fact]

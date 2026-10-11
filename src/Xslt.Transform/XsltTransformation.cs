@@ -19,7 +19,7 @@ public sealed partial class XsltTransformation
 {
     private readonly XsltExecutable _executable;
 
-    private XsltSecurityOptions? _security;
+    private SecurityPolicyBuilder? _security;
     private SecurityPolicy _policy;
 
     internal XsltTransformation(XsltExecutable executable) { _executable = executable; _policy = executable.Policy; }
@@ -30,9 +30,9 @@ public sealed partial class XsltTransformation
     internal void SetPolicy(SecurityPolicy policy) { _policy = policy; _security = null; }
 
     /// <summary>Security policy of this run (default: a copy of the compiler's). Applies to the built-in loaders only; supplied resolvers and handlers are trusted. See docs/security.md.</summary>
-    public XsltSecurityOptions Security
+    public SecurityPolicyBuilder Security
     {
-        get => _security ??= XsltSecurityOptions.From(_policy);
+        get => _security ??= SecurityPolicyBuilder.From(_policy);
         set { _security = value; if (value == null) _policy = SecurityPolicy.Restricted; }
     }
 

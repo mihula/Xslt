@@ -543,7 +543,7 @@ public class DynamicValidationTests
         string body = """<xsl:try><xsl:for-each select="1 to 100000"><e:age xsl:type="e:Age">5</e:age></xsl:for-each><xsl:catch errors="*">caught</xsl:catch></xsl:try>""";
         var t = T.Compile(Sh(body, v), Aware(Both, v)).CreateTransformation();
         t.InitialContextItem = Validated();
-        t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { MaxSteps = 5000 } };
+        t.Security = new SecurityPolicyBuilder { Limits = new SecurityLimits { MaxSteps = 5000 } };
         var ex = Assert.ThrowsAny<XPathErrorException>(() => t.Transform());
         Assert.Equal("XSEC0003", ex.ErrorCode);
     }

@@ -50,7 +50,7 @@ docs/lim-carrier-design.md | 1 | 0d4022a39593187f | // src/Xslt.XPath/Security/R
 docs/lim-carrier-design.md | 2 | c563e9045f488f66 | // src/Xslt.XPath/Evaluation/HostServices.cs (new, internal)
 docs/performance-optimization-notes.md | 1 | 6786465e35d39cba | [MemoryDiagnoser] // Key: shows you the exact number of allocated bytes and GC collections
 docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new XsltExecutionOptions
-docs/security.md | 1 | a313d0b6747a9958 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
+docs/security.md | 1 | 62aa976d8d666056 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
 docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file as before
 docs/streaming-analysis.md | 1 | b44215336c2880ab | // src/Xslt.Transform/XsltCompilerOptions.S6a.cs
 docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;

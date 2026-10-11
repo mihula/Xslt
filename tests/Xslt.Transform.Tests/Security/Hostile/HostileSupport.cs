@@ -48,10 +48,10 @@ internal static class H
     public static string Out(string xsl, SecurityPolicy? policy = null, string xml = "<doc/>", Action<XsltTransformation>? setup = null, string baseUri = "file:///test/main.xsl", CancellationToken token = default)
     {
         var options = new XsltCompilerOptions();
-        if (policy != null) options.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) options.Security = SecurityPolicyBuilder.From(policy);
         var t = T.Compile(xsl, options, baseUri).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-        if (policy != null) t.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) t.Security = SecurityPolicyBuilder.From(policy);
         setup?.Invoke(t);
         return Serialize(token == default ? t.Transform() : t.Transform(token));
     }

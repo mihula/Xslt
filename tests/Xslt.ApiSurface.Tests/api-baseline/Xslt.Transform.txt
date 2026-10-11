@@ -92,8 +92,8 @@ Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.XsdSchemaSet SchemaSet {
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.MultipleMatchPolicy OnMultipleMatch { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.PackageVersionPolicy PackageVersionPolicy { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.XsltProcessorVersion ProcessorVersion { get; set; }
-Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.XsltSecurityOptions Security { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Extensions.ExtensionFunctionSet ExtensionFunctions { get; set; }
+Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool AllowDynamicEvaluation { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool EnableAssertions { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool SchemaAware { get; set; }
@@ -120,27 +120,6 @@ Xslt.Transform.XsltPackageSource | public string Version { get; init; }
 Xslt.Transform.XsltProcessorVersion | public enum Xslt.Transform.XsltProcessorVersion : int
 Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorVersion Xslt20 = 1
 Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorVersion Xslt30 = 0
-Xslt.Transform.XsltSecurityOptions | public sealed class Xslt.Transform.XsltSecurityOptions
-Xslt.Transform.XsltSecurityOptions | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
-Xslt.Transform.XsltSecurityOptions | public System.Collections.Generic.IList<string> AllowedOutputDirectories { get; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.XsltSecurityOptions Clone()
-Xslt.Transform.XsltSecurityOptions | public Xslt.Transform.XsltSecurityOptions ToBuilder()
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.DtdMode Dtd { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.FileAccessMode FileAccess { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.FileAccessMode ResultDocumentAccess { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityFeatures Features { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityLimits Limits { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityPolicy Build()
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.SecurityRedaction Redaction { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.UriPolicy ReadRules { get; set; }
-Xslt.Transform.XsltSecurityOptions | public Xslt.XPath.Security.UriPolicy WriteRules { get; set; }
-Xslt.Transform.XsltSecurityOptions | public bool AllowNetwork { get; set; }
-Xslt.Transform.XsltSecurityOptions | public ctor()
-Xslt.Transform.XsltSecurityOptions | public long MaxCharactersFromEntities { get; set; }
-Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions From(Xslt.XPath.Security.SecurityPolicy policy)
-Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Legacy { get; }
-Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Permissive { get; }
-Xslt.Transform.XsltSecurityOptions | public static Xslt.Transform.XsltSecurityOptions Restricted { get; }
 Xslt.Transform.XsltStaticException | public sealed class Xslt.Transform.XsltStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltStaticException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltStreamingStats | public sealed class Xslt.Transform.XsltStreamingStats
@@ -170,8 +149,8 @@ Xslt.Transform.XsltTransformation | public Xslt.Transform.StreamedTransformResul
 Xslt.Transform.XsltTransformation | public Xslt.Transform.StreamedTransformResult TransformTo(System.IO.TextWriter writer)
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform()
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform(System.Threading.CancellationToken cancellationToken)
-Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltSecurityOptions Security { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltStreamingStats StreamingStats { get; }
+Xslt.Transform.XsltTransformation | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.IItem InitialContextItem { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.ISequence InitialMatchSelection { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.QName? InitialFunction { get; set; }

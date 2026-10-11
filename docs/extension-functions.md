@@ -441,7 +441,7 @@ var set = new ExtensionFunctionSetBuilder()
 | `function-available('acme:internal'), function-available('acme:safe')` in the stylesheet | `true true` |
 | `count(function-lookup(QName('urn:acme:fn', 'internal'), 1))`, the same for `safe`, inside `xsl:evaluate` | `0 1` |
 
-Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. Since SEC10a the default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = XsltSecurityOptions.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
+Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. Since SEC10a the default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = SecurityPolicyBuilder.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
 
 ## Using the set from XQuery
 
@@ -461,7 +461,7 @@ var result = exe.Evaluate((IItem?)null);   // hello-world
 
 ## Security
 
-The security model in one paragraph: **extension functions are trusted host code.** The file and network policy (`XsltSecurityOptions`, `SecurityPolicy`) governs what the engine reads on behalf of the stylesheet; it does not constrain what C# code does on its own. A stylesheet author can call every registered function, so an untrusted stylesheet should only run against a set the host is willing to expose. The controls the engine gives the host:
+The security model in one paragraph: **extension functions are trusted host code.** The file and network policy (`SecurityPolicyBuilder`, `SecurityPolicy`) governs what the engine reads on behalf of the stylesheet; it does not constrain what C# code does on its own. A stylesheet author can call every registered function, so an untrusted stylesheet should only run against a set the host is willing to expose. The controls the engine gives the host:
 
 | Control | What it does |
 | --- | --- |

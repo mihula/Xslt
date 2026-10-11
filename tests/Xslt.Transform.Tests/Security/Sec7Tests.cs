@@ -35,7 +35,7 @@ public sealed class Sec7Tests : IDisposable
 
     private string Out(string body, Action<XsltTransformation>? setup = null)
     {
-        var t = T.Compile(T.Body(body), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }, Main).CreateTransformation();
+        var t = T.Compile(T.Body(body), new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
@@ -139,7 +139,7 @@ public sealed class Sec7Tests : IDisposable
         string alias = Path.Combine(_root, "siteAlias");
         if (!TryLinkDirectory(alias, _site)) return;
         string main = new Uri(Path.Combine(alias, "main.xsl")).AbsoluteUri;
-        var t = T.Compile(T.Body($"<xsl:value-of select=\"doc('{new Uri(Path.Combine(alias, "data.xml")).AbsoluteUri}')\"/>"), new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }, main).CreateTransformation();
+        var t = T.Compile(T.Body($"<xsl:value-of select=\"doc('{new Uri(Path.Combine(alias, "data.xml")).AbsoluteUri}')\"/>"), new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }, main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         Assert.Contains("site", t.Transform().Serialize());
     }
@@ -219,7 +219,7 @@ public sealed class Sec7Tests : IDisposable
         Assert.False(SecurityPolicy.Restricted.Write.Overwrite);
         Assert.True(SecurityPolicy.Legacy.Write.Overwrite);
         Assert.True(SecurityPolicy.Permissive.Write.Overwrite);
-        Assert.Equal("XSEC0001", ResultDocument("r.xml", t => t.Security = XsltSecurityOptions.From(SecurityPolicy.Restricted)));
+        Assert.Equal("XSEC0001", ResultDocument("r.xml", t => t.Security = SecurityPolicyBuilder.From(SecurityPolicy.Restricted)));
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public sealed class Sec7Tests : IDisposable
     {
         string sheet = T.Sheet("<xsl:template match=\"/\"><xsl:result-document href=\"s.xml\"><out/></xsl:result-document></xsl:template>").Replace("version=\"2.0\"", "version=\"3.0\"");
         File.WriteAllText(Path.Combine(_site, "s.xml"), "keep");
-        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
+        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
         var t = T.Compile(sheet, o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         t.BaseOutputUri = new Uri(Path.Combine(_site, "out.xml"));
@@ -417,10 +417,10 @@ public sealed class Sec7Tests : IDisposable
     public void PermissiveAndLegacyBehaviourIsUnchanged()
     {
         string secret = new Uri(Path.Combine(_secret, "secret.xml")).AbsoluteUri;
-        Assert.Equal("secret", DocText(secret, t => t.Security = XsltSecurityOptions.Permissive));
+        Assert.Equal("secret", DocText(secret, t => t.Security = SecurityPolicyBuilder.Permissive));
         Assert.Equal("XSEC0001", DocCode(secret));   // legacy default: below the base directory only
         Assert.Equal("site", DocText(SiteUri("data.xml")));
-        Assert.Null(ResultDocument("../secret/w.xml", t => t.Security = XsltSecurityOptions.Permissive));
+        Assert.Null(ResultDocument("../secret/w.xml", t => t.Security = SecurityPolicyBuilder.Permissive));
         Assert.Null(ResultDocument("w2.xml"));
         Assert.Null(ResultDocument("w2.xml"));   // overwrite still allowed
     }

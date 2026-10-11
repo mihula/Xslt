@@ -138,7 +138,7 @@ public sealed record SecurityRedaction
 
 /// <summary>
 /// Immutable security policy shared by XPath, XQuery and XSLT: DTD handling, what the built-in loaders may read and write, resource limits,
-/// feature switches and message redaction. Build one with <c>XsltSecurityOptions.Build()</c> or take a preset: <see cref="Restricted"/> (secure),
+/// feature switches and message redaction. Build one with <c>SecurityPolicyBuilder.Build()</c> or take a preset: <see cref="Restricted"/> (secure),
 /// <see cref="Permissive"/> (trusted input, conformance runners) and <see cref="Legacy"/> (the behaviour before the policy existed). See docs/security.md.
 /// </summary>
 public sealed record SecurityPolicy
@@ -178,7 +178,7 @@ public sealed record SecurityPolicy
         };
     }
 
-    /// <summary>The behaviour before the policy existed (the defaults of <c>new XsltSecurityOptions()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
+    /// <summary>The behaviour before the policy existed (the defaults of <c>new SecurityPolicyBuilder()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
     public static SecurityPolicy Legacy { get; } = new();
 
     /// <summary>Secure preset for untrusted stylesheets and documents: internal DTD subset, reads below the base directories without network, no result-document files, <c>xsl:evaluate</c> and <c>fn:transform</c> off, limits set (enforced progressively by SEC5 to SEC10), paths redacted.</summary>

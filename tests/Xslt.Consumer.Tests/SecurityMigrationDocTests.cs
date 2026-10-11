@@ -26,8 +26,8 @@ public class SecurityMigrationDocTests
     public void Migration_OptOutPresets_AndEditingTheDefault()
     {
         // --- guide: "Opting out"
-        var legacy = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
-        var permissive = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
+        var legacy = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
+        var permissive = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
         var edited = new XsltCompilerOptions();
         edited.Security.AllowedDirectories.Add("/data/shared");
         edited.Security.Features |= SecurityFeatures.DynamicEvaluation;
@@ -42,9 +42,9 @@ public class SecurityMigrationDocTests
     [DocSample("CHANGELOG.md", 1)]
     public void Changelog_OptOutSnippet()
     {
-        var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         Assert.Equal("2", Run(options));
-        options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
+        options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
         Assert.Equal("2", Run(options));
     }
 

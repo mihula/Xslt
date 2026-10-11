@@ -186,10 +186,10 @@ public sealed class CapabilityMatrixTests : IDisposable
             try
             {
                 var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
-                o.Security = XsltSecurityOptions.From(p);
+                o.Security = SecurityPolicyBuilder.From(p);
                 var t = T.Compile(H.Sheet(string.Format(body, uri)), o, Main).CreateTransformation();
                 t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-                t.Security = XsltSecurityOptions.From(p);
+                t.Security = SecurityPolicyBuilder.From(p);
                 return H.Serialize(t.Transform());
             }
             catch (XPathErrorException e) { return e.ErrorCode; }

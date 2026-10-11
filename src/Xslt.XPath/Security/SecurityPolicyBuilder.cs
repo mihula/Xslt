@@ -1,13 +1,13 @@
-using Xslt.XPath.Security;
-
-namespace Xslt.Transform;
+namespace Xslt.XPath.Security;
 
 /// <summary>
-/// Mutable builder of the immutable <see cref="SecurityPolicy"/>: XML parsing limits, which resources the built-in loaders may read and where
-/// <c>xsl:result-document</c> may write. <see cref="Build"/> freezes it, <see cref="ToBuilder"/> and <see cref="From"/> go back. The property defaults of
-/// <c>new XsltSecurityOptions()</c> equal <see cref="SecurityPolicy.Legacy"/>; <see cref="XsltCompilerOptions.Security"/> starts from <see cref="Restricted"/> instead (SEC10a); see docs/security.md. Resolvers and handlers supplied by the host are trusted.
+/// Mutable builder of the immutable <see cref="SecurityPolicy"/>, shared by XSLT, XQuery and schema loading: XML parsing limits, which resources the built-in loaders may read and where
+/// <c>xsl:result-document</c> may write. <see cref="Build"/> freezes it, <see cref="ToBuilder"/> and <see cref="From"/> go back.
+/// An empty builder is <b>not</b> secure: the property defaults of <c>new SecurityPolicyBuilder()</c> equal <see cref="SecurityPolicy.Legacy"/> (the behaviour before the policy existed). Start from
+/// <see cref="Restricted"/> (<c>SecurityPolicyBuilder.Restricted</c>) for untrusted input; <c>XsltCompilerOptions.Security</c> itself starts from <c>Restricted</c> (SEC10a); see docs/security.md.
+/// Resolvers and handlers supplied by the host are trusted.
 /// </summary>
-public sealed class XsltSecurityOptions
+public sealed class SecurityPolicyBuilder
 {
     /// <summary>DOCTYPE handling for every XML input (default <see cref="DtdMode.InternalSubset"/>).</summary>
     public DtdMode Dtd { get; set; } = DtdMode.InternalSubset;
@@ -46,19 +46,19 @@ public sealed class XsltSecurityOptions
     private SecurityPolicy? _source;   // the policy this builder was created from; returned by Build() while nothing was changed (no allocation)
 
     /// <summary>The preset <see cref="SecurityPolicy.Permissive"/> as a builder: everything local is allowed, DTDs with external subsets are loaded; the network stays off. For trusted inputs and conformance testing.</summary>
-    public static XsltSecurityOptions Permissive => From(SecurityPolicy.Permissive);
+    public static SecurityPolicyBuilder Permissive => From(SecurityPolicy.Permissive);
 
-    /// <summary>The preset <see cref="SecurityPolicy.Restricted"/> as a builder: the secure preset for untrusted stylesheets and documents (the default of <see cref="XsltCompilerOptions.Security"/> since SEC10a).</summary>
-    public static XsltSecurityOptions Restricted => From(SecurityPolicy.Restricted);
+    /// <summary>The preset <see cref="SecurityPolicy.Restricted"/> as a builder: the secure preset for untrusted stylesheets and documents (the default of <c>XsltCompilerOptions.Security</c> since SEC10a).</summary>
+    public static SecurityPolicyBuilder Restricted => From(SecurityPolicy.Restricted);
 
     /// <summary>The preset <see cref="SecurityPolicy.Legacy"/> as a builder: the behaviour before SEC10a (files below the base directories for reading and writing, no limits, dynamic evaluation and <c>fn:transform</c> on). The migration path for hosts that relied on the old default.</summary>
-    public static XsltSecurityOptions Legacy => From(SecurityPolicy.Legacy);
+    public static SecurityPolicyBuilder Legacy => From(SecurityPolicy.Legacy);
 
     /// <summary>A builder initialised from <paramref name="policy"/>.</summary>
-    public static XsltSecurityOptions From(SecurityPolicy policy)
+    public static SecurityPolicyBuilder From(SecurityPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        var o = new XsltSecurityOptions
+        var o = new SecurityPolicyBuilder
         {
             Dtd = policy.Dtd,
             MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
@@ -111,12 +111,12 @@ public sealed class XsltSecurityOptions
         && AllowedDirectories.SequenceEqual(s.Read.BaseDirectories) && AllowedOutputDirectories.SequenceEqual(s.Write.BaseDirectories);
 
     /// <summary>An independent builder with the same settings (alias of <see cref="Clone"/>).</summary>
-    public XsltSecurityOptions ToBuilder() => Clone();
+    public SecurityPolicyBuilder ToBuilder() => Clone();
 
     /// <summary>An independent copy (kept for compatibility; see <see cref="ToBuilder"/>).</summary>
-    public XsltSecurityOptions Clone()
+    public SecurityPolicyBuilder Clone()
     {
-        var c = new XsltSecurityOptions
+        var c = new SecurityPolicyBuilder
         {
             Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork,
             ResultDocumentAccess = ResultDocumentAccess, Limits = Limits, Features = Features, Redaction = Redaction,

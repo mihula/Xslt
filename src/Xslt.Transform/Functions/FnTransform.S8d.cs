@@ -288,7 +288,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         var nested = new NestedCompilation(c, access);
         var options = new XsltCompilerOptions
         {
-            Security = XsltSecurityOptions.From(security),
+            Security = SecurityPolicyBuilder.From(security),
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
             AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)

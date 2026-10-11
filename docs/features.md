@@ -9,7 +9,7 @@ A fully managed .NET 10 implementation of XSLT 2.0 / 3.0 and XPath 2.0 / 3.1, wr
 | Assembly | Role | Main entry points |
 | --- | --- | --- |
 | `Xslt.XPath` | XPath 2.0/3.1, Functions and Operators, data model, serializer, streaming cursor | `XPathExpression.Compile`, `StaticContext`, `DynamicContext`, `XdmTreeBuilder`, `XdmSequence` |
-| `Xslt.Transform` | XSLT compiler and transformer on top of it | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `XsltSecurityOptions` |
+| `Xslt.Transform` | XSLT compiler and transformer on top of it | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `SecurityPolicyBuilder` |
 
 Shape of the API: compile once, run many times. `XPathExpression` and `XsltExecutable` are immutable and thread-safe; per-run state (context item, parameters, resolvers, handlers) lives in a `DynamicContext` or in an `XsltTransformation` created with `executable.CreateTransformation()`. Errors carry W3C codes (`XPathStaticException`, `XPathException`, `XsltStaticException`, `XsltDynamicException`; see [architecture.md](architecture.md#error-model)). The library is not on NuGet yet; reference the projects (README, Quick start). Design: [architecture.md](architecture.md), [xslt-architecture.md](xslt-architecture.md).
 
@@ -113,7 +113,7 @@ Methods `xml`, `xhtml`, `html` (4.01), `text`, `json` and `adaptive`, with inden
 
 ### 2.7 Security
 
-Safe by default for untrusted stylesheets and documents; all options are in `XsltSecurityOptions` (`XsltCompilerOptions.Security`, overridable per run with `XsltTransformation.Security`). Defaults: only the internal DTD subset is parsed (no external entities), entity expansion is capped, file reads are limited to the stylesheet directory, the context document directory and `AllowedDirectories`, there is no network access, and `xsl:result-document` writes only under the output base. `xsl:evaluate` can be switched off with `AllowDynamicEvaluation = false`. Violations raise XSEC0001.
+Safe by default for untrusted stylesheets and documents; all options are in `SecurityPolicyBuilder` (`XsltCompilerOptions.Security`, overridable per run with `XsltTransformation.Security`). Defaults: only the internal DTD subset is parsed (no external entities), entity expansion is capped, file reads are limited to the stylesheet directory, the context document directory and `AllowedDirectories`, there is no network access, and `xsl:result-document` writes only under the output base. `xsl:evaluate` can be switched off with `AllowDynamicEvaluation = false`. Violations raise XSEC0001.
 
 ```csharp
 var options = new XsltCompilerOptions { AllowDynamicEvaluation = false };

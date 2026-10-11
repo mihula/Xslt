@@ -116,10 +116,10 @@ public sealed class XQueryCallerSuppliedBaseUriTests : IDisposable
         string xsl = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
         try
         {
-            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.From(Policy(policy)) };
+            var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.From(Policy(policy)) };
             var t = new XsltCompiler(options).Compile(new Uri(new Uri(Path.Combine(_site, "main.xsl")).AbsoluteUri), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
             t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
-            t.Security = XsltSecurityOptions.From(Policy(policy));
+            t.Security = SecurityPolicyBuilder.From(Policy(policy));
             var r = t.Transform();
             return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
         }

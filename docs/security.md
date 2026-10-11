@@ -1,7 +1,7 @@
 # Security model
 
 Since SEC10a the XSLT processor is safe by default: a host that configures nothing gets the `Restricted` preset (reads below the stylesheet directory only, no network,
-no result-document files, `xsl:evaluate` and `fn:transform` off, resource limits, redacted paths). All knobs live in one public class, `XsltSecurityOptions`
+no result-document files, `xsl:evaluate` and `fn:transform` off, resource limits, redacted paths). All knobs live in one public class, `SecurityPolicyBuilder`
 (`XsltCompilerOptions.Security`, copied into the `XsltExecutable`, overridable per run with `XsltTransformation.Security`). Trusted input opts out explicitly,
 see "Default policy and migration (SEC10a)". XPath-only and XQuery hosts get their own default since SEC10b, see "Default for XPath-only and XQuery hosts (SEC10b)".
 
@@ -16,7 +16,7 @@ the stylesheet logic itself and resolvers supplied by the host.
 
 ## Default policy and migration (SEC10a)
 
-**What changed.** `XsltCompilerOptions.Security` used to start as the `Legacy` policy (what `new XsltSecurityOptions()` still is); it now starts as `XsltSecurityOptions.Restricted`
+**What changed.** `XsltCompilerOptions.Security` used to start as the `Legacy` policy (what `new SecurityPolicyBuilder()` still is); it now starts as `SecurityPolicyBuilder.Restricted`
 (`SecurityPolicy.Restricted`, decision brief S1 and SEC10a). A `null` security (compiler options, a run's `Security`, `use-when`, `xsl:import-schema`) also means `Restricted`. Concretely, a stylesheet compiled with
 `new XsltCompiler()` and run with no further setup now has:
 
@@ -34,10 +34,10 @@ the stylesheet logic itself and resolvers supplied by the host.
 
 ```csharp
 // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
-var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
 
 // Trusted, any local file, external DTD subsets, the conformance runners' setting (the network stays off):
-var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
+var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
 
 // Restricted with two things changed: start from the default and edit it
 var options = new XsltCompilerOptions();
@@ -45,8 +45,8 @@ options.Security.AllowedDirectories.Add("/data/shared");
 options.Security.Features |= SecurityFeatures.DynamicEvaluation;   // xsl:evaluate on, everything else as Restricted
 ```
 
-`XsltSecurityOptions.Legacy`, `.Permissive` and `.Restricted` return a fresh builder each time. `Legacy` is the exact old default (the property defaults of `new XsltSecurityOptions()` are unchanged and equal
-`Legacy`, so code that builds its own `XsltSecurityOptions` is not affected; only the starting value of `XsltCompilerOptions.Security` moved). Set the preset on `XsltCompilerOptions.Security` rather than only on the run:
+`SecurityPolicyBuilder.Legacy`, `.Permissive` and `.Restricted` return a fresh builder each time. `Legacy` is the exact old default (the property defaults of `new SecurityPolicyBuilder()` are unchanged and equal
+`Legacy`, so code that builds its own `SecurityPolicyBuilder` is not affected; only the starting value of `XsltCompilerOptions.Security` moved). Set the preset on `XsltCompilerOptions.Security` rather than only on the run:
 `xsl:evaluate` and static expressions are decided at compile time, so `XsltTransformation.Security = Legacy` on an executable compiled under the default does not switch `xsl:evaluate` back on.
 
 **What migrating hosts will hit first** (found while moving the repository's own tests and tools):
@@ -60,7 +60,7 @@ options.Security.Features |= SecurityFeatures.DynamicEvaluation;   // xsl:evalua
 
 **XPath-only and XQuery in SEC10a.** The flip of SEC10a covered XSLT only; XPath-only and XQuery got their default with SEC10b (next section).
 
-**Repository tools and tests.** The conformance runners (`XsltRunner`, `Qt3Runner`, `XsdTestRunner`), `tools/Benchmarks` (`--policy`, default `permissive`) and `StreamBench` name their policy explicitly; `SecurityFuzz` treats "no policy" as `Legacy` for probes and `Permissive` for seed validation. Tests that relied on the old default (several dozen in `Xslt.Transform.Tests`, one in `Xslt.Consumer.Tests`, three in `Xslt.XQuery.Tests`: `xsl:evaluate`, `fn:transform`, result documents without a handler, deep recursion, file-system rule tests) now compile under an explicit `XsltSecurityOptions.Legacy`. New tests: `Security/Hostile/DefaultPolicyTests.cs` (hostile inputs refused with no host configuration, and the opt-outs).
+**Repository tools and tests.** The conformance runners (`XsltRunner`, `Qt3Runner`, `XsdTestRunner`), `tools/Benchmarks` (`--policy`, default `permissive`) and `StreamBench` name their policy explicitly; `SecurityFuzz` treats "no policy" as `Legacy` for probes and `Permissive` for seed validation. Tests that relied on the old default (several dozen in `Xslt.Transform.Tests`, one in `Xslt.Consumer.Tests`, three in `Xslt.XQuery.Tests`: `xsl:evaluate`, `fn:transform`, result documents without a handler, deep recursion, file-system rule tests) now compile under an explicit `SecurityPolicyBuilder.Legacy`. New tests: `Security/Hostile/DefaultPolicyTests.cs` (hostile inputs refused with no host configuration, and the opt-outs).
 
 
 ## Default for XPath-only and XQuery hosts (SEC10b)
@@ -96,7 +96,7 @@ var result = expression.Evaluate(restricted, cancellationToken);   // XSEC0003 a
 
 ## Defaults and options
 
-The "Default" column is the value of the property on a fresh `new XsltSecurityOptions()` builder, which equals `Legacy`; `XsltCompilerOptions.Security` starts from `Restricted` instead (see above).
+The "Default" column is the value of the property on a fresh `new SecurityPolicyBuilder()` builder, which equals `Legacy`; `XsltCompilerOptions.Security` starts from `Restricted` instead (see above).
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -108,14 +108,16 @@ The "Default" column is the value of the property on a fresh `new XsltSecurityOp
 | `ResultDocumentAccess` | `BaseRelative` | Where `xsl:result-document` may write when no `ResultDocumentHandler` is set. `Deny`, `BaseRelative` (under the directory of `BaseOutputUri`, or of the working directory when unset, plus `AllowedOutputDirectories`) or `Unrestricted`. |
 | `AllowedOutputDirectories` | empty | Extra write roots. |
 
-`XsltSecurityOptions.Permissive` returns `Dtd = ExternalSubset`, `FileAccess = Unrestricted`, `ResultDocumentAccess = Unrestricted`
+`SecurityPolicyBuilder.Permissive` returns `Dtd = ExternalSubset`, `FileAccess = Unrestricted`, `ResultDocumentAccess = Unrestricted`
 (network stays off); the W3C conformance runner opts in to it.
 
 ## The policy object (SEC4)
 
-`XsltSecurityOptions` is a mutable builder; `Build()` freezes it into an immutable `SecurityPolicy` (`Xslt.XPath.Security`, in the `Xslt.XPath` assembly) with `Dtd`, `Read`/`Write` (`UriPolicy`), `Limits`, `Features` and `Redaction`;
-`XsltSecurityOptions.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` live in the `Xslt.XPath` assembly and, since the naming pass (api-review step 10), in the namespace `Xslt.XPath.Security` like the rest of the policy (they were in `Xslt.Transform`).
-Presets: `SecurityPolicy.Legacy` (the defaults before SEC10a; the migration preset), `SecurityPolicy.Permissive` (trusted input and conformance runners, `XsltSecurityOptions.Permissive`)
+`SecurityPolicyBuilder` is a mutable builder; `Build()` freezes it into an immutable `SecurityPolicy` (`Xslt.XPath.Security`, in the `Xslt.XPath` assembly) with `Dtd`, `Read`/`Write` (`UriPolicy`), `Limits`, `Features` and `Redaction`;
+
+`SecurityPolicyBuilder` (formerly `XsltSecurityOptions`, in `Xslt.XPath.Security`, usable by XSLT, XQuery and schema loading alike) keeps the semantics of its predecessor: an empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy`, not `Restricted`. Start from `SecurityPolicyBuilder.Restricted` (equivalent to `SecurityPolicyBuilder.From(SecurityPolicy.Restricted)`) for untrusted input. Whether an empty builder should start from `Restricted` is an open owner decision (SECREV2-7) and is not changed here.
+`SecurityPolicyBuilder.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` live in the `Xslt.XPath` assembly and, since the naming pass (api-review step 10), in the namespace `Xslt.XPath.Security` like the rest of the policy (they were in `Xslt.Transform`).
+Presets: `SecurityPolicy.Legacy` (the defaults before SEC10a; the migration preset), `SecurityPolicy.Permissive` (trusted input and conformance runners, `SecurityPolicyBuilder.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set; limits include `MaxSteps`, `WallClockTimeout`, `MaxStringLength` and `MaxSequenceLength` since S1).
 Since SEC10a `XsltCompilerOptions.Security` starts as `Restricted` (XPath-only and XQuery: the default access rules of SEC10b). The policy enforces the DTD mode, the entity cap, file and network access, the `Custom` URI rule, `MaxBytes` and `Features.DynamicEvaluation` (together with `AllowDynamicEvaluation`);
 `MaxSteps`, `WallClockTimeout` and cancellation are enforced since SEC6 (see "Execution budget"); regex timeout, string, sequence and output limits are enforced since SEC5 (see "Resource limits"); `Features.FnTransform`, `Features.DynamicEvaluation`, `RedactPaths`, `MaxExpressionDepth`, `MaxMessages`, `MaxMessageCharacters` and `MaxNestedTransforms` are enforced since SEC9 (see "Nested runs, redaction and messages (SEC9)"). `DynamicContext.Security` is null unless a host or the XSLT run sets it; since SEC8 it also governs `fn:doc`, `unparsed-text*` and `json-doc` outside XSLT (see "XPath-only and XQuery use").
@@ -138,7 +140,7 @@ Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`
 | Redirects | Handled manually, at most `MaxRedirects` (default 3, 0 = none); every hop runs the full check again (scheme, host, port, `Custom`). Same host only unless `FollowCrossHostRedirects`; never to a non-http(s) URI or from https to http. A violation is `XSEC0001`. |
 | Size and time | `MaxBytes` (a larger body is treated as not retrievable, `FODC0002`) and `Timeout` (whole read including redirects and body; expiry is `FODC0002`). |
 
-Builder access: `XsltSecurityOptions.ReadRules` / `WriteRules` carry `Hosts`, `Ports`, `DenyPrivateAddresses`, `MaxRedirects`, `FollowCrossHostRedirects`, `MaxBytes`, `Timeout`, `Overwrite`, `Custom` (the file mode, schemes and directories stay on the builder properties).
+Builder access: `SecurityPolicyBuilder.ReadRules` / `WriteRules` carry `Hosts`, `Ports`, `DenyPrivateAddresses`, `MaxRedirects`, `FollowCrossHostRedirects`, `MaxBytes`, `Timeout`, `Overwrite`, `Custom` (the file mode, schemes and directories stay on the builder properties).
 Behaviour change of this package: with `AllowNetwork = true` and no `Hosts` the network used to be open to every host; it now reads nothing until a host is allowed.
 
 ## Resource limits (SEC5)
@@ -156,13 +158,13 @@ Notes. NonBacktracking is not used: `RegexOptions.NonBacktracking` changes captu
 
 ## Dynamic evaluation
 
-`xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the option itself defaults to `true`, but the default policy (`Restricted`, SEC10a) switches both instructions off, so a host turns them on with `Security = XsltSecurityOptions.Legacy` or `Features |= SecurityFeatures.DynamicEvaluation` / `FnTransform`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`XsltSecurityOptions`), so file and network access stay under the same policy; a nested stylesheet also inherits `AllowDynamicEvaluation` (it cannot run `xsl:evaluate` when the caller may not). `parse-xml()` and `stream-available()` use the DTD mode and the entity expansion limit of the policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope. The policy switches are described next.
+`xsl:evaluate` and `fn:transform` execute text supplied at run time. `XsltCompilerOptions.AllowDynamicEvaluation = false` switches `xsl:evaluate` off (evaluating it is XTDE3175 and `system-property('xsl:supports-dynamic-evaluation')` is `no`); the option itself defaults to `true`, but the default policy (`Restricted`, SEC10a) switches both instructions off, so a host turns them on with `Security = SecurityPolicyBuilder.Legacy` or `Features |= SecurityFeatures.DynamicEvaluation` / `FnTransform`. `fn:transform` runs through `ITransformHook` and takes the security options of the calling run (`SecurityPolicyBuilder`), so file and network access stay under the same policy; a nested stylesheet also inherits `AllowDynamicEvaluation` (it cannot run `xsl:evaluate` when the caller may not). `parse-xml()` and `stream-available()` use the DTD mode and the entity expansion limit of the policy. Executing untrusted stylesheets additionally requires the defaults above; CPU and memory exhaustion by stylesheet logic is out of scope. The policy switches are described next.
 
 ## Nested runs, redaction and messages (SEC9)
 
 **Switches.** `SecurityFeatures.FnTransform` off: `fn:transform` raises `XSEC0005` before it looks at its options (also in XPath-only and XQuery use, where the policy on the `DynamicContext` decides; not catchable by `xsl:try`). `SecurityFeatures.DynamicEvaluation` off, or `AllowDynamicEvaluation = false`: `xsl:evaluate` raises `XTDE3175` (the spec names it, so it is kept and stays catchable) and `system-property('xsl:supports-dynamic-evaluation')` is `no`; this is checked against the policy of the run as well as the compiler's, so a per-run policy can switch it off. `Restricted` has both off; `Permissive` and `Legacy` have both on.
 
-**`fn:load-xquery-module` (XQ8).** The function compiles and runs query text found at run time, so it is dynamic code with its own switch: `SecurityFeatures.LoadXQueryModule` (value 128; a separate flag rather than `DynamicEvaluation`, which means `xsl:evaluate`, so a host can allow one and not the other). Off (`Restricted`): `XSEC0005` before the arguments are looked at, not catchable by `xsl:try` or XQuery `try/catch`. On in `Legacy`, `Permissive` and the `XsltSecurityOptions` defaults. Without an installed engine (`XQueryEngine.Install()`, opt-in; `Xslt.Transform` has no reference to `Xslt.XQuery`) the function raises FOQM0006 and the flag is never consulted. The policy in force is that of the calling context narrowed (`NarrowedBy`) by the policy of the XSLT run, so a loaded module can only narrow it. The module is found by a host `IModuleResolver` (trusted, outside the policy, like `DocumentResolver`) or, without one, by its `location-hints` read through the policy (`FileModuleResolver`, `XSEC0001` on denial, not catchable); with no resolver and no policy no module is found (FOQM0002). The imports of the loaded module are resolved the same way. The module runs in a copy of the caller's context: it shares the `ExecutionBudget` (each load is also one step) and the document and text caches of the policy state. Nesting of loads is bounded (64, `XQDY9001`).
+**`fn:load-xquery-module` (XQ8).** The function compiles and runs query text found at run time, so it is dynamic code with its own switch: `SecurityFeatures.LoadXQueryModule` (value 128; a separate flag rather than `DynamicEvaluation`, which means `xsl:evaluate`, so a host can allow one and not the other). Off (`Restricted`): `XSEC0005` before the arguments are looked at, not catchable by `xsl:try` or XQuery `try/catch`. On in `Legacy`, `Permissive` and the `SecurityPolicyBuilder` defaults. Without an installed engine (`XQueryEngine.Install()`, opt-in; `Xslt.Transform` has no reference to `Xslt.XQuery`) the function raises FOQM0006 and the flag is never consulted. The policy in force is that of the calling context narrowed (`NarrowedBy`) by the policy of the XSLT run, so a loaded module can only narrow it. The module is found by a host `IModuleResolver` (trusted, outside the policy, like `DocumentResolver`) or, without one, by its `location-hints` read through the policy (`FileModuleResolver`, `XSEC0001` on denial, not catchable); with no resolver and no policy no module is found (FOQM0002). The imports of the loaded module are resolved the same way. The module runs in a copy of the caller's context: it shares the `ExecutionBudget` (each load is also one step) and the document and text caches of the policy state. Nesting of loads is bounded (64, `XQDY9001`).
 
 **Nested runs.** `xsl:evaluate` runs inside the calling run (same policy, same budget, same limits). `fn:transform` compiles and runs a new stylesheet, which inherits from the caller:
 
@@ -354,7 +356,7 @@ Findings SECREV2-1 to SECREV2-6 of [security-review-2.md](security-review-2.md) 
 | SECREV2-5 | The width modifier of `format-date`, `format-dateTime` and `format-time` (also the second operand `[Y0001,N]` and `[f001,N]`) and the running length of the result are checked against `MaxStringLength` before the padding is allocated (`XSEC0002`), in both date formatters. |
 | SECREV2-6 | `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available` and `json-doc` redact the text of an error where it is created (`AccessScope.Redact`), not only when it leaves the engine, so `$err:description` of a caught error carries no host path under `RedactPaths`. |
 
-Also fixed (suspected item): the process-wide `WordSets` cache of the schema compiler is cleared at 1024 entries. Open: `UnparsedEntities.EntityCache` (keyed by document, the first run's access rules decide, low), and the standalone `XsdSchemaCompiler.Load` / `SchemaLoadOptions` (File.OpenRead and an unguarded `HttpClient`, RS-02). SECREV2-7 (a bare `new XsltSecurityOptions()` is `Legacy`) is an owner decision and is unchanged. Tests: `Security/Hostile/SecurityReview2Tests.cs` (XSLT) and `Xslt.XQuery.Tests/SecurityReview2Tests.cs`, each bounded to a few seconds.
+Also fixed (suspected item): the process-wide `WordSets` cache of the schema compiler is cleared at 1024 entries. Open: `UnparsedEntities.EntityCache` (keyed by document, the first run's access rules decide, low), and the standalone `XsdSchemaCompiler.Load` / `SchemaLoadOptions` (File.OpenRead and an unguarded `HttpClient`, RS-02). SECREV2-7 (a bare `new SecurityPolicyBuilder()` is `Legacy`) is an owner decision and is unchanged. Tests: `Security/Hostile/SecurityReview2Tests.cs` (XSLT) and `Xslt.XQuery.Tests/SecurityReview2Tests.cs`, each bounded to a few seconds.
 
 ## Execution budget (SEC6)
 
@@ -362,7 +364,7 @@ Stylesheet logic can loop or recurse without bound, so a run can be given an exe
 
 | Part | How to set | Error |
 |---|---|---|
-| Step budget ("fuel") | `SecurityLimits.MaxSteps` (policy `Limits`, `XsltSecurityOptions.Limits`) | `XSEC0003` when exhausted |
+| Step budget ("fuel") | `SecurityLimits.MaxSteps` (policy `Limits`, `SecurityPolicyBuilder.Limits`) | `XSEC0003` when exhausted |
 | Wall-clock timeout | `SecurityLimits.WallClockTimeout`; the clock starts when the run starts | `XSEC0003` |
 | Cancellation | `XsltTransformation.Transform(CancellationToken)` or the `CancellationToken` property (also used by `TransformTo`) | `XSEC0004` (an `OperationCanceledException` from a host callback is mapped to it too) |
 

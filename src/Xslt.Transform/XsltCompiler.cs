@@ -16,9 +16,9 @@ public sealed partial class XsltCompilerOptions
     /// <summary>
     /// Security policy (DTD handling, file and network access, limits, features); see docs/security.md. The executable keeps a copy as the default of its transformations.
     /// The default is the <see cref="SecurityPolicy.Restricted"/> preset (SEC10a): a host that sets nothing gets the secure behaviour. Trusted input:
-    /// assign <see cref="XsltSecurityOptions.Permissive"/> or <see cref="XsltSecurityOptions.Legacy"/>. Null means <see cref="SecurityPolicy.Restricted"/> too.
+    /// assign <see cref="SecurityPolicyBuilder.Permissive"/> or <see cref="SecurityPolicyBuilder.Legacy"/>. Null means <see cref="SecurityPolicy.Restricted"/> too.
     /// </summary>
-    public XsltSecurityOptions Security { get; set; } = XsltSecurityOptions.Restricted;
+    public SecurityPolicyBuilder Security { get; set; } = SecurityPolicyBuilder.Restricted;
 
     /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
     public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();

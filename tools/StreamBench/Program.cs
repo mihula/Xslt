@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Xslt.Transform;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Security;
 
 namespace StreamBench;
 
@@ -85,7 +86,7 @@ public static class Program
         try
         {
             var shape = Shapes.All.First(s => s.Id == m.Shape);
-            var opts = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = m.Mode is "streamed" or "exec" };
+            var opts = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = m.Mode is "streamed" or "exec" };
             var exe = new XsltCompiler(opts).Compile(new Uri("file:///streambench/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(Shapes.Stylesheet(shape))));
             GC.Collect();
             long a0 = GC.GetTotalAllocatedBytes(true);
@@ -94,7 +95,7 @@ public static class Program
             // Both modes hand the file to the stylesheet as the URI parameter $src, which every shape reads with xsl:source-document: in memory the
             // document is loaded as a tree, streamed (StreamingExecution) the executor reads the file through the cursor and builds no tree.
             var t = exe.CreateTransformation();
-            t.Security = XsltSecurityOptions.Permissive;
+            t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
             // memory: Transform() builds the result tree, then it is serialized; exec: streamed input, the result tree is still built (T3 alone);
             // streamed: streamed input and the result serialized while it is produced (T11, TransformTo), no result tree.

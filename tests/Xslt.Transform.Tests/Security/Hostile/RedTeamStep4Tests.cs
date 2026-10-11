@@ -97,10 +97,10 @@ public sealed class RedTeamStep4Tests
     {
         try
         {
-            var options = new XsltCompilerOptions { SchemaAware = true, Security = XsltSecurityOptions.From(policy) };
+            var options = new XsltCompilerOptions { SchemaAware = true, Security = SecurityPolicyBuilder.From(policy) };
             var t = T.Compile(xsl, options, "file:///test/main.xsl").CreateTransformation();
             t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
-            t.Security = XsltSecurityOptions.From(policy);
+            t.Security = SecurityPolicyBuilder.From(policy);
             return H.Serialize(t.Transform());
         }
         catch (XPathErrorException e) { return e.ErrorCode; }

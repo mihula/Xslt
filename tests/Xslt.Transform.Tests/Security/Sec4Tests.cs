@@ -27,7 +27,7 @@ public sealed class Sec4Tests
     [Fact]
     public void Permissive_IsTheOldPermissive()
     {
-        var o = XsltSecurityOptions.Permissive;
+        var o = SecurityPolicyBuilder.Permissive;
         Assert.Equal(DtdMode.ExternalSubset, o.Dtd);
         Assert.Equal(FileAccessMode.Unrestricted, o.FileAccess);
         Assert.Equal(FileAccessMode.Unrestricted, o.ResultDocumentAccess);
@@ -52,19 +52,19 @@ public sealed class Sec4Tests
         Assert.Equal(a.Redaction, b.Redaction);
     }
 
-    [Fact] public void Legacy_EqualsTodaysDefaults() => AssertSame(SecurityPolicy.Legacy, new XsltSecurityOptions().Build());
+    [Fact] public void Legacy_EqualsTodaysDefaults() => AssertSame(SecurityPolicy.Legacy, new SecurityPolicyBuilder().Build());
 
     [Fact]
     public void Presets_RoundTripThroughTheBuilder()
     {
         foreach (var p in new[] { SecurityPolicy.Legacy, SecurityPolicy.Restricted, SecurityPolicy.Permissive })
-            AssertSame(p, XsltSecurityOptions.From(p).Build());
+            AssertSame(p, SecurityPolicyBuilder.From(p).Build());
     }
 
     [Fact]
     public void Builder_MapsEveryMemberIntoThePolicy()
     {
-        var o = new XsltSecurityOptions { Dtd = DtdMode.Prohibit, MaxCharactersFromEntities = 5, FileAccess = FileAccessMode.Deny, AllowNetwork = true, ResultDocumentAccess = FileAccessMode.Unrestricted };
+        var o = new SecurityPolicyBuilder { Dtd = DtdMode.Prohibit, MaxCharactersFromEntities = 5, FileAccess = FileAccessMode.Deny, AllowNetwork = true, ResultDocumentAccess = FileAccessMode.Unrestricted };
         o.AllowedDirectories.Add("/r");
         o.AllowedOutputDirectories.Add("/w");
         var p = o.Build();
@@ -80,7 +80,7 @@ public sealed class Sec4Tests
         Assert.Single(p.Read.BaseDirectories);
         Assert.Equal(2, o.ToBuilder().AllowedDirectories.Count);
         Assert.Equal(2, o.Clone().AllowedDirectories.Count);
-        Assert.Null(new XsltSecurityOptions { MaxCharactersFromEntities = 0 }.Build().Limits.MaxEntityCharacters);
+        Assert.Null(new SecurityPolicyBuilder { MaxCharactersFromEntities = 0 }.Build().Limits.MaxEntityCharacters);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class Sec4Tests
 
     private static string Run(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null)
     {
-        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;

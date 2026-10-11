@@ -1,6 +1,7 @@
 using System.Text;
 using Xslt.XPath.Xdm.Nodes;
 using Xunit;
+using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Streaming;
 
@@ -21,9 +22,9 @@ public class StreamedResultTests : IDisposable
 
     private static XsltTransformation Prepare(string sheet, bool streaming, string input = Input, string version = "3.0")
     {
-        var options = new XsltCompilerOptions { ProcessorVersion = version == "3.0" ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20, StreamingExecution = streaming, Security = XsltSecurityOptions.Permissive };
+        var options = new XsltCompilerOptions { ProcessorVersion = version == "3.0" ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20, StreamingExecution = streaming, Security = SecurityPolicyBuilder.Permissive };
         var t = T.Compile(sheet, options).CreateTransformation();
-        t.Security = XsltSecurityOptions.Permissive;
+        t.Security = SecurityPolicyBuilder.Permissive;
         t.InitialContextItem = XdmTreeBuilder.Parse(input).Root;
         return t;
     }
