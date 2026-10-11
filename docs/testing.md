@@ -16,6 +16,8 @@ Three layers: unit tests (xunit), the W3C QT3 runner for XPath/F&O, and the W3C 
 
 `ApiSurfaceTests` dumps every public type and every public or protected member of `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery` and `Xslt.Transform` by reflection (no packages, offline) into stable, ordinally sorted text and compares it with the committed baseline `tests/Xslt.ApiSurface.Tests/api-baseline/<assembly>.txt`. One line per type and per member, each starting with the full type name, so a git diff of a baseline is the reviewable public diff of a change. Parameter names, default values, constants and base types are part of the dump; nullable annotations, attributes and XML docs are not.
 
+`ClosedDataModelTests` (same project) pins by reflection that the data model is closed to outside implementations (internal abstract member on `ISequence` and `XdmFunctionItem`, no public or protected constructor on a derivable item class). Property accessors count as members of the dump, auto-properties included.
+
 A change to the public surface (also an accidental one: a new `public` type, a member that became internal) fails the test with the removed and added lines. If the change is intended, regenerate the baselines and commit them with the change, reviewing the diff:
 
 ```

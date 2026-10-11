@@ -309,3 +309,40 @@ Sources: [solution-review.md](solution-review.md) 2.2, 2.3 and 5 (recommendation
 - **Order.** Steps 4 to 9 of the internalisation plan (4.2) and the renames and moves of section 3 (Q2 = A) wait for the context refactor (LIM4a, host-services object) and the security work (remaining red-team findings, brief steps 4a to 4e, S1, SEC10a, SEC10b, LIM5), because both change shapes that would otherwise be frozen and then renamed again. They run in one serialised pass with nothing else in flight; see [roadmap.md](roadmap.md) ("Remaining work, in order", item 5). The API snapshot (API1) gives every step of that pass a reviewable public diff.
 - **Smaller items to settle in the same pass** ([solution-review.md](solution-review.md) 2.2 items 5 to 9): error code as a `QName` with namespace, options snapshot at compile time instead of aliasing mutable options, value equality of the policy records, trimming attributes, and three sample hosts built only from the packages before the surface is called frozen (releases stay `0.x` previews until then).
 - **Count correction:** the `Xslt.XPath.Ast` namespace has 92 types (section 1 said 96; R2d counted 92).
+
+## 7. Freeze pass results (steps 4 to 9, 2026-11-16)
+
+The pass ran as one serialised series of small commits ("API step 4" to "API step 9", "API step 6b", the API1-F1 commit, the packaging commit), no behaviour change, no renames. After every step: `dotnet build Xslt.slnx -c Release -warnaserror` (0 warnings), all test projects, the API baselines refreshed with `XSLT_API_UPDATE=1` and the diff reviewed (removals plus the intended additions only), `XSLT_SAMPLES_UPDATE=1` when a guide changed.
+
+**Public surface (types incl. nested, from the API baselines):** 290 before, 141 after (`Xslt.XPath` 176 to 91, `Xslt.Schema` 84 to 21, `Xslt.Transform` 19 to 19 (three removed, three added), `Xslt.XQuery` 11 to 10). The baseline files were blind to every auto-property before this pass (the dump dropped `CompilerGenerated` accessors); the fix is its own commit and added 370 lines of existing surface, so older baseline diffs (steps 4 to 7) understate the removed members.
+
+**API1 findings:**
+
+| Finding | Resolution |
+| --- | --- |
+| F1 raw extension functions | Removed from the guide, kept internal. A public AST-free signature descriptor would duplicate typed delegates with `XdmSequence`/`ISequence`/`object` parameters, `params` and `Returns("...")`, which already give unconverted arguments, variadics and a checked result type, so the redesign was judged larger than the feature. The guide section "Raw access: `XdmSequence` parameters" documents the replacement and has a passing consumer test. |
+| F2 `streaming.md` block 3 | Public replacement `StreamingCursor.Select(string path)`; the sample uses it. |
+| F3 `streaming.md` block 4 (steps, `Axis`, `NodeTest`) | Sample replaced by the path form of the same selection (`Select("/orders/order[@status='shipped']")`); the step-based construction is not public. |
+| F4 `xdm.md` block 6 (`Atomics.Arithmetic/ValueCompare/GeneralCompare`) | Sample rewritten with XPath expressions (cast, arithmetic, comparison, effective boolean value), merged into the casting block; no new API. |
+| F5 `xdm.md` block 9 (`NodeAxes`) | The `NodeAxes` lines were dropped; the `XdmNode` axis methods (`Following()`, `AncestorsOrSelf()`, ...) are shown instead. |
+
+No consumer test is skipped any more (66 tests). `docs/xdm.md` also lost the `Seq` sample line and the internal sequence classes in its diagram, and says that the data model is closed.
+
+**Decisions taken here (all inside the owner decisions of section 6):**
+
+- `ExecutionBudget`, `Serializer31`, `NodeSerialization`, `IResultSink`, `LanguageFeatures`/`LanguageFeatureTable` (recommended Internalize in 1.1) are internal. `XsdSchemaSetBuilder` is internal because its only public member left was `Build()`.
+- `StreamNode` stays public next to `StreamingCursor` and `StreamingOptions`: it is the type of `cursor.Current`, it implements `INode` and carries `Materialize()` and the validity checks that the guide documents. `StreamingOptions.TrackAncestors` and `StreamingCursor.NameTable` became internal (only the internal window layer and `NameMatcher` use them).
+- `PostureProbe` is an expression-level conformance probe, not a stylesheet report, so it is internal and the host-facing report is the new `XsltExecutable.Streamability` (a minimal public type set: `StreamabilityReport`, `StreamabilityEntry`, `StreamabilityVerdict`).
+- The closed data model is enforced by `ClosedDataModelTests` (reflection), because a consumer project cannot express the negative compile check.
+- `XsltFnTransform` is **kept public**. Step 9 classified it as "runner hook installer", but SEC10b (security.md, CHANGELOG, `SecurityMigrationDocTests`) made `XsltFnTransform.Register(policy)` the documented migration path of XPath-only hosts that want `fn:transform`. Internalizing it removes that path without a replacement.
+- The tool `InternalsVisibleTo` grants are conditional on the property `IncludeToolFriends` (default `true`; `false` for pack) instead of on `Configuration`, because `dotnet build -c Release` of the solution must build the tools. `Xslt.Schema` and `Xslt.Transform` got the same tool grants (the tools reach `SchemaValidator`, `PostureProbe`, `NodeSerialization`); the test friends are unconditional. Verified on the packed assemblies by reflection (`InternalsVisibleTo` list) and by a byte search for the tool names; the CI workflow now packs with `IncludeToolFriends=false` (no `--no-build`) and runs the same checks.
+- Dependencies between the four packages are `[x.y.z]` (`Directory.Build.targets`), verified in the nuspec of each package.
+
+**Open items (owner decisions or later passes):**
+
+1. `XsltFnTransform` public or internal (see above); if internal, SEC10b needs another opt-in for XPath-only hosts.
+2. `ExtensionInvokerMode` and the builder method `InvokerMode(...)` stay public: they are documented in the performance section of the guide, and internalizing them touches about 25 xunit theories. Section 1.1 recommended Internalize; decide, then do it together with a guide edit.
+3. `ExtensionTypeMapper<T>`, `ExtensionFunctionDescriptor`, `ExtensionErrorCodes` stay (documented or contract, as 1.1 recommended).
+4. `Xslt.Transform.Serialization.SerializationParameters` (record) next to the `Xslt.XPath.Serialization31` class, `DtdMode`/`FileAccessMode` in namespace `Xslt.Transform`, the four security shapes and every other item of section 3 (renames and moves, Q2 = A) are the next pass.
+5. `Xslt.Schema` types that remain public but whose members expose only simple types now (`ValidatedAttribute`, `SchemaValidatorOptions`) could be reviewed together with section 3.3 (security option shapes).
+6. A flaky pair seen in full runs on this machine: `StreamingMemoryTests.Streaming_retains_no_document_memory_while_tree_retains_a_lot` (known, passes alone) and, once, `HostServicesTests.Setter_ChangesOnlyItsOwnContextAndLaterCopies` and `ResourceLimitTests.F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent` (both pass alone and on rerun; the first reads the static `TransformHookRegistry.Default` that other tests set).
