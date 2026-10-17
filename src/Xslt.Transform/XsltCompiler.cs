@@ -37,7 +37,12 @@ public enum MultipleMatchPolicy
     Fail,
 }
 
-/// <summary>Compiles a stylesheet into an immutable, thread-safe <see cref="XsltExecutable"/>.</summary>
+/// <summary>
+/// Compiles a stylesheet into an immutable, thread-safe <see cref="XsltExecutable"/>. The options are read when <c>Compile</c> is called: every call works on a snapshot of the
+/// <see cref="XsltCompilerOptions"/> object, which also becomes the executable's own copy, so later changes to the options object affect neither a compilation nor an executable. The stylesheet is given as a
+/// <see cref="Stream"/> with its base URI, as <see cref="string"/> or <see cref="TextReader"/> (optional base URI) or as a <see cref="Uri"/> to read. Every overload has a <see cref="CancellationToken"/>
+/// that stops the compilation with <c>XSEC0004</c> between modules and declarations and inside static expressions (<c>use-when</c>, static variables).
+/// </summary>
 public sealed class XsltCompiler
 {
     private readonly XsltCompilerOptions _options;
@@ -45,13 +50,18 @@ public sealed class XsltCompiler
     public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); Functions.XsltXmlParserHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>
-    public XsltExecutable Compile(Uri baseUri, Stream stylesheet)
+    public XsltExecutable Compile(Uri baseUri, Stream stylesheet) => Compile(baseUri, stylesheet, CancellationToken.None);
+
+    /// <summary>As <see cref="Compile(Uri, Stream)"/>; <paramref name="token"/> cancels the compilation with <see cref="SecurityPolicyException"/> (<c>XSEC0004</c>).</summary>
+    public XsltExecutable Compile(Uri baseUri, Stream stylesheet, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var security = _options.Security?.Build() ?? XPath.Security.SecurityPolicy.Restricted;
+        var options = _options.Snapshot(token);
+        options.ThrowIfCancelled();
+        var security = options.Security?.Build() ?? XPath.Security.SecurityPolicy.Restricted;
         StylesheetModel model;
-        try { model = new StylesheetCompiler(_options, security).Compile(baseUri, stylesheet); }
+        try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }
         catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
         {
             // SEC9: the error leaves the compiler without absolute host paths.
@@ -60,7 +70,51 @@ public sealed class XsltCompiler
             if (e.ExplicitErrorName is { } en) redacted.ErrorName = en;
             throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
         }
-        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };
+        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = options };
+    }
+
+    /// <summary>Compiles the stylesheet in <paramref name="stylesheet"/>; <paramref name="baseUri"/> (default: none, so relative <c>xsl:include</c> locations cannot be resolved) is the base URI of the module.</summary>
+    public XsltExecutable Compile(string stylesheet, Uri? baseUri = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(stylesheet);
+        return Compile(new StringReader(stylesheet), baseUri, token);
+    }
+
+    /// <summary>
+    /// Compiles the stylesheet read from <paramref name="stylesheet"/>. It is text, so an <c>encoding</c> in its XML declaration plays no role and is dropped. <paramref name="baseUri"/> is the base URI
+    /// of the module (default: none).
+    /// </summary>
+    public XsltExecutable Compile(TextReader stylesheet, Uri? baseUri = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(stylesheet);
+        var text = DropDeclaredEncoding(stylesheet.ReadToEnd());
+        return Compile(baseUri ?? new Uri("", UriKind.Relative), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)), token);
+    }
+
+    /// <summary>
+    /// Compiles the stylesheet at <paramref name="location"/>, which is its base URI. It is opened by the <see cref="XsltCompilerOptions.StylesheetResolver"/> when one is set, else read from the file system
+    /// (<c>file:</c> URIs only). The host named it, so it is not checked against the security policy (as with a <see cref="Stream"/> the host opened).
+    /// </summary>
+    public XsltExecutable Compile(Uri location, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (!location.IsAbsoluteUri) throw new ArgumentException("The location of the stylesheet must be an absolute URI", nameof(location));
+        Stream? stream = _options.StylesheetResolver?.Invoke(location);
+        if (stream == null)
+        {
+            if (!location.IsFile) throw new ArgumentException($"No StylesheetResolver is set and '{location}' is not a file: URI", nameof(location));
+            stream = File.OpenRead(location.LocalPath);
+        }
+        using (stream) return Compile(location, stream, token);
+    }
+
+    private static string DropDeclaredEncoding(string text)
+    {
+        // The text is already decoded; a declared encoding would make the XML reader decode the UTF-8 bytes handed to it a second time with the wrong table.
+        if (!text.StartsWith("<?xml", StringComparison.Ordinal)) return text;
+        int end = text.IndexOf("?>", StringComparison.Ordinal);
+        if (end < 0) return text;
+        return System.Text.RegularExpressions.Regex.Replace(text[..end], "\\s+encoding\\s*=\\s*(\"[^\"]*\"|'[^']*')", "") + text[end..];
     }
 
     private static string RedactCompileError(string message, XPath.Security.SecurityPolicy security, Uri baseUri) =>

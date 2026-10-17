@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 using Xslt.XPath.Extensions.Discovery;
@@ -15,6 +16,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// A static method takes no <paramref name="target"/>; an instance method needs one. Generic methods, <c>ref</c>/<c>out</c> parameters and
     /// <c>Task</c> results are rejected (<see cref="ExtensionErrorCodes.UnsupportedType"/>, <see cref="ExtensionErrorCodes.AsyncNotSupported"/>).
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Function(string namespaceUri, string name, MethodInfo method, object? target = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(method);
@@ -27,6 +30,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// the provider of the transformation, else <see cref="Services"/>); a missing instance fails the call with <see cref="ExtensionErrorCodes.InstanceUnavailable"/>.
     /// The engine never constructs <typeparamref name="T"/>. <paramref name="configure"/> applies to every function of the type, after the attribute values.
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Type<T>(Action<ExtensionFunctionOptions>? configure = null) where T : class =>
         RegisterType(typeof(T), null, null, configure);
 
@@ -35,6 +40,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// transformations, which must be thread-safe (the host owns thread safety).
     /// </summary>
     [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]   // Type(typeof(X)) binds to the non-generic overload
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Type<T>(T instance, Action<ExtensionFunctionOptions>? configure = null) where T : class
     {
         ArgumentNullException.ThrowIfNull(instance);
@@ -46,6 +53,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// obtained with the given <paramref name="lifetime"/>. The factory receives the service provider (the set's for a singleton, the transformation's
     /// otherwise) and must not return null.
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Type<T>(Func<IServiceProvider?, T> factory, ExtensionLifetime lifetime, Action<ExtensionFunctionOptions>? configure = null) where T : class
     {
         ArgumentNullException.ThrowIfNull(factory);
@@ -56,6 +65,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// Non-generic form of <see cref="Type{T}(Action{ExtensionFunctionOptions}?)"/> (the only one for a static class); <paramref name="instance"/>, when given, binds
     /// the instance methods.
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Type(System.Type type, object? instance = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -69,6 +80,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// <see cref="Type(System.Type, object?, Action{ExtensionFunctionOptions}?)"/> does without an instance: static methods work, instance methods need a service provider.
     /// Types without the namespace attribute are never touched. A rejected signature fails the whole call and registers nothing. Types are processed in ordinal name order.
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder AddAssembly(Assembly assembly, Func<System.Type, bool>? filter = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(assembly);
@@ -143,6 +156,8 @@ public sealed partial class ExtensionFunctionSetBuilder
 public sealed partial class ExtensionNamespaceBuilder
 {
     /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function(string, string, MethodInfo, object?, Action{ExtensionFunctionOptions}?)"/>.</summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionNamespaceBuilder Function(string name, MethodInfo method, object? target = null, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(method);

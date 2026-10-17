@@ -34,7 +34,11 @@ Xslt.Transform.XdmResult | public string Serialize()
 Xslt.Transform.XdmResult | public string Serialize(Xslt.XPath.Serialization31.SerializationParameters parameters)
 Xslt.Transform.XdmResult | public void Serialize(System.IO.TextWriter writer)
 Xslt.Transform.XsltCompiler | public sealed class Xslt.Transform.XsltCompiler
+Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.IO.TextReader stylesheet, System.Uri baseUri = null, System.Threading.CancellationToken token = null)
 Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri baseUri, System.IO.Stream stylesheet)
+Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri baseUri, System.IO.Stream stylesheet, System.Threading.CancellationToken token)
+Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri location, System.Threading.CancellationToken token = null)
+Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(string stylesheet, System.Uri baseUri = null, System.Threading.CancellationToken token = null)
 Xslt.Transform.XsltCompiler | public ctor(Xslt.Transform.XsltCompilerOptions options = null)
 Xslt.Transform.XsltCompilerOptions | public sealed class Xslt.Transform.XsltCompilerOptions
 Xslt.Transform.XsltCompilerOptions | public System.Collections.Generic.IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; }

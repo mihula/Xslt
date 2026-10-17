@@ -93,12 +93,28 @@ public sealed class XQueryCompiler
     public void ClearModuleCache() => _moduleCache.Clear();
 
     /// <summary>Compiles <paramref name="query"/>. Throws <see cref="XPathStaticException"/> for static errors.</summary>
-    public XQueryExecutable Compile(string query)
+    public XQueryExecutable Compile(string query) => Compile(query, CancellationToken.None);
+
+    /// <summary>Compiles the query text read from <paramref name="query"/>.</summary>
+    public XQueryExecutable Compile(TextReader query, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(query);
+        return Compile(query.ReadToEnd(), token);
+    }
+
+    /// <summary>
+    /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.Security.SecurityPolicyException"/>
+    /// (<c>XSEC0004</c>), checked before parsing, after parsing and before the module is analysed; parsing and analysis of one module are not interrupted in the middle. The compiler's properties
+    /// are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
+    /// </summary>
+    public XQueryExecutable Compile(string query, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        XPath.Security.LimitChecks.ThrowIfCancelled(token);
         query = query.Replace("\r\n", "\n").Replace('\r', '\n'); // XML end-of-line handling
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema);
+        XPath.Security.LimitChecks.ThrowIfCancelled(token);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, CompilationScope()) : null);
         var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
@@ -110,9 +126,10 @@ public sealed class XQueryCompiler
     /// <see cref="Compile"/> (<see cref="ModuleResolver"/>, else <see cref="Security"/>). <paramref name="location"/> is the absolute URI the text came from: the base URI of the
     /// module and the origin of its relative location hints. Throws <see cref="XPathStaticException"/> for static errors, XPST0003 when the text is a main module.
     /// </summary>
-    public XQueryLibrary CompileLibrary(string text, string? location = null)
+    public XQueryLibrary CompileLibrary(string text, string? location = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(text);
+        XPath.Security.LimitChecks.ThrowIfCancelled(token);
         var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         var ns = StaticContext.Namespaces.Clone();
         var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema);

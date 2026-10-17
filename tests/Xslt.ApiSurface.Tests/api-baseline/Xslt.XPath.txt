@@ -129,6 +129,7 @@ Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evalua
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem)
 Xslt.XPath.Evaluation.XPathExpression | public override string ToString()
 Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc = null)
+Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc, System.Threading.CancellationToken token)
 Xslt.XPath.Evaluation.XPathExpression | public string Source { get; }
 Xslt.XPath.Evaluation.XPathLanguageVersion | public enum Xslt.XPath.Evaluation.XPathLanguageVersion : int
 Xslt.XPath.Evaluation.XPathLanguageVersion | public const Xslt.XPath.Evaluation.XPathLanguageVersion XPath20 = 20
@@ -394,11 +395,13 @@ Xslt.XPath.Security.UriPolicy | public System.TimeSpan Timeout { get; init; }
 Xslt.XPath.Security.UriPolicy | public Xslt.XPath.Security.FileAccessMode Files { get; init; }
 Xslt.XPath.Security.UriPolicy | public bool AllowsNetwork { get; }
 Xslt.XPath.Security.UriPolicy | public bool DenyPrivateAddresses { get; init; }
+Xslt.XPath.Security.UriPolicy | public bool Equals(Xslt.XPath.Security.UriPolicy other)
 Xslt.XPath.Security.UriPolicy | public bool FollowCrossHostRedirects { get; init; }
 Xslt.XPath.Security.UriPolicy | public bool Overwrite { get; init; }
 Xslt.XPath.Security.UriPolicy | public ctor()
 Xslt.XPath.Security.UriPolicy | public int MaxRedirects { get; init; }
 Xslt.XPath.Security.UriPolicy | public long MaxBytes { get; init; }
+Xslt.XPath.Security.UriPolicy | public override int GetHashCode()
 Xslt.XPath.Security.UriPolicy | public static bool op_Equality(Xslt.XPath.Security.UriPolicy left, Xslt.XPath.Security.UriPolicy right)
 Xslt.XPath.Security.UriPolicy | public static bool op_Inequality(Xslt.XPath.Security.UriPolicy left, Xslt.XPath.Security.UriPolicy right)
 Xslt.XPath.Serialization31.SerializationParameters | public sealed class Xslt.XPath.Serialization31.SerializationParameters

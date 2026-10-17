@@ -606,6 +606,10 @@ var set = new ExtensionFunctionSetBuilder()
 
 Today the declaration only keeps the analysis from reporting `Unknown`: the streaming executor accepts no prefixed function in a streamed body, so even a `Motionless` call runs in memory. No node is ever handed to a host function while streaming. See [streaming-analysis.md](streaming-analysis.md) and [streaming-execution.md](streaming-execution.md).
 
+## Trimming and native AOT
+
+The assemblies are not marked trimmable or AOT-compatible. The registration entry points are annotated so that a consumer who publishes trimmed or AOT gets the warning at the call: the typed `Function<...>(Func<...>)` overloads carry `[RequiresDynamicCode]` (the call is bound with expression trees compiled at run time), and the overloads that take a `Delegate`, a `MethodInfo` or a `Type`, `Type<T>(...)` and `AddAssembly(...)` carry `[RequiresUnreferencedCode]` as well (host types and members are discovered and mapped by reflection, so keep them). Nothing else in the public surface needs dynamic code. XPath, XQuery and XSLT without host extension functions do not use reflection over host types. Marking the assemblies `IsTrimmable` and `IsAotCompatible` is open: it needs a trim-analyzer pass over the whole library.
+
 ## Performance
 
 - **Invokers.** At `Build()` each function gets a plan; the invoker is compiled lazily on the first call with an expression tree (`ExtensionInvokerMode.Compiled`, the default) and falls back to a reflection invoker where dynamic code is unavailable (`RuntimeFeature.IsDynamicCodeCompiled` false). `InvokerMode(ExtensionInvokerMode.Reflection)` selects the reflection invoker explicitly. NativeAOT is not a target. The reflection invoker is about 4 times slower and allocates about 3 times more per call (1.6 us and 208 bytes against 0.4 us and 64 bytes for a string function); results are identical.

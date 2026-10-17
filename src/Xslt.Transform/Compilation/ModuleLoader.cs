@@ -186,6 +186,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
 
     private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null, XElement? preloadedRoot = null)
     {
+        cc.Options.ThrowIfCancelled();   // RT-05: a compilation can be stopped between modules
         var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path), allowPackage: path.Count == 1);
         PrincipalRoot ??= root;
         var own = new List<XElement>();

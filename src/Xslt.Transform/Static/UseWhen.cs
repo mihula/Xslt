@@ -44,6 +44,7 @@ internal static class UseWhen
             dc.SetRootedSecurity(policy, el.Document?.BaseUri is { Length: > 0 } module ? module : null, Functions.NestedCompilation.ScopeOf(cc.Options, policy));
             // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
             if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(policy, null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
+            dc.AttachBudget(cc.Options.CompileToken);   // RT-05: a cancelled compilation also stops a static expression that is still running
             return expression.Evaluate(dc);
         }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }

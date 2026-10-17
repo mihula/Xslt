@@ -86,6 +86,30 @@ public sealed record UriPolicy
             return false;
         }
     }
+
+    /// <summary>
+    /// Value equality: two policies built separately with the same settings are equal. The lists (<see cref="Schemes"/>, <see cref="Hosts"/>, <see cref="Ports"/>, <see cref="BaseDirectories"/>) compare element by element
+    /// in order (host and directory names exactly as written), <see cref="Custom"/> by delegate equality (the same method and target); the record's generated equality would compare the list objects by reference.
+    /// </summary>
+    public bool Equals(UriPolicy? other) =>
+        other is not null
+        && Files == other.Files && DenyPrivateAddresses == other.DenyPrivateAddresses && MaxRedirects == other.MaxRedirects && MaxBytes == other.MaxBytes
+        && Timeout == other.Timeout && FollowCrossHostRedirects == other.FollowCrossHostRedirects && Overwrite == other.Overwrite
+        && Equals(Custom, other.Custom)
+        && Schemes.SequenceEqual(other.Schemes, StringComparer.Ordinal) && Hosts.SequenceEqual(other.Hosts, StringComparer.Ordinal)
+        && Ports.SequenceEqual(other.Ports) && BaseDirectories.SequenceEqual(other.BaseDirectories, StringComparer.Ordinal);
+
+    /// <inheritdoc cref="Equals(UriPolicy?)"/>
+    public override int GetHashCode()
+    {
+        var h = new HashCode();
+        h.Add(Files); h.Add(DenyPrivateAddresses); h.Add(MaxRedirects); h.Add(MaxBytes); h.Add(Timeout); h.Add(FollowCrossHostRedirects); h.Add(Overwrite); h.Add(Custom);
+        foreach (var s in Schemes) h.Add(s, StringComparer.Ordinal);
+        foreach (var s in Hosts) h.Add(s, StringComparer.Ordinal);
+        foreach (var p in Ports) h.Add(p);
+        foreach (var s in BaseDirectories) h.Add(s, StringComparer.Ordinal);
+        return h.ToHashCode();
+    }
 }
 
 /// <summary>Resource limits; null means unlimited. Enforced today: <see cref="MaxEntityCharacters"/> and, since SEC5, <see cref="MaxOutputCharacters"/>, <see cref="MaxStringLength"/>, <see cref="MaxSequenceLength"/> and <see cref="RegexMatchTimeout"/> (the rest arrives with SEC6 to SEC10).</summary>
