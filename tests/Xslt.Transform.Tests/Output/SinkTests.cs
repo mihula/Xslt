@@ -7,10 +7,10 @@ namespace Xslt.Transform.Tests.Output;
 
 public class SinkTests
 {
-    private static string Ser(Action<IResultSink> build, SerializationParameters? p = null)
+    private static string Ser(Action<IResultSink> build, OutputParameters? p = null)
     {
         var w = new StringWriter();
-        var sink = new SerializerSink(w, p ?? new SerializationParameters { OmitXmlDeclaration = true });
+        var sink = new SerializerSink(w, p ?? new OutputParameters { OmitXmlDeclaration = true });
         build(sink);
         sink.Finish();
         return w.ToString();
@@ -37,18 +37,18 @@ public class SinkTests
     [Fact]
     public void Serializer_XmlDeclarationVariants()
     {
-        Assert.Equal("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a/>", Ser(s => { s.StartElement(A); s.EndElement(); }, SerializationParameters.Default));
+        Assert.Equal("<?xml version=\"1.0\" encoding=\"UTF-8\"?><a/>", Ser(s => { s.StartElement(A); s.EndElement(); }, OutputParameters.Default));
         Assert.Equal("<?xml version=\"1.1\" encoding=\"UTF-8\" standalone=\"no\"?><a/>",
-            Ser(s => { s.StartElement(A); s.EndElement(); }, new SerializationParameters { Version = "1.1", Standalone = "no" }));
+            Ser(s => { s.StartElement(A); s.EndElement(); }, new OutputParameters { Version = "1.1", Standalone = "no" }));
     }
 
     [Fact]
     public void Serializer_EmptyResultStillGetsTheDeclaration() =>
-        Assert.Equal("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", Ser(_ => { }, SerializationParameters.Default));
+        Assert.Equal("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", Ser(_ => { }, OutputParameters.Default));
 
     [Fact]
     public void Serializer_TextMethodWritesOnlyText() =>
-        Assert.Equal("ab", Ser(s => { s.StartElement(A); s.Attribute(A, "no"); s.Text("a"); s.Comment("no"); s.Text("b"); s.EndElement(); }, new SerializationParameters { Method = "text" }));
+        Assert.Equal("ab", Ser(s => { s.StartElement(A); s.Attribute(A, "no"); s.Text("a"); s.Comment("no"); s.Text("b"); s.EndElement(); }, new OutputParameters { Method = "text" }));
 
     [Fact]
     public void Serializer_WritesOrderedNamespaceDeclarationsAndAttributes() =>
@@ -189,7 +189,7 @@ public class SinkTests
         const string xml = "<r xmlns:n=\"urn:n\" a=\"1\"><n:c n:k=\"v\">t<!--x--><?p q?></n:c><e/></r>";
         var doc = XdmTreeBuilder.Parse(xml);
         var w = new StringWriter();
-        SerializerSink.Serialize(doc.Root, new SerializationParameters { OmitXmlDeclaration = true }, w);
+        SerializerSink.Serialize(doc.Root, new OutputParameters { OmitXmlDeclaration = true }, w);
         Assert.Equal(xml, w.ToString());
     }
 }

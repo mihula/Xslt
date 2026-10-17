@@ -43,7 +43,7 @@ internal static class H
     /// <summary>Restricted, with the dynamic features on (to exercise nested runs under the other limits).</summary>
     public static SecurityPolicy RestrictedWithDynamic => SecurityPolicy.Restricted with { Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform };
 
-    public static string Serialize(XdmResult r) => r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+    public static string Serialize(XdmResult r) => r.Serialize(r.Output with { OmitXmlDeclaration = true });
 
     /// <summary>Compiles and runs <paramref name="xsl"/> under <paramref name="policy"/> (null: the library default, `Restricted` since SEC10a) and returns the serialized result.</summary>
     public static string Out(string xsl, SecurityPolicy? policy = null, string xml = "<doc/>", Action<XsltTransformation>? setup = null, string baseUri = "file:///test/main.xsl", CancellationToken token = default)

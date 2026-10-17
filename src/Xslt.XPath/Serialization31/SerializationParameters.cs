@@ -41,6 +41,10 @@ public sealed class SerializationParameters
     private string? _version;
     private decimal? _htmlVersion;
     public string Version { get => _version ?? "1.0"; set => _version = value; }
+    /// <summary>True when <see cref="Version"/> was set (the XSLT bridge passes only specified values on).</summary>
+    internal bool HasVersion => _version != null;
+    /// <summary>True when <see cref="HtmlVersion"/> was set.</summary>
+    internal bool HasHtmlVersion => _htmlVersion != null;
     public decimal HtmlVersion { get => _htmlVersion ?? 5.0m; set => _htmlVersion = value; }
     /// <summary>The HTML version that governs the html and xhtml methods: <c>html-version</c>, else (html method only) <c>version</c> when it is numeric, else 5.0.</summary>
     internal decimal EffectiveHtmlVersion =>

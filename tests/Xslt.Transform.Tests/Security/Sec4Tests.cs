@@ -104,7 +104,7 @@ public sealed class Sec4Tests
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     [Fact]

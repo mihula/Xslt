@@ -34,7 +34,7 @@ public class ResultDocumentTests
         Assert.Equal("<p/>", principal.Serialize());
         var d = Assert.Single(docs);
         Assert.Equal("file:///out/sub/a.xml", d.Uri.AbsoluteUri);
-        Assert.Equal("<a/>", d.Result.Serialize(d.Result.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<a/>", d.Result.Serialize(d.Result.Output with { OmitXmlDeclaration = true }));
         Assert.Equal("file:///out/sub/a.xml", d.Result.Root.BaseUri);
     }
 
@@ -83,7 +83,7 @@ public class ResultDocumentTests
     {
         var (_, docs) = Run("", "<xsl:result-document href=\"outer.xml\"><o><xsl:result-document href=\"inner.xml\"><i/></xsl:result-document></o></xsl:result-document>");
         Assert.Equal(["inner.xml", "outer.xml"], docs.Select(d => Path.GetFileName(d.Uri.LocalPath)));
-        Assert.Equal("<o/>", docs[1].Result.Serialize(docs[1].Result.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<o/>", docs[1].Result.Serialize(docs[1].Result.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]

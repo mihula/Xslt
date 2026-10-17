@@ -51,6 +51,6 @@ public class ModuleFragmentTests
         var transformation = T.Compile(document, baseUri: "file:///test/source.xml#s").CreateTransformation();
         transformation.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
         var result = transformation.Transform();
-        Assert.Equal("embedded", result.Serialize(result.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("embedded", result.Serialize(result.Output with { OmitXmlDeclaration = true }));
     }
 }

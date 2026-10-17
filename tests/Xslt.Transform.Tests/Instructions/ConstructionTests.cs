@@ -295,7 +295,7 @@ public class ConstructionTests
             var t = exe.CreateTransformation();
             t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         Assert.Equal(Enumerable.Range(0, 16).Select(i => i.ToString()), results);
     }

@@ -7,9 +7,9 @@ namespace Xslt.Transform;
 /// <summary>A result tree (a document node) together with the serialization parameters that apply to it.</summary>
 public sealed class XdmResult
 {
-    public XdmResult(XdmDocument document, SerializationParameters serialization)
+    internal XdmResult(XdmDocument document, OutputParameters output)
     {
-        Document = document; Serialization = serialization;
+        Document = document; Output = output;
     }
 
     /// <summary>The result tree.</summary>
@@ -18,7 +18,15 @@ public sealed class XdmResult
     public XdmNode Root => Document.Root;
     /// <summary>The result as a sequence (one document node).</summary>
     public XdmSequence Items => XdmSequence.Of(Root);
-    public SerializationParameters Serialization { get; }
+    /// <summary>The XSLT output definition that applies to this result (<c>xsl:output</c>, overridden by <c>xsl:result-document</c>), with absent versus specified kept apart.</summary>
+    internal OutputParameters Output { get; }
+
+    /// <summary>
+    /// The effective serialization parameters of this result (the stylesheet's <c>xsl:output</c> with its defaults resolved: an unspecified method reads as <c>xml</c>, an unspecified
+    /// <c>omit-xml-declaration</c> as false) as the one public parameter type of the library. A new object on every call: changing it changes nothing; pass it to
+    /// <see cref="Serialize(Xslt.XPath.Serialization31.SerializationParameters)"/> to serialize with a changed copy.
+    /// </summary>
+    public Xslt.XPath.Serialization31.SerializationParameters Serialization => ItemSerialization.ToSer31(Output);
 
     /// <summary>
     /// The items the invocation delivered before they were wrapped in <see cref="Document"/>: the result of the initial function
@@ -51,12 +59,12 @@ public sealed class XdmResult
         return w.ToString();
     }
 
-    public void Serialize(TextWriter writer) => Write(Serialization, writer);
+    public void Serialize(TextWriter writer) => Write(Output, writer);
 
     /// <summary>SECREV2-3: the most characters <see cref="Serialize()"/> may write (<c>MaxOutputCharacters</c> of the run that made this result), counting what the serializer adds (indentation); null: no limit.</summary>
     internal long? SerializedLimit { get; set; }
 
-    private void Write(SerializationParameters parameters, TextWriter writer)
+    private void Write(OutputParameters parameters, TextWriter writer)
     {
         ThrowIfStreamed();
         if (SerializedLimit is { } limit && parameters.Indent) writer = new Output.LimitedTextWriter(writer, limit);   // only indentation adds text that the tree count cannot see; no wrapper (no allocation) otherwise
@@ -67,7 +75,14 @@ public sealed class XdmResult
     }
 
     /// <summary>Serializes with explicit parameters (for example without the XML declaration).</summary>
-    public string Serialize(SerializationParameters parameters)
+    public string Serialize(Xslt.XPath.Serialization31.SerializationParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters);
+        return Serialize(ItemSerialization.FromSer31(parameters));
+    }
+
+    /// <summary>Serializes with an XSLT output definition (internal: tests and the engine).</summary>
+    internal string Serialize(OutputParameters parameters)
     {
         using var w = new StringWriter();
         Write(parameters, w);

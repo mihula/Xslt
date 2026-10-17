@@ -17,7 +17,7 @@ public sealed class Sec5Tests
         var t = T.Compile(T.Body(body), o).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private static string Code(string body, SecurityLimits? limits = null)

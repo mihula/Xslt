@@ -200,7 +200,7 @@ public class LoadingTests
             var t = exe.CreateTransformation();
             t.InitialContextItem = XdmTreeBuilder.Parse("<d/>").Root;
             var r = t.Transform();
-            Assert.Equal("from-disk", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+            Assert.Equal("from-disk", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
         }
         finally { Directory.Delete(dir, true); }
     }

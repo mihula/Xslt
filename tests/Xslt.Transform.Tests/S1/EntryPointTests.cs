@@ -151,7 +151,7 @@ public class EntryPointTests
     public void InitialFunction_NodeResult_IsWrappedInADocument()
     {
         var r = Call("node", XsString.Of("x"));
-        Assert.Equal("<r>x</r>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<r>x</r>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]

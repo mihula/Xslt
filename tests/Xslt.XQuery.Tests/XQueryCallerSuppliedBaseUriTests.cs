@@ -122,7 +122,7 @@ public sealed class XQueryCallerSuppliedBaseUriTests : IDisposable
             t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
             t.Security = SecurityPolicyBuilder.From(Policy(policy));
             var r = t.Transform();
-            return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true });
         }
         catch (XPathErrorException e) { return e.ErrorCode; }
     }

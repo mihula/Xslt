@@ -67,7 +67,7 @@ public class ModeDeclarationTests
         t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<a>x</a>").Root;
         var r = t.Transform();
-        Assert.Equal("<a>x</a>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<a>x</a>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     // ---------------------------------------------------------------- multiple matches and typed
@@ -188,7 +188,7 @@ public class ModeDeclarationTests
         t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse(Doc).Root;
         var r = t.Transform();
-        Assert.Equal("<out>X</out>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<out>X</out>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     // ---------------------------------------------------------------- XSLT 2.0 mode refuses all of it

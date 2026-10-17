@@ -142,7 +142,7 @@ public class SC11bTests
         var t = T.Compile(xsl, new XsltCompilerOptions { SchemaAware = true }).CreateTransformation();
         t.InitialContextItem = Validated(Inst, Set);
         var r = t.Transform();
-        Assert.Equal("true true true false", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("true true true false", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]

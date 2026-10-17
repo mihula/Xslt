@@ -468,7 +468,7 @@ public class DynamicValidationTests
                 var t = T.Compile(xsl, Aware(TestSchema, XsltProcessorVersion.Xslt30), baseUri).CreateTransformation();
                 t.InitialContextItem = Validated();
                 var r = t.Transform();
-                return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+                return r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }
             Assert.Equal("false", Go("", "good.xml"));
             Assert.Equal("true", Go("validation=\"strict\"", "good.xml"));
@@ -481,7 +481,7 @@ public class DynamicValidationTests
             var t2 = T.Compile(xsl2, Aware(TestSchema, XsltProcessorVersion.Xslt30), baseUri).CreateTransformation();
             t2.InitialContextItem = Validated();
             var r2 = t2.Transform();
-            Assert.Equal("false", r2.Serialize(r2.Serialization with { OmitXmlDeclaration = true }));
+            Assert.Equal("false", r2.Serialize(r2.Output with { OmitXmlDeclaration = true }));
         }
         finally { Directory.Delete(dir, true); }
     }

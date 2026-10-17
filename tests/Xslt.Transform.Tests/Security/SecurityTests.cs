@@ -40,7 +40,7 @@ public sealed class SecurityTests : IDisposable
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? Code(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null)
@@ -56,7 +56,7 @@ public sealed class SecurityTests : IDisposable
         var t = T.Compile(sheet, o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? CodeOfSheet(string sheet, Action<XsltCompilerOptions>? options = null)
@@ -334,6 +334,6 @@ public sealed class SecurityTests : IDisposable
         o.Security.FileAccess = FileAccessMode.Deny;   // later changes do not affect the compiled executable
         var t = exe.CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-        Assert.Equal("secret", t.Transform().Serialize(new Xslt.Transform.Serialization.SerializationParameters { OmitXmlDeclaration = true }));
+        Assert.Equal("secret", t.Transform().Serialize(new Xslt.Transform.Serialization.OutputParameters { OmitXmlDeclaration = true }));
     }
 }

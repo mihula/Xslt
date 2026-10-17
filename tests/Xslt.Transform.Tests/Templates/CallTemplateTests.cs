@@ -82,6 +82,6 @@ public class CallTemplateTests
         t.InitialTemplate = new QName("", "main");
         t.Parameters[new QName("", "p")] = XsString.Of("v");
         var r = t.Transform();
-        Assert.Equal("p=v", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("p=v", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 }

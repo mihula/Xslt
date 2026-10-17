@@ -282,7 +282,7 @@ public sealed class XQ8XsltHookTests : IDisposable
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true });
     }
 
     private static string? Code(string xsl, Action<XsltTransformation>? setup = null)

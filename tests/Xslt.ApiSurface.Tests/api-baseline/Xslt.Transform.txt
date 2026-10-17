@@ -5,52 +5,6 @@ Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPo
 Xslt.Transform.PackageVersionPolicy | public enum Xslt.Transform.PackageVersionPolicy : int
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Highest = 0
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Lowest = 1
-Xslt.Transform.Serialization.SerializationParameters | public sealed class Xslt.Transform.Serialization.SerializationParameters : System.IEquatable<Xslt.Transform.Serialization.SerializationParameters>
-Xslt.Transform.Serialization.SerializationParameters | public System.Collections.Generic.IReadOnlyDictionary<int, string> CharacterMap { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.QName> CdataSectionElements { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Xdm.QName> SuppressIndentation { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public Xslt.Transform.Serialization.SerializationParameters Overlay(Xslt.Transform.Serialization.SerializationParameters over)
-Xslt.Transform.Serialization.SerializationParameters | public bool AllowDuplicateNames { get; }
-Xslt.Transform.Serialization.SerializationParameters | public bool EscapeUriAttributes { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool ImplicitXhtmlAsXml { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool IncludeContentType { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool Indent { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool OmitXmlDeclaration { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool UndeclarePrefixes { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? AllowDuplicateNamesRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? BuildTreeRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? ByteOrderMarkRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? EscapeUriAttributesRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? IncludeContentTypeRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? IndentRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? OmitXmlDeclarationRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public bool? UndeclarePrefixesRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public ctor()
-Xslt.Transform.Serialization.SerializationParameters | public static Xslt.Transform.Serialization.SerializationParameters Default { get; }
-Xslt.Transform.Serialization.SerializationParameters | public static bool op_Equality(Xslt.Transform.Serialization.SerializationParameters left, Xslt.Transform.Serialization.SerializationParameters right)
-Xslt.Transform.Serialization.SerializationParameters | public static bool op_Inequality(Xslt.Transform.Serialization.SerializationParameters left, Xslt.Transform.Serialization.SerializationParameters right)
-Xslt.Transform.Serialization.SerializationParameters | public string DoctypePublic { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string DoctypePublicRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string DoctypeSystem { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string DoctypeSystemRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string Encoding { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string EncodingRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string HtmlVersionRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string InvalidValue { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string ItemSeparator { get; }
-Xslt.Transform.Serialization.SerializationParameters | public string ItemSeparatorRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string JsonNodeOutputMethod { get; }
-Xslt.Transform.Serialization.SerializationParameters | public string JsonNodeOutputMethodRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string MediaType { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string MediaTypeRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string Method { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string MethodRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string NormalizationForm { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string NormalizationFormRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string Standalone { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string StandaloneRaw { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string Version { get; init; }
-Xslt.Transform.Serialization.SerializationParameters | public string VersionRaw { get; init; }
 Xslt.Transform.StreamabilityEntry | public sealed class Xslt.Transform.StreamabilityEntry : System.IEquatable<Xslt.Transform.StreamabilityEntry>
 Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamabilityVerdict Verdict { get; init; }
 Xslt.Transform.StreamabilityEntry | public ctor(string Construct, int Line, Xslt.Transform.StreamabilityVerdict Verdict)
@@ -70,15 +24,14 @@ Xslt.Transform.StreamedTransformResult | public bool Streamed { get; }
 Xslt.Transform.StreamedTransformResult | public ctor()
 Xslt.Transform.StreamedTransformResult | public string FallbackReason { get; }
 Xslt.Transform.XdmResult | public sealed class Xslt.Transform.XdmResult
-Xslt.Transform.XdmResult | public Xslt.Transform.Serialization.SerializationParameters Serialization { get; }
+Xslt.Transform.XdmResult | public Xslt.XPath.Serialization31.SerializationParameters Serialization { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.ISequence ResultSequence { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.XdmSequence Items { get; }
 Xslt.Transform.XdmResult | public bool IsStreamed { get; }
-Xslt.Transform.XdmResult | public ctor(Xslt.XPath.Xdm.Nodes.XdmDocument document, Xslt.Transform.Serialization.SerializationParameters serialization)
 Xslt.Transform.XdmResult | public string Serialize()
-Xslt.Transform.XdmResult | public string Serialize(Xslt.Transform.Serialization.SerializationParameters parameters)
+Xslt.Transform.XdmResult | public string Serialize(Xslt.XPath.Serialization31.SerializationParameters parameters)
 Xslt.Transform.XdmResult | public void Serialize(System.IO.TextWriter writer)
 Xslt.Transform.XsltCompiler | public sealed class Xslt.Transform.XsltCompiler
 Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri baseUri, System.IO.Stream stylesheet)
@@ -138,7 +91,7 @@ Xslt.Transform.XsltTransformation | public System.Collections.Generic.IDictionar
 Xslt.Transform.XsltTransformation | public System.Collections.Generic.IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> TunnelParameters { get; }
 Xslt.Transform.XsltTransformation | public System.Collections.Generic.IList<Xslt.XPath.Xdm.ISequence> InitialFunctionArguments { get; }
 Xslt.Transform.XsltTransformation | public System.Func<System.Uri, System.IO.TextReader> UnparsedTextResolver { get; set; }
-Xslt.Transform.XsltTransformation | public System.Func<System.Uri, Xslt.Transform.Serialization.SerializationParameters, System.IO.TextWriter> ResultDocumentWriter { get; set; }
+Xslt.Transform.XsltTransformation | public System.Func<System.Uri, Xslt.XPath.Serialization31.SerializationParameters, System.IO.TextWriter> ResultDocumentWriter { get; set; }
 Xslt.Transform.XsltTransformation | public System.Func<string, System.IO.Stream> StreamResolver { get; set; }
 Xslt.Transform.XsltTransformation | public System.Func<string, Xslt.XPath.Xdm.INode> DocumentResolver { get; set; }
 Xslt.Transform.XsltTransformation | public System.Func<string, Xslt.XPath.Xdm.ISequence> CollectionResolver { get; set; }

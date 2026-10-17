@@ -40,7 +40,7 @@ public sealed class Sec7Tests : IDisposable
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? Code(string body, Action<XsltTransformation>? setup = null)

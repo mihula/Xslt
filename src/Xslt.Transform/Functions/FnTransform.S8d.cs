@@ -203,7 +203,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         main = t.Transform();
 
         // ---- the delivered map
-        SerializationParameters? overrides = serializationParams == null ? null : ToSerializationParameters(serializationParams[0]);
+        OutputParameters? overrides = serializationParams == null ? null : ToSerializationParameters(serializationParams[0]);
         var builder = new XdmMap.Builder();
         if (Delivers(main, delivery)) Deliver(builder, baseOutput ?? "output", main, isPrincipal: true);
         foreach (var (uri, result) in secondary) Deliver(builder, uri, result, isPrincipal: false);
@@ -213,7 +213,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         {
             ISequence value = delivery switch
             {
-                "serialized" => XsString.Of(overrides == null ? result.Serialize() : result.Serialize(result.Serialization.Overlay(overrides))),
+                "serialized" => XsString.Of(overrides == null ? result.Serialize() : result.Serialize(result.Output.Overlay(overrides))),
                 "raw" when isPrincipal && result.ResultSequence != null => ClosedOver(result.ResultSequence, t.RunGlobalContext),
                 _ => result.Root,
             };
@@ -344,7 +344,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ serialization parameters
 
-    private static SerializationParameters ToSerializationParameters(IItem item)
+    private static OutputParameters ToSerializationParameters(IItem item)
     {
         if (item is INode node) return ParameterDocuments.FromDocument(node);
         var map = (XdmMap)item;

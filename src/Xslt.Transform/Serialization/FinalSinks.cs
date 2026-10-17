@@ -14,7 +14,7 @@ internal interface IFinalResultSink : IResultSink
     bool HasContent { get; }
 
     /// <summary>Completes the result and wraps it, with the serialization parameters that apply to it.</summary>
-    XdmResult Complete(SerializationParameters parameters);
+    XdmResult Complete(OutputParameters parameters);
 }
 
 /// <summary>Chooses the sink for a final result (work package S7).</summary>
@@ -32,7 +32,7 @@ internal static class FinalSinks
     /// items (<see cref="ItemResultSink"/>) when the result is not built as a tree (<c>build-tree="no"</c>, or the <c>json</c> and
     /// <c>adaptive</c> methods), otherwise the tree-building sink behind a <see cref="GuardedFinalSink"/> (item-separator, SENR0001 for a map).
     /// </summary>
-    public static IFinalResultSink Create(SerializationParameters p, string? baseUri, bool xslt30, bool schemaAware = false)
+    public static IFinalResultSink Create(OutputParameters p, string? baseUri, bool xslt30, bool schemaAware = false)
     {
         // SC11b: a schema-aware stylesheet builds its result tree with the type annotations (AnnotatingFinalResultSink); the default path is unchanged.
         if (!xslt30) return schemaAware ? AnnotationFactory.NewFinal(baseUri) : new FinalResultSink(baseUri);
@@ -53,7 +53,7 @@ internal sealed class GuardedFinalSink(IFinalResultSink inner, string? separator
 
     public bool HasContent => inner.HasContent;
 
-    public XdmResult Complete(SerializationParameters parameters) => inner.Complete(parameters);
+    public XdmResult Complete(OutputParameters parameters) => inner.Complete(parameters);
 
     public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
     public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) => inner.TypedAttribute(name, value, type);
@@ -117,7 +117,7 @@ internal sealed class ItemResultSink(string? baseUri) : IFinalResultSink
         }
     }
 
-    public XdmResult Complete(SerializationParameters parameters)
+    public XdmResult Complete(OutputParameters parameters)
     {
         var items = _items.Result();
         var tree = new TreeSink(baseUri);

@@ -33,7 +33,7 @@ internal static class T
     public static string Out(string xsl, string xml = "<doc/>", Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null)
     {
         var r = Run(xsl, xml, setup, options);
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     /// <summary>Output of a stylesheet that only has one template matching "/" with the given body.</summary>

@@ -157,7 +157,7 @@ public class ExtensionStreamabilityTests
                 t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
                 var r = t.Transform();
                 streamed = t.StreamingStats.Streamed;
-                return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+                return r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }
             var mem = Run(null, false, out var s0);
             var plain = Run(null, true, out var s1);

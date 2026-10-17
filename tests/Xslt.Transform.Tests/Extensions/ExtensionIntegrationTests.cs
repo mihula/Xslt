@@ -215,7 +215,7 @@ public class ExtensionIntegrationTests
                 var t = exe.CreateTransformation();
                 t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
                 var r = t.Transform();
-                results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+                results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }
         });
         Assert.All(results, r => Assert.Equal("AB42true", r));

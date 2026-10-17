@@ -11,16 +11,16 @@ namespace Xslt.Transform.Serialization;
 internal sealed class SerializerSink : FixupSink
 {
     private readonly TextWriter _w;
-    private readonly SerializationParameters _p;
+    private readonly OutputParameters _p;
     private readonly List<SerEvent> _events = [];
 
-    public SerializerSink(TextWriter writer, SerializationParameters parameters)
+    public SerializerSink(TextWriter writer, OutputParameters parameters)
     {
         _w = writer; _p = parameters;
     }
 
     /// <summary>Serializes a node (document: its children) with the given parameters.</summary>
-    public static void Serialize(INode node, SerializationParameters parameters, TextWriter writer)
+    public static void Serialize(INode node, OutputParameters parameters, TextWriter writer)
     {
         var sink = new SerializerSink(writer, parameters);
         NodeCopier.Copy(sink, node, true);
@@ -84,7 +84,7 @@ internal sealed class FinalResultSink : TreeSink, IFinalResultSink
     }
 
     /// <summary>Completes the tree and wraps it, with the recorded events, as a result.</summary>
-    public XdmResult Complete(SerializationParameters parameters) => new(Complete(), parameters) { Events = _events };
+    public XdmResult Complete(OutputParameters parameters) => new(Complete(), parameters) { Events = _events };
 }
 
 /// <summary>
@@ -121,5 +121,5 @@ internal sealed class AnnotatingFinalResultSink : AnnotatingTreeSink, IFinalResu
         base.EmitProcessingInstruction(target, data);
     }
 
-    public XdmResult Complete(SerializationParameters parameters) => new(Complete(), parameters) { Events = _events };
+    public XdmResult Complete(OutputParameters parameters) => new(Complete(), parameters) { Events = _events };
 }

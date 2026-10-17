@@ -17,7 +17,7 @@ internal sealed class StylesheetModel
     public GlobalVariable[] Globals { get; }
     public IReadOnlyDictionary<QName, AttributeSet> AttributeSets { get; }
     public SourceWhitespaceRules? Whitespace { get; }
-    public SerializationParameters Output { get; }
+    public OutputParameters Output { get; }
     /// <summary>The merged output definitions (unnamed, named, character maps) for xsl:result-document.</summary>
     public OutputDefinitions Outputs { get; init; } = OutputDefinitions.Empty;
     /// <summary>The declared keys by name (WP-B3).</summary>
@@ -60,7 +60,7 @@ internal sealed class StylesheetModel
 
     public StylesheetModel(
         Dictionary<QName, RuleEntry[]> modes, RuleEntry[] allModeRules, Dictionary<QName, TemplateRule> named, GlobalVariable[] globals,
-        Dictionary<QName, AttributeSet> attributeSets, SourceWhitespaceRules? whitespace, SerializationParameters output)
+        Dictionary<QName, AttributeSet> attributeSets, SourceWhitespaceRules? whitespace, OutputParameters output)
     {
         _modes = modes.ToDictionary(kv => kv.Key, kv => new RuleSet(kv.Value)); _allModeRules = new RuleSet(allModeRules); NamedTemplates = named; Globals = globals;
         AttributeSets = attributeSets; Whitespace = whitespace; Output = output;

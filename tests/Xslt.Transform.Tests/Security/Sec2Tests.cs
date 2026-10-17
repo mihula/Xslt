@@ -34,7 +34,7 @@ public sealed class Sec2Tests : IDisposable
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? Code(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null, string xml = "<doc/>")

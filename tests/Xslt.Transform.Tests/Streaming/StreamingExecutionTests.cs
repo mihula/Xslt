@@ -39,7 +39,7 @@ public class StreamingExecutionTests : IDisposable
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
         setup?.Invoke(t);
         var r = t.Transform();
-        return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);
+        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
     }
 
     /// <summary>Runs in memory and streamed, asserts the same output and returns the streamed stats.</summary>

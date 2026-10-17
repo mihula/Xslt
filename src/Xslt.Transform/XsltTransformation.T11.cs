@@ -16,7 +16,7 @@ public sealed class StreamedTransformResult
 
 public sealed partial class XsltTransformation
 {
-    private Func<SerializationParameters, TextWriter>? _principalWriterFactory;
+    private Func<OutputParameters, TextWriter>? _principalWriterFactory;
     private TextWriter? _principalWriter;
     private string? _principalFallback;
 
@@ -27,7 +27,7 @@ public sealed partial class XsltTransformation
     /// the result as before (<see cref="ResultDocumentHandler"/>, or the file system for a <c>file:</c> URI). Without this property, an eligible
     /// result for a <c>file:</c> URI is still written to the file incrementally when no <see cref="ResultDocumentHandler"/> is set.
     /// </summary>
-    public Func<Uri, SerializationParameters, TextWriter?>? ResultDocumentWriter { get; set; }
+    public Func<Uri, Xslt.XPath.Serialization31.SerializationParameters, TextWriter?>? ResultDocumentWriter { get; set; }
 
     /// <summary>
     /// Runs the transformation and writes the principal result to <paramref name="writer"/> with the stylesheet's serialization parameters. With
@@ -53,10 +53,10 @@ public sealed partial class XsltTransformation
     }
 
     /// <summary>The byte encoding of <see cref="TransformTo(Stream)"/>: the <c>encoding</c> parameter; UTF-8 (also when named) without a byte order mark, which only <c>byte-order-mark</c> adds.</summary>
-    private static System.Text.Encoding StreamEncoding(SerializationParameters p) =>
+    private static System.Text.Encoding StreamEncoding(OutputParameters p) =>
         p.Encoding.Trim().Equals("UTF-8", StringComparison.OrdinalIgnoreCase) ? new System.Text.UTF8Encoding(false) : ResultDocumentInstruction.EncodingOf(p);
 
-    private StreamedTransformResult TransformToCore(Func<SerializationParameters, TextWriter> factory, bool owned)
+    private StreamedTransformResult TransformToCore(Func<OutputParameters, TextWriter> factory, bool owned)
     {
         _principalWriterFactory = factory; _principalWriter = null; _principalFallback = null;
         try
@@ -64,7 +64,7 @@ public sealed partial class XsltTransformation
             var result = OnLargeStack(Run);
             if (!result.IsStreamed)
             {
-                _principalWriter ??= factory(result.Serialization);
+                _principalWriter ??= factory(result.Output);
                 result.Serialize(_principalWriter);
             }
             _principalWriter?.Flush();
@@ -78,7 +78,7 @@ public sealed partial class XsltTransformation
     }
 
     /// <summary>The sink of the principal result: the streaming sink when the host asked for streamed output and the output definition is eligible, otherwise the usual one.</summary>
-    private IFinalResultSink CreatePrincipalSink(StylesheetModel model, SerializationParameters output)
+    private IFinalResultSink CreatePrincipalSink(StylesheetModel model, OutputParameters output)
     {
         bool v30 = model.ProcessorVersion == XsltProcessorVersion.Xslt30;
         if (_principalWriterFactory is { } factory)
@@ -91,10 +91,10 @@ public sealed partial class XsltTransformation
     }
 
     /// <summary>The opener of a secondary result that can be serialized incrementally, or null (build the tree, then <see cref="ResultDocumentHandler"/> or the file).</summary>
-    internal Func<TextWriter>? StreamingResultDocumentOpener(Runtime.RunState run, Uri uri, SerializationParameters p, bool v30)
+    internal Func<TextWriter>? StreamingResultDocumentOpener(Runtime.RunState run, Uri uri, OutputParameters p, bool v30)
     {
         if (!v30 || !run.Model.StreamingExecution || !StreamingResultSink.Eligibility(p, out _)) return null;
-        if (ResultDocumentWriter?.Invoke(uri, p) is { } writer) return () => writer;
+        if (ResultDocumentWriter is { } rdw && rdw(uri, ItemSerialization.ToSer31(p)) is { } writer) return () => writer;
         if (ResultDocumentHandler != null || !uri.IsFile) return null;
         if (run.Access.DenyWrite(uri) is { } reason) throw new XsltDynamicException("XSEC0001", $"Access denied: {reason}");
         return () => ResultDocumentInstruction.OpenFile(uri, p, run.Access);

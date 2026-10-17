@@ -189,7 +189,7 @@ public class ExtensionFixtureTests
             t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
             var r = t.Transform();
-            return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);
+            return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
         }
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
@@ -259,7 +259,7 @@ public class ExtensionFixtureTests
             t.Services = new Provider(new TagService("run" + i));
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         for (int i = 0; i < Runs; i++) Assert.Equal(string.Concat(Enumerable.Repeat($"run{i} true;", 5)), results[i]);
         Assert.Equal(Runs * 5, Interlocked.Read(ref shared));   // every call of every run happened exactly once
@@ -277,7 +277,7 @@ public class ExtensionFixtureTests
             var t = exe.CreateTransformation();
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         Assert.All(results, r => Assert.Equal("1 2 3 4", r));   // no run sees another run's counter
     }
@@ -375,7 +375,7 @@ public class ExtensionFixtureTests
         var qt = quick.CreateTransformation();
         qt.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var qr = qt.Transform();
-        Assert.Equal("quick", qr.Serialize(qr.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("quick", qr.Serialize(qr.Output with { OmitXmlDeclaration = true }));
         Assert.True(worker.IsAlive);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         cts.Cancel();

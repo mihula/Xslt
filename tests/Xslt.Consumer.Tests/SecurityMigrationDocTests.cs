@@ -5,6 +5,7 @@ using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
+using Xslt.XPath.Serialization31;
 
 namespace Xslt.Consumer.Tests;
 
@@ -19,7 +20,7 @@ public class SecurityMigrationDocTests
         var transformation = executable.CreateTransformation();
         transformation.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var result = transformation.Transform();
-        return result.Serialize(result.Serialization with { OmitXmlDeclaration = true });
+        return result.Serialize(new SerializationParameters { OmitXmlDeclaration = true });
     }
 
     [Fact]

@@ -71,7 +71,7 @@ internal static class SchemaTestKit
         var t = T.Compile(xsl, options).CreateTransformation();
         t.InitialContextItem = source ?? Validated();
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     public static string? Code(string xsl, XsltCompilerOptions options, XdmNode? source = null)

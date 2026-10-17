@@ -31,7 +31,7 @@ public class StreamingTemplatesTests : IDisposable
         t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(path).AbsoluteUri);
         var r = t.Transform();
-        return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);
+        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
     }
 
     private XsltStreamingStats Same(string sheet)

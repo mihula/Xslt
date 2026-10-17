@@ -17,7 +17,7 @@ internal static class NodeSerialization
         try
         {
             using var w = new StringWriter();
-            SerializerSink.Serialize(node, SerializationParameters.Default with { OmitXmlDeclaration = true, Method = "xml" }, w);
+            SerializerSink.Serialize(node, OutputParameters.Default with { OmitXmlDeclaration = true, Method = "xml" }, w);
             return w.ToString();
         }
         catch (XPathErrorException) { return node.StringValue; }
