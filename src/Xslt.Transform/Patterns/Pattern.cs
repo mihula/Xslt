@@ -4,6 +4,7 @@ using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 using Path = Xslt.XPath.Ast.Path;
 using XRange = Xslt.XPath.Ast.Range;
 
@@ -319,7 +320,7 @@ internal sealed partial class Pattern
             var m = new Matcher(this, context);
             return m.Match(_steps.Length - 1, node);
         }
-        catch (XPathException e) when (!global::Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   // XSEC*: a limit violation is not a non-match
+        catch (XPathDynamicException e) when (!global::Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   // XSEC*: a limit violation is not a non-match
         {
             // XSLT 2.0 section 5.5.4: a dynamic or type error while testing a pattern is recoverable; the recovery is "no match".
             return false;

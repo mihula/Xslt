@@ -49,7 +49,7 @@ internal sealed class ExtensionFunctionAdapter
         }
     }
 
-    private XPathException Map(Exception e)
+    private XPathDynamicException Map(Exception e)
     {
         string text = _runtime.Detail switch
         {
@@ -57,6 +57,6 @@ internal sealed class ExtensionFunctionAdapter
             ExtensionExceptionDetail.Full => $"Extension function {_display} failed: {e}",
             _ => $"Extension function {_display} failed: {e.GetType().Name}",
         };
-        return new XPathException(ExtensionErrorCodes.HostFailure, text, e);
+        return new XPathDynamicException(ExtensionErrorCodes.HostFailure, text, e);
     }
 }

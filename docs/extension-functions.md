@@ -477,13 +477,13 @@ The security model in one paragraph: **extension functions are trusted host code
 
 ### Errors from host code
 
-Any exception thrown by host code, except `OperationCanceledException` and out-of-memory, becomes the dynamic error `XEXT0001`. It is catchable by `xsl:try`/`xsl:catch` (and XQuery `try/catch`); the original exception is the `InnerException` of the engine exception for in-process logging. To raise your own error code, throw `XPathException(code, message)`: it passes through unchanged and is catchable as well.
+Any exception thrown by host code, except `OperationCanceledException` and out-of-memory, becomes the dynamic error `XEXT0001`. It is catchable by `xsl:try`/`xsl:catch` (and XQuery `try/catch`); the original exception is the `InnerException` of the engine exception for in-process logging. To raise your own error code, throw `XPathDynamicException(code, message)`: it passes through unchanged and is catchable as well.
 
 ```csharp
 var set = new ExtensionFunctionSetBuilder()
     .Function("urn:acme:fn", "parse-int", (string s) => int.Parse(s))                                  // throws FormatException
     .Function("urn:acme:fn", "checked", new Func<string, string>(s =>
-        throw new XPathException("ACME0001", "invalid order " + s)))                                   // own error code
+        throw new XPathDynamicException("ACME0001", "invalid order " + s)))                                   // own error code
     .Build();
 ```
 
@@ -520,7 +520,7 @@ var set = new ExtensionFunctionSetBuilder()
 | Situation | Code | Catchable by `xsl:try` |
 | --- | --- | --- |
 | host code threw | `XEXT0001` | yes |
-| host code threw `XPathException(code, ...)` | that code | yes |
+| host code threw `XPathDynamicException(code, ...)` | that code | yes |
 | result not convertible | `XEXT0002` | yes |
 | call denied (untrusted read, `use-when` call of a non-deterministic function) | `XEXT0003` | yes (at compile time in `use-when`: a static error) |
 | instance method without instance | `XEXT0016` | yes |
@@ -654,7 +654,7 @@ Registration codes are the `ErrorCode` of an `ExtensionRegistrationException` (t
 
 | Code | When | Typical cause and fix |
 | --- | --- | --- |
-| `XEXT0001` | run time | Host code threw. Look at the `InnerException` in-process; raise `ExceptionDetail` while debugging; throw `XPathException(code, message)` for a code of your own |
+| `XEXT0001` | run time | Host code threw. Look at the `InnerException` in-process; raise `ExceptionDetail` while debugging; throw `XPathDynamicException(code, message)` for a code of your own |
 | `XEXT0002` | run time | The result cannot be converted to the declared type: `null` for a mandatory result (declare `string?`, with an explicit lambda return type) or an unmappable value |
 | `XEXT0003` | run time or compile time | Denied: an untrusted function used `ResolveReadAccess`/`OpenRead` (register `Trusted()`), or a non-deterministic or focus-dependent function was called in `use-when` (mark `Deterministic()`, or `AvailableInUseWhen(true)`) |
 | `XEXT0010` | registration | A .NET type in a signature is not mapped (host type without a mapper, `ulong`, `BigInteger`, `ref`/`out`, open generic method), an `[XPathType]` or `Returns` override the type cannot hold, or an unknown XDM type name (including user-defined schema types) |
@@ -772,7 +772,7 @@ and `log` holds `audit: rate 0.21 applied`. The same executable rendered concurr
 - **XQuery:** a module loaded from an XSLT run with `fn:load-xquery-module` receives no host functions (an XQuery host gets the dynamic-visible subset, see [Using the set from XQuery](#using-the-set-from-xquery)); static typing and extension instructions are not provided.
 - **Nested `fn:transform` runs** receive neither the function set nor `Services`.
 - **Source generator** for the invokers and NativeAOT: not a target (the reflection invoker is the fallback).
-- **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathException` with the code you need.
+- **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathDynamicException` with the code you need.
 
 ## Where things live
 

@@ -2,6 +2,7 @@ using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.User;
 
@@ -23,7 +24,7 @@ internal static class ExtensionFunctionBinding
             if (f.AvailableInUseWhen) continue;
             var name = f.DisplayName;
             staticFunctions.Register(f.Name, f.MinArity, f.MaxArity, (_, _) =>
-                throw new XPathException(ExtensionErrorCodes.Denied, $"The extension function {name} cannot be called in use-when or a static expression (it is not marked deterministic, or it uses the focus)"));
+                throw new XPathDynamicException(ExtensionErrorCodes.Denied, $"The extension function {name} cannot be called in use-when or a static expression (it is not marked deterministic, or it uses the focus)"));
         }
     }
 

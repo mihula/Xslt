@@ -28,14 +28,14 @@ public class BinaryOrderingTests
     [Fact]
     public void OrderingIsXPTY0004ByDefault()
     {
-        var e = Assert.Throws<XPathException>(() => Atomics.ValueCompare(BinaryOp.ValLt, Hex(1), Hex(2)));
+        var e = Assert.Throws<XPathDynamicException>(() => Atomics.ValueCompare(BinaryOp.ValLt, Hex(1), Hex(2)));
         Assert.Equal("XPTY0004", e.ErrorCode);
     }
 
     [Fact]
     public void MixedBinaryTypesStillFail()
     {
-        var e = Assert.Throws<XPathException>(() => Atomics.ValueCompare(BinaryOp.ValLt, Hex(1), B64(2), null, true));
+        var e = Assert.Throws<XPathDynamicException>(() => Atomics.ValueCompare(BinaryOp.ValLt, Hex(1), B64(2), null, true));
         Assert.Equal("XPTY0004", e.ErrorCode);
     }
 

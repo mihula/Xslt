@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 
@@ -61,17 +62,17 @@ public sealed class XQueryLibrary
                     try
                     {
                         if (!QueryModule.Matches(value, v.Type, v.Static) && !QueryModule.Matches(Coercion.Coerce(value, v.Type, context, $"the external variable ${v.Name}"), v.Type, v.Static))
-                            throw new XPathException("XPTY0004", "no match");
+                            throw new XPathDynamicException("XPTY0004", "no match");
                     }
-                    catch (XPathException e) when (!XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))
+                    catch (XPathDynamicException e) when (!XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))
                     {
-                        throw new XPathException("FOQM0005", $"fn:load-xquery-module: the value of the variable ${v.Name} does not match its declared type: {e.Message}");
+                        throw new XPathDynamicException("FOQM0005", $"fn:load-xquery-module: the value of the variable ${v.Name} does not match its declared type: {e.Message}");
                     }
                 }
         if (contextItem != null)
             foreach (var m in _program.Modules)
                 if (m.ContextItem?.Type is { } type && !QueryModule.Matches(contextItem, type, m.Static))
-                    throw new XPathException("FOQM0005", $"fn:load-xquery-module: the context item does not match the type of the context item declaration of the module '{m.TargetNamespace}'");
+                    throw new XPathDynamicException("FOQM0005", $"fn:load-xquery-module: the context item does not match the type of the context item declaration of the module '{m.TargetNamespace}'");
 
         var run = new QueryRun(_program, supplied);
         run.SetFocus(contextItem);

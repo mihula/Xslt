@@ -45,7 +45,7 @@ internal static class X
         IReadOnlyDictionary<QName, ISequence>? vars = null)
     {
         try { Eval(xpath, xml, ns, vars); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

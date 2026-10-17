@@ -56,7 +56,7 @@ Performance gate: before reporting a change to `Xslt.XPath`, `Xslt.Transform` or
 - Put the test in the folder matching the code under test; one class per area, named `<Subject>Tests`, file-scoped namespace.
 - Prefer testing a feature through the public pipeline (`X.Eval`, `X.S`, `X.Code`, `XPathExpression.Compile(...).Evaluate(...)`, `XsltCompiler`) so lexer, parser, checker and evaluator are all exercised. Test internals directly only when the behaviour is not observable otherwise.
 - Use `[Fact]` for single cases and `[Theory]` + `[InlineData]` for tables. Keep names unique per class so a single test can be selected by `FullyQualifiedName~`.
-- Assert W3C error codes, not messages: `Assert.Equal("FORG0001", X.Code("xs:integer('x')"))`. `XPathStaticException` and `XPathException` are siblings under `XPathErrorException`; `X.Code` catches both.
+- Assert W3C error codes, not messages: `Assert.Equal("FORG0001", X.Code("xs:integer('x')"))`. `XPathStaticException` and `XPathDynamicException` are siblings under `XPathErrorException`; `X.Code` catches both.
 - A new XPath 3.x construct or function gets a negative test in `VersionModeTests` (2.0 mode must reject it); a new XSLT 3.0 construct gets a test in 2.0 mode that shows the 2.0 error.
 - Allocation tests warm up first (JIT, buffers, name atomization), then compare `GC.GetAllocatedBytesForCurrentThread()` before and after with a margin, and print the measured value through `ITestOutputHelper`.
 - Add a test with every bug fix, named after the symptom. Keep the build at zero warnings and the suite green before committing.

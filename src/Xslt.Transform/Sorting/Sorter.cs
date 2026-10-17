@@ -4,6 +4,7 @@ using Xslt.Transform.Compilation;
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Sorting;
 
@@ -206,7 +207,7 @@ internal sealed partial class Sorter
         {
             if (IsStringLike(a) && IsStringLike(b)) return Collation.Compare(a.StringValue, b.StringValue);
             try { return Atomics.Compare(a, b); }
-            catch (XPathException e) { throw new XsltDynamicException("XTDE1030", $"Sort keys of type {a.Type} and {b.Type} cannot be compared: {e.Message}"); }
+            catch (XPathDynamicException e) { throw new XsltDynamicException("XTDE1030", $"Sort keys of type {a.Type} and {b.Type} cannot be compared: {e.Message}"); }
         }
 
         private static bool IsStringLike(IAtomicValue v) => v.Type is XsType.String or XsType.UntypedAtomic or XsType.AnyUri || Atomics.IsStringFamily(v.Type);

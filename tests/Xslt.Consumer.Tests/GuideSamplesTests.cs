@@ -5,6 +5,7 @@ using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
 using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Consumer.Tests;
 
@@ -334,7 +335,7 @@ public class GuideSamplesTests
                 var order = c.Current;
                 Console.WriteLine(order.IsAlive);   // True
                 c.Skip();
-                try { _ = order.Name; } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " " + e.Message); }
+                try { _ = order.Name; } catch (XPathDynamicException e) { Console.WriteLine(e.ErrorCode + " " + e.Message); }
             }
             // --- end
         });
@@ -406,9 +407,9 @@ public class GuideSamplesTests
     public void Streaming_SelectRejectsWhatIsNotStreamable()
     {
         using var c = StreamingCursor.FromString(OrdersXml);
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("//order[2]")).ErrorCode);
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("count(//order)")).ErrorCode);
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Select("//order/parent::*")).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.Select("//order[2]")).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.Select("count(//order)")).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.Select("//order/parent::*")).ErrorCode);
     }
 
     // ------------------------------------------------------------------------------------------------ docs/xdm.md
@@ -492,7 +493,7 @@ public class GuideSamplesTests
         {
             // --- docs/xdm.md block 5
             static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
-            static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathException e) { return e.ErrorCode; } }
+            static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathDynamicException e) { return e.ErrorCode; } }
 
             Console.WriteLine(Eval("xs:integer(' 42 ')"));                  // 42 (whitespace trimmed)
             Console.WriteLine(Eval("xs:integer(3.9e0)"));                    // 3 (truncates)

@@ -28,7 +28,7 @@ namespace Xslt.XPath.Xdm.Streaming;
 //   they were created in. Element/document handles are valid while their pooled frame has not been popped (a frame
 //   serial number detects reuse), i.e. while the cursor is still inside that element: that is what makes
 //   `parent`, `ancestor` and `ancestor-or-self` work from the stack. Attribute handles carry their value and are
-//   valid while their owner element is open. Touching a dead handle throws XPathException XTDE3365
+//   valid while their owner element is open. Touching a dead handle throws XPathDynamicException XTDE3365
 //   ("streaming: node no longer available").
 //
 // Axes
@@ -112,7 +112,7 @@ internal sealed class StreamWindow
 }
 
 /// <summary>Raised (code STRM0001) when a window exceeds its limits. The cursor is unusable afterwards (finished).</summary>
-internal sealed class StreamWindowLimitException : XPathException
+internal sealed class StreamWindowLimitException : XPathDynamicException
 {
     public StreamWindowLimitException(string message) : base("STRM0001", message) { }
 }
@@ -817,9 +817,9 @@ public sealed class StreamingCursor : IDisposable
 
 internal static class Errors
 {
-    public static XPathException Stale() => new("XTDE3365", "streaming: node no longer available (the cursor has moved past it)");
-    public static XPathException Consumed() => new("XTDE3365", "streaming: the node has already been consumed (a streamed node can be consumed once)");
-    public static XPathException NoCurrent() => new("XTDE3365", "streaming: the cursor has no current node");
-    public static XPathException Streamability(string msg) => new("XTSE3430", "streaming: " + msg);
-    public static XPathException Unsupported(string what) => new("XTSE3430", $"streaming: {what} is not streamable; consume it explicitly or materialize the subtree");
+    public static XPathDynamicException Stale() => new("XTDE3365", "streaming: node no longer available (the cursor has moved past it)");
+    public static XPathDynamicException Consumed() => new("XTDE3365", "streaming: the node has already been consumed (a streamed node can be consumed once)");
+    public static XPathDynamicException NoCurrent() => new("XTDE3365", "streaming: the cursor has no current node");
+    public static XPathDynamicException Streamability(string msg) => new("XTSE3430", "streaming: " + msg);
+    public static XPathDynamicException Unsupported(string what) => new("XTSE3430", $"streaming: {what} is not streamable; consume it explicitly or materialize the subtree");
 }

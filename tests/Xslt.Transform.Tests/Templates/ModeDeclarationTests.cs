@@ -1,3 +1,5 @@
+using Xslt.XPath;
+
 namespace Xslt.Transform.Tests.Templates;
 
 /// <summary>Work package S2: <c>xsl:mode</c> (on-no-match families, on-multiple-match, typed, visibility, default-mode) in XSLT 3.0 mode; 2.0 mode rejects all of it.</summary>
@@ -153,7 +155,7 @@ public class ModeDeclarationTests
         var t = exe.CreateTransformation();
         t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<a/>").Root;
-        var ex = Assert.ThrowsAny<Xslt.XPath.Xdm.XPathErrorException>(() => t.Transform());
+        var ex = Assert.ThrowsAny<Xslt.XPath.XPathErrorException>(() => t.Transform());
         Assert.Equal("XTDE0045", ex.ErrorCode);
     }
 

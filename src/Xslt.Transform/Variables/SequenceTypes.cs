@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Schema;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Variables;
 
@@ -148,7 +149,7 @@ internal sealed class SeqType
             var r = _cast.Evaluate(dc);
             return r.Count == 1 && r[0] is IAtomicValue v ? v : a;
         }
-        catch (XPathException e)
+        catch (XPathDynamicException e)
         {
             throw new XsltDynamicException(errorCode, $"{what} cannot be converted to {_text}: {e.Message}");
         }
@@ -176,7 +177,7 @@ internal sealed class SeqType
                     return XsBoolean.Of(Atomics.EffectiveBooleanValue(Seq.Of(a)));
             }
         }
-        catch (XPathException)
+        catch (XPathDynamicException)
         {
             return targetLocal == "double" ? new XsDouble(double.NaN) : null;
         }

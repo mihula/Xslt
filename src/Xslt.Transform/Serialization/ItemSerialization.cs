@@ -1,5 +1,6 @@
 using Xslt.Transform.Output;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Ser31 = Xslt.XPath.Serialization31;
 
 namespace Xslt.Transform.Serialization;

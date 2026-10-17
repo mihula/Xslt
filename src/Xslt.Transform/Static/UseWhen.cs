@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Static;
 
@@ -118,7 +119,7 @@ internal static class StaticFunctions
 
     private static string Arg(ISequence s)
     {
-        if (s.Count != 1) throw new XPathException("XPTY0004", "A single string argument is required");
+        if (s.Count != 1) throw new XPathDynamicException("XPTY0004", "A single string argument is required");
         return Atomics.AtomizeItem(s[0]).StringValue;
     }
 
@@ -141,7 +142,7 @@ internal static class StaticFunctions
         string prefix = colon < 0 ? "" : s[..colon];
         string local = colon < 0 ? s : s[(colon + 1)..];
         if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix)))
-            throw new XPathException(errorCode, $"'{lexical}' is not a valid lexical QName");
+            throw new XPathDynamicException(errorCode, $"'{lexical}' is not a valid lexical QName");
         if (colon < 0)
         {
             if (functionName) return new QName(FunctionLibrary.FnNamespace, local);
@@ -150,7 +151,7 @@ internal static class StaticFunctions
         }
         if (prefix == "xml") return new QName(XsltNs.XmlUri, local, prefix);
         if (!scope.Ns.Namespaces.TryGetValue(prefix, out var uri) || uri.Length == 0)
-            throw new XPathException(errorCode, $"The prefix '{prefix}' is not declared");
+            throw new XPathDynamicException(errorCode, $"The prefix '{prefix}' is not declared");
         return new QName(uri, local, prefix);
     }
 }

@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -34,7 +35,7 @@ internal static partial class XsltFunctionSet
     private static ISequence SystemProperty(DynamicContext c, ISequence arg)
     {
         string lexical = StringArg(arg, "system-property") ?? throw TypeError("system-property", "the argument must be a string");
-        var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
+        var name = ResolveName(c, lexical, "") ?? throw new XPathDynamicException("XTDE1390", $"system-property: '{lexical}' is not a valid QName with a declared prefix");
         return XsString.Of(name.Namespace == XsltNs.Uri ? XsltProperty(name.Local, Holder(c).Run.Model.ProcessorVersion, c.Functions, Holder(c).Run.DynamicEvaluationDisabled, Holder(c).Run.Model.SchemaSet != null) : "");
     }
 
@@ -100,7 +101,7 @@ internal static partial class XsltFunctionSet
         }
         else
         {
-            if (c.ContextItem == null) throw new XPathException("XPDY0002", "generate-id: the context item is absent");
+            if (c.ContextItem == null) throw new XPathDynamicException("XPDY0002", "generate-id: the context item is absent");
             node = c.ContextItem as INode ?? throw TypeError("generate-id", "the context item is not a node");
         }
         return XsString.Of(NodeId(node));
@@ -120,7 +121,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "element-available") ?? throw TypeError("element-available", "the argument must be a string");
         string elementDefault = Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 && c.Namespaces is { } sn && sn.TryResolve("", out var dflt) ? dflt : "";
-        var name = ResolveName(c, lexical, elementDefault) ?? throw new XPathException("XTDE1440", $"element-available: '{lexical}' is not a valid QName with a declared prefix");
+        var name = ResolveName(c, lexical, elementDefault) ?? throw new XPathDynamicException("XTDE1440", $"element-available: '{lexical}' is not a valid QName with a declared prefix");
         var mode = Holder(c).Run.Model.ProcessorVersion;
         // XSLT 3.0: true for every XSLT element the processor knows (also stylesheet, transform, package, with-param, when, ...), as the
         // catalog test catalog-006 expects; XSLT 2.0 keeps instructions (and the declarations known to the registry) only.
@@ -132,7 +133,7 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(a[0], "function-available") ?? throw TypeError("function-available", "the first argument must be a string");
         string defaultNamespace = c.Namespaces?.DefaultFunctionNamespace ?? FunctionLibrary.FnNamespace;
-        var name = ResolveName(c, lexical, defaultNamespace) ?? throw new XPathException("XTDE1400", $"function-available: '{lexical}' is not a valid QName with a declared prefix");
+        var name = ResolveName(c, lexical, defaultNamespace) ?? throw new XPathDynamicException("XTDE1400", $"function-available: '{lexical}' is not a valid QName with a declared prefix");
         var library = c.Functions;
         if (a.Length == 2)
         {
@@ -150,7 +151,7 @@ internal static partial class XsltFunctionSet
     private static ISequence TypeAvailable(DynamicContext c, ISequence arg)
     {
         string lexical = StringArg(arg, "type-available") ?? throw TypeError("type-available", "the argument must be a string");
-        var name = ResolveName(c, lexical, "") ?? throw new XPathException("XTDE1428", $"type-available: '{lexical}' is not a valid QName with a declared prefix");
+        var name = ResolveName(c, lexical, "") ?? throw new XPathDynamicException("XTDE1428", $"type-available: '{lexical}' is not a valid QName with a declared prefix");
         if (Holder(c).Run.Model.SchemaSet != null && c.Schema is { IsSchemaAware: true } schema) return XsBoolean.Of(schema.TryGetType(name, out _));   // SC8: every in-scope schema type, user-defined or built-in (an interface call: the default path does not load Xslt.Schema)
         if (Holder(c).Run.Model.SchemaAware && name.Namespace == FunctionLibrary.XsNamespace)   // SC11b: a schema-aware processor without an imported schema still has every built-in type
             return XsBoolean.Of(Xslt.XPath.Schema.BuiltInSchemaContext.Instance.TryGetType(name, out _) || name.Local is "NOTATION" or "NMTOKENS" or "IDREFS" or "ENTITIES");

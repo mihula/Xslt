@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -243,7 +244,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
         // The loaded module is found by a host resolver (trusted) but its own import has no resolver and no hint: the policy governs, nothing is found.
         var host = new XQueryModuleHost(new InMemoryModuleResolver().Add(V, "module namespace v = 'urn:v'; import module namespace o = 'urn:o' at 'file:///etc/o.xqm'; declare function v:f() { 1 };"));
         var ctx = new DynamicContext { XQueryLoader = host };
-        var e = Assert.Throws<XPathException>(() => host.LoadModule(V, null, ctx));
+        var e = Assert.Throws<XPathDynamicException>(() => host.LoadModule(V, null, ctx));
         Assert.Equal("FOQM0003", e.ErrorCode);   // XQST0059 inside the module
     }
 
@@ -251,7 +252,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
     public void NoEngineInstalledMeansFOQM0006InPlainXPath()
     {
         XQueryEngine.Uninstall();
-        var e = Assert.Throws<XPathException>(() => XPathExpression.Compile("load-xquery-module('urn:v')", StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build()).Evaluate(new DynamicContext()));
+        var e = Assert.Throws<XPathDynamicException>(() => XPathExpression.Compile("load-xquery-module('urn:v')", StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build()).Evaluate(new DynamicContext()));
         Assert.Equal("FOQM0006", e.ErrorCode);
     }
 }

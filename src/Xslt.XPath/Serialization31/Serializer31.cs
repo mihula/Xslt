@@ -51,7 +51,7 @@ internal static class Serializer31
             null => new SerializationParameters(),
             XdmMap m => SerializationParameters.FromMap(m),
             XdmNode { Kind: NodeKind.Element } e => SerializationParameters.FromElement(e),
-            _ => throw new XPathException("XPTY0004", "The serialization parameters must be a map or an output:serialization-parameters element"),
+            _ => throw new XPathDynamicException("XPTY0004", "The serialization parameters must be a map or an output:serialization-parameters element"),
         };
         return Serialize(items, p, maxLength);
     }
@@ -92,9 +92,9 @@ internal static class Serializer31
                     break;
                 case INode { Kind: NodeKind.Text } t: pieces.Add(Piece.OfText(t.StringValue)); break;
                 case INode { Kind: NodeKind.Attribute or NodeKind.Namespace } bad:
-                    throw new XPathException("SENR0001", $"A top-level {bad.Kind} node cannot be serialized");
+                    throw new XPathDynamicException("SENR0001", $"A top-level {bad.Kind} node cannot be serialized");
                 case INode n: pieces.Add(Piece.OfNode(n)); break;
-                default: throw new XPathException("SENR0001", "A function item cannot be serialized with the " + p.Method + " method");
+                default: throw new XPathDynamicException("SENR0001", "A function item cannot be serialized with the " + p.Method + " method");
             }
         }
         return pieces;
@@ -108,7 +108,7 @@ internal static class Serializer31
         var canEncode = EncodingSupport.CanEncode(p.Encoding);
         var flat = new List<IItem>();
         foreach (var i in items) flat.Add(i);
-        if (flat.Count > 1) throw new XPathException("SERE0023", "The JSON output method serializes a single item; the sequence has " + flat.Count);
+        if (flat.Count > 1) throw new XPathDynamicException("SERE0023", "The JSON output method serializes a single item; the sequence has " + flat.Count);
         if (flat.Count == 0) w.Raw("null");
         else JsonItem(flat[0], w, p, canEncode);
         return w.ToString();
@@ -117,7 +117,7 @@ internal static class Serializer31
     private static void JsonSequence(ISequence value, JsonTextWriter w, SerializationParameters p, Func<int, bool>? canEncode)
     {
         if (value.Count == 0) { w.Raw("null"); return; }
-        if (value.Count > 1) throw new XPathException("SERE0023", "A JSON array member or object value must be a single item");
+        if (value.Count > 1) throw new XPathDynamicException("SERE0023", "A JSON array member or object value must be a single item");
         JsonItem(value[0], w, p, canEncode);
     }
 
@@ -133,7 +133,7 @@ internal static class Serializer31
                     foreach (var e in m.Entries)
                     {
                         string key = e.Key.StringValue;
-                        if (!seen.Add(key) && !p.AllowDuplicateNames) throw new XPathException("SERE0022", $"Duplicate key \"{key}\" in a JSON object");
+                        if (!seen.Add(key) && !p.AllowDuplicateNames) throw new XPathDynamicException("SERE0022", $"Duplicate key \"{key}\" in a JSON object");
                         w.Key(JsonEscape.String(NormalizeText(key, p), canEncode, Maps(p)));
                         JsonSequence(e.Value, w, p, canEncode);
                     }
@@ -145,23 +145,23 @@ internal static class Serializer31
                 foreach (var member in a.Members) JsonSequence(member, w, p, canEncode);
                 w.Close(']');
                 break;
-            case XdmFunctionItem: throw new XPathException("SERE0021", "A function item cannot be serialized as JSON");
+            case XdmFunctionItem: throw new XPathDynamicException("SERE0021", "A function item cannot be serialized as JSON");
             case XsBoolean b: w.Raw(b.Value ? "true" : "false"); break;
             case XsDouble or XsFloat or XsDecimal or XsInteger or XsBigInteger:
                 {
                     var atom = (IAtomicValue)item;
                     if (atom is XsDouble { Value: var dv } && !double.IsFinite(dv) || atom is XsFloat { Value: var fv } && !float.IsFinite(fv))
-                        throw new XPathException("SERE0020", "NaN and infinity cannot be serialized as JSON numbers");
+                        throw new XPathDynamicException("SERE0020", "NaN and infinity cannot be serialized as JSON numbers");
                     w.Raw(atom.StringValue);
                     break;
                 }
             case IAtomicValue atomic: w.QuotedString(JsonEscape.String(NormalizeText(atomic.StringValue, p), canEncode, Maps(p))); break;
             case INode { Kind: NodeKind.Attribute or NodeKind.Namespace } bad:
-                throw new XPathException("SENR0001", $"A {bad.Kind} node cannot be serialized");
+                throw new XPathDynamicException("SENR0001", $"A {bad.Kind} node cannot be serialized");
             case INode node:
                 w.QuotedString(JsonEscape.String(NormalizeText(SerializeNode(node, p, p.JsonNodeOutputMethod), p), canEncode, Maps(p)));
                 break;
-            default: throw new XPathException("SERE0021", "Unsupported item in JSON output");
+            default: throw new XPathDynamicException("SERE0021", "Unsupported item in JSON output");
         }
     }
 

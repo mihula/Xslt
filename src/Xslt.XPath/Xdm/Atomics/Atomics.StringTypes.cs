@@ -80,7 +80,7 @@ internal static partial class Atomics
             XsType.Name => Verifies(XmlConvert.VerifyName, s),
             _ => Verifies(XmlConvert.VerifyNCName, s), // NCName, ID, IDREF, ENTITY
         };
-        if (!ok) throw new XPathException("FORG0001", $"Invalid value \"{s}\" for cast to {StringTypeName(target)}");
+        if (!ok) throw new XPathDynamicException("FORG0001", $"Invalid value \"{s}\" for cast to {StringTypeName(target)}");
         return new XsString(s, target);
     }
 }

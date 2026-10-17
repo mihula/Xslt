@@ -114,7 +114,7 @@ public class Misc31FunctionTests
         public string Retrieve(string uri, string? encoding, DynamicContext context)
         {
             Uri = uri; Encoding = encoding;
-            if (uri.Contains("missing")) throw new XPathException("FOUT1170", "no such resource");
+            if (uri.Contains("missing")) throw new XPathDynamicException("FOUT1170", "no such resource");
             return text;
         }
     }
@@ -138,7 +138,7 @@ public class Misc31FunctionTests
     private static string RunCode(string xpath, Action<DynamicContext>? setup = null, string? baseUri = "file:///base/dir/")
     {
         try { Run(xpath, setup, baseUri); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

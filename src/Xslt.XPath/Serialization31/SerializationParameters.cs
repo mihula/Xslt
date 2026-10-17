@@ -73,10 +73,10 @@ public sealed class SerializationParameters
             {
                 XsString or XsUntypedAtomic or XsAnyUri => e.Key.StringValue,
                 XsQName => null,   // an xs:QName key names an implementation-defined parameter (a no-namespace one is disallowed): ignored
-                _ => throw new XPathException("XPTY0004", $"Serialization parameter keys must be xs:string or xs:QName, found {e.Key.Type}"),
+                _ => throw new XPathDynamicException("XPTY0004", $"Serialization parameter keys must be xs:string or xs:QName, found {e.Key.Type}"),
             };
             if (name == null) continue;
-            if (!seen.Add(name)) throw new XPathException("SEPM0019", $"The serialization parameter '{name}' is specified twice");
+            if (!seen.Add(name)) throw new XPathDynamicException("SEPM0019", $"The serialization parameter '{name}' is specified twice");
             p.ApplyMapValue(name, e.Value);
         }
         p.Validate();
@@ -86,7 +86,7 @@ public sealed class SerializationParameters
     {
         if (v.Count == 1 && v[0] is IAtomicValue a) return a;
         if (atomizeNodes && v.Count == 1 && v[0] is INode n) return n.TypedValue;
-        throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be a single atomic value");
+        throw new XPathDynamicException("XPTY0004", $"The value of the serialization parameter '{name}' must be a single atomic value");
     }
 
     private static bool Bool(ISequence v, string name)
@@ -94,7 +94,7 @@ public sealed class SerializationParameters
         var a = One(v, name);
         if (a is XsBoolean b) return b.Value;
         if (a is XsUntypedAtomic u && ParseBool(u.Value) is { } r) return r;
-        throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:boolean");
+        throw new XPathDynamicException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:boolean");
     }
 
     private static bool? ParseBool(string s) => s.Trim() switch
@@ -108,7 +108,7 @@ public sealed class SerializationParameters
     {
         var a = One(v, name, atomizeNodes);
         if (a is XsString or XsUntypedAtomic or XsAnyUri) return a.StringValue;
-        throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:string");
+        throw new XPathDynamicException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:string");
     }
 
     private static string StrOrQName(ISequence v, string name)
@@ -116,7 +116,7 @@ public sealed class SerializationParameters
         var a = One(v, name);
         if (a is XsQName q) return q.Value.Namespace.Length == 0 ? q.Value.Local : "Q{" + q.Value.Namespace + "}" + q.Value.Local;
         if (a is XsString or XsUntypedAtomic or XsAnyUri) return a.StringValue;
-        throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:string or xs:QName");
+        throw new XPathDynamicException("XPTY0004", $"The value of the serialization parameter '{name}' must be an xs:string or xs:QName");
     }
 
     private static IEnumerable<QName> QNames(ISequence v, string name)
@@ -124,7 +124,7 @@ public sealed class SerializationParameters
         foreach (var item in Atomics.AtomizeToSequence(v))   // arrays are flattened
         {
             if (item is XsQName q) yield return q.Value;
-            else throw new XPathException("XPTY0004", $"The value of the serialization parameter '{name}' must be a sequence of xs:QName");
+            else throw new XPathDynamicException("XPTY0004", $"The value of the serialization parameter '{name}' must be a sequence of xs:QName");
         }
     }
 
@@ -147,7 +147,7 @@ public sealed class SerializationParameters
                     var a = One(v, name);
                     if (a is XsBoolean b) Standalone = b.Value ? "yes" : "no";
                     else if (a is XsUntypedAtomic) SetStandalone(a.StringValue);   // an xs:string is a type error (the parameter is xs:boolean?)
-                    else throw new XPathException("XPTY0004", "The value of the serialization parameter 'standalone' must be an xs:boolean");
+                    else throw new XPathDynamicException("XPTY0004", "The value of the serialization parameter 'standalone' must be an xs:boolean");
                 }
                 break;
             case "cdata-section-elements": foreach (var q in QNames(v, name)) CdataSectionElements.Add(q); break;
@@ -169,18 +169,18 @@ public sealed class SerializationParameters
                         XsDecimal d => d.ToDecimalLossy(),
                         XsDouble x when double.IsFinite(x.Value) => (decimal)x.Value,
                         XsFloat f when float.IsFinite(f.Value) => (decimal)f.Value,
-                        _ => throw new XPathException("XPTY0004", "The value of the serialization parameter 'html-version' must be an xs:decimal"),
+                        _ => throw new XPathDynamicException("XPTY0004", "The value of the serialization parameter 'html-version' must be an xs:decimal"),
                     };
                     break;
                 }
             case "use-character-maps":
                 {
                     if (v.Count != 1 || v[0] is not XdmMap cm)
-                        throw new XPathException("XPTY0004", "The value of the serialization parameter 'use-character-maps' must be a map");
+                        throw new XPathDynamicException("XPTY0004", "The value of the serialization parameter 'use-character-maps' must be a map");
                     foreach (var e in cm.Entries)
                     {
                         if (e.Key is not (XsString or XsUntypedAtomic))
-                            throw new XPathException("XPTY0004", "The keys of a character map must be xs:string");
+                            throw new XPathDynamicException("XPTY0004", "The keys of a character map must be xs:string");
                         string k = e.Key.StringValue;
                         string val = Str(e.Value, "use-character-maps", atomizeNodes: false);
                         AddCharacterMap(k, val, "SEPM0016");
@@ -195,10 +195,10 @@ public sealed class SerializationParameters
     private void AddCharacterMap(string character, string mapString, string errorForLength)
     {
         if (character.Length == 0 || (character.Length != (char.IsSurrogatePair(character, 0) ? 2 : 1)))
-            throw new XPathException(errorForLength, "A character map key must be a single character");
+            throw new XPathDynamicException(errorForLength, "A character map key must be a single character");
         int cp = char.ConvertToUtf32(character, 0);
         if (!CharacterMaps.TryAdd(cp, mapString))
-            throw new XPathException("SEPM0018", $"The character '{character}' is mapped twice");
+            throw new XPathDynamicException("SEPM0018", $"The character '{character}' is mapped twice");
     }
 
     private void SetStandalone(string v)
@@ -208,7 +208,7 @@ public sealed class SerializationParameters
             case "yes" or "true" or "1": Standalone = "yes"; break;
             case "no" or "false" or "0": Standalone = "no"; break;
             case "omit": Standalone = null; break;
-            default: throw new XPathException("SEPM0017", $"Invalid value '{v}' for the serialization parameter 'standalone'");
+            default: throw new XPathDynamicException("SEPM0017", $"Invalid value '{v}' for the serialization parameter 'standalone'");
         }
     }
 
@@ -227,16 +227,16 @@ public sealed class SerializationParameters
     {
         var p = this;
         if (root.Kind != NodeKind.Element || root.Name.Namespace != OutputNamespace || root.Name.Local != "serialization-parameters")
-            throw new XPathException("XPTY0004", "The serialization parameters must be an output:serialization-parameters element");
+            throw new XPathDynamicException("XPTY0004", "The serialization parameters must be an output:serialization-parameters element");
         foreach (var a in root.Attributes)
-            if (a.Name.Namespace.Length == 0) throw new XPathException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:serialization-parameters");
+            if (a.Name.Namespace.Length == 0) throw new XPathDynamicException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:serialization-parameters");
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var child in root.Children)
         {
             if (child is not XdmNode e || e.Kind != NodeKind.Element) continue;
-            if (e.Name.Namespace.Length == 0) throw new XPathException("SEPM0017", $"Unexpected element '{e.Name.Local}' in the serialization parameters");
+            if (e.Name.Namespace.Length == 0) throw new XPathDynamicException("SEPM0017", $"Unexpected element '{e.Name.Local}' in the serialization parameters");
             string name = e.Name.Local;
-            if (!seen.Add("Q{" + e.Name.Namespace + "}" + name)) throw new XPathException("SEPM0019", $"The serialization parameter '{name}' is specified twice");
+            if (!seen.Add("Q{" + e.Name.Namespace + "}" + name)) throw new XPathDynamicException("SEPM0019", $"The serialization parameter '{name}' is specified twice");
             if (e.Name.Namespace != OutputNamespace) continue;           // vendor extension
             p.ApplyElement(name, e);
         }
@@ -256,15 +256,15 @@ public sealed class SerializationParameters
         foreach (var a in e.Attributes)
         {
             if (a.Name.Namespace.Length != 0) continue;
-            if (a.Name.Local != "value") throw new XPathException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:{e.Name.Local}");
+            if (a.Name.Local != "value") throw new XPathDynamicException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:{e.Name.Local}");
             value = a.StringValue;
         }
-        if (value == null && required) throw new XPathException("SEPM0017", $"output:{e.Name.Local} has no value attribute");
+        if (value == null && required) throw new XPathDynamicException("SEPM0017", $"output:{e.Name.Local} has no value attribute");
         return value;
     }
 
     private static bool BoolAttr(XdmNode e) =>
-        ParseBool(ValueAttribute(e)!) ?? throw new XPathException("SEPM0017", $"Invalid value for output:{e.Name.Local}");
+        ParseBool(ValueAttribute(e)!) ?? throw new XPathDynamicException("SEPM0017", $"Invalid value for output:{e.Name.Local}");
 
     private static IEnumerable<QName> QNameList(XdmNode e)
     {
@@ -273,7 +273,7 @@ public sealed class SerializationParameters
             if (token.StartsWith("Q{", StringComparison.Ordinal))
             {
                 int close = token.IndexOf('}');
-                if (close < 0) throw new XPathException("SEPM0017", $"Invalid EQName '{token}'");
+                if (close < 0) throw new XPathDynamicException("SEPM0017", $"Invalid EQName '{token}'");
                 yield return new QName(token[2..close], token[(close + 1)..]);
                 continue;
             }
@@ -287,7 +287,7 @@ public sealed class SerializationParameters
             }
             string prefix = token[..colon];
             string? uri = e.InScopeNamespaces().Where(n => n.prefix == prefix).Select(n => n.uri).FirstOrDefault();
-            if (uri == null) throw new XPathException("SEPM0017", $"The prefix '{prefix}' is not declared");
+            if (uri == null) throw new XPathDynamicException("SEPM0017", $"The prefix '{prefix}' is not declared");
             yield return new QName(uri, token[(colon + 1)..], prefix);
         }
     }
@@ -317,30 +317,30 @@ public sealed class SerializationParameters
             case "version": Version = ValueAttribute(e)!; break;
             case "html-version":
                 if (!decimal.TryParse(ValueAttribute(e)!.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var hv))
-                    throw new XPathException("SEPM0017", "Invalid value for output:html-version");
+                    throw new XPathDynamicException("SEPM0017", "Invalid value for output:html-version");
                 HtmlVersion = hv;
                 break;
             case "use-character-maps":
-                if (ValueAttribute(e, required: false) != null) throw new XPathException("SEPM0017", "output:use-character-maps has no value attribute");
+                if (ValueAttribute(e, required: false) != null) throw new XPathDynamicException("SEPM0017", "output:use-character-maps has no value attribute");
                 foreach (var cm in e.Children)
                 {
                     if (cm is not XdmNode m || m.Kind != NodeKind.Element) continue;
                     if (m.Name.Namespace != OutputNamespace || m.Name.Local != "character-map")
-                        throw new XPathException("SEPM0017", "output:use-character-maps may contain only output:character-map elements");
+                        throw new XPathDynamicException("SEPM0017", "output:use-character-maps may contain only output:character-map elements");
                     string? character = null, mapString = null;
                     foreach (var a in m.Attributes)
                     {
                         if (a.Name.Namespace.Length != 0) continue;
                         if (a.Name.Local == "character") character = a.StringValue;
                         else if (a.Name.Local == "map-string") mapString = a.StringValue;
-                        else throw new XPathException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:character-map");
+                        else throw new XPathDynamicException("SEPM0017", $"Unexpected attribute '{a.Name.Local}' on output:character-map");
                     }
-                    if (character == null || mapString == null) throw new XPathException("SEPM0017", "output:character-map needs character and map-string");
+                    if (character == null || mapString == null) throw new XPathDynamicException("SEPM0017", "output:character-map needs character and map-string");
                     AddCharacterMap(character, mapString, "SEPM0017");
                 }
                 break;
             default:
-                throw new XPathException("SEPM0017", $"'output:{name}' is not a serialization parameter");
+                throw new XPathDynamicException("SEPM0017", $"'output:{name}' is not a serialization parameter");
         }
     }
 
@@ -348,14 +348,14 @@ public sealed class SerializationParameters
 
     private void Validate()
     {
-        if (!Methods.Contains(Method)) throw new XPathException("SEPM0017", $"The serialization method '{Method}' is not supported");
-        if (!Methods.Contains(JsonNodeOutputMethod)) throw new XPathException("SEPM0017", $"Invalid json-node-output-method '{JsonNodeOutputMethod}'");
+        if (!Methods.Contains(Method)) throw new XPathDynamicException("SEPM0017", $"The serialization method '{Method}' is not supported");
+        if (!Methods.Contains(JsonNodeOutputMethod)) throw new XPathDynamicException("SEPM0017", $"Invalid json-node-output-method '{JsonNodeOutputMethod}'");
         if (Version is not ("1.0" or "1.1") && Method is "xml" or "xhtml")
-            throw new XPathException("SESU0013", $"Unsupported XML version '{Version}'");
+            throw new XPathDynamicException("SESU0013", $"Unsupported XML version '{Version}'");
         if (NormalizationForm is not ("none" or "NFC" or "NFD" or "NFKC" or "NFKD"))
-            throw new XPathException("SESU0011", $"The normalization form '{NormalizationForm}' is not supported");
+            throw new XPathDynamicException("SESU0011", $"The normalization form '{NormalizationForm}' is not supported");
         if (EncodingSupport.CanEncode(Encoding) == EncodingSupport.Unsupported)
-            throw new XPathException("SESU0007", $"The encoding '{Encoding}' is not supported");
+            throw new XPathDynamicException("SESU0007", $"The encoding '{Encoding}' is not supported");
     }
 
     /// <summary>A copy of the parameters with another method (used for nodes inside JSON and adaptive output).</summary>

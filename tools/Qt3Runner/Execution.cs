@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Qt3Runner;
 
@@ -214,7 +215,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
         // source provides. The host resolver is trusted and asked first, so the runner answers that way itself.
         var sourceResolver = dyn.DocumentResolver;
         dyn.DocumentResolver = abs => sourceResolver?.Invoke(abs)
-            ?? (Uri.TryCreate(abs, UriKind.Absolute, out var remote) && !remote.IsFile ? throw new XPathException("FODC0002", $"fn:doc: cannot retrieve \"{abs}\"") : null);
+            ?? (Uri.TryCreate(abs, UriKind.Absolute, out var remote) && !remote.IsFile ? throw new XPathDynamicException("FODC0002", $"fn:doc: cannot retrieve \"{abs}\"") : null);
         foreach (var (q, v) in vars) dyn.SetVariable(q, v);
 
         string? text = tc.Test;
@@ -251,7 +252,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
     {
         try { return XPathExpression.Compile(xpath, sc).Evaluate(dyn); }
         catch (XPathStaticException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
-        catch (XPathException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
+        catch (XPathDynamicException ex) { throw new EnvError($"environment expression '{xpath}' failed: {ex.Message}"); }
     }
 }
 

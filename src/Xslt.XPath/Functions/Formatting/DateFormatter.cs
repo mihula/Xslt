@@ -27,7 +27,7 @@ internal static class DateFormatter
 
     private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz, string? Zone = null);
 
-    private static XPathException Syntax(string message) => new("FOFD1340", message);
+    private static XPathDynamicException Syntax(string message) => new("FOFD1340", message);
 
     public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces) =>
         Format(value, picture, language, calendar, place, namespaces, null);
@@ -40,7 +40,7 @@ internal static class DateFormatter
             XsDateTime dt => new Fields(Kind.DateTime, dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, dt.TimezoneMinutes),
             XsDate d => new Fields(Kind.Date, d.Year, d.Month, d.Day, 0, 0, 0, d.TimezoneMinutes),
             XsTime t => new Fields(Kind.Time, 0, 0, 0, t.Hour, t.Minute, t.Second, t.TimezoneMinutes),
-            _ => throw new XPathException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
+            _ => throw new XPathDynamicException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
         };
 
         // An Olson place name adjusts a dateTime (or time, taken on a winter reference date) that has a timezone to the offset in force there at that instant
@@ -186,7 +186,7 @@ internal static class DateFormatter
 
     private static void Need(bool available, char spec)
     {
-        if (!available) throw new XPathException("FOFD1350", $"The component '{spec}' is not available in the supplied value");
+        if (!available) throw new XPathDynamicException("FOFD1350", $"The component '{spec}' is not available in the supplied value");
     }
 
     /// <summary>A token such as "w", "Ww" or "a" that is itself a format token and not a token plus a modifier.</summary>

@@ -36,7 +36,7 @@ internal static class AnalyzeString
         string pattern = Conv.StringReq(a[1], Fn);
         string flags = a.Length > 2 ? Conv.StringReq(a[2], Fn) : "";
         var rx = RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
 
         var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true, MaxNodes = LimitChecks.MaxNodes(c) });
         b.StartElement(ResultName);

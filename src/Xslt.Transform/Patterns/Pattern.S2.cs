@@ -3,6 +3,7 @@ using Xslt.Transform.Compilation;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Path = Xslt.XPath.Ast.Path;
 
 namespace Xslt.Transform.Patterns;
@@ -177,7 +178,7 @@ internal sealed partial class Pattern
             }
             return false;
         }
-        catch (XPathException e) when (!global::Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   /* XSEC*: a limit violation is not a non-match */
+        catch (XPathDynamicException e) when (!global::Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   /* XSEC*: a limit violation is not a non-match */
         {
             return false;
         }

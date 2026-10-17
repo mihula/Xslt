@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Formatting;
 
@@ -110,7 +111,7 @@ internal static class NumberPicture
 
     private static string MapDigit(char c, DecimalFormat fmt) => DecimalFormat.Str(fmt.ZeroDigit + (c - '0'));
 
-    private static XPathException Error(string message) => new("XTDE1310", message);
+    private static XPathDynamicException Error(string message) => new("XTDE1310", message);
 
     private static List<int> ToCodePoints(string s)
     {
@@ -243,7 +244,7 @@ internal static class NumberPicture
             XsDecimal dec => dec.StringValue.TrimStart('-'),
             XsInteger i => i.Value == long.MinValue ? "9223372036854775808" : Math.Abs(i.Value).ToString(CultureInfo.InvariantCulture),
             XsBigInteger bi => System.Numerics.BigInteger.Abs(bi.Value).ToString(CultureInfo.InvariantCulture),
-            _ => throw new XPathException("XPTY0004", "format-number requires a numeric value"),
+            _ => throw new XPathDynamicException("XPTY0004", "format-number requires a numeric value"),
         };
         int e = text.IndexOfAny(['E', 'e']);
         int exp = 0;

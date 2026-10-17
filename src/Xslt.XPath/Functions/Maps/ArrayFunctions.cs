@@ -7,7 +7,7 @@ namespace Xslt.XPath.Functions.Maps;
 /// <summary>The array:* functions of F&amp;O 3.1 section 17.</summary>
 internal static class ArrayFunctions
 {
-    private static XPathException OutOfBounds(string fn, string msg) => new("FOAY0001", $"{fn}: {msg}");
+    private static XPathDynamicException OutOfBounds(string fn, string msg) => new("FOAY0001", $"{fn}: {msg}");
 
     /// <summary>RT-07: an array that grows past <c>MaxSequenceLength</c> members is <c>XSEC0002</c>; one flag test and a null test when no limit is set.</summary>
     private static void CheckSize(DynamicContext c, long size)
@@ -41,7 +41,7 @@ internal static class ArrayFunctions
             var arr = ArrArg(a[0], "array:subarray");
             long start = Conv.IntegerReq(a[1], "array:subarray");
             long len = a.Length > 2 ? Conv.IntegerReq(a[2], "array:subarray") : arr.Size - start + 1;
-            if (a.Length > 2 && len < 0) throw new XPathException("FOAY0002", "array:subarray: negative length");
+            if (a.Length > 2 && len < 0) throw new XPathDynamicException("FOAY0002", "array:subarray: negative length");
             if (start < 1 || start > arr.Size + 1) throw OutOfBounds("array:subarray", "start out of bounds");
             if (len >= 0 && start + len > arr.Size + 1) throw OutOfBounds("array:subarray", "start + length out of bounds");
             return XdmArray.Of(arr.Members.Skip((int)start - 1).Take((int)len));
@@ -167,7 +167,7 @@ internal static class ArrayFunctions
         {
             var uri = Conv.StringReq(a[1], "array:sort");
             collation = c.Static.Collations.TryResolve(uri, c.Static.BaseUri)
-                ?? throw new XPathException("FOCH0002", $"array:sort: unsupported collation \"{uri}\"");
+                ?? throw new XPathDynamicException("FOCH0002", $"array:sort: unsupported collation \"{uri}\"");
         }
         XdmFunctionItem? key = a.Length > 2 && a[2].Count > 0 ? FuncArg(a[2], "array:sort") : null;
 

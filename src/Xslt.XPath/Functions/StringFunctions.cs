@@ -207,7 +207,7 @@ internal static class StringFunctions
                 _ => throw Conv.TypeError("fn:codepoints-to-string", $"expected xs:integer but found {v.Type}"),
             };
             bool valid = cp == 9 || cp == 10 || cp == 13 || (cp >= 0x20 && cp <= 0xD7FF) || (cp >= 0xE000 && cp <= 0xFFFD) || (cp >= 0x10000 && cp <= 0x10FFFF);
-            if (!valid) throw new XPathException("FOCH0001", $"Codepoint {cp} is not a valid XML character");
+            if (!valid) throw new XPathDynamicException("FOCH0001", $"Codepoint {cp} is not a valid XML character");
             if (cp >= 0x10000) sb.Append(char.ConvertFromUtf32((int)cp)); else sb.Append((char)cp);
         }
         return XsString.Of(sb.ToString());
@@ -265,7 +265,7 @@ internal static class StringFunctions
         string input = Conv.StringOrEmpty(a[0], "fn:replace");
         var rx = Rx(c, a, "fn:replace", 3);
         string repl = Conv.StringReq(a[2], "fn:replace");
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
         ValidateReplacement(repl);
         if (LimitChecks.MaxString(c) is { } max) return XsString.Of(RegexFunctionsModule.ReplaceLimited(rx, input, repl, false, max));
         int groups = rx.GetGroupNumbers().Length - 1;
@@ -278,12 +278,12 @@ internal static class StringFunctions
         {
             if (r[i] == '\\')
             {
-                if (i + 1 >= r.Length || (r[i + 1] != '\\' && r[i + 1] != '$')) throw new XPathException("FORX0004", "Invalid replacement string");
+                if (i + 1 >= r.Length || (r[i + 1] != '\\' && r[i + 1] != '$')) throw new XPathDynamicException("FORX0004", "Invalid replacement string");
                 i++;
             }
             else if (r[i] == '$')
             {
-                if (i + 1 >= r.Length || r[i + 1] < '0' || r[i + 1] > '9') throw new XPathException("FORX0004", "Invalid replacement string");
+                if (i + 1 >= r.Length || r[i + 1] < '0' || r[i + 1] > '9') throw new XPathDynamicException("FORX0004", "Invalid replacement string");
             }
         }
     }
@@ -312,7 +312,7 @@ internal static class StringFunctions
     {
         string input = Conv.StringOrEmpty(a[0], "fn:tokenize");
         var rx = Rx(c, a, "fn:tokenize", 2);
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
         if (input.Length == 0) return Seq.Empty;
         var b = new Seq.Builder();
         int last = 0;

@@ -143,8 +143,8 @@ node Element: book
 
 Two exception types carry W3C error codes in `ErrorCode`, and neither derives from the other:
 
-- `XPathStaticException` (`Xslt.XPath.Parsing`): raised by `XPathExpression.Compile` (XPST0003 syntax, XPST0017 unknown function, XPST0081 unknown prefix, XPST0008 undeclared variable).
-- `XPathException` (`Xslt.XPath.Xdm`): raised while evaluating (XPTY0004, FORG0001, FOAR0001, ...).
+- `XPathStaticException` (`Xslt.XPath`): raised by `XPathExpression.Compile` (XPST0003 syntax, XPST0017 unknown function, XPST0081 unknown prefix, XPST0008 undeclared variable).
+- `XPathDynamicException` (`Xslt.XPath`, formerly `XPathException` in `Xslt.XPath.Xdm`; `SecurityPolicyException` in `Xslt.XPath.Security` is a kind of it): raised while evaluating (XPTY0004, FORG0001, FOAR0001, ...).
 
 See [docs/architecture.md](docs/architecture.md#error-model).
 

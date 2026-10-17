@@ -64,7 +64,7 @@ internal static class Coercion
         if (!ok) throw TypeError(what, $"the cardinality of the value ({n} items) does not match the required type");
     }
 
-    private static XPathException TypeError(string what, string msg) => new("XPTY0004", $"Type error in {what}: {msg}");
+    private static XPathDynamicException TypeError(string what, string msg) => new("XPTY0004", $"Type error in {what}: {msg}");
 
     private static IItem[] ToArray(ISequence v)
     {
@@ -88,7 +88,7 @@ internal static class Coercion
             if (a is XsUntypedAtomic)
             {
                 try { c = Atomics.Cast(a, XsType.Double); }
-                catch (XPathException e) { throw TypeError(what, e.Message); }
+                catch (XPathDynamicException e) { throw TypeError(what, e.Message); }
             }
             else if (!AtomicTypes.IsNumeric(a)) throw TypeError(what, $"{a.Type} is not an instance of xs:numeric");
             if (!ReferenceEquals(c, a)) converted ??= ToArray(atoms);
@@ -109,7 +109,7 @@ internal static class Coercion
                 if (a is XsDateTime { HasTimezone: true }) { stampOut[i] = a; continue; }
                 if (a is not (XsUntypedAtomic or XsDateTime)) throw TypeError(what, $"{a.Type} is not an instance of xs:dateTimeStamp");
                 try { stampOut[i] = AtomicTypes.CastToStamp(a, ctx); }
-                catch (XPathException e) { throw TypeError(what, e.Message); }
+                catch (XPathDynamicException e) { throw TypeError(what, e.Message); }
             }
             return Seq.Of(stampOut);
         }
@@ -127,7 +127,7 @@ internal static class Coercion
                 return notations;
             }
             if (AtomicTypes.IsErrorType(typeName)) throw TypeError(what, "xs:error has no instances");
-            throw new XPathException("XPST0051", $"Unknown atomic type {typeName}");
+            throw new XPathDynamicException("XPST0051", $"Unknown atomic type {typeName}");
         }
         int n = v.Count;
         var atoms = Atomics.AtomizeToSequenceTyped(v);
@@ -160,7 +160,7 @@ internal static class Coercion
             {
                 if (a is not XsUntypedAtomic) throw TypeError(what, $"{a.Type} is not an instance of {typeName}");
                 try { c = SchemaCasting.Cast(a, type, ctx) is { Count: 1 } one ? one[0] : throw TypeError(what, $"the value cannot be converted to {typeName}"); }
-                catch (XPathException e) when (e.ErrorCode != "XPTY0004") { throw TypeError(what, e.Message); }
+                catch (XPathDynamicException e) when (e.ErrorCode != "XPTY0004") { throw TypeError(what, e.Message); }
             }
             if (!ReferenceEquals(c, a)) converted ??= ToArray(atoms);
             if (converted != null) converted[i] = c;
@@ -174,18 +174,18 @@ internal static class Coercion
         try
         {
             if (a is XsUntypedAtomic && target == XsType.QName && ctx.Static.LanguageVersion >= XPathLanguageVersion.XPath30)
-                throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type xs:QName {what}");
+                throw new XPathDynamicException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type xs:QName {what}");
             if (a is XsUntypedAtomic) return XPathEvaluator.CastAtomic(a, target, ctx);
             var u = XsAnnotated.Unwrap(a);   // a labelled value is promoted like its underlying value (SC11b)
             if (a.Type == XsType.AnyUri && target == XsType.String) return Atomics.Cast(u, XsType.String);
             if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(u, XsType.Double);
             if (target == XsType.Float && AtomicTypes.IsNumeric(a) && a.Type != XsType.Double) return Atomics.Cast(u, XsType.Float);
         }
-        catch (XPathException e) when (a is XsUntypedAtomic && e.ErrorCode == "FORG0001" && ctx.Static.Features.HasFlag(LanguageFeatures.XQueryExpressions))
+        catch (XPathDynamicException e) when (a is XsUntypedAtomic && e.ErrorCode == "FORG0001" && ctx.Static.Features.HasFlag(LanguageFeatures.XQueryExpressions))
         {
             throw;   // XQuery: a failed cast of an untyped value in function conversion keeps its dynamic error code (QT3 K2-FunctionProlog-24)
         }
-        catch (XPathException e)
+        catch (XPathDynamicException e)
         {
             throw TypeError(what, e.Message);
         }

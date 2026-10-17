@@ -33,7 +33,7 @@ internal sealed class FormattingFunctionsModule : IFunctionModule
         }, V31);
     }
 
-    private static XPathException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
+    private static XPathDynamicException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
 
     private static IAtomicValue? Single(ISequence arg, string fn)
     {

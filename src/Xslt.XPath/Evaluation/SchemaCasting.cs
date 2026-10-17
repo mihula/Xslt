@@ -32,7 +32,7 @@ internal static class SchemaCasting
         {
             case SimpleTypeVariety.List:
             {
-                if (source is not (XsString or XsUntypedAtomic)) throw new XPathException("XPTY0004", $"Cannot cast {source.Type} to the list type {target.Name}");
+                if (source is not (XsString or XsUntypedAtomic)) throw new XPathDynamicException("XPTY0004", $"Cannot cast {source.Type} to the list type {target.Name}");
                 return Validate(source.StringValue, target, c);
             }
             case SimpleTypeVariety.Union:
@@ -41,13 +41,13 @@ internal static class SchemaCasting
                 foreach (var member in target.MemberTypes)
                 {
                     try { return Cast(source, member, c); }
-                    catch (XPathException e) when (e is not Security.SecurityPolicyException) { /* the next member */ }
+                    catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { /* the next member */ }
                 }
-                throw new XPathException("FORG0001", $"The value \"{source.StringValue}\" cannot be cast to any member type of {target.Name}");
+                throw new XPathDynamicException("FORG0001", $"The value \"{source.StringValue}\" cannot be cast to any member type of {target.Name}");
             }
             default:
             {
-                if (target.PrimitiveType is not { } tag) throw new XPathException("XPST0080", $"Cannot cast to {target.Name}");
+                if (target.PrimitiveType is not { } tag) throw new XPathDynamicException("XPST0080", $"Cannot cast to {target.Name}");
                 // The value is first cast to the built-in type the user type derives from (so a double becomes a decimal lexically, a date fails for an integer type), then its canonical lexical form is validated against the facets.
                 string lexical = source is XsString or XsUntypedAtomic ? source.StringValue : XPathEvaluator.CastAtomic(source, tag, c).StringValue;
                 return Validate(lexical, target, c);
@@ -58,7 +58,7 @@ internal static class SchemaCasting
     private static ISequence Validate(string lexical, ISchemaType type, DynamicContext c)
     {
         if (!type.TryValidate(lexical, Resolver(c), out var values, out var error))
-            throw new XPathException("FORG0001", $"The value \"{lexical}\" is not valid for {Describe(type)}: {error}");
+            throw new XPathDynamicException("FORG0001", $"The value \"{lexical}\" is not valid for {Describe(type)}: {error}");
         if (values.Length == 1) return Label(values[0], type);
         var b = new Seq.Builder();
         foreach (var v in values) b.Add(v);
@@ -90,7 +90,7 @@ internal static class SchemaCasting
             var arg = args[0];
             if (arg.Count == 0) return Seq.Empty;
             var atoms = Atomics.AtomizeToSequence(arg);
-            if (atoms.Count != 1) throw new XPathException("XPTY0004", $"The argument of the constructor function {name} must be a single atomic value or empty");
+            if (atoms.Count != 1) throw new XPathDynamicException("XPTY0004", $"The argument of the constructor function {name} must be a single atomic value or empty");
             return Cast((IAtomicValue)atoms[0], type, c);
         };
         return true;

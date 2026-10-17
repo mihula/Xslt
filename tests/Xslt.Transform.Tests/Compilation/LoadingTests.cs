@@ -1,6 +1,7 @@
 using System.Text;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Compilation;
 

@@ -88,9 +88,9 @@ internal static partial class Atomics
     private static bool BinaryCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, bool ordering = false)
     {
         if (a is not XsBinary x || b is not XsBinary y || x.Type != y.Type)
-            throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
+            throw new XPathDynamicException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
         if (op == BinaryOp.ValEq || op == BinaryOp.ValNe) return x.ValueEquals(y) == (op == BinaryOp.ValEq);
-        if (!ordering) throw new XPathException("XPTY0004", $"{a.Type} supports only eq and ne");
+        if (!ordering) throw new XPathDynamicException("XPTY0004", $"{a.Type} supports only eq and ne");
         int c = x.Bytes.SequenceCompareTo(y.Bytes);
         return op switch
         {

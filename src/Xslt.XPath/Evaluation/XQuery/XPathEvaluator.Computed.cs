@@ -54,35 +54,35 @@ internal static partial class XPathEvaluator
             {
                 string text = ContentBuilder.JoinAtomized(ConstructorContent(cc, c));
                 if (text.Contains("--", StringComparison.Ordinal) || text.EndsWith('-'))
-                    throw new XPathException("XQDY0072", "The content of a computed comment constructor contains '--' or ends with '-'");
+                    throw new XPathDynamicException("XQDY0072", "The content of a computed comment constructor contains '--' or ends with '-'");
                 return ContentBuilder.NewComment(text);
             }
             case ComputedKind.ProcessingInstruction:
             {
                 string target = cc.Name?.Local ?? ComputedNcName(Eval(cc.NameExpr!, c), "processing-instruction target", "XQDY0041");
-                if (!IsCtorNcName(target)) throw new XPathException("XQDY0041", $"'{target}' is not a valid processing instruction target");
+                if (!IsCtorNcName(target)) throw new XPathDynamicException("XQDY0041", $"'{target}' is not a valid processing instruction target");
                 if (target.Equals("xml", StringComparison.OrdinalIgnoreCase))
-                    throw new XPathException("XQDY0064", "A processing instruction target cannot be 'xml' in any case");
+                    throw new XPathDynamicException("XQDY0064", "A processing instruction target cannot be 'xml' in any case");
                 string data = ContentBuilder.JoinAtomized(ConstructorContent(cc, c)).TrimStart(' ', '\t', '\r', '\n');
                 if (data.Contains("?>", StringComparison.Ordinal))
-                    throw new XPathException("XQDY0026", "The content of a computed processing instruction constructor contains '?>'");
+                    throw new XPathDynamicException("XQDY0026", "The content of a computed processing instruction constructor contains '?>'");
                 return ContentBuilder.NewProcessingInstruction(target, data);
             }
             case ComputedKind.Namespace:
             {
                 string prefix = cc.Name?.Local ?? ComputedNcName(Eval(cc.NameExpr!, c), "namespace prefix", "XQDY0074", allowEmpty: true);
-                if (prefix.Length > 0 && !IsCtorNcName(prefix)) throw new XPathException("XQDY0074", $"'{prefix}' is not a valid namespace prefix");
+                if (prefix.Length > 0 && !IsCtorNcName(prefix)) throw new XPathDynamicException("XQDY0074", $"'{prefix}' is not a valid namespace prefix");
                 var vals = Atomics.Atomize(ConstructorContent(cc, c));
-                if (vals.Length > 1) throw new XPathException("XPTY0004", "The URI of a computed namespace constructor must be a single value");
+                if (vals.Length > 1) throw new XPathDynamicException("XPTY0004", "The URI of a computed namespace constructor must be a single value");
                 string uri = "";
                 if (vals.Length == 1)
                 {
                     if (vals[0] is not (XsString or XsUntypedAtomic or XsAnyUri))
-                        throw new XPathException("XPTY0004", "The URI of a computed namespace constructor must be a string");
+                        throw new XPathDynamicException("XPTY0004", "The URI of a computed namespace constructor must be a string");
                     uri = vals[0].StringValue;
                 }
                 if (prefix == "xmlns" || uri == XmlnsNamespace || uri.Length == 0 || (prefix == "xml") != (uri == XmlNamespace))
-                    throw new XPathException("XQDY0101", $"The namespace node '{prefix}' = '{uri}' cannot be constructed");
+                    throw new XPathDynamicException("XQDY0101", $"The namespace node '{prefix}' = '{uri}' cannot be constructed");
                 return ContentBuilder.NewNamespace(prefix, uri);
             }
             default: throw NotImplementedXQuery(cc);
@@ -103,8 +103,8 @@ internal static partial class XPathEvaluator
     {
         IAtomicValue[] a;
         try { a = Atomics.Atomize(v); }
-        catch (XPathException) { throw new XPathException("XPTY0004", $"The {what} must be a single atomic value"); }
-        if (a.Length != 1) throw new XPathException("XPTY0004", $"The {what} must be exactly one atomic value, not {a.Length}");
+        catch (XPathDynamicException) { throw new XPathDynamicException("XPTY0004", $"The {what} must be a single atomic value"); }
+        if (a.Length != 1) throw new XPathDynamicException("XPTY0004", $"The {what} must be exactly one atomic value, not {a.Length}");
         return a[0];
     }
 
@@ -112,10 +112,10 @@ internal static partial class XPathEvaluator
     {
         if (allowEmpty && v.Count == 0) return "";   // an empty namespace prefix expression declares the default namespace
         var a = ComputedNameValue(v, what);
-        if (a is not (XsString or XsUntypedAtomic)) throw new XPathException("XPTY0004", $"The {what} must be a string, not {a.Type}");
+        if (a is not (XsString or XsUntypedAtomic)) throw new XPathDynamicException("XPTY0004", $"The {what} must be a string, not {a.Type}");
         string s = a.StringValue.Trim(' ', '\t', '\r', '\n');
         if (s.Length == 0 && allowEmpty) return s;
-        if (!IsCtorNcName(s)) throw new XPathException(errorCode, $"'{s}' is not a valid NCName");
+        if (!IsCtorNcName(s)) throw new XPathDynamicException(errorCode, $"'{s}' is not a valid NCName");
         return s;
     }
 
@@ -124,7 +124,7 @@ internal static partial class XPathEvaluator
     {
         var a = ComputedNameValue(v, "name of a computed constructor");
         if (a is XsQName q) return q.Value;
-        if (a is not (XsString or XsUntypedAtomic)) throw new XPathException("XPTY0004", $"The name of a computed constructor must be xs:QName, xs:string or xs:untypedAtomic, not {a.Type}");
+        if (a is not (XsString or XsUntypedAtomic)) throw new XPathDynamicException("XPTY0004", $"The name of a computed constructor must be xs:QName, xs:string or xs:untypedAtomic, not {a.Type}");
         string s = a.StringValue.Trim(' ', '\t', '\r', '\n');
         if (s.StartsWith("Q{", StringComparison.Ordinal))
         {
@@ -132,14 +132,14 @@ internal static partial class XPathEvaluator
             string braced = close < 0 ? "" : string.Join(' ', s[2..close].Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
             string loc = close < 0 ? s : s[(close + 1)..];
             if (close < 0 || !IsCtorNcName(loc) || braced.Contains('{') || braced.Contains('}'))
-                throw new XPathException("XQDY0074", $"'{s}' is not a valid QName");
+                throw new XPathDynamicException("XQDY0074", $"'{s}' is not a valid QName");
             return new QName(braced, loc);
         }
         var ns = cc.InScope ?? c.Namespaces ?? c.Static.Namespaces;
         int colon = s.IndexOf(':');
         string prefix = colon < 0 ? "" : s[..colon], local = colon < 0 ? s : s[(colon + 1)..];
         if ((colon >= 0 && !IsCtorNcName(prefix)) || !IsCtorNcName(local))
-            throw new XPathException("XQDY0074", $"'{s}' is not a valid QName");
+            throw new XPathDynamicException("XQDY0074", $"'{s}' is not a valid QName");
         if (colon < 0) return new QName(element ? ns.DefaultElementNamespace : "", local);
         string? uri = null;
         if (!ns.TryResolve(prefix, out var u))
@@ -151,7 +151,7 @@ internal static partial class XPathEvaluator
                 "array" => "http://www.w3.org/2005/xpath-functions/array",
                 _ => null,
             };
-            if (u == null) throw new XPathException("XQDY0074", $"The namespace prefix '{prefix}' of '{s}' is not bound");
+            if (u == null) throw new XPathDynamicException("XQDY0074", $"The namespace prefix '{prefix}' of '{s}' is not bound");
         }
         uri = u;
         return new QName(uri, local, prefix);

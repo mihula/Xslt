@@ -78,12 +78,12 @@ public class XQuerySeamTests
     [Fact]
     public void ErrorExceptionsCarryOptionalNameValueAndLocation()
     {
-        var plain = new XPathException("FOAR0001", "x");
-        Assert.Null(plain.ErrorName);
+        var plain = new XPathDynamicException("FOAR0001", "x");
+        Assert.Equal(new QName("http://www.w3.org/2005/xqt-errors", "FOAR0001", "err"), plain.ErrorName);   // never null: the err namespace unless set
         Assert.Null(plain.Value);
         Assert.Null(plain.Location);
-        var ex = new XPathException("FOER0000", "x") { ErrorName = new QName("urn:e", "boom"), Location = new ErrorLocation("urn:m", 3, 7) };
-        Assert.Equal("urn:e", ex.ErrorName!.Value.Namespace);
+        var ex = new XPathDynamicException("FOER0000", "x") { ErrorName = new QName("urn:e", "boom"), Location = new ErrorLocation("urn:m", 3, 7) };
+        Assert.Equal("urn:e", ex.ErrorName.Namespace);
         Assert.Equal(7, ex.Location!.Value.Column);
     }
 }

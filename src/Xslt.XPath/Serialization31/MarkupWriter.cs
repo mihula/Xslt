@@ -74,7 +74,7 @@ internal sealed class MarkupWriter
 
         // SEPM0004: a standalone or doctype-system parameter needs a well-formed document entity (one root element, no text outside it).
         if (_method == "xml" && (_p.Standalone != null || _p.DoctypeSystem != null) && !IsDocumentEntity(pieces))
-            throw new XPathException("SEPM0004", "The result is not a well-formed XML document entity, so standalone and doctype-system cannot be used");
+            throw new XPathDynamicException("SEPM0004", "The result is not a well-formed XML document entity, so standalone and doctype-system cannot be used");
 
         bool decl = !_p.OmitXmlDeclaration && !_html;
         if (decl)
@@ -183,7 +183,7 @@ internal sealed class MarkupWriter
                 if (node.StringValue.Length > 0) _sb.Append(' ').Append(node.StringValue);
                 _sb.Append(_html ? ">" : "?>");
                 break;
-            default: throw new XPathException("SENR0001", $"A {node.Kind} node cannot be serialized");
+            default: throw new XPathDynamicException("SENR0001", $"A {node.Kind} node cannot be serialized");
         }
     }
 

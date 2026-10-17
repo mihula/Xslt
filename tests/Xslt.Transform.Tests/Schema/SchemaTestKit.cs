@@ -6,6 +6,7 @@ using Xslt.Schema.Validation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Schema;
 

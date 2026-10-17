@@ -75,7 +75,7 @@ internal static partial class XPathEvaluator
             case Treat t:
                 {
                     var v = Eval(t.Operand, c);
-                    if (!Matches(v, t.Type, c.Schema)) throw new XPathException("XPDY0050", "Value does not match the required type in 'treat as'");
+                    if (!Matches(v, t.Type, c.Schema)) throw new XPathDynamicException("XPDY0050", "Value does not match the required type in 'treat as'");
                     return v;
                 }
             case Cast cs: return EvalCast(cs, c);
@@ -92,20 +92,20 @@ internal static partial class XPathEvaluator
             case Lookup lk: return EvalLookup(lk, c);
             case UnaryLookup ul: return EvalUnaryLookup(ul, c);
             case XQueryExpr xq: return EvalXQuery(xq, c);
-            default: throw new XPathException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
+            default: throw new XPathDynamicException("XPST0003", $"Unsupported expression node {e.GetType().Name}");
         }
     }
 
-    private static XPathException TooDeep() => new("XSEC0002", "Evaluation is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
+    private static XPathDynamicException TooDeep() => new("XSEC0002", "Evaluation is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
 
-    internal static XPathException NoContext() => new("XPDY0002", "The context item is absent");
+    internal static XPathDynamicException NoContext() => new("XPDY0002", "The context item is absent");
 
     private static ISequence LookupVar(QName name, DynamicContext c)
     {
         for (var s = c.Scope; s != null; s = s.Parent)
             if (s.Name == name) return s.Value;
         if (c.GlobalVariables is { } g && g(name, c) is { } gv) return gv;
-        throw new XPathException("XPST0008", $"Variable ${name} is not declared");
+        throw new XPathDynamicException("XPST0008", $"Variable ${name} is not declared");
     }
 
     private static void AddAll(ref Seq.Builder b, ISequence s)
@@ -134,7 +134,7 @@ internal static partial class XPathEvaluator
     {
         if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn)
             && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, c.Schema, c.Static.LanguageVersion, out fn))   // the constructor function of a user-defined type (schema-aware contexts only)
-            throw new XPathException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+            throw new XPathDynamicException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
         c.TickBudgetPoll();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise); RT-08: and polls the clock, a call can be one expensive step
         int n = f.Args.Length;
         if (n == 0) return fn(c, NoArgs);
@@ -159,12 +159,12 @@ internal static partial class XPathEvaluator
 
     private static ISequence EvalNamedRef(NamedFunctionRef nf, DynamicContext c) =>
         FunctionItemFactory.Lookup(nf.Name, nf.Arity, c) as ISequence
-        ?? throw new XPathException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
+        ?? throw new XPathDynamicException("XPST0017", $"Unknown function {nf.Name}#{nf.Arity}");
 
     private static XdmFunctionItem FunctionOperand(ISequence target)
     {
         if (target.Count == 1 && target[0] is XdmFunctionItem f) return f;
-        throw new XPathException("XPTY0004", target.Count == 0
+        throw new XPathDynamicException("XPTY0004", target.Count == 0
             ? "The operand of a dynamic function call is the empty sequence"
             : target.Count > 1 ? "The operand of a dynamic function call is a sequence of more than one item" : "The operand of a dynamic function call is not a function item");
     }
@@ -173,7 +173,7 @@ internal static partial class XPathEvaluator
     {
         var f = FunctionOperand(Eval(dc.Target, c));
         int n = dc.Args.Length;
-        if (f.Arity != n) throw new XPathException("XPTY0004", $"A function of arity {f.Arity} was called with {n} arguments");
+        if (f.Arity != n) throw new XPathDynamicException("XPTY0004", $"A function of arity {f.Arity} was called with {n} arguments");
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(dc.Args[i], c);
         if (f is not InlineFunctionItem) c.TickBudgetPoll();   // R1: one step per dynamic call (an inline function item counts its own, with the recursion depth)
@@ -184,7 +184,7 @@ internal static partial class XPathEvaluator
     {
         var f = FunctionOperand(Eval(pc.Target, c));
         int n = pc.Args.Length;
-        if (f.Arity != n) throw new XPathException("XPTY0004", $"A function of arity {f.Arity} was given {n} arguments in a partial application");
+        if (f.Arity != n) throw new XPathDynamicException("XPTY0004", $"A function of arity {f.Arity} was given {n} arguments in a partial application");
         var bound = new ISequence?[n];
         for (int i = 0; i < n; i++) bound[i] = pc.Args[i] is ArgumentPlaceholder ? null : Eval(pc.Args[i], c);
         return new PartialFunctionItem(f, bound);
@@ -193,12 +193,12 @@ internal static partial class XPathEvaluator
     private static ISequence EvalSwitch(Switch sw, DynamicContext c)
     {
         var operand = Atomics.AtomizeToSequence(Eval(sw.Operand, c));
-        if (operand.Count > 1) throw new XPathException("XPTY0004", "The operand of a switch expression must atomize to at most one value");
+        if (operand.Count > 1) throw new XPathDynamicException("XPTY0004", "The operand of a switch expression must atomize to at most one value");
         foreach (var cs in sw.Cases)
             foreach (var v in cs.Values)
             {
                 var cv = Atomics.AtomizeToSequence(Eval(v, c));
-                if (cv.Count > 1) throw new XPathException("XPTY0004", "A switch case operand must atomize to at most one value");
+                if (cv.Count > 1) throw new XPathDynamicException("XPTY0004", "A switch case operand must atomize to at most one value");
                 if (SwitchEqual(operand, cv)) return Eval(cs.Return, c);
             }
         return Eval(sw.Default, c);
@@ -215,7 +215,7 @@ internal static partial class XPathEvaluator
             var x = (IAtomicValue)a[i]; var y = (IAtomicValue)b[i];
             if (IsNaN(x) && IsNaN(y)) continue;
             try { if (!Atomics.ValueCompare(BinaryOp.ValEq, x, y, null)) return false; }
-            catch (XPathException) { return false; }
+            catch (XPathDynamicException) { return false; }
         }
         return true;
     }
@@ -227,7 +227,7 @@ internal static partial class XPathEvaluator
         if (Atomics.ContainsArray(s)) s = Atomics.AtomizeToSequence(s);
         int n = s.Count;
         if (n == 0) return null;
-        if (n > 1) throw new XPathException("XPTY0004", "A sequence of more than one item is not allowed here");
+        if (n > 1) throw new XPathDynamicException("XPTY0004", "A sequence of more than one item is not allowed here");
         return Atomics.AtomizeItem(s[0]);
     }
 
@@ -245,7 +245,7 @@ internal static partial class XPathEvaluator
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
         if (c.Limits?.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // SEC5: the policy limit comes first (XSEC0002)
-        if (count > int.MaxValue || count <= 0) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
+        if (count > int.MaxValue || count <= 0) throw new XPathDynamicException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         return new RangeSequence(from, (int)count);
     }
 
@@ -286,13 +286,13 @@ internal static partial class XPathEvaluator
     private static ISequence BigRange(IAtomicValue f, IAtomicValue t, DynamicContext c)
     {
         if (!Atomics.IsIntegerFamily(f.Type) || !Atomics.IsIntegerFamily(t.Type))
-            throw new XPathException("XPTY0004", "Range operand must be xs:integer");
+            throw new XPathDynamicException("XPTY0004", "Range operand must be xs:integer");
         System.Numerics.BigInteger from = f is XsBigInteger fb ? fb.Value : ((XsInteger)f).Value;
         System.Numerics.BigInteger to = t is XsBigInteger tb ? tb.Value : ((XsInteger)t).Value;
         if (from > to) return Seq.Empty;
         var count = to - from + 1;
         if (c.Limits?.MaxSequenceLength is { } maxSeq && count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(long.MaxValue, maxSeq);
-        if (count > 10_000_000) throw new XPathException("XPDY0130", "Range exceeds the implementation limit on sequence length");
+        if (count > 10_000_000) throw new XPathDynamicException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         var items = new IItem[(int)count];
         for (int i = 0; i < items.Length; i++) items[i] = (IItem)Atomics.MakeInteger(from + i, XsType.Integer);
         return Seq.Of(items);
@@ -302,7 +302,7 @@ internal static partial class XPathEvaluator
     {
         if (v is XsInteger i) return i.Value;
         if (v is XsUntypedAtomic u && Atomics.Cast(u, XsType.Integer) is XsInteger j) return j.Value;
-        throw new XPathException("XPTY0004", $"Range operand must be xs:integer, found {v.Type}");
+        throw new XPathDynamicException("XPTY0004", $"Range operand must be xs:integer, found {v.Type}");
     }
 
     private static ISequence EvalUnary(Unary u, DynamicContext c)
@@ -310,13 +310,13 @@ internal static partial class XPathEvaluator
         if (c.XPath10Compatibility)
         {
             var n = XPath10Compat.ArithmeticOperand(Eval(u.Operand, c));
-            return u.Negate ? Atomics.Negate(n) : AtomicTypes.IsNumeric(n) ? n : throw new XPathException("XPTY0004", $"Unary plus is not defined for {n.Type}");
+            return u.Negate ? Atomics.Negate(n) : AtomicTypes.IsNumeric(n) ? n : throw new XPathDynamicException("XPTY0004", $"Unary plus is not defined for {n.Type}");
         }
         var a = AtomizeOpt(Eval(u.Operand, c));
         if (a == null) return Seq.Empty;
         if (u.Negate) return Atomics.Negate(a);
         if (a is XsUntypedAtomic) return Atomics.Cast(a, XsType.Double);
-        if (!AtomicTypes.IsNumeric(a)) throw new XPathException("XPTY0004", $"Unary plus is not defined for {a.Type}");
+        if (!AtomicTypes.IsNumeric(a)) throw new XPathDynamicException("XPTY0004", $"Unary plus is not defined for {a.Type}");
         return a;
     }
 
@@ -378,8 +378,8 @@ internal static partial class XPathEvaluator
     {
         int n = s.Count;
         if (n == 0) return null;
-        if (n > 1) throw new XPathException("XPTY0004", "A sequence of more than one item is not allowed as a node comparison operand");
-        return s[0] as INode ?? throw new XPathException("XPTY0004", "Node comparison requires node operands");
+        if (n > 1) throw new XPathDynamicException("XPTY0004", "A sequence of more than one item is not allowed as a node comparison operand");
+        return s[0] as INode ?? throw new XPathDynamicException("XPTY0004", "Node comparison requires node operands");
     }
 
     // ------------------------------------------------------------------ node sequences / set operations
@@ -389,7 +389,7 @@ internal static partial class XPathEvaluator
         int n = s.Count;
         var l = new List<INode>(n);
         for (int i = 0; i < n; i++)
-            l.Add(s[i] as INode ?? throw new XPathException(code, "A node sequence was expected but an atomic value was found"));
+            l.Add(s[i] as INode ?? throw new XPathDynamicException(code, "A node sequence was expected but an atomic value was found"));
         return l;
     }
 
@@ -584,10 +584,10 @@ internal static partial class XPathEvaluator
         if (p.Rooted)
         {
             var ci = c.ContextItem ?? throw NoContext();
-            if (ci is not INode cn) throw new XPathException("XPTY0020", "The context item of a rooted path is not a node");
+            if (ci is not INode cn) throw new XPathDynamicException("XPTY0020", "The context item of a rooted path is not a node");
             INode root = cn;
             for (var par = root.Parent; par != null; par = par.Parent) root = par;
-            if (root.Kind != NodeKind.Document) throw new XPathException("XPDY0050", "The root of the context node is not a document node");
+            if (root.Kind != NodeKind.Document) throw new XPathDynamicException("XPDY0050", "The root of the context node is not a document node");
             cur = root;
         }
         else if (p.Start != null)
@@ -641,7 +641,7 @@ internal static partial class XPathEvaluator
         var schema = AtomicTypes.UsesSchema(st.Test) ? c.Schema : null;   // read once per step: only typed and schema kind tests need it
         for (int i = 0; i < n; i++)
         {
-            var node = input[i] as INode ?? throw new XPathException(badInputCode, "An axis step was applied to a non-node item");
+            var node = input[i] as INode ?? throw new XPathDynamicException(badInputCode, "An axis step was applied to a non-node item");
             // Filter in place when this is the first result list; otherwise collect separately to keep positions per context node.
             var target = preds.Length == 0 || output.Count == 0 ? output : new List<INode>();
             foreach (var m in NodeAxes.Select(node, axis))
@@ -674,7 +674,7 @@ internal static partial class XPathEvaluator
         for (int i = 0; i < n; i++)
         {
             var item = input[i];
-            if (item is not INode) throw new XPathException(badInputCode, "A path step was applied to a non-node item");
+            if (item is not INode) throw new XPathDynamicException(badInputCode, "A path step was applied to a non-node item");
             c.ContextItem = item; c.Position = i + 1; c.Size = n;
             var r = Eval(expr, c);
             int rn = r.Count;
@@ -686,7 +686,7 @@ internal static partial class XPathEvaluator
             }
         }
         if (anyNode && anyAtomic)
-            throw new XPathException(last ? "XPTY0018" : "XPTY0019", last ? "The result of a path step contains both nodes and atomic values" : "A path step that is not the last yields atomic values mixed with nodes");
+            throw new XPathDynamicException(last ? "XPTY0018" : "XPTY0019", last ? "The result of a path step contains both nodes and atomic values" : "A path step that is not the last yields atomic values mixed with nodes");
         var res = b.ToSequence();
         if (!anyNode || res.Count < 2) return res;
         var nodes = new List<INode>(res.Count);
@@ -707,10 +707,10 @@ internal static partial class XPathEvaluator
         foreach (var entry in mc.Entries)
         {
             var k = Atomics.AtomizeToSequence(Eval(entry.Key, c));
-            if (k.Count != 1) throw new XPathException("XPTY0004", $"A map key must be a single atomic value, found a sequence of {k.Count} items");
+            if (k.Count != 1) throw new XPathDynamicException("XPTY0004", $"A map key must be a single atomic value, found a sequence of {k.Count} items");
             var key = (IAtomicValue)k[0];
             if (!b.TryAdd(key, Eval(entry.Value, c)))
-                throw new XPathException("XQDY0137", $"Duplicate key {key.StringValue} in a map constructor");
+                throw new XPathDynamicException("XQDY0137", $"Duplicate key {key.StringValue} in a map constructor");
         }
         return b.ToMap();
     }
@@ -755,7 +755,7 @@ internal static partial class XPathEvaluator
                     else foreach (var k in keys) AddAll(ref b, a.Get(ArrayIndex(k)));
                     break;
                 default:
-                    throw new XPathException("XPTY0004", "The operand of a lookup is not a map or an array");
+                    throw new XPathDynamicException("XPTY0004", "The operand of a lookup is not a map or an array");
             }
         }
         return b.ToSequence();
@@ -766,7 +766,7 @@ internal static partial class XPathEvaluator
         if (k is XsUntypedAtomic) k = Atomics.Cast(k, XsType.Integer);
         if (k is XsInteger i) return i.Value;
         if (k is XsBigInteger) return long.MaxValue; // beyond any array: FOAY0001
-        throw new XPathException("XPTY0004", $"An array lookup key must be an xs:integer, found {k.Type}");
+        throw new XPathDynamicException("XPTY0004", $"An array lookup key must be an xs:integer, found {k.Type}");
     }
 
     // ------------------------------------------------------------------ cast / castable
@@ -775,7 +775,7 @@ internal static partial class XPathEvaluator
     {
         if (AtomicTypes.TryResolve(name, out var t)) return t;
         var (code, message) = AtomicTypes.CastTargetError(name)!.Value;
-        throw new XPathException(code, message); // normally caught at compile time by XPathExpression.Compile
+        throw new XPathDynamicException(code, message); // normally caught at compile time by XPathExpression.Compile
     }
 
     private static ISequence EvalCast(Cast cs, DynamicContext c)
@@ -783,20 +783,20 @@ internal static partial class XPathEvaluator
         if (AtomicTypes.IsStampType(cs.Target))
         {
             var sa = AtomizeOpt(Eval(cs.Operand, c));
-            if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathDynamicException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
             return AtomicTypes.CastToStamp(sa, c);
         }
         if (AtomicTypes.IsErrorType(cs.Target))
         {
             // xs:error has no values: only the empty sequence casts to it (when the type is optional)
             if (AtomizeOpt(Eval(cs.Operand, c)) == null)
-                return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
-            throw new XPathException("FORG0001", "No value can be cast to xs:error");
+                return cs.AllowEmpty ? Seq.Empty : throw new XPathDynamicException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            throw new XPathDynamicException("FORG0001", "No value can be cast to xs:error");
         }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(cs.Target, out var listItem))
         {
             var la = AtomizeOpt(Eval(cs.Operand, c));
-            if (la == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            if (la == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathDynamicException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
             return AtomicTypes.CastToList(la, listItem, c);
         }
         bool numeric = AtomicTypes.IsNumericUnion(cs.Target);
@@ -806,7 +806,7 @@ internal static partial class XPathEvaluator
             if (AtomicTypes.TryResolveSchemaType(cs.Target, c.Schema, out var userType))
             {
                 var sa = AtomizeOpt(Eval(cs.Operand, c));
-                if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+                if (sa == null) return cs.AllowEmpty ? Seq.Empty : throw new XPathDynamicException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
                 return SchemaCasting.Cast(sa, userType, c);
             }
             target = ResolveCastTarget(cs.Target);
@@ -816,7 +816,7 @@ internal static partial class XPathEvaluator
         if (a == null)
         {
             if (cs.AllowEmpty) return Seq.Empty;
-            throw new XPathException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
+            throw new XPathDynamicException("XPTY0004", "Cast of an empty sequence to a type that does not allow empty");
         }
         if (numeric && AtomicTypes.IsNumeric(a)) return a;   // xs:numeric: a member of the union stays as it is, anything else becomes xs:double
         if (c.Static.LanguageVersion < XPathLanguageVersion.XPath30) CheckQNameCastSource(cs.Operand, a, target);
@@ -833,7 +833,7 @@ internal static partial class XPathEvaluator
             if (sv.Count == 0) return ca.AllowEmpty;
             if (sv.Count > 1) return false;
             try { AtomicTypes.CastToStamp(Atomics.AtomizeItem(sv[0]), c); return true; }
-            catch (XPathException e) when (e is not Security.SecurityPolicyException) { return false; }   // RT-09: a policy limit is not "cannot be cast"
+            catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }   // RT-09: a policy limit is not "cannot be cast"
         }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(ca.Target, out var listItem))
         {
@@ -842,7 +842,7 @@ internal static partial class XPathEvaluator
             if (lv.Count == 0) return ca.AllowEmpty;
             if (lv.Count > 1) return false;
             try { AtomicTypes.CastToList(Atomics.AtomizeItem(lv[0]), listItem, c); return true; }
-            catch (XPathException e) when (e is not Security.SecurityPolicyException) { return false; }
+            catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }
         }
         bool numeric = AtomicTypes.IsNumericUnion(ca.Target);
         XsType target = XsType.Double;
@@ -864,14 +864,14 @@ internal static partial class XPathEvaluator
             CastAtomic(a, target, c);
             return true;
         }
-        catch (XPathException e) when (e is not Security.SecurityPolicyException) { return false; }
+        catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }
     }
 
     /// <summary>XPath 2.0 F&O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>
     private static void CheckQNameCastSource(Expr operand, IAtomicValue a, XsType target)
     {
         if (target == XsType.QName && a is not XsQName && operand is not Literal { Value: XsString })
-            throw new XPathException("XPTY0004", "Cast to xs:QName requires a string literal or an xs:QName operand");
+            throw new XPathDynamicException("XPTY0004", "Cast to xs:QName requires a string literal or an xs:QName operand");
     }
 
     /// <summary>Casts one atomic value; xs:QName from strings resolves prefixes via the context namespaces.</summary>
@@ -888,12 +888,12 @@ internal static partial class XPathEvaluator
             if (colon > 0)
             {
                 string prefix = s[..colon], local = s[(colon + 1)..];
-                if (!IsNcName(prefix) || !IsNcName(local)) throw new XPathException("FORG0001", $"Invalid xs:QName \"{s}\"");
+                if (!IsNcName(prefix) || !IsNcName(local)) throw new XPathDynamicException("FORG0001", $"Invalid xs:QName \"{s}\"");
                 if (c.Namespaces == null || !c.Namespaces.TryResolve(prefix, out var uri))
-                    throw new XPathException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
+                    throw new XPathDynamicException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
                 return new XsQName(new QName(uri, local, prefix));
             }
-            if (!IsNcName(s)) throw new XPathException("FORG0001", $"Invalid xs:QName \"{s}\"");
+            if (!IsNcName(s)) throw new XPathDynamicException("FORG0001", $"Invalid xs:QName \"{s}\"");
             return new XsQName(new QName(c.Namespaces?.DefaultElementNamespace ?? "", s));
         }
         if (c.Limits is { } lim && a is XsString or XsUntypedAtomic && (target == XsType.Decimal || Atomics.IsIntegerFamily(target)))

@@ -2,6 +2,7 @@ using Xslt.Transform;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -220,7 +221,7 @@ public sealed class XQ6ModuleTests : IDisposable
         var r = new InMemoryModuleResolver().Add(A, "module namespace a = 'urn:a'; declare context item as xs:string external;");
         var exe = With(r).Compile("import module namespace a = 'urn:a'; .");
         Assert.Equal("x", exe.Evaluate(XsString.Of("x"))[0].StringValue);
-        Assert.Equal("XPTY0004", Assert.Throws<XPathException>(() => exe.Evaluate(XsInteger.Of(1))).ErrorCode);
+        Assert.Equal("XPTY0004", Assert.Throws<XPathDynamicException>(() => exe.Evaluate(XsInteger.Of(1))).ErrorCode);
     }
 
     // ---------------------------------------------------------------- compiler API

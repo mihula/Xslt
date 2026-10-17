@@ -7,6 +7,7 @@ using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
+using Xslt.XPath;
 
 namespace SecurityFuzz;
 

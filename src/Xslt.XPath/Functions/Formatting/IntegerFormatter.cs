@@ -9,7 +9,7 @@ internal static class IntegerFormatter
 {
     private static readonly Regex Modifier = new(@"^(?<co>[co](?:\((?<cov>.+)\))?)?(?<at>[at](?:\((?<atv>.+)\))?)?$", RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
-    private static XPathException Bad(string message) => new("FODF1310", message);
+    private static XPathDynamicException Bad(string message) => new("FODF1310", message);
 
     public static string Format(BigInteger value, string picture, string? language)
     {

@@ -2,6 +2,7 @@ using System.Text;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace XsltRunner;
 

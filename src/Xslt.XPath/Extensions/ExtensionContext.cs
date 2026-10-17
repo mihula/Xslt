@@ -32,13 +32,13 @@ public sealed class ExtensionContext
     }
 
     /// <summary>The context item; throws XPDY0002 when it is absent.</summary>
-    public IItem ContextItem => _context.ContextItem ?? throw new XPathException("XPDY0002", "The context item is absent");
+    public IItem ContextItem => _context.ContextItem ?? throw new XPathDynamicException("XPDY0002", "The context item is absent");
     /// <summary>True when a context item exists.</summary>
     public bool HasContextItem => _context.ContextItem != null;
     /// <summary>The context position; throws XPDY0002 when the context item is absent.</summary>
-    public int Position => _context.ContextItem != null ? _context.Position : throw new XPathException("XPDY0002", "The context item is absent");
+    public int Position => _context.ContextItem != null ? _context.Position : throw new XPathDynamicException("XPDY0002", "The context item is absent");
     /// <summary>The context size; throws XPDY0002 when the context item is absent.</summary>
-    public int Size => _context.ContextItem != null ? _context.Size : throw new XPathException("XPDY0002", "The context item is absent");
+    public int Size => _context.ContextItem != null ? _context.Size : throw new XPathDynamicException("XPDY0002", "The context item is absent");
     /// <summary>The static base URI, or null.</summary>
     public string? StaticBaseUri => _context.Static.BaseUri;
     /// <summary>The current date and time (stable during one evaluation).</summary>
@@ -114,7 +114,7 @@ public sealed class ExtensionContext
         if (!uri.IsAbsoluteUri)
         {
             if (StaticBaseUri is not { } b || !Uri.TryCreate(b, UriKind.Absolute, out var baseUri))
-                throw new XPathException(ExtensionErrorCodes.Denied, $"The relative URI '{uri}' cannot be resolved: there is no absolute static base URI");
+                throw new XPathDynamicException(ExtensionErrorCodes.Denied, $"The relative URI '{uri}' cannot be resolved: there is no absolute static base URI");
             uri = new Uri(baseUri, uri);
         }
         if (access.DenyRead(uri) is { } reason) throw Security.SecurityPolicyException.Denied(reason);
@@ -132,7 +132,7 @@ public sealed class ExtensionContext
     private Security.AccessScope Authorize()
     {
         if (!(_call?.Trusted ?? false))
-            throw new XPathException(ExtensionErrorCodes.Denied, $"The extension function {FunctionName} is not registered as trusted and may not read resources through the engine");
-        return _host?.Access ?? throw new XPathException(ExtensionErrorCodes.Denied, "There is no security policy outside a transformation");
+            throw new XPathDynamicException(ExtensionErrorCodes.Denied, $"The extension function {FunctionName} is not registered as trusted and may not read resources through the engine");
+        return _host?.Access ?? throw new XPathDynamicException(ExtensionErrorCodes.Denied, "There is no security policy outside a transformation");
     }
 }

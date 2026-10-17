@@ -1,6 +1,7 @@
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 
@@ -143,7 +144,7 @@ public sealed class RedTeamStep4Tests
         compiler.Add(System.Xml.Linq.XElement.Parse(xsd), null);
         var set = compiler.Compile().GetSchemaOrThrow();
         Assert.True(set.TryGetType(new Xslt.XPath.Xdm.QName("urn:m", "t", "m"), out var type));
-        var ex = Assert.ThrowsAny<XPathException>(() => ((Xslt.Schema.Components.XsdSimpleType)type).TryValidate(new string('a', 60) + "c", null, out _, out _));
+        var ex = Assert.ThrowsAny<XPathDynamicException>(() => ((Xslt.Schema.Components.XsdSimpleType)type).TryValidate(new string('a', 60) + "c", null, out _, out _));
         Assert.Equal("XSEC0006", ex.ErrorCode);
     }
 

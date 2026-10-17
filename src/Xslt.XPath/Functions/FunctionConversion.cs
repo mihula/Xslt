@@ -9,7 +9,7 @@ namespace Xslt.XPath.Functions;
 /// </summary>
 internal static class Conv
 {
-    public static XPathException TypeError(string fn, string msg) => new("XPTY0004", $"{fn}: {msg}");
+    public static XPathDynamicException TypeError(string fn, string msg) => new("XPTY0004", $"{fn}: {msg}");
 
     private static IAtomicValue? SingleAtom(ISequence arg, string fn)
     {

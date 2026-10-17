@@ -5,6 +5,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -26,7 +27,7 @@ internal static partial class XsltFunctionSet
             }
             else
             {
-                if (c.ContextItem == null) throw new XPathException("XPDY0002", "fn:base-uri: the context item is absent");
+                if (c.ContextItem == null) throw new XPathDynamicException("XPDY0002", "fn:base-uri: the context item is absent");
                 n = c.ContextItem as INode ?? throw TypeError("fn:base-uri", "the context item is not a node");
             }
             return NodeBaseUri(n) is { } uri ? XsAnyUri.Of(uri) : Seq.Empty;
@@ -167,11 +168,11 @@ internal static partial class XsltFunctionSet
         string absolute = uri;
         // XSLT 3.0: a relative reference with no base URI to resolve it against is a dynamic error (XTDE1162).
         if (string.IsNullOrEmpty(baseUri) && !AbsoluteUriRegex.IsMatch(uri) && uri.Length > 0 && Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30)
-            throw new XPathException("XTDE1162", $"document(): no base URI is available to resolve the relative reference '{uri}'");
+            throw new XPathDynamicException("XTDE1162", $"document(): no base URI is available to resolve the relative reference '{uri}'");
         if (!AbsoluteUriRegex.IsMatch(uri) && baseUri != null)
         {
             try { absolute = CallLibrary(c, "resolve-uri", XsString.Of(uri), XsString.Of(baseUri)).FirstOrDefault()?.StringValue ?? uri; }
-            catch (XPathException) { return; } // invalid URI or base: recover (XTRE1160)
+            catch (XPathDynamicException) { return; } // invalid URI or base: recover (XTRE1160)
         }
 
         int hash = absolute.IndexOf('#');
@@ -181,11 +182,11 @@ internal static partial class XsltFunctionSet
         // A fragment identifier of an XML document is an ID, so it must be an NCName: XTRE1160 (recoverable) in XSLT 2.0 mode, XTDE1160 in 3.0 mode.
         // (An NCName fragment that selects no element returns nothing.)
         if (fragment.Length > 0 && !IsNcName(fragment))
-            throw new XPathException(Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE1160" : "XTRE1160", $"document(): the fragment identifier '{fragment}' is not an NCName");
+            throw new XPathDynamicException(Holder(c).Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XTDE1160" : "XTRE1160", $"document(): the fragment identifier '{fragment}' is not an NCName");
 
         ISequence loaded;
         try { loaded = CallLibrary(c, "doc", XsString.Of(location)); }
-        catch (XPathException e) when (e.ErrorCode is "FODC0002" or "FODC0005" or "FODC0006") { return; } // XTRE1160: recover
+        catch (XPathDynamicException e) when (e.ErrorCode is "FODC0002" or "FODC0005" or "FODC0006") { return; } // XTRE1160: recover
         if (loaded.Count != 1 || loaded[0] is not INode doc) return;
 
         if (fragment.Length == 0) { nodes.Add(doc); return; }

@@ -1,10 +1,10 @@
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Parsing;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Static (compile-time) XPath error. ErrorCode is the W3C code, e.g. XPST0003 (syntax), XPST0081 (unknown prefix).
-/// Derives from <see cref="XPathErrorException"/>, not from <see cref="XPathException"/>.
+/// Derives from <see cref="XPathErrorException"/>, not from <see cref="XPathDynamicException"/>.
 /// </summary>
 public sealed class XPathStaticException : XPathErrorException
 {

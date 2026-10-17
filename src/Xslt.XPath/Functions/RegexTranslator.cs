@@ -84,7 +84,7 @@ internal static class RegexTranslator
                 case 'i': ci = true; break;
                 case 'x': ignoreWs = true; break;
                 case 'q' when allowQFlag: literal = true; break;
-                default: throw new XPathException("FORX0001", $"Invalid regular expression flag '{f}'");
+                default: throw new XPathDynamicException("FORX0001", $"Invalid regular expression flag '{f}'");
             }
         }
         // XPath 3.0 flag q: the pattern is a literal string; s, m and x have no effect, i still applies.
@@ -99,7 +99,7 @@ internal static class RegexTranslator
             GroupParentTable.AddOrUpdate(rx, parser.GroupParents());
             return rx;
         }
-        catch (ArgumentException ex) { throw new XPathException("FORX0002", $"Invalid regular expression \"{pattern}\": {ex.Message}"); }
+        catch (ArgumentException ex) { throw new XPathDynamicException("FORX0002", $"Invalid regular expression \"{pattern}\": {ex.Message}"); }
     }
 
     /// <summary>Flag x: whitespace outside character classes is removed before the pattern is parsed (also between a backslash and its character).</summary>
@@ -297,7 +297,7 @@ internal static class RegexTranslator
         public int[] GroupParents() => [.. _parents];
         private readonly StringBuilder _sb = new(p.Length + 16);
 
-        private static XPathException Fail(string msg) => new("FORX0002", "Invalid regular expression: " + msg);
+        private static XPathDynamicException Fail(string msg) => new("FORX0002", "Invalid regular expression: " + msg);
 
         public string Run()
         {
@@ -314,7 +314,7 @@ internal static class RegexTranslator
         private void Enter()
         {
             if (++_depth > MaxNesting || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-                throw new XPathException("XSEC0002", "The regular expression is nested too deeply (depth limit exceeded)");
+                throw new XPathDynamicException("XSEC0002", "The regular expression is nested too deeply (depth limit exceeded)");
         }
 
         private void ParseRegExp()

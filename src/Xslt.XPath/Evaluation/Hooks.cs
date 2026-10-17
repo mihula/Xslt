@@ -17,7 +17,7 @@ internal interface ISerializerHook
 /// <summary>Reads text resources for <c>fn:unparsed-text</c>, <c>unparsed-text-lines</c>, <c>unparsed-text-available</c> and <c>fn:json-doc</c>.</summary>
 public interface IUnparsedTextResolver
 {
-    /// <summary>Returns the decoded text of the absolute <paramref name="uri"/>; throws <see cref="XPathException"/> (FOUT1170 and friends) when it cannot be retrieved.</summary>
+    /// <summary>Returns the decoded text of the absolute <paramref name="uri"/>; throws <see cref="XPathDynamicException"/> (FOUT1170 and friends) when it cannot be retrieved.</summary>
     string Retrieve(string uri, string? encoding, DynamicContext context);
 
     /// <summary>
@@ -39,7 +39,7 @@ public interface IEnvironmentProvider
 /// <summary>Parses XML text for <c>fn:parse-xml</c> and <c>fn:parse-xml-fragment</c> (and the XML half of <c>fn:json-doc</c> helpers).</summary>
 internal interface IXmlParserHook
 {
-    /// <summary>Parses a complete document; throws <see cref="XPathException"/> FODC0006 when it is not well-formed.</summary>
+    /// <summary>Parses a complete document; throws <see cref="XPathDynamicException"/> FODC0006 when it is not well-formed.</summary>
     INode ParseXml(string text, string? baseUri, DynamicContext context);
     /// <summary>Parses an XML fragment (document node with the parsed content); throws FODC0006 when it is not well-formed.</summary>
     INode ParseXmlFragment(string text, string? baseUri, DynamicContext context);
@@ -129,25 +129,25 @@ internal static class DefaultHooks
     private sealed class NoXQueryLoader : IXQueryModuleLoader
     {
         public XdmMap LoadModule(string moduleUri, XdmMap? options, DynamicContext context) =>
-            throw new XPathException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor");
+            throw new XPathDynamicException("FOQM0006", "fn:load-xquery-module: XQuery modules are not supported by this processor");
     }
 
     private sealed class NoTransform : ITransformHook
     {
         public ISequence Transform(XdmMap options, DynamicContext context) =>
-            throw new XPathException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine");
+            throw new XPathDynamicException("FOXT0004", "fn:transform: no XSLT processor is available to the XPath engine");
     }
 
     private sealed class NoSerializer : ISerializerHook
     {
         public string Serialize(ISequence items, IItem? parameters, DynamicContext context) =>
-            throw new XPathException("SEPM0016", "No serializer is available in this context");
+            throw new XPathDynamicException("SEPM0016", "No serializer is available in this context");
     }
 
     private sealed class NoUnparsedText : IUnparsedTextResolver
     {
         public string Retrieve(string uri, string? encoding, DynamicContext context) =>
-            throw new XPathException("FOUT1170", $"The resource '{uri}' cannot be retrieved: no text resolver is available in this context");
+            throw new XPathDynamicException("FOUT1170", $"The resource '{uri}' cannot be retrieved: no text resolver is available in this context");
     }
 
     private sealed class NoEnvironment : IEnvironmentProvider
@@ -159,9 +159,9 @@ internal static class DefaultHooks
     private sealed class NoXmlParser : IXmlParserHook
     {
         public INode ParseXml(string text, string? baseUri, DynamicContext context) =>
-            throw new XPathException("FODC0006", "No XML parser is available in this context");
+            throw new XPathDynamicException("FODC0006", "No XML parser is available in this context");
         public INode ParseXmlFragment(string text, string? baseUri, DynamicContext context) =>
-            throw new XPathException("FODC0006", "No XML parser is available in this context");
+            throw new XPathDynamicException("FODC0006", "No XML parser is available in this context");
     }
 
     private sealed class NoFunctionItems : IFunctionItemResolver

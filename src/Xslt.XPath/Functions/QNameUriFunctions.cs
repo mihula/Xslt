@@ -34,8 +34,8 @@ internal static class QNameUriFunctions
                 if (p == prefix) { uri = u; break; }
             if (colon >= 0 && uri == null)
             {
-                if (!IsNcName(prefix) || !IsNcName(lex[(colon + 1)..])) throw new XPathException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
-                throw new XPathException("FONS0004", $"{fn}: no namespace binding for prefix \"{prefix}\"");
+                if (!IsNcName(prefix) || !IsNcName(lex[(colon + 1)..])) throw new XPathDynamicException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
+                throw new XPathDynamicException("FONS0004", $"{fn}: no namespace binding for prefix \"{prefix}\"");
             }
             return new XsQName(ParseLexical(lex, uri ?? "", fn));
         });
@@ -85,7 +85,7 @@ internal static class QNameUriFunctions
             string? rel = Conv.StringOpt(a[0], fn);
             string? bas = a.Length == 2 ? Conv.StringReq(a[1], fn) : c.Static.BaseUri;
             if (rel == null) return Seq.Empty;
-            if (bas == null) throw new XPathException("FONS0005", $"{fn}: no base URI is available");
+            if (bas == null) throw new XPathDynamicException("FONS0005", $"{fn}: no base URI is available");
             return XsAnyUri.Of(ResolveUri(rel, bas, fn));
         });
         l.RegisterFn("static-base-uri", 0, 0, static (c, _) => c.Static.BaseUri is { } b ? XsAnyUri.Of(b) : Seq.Empty);
@@ -108,7 +108,7 @@ internal static class QNameUriFunctions
             {
                 "NFC" => NormalizationForm.FormC, "NFD" => NormalizationForm.FormD,
                 "NFKC" => NormalizationForm.FormKC, "NFKD" => NormalizationForm.FormKD,
-                _ => throw new XPathException("FOCH0003", $"{fn}: unsupported normalization form \"{form}\""),
+                _ => throw new XPathDynamicException("FOCH0003", $"{fn}: unsupported normalization form \"{form}\""),
             };
             try { return XsString.Of(s.Normalize(nf)); }
             catch (ArgumentException) { return XsString.Of(s); } // lone surrogates: leave unchanged
@@ -118,14 +118,14 @@ internal static class QNameUriFunctions
         l.RegisterFn("doc", 1, 1, static (c, a) =>
         {
             string? uri = Conv.StringOpt(a[0], "fn:doc");
-            return uri == null ? Seq.Empty : LoadDocument(c, uri, "fn:doc") ?? throw new XPathException("FODC0002", $"fn:doc: cannot retrieve \"{uri}\"");
+            return uri == null ? Seq.Empty : LoadDocument(c, uri, "fn:doc") ?? throw new XPathDynamicException("FODC0002", $"fn:doc: cannot retrieve \"{uri}\"");
         });
         l.RegisterFn("doc-available", 1, 1, static (c, a) =>
         {
             string? uri = Conv.StringOpt(a[0], "fn:doc-available");
             if (uri == null) return XsBoolean.False;
             try { return XsBoolean.Of(LoadDocument(c, uri, "fn:doc-available") != null); }
-            catch (XPathException e) when (!Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode) || c.SecurityState is not { XsltRun: false, Implicit: false }) { return XsBoolean.False; }   // XPath-only and XQuery: a policy denial aborts, it is not "unavailable"
+            catch (XPathDynamicException e) when (!Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode) || c.SecurityState is not { XsltRun: false, Implicit: false }) { return XsBoolean.False; }   // XPath-only and XQuery: a policy denial aborts, it is not "unavailable"
         });
         l.RegisterFn("document-uri", 1, 1, static (_, a) =>
         {
@@ -138,11 +138,11 @@ internal static class QNameUriFunctions
             string? abs = null;
             if (uri != null)
             {
-                if (!IsValidUriText(uri)) throw new XPathException("FODC0004", $"fn:collection: invalid URI \"{uri}\"");
+                if (!IsValidUriText(uri)) throw new XPathDynamicException("FODC0004", $"fn:collection: invalid URI \"{uri}\"");
                 abs = UriParts.Match(uri).Groups[2].Success ? uri : c.Static.BaseUri is { } b ? ResolveUri(uri, b, "fn:collection") : uri;
             }
             return c.CollectionResolver?.Invoke(abs)
-                ?? throw new XPathException("FODC0002", abs == null ? "fn:collection: no default collection is available" : $"fn:collection: collection \"{abs}\" is not available");
+                ?? throw new XPathDynamicException("FODC0002", abs == null ? "fn:collection: no default collection is available" : $"fn:collection: collection \"{abs}\" is not available");
         });
 
         // ---- collation arguments and the static default collation (compare, contains, ..., min, max)
@@ -163,12 +163,12 @@ internal static class QNameUriFunctions
         int colon = lex.IndexOf(':');
         if (colon < 0)
         {
-            if (!IsNcName(lex)) throw new XPathException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
+            if (!IsNcName(lex)) throw new XPathDynamicException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
             return new QName(uri, lex);
         }
         string prefix = lex[..colon], local = lex[(colon + 1)..];
-        if (!IsNcName(prefix) || !IsNcName(local)) throw new XPathException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
-        if (uri.Length == 0) throw new XPathException("FOCA0002", $"{fn}: prefix \"{prefix}\" requires a namespace URI");
+        if (!IsNcName(prefix) || !IsNcName(local)) throw new XPathDynamicException("FOCA0002", $"{fn}: invalid lexical QName \"{lex}\"");
+        if (uri.Length == 0) throw new XPathDynamicException("FOCA0002", $"{fn}: prefix \"{prefix}\" requires a namespace URI");
         return new QName(uri, local, prefix);
     }
 
@@ -179,7 +179,7 @@ internal static class QNameUriFunctions
         var atom = Atomics.AtomizeItem(arg[0]);
         // from 3.0 on an untypedAtomic argument (a node, say) cannot be coerced to xs:QName: XPTY0117
         if (atom is XsUntypedAtomic && c.Static.LanguageVersion >= XPathLanguageVersion.XPath30)
-            throw new XPathException("XPTY0117", $"{fn}: an untyped value cannot be converted to xs:QName");
+            throw new XPathDynamicException("XPTY0117", $"{fn}: an untyped value cannot be converted to xs:QName");
         return atom as XsQName ?? throw Conv.TypeError(fn, "expected xs:QName");
     }
 
@@ -245,12 +245,12 @@ internal static class QNameUriFunctions
 
     private static string ResolveUri(string rel, string bas, string fn)
     {
-        if (!IsValidUriText(rel)) throw new XPathException("FORG0002", $"{fn}: invalid URI \"{rel}\"");
+        if (!IsValidUriText(rel)) throw new XPathDynamicException("FORG0002", $"{fn}: invalid URI \"{rel}\"");
         var rm = UriParts.Match(rel);
         if (rm.Groups[2].Success) return rel; // already absolute
-        if (!IsValidUriText(bas)) throw new XPathException("FORG0002", $"{fn}: invalid base URI \"{bas}\"");
+        if (!IsValidUriText(bas)) throw new XPathDynamicException("FORG0002", $"{fn}: invalid base URI \"{bas}\"");
         var bm = UriParts.Match(bas);
-        if (!bm.Groups[2].Success || bas.Contains('#')) throw new XPathException("FORG0002", $"{fn}: the base URI \"{bas}\" is not absolute");
+        if (!bm.Groups[2].Success || bas.Contains('#')) throw new XPathDynamicException("FORG0002", $"{fn}: the base URI \"{bas}\" is not absolute");
 
         string scheme = bm.Groups[2].Value;
         bool hasAuth; string auth, path; bool hasQuery; string query;
@@ -321,8 +321,8 @@ internal static class QNameUriFunctions
     private static INode? LoadDocument(DynamicContext c, string uri, string fn)
     {
         string abs;
-        try { abs = IsValidUriText(uri) ? (UriParts.Match(uri).Groups[2].Success ? uri : c.Static.BaseUri is { } b ? ResolveUri(uri, b, fn) : uri) : throw new XPathException("FODC0005", $"{fn}: invalid URI"); }
-        catch (XPathException ex) when (ex.ErrorCode == "FORG0002") { throw new XPathException("FODC0005", ex.Message); }
+        try { abs = IsValidUriText(uri) ? (UriParts.Match(uri).Groups[2].Success ? uri : c.Static.BaseUri is { } b ? ResolveUri(uri, b, fn) : uri) : throw new XPathDynamicException("FODC0005", $"{fn}: invalid URI"); }
+        catch (XPathDynamicException ex) when (ex.ErrorCode == "FORG0002") { throw new XPathDynamicException("FODC0005", ex.Message); }
         if (c.DocumentResolver?.Invoke(abs) is { } resolved) return resolved;
         return Security.PolicyAccess.LoadDocument(c, Security.PolicyAccess.Effective(c), abs);
     }

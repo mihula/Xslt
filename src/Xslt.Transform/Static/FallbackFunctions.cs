@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Static;
 
@@ -34,7 +35,7 @@ internal static partial class FallbackFunctions
         if (uri == FunctionLibrary.FnNamespace) return false;
         string display = lexical;
         context = context.WithFunction(new QName(uri, local, prefix), arity, arity,
-            (_, _) => throw new XPathException("XTDE1425", $"The function {display}#{arity} is not available"));
+            (_, _) => throw new XPathDynamicException("XTDE1425", $"The function {display}#{arity} is not available"));
         return true;
     }
 }

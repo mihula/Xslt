@@ -129,11 +129,11 @@ True False
 
 ### Casting, arithmetic, comparison, effective boolean value
 
-The conversion and operator engine (`Atomics`) is internal; hosts reach it through the expression language, which is the specified behaviour anyway. Evaluate an expression to cast, compute or compare values (`XPathExpression.Compile(...).Evaluate(...)`; context items and the variables of a `DynamicContext` carry host values in). Failures are `XPathException`s with the W3C code: FORG0001 for a bad lexical value, XPTY0004 for a cast or comparison that is never allowed, FOCA0002/FOCA0003 for NaN/INF/out-of-range numeric conversions, FORG0006 for an effective boolean value that is not defined.
+The conversion and operator engine (`Atomics`) is internal; hosts reach it through the expression language, which is the specified behaviour anyway. Evaluate an expression to cast, compute or compare values (`XPathExpression.Compile(...).Evaluate(...)`; context items and the variables of a `DynamicContext` carry host values in). Failures are `XPathDynamicException`s with the W3C code: FORG0001 for a bad lexical value, XPTY0004 for a cast or comparison that is never allowed, FOCA0002/FOCA0003 for NaN/INF/out-of-range numeric conversions, FORG0006 for an effective boolean value that is not defined.
 
 ```csharp
 static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
-static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathException e) { return e.ErrorCode; } }
+static string Code(string xpath) { try { Eval(xpath); return "ok"; } catch (XPathDynamicException e) { return e.ErrorCode; } }
 
 Console.WriteLine(Eval("xs:integer(' 42 ')"));                  // 42 (whitespace trimmed)
 Console.WriteLine(Eval("xs:integer(3.9e0)"));                    // 3 (truncates)

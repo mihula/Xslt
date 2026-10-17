@@ -1,5 +1,6 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -23,10 +24,10 @@ internal static partial class XsltFunctionSet
     {
         string absolute = ResolveSourceUri(c, uri, baseUri, out string fragment);
         var loaded = CallLibrary(c, "doc", XsString.Of(absolute));
-        if (loaded.Count != 1 || loaded[0] is not INode doc) throw new XPathException("FODC0002", $"Cannot retrieve the document '{uri}'");
+        if (loaded.Count != 1 || loaded[0] is not INode doc) throw new XPathDynamicException("FODC0002", $"Cannot retrieve the document '{uri}'");
         if (fragment.Length == 0) return doc;
         foreach (var found in CallLibrary(c, "id", XsString.Of(fragment), doc))
             if (found is INode n) return n;
-        throw new XPathException("FODC0002", $"The document '{absolute}' has no element with the ID '{fragment}'");
+        throw new XPathDynamicException("FODC0002", $"The document '{absolute}' has no element with the ID '{fragment}'");
     }
 }

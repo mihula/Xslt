@@ -4,7 +4,7 @@ namespace Xslt.XPath.Extensions.Discovery;
 internal static class InstanceSources
 {
     public static Func<ExtensionContext, object> FromProvider(Type type) => ec =>
-        ec.GetService(type) ?? throw new Xdm.XPathException(ExtensionErrorCodes.InstanceUnavailable,
+        ec.GetService(type) ?? throw new XPathDynamicException(ExtensionErrorCodes.InstanceUnavailable,
             $"No instance of {type.FullName} is available: the host must supply one through a service provider (XsltTransformation.Services or the Services of the builder) or register an instance");
 
     public static Func<ExtensionContext, object> FromFactory(Func<IServiceProvider?, object> factory, ExtensionLifetime lifetime, Type type)
@@ -35,5 +35,5 @@ internal static class InstanceSources
     }
 
     private static object Make(Func<IServiceProvider?, object> factory, IServiceProvider? services, Type type) =>
-        factory(services) ?? throw new Xdm.XPathException(ExtensionErrorCodes.InstanceUnavailable, $"The factory for {type.FullName} returned null");
+        factory(services) ?? throw new XPathDynamicException(ExtensionErrorCodes.InstanceUnavailable, $"The factory for {type.FullName} returned null");
 }

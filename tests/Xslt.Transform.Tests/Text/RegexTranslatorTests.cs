@@ -1,5 +1,6 @@
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Text;
 
@@ -12,7 +13,7 @@ public class RegexTranslatorTests
 
     private static void AssertInvalid(string pattern)
     {
-        var e = Assert.Throws<XPathException>(() => RegexTranslator.Get(pattern, ""));
+        var e = Assert.Throws<XPathDynamicException>(() => RegexTranslator.Get(pattern, ""));
         Assert.Equal("FORX0002", e.ErrorCode);
     }
 

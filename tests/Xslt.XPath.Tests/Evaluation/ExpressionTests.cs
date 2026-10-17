@@ -311,9 +311,9 @@ public class ExpressionTests
     public void AtomicContextItemRejectsAxisSteps()
     {
         var ctx = new DynamicContext(XsInteger.Of(1));
-        var e1 = Assert.Throws<XPathException>(() => XPathEvaluator.Evaluate(XPathParser.Parse("a"), ctx));
+        var e1 = Assert.Throws<XPathDynamicException>(() => XPathEvaluator.Evaluate(XPathParser.Parse("a"), ctx));
         Assert.Equal("XPTY0020", e1.ErrorCode);
-        var e2 = Assert.Throws<XPathException>(() => XPathEvaluator.Evaluate(XPathParser.Parse("/a"), ctx));
+        var e2 = Assert.Throws<XPathDynamicException>(() => XPathEvaluator.Evaluate(XPathParser.Parse("/a"), ctx));
         Assert.Equal("XPTY0020", e2.ErrorCode);
         Assert.Equal("2", X.Str(XPathEvaluator.Evaluate(XPathParser.Parse(". + 1"), ctx)));
     }

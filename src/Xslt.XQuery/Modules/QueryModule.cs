@@ -5,6 +5,7 @@ using Xslt.XPath.Functions;
 using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 
@@ -37,7 +38,7 @@ internal sealed class UserFunction(FunctionDeclaration decl)
     {
         // Engine limit: runaway recursion becomes a dynamic error instead of a process-killing stack overflow (as in Xslt.Transform).
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new XPathException("XQDY9001", $"Recursion is too deep in the function {decl.Name}: the execution stack is exhausted (probable infinite recursion)");
+            throw new XPathDynamicException("XQDY9001", $"Recursion is too deep in the function {decl.Name}: the execution stack is exhausted (probable infinite recursion)");
         var values = new ISequence[args.Length];
         for (int i = 0; i < args.Length; i++)
         {
@@ -45,7 +46,7 @@ internal sealed class UserFunction(FunctionDeclaration decl)
             if (t?.AtomicType is { } an && an.Namespace == "http://www.w3.org/2001/XMLSchema" && an.Local is "QName" or "NOTATION")
                 for (int k = 0; k < args[i].Count; k++)
                     if (args[i][k] is XsUntypedAtomic or INode)
-                        throw new XPathException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type {an} in argument {i + 1} of {decl.Name}");
+                        throw new XPathDynamicException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type {an} in argument {i + 1} of {decl.Name}");
             values[i] = t == null ? args[i] : Coercion.Coerce(args[i], t, ctx, $"argument {i + 1} of the function {decl.Name}");
         }
         if (Bound != null)
@@ -347,18 +348,18 @@ internal sealed class QueryRun
     {
         if (_values.TryGetValue(gv, out var done)) return done;
         var name = gv.Name;
-        if (!_computing.Add(gv)) throw new XPathException("XQDY0054", $"The variable ${name} depends on itself");
+        if (!_computing.Add(gv)) throw new XPathDynamicException("XQDY0054", $"The variable ${name} depends on itself");
         try
         {
             ISequence value;
             if (gv.External && _externals.TryGetValue(name, out var supplied)) value = supplied;
             else if (gv.Value != null) value = Initialize(gv.Value, gv.Static, c);
-            else throw new XPathException("XPDY0002", $"No value was supplied for the external variable ${name}");
+            else throw new XPathDynamicException("XPDY0002", $"No value was supplied for the external variable ${name}");
             if (gv.Type != null && !QueryModule.Matches(value, gv.Type, gv.Static))
             {
-                if (!gv.External) throw new XPathException("XPTY0004", $"The value of the variable ${name} does not match its declared type");
+                if (!gv.External) throw new XPathDynamicException("XPTY0004", $"The value of the variable ${name} does not match its declared type");
                 value = Coercion.Coerce(value, gv.Type, c, $"the external variable ${name}");
-                if (!QueryModule.Matches(value, gv.Type, gv.Static)) throw new XPathException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
+                if (!QueryModule.Matches(value, gv.Type, gv.Static)) throw new XPathDynamicException("XPTY0004", $"The value of the external variable ${name} does not match its declared type");
             }
             _values[gv] = value;
             return value;

@@ -9,6 +9,7 @@ using Xslt.Transform.Runtime;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Streaming.Execution;
 
@@ -125,7 +126,7 @@ internal sealed class StreamScope(StreamPlan plan, RunState run, string absolute
         catch (XmlException e)
         {
             // The in-memory path reports an unparsable source as FODC0002 before it runs the body.
-            throw new XPathException("FODC0002", $"Cannot load the document '{absoluteUri}': {e.Message}");
+            throw new XPathDynamicException("FODC0002", $"Cannot load the document '{absoluteUri}': {e.Message}");
         }
         return true;
     }
@@ -133,7 +134,7 @@ internal sealed class StreamScope(StreamPlan plan, RunState run, string absolute
     /// <summary>A fresh cursor over the source; windows need subtree buffering and the ancestor skeleton.</summary>
     public StreamingCursor OpenCursor(bool windows)
     {
-        var stream = run.Transformation.OpenStreamSource(run, absoluteUri) ?? throw new XPathException("FODC0002", $"Cannot retrieve the document '{absoluteUri}'");
+        var stream = run.Transformation.OpenStreamSource(run, absoluteUri) ?? throw new XPathDynamicException("FODC0002", $"Cannot retrieve the document '{absoluteUri}'");
         return StreamingCursor.Create(stream, new StreamingOptions { SubtreeBuffering = windows, TrackAncestors = windows, StripWhitespace = plan.StripWhitespace });
     }
 }

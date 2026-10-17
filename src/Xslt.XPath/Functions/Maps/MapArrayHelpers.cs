@@ -10,7 +10,7 @@ internal static class MapArrayHelpers
     public const string ArrayNamespace = "http://www.w3.org/2005/xpath-functions/array";
     public const XPathLanguageVersion Since = XPathLanguageVersion.XPath31;
 
-    public static XPathException TypeErr(string fn, string msg) => new("XPTY0004", $"{fn}: {msg}");
+    public static XPathDynamicException TypeErr(string fn, string msg) => new("XPTY0004", $"{fn}: {msg}");
 
     public static XdmMap MapArg(ISequence s, string fn) =>
         s.Count == 1 && s[0] is XdmMap m ? m : throw TypeErr(fn, "the argument must be a single map");

@@ -11,6 +11,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform;
 
@@ -120,7 +121,7 @@ public sealed partial class XsltTransformation
     {
         try { return RunCore(); }
         catch (OperationCanceledException) { throw XsltDynamicException.FromXPath(SecurityPolicyException.Cancelled("The transformation was cancelled")); }
-        catch (XPathException e) { throw RedactedDynamic(e); }
+        catch (XPathDynamicException e) { throw RedactedDynamic(e); }
         catch (XPathStaticException e) { throw RedactedStatic(e); }
         catch (XPathErrorException e) when (Policy.Redaction.RedactPaths && !ReferenceEquals(Redacted(e), e)) { throw e is XsltStaticException ? RedactedStatic(e) : RedactedDynamic(e); }
     }
@@ -150,7 +151,9 @@ public sealed partial class XsltTransformation
         if (!Policy.Redaction.RedactPaths) return e;
         string text = _access?.Redact(e.Message) ?? PathRedactor.Redact(e.Message);
         if (text == e.Message) return e;
-        return new XPathException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { ErrorName = e.ErrorName, Value = e.Value };
+        var redacted = new XPathDynamicException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { Value = e.Value };
+        if (e.ExplicitErrorName is { } en) redacted.ErrorName = en;
+        return redacted;
     }
 
     private XdmResult RunCore()

@@ -24,11 +24,11 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     public XsDate(long year, int month, int day, int? timezoneMinutes = null)
     {
         if (year < -MaxAbsYear || year > MaxAbsYear)
-            throw new XPathException("FODT0001", "Year out of supported range for xs:date");
+            throw new XPathDynamicException("FODT0001", "Year out of supported range for xs:date");
         if (month < 1 || month > 12 || day < 1 || day > DaysInMonth(year, month))
-            throw new XPathException("FORG0001", $"Invalid xs:date {year}-{month}-{day}");
+            throw new XPathDynamicException("FORG0001", $"Invalid xs:date {year}-{month}-{day}");
         if (timezoneMinutes is int tz && (tz < -840 || tz > 840))
-            throw new XPathException("FORG0001", "Timezone offset must be within -14:00..+14:00");
+            throw new XPathDynamicException("FORG0001", "Timezone offset must be within -14:00..+14:00");
         Year = year; Month = month; Day = day; TimezoneMinutes = timezoneMinutes;
     }
 
@@ -96,7 +96,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     public XsDate AdjustToTimezone(int? newTimezoneMinutes)
     {
         if (newTimezoneMinutes is int n && (n < -840 || n > 840))
-            throw new XPathException("FODT0003", "Invalid timezone offset");
+            throw new XPathDynamicException("FODT0003", "Invalid timezone offset");
         if (TimezoneMinutes is not int old || newTimezoneMinutes is null)
             return new XsDate(Year, Month, Day, newTimezoneMinutes);
         long local = DaysFromCivil(Year, Month, Day) * 1440L - old + newTimezoneMinutes.Value;
@@ -114,7 +114,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     {
         ArgumentNullException.ThrowIfNull(text);
         var r = TryParseCore(text.AsSpan(), out var date, out var error);
-        if (!r) throw new XPathException(error!.Value.code, error.Value.message);
+        if (!r) throw new XPathDynamicException(error!.Value.code, error.Value.message);
         return date!;
     }
 

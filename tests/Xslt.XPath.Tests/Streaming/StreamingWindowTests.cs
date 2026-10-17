@@ -160,7 +160,7 @@ public class StreamingWindowTests
     {
         using var c = Cur(Doc, ancestors: false);
         Goto(c, "item");
-        var ex = Assert.Throws<XPathException>(() => c.MaterializeWindow());
+        var ex = Assert.Throws<XPathDynamicException>(() => c.MaterializeWindow());
         Assert.Equal("XTSE3430", ex.ErrorCode);
         using var c2 = Cur(Doc, ancestors: false);
         Goto(c2, "r");
@@ -172,7 +172,7 @@ public class StreamingWindowTests
     {
         using var c = StreamingCursor.FromString(Doc);
         Goto(c, "r");
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.MaterializeWindow()).ErrorCode);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class StreamingWindowTests
         using var c = Cur("<a>t<!--x--></a>");
         Goto(c, "a");
         c.MoveNext();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.MaterializeWindow()).ErrorCode);
     }
 
     [Fact]
@@ -263,11 +263,11 @@ public class StreamingWindowTests
         Assert.False(h.IsConsumed);
         h.MaterializeWindow();
         Assert.True(h.IsConsumed);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => h.MaterializeWindow()).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => h.ConsumeStringValue()).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => h.CopyTo(new TreeSink())).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => c.CopyCurrentTo(new TreeSink())).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => c.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => h.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => h.ConsumeStringValue()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => h.CopyTo(new TreeSink())).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => c.CopyCurrentTo(new TreeSink())).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => c.MaterializeWindow()).ErrorCode);
     }
 
     [Fact]
@@ -278,7 +278,7 @@ public class StreamingWindowTests
         var h = c.Current;
         Assert.Equal("A" + "tail", h.ConsumeStringValue());
         Assert.True(h.IsConsumed);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => h.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => h.MaterializeWindow()).ErrorCode);
     }
 
     [Fact]
@@ -288,9 +288,9 @@ public class StreamingWindowTests
         Goto(c, "g");
         var g = c.Current;
         c.MoveNext();
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => g.RequireCurrent()).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => g.MaterializeWindow()).ErrorCode);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => c.RequireCurrent(g)).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => g.RequireCurrent()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => g.MaterializeWindow()).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => c.RequireCurrent(g)).ErrorCode);
         c.Current.RequireCurrent();
     }
 
@@ -303,7 +303,7 @@ public class StreamingWindowTests
         var t = c.Current;
         t.RequireCurrent();
         c.MoveNext();
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => t.CopyTo(new TreeSink())).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => t.CopyTo(new TreeSink())).ErrorCode);
     }
 
     [Fact]
@@ -368,7 +368,7 @@ public class StreamingWindowTests
     {
         using var c = Cur(Doc);
         c.MoveNext();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.CopyCurrentTo(new TreeSink())).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.CopyCurrentTo(new TreeSink())).ErrorCode);
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public class StreamingWindowTests
         Assert.False(StreamSelect.CanDrive(P(xpath), out var why));
         Assert.Contains(reasonPart, why, StringComparison.OrdinalIgnoreCase);
         using var c = StreamingCursor.FromString("<r/>");
-        Assert.Throws<XPathException>(() => StreamSelect.FromPath(c, P(xpath)));
+        Assert.Throws<XPathDynamicException>(() => StreamSelect.FromPath(c, P(xpath)));
     }
 
     [Fact]

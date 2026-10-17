@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 
@@ -175,7 +176,7 @@ public sealed class XQueryExecutable
 
     /// <summary>
     /// Evaluates the query. The context item, its position and size and the variable bindings of <paramref name="context"/> are the dynamic
-    /// context supplied by the host (external variables are taken from its bindings). Dynamic errors surface as <see cref="XPathException"/>.
+    /// context supplied by the host (external variables are taken from its bindings). Dynamic errors surface as <see cref="XPathDynamicException"/>.
     /// </summary>
     public XdmSequence Evaluate(DynamicContext context) => Evaluate(context, CancellationToken.None);
 
@@ -200,12 +201,12 @@ public sealed class XQueryExecutable
             else if (ci.Value != null)
             {
                 var v = run.Initialize(ci.Value, m.Static, root);
-                if (v.Count != 1) throw new XPathException("XPTY0004", "The value of the context item declaration is not a single item");
+                if (v.Count != 1) throw new XPathDynamicException("XPTY0004", "The value of the context item declaration is not a single item");
                 item = v[0];
             }
-            else throw new XPathException("XPDY0002", "The context item is declared external but no context item was supplied");
+            else throw new XPathDynamicException("XPDY0002", "The context item is declared external but no context item was supplied");
             if (ci.Type != null && !QueryModule.Matches(item, ci.Type, m.Static))
-                throw new XPathException("XPTY0004", "The context item does not match the type of the context item declaration");
+                throw new XPathDynamicException("XPTY0004", "The context item does not match the type of the context item declaration");
             root.ContextItem = item;
             if (!ReferenceEquals(item, context.ContextItem)) { root.Position = 1; root.Size = 1; }
         }
@@ -213,7 +214,7 @@ public sealed class XQueryExecutable
         if (root.ContextItem is { } focusItem)
             foreach (var lib in _program.Modules)
                 if (!ReferenceEquals(lib, m) && lib.ContextItem?.Type is { } libType && !QueryModule.Matches(focusItem, libType, lib.Static))
-                    throw new XPathException("XPTY0004", $"The context item does not match the type of the context item declaration of the module '{lib.TargetNamespace}'");
+                    throw new XPathDynamicException("XPTY0004", $"The context item does not match the type of the context item declaration of the module '{lib.TargetNamespace}'");
         run.SetFocus(root.ContextItem);
         // A supplied value of a declared external variable replaces the host's raw binding: it is checked against the declared type, and the
         // body and the functions see the same value.

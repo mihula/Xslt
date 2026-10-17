@@ -39,7 +39,7 @@ public class ExtensionFunctionTests
                 .Function("counter", () => counter.Next())
                 .Function("null-result", () => (string)null!)
                 .Function("fail", () => { throw new InvalidOperationException("secret detail"); }, o => o.Description("always fails"))
-                .Function("fail-code", () => { throw new XPathException("ACME0001", "custom"); })
+                .Function("fail-code", () => { throw new XPathDynamicException("ACME0001", "custom"); })
                 .Function("cancel", () => { throw new OperationCanceledException(); })
                 .Function("path", (ExtensionContext c) => c.HasContextItem ? c.ContextItem.StringValue + "@" + c.Position + "/" + c.Size : "none")
                 .Function("typed-seq", (XdmSequence s) => s, o => o.Returns("xs:integer*"))
@@ -152,7 +152,7 @@ public class ExtensionFunctionTests
     public void HostExceptionBecomesXext0001WithoutStackTraceOrMessageByDefault()
     {
         var set = StandardSet();
-        var e = Assert.Throws<XPathException>(() => Run(set, "a:fail()"));
+        var e = Assert.Throws<XPathDynamicException>(() => Run(set, "a:fail()"));
         Assert.Equal("XEXT0001", e.ErrorCode);
         Assert.IsType<InvalidOperationException>(e.InnerException);
         Assert.Contains("InvalidOperationException", e.Message);
@@ -164,9 +164,9 @@ public class ExtensionFunctionTests
     [Fact]
     public void ExceptionDetailLevels()
     {
-        var withMessage = Assert.Throws<XPathException>(() => Run(StandardSet(detail: ExtensionExceptionDetail.TypeAndMessage), "a:fail()"));
+        var withMessage = Assert.Throws<XPathDynamicException>(() => Run(StandardSet(detail: ExtensionExceptionDetail.TypeAndMessage), "a:fail()"));
         Assert.Contains("secret detail", withMessage.Message);
-        var full = Assert.Throws<XPathException>(() => Run(StandardSet(detail: ExtensionExceptionDetail.Full), "a:fail()"));
+        var full = Assert.Throws<XPathDynamicException>(() => Run(StandardSet(detail: ExtensionExceptionDetail.Full), "a:fail()"));
         Assert.Contains("secret detail", full.Message);
         Assert.Contains("InvalidOperationException", full.Message);
     }

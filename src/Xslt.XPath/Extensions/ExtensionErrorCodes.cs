@@ -4,7 +4,7 @@ namespace Xslt.XPath.Extensions;
 
 /// <summary>
 /// The <c>XEXT</c> error code family of host extension functions (a project code family like <c>XSEC</c>). Run-time codes are raised as
-/// <see cref="XPathException"/> (catchable by <c>xsl:try</c> and XQuery <c>try/catch</c>); registration codes appear in
+/// <see cref="XPathDynamicException"/> (catchable by <c>xsl:try</c> and XQuery <c>try/catch</c>); registration codes appear in
 /// <see cref="ExtensionRegistrationException.ErrorCode"/>.
 /// </summary>
 public static class ExtensionErrorCodes

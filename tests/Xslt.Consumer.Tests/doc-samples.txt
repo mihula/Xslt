@@ -29,7 +29,7 @@ docs/extension-functions.md | 19 | edf434b0db6b8ccc | const string yes = """<xsl
 docs/extension-functions.md | 20 | af5d1fb7a00e07b2 | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 21 | 33b254e13ab5a16f | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 22 | 7f393dfd32ea713a | var compiler = new XQueryCompiler { ExtensionFunctions = set };
-docs/extension-functions.md | 23 | 6a1c56ee30d42bc9 | var set = new ExtensionFunctionSetBuilder()
+docs/extension-functions.md | 23 | 3e3a5a7af9694b4e | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 24 | 0fd14ccae8d4f805 | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 25 | 376f87685f4a558e | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 26 | c2667ae401244582 | var set = new ExtensionFunctionSetBuilder()
@@ -57,13 +57,13 @@ docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 4 | 4621da4a4aa48308 | using (var c = StreamingCursor.FromString(xml))
-docs/streaming.md | 5 | a9c11eb2d4d6ef26 | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
+docs/streaming.md | 5 | 97371a81a027686a | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
 docs/streaming.md | 6 | d95866cad00774fa | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
 docs/xdm.md | 1 | 9ba18d9c4be1768b | XdmSequence empty = [];
 docs/xdm.md | 2 | 6325f317b0508e00 | var b = new XdmSequence.Builder();
 docs/xdm.md | 3 | e88957db961b3e8d | ISequence legacy = three.ToSequence();
 docs/xdm.md | 4 | 248a89d86b06dd2a | Console.WriteLine(ReferenceEquals(XsInteger.Of(5), XsInteger.Of(5)) + " " + ReferenceEquals(XsInteger.Of(5000), XsInteger.Of(5000)));
-docs/xdm.md | 5 | 11ee4010587181b8 | static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
+docs/xdm.md | 5 | b2035182af4f1b11 | static string Eval(string xpath) => string.Join(" ", XPathExpression.Compile(xpath).Evaluate(new DynamicContext()).Select(i => i.StringValue));
 docs/xdm.md | 6 | 058f8c3b88161bf2 | var d = XsDate.Parse("2024-02-29+01:00");
 docs/xdm.md | 7 | a12a1c25d7624c20 | var b = new XdmTreeBuilder("urn:base");
 docs/xdm.md | 8 | c92b73b7dd3ccf5c | XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");

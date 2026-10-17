@@ -1,4 +1,5 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -20,7 +21,7 @@ public class XQ9cTests : IDisposable
     private static string ErrorOf(string query, XQueryCompiler? compiler = null)
     {
         try { Run(query, compiler); return "no error"; }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
     }
 
     private string JsonFile(byte[] bytes)

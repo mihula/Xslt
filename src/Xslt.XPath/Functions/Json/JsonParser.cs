@@ -37,24 +37,24 @@ internal sealed class JsonOptions
         var o = new JsonOptions();
         if (options.Count == 0) return o;
         if (options.Count != 1 || options[0] is not XdmMap m)
-            throw new XPathException("XPTY0004", $"{fn}: the options argument must be a map");
+            throw new XPathDynamicException("XPTY0004", $"{fn}: the options argument must be a map");
         if (OptionValue(m, "liberal") is { } lib) o.Liberal = Bool(lib, "liberal", fn);
         if (OptionValue(m, "escape") is { } esc) o.Escape = Bool(esc, "escape", fn);
         if (OptionValue(m, "duplicates") is { } dup)
         {
             string d = Str(dup, "duplicates", fn);
             if (Array.IndexOf(allowedDuplicates, d) < 0)
-                throw new XPathException("FOJS0005", $"{fn}: invalid value '{d}' for the duplicates option");
+                throw new XPathDynamicException("FOJS0005", $"{fn}: invalid value '{d}' for the duplicates option");
             o.Duplicates = d;
         }
         if (OptionValue(m, "fallback") is { } fb)
         {
             if (fb.Count != 1 || fb[0] is not XdmFunctionItem f || f.Arity != 1)
-                throw new XPathException("XPTY0004", $"{fn}: the fallback option must be a function item of arity 1");
+                throw new XPathDynamicException("XPTY0004", $"{fn}: the fallback option must be a function item of arity 1");
             o.Fallback = f;
         }
         if (o.Escape && o.Fallback != null)
-            throw new XPathException("FOJS0005", $"{fn}: the fallback option cannot be used with escape=true");
+            throw new XPathDynamicException("FOJS0005", $"{fn}: the fallback option cannot be used with escape=true");
         return o;
     }
 
@@ -63,7 +63,7 @@ internal sealed class JsonOptions
     private static IAtomicValue One(ISequence v, string opt, string fn)
     {
         var atoms = Atomics.AtomizeToSequence(v);
-        if (atoms.Count != 1) throw new XPathException("XPTY0004", $"{fn}: the option '{opt}' must be a single value");
+        if (atoms.Count != 1) throw new XPathDynamicException("XPTY0004", $"{fn}: the option '{opt}' must be a single value");
         return (IAtomicValue)atoms[0];
     }
 
@@ -79,14 +79,14 @@ internal sealed class JsonOptions
                 case "false" or "0": return false;
             }
         }
-        throw new XPathException("XPTY0004", $"{fn}: the option '{opt}' must be an xs:boolean");
+        throw new XPathDynamicException("XPTY0004", $"{fn}: the option '{opt}' must be an xs:boolean");
     }
 
     private static string Str(ISequence v, string opt, string fn)
     {
         var a = One(v, opt, fn);
         if (a is XsString or XsUntypedAtomic or XsAnyUri) return a.StringValue;
-        throw new XPathException("XPTY0004", $"{fn}: the option '{opt}' must be an xs:string");
+        throw new XPathDynamicException("XPTY0004", $"{fn}: the option '{opt}' must be an xs:string");
     }
 }
 
@@ -119,7 +119,7 @@ internal sealed class JsonParser
         return v;
     }
 
-    private XPathException Error(string msg) => new("FOJS0001", $"Invalid JSON at offset {_i}: {msg}");
+    private XPathDynamicException Error(string msg) => new("FOJS0001", $"Invalid JSON at offset {_i}: {msg}");
 
     private void SkipWs()
     {
@@ -336,7 +336,7 @@ internal sealed class JsonParser
         var r = _o.Fallback!.Call([XsString.Of(original)], _ctx);
         var atoms = Atomics.AtomizeToSequence(r);
         if (atoms.Count != 1 || atoms[0] is not (XsString or XsUntypedAtomic or XsAnyUri))
-            throw new XPathException("XPTY0004", "The fallback function must return a single xs:string");
+            throw new XPathDynamicException("XPTY0004", "The fallback function must return a single xs:string");
         return atoms[0].StringValue;
     }
 }

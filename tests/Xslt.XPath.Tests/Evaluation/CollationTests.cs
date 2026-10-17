@@ -21,7 +21,7 @@ public class CollationTests
     private static string Code(string xpath, StaticContext sc)
     {
         try { Eval(xpath, sc); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

@@ -1,5 +1,6 @@
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 

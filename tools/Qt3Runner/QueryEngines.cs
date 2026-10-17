@@ -1,6 +1,7 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Qt3Runner;
 
@@ -27,7 +28,7 @@ public sealed class ExpressionEngine : IQueryEngine
             return new ActualResult { Sequence = expr.Evaluate(dyn) };
         }
         catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
-        catch (XPathException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        catch (XPathDynamicException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
     }
 }
 
@@ -58,6 +59,6 @@ public sealed class XQueryEngineAdapter : IQueryEngine
             return new ActualResult { Sequence = seq, Serializer = r => exe.Serialize(r, (XdmMap?)null, serCtx) };
         }
         catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
-        catch (XPathException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
+        catch (XPathDynamicException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }
     }
 }

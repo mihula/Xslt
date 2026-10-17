@@ -6,6 +6,7 @@ using Xslt.XPath.Parsing;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Schema.Tests;
 
@@ -88,7 +89,7 @@ public class TypedXdmEndToEndTests
     private static string Code(string xpath)
     {
         try { Eval(xpath); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

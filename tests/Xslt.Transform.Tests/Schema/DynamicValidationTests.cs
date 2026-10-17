@@ -2,6 +2,7 @@ using Xslt.Schema;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;

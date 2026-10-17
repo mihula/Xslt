@@ -1,4 +1,5 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.S1;
 
@@ -126,7 +127,7 @@ public class StaticDeclarationTests
     private static string? CodeModules(string main, params (string Name, string Text)[] modules)
     {
         try { RunModules(main, modules); return null; }
-        catch (Xslt.XPath.Xdm.XPathErrorException e) { return e.ErrorCode; }
+        catch (Xslt.XPath.XPathErrorException e) { return e.ErrorCode; }
     }
 
     private const string StaticOne = "<xsl:variable name=\"p\" static=\"yes\" select=\"1\"/>";

@@ -3,6 +3,7 @@ using Xslt.Transform.Keys;
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Grouping;
 
@@ -36,7 +37,7 @@ internal sealed class DynamicState : ISequence
 
     /// <summary>The state bound in <paramref name="c"/> (see <see cref="XsltTransformation"/>); XPDY0002 when the context is not an XSLT run.</summary>
     public static DynamicState From(DynamicContext c) =>
-        c.TryGetVariable(VariableName, out var v) && v is DynamicState s ? s : throw new XPathException("XPDY0002", "No XSLT transformation is running");
+        c.TryGetVariable(VariableName, out var v) && v is DynamicState s ? s : throw new XPathDynamicException("XPDY0002", "No XSLT transformation is running");
 
     public int Count => 0;
     public IItem this[int index] => throw new ArgumentOutOfRangeException(nameof(index));

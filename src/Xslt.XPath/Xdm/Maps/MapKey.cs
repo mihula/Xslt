@@ -55,7 +55,7 @@ internal sealed class MapKeyComparer : IEqualityComparer<IAtomicValue>
             return false;
         if (HasTimezone(a) != HasTimezone(b)) return false;
         try { return Atomics.ValueCompare(BinaryOp.ValEq, a, b); }
-        catch (XPathException) { return false; }
+        catch (XPathDynamicException) { return false; }
     }
 
     /// <summary>Numeric keys are the same when their exact mathematical values are equal (xs:decimal 1.1 is not the same key as xs:double 1.1E0).</summary>

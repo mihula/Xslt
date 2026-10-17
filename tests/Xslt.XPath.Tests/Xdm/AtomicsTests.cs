@@ -10,7 +10,7 @@ public class AtomicsTests
     private static XsDouble D(double v) => new(v);
     private static XsString S(string v) => new(v);
     private static XsUntypedAtomic U(string v) => new(v);
-    private static string Code(Action a) => Assert.Throws<XPathException>(a).ErrorCode;
+    private static string Code(Action a) => Assert.Throws<XPathDynamicException>(a).ErrorCode;
 
     // ---------------- formatting
 

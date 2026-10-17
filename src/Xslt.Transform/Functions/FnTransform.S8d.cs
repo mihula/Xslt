@@ -6,6 +6,7 @@ using Xslt.Transform.Serialization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions;
 
@@ -42,13 +43,13 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         // The roots of the caller: those of the calling run, else those of the calling context (the roots its host fixed, or the directory of the host's static base URI).
         var access = run != null ? run.Access.Under(policy) : PolicyAccess.ScopeFor(c, policy);
         try { return Run(options, c, policy, budget, access); }
-        catch (XPathErrorException e) when (e is not XPathException) { throw new XPathException(e.ErrorCode, e.Message); }
+        catch (XPathErrorException e) when (e is not XPathDynamicException) { throw new XPathDynamicException(e.ErrorCode, e.Message); }
     }
 
     // ------------------------------------------------------------------ option access
 
-    private static XPathException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
-    private static XPathException Invalid(string message, string code = "FOXT0002") => new(code, $"{Fn}: {message}");
+    private static XPathDynamicException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
+    private static XPathDynamicException Invalid(string message, string code = "FOXT0002") => new(code, $"{Fn}: {message}");
 
     private static ISequence? Opt(XdmMap o, string name) => o.TryGet(XsString.Of(name), out var v) ? v : null;
 

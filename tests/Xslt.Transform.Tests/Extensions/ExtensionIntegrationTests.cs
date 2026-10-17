@@ -2,6 +2,7 @@ using System.Text;
 using Xslt.Transform.Packages;
 using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Extensions;
 
@@ -17,7 +18,7 @@ public class ExtensionIntegrationTests
         .Function(Ns, "twice", (long n) => n * 2, o => o.Deterministic())
         .Function(Ns, "counter", () => (long)Interlocked.Increment(ref _calls))   // not deterministic
         .Function(Ns, "boom", new Func<string, string>(s => Fail(new InvalidOperationException("secret-" + s))))
-        .Function(Ns, "code", new Func<string, string>(s => Fail(new XPathException("ACME0001", "own " + s))))
+        .Function(Ns, "code", new Func<string, string>(s => Fail(new XPathDynamicException("ACME0001", "own " + s))))
         .RawFunction(Ns, "count-args", 0, -1, (_, a) => XsInteger.Of(a.Length))
         .Function(Ns, "clash", (string s) => "host:" + s, o => o.Deterministic())
         .Build();

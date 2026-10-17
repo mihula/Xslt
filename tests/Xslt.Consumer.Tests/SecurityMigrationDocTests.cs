@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Consumer.Tests;
 
@@ -68,14 +69,14 @@ public class SecurityMigrationDocTests
         Assert.NotNull(ctx.Security);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        Assert.Equal("XSEC0004", Assert.ThrowsAny<XPathException>(() => expression.Evaluate(restricted, cts.Token)).ErrorCode);
+        Assert.Equal("XSEC0004", Assert.ThrowsAny<XPathDynamicException>(() => expression.Evaluate(restricted, cts.Token)).ErrorCode);
         // the default: no policy, a file outside the base directory is denied
         var outside = Path.Combine(Path.GetTempPath(), "sec10b-doc-" + Guid.NewGuid().ToString("N") + ".xml");
         File.WriteAllText(outside, "<r/>");
         try
         {
             var denied = XPathExpression.Compile($"doc('{new Uri(outside).AbsoluteUri}')");
-            Assert.Equal("XSEC0001", Assert.ThrowsAny<XPathException>(() => denied.Evaluate(new DynamicContext(item))).ErrorCode);
+            Assert.Equal("XSEC0001", Assert.ThrowsAny<XPathDynamicException>(() => denied.Evaluate(new DynamicContext(item))).ErrorCode);
             Assert.NotEmpty(denied.Evaluate(ctx));   // Permissive reads it
         }
         finally { File.Delete(outside); }

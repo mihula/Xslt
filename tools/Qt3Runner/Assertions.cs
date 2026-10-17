@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Qt3Runner;
 
@@ -61,7 +62,7 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
     public AssertOutcome Evaluate(Assertion a, ActualResult actual)
     {
         try { return EvaluateCore(a, actual); }
-        catch (XPathException ex) { return new(Verdict.Fail, a.Kind, $"assertion XPath failed: {ex.Message}"); }
+        catch (XPathDynamicException ex) { return new(Verdict.Fail, a.Kind, $"assertion XPath failed: {ex.Message}"); }
         catch (XPathStaticException ex) { return new(Verdict.Fail, a.Kind, $"assertion XPath failed to compile: {ex.Message}"); }
     }
 
@@ -255,7 +256,7 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
     {
         string ser;
         try { ser = Serialize(result, actual); }
-        catch (XPathException ex) { return new(Verdict.Fail, a.Kind, $"serialization failed: {ex.ErrorCode}: {ex.Message}"); }
+        catch (XPathDynamicException ex) { return new(Verdict.Fail, a.Kind, $"serialization failed: {ex.ErrorCode}: {ex.Message}"); }
         catch (XPathStaticException ex) { return new(Verdict.Fail, a.Kind, $"serialization failed: {ex.ErrorCode}: {ex.Message}"); }
         string expected = ExpectedText(a);
         if (a.Kind == "assert-serialization")
@@ -283,7 +284,7 @@ public sealed class AssertionEvaluator(StaticContext baseStatic, DynamicContext 
         else
         {
             try { Serialize(actual.Sequence, actual); return new(Verdict.Fail, a.Kind + ":" + expected, "expected a serialization error but serialization succeeded"); }
-            catch (XPathException ex) { got = ex.ErrorCode; }
+            catch (XPathDynamicException ex) { got = ex.ErrorCode; }
             catch (XPathStaticException ex) { got = ex.ErrorCode; }
         }
         return expected == "*" || NormalizeCode(expected) == NormalizeCode(got!) ? AssertOutcome.Pass

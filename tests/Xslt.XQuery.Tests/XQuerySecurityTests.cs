@@ -2,6 +2,7 @@ using Xslt.Transform;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -33,7 +34,7 @@ public sealed class XQuerySecurityTests : IDisposable
     private static string Code(Func<string> f)
     {
         try { f(); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

@@ -29,7 +29,7 @@ internal static partial class Atomics
     private static bool IsYm(IAtomicValue v) => v.Type == XsType.YearMonthDuration;
     private static bool IsDt(IAtomicValue v) => v.Type == XsType.DayTimeDuration;
 
-    private static XPathException Bad2(string op, IAtomicValue a, IAtomicValue b) =>
+    private static XPathDynamicException Bad2(string op, IAtomicValue a, IAtomicValue b) =>
         new("XPTY0004", $"Operator {op} is not defined for {a.Type} and {b.Type}");
 
     // ================================================================ casting
@@ -138,10 +138,10 @@ internal static partial class Atomics
             if (op == BinaryOp.ValNe) return da.Months != db.Months || da.Seconds != db.Seconds;
             return Apply(op, CompareDurations(da, db), false);
         }
-        if (a.Type != b.Type || a is XsDuration) throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
+        if (a.Type != b.Type || a is XsDuration) throw new XPathDynamicException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
         bool ordered = a.Type is XsType.DateTime or XsType.Date or XsType.Time;
         if (!ordered && op != BinaryOp.ValEq && op != BinaryOp.ValNe)
-            throw new XPathException("XPTY0004", $"{a.Type} supports only eq and ne");
+            throw new XPathDynamicException("XPTY0004", $"{a.Type} supports only eq and ne");
         int tz = EffectiveTimezone;
         return Apply(op, Instant(a, tz).CompareTo(Instant(b, tz)), false);
     }
@@ -150,14 +150,14 @@ internal static partial class Atomics
     {
         if (IsYm(a) && IsYm(b)) return a.Months.CompareTo(b.Months);
         if (IsDt(a) && IsDt(b)) return a.Seconds.CompareTo(b.Seconds);
-        throw new XPathException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
+        throw new XPathDynamicException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
     }
 
     private static int DtCompare(IAtomicValue a, IAtomicValue b)
     {
         if (a is XsDuration da && b is XsDuration db) return CompareDurations(da, db);
         if (a.Type != b.Type || a.Type is not (XsType.DateTime or XsType.Date or XsType.Time))
-            throw new XPathException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
+            throw new XPathDynamicException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
         int tz = EffectiveTimezone;
         return Instant(a, tz).CompareTo(Instant(b, tz));
     }
@@ -167,7 +167,7 @@ internal static partial class Atomics
     private static bool IsDateLike(IAtomicValue v) => v is XsDateTime or XsDate or XsTime;
     private static bool IsNumber(IAtomicValue v) => v.Type is XsType.Integer or XsType.Decimal or XsType.Float or XsType.Double;
 
-    private static XPathException DurOverflow() => new("FODT0002", "Duration overflow");
+    private static XPathDynamicException DurOverflow() => new("FODT0002", "Duration overflow");
 
     private static IAtomicValue DtArithmetic(BinaryOp op, IAtomicValue a, IAtomicValue b)
     {
@@ -208,9 +208,9 @@ internal static partial class Atomics
                     if (a is XsDuration n && b is XsDuration m)
                     {
                         if (IsYm(n) && IsYm(m))
-                            return m.Months == 0 ? throw new XPathException("FOAR0001", "Division by zero") : new XsDecimal((decimal)n.Months / m.Months);
+                            return m.Months == 0 ? throw new XPathDynamicException("FOAR0001", "Division by zero") : new XsDecimal((decimal)n.Months / m.Months);
                         if (IsDt(n) && IsDt(m))
-                            return m.Seconds == 0 ? throw new XPathException("FOAR0001", "Division by zero") : new XsDecimal(n.Seconds / m.Seconds);
+                            return m.Seconds == 0 ? throw new XPathDynamicException("FOAR0001", "Division by zero") : new XsDecimal(n.Seconds / m.Seconds);
                     }
                     throw Bad2("div", a, b);
                 default:
@@ -268,11 +268,11 @@ internal static partial class Atomics
         if (n is XsDouble or XsFloat)
         {
             double f = n is XsDouble dd ? dd.Value : ((XsFloat)n).Value;
-            if (double.IsNaN(f)) throw new XPathException("FOCA0005", "NaN supplied as a duration operand");
+            if (double.IsNaN(f)) throw new XPathDynamicException("FOCA0005", "NaN supplied as a duration operand");
             if (double.IsInfinity(f))
             {
                 if (divide) return ym ? new XsYearMonthDuration(0) : new XsDayTimeDuration(0);
-                if ((ym ? d.Months : d.Seconds) == 0) throw new XPathException("FOCA0005", "INF * 0");
+                if ((ym ? d.Months : d.Seconds) == 0) throw new XPathDynamicException("FOCA0005", "INF * 0");
                 throw DurOverflow();
             }
             if (divide && f == 0) throw DurOverflow();

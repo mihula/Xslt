@@ -223,7 +223,7 @@ internal sealed class TestSchema : ISchemaContext
     public static string Code_(string xpath, INode? context = null, StaticContext? sc = null)
     {
         try { Eval(xpath, context, sc); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

@@ -7,6 +7,7 @@ using Xslt.XPath.Functions;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Acme.Functions
 {
@@ -551,7 +552,7 @@ namespace Xslt.Consumer.Tests
             var set = new ExtensionFunctionSetBuilder()
                 .Function("urn:acme:fn", "parse-int", (string s) => int.Parse(s))                                  // throws FormatException
                 .Function("urn:acme:fn", "checked", new Func<string, string>(s =>
-                    throw new XPathException("ACME0001", "invalid order " + s)))                                   // own error code
+                    throw new XPathDynamicException("ACME0001", "invalid order " + s)))                                   // own error code
                 .Build();
             // --- end
             const string guarded = """

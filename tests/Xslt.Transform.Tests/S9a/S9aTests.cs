@@ -1,5 +1,6 @@
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.S9a;
 

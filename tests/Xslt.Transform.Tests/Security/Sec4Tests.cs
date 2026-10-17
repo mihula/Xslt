@@ -1,6 +1,7 @@
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -128,6 +129,6 @@ public sealed class Sec4Tests
     public void CatchabilityRule()
     {
         Assert.False(Xslt.Transform.Instructions.ErrorCodes.IsCatchable(SecurityPolicyException.LimitExceeded("x")));
-        Assert.True(Xslt.Transform.Instructions.ErrorCodes.IsCatchable(new XPathException("XEXT0001", "host")));
+        Assert.True(Xslt.Transform.Instructions.ErrorCodes.IsCatchable(new XPathDynamicException("XEXT0001", "host")));
     }
 }

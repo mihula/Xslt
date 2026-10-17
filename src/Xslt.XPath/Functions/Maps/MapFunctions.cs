@@ -65,11 +65,11 @@ internal static class MapFunctions
             {
                 var atoms = Atomics.AtomizeToSequence(d);
                 if (atoms.Count != 1 || atoms[0] is not (XsString or XsUntypedAtomic or XsAnyUri))
-                    throw new XPathException("XPTY0004", "map:merge: the duplicates option must be an xs:string");
+                    throw new XPathDynamicException("XPTY0004", "map:merge: the duplicates option must be an xs:string");
                 duplicates = ((IAtomicValue)atoms[0]).StringValue;
             }
             if (duplicates is not ("use-first" or "use-last" or "use-any" or "combine" or "reject"))
-                throw new XPathException("FOJS0005", $"map:merge: invalid duplicates option \"{duplicates}\"");
+                throw new XPathDynamicException("FOJS0005", $"map:merge: invalid duplicates option \"{duplicates}\"");
         }
         var list = new List<XdmMap>();
         foreach (var item in maps)
@@ -90,7 +90,7 @@ internal static class MapFunctions
                     continue;
                 }
                 if (result.TryAdd(e.Key, e.Value)) continue;
-                if (duplicates == "reject") throw new XPathException("FOJS0003", "map:merge: duplicate key " + e.Key.StringValue);
+                if (duplicates == "reject") throw new XPathDynamicException("FOJS0003", "map:merge: duplicate key " + e.Key.StringValue);
                 if (duplicates == "use-last") result.Set(e.Key, e.Value);
             }
         if (combined != null)

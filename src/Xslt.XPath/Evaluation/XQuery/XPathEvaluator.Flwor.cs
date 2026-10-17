@@ -108,7 +108,7 @@ internal static partial class XPathEvaluator
                     RunWindow(wcl, i);
                     break;
                 default:
-                    throw new XPathException("XPST0003", "Unsupported FLWOR clause");
+                    throw new XPathDynamicException("XPST0003", "Unsupported FLWOR clause");
             }
             c.Scope = saved;
         }
@@ -116,7 +116,7 @@ internal static partial class XPathEvaluator
         private static void CheckType(ISequence v, SequenceType? t, DynamicContext c)
         {
             if (t != null && !Matches(v, t, c.Schema))
-                throw new XPathException("XPTY0004", "The value bound by a FLWOR clause does not match the declared type");
+                throw new XPathDynamicException("XPTY0004", "The value bound by a FLWOR clause does not match the declared type");
         }
 
         // ------------------------------------------------------------------ windows
@@ -204,7 +204,7 @@ internal static partial class XPathEvaluator
         {
             if (uri == null) return c.Static.NonCodepointDefaultCollation;
             var k = c.Static.Collations.TryResolve(uri, c.Static.BaseUri)
-                ?? throw new XPathException("XQST0076", $"Unsupported collation \"{uri}\"");
+                ?? throw new XPathDynamicException("XQST0076", $"Unsupported collation \"{uri}\"");
             return k is CodepointCollation ? null : k;
         }
 
@@ -239,11 +239,11 @@ internal static partial class XPathEvaluator
                     ref readonly var sp = ref specs[k];
                     var raw = sp.Value != null ? Eval(sp.Value, c) : Lookup(t, sp.Var) ?? Seq.Empty;
                     var atoms = Atomics.Atomize(raw);
-                    if (atoms.Length > 1) throw new XPathException("XPTY0004", "A grouping key must be a single atomic value or empty");
+                    if (atoms.Length > 1) throw new XPathDynamicException("XPTY0004", "A grouping key must be a single atomic value or empty");
                     if (sp.Type != null)
                     {
                         ISequence typed = atoms.Length == 0 ? Seq.Empty : atoms[0];
-                        if (!Matches(typed, sp.Type, c.Schema)) throw new XPathException("XPTY0004", "The grouping key does not match the declared type");
+                        if (!Matches(typed, sp.Type, c.Schema)) throw new XPathDynamicException("XPTY0004", "The grouping key does not match the declared type");
                     }
                     int id;
                     if (atoms.Length == 0) { id = -1; keys[k] = null; }
@@ -351,7 +351,7 @@ internal static partial class XPathEvaluator
         private IAtomicValue? OrderKey(in OrderSpec spec)
         {
             var atoms = Atomics.Atomize(Eval(spec.Key, c));
-            if (atoms.Length > 1) throw new XPathException("XPTY0004", "An order by key must be a single atomic value or empty");
+            if (atoms.Length > 1) throw new XPathDynamicException("XPTY0004", "An order by key must be a single atomic value or empty");
             if (atoms.Length == 0) return null;
             var v = atoms[0];
             return v is XsUntypedAtomic ? XsString.Of(v.StringValue) : v;

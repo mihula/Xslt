@@ -317,7 +317,7 @@ internal static class XsdSimpleTypes
             value = v;
             return true;
         }
-        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException or InvalidOperationException or XPathException) { return false; }
+        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException or InvalidOperationException or XPathDynamicException) { return false; }
     }
 
     private static bool HasYearZero(XsType tag, string s)

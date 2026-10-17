@@ -48,7 +48,7 @@ public sealed class Sec8AccessTests : IDisposable
     private string Code(string xpath, SecurityPolicy? policy, DynamicContext? ctx = null)
     {
         try { Run(xpath, ctx ?? Context(policy)); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

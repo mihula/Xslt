@@ -8,6 +8,6 @@ namespace Xslt.XPath.Schema;
 /// </summary>
 internal interface ISchemaNodeValidator
 {
-    /// <summary>Validates <paramref name="node"/> (document or element) in <paramref name="mode"/> (<c>strict</c>, <c>lax</c> or <c>type</c> with <paramref name="type"/>). Throws <see cref="XPathException"/> XQDY0027 (invalid), XQDY0084 (strict without a top-level declaration) or XQDY0061.</summary>
+    /// <summary>Validates <paramref name="node"/> (document or element) in <paramref name="mode"/> (<c>strict</c>, <c>lax</c> or <c>type</c> with <paramref name="type"/>). Throws <see cref="XPathDynamicException"/> XQDY0027 (invalid), XQDY0084 (strict without a top-level declaration) or XQDY0061.</summary>
     INode Validate(INode node, string mode, ISchemaType? type);
 }

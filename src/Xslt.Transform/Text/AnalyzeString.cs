@@ -6,6 +6,7 @@ using Xslt.Transform.Runtime;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Text;
 
@@ -88,8 +89,8 @@ internal sealed class AnalyzeStringInstruction(
         Regex rx;
         var timeout = global::Xslt.XPath.Security.LimitChecks.RegexTimeout(ctx.Dc);   // null unless the policy sets RegexMatchTimeout
         try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31, false, timeout) : RegexTranslator.Get(pattern, flagText, timeout); }   // S4a: 3.0 regex syntax in 3.0 mode
-        catch (XPathException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
-        catch (XPathException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
+        catch (XPathDynamicException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
+        catch (XPathDynamicException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
         // Split the input into the sequence of matching and non-matching substrings.
         var parts = new List<(string Text, Match? Match)>();
         try

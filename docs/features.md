@@ -11,7 +11,7 @@ A fully managed .NET 10 implementation of XSLT 2.0 / 3.0 and XPath 2.0 / 3.1, wr
 | `Xslt.XPath` | XPath 2.0/3.1, Functions and Operators, data model, serializer, streaming cursor | `XPathExpression.Compile`, `StaticContext`, `DynamicContext`, `XdmTreeBuilder`, `XdmSequence` |
 | `Xslt.Transform` | XSLT compiler and transformer on top of it | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `SecurityPolicyBuilder` |
 
-Shape of the API: compile once, run many times. `XPathExpression` and `XsltExecutable` are immutable and thread-safe; per-run state (context item, parameters, resolvers, handlers) lives in a `DynamicContext` or in an `XsltTransformation` created with `executable.CreateTransformation()`. Errors carry W3C codes (`XPathStaticException`, `XPathException`, `XsltStaticException`, `XsltDynamicException`; see [architecture.md](architecture.md#error-model)). The library is not on NuGet yet; reference the projects (README, Quick start). Design: [architecture.md](architecture.md), [xslt-architecture.md](xslt-architecture.md).
+Shape of the API: compile once, run many times. `XPathExpression` and `XsltExecutable` are immutable and thread-safe; per-run state (context item, parameters, resolvers, handlers) lives in a `DynamicContext` or in an `XsltTransformation` created with `executable.CreateTransformation()`. Errors carry W3C codes (`XPathStaticException`, `XPathDynamicException`, `XsltStaticException`, `XsltDynamicException`; see [architecture.md](architecture.md#error-model)). The library is not on NuGet yet; reference the projects (README, Quick start). Design: [architecture.md](architecture.md), [xslt-architecture.md](xslt-architecture.md).
 
 ## 2. Feature areas
 

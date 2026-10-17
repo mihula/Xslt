@@ -1,6 +1,7 @@
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.Transform.Compilation;
+using Xslt.XPath;
 
 namespace Xslt.Transform;
 
@@ -55,7 +56,8 @@ public sealed class XsltCompiler
         {
             // SEC9: the error leaves the compiler without absolute host paths.
             string text = RedactCompileError(e.Message, security, baseUri);   // RT-12: the directory of the stylesheet is a root, whatever its spelling
-            var redacted = new XPathException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { ErrorName = e.ErrorName, Value = e.Value };
+            var redacted = new XPathDynamicException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { Value = e.Value };
+            if (e.ExplicitErrorName is { } en) redacted.ErrorName = en;
             throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
         }
         return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = _options };

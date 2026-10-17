@@ -40,13 +40,13 @@ public class GeneralComparisonIndexTests
                     if (Atomics.GeneralPair(vop, Atomics.AtomizeItem(a[i]), Atomics.AtomizeItem(b[j]), collation)) return (true, null);
             return (false, null);
         }
-        catch (XPathException e) { return (false, e.ErrorCode); }
+        catch (XPathDynamicException e) { return (false, e.ErrorCode); }
     }
 
     private static (bool Result, string? Error) Real(BinaryOp op, ISequence a, ISequence b, XPathCollation? collation = null)
     {
         try { return (Gc(op, a, b, collation), null); }
-        catch (XPathException e) { return (false, e.ErrorCode); }
+        catch (XPathDynamicException e) { return (false, e.ErrorCode); }
     }
 
     /// <summary>Compares naive and real three times, so the second and third call run against a built index.</summary>
@@ -59,7 +59,7 @@ public class GeneralComparisonIndexTests
         for (int k = 0; k < 3; k++)
         {
             try { Assert.Equal(expected, (Atomics.GeneralCompare(BinaryOp.GenEq, a, b, collation), (string?)null)); }
-            catch (XPathException e) { Assert.Equal(expected, (false, e.ErrorCode)); }
+            catch (XPathDynamicException e) { Assert.Equal(expected, (false, e.ErrorCode)); }
         }
     }
 
@@ -325,7 +325,7 @@ public class GeneralComparisonIndexTests
     public void PairFastPathsKeepTheComparisonSemantics(string xpath, string expected)
     {
         string actual;
-        try { actual = X.S(xpath); } catch (XPathException e) { actual = e.ErrorCode; }
+        try { actual = X.S(xpath); } catch (XPathDynamicException e) { actual = e.ErrorCode; }
         Assert.Equal(expected, actual);
     }
 

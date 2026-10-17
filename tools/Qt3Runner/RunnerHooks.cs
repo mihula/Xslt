@@ -2,6 +2,7 @@ using System.Text;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Qt3Runner;
 
@@ -56,19 +57,19 @@ internal static class RunnerHooks
                 encoding ??= res.Encoding;
             }
             else if (Uri.TryCreate(uri, UriKind.Absolute, out var fu) && fu.IsFile) localPath = fu.LocalPath;
-            if (localPath == null) throw new XPathException("FOUT1170", $"cannot retrieve '{uri}'");
+            if (localPath == null) throw new XPathDynamicException("FOUT1170", $"cannot retrieve '{uri}'");
             var u = new Uri(localPath);
             Encoding enc;
             if (encoding == null) enc = new UTF8Encoding(false, true);
             else
             {
                 try { enc = Encoding.GetEncoding(encoding, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback); }
-                catch (ArgumentException) { throw new XPathException("FOUT1190", $"unsupported encoding '{encoding}'"); }
+                catch (ArgumentException) { throw new XPathDynamicException("FOUT1190", $"unsupported encoding '{encoding}'"); }
             }
             byte[] bytes;
             try { bytes = File.ReadAllBytes(u.LocalPath); }
-            catch (IOException) { throw new XPathException("FOUT1170", $"cannot retrieve '{uri}'"); }
-            catch (UnauthorizedAccessException) { throw new XPathException("FOUT1170", $"cannot retrieve '{uri}'"); }
+            catch (IOException) { throw new XPathDynamicException("FOUT1170", $"cannot retrieve '{uri}'"); }
+            catch (UnauthorizedAccessException) { throw new XPathDynamicException("FOUT1170", $"cannot retrieve '{uri}'"); }
             string text;
             try
             {
@@ -77,11 +78,11 @@ internal static class RunnerHooks
                     enc = new UnicodeEncoding(bytes[0] == 0xFE, true, true);
                 text = enc.GetString(bytes);
             }
-            catch (DecoderFallbackException) { throw new XPathException("FOUT1190", $"'{uri}' is not valid in the requested encoding"); }
+            catch (DecoderFallbackException) { throw new XPathDynamicException("FOUT1190", $"'{uri}' is not valid in the requested encoding"); }
             if (text.Length > 0 && text[0] == '﻿') text = text[1..];
             if (!json) foreach (char ch in text)
                 if (ch < 0x20 && ch is not ('\t' or '\n' or '\r') || ch is '￾' or '￿')
-                    throw new XPathException("FOUT1190", $"'{uri}' contains characters that are not valid XML characters");
+                    throw new XPathDynamicException("FOUT1190", $"'{uri}' contains characters that are not valid XML characters");
             return text;
         }
     }
@@ -100,8 +101,8 @@ internal static class RunnerHooks
                 doc.NoDocumentUri = true;
                 return doc.Root;
             }
-            catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
-            catch (IOException ex) { throw new XPathException("FODC0006", ex.Message); }
+            catch (System.Xml.XmlException ex) { throw new XPathDynamicException("FODC0006", ex.Message); }
+            catch (IOException ex) { throw new XPathDynamicException("FODC0006", ex.Message); }
         }
 
         public INode ParseXmlFragment(string text, string? baseUri, DynamicContext context)
@@ -114,7 +115,7 @@ internal static class RunnerHooks
                 {
                     var decl = System.Text.RegularExpressions.Regex.Match(text,
                         @"^<\?xml(\s+version\s*=\s*(""[^""]*""|'[^']*'))?\s+encoding\s*=\s*(""[A-Za-z][A-Za-z0-9._-]*""|'[A-Za-z][A-Za-z0-9._-]*')\s*\?>");
-                    if (!decl.Success) throw new XPathException("FODC0006", "invalid text declaration in the fragment");
+                    if (!decl.Success) throw new XPathDynamicException("FODC0006", "invalid text declaration in the fragment");
                     text = text[decl.Length..];
                 }
                 var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>").Root;
@@ -124,7 +125,7 @@ internal static class RunnerHooks
                 fragment.NoDocumentUri = true;
                 return fragment.Root;
             }
-            catch (System.Xml.XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
+            catch (System.Xml.XmlException ex) { throw new XPathDynamicException("FODC0006", ex.Message); }
         }
 
         private static void Copy(XdmTreeBuilder b, INode wrapper)

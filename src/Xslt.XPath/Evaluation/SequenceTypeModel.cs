@@ -56,7 +56,7 @@ internal static class SequenceTypeModel
         if (AtomicTypes.IsNotation(name)) return av is XsAnnotated notation && AtomicTypes.DerivesFromNotation(notation.Annotation);   // abstract: only a value labelled with a type derived from xs:NOTATION is an instance
         if (AtomicTypes.IsErrorType(name)) return false; // empty value space: no value is an instance
         if (AtomicTypes.TryResolveSchemaType(name, schema, out var userType)) return AtomicTypes.IsInstanceOfSchemaType(av, userType, schema!);   // a user-defined atomic or union type of the in-scope schema
-        throw new XPathException("XPST0051", $"Unknown atomic type {name}");
+        throw new XPathDynamicException("XPST0051", $"Unknown atomic type {name}");
     }
 
     private static bool MapMatches(XdmMap m, MapTypeSpec spec, ISchemaContext? schema)

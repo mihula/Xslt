@@ -6,7 +6,7 @@ namespace Xslt.XPath.Tests.Xdm;
 public class XsDateTests
 {
     private static XsDate D(string s) => XsDate.Parse(s);
-    private static string Code(Action a) => Assert.Throws<XPathException>(a).ErrorCode;
+    private static string Code(Action a) => Assert.Throws<XPathDynamicException>(a).ErrorCode;
 
     [Theory]
     [InlineData("2024-02-29", "2024-02-29")]

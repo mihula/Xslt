@@ -64,7 +64,7 @@ internal static class CollationAwareFunctions
         var v = Atomics.AtomizeItem(arg[0]);
         if (v is not (XsString or XsUntypedAtomic or XsAnyUri)) return null;   // the raw implementation reports the type error, if any
         var k = c.Static.Collations.TryResolve(v.StringValue, c.Static.BaseUri)
-            ?? throw new XPathException("FOCH0002", $"fn:{local}: unsupported collation \"{v.StringValue}\"");
+            ?? throw new XPathDynamicException("FOCH0002", $"fn:{local}: unsupported collation \"{v.StringValue}\"");
         return k is CodepointCollation ? null : k;
     }
 
@@ -76,7 +76,7 @@ internal static class CollationAwareFunctions
     private static ISequence IndexOf(DynamicContext c, ISequence[] a, XPathCollation k)
     {
         var map = new AtomicMap<object>(k, nanEqualsNan: false);
-        if (a[1].Count != 1) throw new XPathException("XPTY0004", "fn:index-of: the search value must be a single atomic value");
+        if (a[1].Count != 1) throw new XPathDynamicException("XPTY0004", "fn:index-of: the search value must be a single atomic value");
         var search = Atomics.AtomizeItem(a[1][0]);
         var seq = Atomics.Atomize(a[0]);
         var b = new Seq.Builder();
@@ -137,7 +137,7 @@ internal static class CollationAwareFunctions
         if (x is XdmMap mx) return y is XdmMap my && CoreFunctions.MapsEqual(mx, my, (p, q) => DeepEqual(p, q, k));
         if (x is XdmArray xa) return y is XdmArray ya && CoreFunctions.ArraysEqual(xa, ya, (p, q) => DeepEqual(p, q, k));
         if (y is XdmMap or XdmArray) return false;
-        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
+        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathDynamicException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
         return NodeEqual((INode)x, (INode)y, k, map);
     }
 

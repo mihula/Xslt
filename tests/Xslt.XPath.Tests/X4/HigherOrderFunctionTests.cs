@@ -20,7 +20,7 @@ public class HigherOrderFunctionTests
     private static string Code(string xpath, XPathLanguageVersion v = XPathLanguageVersion.XPath31)
     {
         try { Run(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

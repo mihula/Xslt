@@ -138,6 +138,6 @@ internal sealed class AtomicMap<T>(XPathCollation collation, bool nanEqualsNan)
     {
         if (nanEqualsNan && IsNumeric(a, out var x) && IsNumeric(b, out var y) && double.IsNaN(x) && double.IsNaN(y)) return true;
         try { return Atomics.ValueCompare(BinaryOp.ValEq, a, b); }
-        catch (XPathException) { return false; }
+        catch (XPathDynamicException) { return false; }
     }
 }

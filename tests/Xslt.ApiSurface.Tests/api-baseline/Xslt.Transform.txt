@@ -101,7 +101,7 @@ Xslt.Transform.XsltCompilerOptions | public bool StreamabilityAnalysis { get; se
 Xslt.Transform.XsltCompilerOptions | public bool StreamingExecution { get; set; }
 Xslt.Transform.XsltCompilerOptions | public ctor()
 Xslt.Transform.XsltCompilerOptions | public int MaxExpressionDepth { get; set; }
-Xslt.Transform.XsltDynamicException | public sealed class Xslt.Transform.XsltDynamicException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
+Xslt.Transform.XsltDynamicException | public sealed class Xslt.Transform.XsltDynamicException : Xslt.XPath.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltDynamicException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltExecutable | public sealed class Xslt.Transform.XsltExecutable
 Xslt.Transform.XsltExecutable | public Xslt.Transform.StreamabilityReport Streamability { get; }
@@ -120,7 +120,7 @@ Xslt.Transform.XsltPackageSource | public string Version { get; init; }
 Xslt.Transform.XsltProcessorVersion | public enum Xslt.Transform.XsltProcessorVersion : int
 Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorVersion Xslt20 = 1
 Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorVersion Xslt30 = 0
-Xslt.Transform.XsltStaticException | public sealed class Xslt.Transform.XsltStaticException : Xslt.XPath.Xdm.XPathErrorException, System.Runtime.Serialization.ISerializable
+Xslt.Transform.XsltStaticException | public sealed class Xslt.Transform.XsltStaticException : Xslt.XPath.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltStaticException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltStreamingStats | public sealed class Xslt.Transform.XsltStreamingStats
 Xslt.Transform.XsltStreamingStats | public System.Collections.Generic.IReadOnlyDictionary<string, int> RefusedReasons { get; }

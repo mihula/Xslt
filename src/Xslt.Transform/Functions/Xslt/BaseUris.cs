@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -25,7 +26,7 @@ internal static class BaseUris
             if (FunctionLibrary.Default.TryGet(new QName(FunctionLibrary.FnNamespace, "resolve-uri"), 2, out var resolve))
                 return resolve(new DynamicContext(), [XsString.Of(relative), XsString.Of(baseUri)]).FirstOrDefault()?.StringValue;
         }
-        catch (XPathException) { /* unusable base or reference */ }
+        catch (XPathDynamicException) { /* unusable base or reference */ }
         return null;
     }
 }

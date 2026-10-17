@@ -18,6 +18,6 @@ internal static partial class XPathEvaluator
     };
 
     /// <summary>The error raised by every XQuery stub until its package lands.</summary>
-    internal static XPathException NotImplementedXQuery(XQueryExpr e) =>
+    internal static XPathDynamicException NotImplementedXQuery(XQueryExpr e) =>
         new("XPST0003", $"XQuery expression {e.GetType().Name} is not implemented yet");
 }

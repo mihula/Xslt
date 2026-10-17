@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Maps;
 
@@ -23,7 +24,7 @@ internal static class CopyFunctions
     {
         ISequence input;
         if (a.Length == 1) input = a[0];
-        else input = c.ContextItem ?? throw new XPathException("XPDY0002", "The context item is absent");
+        else input = c.ContextItem ?? throw new XPathDynamicException("XPDY0002", "The context item is absent");
         if (input.Count == 0) return Seq.Empty;
         var b = new Seq.Builder();
         foreach (var item in input) b.Add(item is INode n ? copy(n) : item);

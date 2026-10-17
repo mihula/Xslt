@@ -27,7 +27,7 @@ public sealed class XPathExpression
     /// Throws <see cref="XPathStaticException"/> with XPST0003 (syntax), XPST0017 (unknown function or arity),
     /// XPST0081 (undeclared namespace prefix) or XPST0008 (undeclared variable; only checked when the static context
     /// declares its variables via <c>WithVariables</c>/<c>AddVariable</c>). Note that <see cref="XPathStaticException"/>
-    /// does not derive from <see cref="XPathException"/>.
+    /// does not derive from <see cref="XPathDynamicException"/>.
     /// </summary>
     public static XPathExpression Compile(string xpath, StaticContext? sc = null)
     {

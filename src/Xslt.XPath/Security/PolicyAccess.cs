@@ -72,12 +72,12 @@ internal static class PolicyAccess
     {
         string text;
         var policy = Effective(c);
-        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) throw new XPathException("FOUT1170", ScopeFor(c, policy).Redact($"{fn}: invalid URI '{uri}'"));
+        if (!Uri.TryCreate(uri, UriKind.Absolute, out var u)) throw new XPathDynamicException("FOUT1170", ScopeFor(c, policy).Redact($"{fn}: invalid URI '{uri}'"));
         Encoding? encoding = null;
         if (encodingName != null)
         {
             try { encoding = Encoding.GetEncoding(encodingName.Trim(), EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback); }
-            catch (ArgumentException) { throw new XPathException("FOUT1190", $"{fn}: unsupported encoding '{encodingName}'"); }
+            catch (ArgumentException) { throw new XPathDynamicException("FOUT1190", $"{fn}: unsupported encoding '{encodingName}'"); }
         }
         var state = StateFor(c, policy);
         var key = (u.AbsoluteUri, encodingName ?? "");
@@ -85,20 +85,20 @@ internal static class PolicyAccess
         var scope = ScopeFor(c, policy);
         try
         {
-            using var stream = scope.Open(u) ?? throw new XPathException("FOUT1170", scope.Redact($"{fn}: cannot retrieve '{uri}'"));
+            using var stream = scope.Open(u) ?? throw new XPathDynamicException("FOUT1170", scope.Redact($"{fn}: cannot retrieve '{uri}'"));
             var bytes = new MemoryStream();
             stream.CopyTo(bytes);
             text = Decode(bytes.ToArray(), encoding);
         }
-        catch (AccessDeniedException e) { throw new XPathException("XSEC0001", scope.Redact($"{fn}: access denied: {e.Message}")); }
-        catch (DecoderFallbackException) { throw new XPathException("FOUT1190", scope.Redact($"{fn}: '{uri}' cannot be decoded")); }
+        catch (AccessDeniedException e) { throw new XPathDynamicException("XSEC0001", scope.Redact($"{fn}: access denied: {e.Message}")); }
+        catch (DecoderFallbackException) { throw new XPathDynamicException("FOUT1190", scope.Redact($"{fn}: '{uri}' cannot be decoded")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            if (AccessDenial.Find(e) is { } denied) throw new XPathException("XSEC0001", scope.Redact($"{fn}: access denied: {denied.Message}"));
-            throw new XPathException("FOUT1170", scope.Redact($"{fn}: cannot read '{uri}': {e.Message}"));
+            if (AccessDenial.Find(e) is { } denied) throw new XPathDynamicException("XSEC0001", scope.Redact($"{fn}: access denied: {denied.Message}"));
+            throw new XPathDynamicException("FOUT1170", scope.Redact($"{fn}: cannot read '{uri}': {e.Message}"));
         }
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
-        if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathException("FOUT1190", scope.Redact($"{fn}: '{uri}' contains characters that are not valid in XML"));
+        if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathDynamicException("FOUT1190", scope.Redact($"{fn}: '{uri}' contains characters that are not valid in XML"));
         (state.Texts ??= [])[key] = text;
         return text;
     }

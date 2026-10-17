@@ -3,6 +3,7 @@ using Xslt.Transform.Text;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -45,7 +46,7 @@ internal static partial class XsltFunctionSet
 
     // ---------------------------------------------------------------- shared argument helpers
 
-    internal static XPathException TypeError(string fn, string message) => new("XPTY0004", $"{fn}: {message}");
+    internal static XPathDynamicException TypeError(string fn, string message) => new("XPTY0004", $"{fn}: {message}");
 
     /// <summary>A single xs:string, xs:untypedAtomic or xs:anyURI (or the empty sequence, as null).</summary>
     internal static string? StringArg(ISequence arg, string fn)
@@ -65,13 +66,13 @@ internal static partial class XsltFunctionSet
     internal static RunStateHolder Holder(DynamicContext c) =>
         c.TryGetVariable(RunStateHolder.VariableName, out var seq) && seq is RunStateHolder h
             ? h
-            : throw new XPathException("XTDE1360", "This function is only available while a transformation is running");
+            : throw new XPathDynamicException("XTDE1360", "This function is only available while a transformation is running");
 
     /// <summary>Calls another function of the library in force (so that a replacement registered by a later layer is used).</summary>
     internal static ISequence CallLibrary(DynamicContext c, string local, params ISequence[] args)
     {
         if (!c.Functions.TryGet(new QName(FunctionLibrary.FnNamespace, local), args.Length, out var f))
-            throw new XPathException("XPST0017", $"Unknown function fn:{local}#{args.Length}");
+            throw new XPathDynamicException("XPST0017", $"Unknown function fn:{local}#{args.Length}");
         return f(c, args);
     }
 

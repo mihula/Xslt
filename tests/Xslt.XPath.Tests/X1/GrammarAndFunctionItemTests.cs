@@ -23,7 +23,7 @@ public class GrammarAndFunctionItemTests
     private static string Code(string xpath, XPathLanguageVersion v = XPathLanguageVersion.XPath31)
     {
         try { Run(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
@@ -414,7 +414,7 @@ public class GrammarAndFunctionItemTests
         Assert.Equal("21", X.Str(call.Evaluate(ctx)));
         // coercion against the declared signature
         var bad = XPathExpression.Compile("function-lookup(xs:QName('h:other'), 1)('x')", sc);
-        Assert.Equal("XPTY0004", Assert.Throws<XPathException>(() => bad.Evaluate(ctx)).ErrorCode);
+        Assert.Equal("XPTY0004", Assert.Throws<XPathDynamicException>(() => bad.Evaluate(ctx)).ErrorCode);
     }
 
     private sealed class FixedResolver(QName name, IItem item) : IFunctionItemResolver

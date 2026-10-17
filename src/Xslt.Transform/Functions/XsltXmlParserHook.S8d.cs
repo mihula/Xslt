@@ -3,6 +3,7 @@ using System.Xml;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions;
 
@@ -49,7 +50,7 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             doc.NoDocumentUri = true;
             return doc.Root;
         }
-        catch (XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
+        catch (XmlException ex) { throw new XPathDynamicException("FODC0006", ex.Message); }
     }
 
     public INode ParseXmlFragment(string text, string? baseUri, DynamicContext context)
@@ -60,7 +61,7 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             if (Regex.IsMatch(text, @"^<\?xml\s"))
             {
                 var decl = Regex.Match(text, @"^<\?xml(\s+version\s*=\s*(""[^""]*""|'[^']*'))?\s+encoding\s*=\s*(""[A-Za-z][A-Za-z0-9._-]*""|'[A-Za-z][A-Za-z0-9._-]*')\s*\?>");
-                if (!decl.Success) throw new XPathException("FODC0006", "invalid text declaration in the fragment");
+                if (!decl.Success) throw new XPathDynamicException("FODC0006", "invalid text declaration in the fragment");
                 text = text[decl.Length..];
             }
             // RT-11: the same limits as parse-xml (the wrapper element is one more node); a fragment cannot declare entities, so only the text and the node count can grow.
@@ -73,7 +74,7 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             fragment.NoDocumentUri = true;
             return fragment.Root;
         }
-        catch (XmlException ex) { throw new XPathException("FODC0006", ex.Message); }
+        catch (XmlException ex) { throw new XPathDynamicException("FODC0006", ex.Message); }
     }
 
     private static void Copy(XdmTreeBuilder b, INode n)

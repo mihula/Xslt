@@ -23,10 +23,10 @@ internal static class SortFunction
     {
         if (arg == null || arg.Count == 0) return c.Static.NonCodepointDefaultCollation;
         if (arg.Count != 1 || Atomics.AtomizeItem(arg[0]) is not (XsString or XsUntypedAtomic or XsAnyUri))
-            throw new XPathException("XPTY0004", $"{fn}: the collation must be a single xs:string");
+            throw new XPathDynamicException("XPTY0004", $"{fn}: the collation must be a single xs:string");
         string uri = Atomics.AtomizeItem(arg[0]).StringValue;
         var k = c.Static.Collations.TryResolve(uri, c.Static.BaseUri)
-            ?? throw new XPathException("FOCH0002", $"{fn}: unsupported collation \"{uri}\"");
+            ?? throw new XPathDynamicException("FOCH0002", $"{fn}: unsupported collation \"{uri}\"");
         return k is CodepointCollation ? null : k;
     }
 

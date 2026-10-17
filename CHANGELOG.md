@@ -12,6 +12,9 @@ One breaking pre-1.0 change (versions stay `0.x` previews). Each row is its own 
 | --- | --- |
 | `Xslt.Transform.DtdMode`, `Xslt.Transform.FileAccessMode` (declared in the `Xslt.XPath` assembly) | `Xslt.XPath.Security.DtdMode`, `Xslt.XPath.Security.FileAccessMode` (add `using Xslt.XPath.Security;`) |
 | `Xslt.Transform.XsltSecurityOptions` (in the `Xslt.Transform` assembly) | `Xslt.XPath.Security.SecurityPolicyBuilder` (in the `Xslt.XPath` assembly, so XQuery and schema hosts can use it too). Same members; an empty builder is still `Legacy`, not `Restricted` (SECREV2-7 is undecided) |
+| `Xslt.XPath.Xdm.XPathErrorException`, `Xslt.XPath.Xdm.ErrorLocation` | `Xslt.XPath.XPathErrorException`, `Xslt.XPath.ErrorLocation` (root namespace; add `using Xslt.XPath;`). `ErrorName` is now a `QName` that is never null (the `err` namespace unless set); it was `QName?` |
+| `Xslt.XPath.Xdm.XPathException` | `Xslt.XPath.XPathDynamicException` (same behaviour; not sealed because `SecurityPolicyException` derives from it) |
+| `Xslt.XPath.Parsing.XPathStaticException` | `Xslt.XPath.XPathStaticException` |
 
 ### Breaking: the public API is cut down to the designed surface (API freeze pass, steps 4 to 9)
 

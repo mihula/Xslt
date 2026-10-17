@@ -9,6 +9,7 @@ using Xslt.Transform.Sorting;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Merge;
 
@@ -128,7 +129,7 @@ internal sealed class MergeSource
                 {
                     var atom = Atomics.AtomizeItem(uris[i]);
                     if (atom is not (XsString or XsUntypedAtomic or XsAnyUri))
-                        throw new XPathException("XPTY0004", $"for-each-source of xsl:merge-source must supply strings, found {atom.Type}");
+                        throw new XPathDynamicException("XPTY0004", $"for-each-source of xsl:merge-source must supply strings, found {atom.Type}");
                     var doc = XsltFunctionSet.LoadDocumentFor(ctx.Dc, atom.StringValue, _baseUri);
                     if (doc is XdmNode root) AccumulatorState.For(ctx.Run).SetApplicable(root, _accumulators);
                     result.Add(Selected(ctx, doc, i + 1, uris.Count));
