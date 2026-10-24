@@ -1,6 +1,8 @@
 using System.Text;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -32,13 +34,13 @@ public sealed class SecurityTests : IDisposable
 
     private string Out(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null, string xml = "<doc/>")
     {
-        var o = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         options?.Invoke(o);
         var t = T.Compile(T.Body(body), o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? Code(string body, Action<XsltCompilerOptions>? options = null, Action<XsltTransformation>? setup = null)
@@ -54,7 +56,7 @@ public sealed class SecurityTests : IDisposable
         var t = T.Compile(sheet, o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private string? CodeOfSheet(string sheet, Action<XsltCompilerOptions>? options = null)
@@ -305,7 +307,7 @@ public sealed class SecurityTests : IDisposable
     [Fact]
     public void PermissiveAllowsLocalFilesAndExternalDtdsButNotTheNetwork()
     {
-        var p = XsltSecurityOptions.Permissive;
+        var p = SecurityPolicyBuilder.Permissive;
         Assert.Equal(DtdMode.ExternalSubset, p.Dtd);
         Assert.Equal(FileAccessMode.Unrestricted, p.FileAccess);
         Assert.Equal(FileAccessMode.Unrestricted, p.ResultDocumentAccess);
@@ -315,7 +317,7 @@ public sealed class SecurityTests : IDisposable
     [Fact]
     public void DefaultsAreRestrictive()
     {
-        var d = new XsltSecurityOptions();
+        var d = new SecurityPolicyBuilder();
         Assert.Equal(DtdMode.InternalSubset, d.Dtd);
         Assert.Equal(FileAccessMode.BaseRelative, d.FileAccess);
         Assert.Equal(FileAccessMode.BaseRelative, d.ResultDocumentAccess);
@@ -332,6 +334,6 @@ public sealed class SecurityTests : IDisposable
         o.Security.FileAccess = FileAccessMode.Deny;   // later changes do not affect the compiled executable
         var t = exe.CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-        Assert.Equal("secret", t.Transform().Serialize(new Xslt.Transform.Serialization.SerializationParameters { OmitXmlDeclaration = true }));
+        Assert.Equal("secret", t.Transform().Serialize(new Xslt.Transform.Serialization.OutputParameters { OmitXmlDeclaration = true }));
     }
 }

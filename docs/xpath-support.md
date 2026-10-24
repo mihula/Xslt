@@ -151,9 +151,9 @@ QT3 gate: the catalogue has no XP10-tagged tests (no `spec` value mentions XP10;
 
 ## Error codes used
 
-Static (`XPathStaticException`): XPST0003, XPST0008, XPST0010, XPST0017, XPST0051, XPST0080, XPST0081. (`XPathException` and `XPathStaticException` share the base class `XPathErrorException`.)
+Static (`XPathStaticException`): XPST0003, XPST0008, XPST0010, XPST0017, XPST0051, XPST0080, XPST0081. (`XPathDynamicException` and `XPathStaticException` share the base class `XPathErrorException`.)
 
-Dynamic (`XPathException`): XPDY0002, XPDY0050, XPST0008 (undeclared variable at run time), XPST0051, XPST0080, XPTY0004, XPTY0018, XPTY0019, XPTY0020, FOAR0001, FOAR0002, FOCA0001, FOCA0002, FOCA0003, FOCH0001, FODC0001, FODT0001, FODT0003, FOER0000, FONS0004, FORG0001, FORG0003, FORG0004, FORG0005, FORG0006, FORX0001, FORX0002, FORX0003, FORX0004.
+Dynamic (`XPathDynamicException`): XPDY0002, XPDY0050, XPST0008 (undeclared variable at run time), XPST0051, XPST0080, XPTY0004, XPTY0018, XPTY0019, XPTY0020, FOAR0001, FOAR0002, FOCA0001, FOCA0002, FOCA0003, FOCH0001, FODC0001, FODT0001, FODT0003, FOER0000, FONS0004, FORG0001, FORG0003, FORG0004, FORG0005, FORG0006, FORX0001, FORX0002, FORX0003, FORX0004.
 
 Streaming: XTSE3430 (not streamable), XTDE3365 (node no longer available).
 

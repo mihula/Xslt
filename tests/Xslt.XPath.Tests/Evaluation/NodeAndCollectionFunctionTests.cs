@@ -104,7 +104,7 @@ public class NodeAndCollectionFunctionTests
         Assert.Equal("FODC0002", X.Code("collection()"));
         Assert.Equal("FODC0002", X.Code("collection('http://example.com/none')"));
         var ctx = Ctx(_ => null);
-        var ex = Assert.Throws<XPathException>(() => Run("collection('http://example.com/none')", ctx));
+        var ex = Assert.Throws<XPathDynamicException>(() => Run("collection('http://example.com/none')", ctx));
         Assert.Equal("FODC0002", ex.ErrorCode);
     }
 

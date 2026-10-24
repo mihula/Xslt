@@ -116,7 +116,7 @@ public class StreamingAxesTests
         c.MoveNext(); c.MoveNext();
         var r = c.Current;
         c.MoveNext();
-        var ex = Assert.Throws<XPathException>(() => r.Select(Axis.Descendant).ToList());
+        var ex = Assert.Throws<XPathDynamicException>(() => r.Select(Axis.Descendant).ToList());
         Assert.Equal("XTSE3430", ex.ErrorCode);
     }
 
@@ -127,7 +127,7 @@ public class StreamingAxesTests
         c.MoveNext(); c.MoveNext();
         var list = c.Current.Select(Axis.Descendant).Cast<StreamNode>().ToList();
         Assert.Equal(2, list.Count);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => list[0].Name).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => list[0].Name).ErrorCode);
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class StreamingAxesTests
         Assert.Equal(1, a.Position);
         Assert.Equal(1, a.Depth);
         // attributes of a no longer readable (cursor left a's start tag)
-        Assert.Throws<XPathException>(() => a.Attributes.ToList());
+        Assert.Throws<XPathDynamicException>(() => a.Attributes.ToList());
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public class StreamingAxesTests
         c.MoveNext(); c.MoveNext(); c.MoveNext();
         var a = c.Current;
         c.MoveNext();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => a.Select(Axis.FollowingSibling).ToList()).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => a.Select(Axis.FollowingSibling).ToList()).ErrorCode);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace XsltRunner;
 
@@ -23,12 +24,12 @@ public static class XmlBaseFunctions
             if (a.Length == 1)
             {
                 if (a[0].Count == 0) return Seq.Empty;
-                n = a[0].Count == 1 && a[0][0] is INode an ? an : throw new XPathException("XPTY0004", "fn:base-uri: the argument must be a single node");
+                n = a[0].Count == 1 && a[0][0] is INode an ? an : throw new XPathDynamicException("XPTY0004", "fn:base-uri: the argument must be a single node");
             }
             else
             {
-                if (c.ContextItem == null) throw new XPathException("XPDY0002", "fn:base-uri: the context item is absent");
-                n = c.ContextItem as INode ?? throw new XPathException("XPTY0004", "fn:base-uri: the context item is not a node");
+                if (c.ContextItem == null) throw new XPathDynamicException("XPDY0002", "fn:base-uri: the context item is absent");
+                n = c.ContextItem as INode ?? throw new XPathDynamicException("XPTY0004", "fn:base-uri: the context item is not a node");
             }
             return NodeBaseUri(n) is { } uri ? XsAnyUri.Of(uri) : Seq.Empty;
         });
@@ -66,7 +67,7 @@ public static class XmlBaseFunctions
             if (FunctionLibrary.Default.TryGet(new QName(FunctionLibrary.FnNamespace, "resolve-uri"), 2, out var resolve))
                 return resolve(new DynamicContext(), [XsString.Of(relative), XsString.Of(baseUri)]).FirstOrDefault()?.StringValue ?? relative;
         }
-        catch (XPathException) { /* unusable base or reference: keep the reference as written */ }
+        catch (XPathDynamicException) { /* unusable base or reference: keep the reference as written */ }
         return relative;
     }
 }

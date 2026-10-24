@@ -114,7 +114,7 @@ internal static class JsonEscape
         return true;
     }
 
-    private static XPathException Bad(string s) => new("FOJS0007", $"Invalid JSON escape sequence in \"{s}\"");
+    private static XPathDynamicException Bad(string s) => new("FOJS0007", $"Invalid JSON escape sequence in \"{s}\"");
 }
 
 /// <summary>Builds JSON text, optionally indented.</summary>

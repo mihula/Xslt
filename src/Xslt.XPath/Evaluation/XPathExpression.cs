@@ -27,13 +27,21 @@ public sealed class XPathExpression
     /// Throws <see cref="XPathStaticException"/> with XPST0003 (syntax), XPST0017 (unknown function or arity),
     /// XPST0081 (undeclared namespace prefix) or XPST0008 (undeclared variable; only checked when the static context
     /// declares its variables via <c>WithVariables</c>/<c>AddVariable</c>). Note that <see cref="XPathStaticException"/>
-    /// does not derive from <see cref="XPathException"/>.
+    /// does not derive from <see cref="XPathDynamicException"/>.
     /// </summary>
-    public static XPathExpression Compile(string xpath, StaticContext? sc = null)
+    public static XPathExpression Compile(string xpath, StaticContext? sc = null) => Compile(xpath, sc, CancellationToken.None);
+
+    /// <summary>
+    /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="Security.SecurityPolicyException"/>
+    /// (<c>XSEC0004</c>), checked before parsing and before the static check. Parsing itself is bounded by the expression depth limit of the static context and is not interrupted in the middle.
+    /// </summary>
+    public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
+        Security.LimitChecks.ThrowIfCancelled(token);
         var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema);
+        Security.LimitChecks.ThrowIfCancelled(token);
         var checker = new Checker(sc);
         checker.Check(ast, sc.VariableNames);
         return new XPathExpression(xpath, ast, sc, checker.UsesResources);

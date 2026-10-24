@@ -7,6 +7,7 @@ using Xslt.XPath.Security;
 using Xslt.XPath.Serialization31;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 
@@ -70,12 +71,12 @@ internal static class XQueryOutput
         if (declared != null)
         {
             try { p.Overlay(DeclarationElement(sc, declared)); }
-            catch (XPathException ex) when (ex.ErrorCode == "SEPM0017") { throw new XPathException("SEPM0016", ex.Message); }
+            catch (XPathDynamicException ex) when (ex.ErrorCode == "SEPM0017") { throw new XPathDynamicException("SEPM0016", ex.Message); }
         }
         if (overrides != null) p.Overlay(overrides);
         // SEPM0009: standalone (or a version other than 1.0) cannot be combined with omitting the XML declaration.
         if (p.Method is "xml" or "xhtml" && p.OmitXmlDeclaration && (p.Standalone != null || p.Version != "1.0"))
-            throw new XPathException("SEPM0009", "The XML declaration is omitted, but the standalone or version parameter requires it");
+            throw new XPathDynamicException("SEPM0009", "The XML declaration is omitted, but the standalone or version parameter requires it");
         return p;
     }
 
@@ -121,7 +122,7 @@ internal static class XQueryOutput
         }
         return sb.ToString();
 
-        static XPathException Invalid(string parameter, string token) => new("SEPM0016", $"'{token}' is not a valid name in the value of output:{parameter}");
+        static XPathDynamicException Invalid(string parameter, string token) => new("SEPM0016", $"'{token}' is not a valid name in the value of output:{parameter}");
     }
 
     private static bool IsNCName(string s)
@@ -148,16 +149,16 @@ internal static class XQueryOutput
                         if (e.Name.Namespace == Namespace && e.Name.Local == "serialization-parameters") return e;
                         break;
                     }
-            throw new XPathException("XQST0119", $"The parameter document '{uri}' does not contain an output:serialization-parameters element");
+            throw new XPathDynamicException("XQST0119", $"The parameter document '{uri}' does not contain an output:serialization-parameters element");
         }
-        catch (XPathException ex) when (ex is SecurityPolicyException || ex.ErrorCode.StartsWith("XSEC", StringComparison.Ordinal)) { throw; }   // a policy denial stays visible
-        catch (XPathException ex) when (ex.ErrorCode != "XQST0119")
+        catch (XPathDynamicException ex) when (ex is SecurityPolicyException || ex.ErrorCode.StartsWith("XSEC", StringComparison.Ordinal)) { throw; }   // a policy denial stays visible
+        catch (XPathDynamicException ex) when (ex.ErrorCode != "XQST0119")
         {
-            throw new XPathException("XQST0119", $"The parameter document '{uri}' cannot be read: {ex.ErrorCode}: {ex.Message}");
+            throw new XPathDynamicException("XQST0119", $"The parameter document '{uri}' cannot be read: {ex.ErrorCode}: {ex.Message}");
         }
         catch (XPathStaticException ex)
         {
-            throw new XPathException("XQST0119", $"The parameter document '{uri}' cannot be read: {ex.ErrorCode}: {ex.Message}");
+            throw new XPathDynamicException("XQST0119", $"The parameter document '{uri}' cannot be read: {ex.ErrorCode}: {ex.Message}");
         }
     }
 

@@ -557,7 +557,7 @@ public class ExtensionMappingTests
     public void MapperExceptionsAreHostFailures(ExtensionInvokerMode mode)
     {
         var set = MapperSet(mode);
-        var e = Assert.Throws<XPathException>(() => Run(set, "a:lvl('unknown')"));
+        var e = Assert.Throws<XPathDynamicException>(() => Run(set, "a:lvl('unknown')"));
         Assert.Equal("XEXT0001", e.ErrorCode);
         Assert.IsType<ArgumentException>(e.InnerException);
     }
@@ -571,7 +571,7 @@ public class ExtensionMappingTests
             .Function(Ns, "lazy", (long n) => Lazy(n))
             .Function(Ns, "throws", () => (long)Convert.ToInt32("x")));
         Assert.Equal("1 2", Str(set, "a:lazy(2)"));
-        var e = Assert.Throws<XPathException>(() => Run(set, "a:lazy(5)"));            // throws after two items, partial output is discarded
+        var e = Assert.Throws<XPathDynamicException>(() => Run(set, "a:lazy(5)"));            // throws after two items, partial output is discarded
         Assert.Equal("XEXT0001", e.ErrorCode);
         Assert.IsType<InvalidOperationException>(e.InnerException);
         Assert.Equal("XEXT0001", Code(set, "a:throws()"));

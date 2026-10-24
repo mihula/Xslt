@@ -18,14 +18,14 @@ internal sealed class StreamingResultSink : FixupSink, IFinalResultSink
 
     private readonly Func<TextWriter> _open;   // called when the first output is written (not for a result that turns out to be handled elsewhere)
     private TextWriter? _w;
-    private readonly SerializationParameters _p;
+    private readonly OutputParameters _p;
     private Serializer? _serializer;
     private readonly List<(SerEvent Event, bool NextIsEnd)> _held = [];   // before the method is known
     private readonly System.Text.StringBuilder _text = new();
     private SerEvent? _start;                                            // a start tag waiting for the next event
     private bool _hasContent;
 
-    public StreamingResultSink(Func<TextWriter> open, SerializationParameters parameters) { _open = open; _p = parameters; }
+    public StreamingResultSink(Func<TextWriter> open, OutputParameters parameters) { _open = open; _p = parameters; }
 
     /// <summary>
     /// Whether a final result with these parameters can be serialized incrementally; otherwise the reason. Indentation (<c>indent="yes"</c>) needs to know
@@ -33,7 +33,7 @@ internal sealed class StreamingResultSink : FixupSink, IFinalResultSink
     /// The json and adaptive methods and <c>build-tree="no"</c> keep the result as a sequence of items; an invalid parameter value is reported by the
     /// in-memory path.
     /// </summary>
-    public static bool Eligibility(SerializationParameters p, out string reason)
+    public static bool Eligibility(OutputParameters p, out string reason)
     {
         reason = "";
         if (p.IsItemMethod) reason = "item-method";
@@ -45,7 +45,7 @@ internal sealed class StreamingResultSink : FixupSink, IFinalResultSink
 
     public bool HasContent => _hasContent;
 
-    public XdmResult Complete(SerializationParameters parameters)
+    public XdmResult Complete(OutputParameters parameters)
     {
         FlushText();
         FlushStart(false);

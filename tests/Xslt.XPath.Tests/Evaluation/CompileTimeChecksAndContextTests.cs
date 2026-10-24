@@ -55,7 +55,7 @@ public class CompileTimeChecksAndContextTests
     public void BothExceptionTypes_ShareXPathErrorExceptionBase()
     {
         var stat = Assert.Throws<XPathStaticException>(() => XPathExpression.Compile("1 +"));
-        var dyn = Assert.Throws<XPathException>(() => X.Eval("1 div 0"));
+        var dyn = Assert.Throws<XPathDynamicException>(() => X.Eval("1 div 0"));
         Assert.IsAssignableFrom<XPathErrorException>(stat);
         Assert.IsAssignableFrom<XPathErrorException>(dyn);
         Assert.Equal("XPST0003", stat.ErrorCode);
@@ -77,7 +77,7 @@ public class CompileTimeChecksAndContextTests
     {
         // A dynamic-error handler must not swallow static errors, and the old catch order still compiles.
         try { XPathExpression.Compile("1 +"); }
-        catch (XPathException) { Assert.Fail("static errors are not XPathException"); }
+        catch (XPathDynamicException) { Assert.Fail("static errors are not XPathDynamicException"); }
         catch (XPathStaticException e) { Assert.Equal("XPST0003", e.ErrorCode); }
     }
 
@@ -129,7 +129,7 @@ public class CompileTimeChecksAndContextTests
     public void UndeclaredVariable_WithoutDeclaredSet_IsRuntimeXPST0008()
     {
         var e = XPathExpression.Compile("$unknown"); // the host may still bind it at evaluation time
-        var ex = Assert.Throws<XPathException>(() => e.Evaluate(new DynamicContext()));
+        var ex = Assert.Throws<XPathDynamicException>(() => e.Evaluate(new DynamicContext()));
         Assert.Equal("XPST0008", ex.ErrorCode);
     }
 }

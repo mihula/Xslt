@@ -8,7 +8,7 @@ namespace Xslt.Transform.Serialization;
 /// depend on the output method or on the result tree (method itself, indent, media type, encoding behaviour) are resolved when the
 /// result is serialized, by <see cref="Serializer"/>. The public properties return the effective value with the XML-method default.
 /// </summary>
-public sealed record SerializationParameters
+internal sealed record OutputParameters
 {
     public string? MethodRaw { get; init; }
     public string? VersionRaw { get; init; }
@@ -79,13 +79,13 @@ public sealed record SerializationParameters
     /// <summary>True when the html-version is 5 (5, 5.0, 5.00 ...).</summary>
     internal bool IsHtml5 => decimal.TryParse(HtmlVersionRaw, System.Globalization.NumberStyles.AllowDecimalPoint | System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var v) && v == 5m;
 
-    public static SerializationParameters Default { get; } = new();
+    public static OutputParameters Default { get; } = new();
 
     /// <summary>
     /// Overlays <paramref name="over"/> on this definition the way one <c>xsl:output</c> overrides another: explicit values win,
     /// cdata-section-elements are united and character maps supplement (the overlay takes precedence).
     /// </summary>
-    public SerializationParameters Overlay(SerializationParameters over)
+    public OutputParameters Overlay(OutputParameters over)
     {
         var cdata = CdataSectionElements;
         if (over.CdataSectionElements.Count > 0)

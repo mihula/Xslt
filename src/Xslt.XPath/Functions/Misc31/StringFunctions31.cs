@@ -15,7 +15,7 @@ internal static class StringFunctions31
         if (a.Length <= index) return c.Static.NonCodepointDefaultCollation ?? CodepointCollation.Instance;
         string uri = Conv.StringReq(a[index], fn);
         return c.Static.Collations.TryResolve(uri, c.Static.BaseUri)
-            ?? throw new XPathException("FOCH0002", $"{fn}: unsupported collation \"{uri}\"");
+            ?? throw new XPathDynamicException("FOCH0002", $"{fn}: unsupported collation \"{uri}\"");
     }
 
     private static bool IsXmlSpace(char ch) => ch is ' ' or '\t' or '\n' or '\r';

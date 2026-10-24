@@ -1,9 +1,11 @@
+using Xslt.XPath.Security;
+
 namespace Xslt.Transform.Tests.S8d;
 
 /// <summary>S8d: fn:transform through the XSLT engine, stream-available, FODF1280.</summary>
 public class FnTransformTests
 {
-    private static readonly XsltCompilerOptions V30 = new() { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+    private static readonly XsltCompilerOptions V30 = new() { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
 
     private static string Sheet(string body) =>
         $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" exclude-result-prefixes=\"xs\">" +

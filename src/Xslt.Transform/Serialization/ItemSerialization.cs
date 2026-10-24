@@ -1,5 +1,6 @@
 using Xslt.Transform.Output;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Ser31 = Xslt.XPath.Serialization31;
 
 namespace Xslt.Transform.Serialization;
@@ -10,7 +11,7 @@ namespace Xslt.Transform.Serialization;
 /// </summary>
 internal static class ItemSerialization
 {
-    public static void Write(ISequence items, SerializationParameters p, TextWriter w)
+    public static void Write(ISequence items, OutputParameters p, TextWriter w)
     {
         if (p.InvalidValue != null) throw new XsltDynamicException("SEPM0016", p.InvalidValue);
         if (p.IsItemMethod)
@@ -38,7 +39,7 @@ internal static class ItemSerialization
     }
 
     /// <summary>The parameters of the shared serializer for the given XSLT output definition.</summary>
-    internal static Ser31.SerializationParameters ToSer31(SerializationParameters p)
+    internal static Ser31.SerializationParameters ToSer31(OutputParameters p)
     {
         var r = new Ser31.SerializationParameters
         {
@@ -85,6 +86,36 @@ internal static class ItemSerialization
         if (p.CharacterMap != null) foreach (var kv in p.CharacterMap) r.CharacterMaps[kv.Key] = kv.Value;
         return r;
     }
+
+    /// <summary>
+    /// The XSLT output definition for parameters that a host passes through the public <see cref="Ser31.SerializationParameters"/>. Everything the host's object holds is taken as specified
+    /// (the class cannot say "absent"; the lossy exceptions are the item separator, <c>version</c> and <c>html-version</c>, which count as specified only when set), so the
+    /// automatic choice of the output method from the shape of the result tree does not apply: the class default <c>xml</c> is an explicit <c>xml</c>.
+    /// </summary>
+    internal static OutputParameters FromSer31(Ser31.SerializationParameters p) => new()
+    {
+        MethodRaw = p.Method,
+        VersionRaw = p.HasVersion ? p.Version : null,
+        EncodingRaw = p.Encoding,
+        OmitXmlDeclarationRaw = p.OmitXmlDeclaration,
+        IndentRaw = p.Indent,
+        StandaloneRaw = p.Standalone ?? "omit",
+        MediaTypeRaw = p.MediaType,
+        DoctypePublicRaw = p.DoctypePublic,
+        DoctypeSystemRaw = p.DoctypeSystem,
+        EscapeUriAttributesRaw = p.EscapeUriAttributes,
+        IncludeContentTypeRaw = p.IncludeContentType,
+        UndeclarePrefixesRaw = p.UndeclarePrefixes,
+        ByteOrderMarkRaw = p.ByteOrderMark,
+        NormalizationFormRaw = p.NormalizationForm,
+        ItemSeparatorRaw = p.ItemSeparator,
+        JsonNodeOutputMethodRaw = p.JsonNodeOutputMethod,
+        AllowDuplicateNamesRaw = p.AllowDuplicateNames,
+        HtmlVersionRaw = p.HasHtmlVersion ? p.HtmlVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
+        CdataSectionElements = [.. p.CdataSectionElements],
+        SuppressIndentation = [.. p.SuppressIndentation],
+        CharacterMap = p.CharacterMaps.Count == 0 ? null : new Dictionary<int, string>(p.CharacterMaps),
+    };
 
     private static string StripBraces(string method) => method.StartsWith('{') ? "xml" : method;
 }

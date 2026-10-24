@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -212,7 +213,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
         File.WriteAllText(outside, Valid);
         try
         {
-            var policy = XsltSecurityOptions.From(SecurityPolicy.Legacy).Also(o => o.AllowedDirectories.Add(_root)).Build();
+            var policy = SecurityPolicyBuilder.From(SecurityPolicy.Legacy).Also(o => o.AllowedDirectories.Add(_root)).Build();
             var c = new XQueryCompiler { Security = policy, StaticBaseUri = new Uri(Path.Combine(_root, "q.xq")).AbsoluteUri };
             Assert.Equal("a", Run($"load-xquery-module('urn:v', map{{'location-hints': '{new Uri(inside).AbsoluteUri}'}})?variables(QName('urn:v','a'))", c));
             Assert.Equal("a", Run("load-xquery-module('urn:v', map{'location-hints': 'm.xqm'})?variables(QName('urn:v','a'))", c));   // relative to the base URI
@@ -229,7 +230,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
         c.Security = SecurityPolicy.Restricted;
         Assert.Equal("XSEC0005", Code("load-xquery-module('urn:v')", c));
         Assert.Equal("XSEC0005", Code("try { load-xquery-module('urn:v') } catch * { 'caught' }", c));
-        var features = XsltSecurityOptions.From(SecurityPolicy.Legacy).Also(o => o.Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform).Build();
+        var features = SecurityPolicyBuilder.From(SecurityPolicy.Legacy).Also(o => o.Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform).Build();
         var d = With((V, Valid));
         d.Security = features;
         Assert.Equal("XSEC0005", Code("load-xquery-module('urn:v')", d));
@@ -243,7 +244,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
         // The loaded module is found by a host resolver (trusted) but its own import has no resolver and no hint: the policy governs, nothing is found.
         var host = new XQueryModuleHost(new InMemoryModuleResolver().Add(V, "module namespace v = 'urn:v'; import module namespace o = 'urn:o' at 'file:///etc/o.xqm'; declare function v:f() { 1 };"));
         var ctx = new DynamicContext { XQueryLoader = host };
-        var e = Assert.Throws<XPathException>(() => host.LoadModule(V, null, ctx));
+        var e = Assert.Throws<XPathDynamicException>(() => host.LoadModule(V, null, ctx));
         Assert.Equal("FOQM0003", e.ErrorCode);   // XQST0059 inside the module
     }
 
@@ -251,7 +252,7 @@ public sealed class XQ8LoadModuleTests : IDisposable
     public void NoEngineInstalledMeansFOQM0006InPlainXPath()
     {
         XQueryEngine.Uninstall();
-        var e = Assert.Throws<XPathException>(() => XPathExpression.Compile("load-xquery-module('urn:v')", StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build()).Evaluate(new DynamicContext()));
+        var e = Assert.Throws<XPathDynamicException>(() => XPathExpression.Compile("load-xquery-module('urn:v')", StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build()).Evaluate(new DynamicContext()));
         Assert.Equal("FOQM0006", e.ErrorCode);
     }
 }
@@ -277,11 +278,11 @@ public sealed class XQ8XsltHookTests : IDisposable
 
     private static string Transform(string xsl, Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null)
     {
-        var t = new XsltCompiler(options ?? new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
+        var t = new XsltCompiler(options ?? new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true });
     }
 
     private static string? Code(string xsl, Action<XsltTransformation>? setup = null)
@@ -304,9 +305,9 @@ public sealed class XQ8XsltHookTests : IDisposable
     public void RestrictedRunPolicySwitchesItOff()
     {
         XQueryEngine.Install(new InMemoryModuleResolver().Add("urn:m", Module));
-        Assert.Equal("XSEC0005", Code(Sheet(Call), t => t.Security = XsltSecurityOptions.From(SecurityPolicy.Restricted)));
+        Assert.Equal("XSEC0005", Code(Sheet(Call), t => t.Security = SecurityPolicyBuilder.From(SecurityPolicy.Restricted)));
         string tried = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:template match=\"/\"><xsl:try><xsl:value-of select=\"{Call}\"/><xsl:catch>caught</xsl:catch></xsl:try></xsl:template></xsl:stylesheet>";
-        Assert.Equal("XSEC0005", Code(tried, t => t.Security = XsltSecurityOptions.From(SecurityPolicy.Restricted)));   // not catchable by xsl:try
+        Assert.Equal("XSEC0005", Code(tried, t => t.Security = SecurityPolicyBuilder.From(SecurityPolicy.Restricted)));   // not catchable by xsl:try
         Assert.Equal("v42", Transform(tried));
     }
 
@@ -316,10 +317,10 @@ public sealed class XQ8XsltHookTests : IDisposable
         XQueryEngine.Install(new InMemoryModuleResolver().Add("urn:m", Module));
         string sheet = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:variable name=\"v\" static=\"yes\" select=\"load-xquery-module('urn:m')?variables(QName('urn:m','v'))\"/><xsl:template match=\"/\"><xsl:value-of select=\"$v\"/></xsl:template></xsl:stylesheet>";
         Assert.Equal("v", Transform(sheet));
-        var off = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var off = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         off.Security.Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform;
         Assert.Equal("XSEC0005", Assert.ThrowsAny<XPathErrorException>(() => Transform(sheet, options: off)).ErrorCode);
-        var restricted = new XsltCompilerOptions { Security = XsltSecurityOptions.From(SecurityPolicy.Restricted) };
+        var restricted = new XsltCompilerOptions { Security = SecurityPolicyBuilder.From(SecurityPolicy.Restricted) };
         Assert.Equal("XSEC0005", Assert.ThrowsAny<XPathErrorException>(() => Transform(sheet, options: restricted)).ErrorCode);
     }
 
@@ -334,8 +335,8 @@ public sealed class XQ8XsltHookTests : IDisposable
             File.WriteAllText(Path.Combine(dir, "m.xqm"), Module);
             string hint = new Uri(Path.Combine(dir, "m.xqm")).AbsoluteUri;
             string call = $"load-xquery-module('urn:m', map{{'location-hints': '{hint}'}})?variables(QName('urn:m','v'))";
-            Assert.Equal("XSEC0001", Code(Sheet(call), t => t.Security = XsltSecurityOptions.From(SecurityPolicy.Legacy)));   // base-relative reads: the hint is outside the stylesheet's directory
-            Assert.Equal("v", Transform(Sheet(call), t => t.Security = XsltSecurityOptions.From(SecurityPolicy.Permissive)));
+            Assert.Equal("XSEC0001", Code(Sheet(call), t => t.Security = SecurityPolicyBuilder.From(SecurityPolicy.Legacy)));   // base-relative reads: the hint is outside the stylesheet's directory
+            Assert.Equal("v", Transform(Sheet(call), t => t.Security = SecurityPolicyBuilder.From(SecurityPolicy.Permissive)));
         }
         finally { Directory.Delete(dir, true); }
     }

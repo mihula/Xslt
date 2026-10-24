@@ -6,6 +6,7 @@ using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
+using Xslt.XPath;
 
 namespace SecurityFuzz;
 
@@ -55,11 +56,11 @@ public static class Probes
     internal static XsltTransformation Prepare(string xsl, string xml, SecurityPolicy? policy)
     {
         policy ??= SecurityPolicy.Legacy;   // SEC10a: the library default is Restricted; "no policy" here has always meant the old default
-        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.From(policy) };
+        var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = SecurityPolicyBuilder.From(policy) };
         var exe = new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl)));
         var t = exe.CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-        t.Security = XsltSecurityOptions.From(policy);
+        t.Security = SecurityPolicyBuilder.From(policy);
         t.MessageHandler = _ => { };
         t.ResultDocumentHandler = (_, _) => { };
         return t;

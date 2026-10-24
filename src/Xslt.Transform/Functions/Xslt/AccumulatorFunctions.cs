@@ -3,6 +3,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -23,7 +24,7 @@ internal static partial class XsltFunctionSet
         var run = Holder(c).Run;
         if (!run.Model.Accumulators.TryGet(name, out var definition))
             throw new XsltDynamicException("XTDE3340", $"{fn}: there is no accumulator named '{lexical}'");
-        if (c.ContextItem == null) throw new XPathException("XPDY0002", $"{fn}: there is no context item");
+        if (c.ContextItem == null) throw new XPathDynamicException("XPDY0002", $"{fn}: there is no context item");
         if (c.ContextItem is not INode node || node.Kind is NodeKind.Attribute or NodeKind.Namespace) throw new XsltDynamicException("XTTE3360", $"{fn}: the context item is not a node, or is an attribute or namespace node");
         return AccumulatorState.For(run).Get(definition, node, after);
     }

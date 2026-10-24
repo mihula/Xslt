@@ -1,4 +1,6 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Serialization;
 
@@ -32,7 +34,7 @@ public class ResultDocumentTests
         Assert.Equal("<p/>", principal.Serialize());
         var d = Assert.Single(docs);
         Assert.Equal("file:///out/sub/a.xml", d.Uri.AbsoluteUri);
-        Assert.Equal("<a/>", d.Result.Serialize(d.Result.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<a/>", d.Result.Serialize(d.Result.Output with { OmitXmlDeclaration = true }));
         Assert.Equal("file:///out/sub/a.xml", d.Result.Root.BaseUri);
     }
 
@@ -81,7 +83,7 @@ public class ResultDocumentTests
     {
         var (_, docs) = Run("", "<xsl:result-document href=\"outer.xml\"><o><xsl:result-document href=\"inner.xml\"><i/></xsl:result-document></o></xsl:result-document>");
         Assert.Equal(["inner.xml", "outer.xml"], docs.Select(d => Path.GetFileName(d.Uri.LocalPath)));
-        Assert.Equal("<o/>", docs[1].Result.Serialize(docs[1].Result.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<o/>", docs[1].Result.Serialize(docs[1].Result.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]
@@ -173,7 +175,7 @@ public class ResultDocumentTests
         {
             var baseUri = new Uri(Path.Combine(dir, "main.xml"));
             T.Run(T.Sheet("<xsl:output omit-xml-declaration=\"yes\" encoding=\"iso-8859-1\"/><xsl:template match=\"/\"><xsl:result-document href=\"sub/o.xml\"><a>&#xE9;&#x20AC;</a></xsl:result-document></xsl:template>"),
-                setup: t => t.BaseOutputUri = baseUri, options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy });
+                setup: t => t.BaseOutputUri = baseUri, options: new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy });
             var bytes = File.ReadAllBytes(Path.Combine(dir, "sub", "o.xml"));
             Assert.Equal(new byte[] { (byte)'<', (byte)'a', (byte)'>', 0xE9, (byte)'&', (byte)'#', (byte)'x', (byte)'2', (byte)'0', (byte)'A', (byte)'C', (byte)';', (byte)'<', (byte)'/', (byte)'a', (byte)'>' }, bytes);
         }

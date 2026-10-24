@@ -1,3 +1,5 @@
+using Xslt.XPath.Security;
+
 namespace Xslt.Transform.Tests.Instructions;
 
 public class ConstructionTests
@@ -293,7 +295,7 @@ public class ConstructionTests
             var t = exe.CreateTransformation();
             t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         Assert.Equal(Enumerable.Range(0, 16).Select(i => i.ToString()), results);
     }
@@ -305,6 +307,6 @@ public class ConstructionTests
             "<xsl:template match=\"/\"><xsl:apply-templates select=\"/doc\"/></xsl:template>" +
             "<xsl:template match=\"*\"><xsl:apply-templates select=\"*\"/></xsl:template>");
         string xml = string.Concat(Enumerable.Repeat("<e>", 3000)) + string.Concat(Enumerable.Repeat("</e>", 3000));
-        Assert.Equal("", T.Out(xsl, "<doc>" + xml + "</doc>", options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }));
+        Assert.Equal("", T.Out(xsl, "<doc>" + xml + "</doc>", options: new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }));
     }
 }

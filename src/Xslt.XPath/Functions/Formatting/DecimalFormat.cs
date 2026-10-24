@@ -34,14 +34,14 @@ internal sealed record DecimalFormat(
         foreach (var k in map.Keys)
         {
             if (k is not XsString ks || (Array.IndexOf(CharKeys, ks.Value) < 0 && ks.Value is not ("infinity" or "NaN" or "format-name")))
-                throw new XPathException("FODF1280", $"'{k.StringValue}' is not a decimal format property");
+                throw new XPathDynamicException("FODF1280", $"'{k.StringValue}' is not a decimal format property");
         }
         int Cp(string key, int dflt)
         {
             if (!map.TryGet(XsString.Of(key), out var v)) return dflt;
             string s = SingleString(v, key);
             if (s.Length == 0 || s.Length != (char.IsHighSurrogate(s[0]) ? 2 : 1))
-                throw new XPathException("FODF1280", $"The decimal format property '{key}' must be a single character");
+                throw new XPathDynamicException("FODF1280", $"The decimal format property '{key}' must be a single character");
             return char.ConvertToUtf32(s, 0);
         }
         string Str2(string key, string dflt) => map.TryGet(XsString.Of(key), out var v) ? SingleString(v, key) : dflt;
@@ -57,7 +57,7 @@ internal sealed record DecimalFormat(
     private static string SingleString(ISequence v, string key)
     {
         if (v.Count != 1 || Atomics.AtomizeItem(v[0]) is not { } a || a is not (XsString or XsUntypedAtomic))
-            throw new XPathException("XPTY0004", $"The decimal format property '{key}' must be a single string");
+            throw new XPathDynamicException("XPTY0004", $"The decimal format property '{key}' must be a single string");
         return a.StringValue;
     }
 
@@ -66,9 +66,9 @@ internal sealed record DecimalFormat(
     {
         string zd = Str(ZeroDigit);
         if (CharUnicodeInfo.GetUnicodeCategory(ZeroDigit) != UnicodeCategory.DecimalDigitNumber || CharUnicodeInfo.GetDecimalDigitValue(zd, 0) != 0)
-            throw new XPathException("FODF1280", $"The zero-digit '{zd}' is not a digit with the value zero");
+            throw new XPathDynamicException("FODF1280", $"The zero-digit '{zd}' is not a digit with the value zero");
         var signs = new[] { DecimalSeparator, GroupingSeparator, ExponentSeparator, Percent, PerMille, ZeroDigit, Digit, PatternSeparator };
         if (signs.Distinct().Count() != signs.Length)
-            throw new XPathException("FODF1280", "The characters of the decimal format are not distinct");
+            throw new XPathDynamicException("FODF1280", "The characters of the decimal format are not distinct");
     }
 }

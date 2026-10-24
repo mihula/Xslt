@@ -19,7 +19,7 @@ internal static class F31
     public static string Code(string xpath, XPathLanguageVersion v = XPathLanguageVersion.XPath31)
     {
         try { S(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

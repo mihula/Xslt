@@ -45,7 +45,7 @@ public abstract class XdmFunctionItem : ItemBase
     public abstract ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx);
 
     /// <summary>A function item has no string value (FOTY0014).</summary>
-    public override string StringValue => throw new XPathException("FOTY0014", "A function item has no string value");
+    public override string StringValue => throw new XPathDynamicException("FOTY0014", "A function item has no string value");
 
     /// <summary>
     /// Dynamic function call: coerces each argument to the declared parameter type, invokes, and coerces the result to the declared result
@@ -54,7 +54,7 @@ public abstract class XdmFunctionItem : ItemBase
     public ISequence Call(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
         if (args.Length != Arity)
-            throw new XPathException("XPTY0004", $"A function item of arity {Arity} was called with {args.Length} arguments");
+            throw new XPathDynamicException("XPTY0004", $"A function item of arity {Arity} was called with {args.Length} arguments");
         var sig = Signature;
         ISequence[]? converted = null;
         for (int i = 0; i < args.Length; i++)

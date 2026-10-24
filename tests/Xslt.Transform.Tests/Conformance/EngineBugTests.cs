@@ -40,7 +40,7 @@ public class EngineBugTests
         var t = T.Compile(Embedding, baseUri: "file:///test/embed.xml#s").CreateTransformation();
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc><item/></doc>").Root;
         var r = t.Transform();
-        Assert.Equal("<out xmlns:foo=\"urn:foo\"><item/></out>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<out xmlns:foo=\"urn:foo\"><item/></out>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class EngineBugTests
         var t = T.Compile(doc, baseUri: "file:///test/embed.xml#s").CreateTransformation();
         t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
-        Assert.Equal("<out xmlns:foo=\"urn:foo\"/>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<out xmlns:foo=\"urn:foo\"/>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     // choose-0106: untypedAtomic = QName casts the untyped value with the in-scope namespaces of the expression.

@@ -27,11 +27,11 @@ internal static class ListConstructors
     private static ISequence Construct(DynamicContext c, ISequence arg, QName itemName, string list)
     {
         if (arg.Count == 0) return Seq.Empty;
-        if (arg.Count > 1) throw new XPathException("XPTY0004", $"xs:{list}: the argument must be a single atomic value");
+        if (arg.Count > 1) throw new XPathDynamicException("XPTY0004", $"xs:{list}: the argument must be a single atomic value");
         string text = Atomics.AtomizeItem(arg[0]).StringValue;
         var tokens = text.Split(Space, StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length == 0) throw new XPathException("FORG0001", $"xs:{list}: the value must contain at least one token");
-        if (!c.Functions.TryGet(itemName, 1, out var ctor)) throw new XPathException("XPST0017", $"No constructor for {itemName}");
+        if (tokens.Length == 0) throw new XPathDynamicException("FORG0001", $"xs:{list}: the value must contain at least one token");
+        if (!c.Functions.TryGet(itemName, 1, out var ctor)) throw new XPathDynamicException("XPST0017", $"No constructor for {itemName}");
         var b = new Seq.Builder();
         foreach (var t in tokens) b.AddRange(ctor(c, [XsString.Of(t)]));
         return b.ToSequence();

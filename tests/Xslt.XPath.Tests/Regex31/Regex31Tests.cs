@@ -17,7 +17,7 @@ public class Regex31Tests
     private static string Code(string xpath, XPathLanguageVersion v)
     {
         try { Run(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

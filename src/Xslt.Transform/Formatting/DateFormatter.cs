@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Formatting;
 
@@ -22,7 +23,7 @@ internal static class DateFormatter
 
     private sealed record Fields(Kind Kind, long Year, int Month, int Day, int Hour, int Minute, decimal Second, int? Tz);
 
-    private static XPathException Syntax(string message) => new("XTDE1340", message);
+    private static XPathDynamicException Syntax(string message) => new("XTDE1340", message);
 
     public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces, long? maxLength = null)
     {
@@ -31,7 +32,7 @@ internal static class DateFormatter
             XsDateTime dt => new Fields(Kind.DateTime, dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, dt.TimezoneMinutes),
             XsDate d => new Fields(Kind.Date, d.Year, d.Month, d.Day, 0, 0, 0, d.TimezoneMinutes),
             XsTime t => new Fields(Kind.Time, 0, 0, 0, t.Hour, t.Minute, t.Second, t.TimezoneMinutes),
-            _ => throw new XPathException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
+            _ => throw new XPathDynamicException("XPTY0004", "The value must be an xs:dateTime, xs:date or xs:time"),
         };
 
         string prefix = "";
@@ -152,7 +153,7 @@ internal static class DateFormatter
 
     private static void Need(bool available, char spec)
     {
-        if (!available) throw new XPathException("XTDE1350", $"The component '{spec}' is not available in the supplied value");
+        if (!available) throw new XPathDynamicException("XTDE1350", $"The component '{spec}' is not available in the supplied value");
     }
 
     /// <summary>A token such as "w", "Ww" or "a" that is itself a format token and not a token plus a modifier.</summary>

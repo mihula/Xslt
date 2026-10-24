@@ -94,27 +94,27 @@ internal sealed class ContentBuilder
     /// <summary>Declares a namespace on the element just started (direct constructor <c>xmlns</c> attribute, or a namespace node). XQDY0102 when the prefix is bound to another URI; XQTY0024 after content.</summary>
     public void AddNamespaceDeclaration(string prefix, string uri)
     {
-        if (_frames.Count == 0) throw new XPathException("XPTY0004", "A document node constructor cannot contain a namespace node");
+        if (_frames.Count == 0) throw new XPathDynamicException("XPTY0004", "A document node constructor cannot contain a namespace node");
         var f = _frames.Peek();
-        if (f.HasContent) throw new XPathException("XQTY0024", "A namespace node follows other content in an element constructor");
+        if (f.HasContent) throw new XPathDynamicException("XQTY0024", "A namespace node follows other content in an element constructor");
         if (f.Explicit.TryGetValue(prefix, out var old) && old != uri)
-            throw new XPathException("XQDY0102", $"The namespace prefix '{prefix}' is bound to two different URIs in one element constructor");
+            throw new XPathDynamicException("XQDY0102", $"The namespace prefix '{prefix}' is bound to two different URIs in one element constructor");
         f.Explicit[prefix] = uri;
     }
 
     /// <summary>Adds an attribute to the element just started: XQDY0025 for a duplicate expanded name, XQTY0024 after content.</summary>
     public void AddAttribute(QName name, string value)
     {
-        if (_frames.Count == 0) throw new XPathException("XPTY0004", "A document node constructor cannot contain an attribute node");
+        if (_frames.Count == 0) throw new XPathDynamicException("XPTY0004", "A document node constructor cannot contain an attribute node");
         var f = _frames.Peek();
-        if (f.HasContent) throw new XPathException("XQTY0024", "An attribute node follows other content in an element constructor");
+        if (f.HasContent) throw new XPathDynamicException("XQTY0024", "An attribute node follows other content in an element constructor");
         AddAttributeCore(f, name, value);
     }
 
     private static void AddAttributeCore(Frame f, QName name, string value)
     {
         if (!f.AttrKeys.Add((name.Namespace, name.Local)))
-            throw new XPathException("XQDY0025", $"Duplicate attribute {name} in an element constructor");
+            throw new XPathDynamicException("XQDY0025", $"Duplicate attribute {name} in an element constructor");
         f.Attrs.Add((name, IsXmlId(name) ? NormalizeXmlId(value) : value));
     }
 
@@ -188,7 +188,7 @@ internal sealed class ContentBuilder
                 AddNode(n);
                 return;
             default:
-                throw new XPathException("XQTY0105", "A function item cannot be part of the content of a constructed node");
+                throw new XPathDynamicException("XQTY0105", "A function item cannot be part of the content of a constructed node");
         }
     }
 
@@ -203,7 +203,7 @@ internal sealed class ContentBuilder
             case NodeKind.Attribute: AddAttribute(n.Name, n.StringValue); break;
             case NodeKind.Namespace:
                 // the xml prefix is implicitly bound on every element: it needs no declaration
-                if (n.Name.Local == "xml") { if (_frames.Count == 0) AddNamespaceDeclaration("xml", n.StringValue); else if (_frames.Peek().HasContent) throw new XPathException("XQTY0024", "A namespace node follows other content in an element constructor"); }
+                if (n.Name.Local == "xml") { if (_frames.Count == 0) AddNamespaceDeclaration("xml", n.StringValue); else if (_frames.Peek().HasContent) throw new XPathDynamicException("XQTY0024", "A namespace node follows other content in an element constructor"); }
                 else AddNamespaceDeclaration(n.Name.Local, n.StringValue);
                 break;
             case NodeKind.Text: AddText(n.StringValue); break;
@@ -317,7 +317,7 @@ internal sealed class ContentBuilder
             if (scope.TryGetValue("", out var dflt) && dflt.Length > 0)
             {
                 if (f.Explicit.TryGetValue("", out var ex) && ex.Length > 0)
-                    throw new XPathException("XQDY0102", $"The element {name} is in no namespace but the content declares a default namespace");
+                    throw new XPathDynamicException("XQDY0102", $"The element {name} is in no namespace but the content declares a default namespace");
                 Declare("", "");
             }
         }
@@ -429,14 +429,14 @@ internal sealed class ContentBuilder
     public static void CheckElementName(QName name)
     {
         if (IsXmlns(name.Prefix) || name.Namespace == XmlnsNs || ReservedXml(name))
-            throw new XPathException("XQDY0096", $"The name {name} of a constructed element uses a reserved prefix or namespace");
+            throw new XPathDynamicException("XQDY0096", $"The name {name} of a constructed element uses a reserved prefix or namespace");
     }
 
     /// <summary>Checks the name of a constructed attribute (XQDY0044).</summary>
     public static void CheckAttributeName(QName name)
     {
         if (IsXmlns(name.Prefix) || (name.Prefix.Length == 0 && name.Local == "xmlns") || name.Namespace == XmlnsNs || ReservedXml(name))
-            throw new XPathException("XQDY0044", $"The name {name} of a constructed attribute uses a reserved prefix or namespace");
+            throw new XPathDynamicException("XQDY0044", $"The name {name} of a constructed attribute uses a reserved prefix or namespace");
     }
 
     private static bool ReservedXml(QName n) =>

@@ -4,6 +4,8 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
+using Xslt.XPath.Serialization31;
 
 namespace Xslt.Consumer.Tests;
 
@@ -18,7 +20,7 @@ public class SecurityMigrationDocTests
         var transformation = executable.CreateTransformation();
         transformation.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var result = transformation.Transform();
-        return result.Serialize(result.Serialization with { OmitXmlDeclaration = true });
+        return result.Serialize(new SerializationParameters { OmitXmlDeclaration = true });
     }
 
     [Fact]
@@ -26,8 +28,8 @@ public class SecurityMigrationDocTests
     public void Migration_OptOutPresets_AndEditingTheDefault()
     {
         // --- guide: "Opting out"
-        var legacy = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
-        var permissive = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
+        var legacy = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
+        var permissive = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
         var edited = new XsltCompilerOptions();
         edited.Security.AllowedDirectories.Add("/data/shared");
         edited.Security.Features |= SecurityFeatures.DynamicEvaluation;
@@ -42,9 +44,9 @@ public class SecurityMigrationDocTests
     [DocSample("CHANGELOG.md", 1)]
     public void Changelog_OptOutSnippet()
     {
-        var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };
+        var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
         Assert.Equal("2", Run(options));
-        options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive };
+        options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
         Assert.Equal("2", Run(options));
     }
 
@@ -68,14 +70,14 @@ public class SecurityMigrationDocTests
         Assert.NotNull(ctx.Security);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        Assert.Equal("XSEC0004", Assert.ThrowsAny<XPathException>(() => expression.Evaluate(restricted, cts.Token)).ErrorCode);
+        Assert.Equal("XSEC0004", Assert.ThrowsAny<XPathDynamicException>(() => expression.Evaluate(restricted, cts.Token)).ErrorCode);
         // the default: no policy, a file outside the base directory is denied
         var outside = Path.Combine(Path.GetTempPath(), "sec10b-doc-" + Guid.NewGuid().ToString("N") + ".xml");
         File.WriteAllText(outside, "<r/>");
         try
         {
             var denied = XPathExpression.Compile($"doc('{new Uri(outside).AbsoluteUri}')");
-            Assert.Equal("XSEC0001", Assert.ThrowsAny<XPathException>(() => denied.Evaluate(new DynamicContext(item))).ErrorCode);
+            Assert.Equal("XSEC0001", Assert.ThrowsAny<XPathDynamicException>(() => denied.Evaluate(new DynamicContext(item))).ErrorCode);
             Assert.NotEmpty(denied.Evaluate(ctx));   // Permissive reads it
         }
         finally { File.Delete(outside); }

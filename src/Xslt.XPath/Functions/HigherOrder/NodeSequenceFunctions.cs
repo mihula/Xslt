@@ -135,7 +135,7 @@ internal static class NodeSequenceFunctions
             NodeKind.Text => $"text()[{pos}]",
             NodeKind.Comment => $"comment()[{pos}]",
             NodeKind.ProcessingInstruction => $"processing-instruction({n.Name.Local})[{pos}]",
-            _ => throw new XPathException("XPTY0004", "fn:path: unexpected node kind"),
+            _ => throw new XPathDynamicException("XPTY0004", "fn:path: unexpected node kind"),
         };
     }
 

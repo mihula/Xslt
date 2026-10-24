@@ -97,7 +97,7 @@ public class StreamSelectTests
     public void Non_streamable_paths_are_rejected(string xpath)
     {
         using var c = C(Doc);
-        var ex = Assert.Throws<XPathException>(() => StreamSelect.FromPath(c, (Path)XPathParser.Parse(xpath, Ns())));
+        var ex = Assert.Throws<XPathDynamicException>(() => StreamSelect.FromPath(c, (Path)XPathParser.Parse(xpath, Ns())));
         Assert.Equal("XTSE3430", ex.ErrorCode);
     }
 
@@ -144,7 +144,7 @@ public class StreamSelectTests
     {
         using var c = C("<r/>");
         var steps = Enumerable.Repeat(new StreamStep(Axis.Child, new NodeTest(NodeTestKind.Wildcard)), 64).ToList();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => new StreamSelect(c, steps)).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => new StreamSelect(c, steps)).ErrorCode);
     }
 
     [Fact]

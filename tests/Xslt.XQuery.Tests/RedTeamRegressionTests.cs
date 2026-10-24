@@ -1,6 +1,7 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 

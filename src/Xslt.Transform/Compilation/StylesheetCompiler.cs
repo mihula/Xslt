@@ -47,7 +47,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             if (d.Element.Name == XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
         cc.Aliases.Resolve();
         foreach (var d in all)
-            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
+            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") { cc.Options.ThrowIfCancelled(); InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element)); }   // RT-05: and between declarations
     }
 
     /// <summary>Builds the immutable model from what the declaration handlers registered. <paramref name="link"/> (S6) carries what a package acquired from the packages it uses.</summary>

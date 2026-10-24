@@ -4,6 +4,8 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
@@ -74,12 +76,12 @@ internal static partial class XsltFunctionSet
         if (explicitNode != null) node = explicitNode;
         else
         {
-            if (c.ContextItem == null) throw new XPathException(code, $"{fn}: the context item is absent");
-            if (c.ContextItem is not INode ctx) throw new XPathException(code, $"{fn}: the context item is not a node");
+            if (c.ContextItem == null) throw new XPathDynamicException(code, $"{fn}: the context item is absent");
+            if (c.ContextItem is not INode ctx) throw new XPathDynamicException(code, $"{fn}: the context item is not a node");
             node = ctx;
         }
         if (node is not XdmNode xn) return null;
-        if (xn.Root.Kind != NodeKind.Document) throw new XPathException(code, $"{fn}: the root of the tree containing the context node is not a document node");
+        if (xn.Root.Kind != NodeKind.Document) throw new XPathDynamicException(code, $"{fn}: the root of the tree containing the context node is not a document node");
         var origin = xn.Document;
         while (CopiedFrom.TryGetValue(origin, out var source)) origin = source;
         var entities = EntityCache.GetValue(origin, doc => LoadEntities(doc.BaseUri, Holder(c).Run.Access));

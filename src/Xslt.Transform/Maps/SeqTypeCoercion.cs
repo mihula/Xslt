@@ -1,6 +1,7 @@
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Maps;
 
@@ -21,7 +22,7 @@ internal static class SeqTypeCoercion
             if (item is not XdmFunctionItem)
                 throw new XsltDynamicException(errorCode, $"{what} does not match the required type: a function item is required");
         try { return Coercion.Coerce(value, type, new DynamicContext(), what); }
-        catch (XPathException e) { throw XsltDynamicException.FromXPath(e); }
+        catch (XPathDynamicException e) { throw XsltDynamicException.FromXPath(e); }
     }
 
     /// <summary>

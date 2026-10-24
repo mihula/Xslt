@@ -1,6 +1,7 @@
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Serialization;
 
@@ -23,7 +24,7 @@ internal static class ParameterDocuments
     }
 
     /// <summary>Loads the parameter document named by <paramref name="p"/> (when there is one) and merges it in.</summary>
-    public static SerializationParameters Apply(SerializationParameters p, RunState run)
+    public static OutputParameters Apply(OutputParameters p, RunState run)
     {
         if (p.ParameterDocumentUri is not { } uri) return p;
         INode? doc;
@@ -79,7 +80,7 @@ internal static class ParameterDocuments
         return list;
     }
 
-    internal static SerializationParameters FromDocument(INode doc)
+    internal static OutputParameters FromDocument(INode doc)
     {
         XdmNode? root = null;
         if (doc is XdmNode d)

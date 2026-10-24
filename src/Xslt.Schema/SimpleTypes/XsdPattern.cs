@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Functions;
+using Xslt.XPath;
 
 namespace Xslt.Schema.SimpleTypes;
 
@@ -27,7 +28,7 @@ internal static class XsdPattern
             regex = RegexTranslator.Get("^(" + prepared + ")$", "", false, false, true, false, matchTimeout);
             return true;
         }
-        catch (XPathException e) { error = e.Message; return false; }
+        catch (XPathDynamicException e) { error = e.Message; return false; }
         catch (ArgumentException e) { error = e.Message; return false; }
     }
 

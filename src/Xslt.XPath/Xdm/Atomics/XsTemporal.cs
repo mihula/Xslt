@@ -54,7 +54,7 @@ public sealed class XsDateTime : XsTemporal
         DtLex.CheckYear(year);
         if (month < 1 || month > 12 || day < 1 || day > XsDate.DaysInMonth(year, month)
             || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second >= 60)
-            throw new XPathException("FORG0001", "Invalid xs:dateTime component");
+            throw new XPathDynamicException("FORG0001", "Invalid xs:dateTime component");
         Year = year; Month = month; Day = day; Hour = hour; Minute = minute; Second = second;
     }
 
@@ -81,7 +81,7 @@ public sealed class XsDateTime : XsTemporal
     public XsDateTime AddSeconds(decimal seconds)
     {
         try { return FromLocal(LocalDays, SecondsOfDay + seconds, TimezoneMinutes); }
-        catch (OverflowException) { throw new XPathException("FODT0001", "xs:dateTime overflow"); }
+        catch (OverflowException) { throw new XPathDynamicException("FODT0001", "xs:dateTime overflow"); }
     }
 
     /// <summary>Adds months (XML Schema Appendix E: the day is clamped to the length of the target month).</summary>
@@ -95,7 +95,7 @@ public sealed class XsDateTime : XsTemporal
             DtLex.CheckYear(y);
             return new XsDateTime(y, m, Math.Min(Day, XsDate.DaysInMonth(y, m)), Hour, Minute, Second, TimezoneMinutes);
         }
-        catch (OverflowException) { throw new XPathException("FODT0001", "xs:dateTime overflow"); }
+        catch (OverflowException) { throw new XPathDynamicException("FODT0001", "xs:dateTime overflow"); }
     }
 
     public XsDateTime WithTimezone(int? tz) => new(Year, Month, Day, Hour, Minute, Second, tz);
@@ -133,7 +133,7 @@ public sealed class XsDateTime : XsTemporal
     {
         result = null;
         if (text == null) return false;
-        try { result = Parse(text); return true; } catch (XPathException) { return false; }
+        try { result = Parse(text); return true; } catch (XPathDynamicException) { return false; }
     }
 }
 
@@ -147,7 +147,7 @@ public sealed class XsTime : XsTemporal
     public XsTime(int hour, int minute, decimal second, int? tz = null) : base(tz)
     {
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second >= 60)
-            throw new XPathException("FORG0001", "Invalid xs:time component");
+            throw new XPathDynamicException("FORG0001", "Invalid xs:time component");
         Hour = hour; Minute = minute; Second = second;
     }
 
@@ -189,7 +189,7 @@ public sealed class XsGYearMonth : XsTemporal
     public XsGYearMonth(long year, int month, int? tz = null) : base(tz)
     {
         DtLex.CheckYear(year);
-        if (month < 1 || month > 12) throw new XPathException("FORG0001", "Invalid xs:gYearMonth");
+        if (month < 1 || month > 12) throw new XPathDynamicException("FORG0001", "Invalid xs:gYearMonth");
         Year = year; Month = month;
     }
     public override XsType Type => XsType.GYearMonth;
@@ -230,7 +230,7 @@ public sealed class XsGMonthDay : XsTemporal
     public XsGMonthDay(int month, int day, int? tz = null) : base(tz)
     {
         if (month < 1 || month > 12 || day < 1 || day > XsDate.DaysInMonth(2000, month))
-            throw new XPathException("FORG0001", "Invalid xs:gMonthDay");
+            throw new XPathDynamicException("FORG0001", "Invalid xs:gMonthDay");
         Month = month; Day = day;
     }
     public override XsType Type => XsType.GMonthDay;
@@ -254,7 +254,7 @@ public sealed class XsGDay : XsTemporal
     public int Day { get; }
     public XsGDay(int day, int? tz = null) : base(tz)
     {
-        if (day < 1 || day > 31) throw new XPathException("FORG0001", "Invalid xs:gDay");
+        if (day < 1 || day > 31) throw new XPathDynamicException("FORG0001", "Invalid xs:gDay");
         Day = day;
     }
     public override XsType Type => XsType.GDay;
@@ -277,7 +277,7 @@ public sealed class XsGMonth : XsTemporal
     public int Month { get; }
     public XsGMonth(int month, int? tz = null) : base(tz)
     {
-        if (month < 1 || month > 12) throw new XPathException("FORG0001", "Invalid xs:gMonth");
+        if (month < 1 || month > 12) throw new XPathDynamicException("FORG0001", "Invalid xs:gMonth");
         Month = month;
     }
     public override XsType Type => XsType.GMonth;

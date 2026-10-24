@@ -1,6 +1,8 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -95,6 +97,6 @@ public class DepthLimitTests
         var sheet = T.Sheet("<xsl:param name=\"e\"/><xsl:template match=\"/\"><xsl:evaluate xpath=\"$e\"/></xsl:template>");
         Assert.Equal("XSEC0002", T.Code(sheet, setup: t =>
             t.Parameters[new QName("", "e")] = XsString.Of(Repeat("(", Hostile) + "1" + Repeat(")", Hostile)),
-            options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 }));
+            options: new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 }));
     }
 }

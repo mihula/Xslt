@@ -1,11 +1,12 @@
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// SEC10a: a host that configures nothing gets the <c>Restricted</c> preset for XSLT (<c>XsltCompilerOptions.Security</c> defaults to <c>XsltSecurityOptions.Restricted</c>),
+/// SEC10a: a host that configures nothing gets the <c>Restricted</c> preset for XSLT (<c>XsltCompilerOptions.Security</c> defaults to <c>SecurityPolicyBuilder.Restricted</c>),
 /// and the documented opt-outs (<c>Legacy</c>, <c>Permissive</c>) restore the old behaviour. Every test compiles with <c>new XsltCompilerOptions()</c> (no security setting) unless it
 /// says otherwise. XPath-only and XQuery hosts are not part of this step (SEC10b); the policy-less fallback of <c>fn:transform</c> for them stays <c>Legacy</c> (docs/security.md).
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class DefaultPolicyTests : IDisposable
         catch (XPathErrorException e) { return e.ErrorCode; }
     }
 
-    private static XsltCompilerOptions With(XsltSecurityOptions security) => new() { Security = security };
+    private static XsltCompilerOptions With(SecurityPolicyBuilder security) => new() { Security = security };
 
     // ---------------------------------------------------------------- what the default is
 
@@ -49,9 +50,9 @@ public sealed class DefaultPolicyTests : IDisposable
     public void TheDefaultBuilderIsTheRestrictedPreset()
     {
         Assert.Same(SecurityPolicy.Restricted, new XsltCompilerOptions().Security.Build());
-        Assert.Same(SecurityPolicy.Restricted, XsltSecurityOptions.Restricted.Build());
-        Assert.Same(SecurityPolicy.Legacy, XsltSecurityOptions.Legacy.Build());
-        Assert.Same(SecurityPolicy.Permissive, XsltSecurityOptions.Permissive.Build());
+        Assert.Same(SecurityPolicy.Restricted, SecurityPolicyBuilder.Restricted.Build());
+        Assert.Same(SecurityPolicy.Legacy, SecurityPolicyBuilder.Legacy.Build());
+        Assert.Same(SecurityPolicy.Permissive, SecurityPolicyBuilder.Permissive.Build());
         Assert.NotSame(new XsltCompilerOptions().Security, new XsltCompilerOptions().Security);   // a builder per options object: no shared mutable state
     }
 
@@ -142,7 +143,7 @@ public sealed class DefaultPolicyTests : IDisposable
     [Fact]
     public void Legacy_RestoresTheOldDefault()
     {
-        var legacy = With(XsltSecurityOptions.Legacy);
+        var legacy = With(SecurityPolicyBuilder.Legacy);
         Assert.Equal("2", Run("<xsl:evaluate xpath=\"'1+1'\"/>", legacy));
         string inner = "&lt;xsl:stylesheet version=&quot;3.0&quot; xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot;>&lt;xsl:template match=&quot;/&quot;>x&lt;/xsl:template>&lt;/xsl:stylesheet>";
         Assert.Equal("x", Run($"<xsl:sequence select=\"transform(map{{'stylesheet-text': '{inner}', 'source-node': parse-xml('&lt;a/>')}})?output\"/>", legacy));
@@ -156,7 +157,7 @@ public sealed class DefaultPolicyTests : IDisposable
     [Fact]
     public void Permissive_ReadsAnyLocalFile()
     {
-        var permissive = With(XsltSecurityOptions.Permissive);
+        var permissive = With(SecurityPolicyBuilder.Permissive);
         Assert.Equal("d", Run($"<xsl:value-of select=\"name(doc('{SecretXml}')/*)\"/>", permissive));
         Assert.Equal("2", Run("<xsl:evaluate xpath=\"'1+1'\"/>", permissive));
     }
@@ -177,15 +178,15 @@ public sealed class DefaultPolicyTests : IDisposable
     public void OptingOutPerRunDoesNotSwitchOnXslEvaluateCompiledUnderTheDefault()
     {
         // xsl:evaluate is decided at compile time too (the compiler policy): the opt-out for dynamic code belongs on XsltCompilerOptions.Security
-        Assert.Equal("XTDE3175", Run("<xsl:evaluate xpath=\"'1+1'\"/>", setup: t => t.Security = XsltSecurityOptions.Legacy));
+        Assert.Equal("XTDE3175", Run("<xsl:evaluate xpath=\"'1+1'\"/>", setup: t => t.Security = SecurityPolicyBuilder.Legacy));
         // reads and limits are decided per run: a per-run Permissive reads the secret
-        Assert.Equal("d", Run($"<xsl:value-of select=\"name(doc('{SecretXml}')/*)\"/>", setup: t => t.Security = XsltSecurityOptions.Permissive));
+        Assert.Equal("d", Run($"<xsl:value-of select=\"name(doc('{SecretXml}')/*)\"/>", setup: t => t.Security = SecurityPolicyBuilder.Permissive));
     }
 
     [Fact]
     public void ANullPerRunSecurityIsRestricted()
     {
-        Assert.Equal("XSEC0001", Run($"<xsl:value-of select=\"doc('{SecretXml}')\"/>", With(XsltSecurityOptions.Permissive), t => t.Security = null!));
+        Assert.Equal("XSEC0001", Run($"<xsl:value-of select=\"doc('{SecretXml}')\"/>", With(SecurityPolicyBuilder.Permissive), t => t.Security = null!));
     }
 
     // ---------------------------------------------------------------- the benchmark scenarios Restricted refuses (docs/security-decision-brief.md section 9)
@@ -196,6 +197,6 @@ public sealed class DefaultPolicyTests : IDisposable
         const string named = "<xsl:call-template name=\"c\"><xsl:with-param name=\"n\" select=\"1\"/></xsl:call-template>";
         const string decls = "<xsl:template name=\"c\"><xsl:param name=\"n\"/><xsl:choose><xsl:when test=\"$n = 5000\"><xsl:value-of select=\"$n\"/></xsl:when><xsl:otherwise><xsl:call-template name=\"c\"><xsl:with-param name=\"n\" select=\"$n + 1\"/></xsl:call-template></xsl:otherwise></xsl:choose></xsl:template>";
         Assert.Equal("XSEC0002", Run(named, decls: decls));
-        Assert.Equal("5000", Run(named, With(XsltSecurityOptions.Legacy), decls: decls));
+        Assert.Equal("5000", Run(named, With(SecurityPolicyBuilder.Legacy), decls: decls));
     }
 }

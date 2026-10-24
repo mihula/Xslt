@@ -34,7 +34,7 @@ internal sealed class DigitPattern
     /// Null when the token is no digit pattern. Throws the exception of <paramref name="error"/> when it is one but malformed (digits of
     /// different families, an optional digit sign after a mandatory one, a misplaced grouping separator, digits mixed with letters).
     /// </summary>
-    public static DigitPattern? TryParse(string token, Func<string, XPathException> error, bool fractional = false)
+    public static DigitPattern? TryParse(string token, Func<string, XPathDynamicException> error, bool fractional = false)
     {
         bool hash = false, nd = false, otherAlnum = false;
         foreach (int cp in CodePoints(token))

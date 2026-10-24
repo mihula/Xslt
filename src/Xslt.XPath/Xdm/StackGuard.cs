@@ -12,5 +12,5 @@ internal static class StackGuard
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw TooDeep();
     }
 
-    internal static XPathException TooDeep() => new("XSEC0002", "A value is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
+    internal static XPathDynamicException TooDeep() => new("XSEC0002", "A value is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
 }

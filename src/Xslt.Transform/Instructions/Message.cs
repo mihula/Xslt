@@ -5,6 +5,7 @@ using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Instructions;
 

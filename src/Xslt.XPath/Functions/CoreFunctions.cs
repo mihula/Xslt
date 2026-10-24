@@ -37,11 +37,11 @@ internal static class CoreFunctions
         l.RegisterFn("empty", 1, 1, static (_, a) => XsBoolean.Of(a[0].Count == 0));
         l.RegisterFn("exists", 1, 1, static (_, a) => XsBoolean.Of(a[0].Count != 0));
         l.RegisterFn("zero-or-one", 1, 1, static (_, a) =>
-            a[0].Count <= 1 ? a[0] : throw new XPathException("FORG0003", "fn:zero-or-one called with a sequence containing more than one item"));
+            a[0].Count <= 1 ? a[0] : throw new XPathDynamicException("FORG0003", "fn:zero-or-one called with a sequence containing more than one item"));
         l.RegisterFn("one-or-more", 1, 1, static (_, a) =>
-            a[0].Count >= 1 ? a[0] : throw new XPathException("FORG0004", "fn:one-or-more called with a sequence containing no items"));
+            a[0].Count >= 1 ? a[0] : throw new XPathDynamicException("FORG0004", "fn:one-or-more called with a sequence containing no items"));
         l.RegisterFn("exactly-one", 1, 1, static (_, a) =>
-            a[0].Count == 1 ? a[0] : throw new XPathException("FORG0005", "fn:exactly-one called with a sequence containing zero or more than one item"));
+            a[0].Count == 1 ? a[0] : throw new XPathDynamicException("FORG0005", "fn:exactly-one called with a sequence containing zero or more than one item"));
         l.RegisterFn("unordered", 1, 1, static (_, a) => a[0]);
 
         // ---- sequences: manipulation
@@ -153,7 +153,7 @@ internal static class CoreFunctions
         var a = Atomics.AtomizeItem(arg[0]);
         if (a is XsDouble) return a;
         try { return Atomics.Cast(a, XsType.Double); }
-        catch (XPathException) { return new XsDouble(double.NaN); }
+        catch (XPathDynamicException) { return new XsDouble(double.NaN); }
     }
 
     private static ISequence Reverse(ISequence s)
@@ -331,7 +331,7 @@ internal static class CoreFunctions
         if (x is XdmMap mx) return y is XdmMap my && MapsEqual(mx, my, DeepEqualSeq);
         if (x is XdmArray ax) return y is XdmArray ay && ArraysEqual(ax, ay, DeepEqualSeq);
         if (y is XdmMap or XdmArray) return false;
-        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
+        if (x is XdmFunctionItem || y is XdmFunctionItem) throw new XPathDynamicException("FOTY0015", "A function item has no typed value and cannot be compared with fn:deep-equal");
         return AtomicEq(Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)x), Xslt.XPath.Schema.XsAnnotated.Unwrap((IAtomicValue)y), true);   // a schema type label does not take part in the comparison
     }
 
@@ -401,7 +401,7 @@ internal static class CoreFunctions
                 if (!AtomicEq((IAtomicValue)vx[i], (IAtomicValue)vy[i], true)) return false;
             return true;
         }
-        catch (XPathException) { return false; }
+        catch (XPathDynamicException) { return false; }
     }
 
     private static Xslt.XPath.Schema.ComplexContentKind ContentKindOf(Xslt.XPath.Schema.ISchemaType t) =>
@@ -427,7 +427,7 @@ internal static class CoreFunctions
             var v = atoms[i];
             if (v is XsUntypedAtomic) atoms[i] = Atomics.Cast(v, XsType.Double);
             else if (!AtomicTypes.IsNumeric(v) && v.Type is not (XsType.YearMonthDuration or XsType.DayTimeDuration))
-                throw new XPathException("FORG0006", $"{fn}: invalid argument type {v.Type}");
+                throw new XPathDynamicException("FORG0006", $"{fn}: invalid argument type {v.Type}");
         }
         return atoms;
     }
@@ -435,7 +435,7 @@ internal static class CoreFunctions
     private static IAtomicValue AggAdd(IAtomicValue x, IAtomicValue y, string fn)
     {
         try { return Atomics.Arithmetic(BinaryOp.Add, x, y); }
-        catch (XPathException e) when (e.ErrorCode == "XPTY0004") { throw new XPathException("FORG0006", $"{fn}: values are not mutually addable"); }
+        catch (XPathDynamicException e) when (e.ErrorCode == "XPTY0004") { throw new XPathDynamicException("FORG0006", $"{fn}: values are not mutually addable"); }
     }
 
     private static ISequence Sum(ISequence[] a)
@@ -471,8 +471,8 @@ internal static class CoreFunctions
             if (atoms[i] is XsUntypedAtomic) atoms[i] = Atomics.Cast(atoms[i], XsType.Double);
         foreach (var t in atoms)
             if (Atomics.IsDateTimeFamily(t.Type) && t.Type is not (XsType.Date or XsType.DateTime or XsType.Time or XsType.YearMonthDuration or XsType.DayTimeDuration))
-                throw new XPathException("FORG0006", $"{fn}: {t.Type} values are not ordered");
-        if (atoms[0] is XsQName || (atoms[0] is XsBinary && !binaryOrdering)) throw new XPathException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
+                throw new XPathDynamicException("FORG0006", $"{fn}: {t.Type} values are not ordered");
+        if (atoms[0] is XsQName || (atoms[0] is XsBinary && !binaryOrdering)) throw new XPathDynamicException("FORG0006", $"{fn}: values of type {atoms[0].Type} are not ordered");
         bool numeric = AtomicTypes.IsNumeric(atoms[0]);
         int topRank = 0;
         var commonInt = atoms[0].Type;
@@ -481,7 +481,7 @@ internal static class CoreFunctions
         for (int i = 0; i < atoms.Length; i++)
         {
             var v = atoms[i];
-            if (AtomicTypes.IsNumeric(v) != numeric) throw new XPathException("FORG0006", $"{fn}: values are not mutually comparable");
+            if (AtomicTypes.IsNumeric(v) != numeric) throw new XPathDynamicException("FORG0006", $"{fn}: values are not mutually comparable");
             if (numeric)
             {
                 topRank = Math.Max(topRank, Rank(v));
@@ -491,7 +491,7 @@ internal static class CoreFunctions
             if (i == 0 || (numeric && IsNaN(best))) { best = v; continue; }
             int cmp;
             try { cmp = Atomics.Compare(v, best); }
-            catch (XPathException) { throw new XPathException("FORG0006", $"{fn}: values are not mutually comparable"); }
+            catch (XPathDynamicException) { throw new XPathDynamicException("FORG0006", $"{fn}: values are not mutually comparable"); }
             if (max ? cmp > 0 : cmp < 0) best = v;
         }
         if (!numeric) return best is XsAnyUri u && atoms.Any(x => x is not XsAnyUri) ? XsString.Of(u.Value) : best;
@@ -511,7 +511,7 @@ internal static class CoreFunctions
         {
             case null: return Seq.Empty;
             case XsInteger i:
-                if (i.Value == long.MinValue) throw new XPathException("FOAR0002", "Integer overflow in fn:abs");
+                if (i.Value == long.MinValue) throw new XPathDynamicException("FOAR0002", "Integer overflow in fn:abs");
                 return i.Value >= 0 ? i : XsInteger.Of(-i.Value);
             case XsBigInteger bi: return bi.Value.Sign >= 0 ? bi : Atomics.MakeInteger(-bi.Value, XsType.Integer);
             case XsDecimal d: return d.Sign >= 0 ? d : DecimalMath.Negate(d);
@@ -642,7 +642,7 @@ internal static class CoreFunctions
         if (ids.Count == 0) return (ids, null);
         var root = node;
         while (root.Parent != null) root = root.Parent;
-        if (root.Kind != NodeKind.Document) throw new XPathException("FODC0001", $"{fn}: the node is not in a tree rooted at a document node");
+        if (root.Kind != NodeKind.Document) throw new XPathDynamicException("FODC0001", $"{fn}: the node is not in a tree rooted at a document node");
         return (ids, root);
     }
 
@@ -731,7 +731,7 @@ internal static class CoreFunctions
 
     // ---- fn:error
 
-    private static XPathException RaiseError(ISequence[] a, bool optionalCode)
+    private static XPathDynamicException RaiseError(ISequence[] a, bool optionalCode)
     {
         string code = "FOER0000";
         QName? codeName = null;
@@ -745,6 +745,6 @@ internal static class CoreFunctions
             codeName = q.Value;
         }
         string desc = a.Length > 1 ? Conv.StringOrEmpty(a[1], "fn:error") : "Error raised by fn:error()";
-        return new XPathException(code, desc) { ErrorName = codeName ?? new QName("http://www.w3.org/2005/xqt-errors", code, "err"), Value = a.Length > 2 ? a[2] : null };
+        return new XPathDynamicException(code, desc) { ErrorName = codeName ?? new QName(XPathErrorException.ErrNamespace, code, "err"), Value = a.Length > 2 ? a[2] : null };
     }
 }

@@ -19,7 +19,7 @@ public class VersionModeTests
     private static string Code(string xpath, XPathLanguageVersion v)
     {
         try { Run(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
@@ -280,9 +280,9 @@ public class VersionModeTests
     public void HooksHaveDefaultsThatRaiseTheRightError()
     {
         var ctx = new DynamicContext();
-        Assert.Equal("FOUT1170", Assert.Throws<XPathException>(() => ctx.UnparsedTextResolver.Retrieve("urn:x", null, ctx)).ErrorCode);
-        Assert.Equal("FODC0006", Assert.Throws<XPathException>(() => ctx.XmlParser.ParseXml("<a/>", null, ctx)).ErrorCode);
-        Assert.Equal("SEPM0016", Assert.Throws<XPathException>(() => ctx.Serializer.Serialize(Seq.Empty, null, ctx)).ErrorCode);
+        Assert.Equal("FOUT1170", Assert.Throws<XPathDynamicException>(() => ctx.UnparsedTextResolver.Retrieve("urn:x", null, ctx)).ErrorCode);
+        Assert.Equal("FODC0006", Assert.Throws<XPathDynamicException>(() => ctx.XmlParser.ParseXml("<a/>", null, ctx)).ErrorCode);
+        Assert.Equal("SEPM0016", Assert.Throws<XPathDynamicException>(() => ctx.Serializer.Serialize(Seq.Empty, null, ctx)).ErrorCode);
         Assert.Null(ctx.EnvironmentProvider.GetVariable("PATH"));
         Assert.Empty(ctx.EnvironmentProvider.VariableNames);
         Assert.Null(ctx.FunctionItemResolver.Resolve(new QName("urn:x", "f"), 1, ctx));

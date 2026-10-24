@@ -22,8 +22,8 @@ internal static partial class Atomics
         IAtomicValue a => a is Schema.XsAnnotated x ? x.Value : a,
         INode n => n.TypedValue is var tv && tv is Schema.XsAnnotated x ? x.Value : tv,
         XdmArray arr => AtomizeSingleArray(arr),
-        XdmFunctionItem => throw new XPathException("FOTY0013", "A function item cannot be atomized"),
-        _ => throw new XPathException("XPTY0004", "Item cannot be atomized"),
+        XdmFunctionItem => throw new XPathDynamicException("FOTY0013", "A function item cannot be atomized"),
+        _ => throw new XPathDynamicException("XPTY0004", "Item cannot be atomized"),
     };
 
     /// <summary>An array that atomizes to exactly one value (a caller that needs one atomic value per item); other arrays are XPTY0004.</summary>
@@ -32,7 +32,7 @@ internal static partial class Atomics
         var b = new Seq.Builder();
         arr.AtomizeInto(ref b);
         var s = b.ToSequence();
-        if (s.Count != 1) throw new XPathException("XPTY0004", "An array that atomizes to " + s.Count + " values was found where a single atomic value is required");
+        if (s.Count != 1) throw new XPathDynamicException("XPTY0004", "An array that atomizes to " + s.Count + " values was found where a single atomic value is required");
         return (IAtomicValue)s[0];
     }
 
@@ -144,7 +144,7 @@ internal static partial class Atomics
         if (n == 0) return false;
         var first = seq[0];
         if (first is INode) return true;
-        if (n > 1) throw new XPathException("FORG0006", "Effective boolean value of a sequence of more than one atomic item");
+        if (n > 1) throw new XPathDynamicException("FORG0006", "Effective boolean value of a sequence of more than one atomic item");
         switch (first)
         {
             case XsBoolean b: return b.Value;
@@ -157,7 +157,7 @@ internal static partial class Atomics
             case XsDouble d: return !(d.Value == 0 || double.IsNaN(d.Value));
             case XsFloat f: return !(f.Value == 0 || float.IsNaN(f.Value));
             case Schema.XsAnnotated labelled: return EffectiveBooleanValue(labelled.Value);
-            default: throw new XPathException("FORG0006", "Effective boolean value not defined for this item type");
+            default: throw new XPathDynamicException("FORG0006", "Effective boolean value not defined for this item type");
         }
     }
 
@@ -166,7 +166,7 @@ internal static partial class Atomics
     public static bool TryCast(IAtomicValue v, XsType target, out IAtomicValue? result)
     {
         try { result = Cast(v, target); return true; }
-        catch (XPathException) { result = null; return false; }
+        catch (XPathDynamicException) { result = null; return false; }
     }
 
     public static bool IsCastable(IAtomicValue v, XsType target) => TryCast(v, target, out _);
@@ -195,10 +195,10 @@ internal static partial class Atomics
         }
     }
 
-    private static XPathException BadCast(IAtomicValue v, XsType target) =>
+    private static XPathDynamicException BadCast(IAtomicValue v, XsType target) =>
         new("XPTY0004", $"Cannot cast {v.Type} to {target}");
 
-    private static XPathException BadLexical(string s, XsType target) =>
+    private static XPathDynamicException BadLexical(string s, XsType target) =>
         new("FORG0001", $"Invalid value \"{s}\" for cast to {target}");
 
     private static string Collapse(string s)
@@ -228,7 +228,7 @@ internal static partial class Atomics
         if (c < 0) { if (!IsNCName(s)) throw BadLexical(s, XsType.QName); return new XsQName(new QName("", s)); }
         // No static namespace context available here.
         if (!IsNCName(s.Substring(0, c)) || !IsNCName(s.Substring(c + 1))) throw BadLexical(s, XsType.QName);
-        throw new XPathException("FONS0004", $"No namespace binding for prefix \"{s.Substring(0, c)}\"");
+        throw new XPathDynamicException("FONS0004", $"No namespace binding for prefix \"{s.Substring(0, c)}\"");
     }
 
     /// <summary>Cast of an untyped value to xs:QName with the in-scope namespaces of the expression (general comparison, XPath 2.0 3.5.2).</summary>
@@ -244,7 +244,7 @@ internal static partial class Atomics
         string prefix = s.Substring(0, c);
         if (!IsNCName(prefix) || !IsNCName(s.Substring(c + 1))) throw BadLexical(s, XsType.QName);
         if (!ns.TryResolve(prefix, out var uri))
-            throw new XPathException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
+            throw new XPathDynamicException("FONS0004", $"No namespace binding for prefix \"{prefix}\"");
         return new XsQName(new QName(uri, s.Substring(c + 1), prefix));
     }
 
@@ -301,9 +301,9 @@ internal static partial class Atomics
 
     private static IAtomicValue DoubleToInteger(double d)
     {
-        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathException("FOCA0002", "Cannot cast NaN or INF to xs:integer");
+        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathDynamicException("FOCA0002", "Cannot cast NaN or INF to xs:integer");
         double t = Math.Truncate(d);
-        if (t < -9.2233720368547758E18 || t >= 9.2233720368547758E18) throw new XPathException("FOCA0003", "Value out of range for xs:integer");
+        if (t < -9.2233720368547758E18 || t >= 9.2233720368547758E18) throw new XPathDynamicException("FOCA0003", "Value out of range for xs:integer");
         return XsInteger.Of((long)t);
     }
 
@@ -335,13 +335,13 @@ internal static partial class Atomics
 
     private static IAtomicValue DoubleToDecimal(double d, string text)
     {
-        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathException("FOCA0002", "Cannot cast NaN or INF to xs:decimal");
+        if (double.IsNaN(d) || double.IsInfinity(d)) throw new XPathDynamicException("FOCA0002", "Cannot cast NaN or INF to xs:decimal");
         if (d == 0) return new XsDecimal(0m);
-        if (Math.Abs(d) >= 7.9228162514264338E28) throw new XPathException("FOCA0001", "Value out of range for xs:decimal");
+        if (Math.Abs(d) >= 7.9228162514264338E28) throw new XPathDynamicException("FOCA0001", "Value out of range for xs:decimal");
         // The shortest round-trip representation gives the "expected" decimal (0.1 -> 0.1).
         string r = (text.Contains('E') ? d.ToString("R", CultureInfo.InvariantCulture) : text);
         if (decimal.TryParse(r, NumberStyles.Float, CultureInfo.InvariantCulture, out var res)) return new XsDecimal(res);
-        throw new XPathException("FOCA0001", "Value out of range for xs:decimal");
+        throw new XPathDynamicException("FOCA0001", "Value out of range for xs:decimal");
     }
 
     private static bool IsDecimalLexical(string s)
@@ -477,7 +477,7 @@ internal static partial class Atomics
             if (TryParseDouble(u.Value, out double d)) return new XsDouble(d);
             throw BadLexical(u.Value, XsType.Double);
         }
-        if (!IsNumeric(v)) throw new XPathException("XPTY0004", $"Arithmetic is not defined for {v.Type}");
+        if (!IsNumeric(v)) throw new XPathDynamicException("XPTY0004", $"Arithmetic is not defined for {v.Type}");
         return v;
     }
 
@@ -519,8 +519,8 @@ internal static partial class Atomics
         }
     }
 
-    private static XPathException Overflow() => new("FOAR0002", "Numeric overflow");
-    private static XPathException DivZero() => new("FOAR0001", "Division by zero");
+    private static XPathDynamicException Overflow() => new("FOAR0002", "Numeric overflow");
+    private static XPathDynamicException DivZero() => new("FOAR0001", "Division by zero");
 
     private static IAtomicValue IntegerOp(BinaryOp op, long x, long y)
     {
@@ -701,7 +701,7 @@ internal static partial class Atomics
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other)
-            throw new XPathException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
+            throw new XPathDynamicException("XPTY0004", $"Cannot compare {a.Type} with {b.Type}");
         switch (ca)
         {
             case Cat.Numeric:
@@ -718,7 +718,7 @@ internal static partial class Atomics
                 return Apply(op, DateCompare((XsDate)a, (XsDate)b), false);
             default:
                 if (op != BinaryOp.ValEq && op != BinaryOp.ValNe)
-                    throw new XPathException("XPTY0004", "xs:QName supports only eq and ne");
+                    throw new XPathDynamicException("XPTY0004", "xs:QName supports only eq and ne");
                 bool eq = ((XsQName)a).Value == ((XsQName)b).Value;
                 return op == BinaryOp.ValEq ? eq : !eq;
         }
@@ -854,7 +854,7 @@ internal static partial class Atomics
         Cat.QName => namespaces != null ? CastToQName(u.Value, namespaces) : Cast(u, XsType.QName),
         Cat.Date => Cast(u, XsType.Date),
         Cat.Other when IsDateTimeFamily(other.Type) => Cast(u, other.Type),
-        _ => throw new XPathException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
+        _ => throw new XPathDynamicException("XPTY0004", $"Cannot compare xs:untypedAtomic with {other.Type}"),
     };
 
     /// <summary>Total order for order by / min / max. NaN sorts before every other number (and equals NaN). Strings by code point.</summary>
@@ -865,7 +865,7 @@ internal static partial class Atomics
         var ca = Category(a);
         var cb = Category(b);
         if (ca != cb || ca == Cat.Other || ca == Cat.QName)
-            throw new XPathException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
+            throw new XPathDynamicException("XPTY0004", $"Cannot order {a.Type} with {b.Type}");
         switch (ca)
         {
             case Cat.Numeric:

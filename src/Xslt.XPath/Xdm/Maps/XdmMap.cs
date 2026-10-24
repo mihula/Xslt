@@ -77,7 +77,7 @@ public sealed class XdmMap : XdmFunctionItem
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
         var atoms = Atomics.AtomizeToSequence(args[0]);
-        if (atoms.Count != 1) throw new XPathException("XPTY0004", "The key of a map lookup must be a single atomic value");
+        if (atoms.Count != 1) throw new XPathDynamicException("XPTY0004", "The key of a map lookup must be a single atomic value");
         return Get((IAtomicValue)atoms[0]);
     }
 

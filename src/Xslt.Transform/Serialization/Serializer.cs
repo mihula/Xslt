@@ -52,7 +52,7 @@ internal sealed class Serializer
     };
 
     private readonly TextWriter _w;
-    private readonly SerializationParameters _p;
+    private readonly OutputParameters _p;
     private readonly string _method;
     private readonly bool _html, _xhtml, _text, _xmlLike;
     private readonly bool _indent;
@@ -67,7 +67,7 @@ internal sealed class Serializer
     private readonly bool _html5;
     private readonly HashSet<QName>? _suppressIndentation;
 
-    private Serializer(TextWriter w, SerializationParameters p, string method)
+    private Serializer(TextWriter w, OutputParameters p, string method)
     {
         _w = w; _p = p; _method = method;
         _html = method == "html"; _xhtml = method == "xhtml"; _text = method == "text";
@@ -93,7 +93,7 @@ internal sealed class Serializer
     }
 
     /// <summary>Serializes the events. Serialization errors raise <see cref="XsltDynamicException"/> with the SE* code.</summary>
-    public static void Write(IReadOnlyList<SerEvent> events, SerializationParameters p, TextWriter w)
+    public static void Write(IReadOnlyList<SerEvent> events, OutputParameters p, TextWriter w)
     {
         string method = p.MethodRaw ?? DetectMethod(events, p.ImplicitXhtmlAsXml);
         if (method.StartsWith('{')) method = "xml"; // an implementation-defined method: the closest supported one
@@ -101,7 +101,7 @@ internal sealed class Serializer
     }
 
     /// <summary>T11: the serializer for incremental use (see <see cref="StreamingSerializer"/>): the method must be known.</summary>
-    internal static Serializer ForStreaming(SerializationParameters p, string method, TextWriter w)
+    internal static Serializer ForStreaming(OutputParameters p, string method, TextWriter w)
     {
         if (method.StartsWith('{')) method = "xml";
         return new Serializer(w, p, method);

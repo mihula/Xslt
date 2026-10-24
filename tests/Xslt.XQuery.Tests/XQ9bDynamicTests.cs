@@ -1,6 +1,7 @@
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Serialization31;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 

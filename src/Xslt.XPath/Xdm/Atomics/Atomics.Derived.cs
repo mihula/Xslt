@@ -88,12 +88,12 @@ internal static partial class Atomics
             case XsDecimal d: big = DecimalMath.Truncate(d); break;
             case XsDouble or XsFloat:
                 double dv = v is XsDouble xd ? xd.Value : ((XsFloat)v).Value;
-                if (double.IsNaN(dv) || double.IsInfinity(dv)) throw new XPathException("FOCA0002", $"Cannot cast NaN or INF to {DerivedName(target)}");
+                if (double.IsNaN(dv) || double.IsInfinity(dv)) throw new XPathDynamicException("FOCA0002", $"Cannot cast NaN or INF to {DerivedName(target)}");
                 big = new BigInteger(Math.Truncate(dv));
                 break;
             default: throw BadCast(v, target);
         }
-        if (!InRange(target, big)) throw new XPathException("FORG0001", $"Value {big} is out of range for {DerivedName(target)}");
+        if (!InRange(target, big)) throw new XPathDynamicException("FORG0001", $"Value {big} is out of range for {DerivedName(target)}");
         return MakeInteger(big, target);
     }
 

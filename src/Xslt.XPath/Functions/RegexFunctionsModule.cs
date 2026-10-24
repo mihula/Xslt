@@ -53,7 +53,7 @@ internal sealed class RegexFunctionsModule : IFunctionModule
         string input = Conv.StringOrEmpty(a[0], "fn:replace");
         var rx = Rx(c, a, "fn:replace", 3);
         string repl = Conv.StringReq(a[2], "fn:replace");
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
         // Flag q: the replacement is a literal string as well ($ and \ have no special meaning).
         bool literal = HasQ(a, 3, "fn:replace");
         if (!literal) ValidateReplacement(repl);
@@ -89,12 +89,12 @@ internal sealed class RegexFunctionsModule : IFunctionModule
         {
             if (r[i] == '\\')
             {
-                if (i + 1 >= r.Length || (r[i + 1] != '\\' && r[i + 1] != '$')) throw new XPathException("FORX0004", "Invalid replacement string");
+                if (i + 1 >= r.Length || (r[i + 1] != '\\' && r[i + 1] != '$')) throw new XPathDynamicException("FORX0004", "Invalid replacement string");
                 i++;
             }
             else if (r[i] == '$')
             {
-                if (i + 1 >= r.Length || r[i + 1] < '0' || r[i + 1] > '9') throw new XPathException("FORX0004", "Invalid replacement string");
+                if (i + 1 >= r.Length || r[i + 1] < '0' || r[i + 1] > '9') throw new XPathDynamicException("FORX0004", "Invalid replacement string");
             }
         }
     }
@@ -137,7 +137,7 @@ internal sealed class RegexFunctionsModule : IFunctionModule
         }
         string input = Conv.StringOrEmpty(a[0], "fn:tokenize");
         var rx = Rx(c, a, "fn:tokenize", 2);
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
         if (input.Length == 0) return Seq.Empty;
         var b = new Seq.Builder();
         int last = 0;
@@ -164,7 +164,7 @@ internal sealed class RegexFunctionsModule : IFunctionModule
     {
         string input = Conv.StringOrEmpty(a[0], "fn:analyze-string");
         var rx = Rx(c, a, "fn:analyze-string", 2);
-        if (rx.IsMatch("")) throw new XPathException("FORX0003", "The pattern matches a zero-length string");
+        if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
         var parents = RegexTranslator.GroupParents(rx);
         int groupCount = rx.GetGroupNumbers().Length - 1;
 

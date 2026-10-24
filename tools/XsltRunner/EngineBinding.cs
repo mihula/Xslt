@@ -1,6 +1,8 @@
 using Xslt.Transform;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace XsltRunner;
 
@@ -32,7 +34,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             // At level 20 the runner executes the XSLT 2.0 conformance run (bucket A), so where 2.0 and 3.0 differ the 2.0 rules apply;
             // at level 30 (--xslt 30) the processor is in XSLT 3.0 mode.
             // The conformance suite reads arbitrary local files and external DTDs: opt in to the permissive security policy.
-            var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
+            var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive, OnMultipleMatch = request.FailOnMultipleMatch ? MultipleMatchPolicy.Fail : MultipleMatchPolicy.UseLast, ProcessorVersion = level >= Applicability.Level30 ? XsltProcessorVersion.Xslt30 : XsltProcessorVersion.Xslt20 };
             if (extensions != null) options.ExtensionFunctions = extensions;
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             if (request.SchemaAware) ApplySchema(options, request);
@@ -49,7 +51,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             var executable = new XsltCompiler(options).Compile(request.StylesheetUri, new MemoryStream(request.Stylesheet));
 
             var t = executable.CreateTransformation();
-            t.Security = XsltSecurityOptions.Permissive;
+            t.Security = SecurityPolicyBuilder.Permissive;
             t.InitialContextItem = request.InitialContextItem;
             t.InitialMatchSelection = request.InitialMatchSelection;
             t.InitialMode = request.InitialMode;

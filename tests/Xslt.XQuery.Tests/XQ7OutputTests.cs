@@ -4,6 +4,7 @@ using Xslt.XPath.Parsing;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -33,7 +34,7 @@ public sealed class XQ7OutputTests : IDisposable
     {
         try { f(); }
         catch (XPathStaticException e) { return e.ErrorCode; }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "no error";
     }
 

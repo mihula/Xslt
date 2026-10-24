@@ -24,7 +24,7 @@ public class XPath10CompatibilityTests
     private static string CCode(string xpath, string? xml = Xml)
     {
         try { C(xpath, xml); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

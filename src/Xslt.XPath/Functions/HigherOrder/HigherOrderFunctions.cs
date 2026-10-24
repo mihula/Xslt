@@ -101,7 +101,7 @@ internal static class HigherOrderFunctions
         var f = Function(a[0], AnyFn, c, "fn:apply");
         var arr = (XdmArray)Coercion.Coerce(a[1], AnyArray, c, "the array argument of fn:apply")[0];
         if (arr.Size != f.Arity)
-            throw new XPathException("FOAP0001", $"fn:apply: the array has {arr.Size} members but the function has arity {f.Arity}");
+            throw new XPathDynamicException("FOAP0001", $"fn:apply: the array has {arr.Size} members but the function has arity {f.Arity}");
         var args = new ISequence[arr.Size];
         for (int i = 0; i < args.Length; i++) args[i] = arr.Members[i];
         return f.Call(args, c);

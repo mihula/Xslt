@@ -4,6 +4,8 @@ using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using XsltRunner;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Extensions;
 
@@ -20,7 +22,7 @@ public class ExtensionFixtureTests
         $"<xsl:stylesheet version=\"{version}\" xmlns:xsl=\"{T.XslNs}\" xmlns:fx=\"{Fx}\" xmlns:err=\"http://www.w3.org/2005/xqt-errors\" xmlns:map=\"http://www.w3.org/2005/xpath-functions/map\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" exclude-result-prefixes=\"fx err map xs\">{decls}<xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
     private static XsltCompilerOptions Opts(ExtensionFunctionSet? set = null, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
-        new() { Security = XsltSecurityOptions.Legacy, ExtensionFunctions = set ?? ExtensionFunctionFixtures.Set, ProcessorVersion = v };
+        new() { Security = SecurityPolicyBuilder.Legacy, ExtensionFunctions = set ?? ExtensionFunctionFixtures.Set, ProcessorVersion = v };
 
     private static string Out(string body, string decls = "", string version = "3.0", ExtensionFunctionSet? set = null, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
         T.Out(Sheet(body, decls, version), options: Opts(set, v));
@@ -134,7 +136,7 @@ public class ExtensionFixtureTests
     {
         var o = new XsltCompilerOptions
         {
-            Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30,
+            Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30,
             ExtensionFunctions = ExtensionFunctionFixtures.Set,
             PackageResolver = name => name == "urn:lib"
                 ? [new XsltPackageSource("urn:lib", "1.0", new Uri("file:///test/lib.xsl"), () => new MemoryStream(Encoding.UTF8.GetBytes(lib)))]
@@ -182,12 +184,12 @@ public class ExtensionFixtureTests
             var o = Opts();
             o.StreamingExecution = streaming;
             o.StreamabilityAnalysis = analysis;
-            o.Security = XsltSecurityOptions.Permissive;
+            o.Security = SecurityPolicyBuilder.Permissive;
             var t = T.Compile(sheet, o).CreateTransformation();
-            t.Security = XsltSecurityOptions.Permissive;
+            t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
             var r = t.Transform();
-            return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);
+            return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
         }
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
@@ -257,7 +259,7 @@ public class ExtensionFixtureTests
             t.Services = new Provider(new TagService("run" + i));
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         for (int i = 0; i < Runs; i++) Assert.Equal(string.Concat(Enumerable.Repeat($"run{i} true;", 5)), results[i]);
         Assert.Equal(Runs * 5, Interlocked.Read(ref shared));   // every call of every run happened exactly once
@@ -275,7 +277,7 @@ public class ExtensionFixtureTests
             var t = exe.CreateTransformation();
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
             var r = t.Transform();
-            results[i] = r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+            results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });
         Assert.All(results, r => Assert.Equal("1 2 3 4", r));   // no run sees another run's counter
     }
@@ -373,7 +375,7 @@ public class ExtensionFixtureTests
         var qt = quick.CreateTransformation();
         qt.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var qr = qt.Transform();
-        Assert.Equal("quick", qr.Serialize(qr.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("quick", qr.Serialize(qr.Output with { OmitXmlDeclaration = true }));
         Assert.True(worker.IsAlive);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         cts.Cancel();

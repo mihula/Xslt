@@ -16,7 +16,7 @@ public class MapArrayFunctionTests
     private static string Code(string xpath, XPathLanguageVersion v = XPathLanguageVersion.XPath31)
     {
         try { Run(xpath, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
@@ -86,6 +86,6 @@ public class MapArrayFunctionTests
             .WithNamespace("map", "http://www.w3.org/2005/xpath-functions/map")
             .WithNamespace("array", "http://www.w3.org/2005/xpath-functions/array");
         var ex = Record.Exception(() => XPathExpression.Compile(expr, ctx).Evaluate((IItem?)null));
-        Assert.Equal("XPST0017", ex is XPathException e ? e.ErrorCode : ex is XPathStaticException s ? s.ErrorCode : "none");
+        Assert.Equal("XPST0017", ex is XPathDynamicException e ? e.ErrorCode : ex is XPathStaticException s ? s.ErrorCode : "none");
     }
 }

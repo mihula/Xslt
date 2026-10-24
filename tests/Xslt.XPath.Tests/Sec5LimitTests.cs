@@ -22,7 +22,7 @@ public class Sec5LimitTests
     private static string Code(string xpath, SecurityPolicy? policy, XPathLanguageVersion v = XPathLanguageVersion.XPath31)
     {
         try { Eval(xpath, policy, v); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }
 

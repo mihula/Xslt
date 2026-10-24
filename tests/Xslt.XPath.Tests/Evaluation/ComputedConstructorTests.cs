@@ -326,7 +326,7 @@ public class ComputedConstructorTests
         var a = b.Complete();
         Assert.Equal("t1 23", a.StringValue);
         Assert.Equal("c", a.Children.OfType<XdmNode>().Single(n => n.Kind == NodeKind.Element).Name.Local);
-        Assert.Equal("XQTY0024", Assert.Throws<XPathException>(() => { var b2 = ContentBuilder.ForElement(); b2.StartElement(new QName("", "a")); b2.AddText("x"); b2.AddAttribute(new QName("", "k"), "v"); }).ErrorCode);
+        Assert.Equal("XQTY0024", Assert.Throws<XPathDynamicException>(() => { var b2 = ContentBuilder.ForElement(); b2.StartElement(new QName("", "a")); b2.AddText("x"); b2.AddAttribute(new QName("", "k"), "v"); }).ErrorCode);
         Assert.Throws<InvalidOperationException>(() => { var b3 = ContentBuilder.ForElement(); b3.StartElement(new QName("", "a")); b3.EndElement(); b3.StartElement(new QName("", "b")); });
     }
 }

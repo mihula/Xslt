@@ -22,12 +22,12 @@ internal interface IScalar<T>
 
 internal static class Conv
 {
-    public static XPathException Overflow(string what, string xdm, string clr) =>
+    public static XPathDynamicException Overflow(string what, string xdm, string clr) =>
         new("FORG0001", $"{what}: the value does not fit the .NET type {clr} ({xdm})");
 
-    public static XPathException TypeError(string what, string msg) => new("XPTY0004", $"Type error in {what}: {msg}");
+    public static XPathDynamicException TypeError(string what, string msg) => new("XPTY0004", $"Type error in {what}: {msg}");
 
-    public static XPathException NotConvertible(string what, string why) => new(ExtensionErrorCodes.ResultNotConvertible, $"{what}: {why}");
+    public static XPathDynamicException NotConvertible(string what, string why) => new(ExtensionErrorCodes.ResultNotConvertible, $"{what}: {why}");
 }
 
 internal readonly struct StringConv : IScalar<string>
@@ -145,7 +145,7 @@ internal readonly struct UriConv : IScalar<Uri>
         value = null!; return false;
     }
     public Uri FromItem(IItem item, DynamicContext c, string what) =>
-        Uri.TryCreate(item.StringValue, UriKind.RelativeOrAbsolute, out var r) ? r : throw new XPathException("FORG0001", $"{what}: '{item.StringValue}' is not a valid URI");
+        Uri.TryCreate(item.StringValue, UriKind.RelativeOrAbsolute, out var r) ? r : throw new XPathDynamicException("FORG0001", $"{what}: '{item.StringValue}' is not a valid URI");
     public IItem ToItem(Uri value) => XsAnyUri.Of(value.OriginalString);
 }
 

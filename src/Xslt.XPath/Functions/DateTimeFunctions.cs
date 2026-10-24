@@ -90,7 +90,7 @@ internal static class DateTimeFunctions
         var t = (XsTime?)Opt(a[1], "fn:dateTime", XsType.Time);
         if (d == null || t == null) return Seq.Empty;
         if (d.TimezoneMinutes != null && t.TimezoneMinutes != null && d.TimezoneMinutes != t.TimezoneMinutes)
-            throw new XPathException("FORG0008", "fn:dateTime: the date and time arguments have different timezones");
+            throw new XPathDynamicException("FORG0008", "fn:dateTime: the date and time arguments have different timezones");
         return new XsDateTime(d.Year, d.Month, d.Day, t.Hour, t.Minute, t.Second, d.TimezoneMinutes ?? t.TimezoneMinutes);
     }
 
@@ -106,7 +106,7 @@ internal static class DateTimeFunctions
             else
             {
                 if (z.Seconds % 60m != 0 || Math.Abs(z.Seconds) > 14 * 3600m)
-                    throw new XPathException("FODT0003", $"{fn}: invalid timezone duration {z.StringValue}");
+                    throw new XPathDynamicException("FODT0003", $"{fn}: invalid timezone duration {z.StringValue}");
                 tz = (int)(z.Seconds / 60m);
             }
         }

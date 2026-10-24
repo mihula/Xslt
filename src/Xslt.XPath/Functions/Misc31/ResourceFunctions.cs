@@ -25,11 +25,11 @@ internal static class ResourceFunctions
     /// <summary>Resolves the href against the static base URI; FOUT1170 when it is not a usable absolute URI or has a fragment.</summary>
     private static string Absolute(DynamicContext c, string href, string fn)
     {
-        if (href.Contains('#')) throw new XPathException("FOUT1170", $"{fn}: the URI \"{href}\" contains a fragment identifier");
-        if (!Uri.TryCreate(href, UriKind.RelativeOrAbsolute, out var u)) throw new XPathException("FOUT1170", $"{fn}: invalid URI \"{href}\"");
+        if (href.Contains('#')) throw new XPathDynamicException("FOUT1170", $"{fn}: the URI \"{href}\" contains a fragment identifier");
+        if (!Uri.TryCreate(href, UriKind.RelativeOrAbsolute, out var u)) throw new XPathDynamicException("FOUT1170", $"{fn}: invalid URI \"{href}\"");
         if (u.IsAbsoluteUri) return href;
         if (c.Static.BaseUri is { } b && Uri.TryCreate(b, UriKind.Absolute, out var bu) && Uri.TryCreate(bu, href, out var r)) return r.IsFile ? r.AbsoluteUri : r.ToString();
-        throw new XPathException("FOUT1170", $"{fn}: the relative URI \"{href}\" cannot be resolved: there is no base URI");
+        throw new XPathDynamicException("FOUT1170", $"{fn}: the relative URI \"{href}\" cannot be resolved: there is no base URI");
     }
 
     private static string Retrieve(DynamicContext c, ISequence[] a, string fn)
@@ -63,7 +63,7 @@ internal static class ResourceFunctions
         if (a.Length > 1) Conv.StringOpt(a[1], fn);
         if (href == null) return XsBoolean.False;
         try { Retrieve(c, a, fn); return XsBoolean.True; }
-        catch (XPathException e) when (e.ErrorCode is "FOUT1170" or "FOUT1190" or "FOUT1200") { return XsBoolean.False; }
+        catch (XPathDynamicException e) when (e.ErrorCode is "FOUT1170" or "FOUT1190" or "FOUT1200") { return XsBoolean.False; }
     }
 
     internal static ISequence SplitLines(string text)
@@ -108,12 +108,12 @@ internal static class ResourceFunctions
         if (uri != null)
         {
             if (!Uri.TryCreate(uri, UriKind.RelativeOrAbsolute, out var u) || uri.Contains('\\') || uri.Contains(" ") || HasBadEscape(uri))
-                throw new XPathException("FODC0004", $"{fn}: invalid URI \"{uri}\"");
+                throw new XPathDynamicException("FODC0004", $"{fn}: invalid URI \"{uri}\"");
             abs = u.IsAbsoluteUri ? uri
                 : c.Static.BaseUri is { } b && Uri.TryCreate(b, UriKind.Absolute, out var bu) && Uri.TryCreate(bu, uri, out var r) ? r.ToString() : uri;
         }
         var items = c.CollectionResolver?.Invoke(abs)
-            ?? throw new XPathException("FODC0002", abs == null ? $"{fn}: no default collection is available" : $"{fn}: collection \"{abs}\" is not available");
+            ?? throw new XPathDynamicException("FODC0002", abs == null ? $"{fn}: no default collection is available" : $"{fn}: collection \"{abs}\" is not available");
         var res = new Seq.Builder();
         foreach (var item in items)
         {

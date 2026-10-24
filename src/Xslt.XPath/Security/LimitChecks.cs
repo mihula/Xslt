@@ -9,6 +9,12 @@ namespace Xslt.XPath.Security;
 /// </summary>
 internal static class LimitChecks
 {
+    /// <summary>XSEC0004 when <paramref name="token"/> was cancelled (the compile-time check of RT-05); one flag read otherwise.</summary>
+    public static void ThrowIfCancelled(CancellationToken token)
+    {
+        if (token.IsCancellationRequested) throw SecurityPolicyException.Cancelled("The compilation was cancelled");
+    }
+
     /// <summary>The string length limit of the active policy, or null.</summary>
     public static long? MaxString(DynamicContext c) => c.Limits?.MaxStringLength;
 

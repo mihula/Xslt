@@ -1,4 +1,5 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.S8b;
 
@@ -11,7 +12,7 @@ public class KeyAndGroupingCompositeTests
     {
         var sheet = $"<xsl:stylesheet version='3.0' xmlns:xsl='{T.XslNs}' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='xs'>{decls}</xsl:stylesheet>";
         var r = T.Run(sheet, xml, options: V30);
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private static string? Code(string decls, string xml = "<doc/>")

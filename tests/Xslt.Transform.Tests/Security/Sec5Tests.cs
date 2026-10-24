@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -11,12 +12,12 @@ public sealed class Sec5Tests
     private static string Run(string body, SecurityLimits? limits = null, SecurityPolicy? policy = null)
     {
         var o = new XsltCompilerOptions();
-        if (policy != null) o.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) o.Security = SecurityPolicyBuilder.From(policy);
         if (limits != null) o.Security.Limits = limits;
         var t = T.Compile(T.Body(body), o).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private static string Code(string body, SecurityLimits? limits = null)

@@ -5,6 +5,7 @@ using System.Text;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 
@@ -42,16 +43,16 @@ internal static class H
     /// <summary>Restricted, with the dynamic features on (to exercise nested runs under the other limits).</summary>
     public static SecurityPolicy RestrictedWithDynamic => SecurityPolicy.Restricted with { Features = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform };
 
-    public static string Serialize(XdmResult r) => r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+    public static string Serialize(XdmResult r) => r.Serialize(r.Output with { OmitXmlDeclaration = true });
 
     /// <summary>Compiles and runs <paramref name="xsl"/> under <paramref name="policy"/> (null: the library default, `Restricted` since SEC10a) and returns the serialized result.</summary>
     public static string Out(string xsl, SecurityPolicy? policy = null, string xml = "<doc/>", Action<XsltTransformation>? setup = null, string baseUri = "file:///test/main.xsl", CancellationToken token = default)
     {
         var options = new XsltCompilerOptions();
-        if (policy != null) options.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) options.Security = SecurityPolicyBuilder.From(policy);
         var t = T.Compile(xsl, options, baseUri).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-        if (policy != null) t.Security = XsltSecurityOptions.From(policy);
+        if (policy != null) t.Security = SecurityPolicyBuilder.From(policy);
         setup?.Invoke(t);
         return Serialize(token == default ? t.Transform() : t.Transform(token));
     }

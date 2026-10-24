@@ -2,6 +2,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Extensions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 

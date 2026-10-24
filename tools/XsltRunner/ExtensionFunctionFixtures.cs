@@ -1,5 +1,6 @@
 using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace XsltRunner;
 
@@ -78,7 +79,7 @@ public static class ExtensionFunctionFixtures
 
         /// <summary>A host exception that chooses its W3C-style code: passes through unchanged.</summary>
         [XPathFunction("fail-with-code")]
-        public static string FailWithCode(string code) => throw new XPathException(code, "fixture failure");
+        public static string FailWithCode(string code) => throw new XPathDynamicException(code, "fixture failure");
 
         /// <summary>Not visible to dynamically evaluated code (the default).</summary>
         [XPathFunction("hidden-from-evaluate")]

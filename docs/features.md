@@ -9,9 +9,9 @@ A fully managed .NET 10 implementation of XSLT 2.0 / 3.0 and XPath 2.0 / 3.1, wr
 | Assembly | Role | Main entry points |
 | --- | --- | --- |
 | `Xslt.XPath` | XPath 2.0/3.1, Functions and Operators, data model, serializer, streaming cursor | `XPathExpression.Compile`, `StaticContext`, `DynamicContext`, `XdmTreeBuilder`, `XdmSequence` |
-| `Xslt.Transform` | XSLT compiler and transformer on top of it | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `XsltSecurityOptions` |
+| `Xslt.Transform` | XSLT compiler and transformer on top of it | `XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`, `SecurityPolicyBuilder` |
 
-Shape of the API: compile once, run many times. `XPathExpression` and `XsltExecutable` are immutable and thread-safe; per-run state (context item, parameters, resolvers, handlers) lives in a `DynamicContext` or in an `XsltTransformation` created with `executable.CreateTransformation()`. Errors carry W3C codes (`XPathStaticException`, `XPathException`, `XsltStaticException`, `XsltDynamicException`; see [architecture.md](architecture.md#error-model)). The library is not on NuGet yet; reference the projects (README, Quick start). Design: [architecture.md](architecture.md), [xslt-architecture.md](xslt-architecture.md).
+Shape of the API: compile once, run many times. `XPathExpression` and `XsltExecutable` are immutable and thread-safe; per-run state (context item, parameters, resolvers, handlers) lives in a `DynamicContext` or in an `XsltTransformation` created with `executable.CreateTransformation()`. Errors carry W3C codes (`XPathStaticException`, `XPathDynamicException`, `XsltStaticException`, `XsltDynamicException`; see [architecture.md](architecture.md#error-model)). The library is not on NuGet yet; reference the projects (README, Quick start). Design: [architecture.md](architecture.md), [xslt-architecture.md](xslt-architecture.md).
 
 ## 2. Feature areas
 
@@ -109,11 +109,11 @@ On the orders document above this prints `{"total":22,"count":3}`. Dynamic error
 
 ### 2.6 Serialization
 
-Methods `xml`, `xhtml`, `html` (4.01), `text`, `json` and `adaptive`, with indentation, `cdata-section-elements`, DOCTYPE, `item-separator`, Unicode normalization and character maps, plus parameter documents (`output:serialization-parameters`) for `fn:serialize` and `xsl:result-document`. `XdmResult.Serialize()` (to a string or a `TextWriter`) applies the stylesheet's `xsl:output`; `Serialize(SerializationParameters)` overrides it, and `XdmResult.Document` gives the result tree without serializing. Encoding is a label plus a representability check, because the result is a .NET string. HTML5 output is only partial (DOCTYPE and version check); XML 1.1 output is not supported. Detail: [xslt-architecture.md](xslt-architecture.md#output-and-serialization), [spec-coverage.md](spec-coverage.md#serialization-31).
+Methods `xml`, `xhtml`, `html` (4.01), `text`, `json` and `adaptive`, with indentation, `cdata-section-elements`, DOCTYPE, `item-separator`, Unicode normalization and character maps, plus parameter documents (`output:serialization-parameters`) for `fn:serialize` and `xsl:result-document`. `XdmResult.Serialize()` (to a string or a `TextWriter`) applies the stylesheet's `xsl:output`; `Serialize(Xslt.XPath.Serialization31.SerializationParameters)` overrides it (the one serialization parameter type of the library; start from `XdmResult.Serialization` or `new SerializationParameters { ... }`), and `XdmResult.Document` gives the result tree without serializing. Encoding is a label plus a representability check, because the result is a .NET string. HTML5 output is only partial (DOCTYPE and version check); XML 1.1 output is not supported. Detail: [xslt-architecture.md](xslt-architecture.md#output-and-serialization), [spec-coverage.md](spec-coverage.md#serialization-31).
 
 ### 2.7 Security
 
-Safe by default for untrusted stylesheets and documents; all options are in `XsltSecurityOptions` (`XsltCompilerOptions.Security`, overridable per run with `XsltTransformation.Security`). Defaults: only the internal DTD subset is parsed (no external entities), entity expansion is capped, file reads are limited to the stylesheet directory, the context document directory and `AllowedDirectories`, there is no network access, and `xsl:result-document` writes only under the output base. `xsl:evaluate` can be switched off with `AllowDynamicEvaluation = false`. Violations raise XSEC0001.
+Safe by default for untrusted stylesheets and documents; all options are in `SecurityPolicyBuilder` (`XsltCompilerOptions.Security`, overridable per run with `XsltTransformation.Security`). Defaults: only the internal DTD subset is parsed (no external entities), entity expansion is capped, file reads are limited to the stylesheet directory, the context document directory and `AllowedDirectories`, there is no network access, and `xsl:result-document` writes only under the output base. `xsl:evaluate` can be switched off with `AllowDynamicEvaluation = false`. Violations raise XSEC0001.
 
 ```csharp
 var options = new XsltCompilerOptions { AllowDynamicEvaluation = false };
@@ -121,6 +121,8 @@ options.Security.FileAccess = FileAccessMode.Deny;
 options.Security.Dtd = DtdMode.Prohibit;
 // doc('x.xml') in a stylesheet compiled with these options fails with XSEC0001
 ```
+
+`DtdMode` and `FileAccessMode` are in the namespace `Xslt.XPath.Security`.
 
 CPU and memory exhaustion by stylesheet logic is out of scope. Full model: [security.md](security.md).
 

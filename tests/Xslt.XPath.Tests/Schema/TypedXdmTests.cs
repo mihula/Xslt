@@ -381,7 +381,7 @@ public class AnnotatedValueLeakTests
     {
         var expr = XPathExpression.Compile(xpath, Typed.WithoutVariableCheck());
         try { return Str(expr.Evaluate(new DynamicContext(null).SetVariable(V, value))); }
-        catch (XPathException e) { return "ERR:" + e.ErrorCode; }
+        catch (XPathDynamicException e) { return "ERR:" + e.ErrorCode; }
     }
 
     private static IAtomicValue Labelled(string expr, string type)

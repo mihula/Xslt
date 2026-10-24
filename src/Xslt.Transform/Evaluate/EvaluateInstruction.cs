@@ -9,6 +9,7 @@ using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Evaluate;
 
@@ -98,7 +99,7 @@ internal sealed class EvaluateInstruction : Instruction
                 lib.Register(name, arity, (dc, args) =>
                 {
                     try { return fn(dc, args); }
-                    catch (XsltDynamicException e) when (e.ErrorCode == "XTTE0790") { throw new XPathException("XPTY0004", e.Message.Replace("XTTE0790: ", "")); }
+                    catch (XsltDynamicException e) when (e.ErrorCode == "XTTE0790") { throw new XPathDynamicException("XPTY0004", e.Message.Replace("XTTE0790: ", "")); }
                 });
             }
             if (full.TryGetSignature(name, arity, out var signature)) lib.RegisterSignature(name, arity, signature);
@@ -110,7 +111,7 @@ internal sealed class EvaluateInstruction : Instruction
     {
         if (ctx.Run.DynamicEvaluationDisabled) throw new XsltDynamicException("XTDE3175", "xsl:evaluate is disabled");
         string text = XsltFunctionSet.StringArg(_xpath.Evaluate(ctx.Dc), "xsl:evaluate")
-            ?? throw new XPathException("XPTY0004", "xsl:evaluate: the xpath attribute is the empty sequence");
+            ?? throw new XPathDynamicException("XPTY0004", "xsl:evaluate: the xpath attribute is the empty sequence");
 
         // The parameters of the expression: the xsl:with-param children, overridden by the with-params map (a map keyed by xs:QName).
         var values = new Dictionary<QName, ISequence>();
@@ -118,7 +119,7 @@ internal sealed class EvaluateInstruction : Instruction
         if (_withParams != null)
         {
             var map = _withParams.Evaluate(ctx.Dc);
-            if (map.Count != 1 || map[0] is not XdmMap m) throw new XPathException("XPTY0004", "xsl:evaluate: with-params must be a single map");
+            if (map.Count != 1 || map[0] is not XdmMap m) throw new XPathDynamicException("XPTY0004", "xsl:evaluate: with-params must be a single map");
             foreach (var entry in m.Entries)
             {
                 if (entry.Key is not XsQName q) throw new XsltDynamicException("XTTE3165", $"xsl:evaluate: a key of the with-params map is not an xs:QName but {entry.Key.Type}");

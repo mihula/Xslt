@@ -1,6 +1,7 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Grouping;
 
@@ -17,11 +18,11 @@ internal static class GroupFunctions
     {
         l.RegisterFn("current-group", 0, 0, static (c, _) =>
             (c.InvokedThroughItem is { Local: "current-group" } && AbsentIsError(c)
-                ? throw new XPathException("XTDE1061", "current-group() cannot be called through a function item") : DynamicState.From(c).CurrentGroup)
-            ?? (AbsentIsError(c) ? throw new XPathException("XTDE1061", "current-group() was called but there is no current group") : Seq.Empty));
+                ? throw new XPathDynamicException("XTDE1061", "current-group() cannot be called through a function item") : DynamicState.From(c).CurrentGroup)
+            ?? (AbsentIsError(c) ? throw new XPathDynamicException("XTDE1061", "current-group() was called but there is no current group") : Seq.Empty));
         l.RegisterFn("current-grouping-key", 0, 0, static (c, _) =>
             (ISequence?)(c.InvokedThroughItem is { Local: "current-grouping-key" } && AbsentIsError(c)
-                ? throw new XPathException("XTDE1071", "current-grouping-key() cannot be called through a function item") : DynamicState.From(c).CurrentGroupingKey)
-            ?? (AbsentIsError(c) ? throw new XPathException("XTDE1071", "current-grouping-key() was called but there is no current grouping key") : Seq.Empty));
+                ? throw new XPathDynamicException("XTDE1071", "current-grouping-key() cannot be called through a function item") : DynamicState.From(c).CurrentGroupingKey)
+            ?? (AbsentIsError(c) ? throw new XPathDynamicException("XTDE1071", "current-grouping-key() was called but there is no current grouping key") : Seq.Empty));
     }
 }

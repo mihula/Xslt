@@ -2,6 +2,7 @@ using System.Globalization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Formatting;
 
@@ -40,7 +41,7 @@ internal static class FormattingFunctions
         });
     }
 
-    internal static XPathException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
+    internal static XPathDynamicException TypeError(string fn, string message) => new("XPTY0004", $"fn:{fn}: {message}");
 
     private static IAtomicValue? Single(ISequence arg, string fn)
     {

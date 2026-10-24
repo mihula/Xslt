@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Xml;
 using Xslt.XPath.Extensions.Invoker;
 using Xslt.XPath.Extensions.Mapping;
@@ -106,6 +107,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// (<c>IEnumerable&lt;T&gt;</c>, <c>IReadOnlyList&lt;T&gt;</c>, <c>List&lt;T&gt;</c> ...) of the scalar ones (occurrence <c>*</c>). A first parameter of
     /// type <see cref="ExtensionContext"/> is injected and is not an XPath parameter.
     /// </summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Function(string namespaceUri, string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(function);
@@ -245,6 +248,8 @@ public sealed partial class ExtensionNamespaceBuilder
     public string NamespaceUri => _namespace;
 
     /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function"/>.</summary>
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionNamespaceBuilder Function(string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)
     {
         _owner.AddDelegate(_namespace, name, function, configure);

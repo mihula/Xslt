@@ -3,6 +3,7 @@ using Xslt.Schema;
 using Xslt.Schema.Loading;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -36,8 +37,8 @@ public class SC11cSchemaTests
     private static string ErrorOf(string query, XQueryCompiler? compiler = null)
     {
         try { Run(query, compiler); return "no error"; }
-        catch (XPathException e) { return e.ErrorCode; }
-        catch (Xslt.XPath.Parsing.XPathStaticException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
+        catch (Xslt.XPath.XPathStaticException e) { return e.ErrorCode; }
     }
 
     [Fact]

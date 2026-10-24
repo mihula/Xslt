@@ -23,7 +23,7 @@ public static class SecurityErrorCodes
 }
 
 /// <summary>A security policy violation (codes XSEC0001 to XSEC0006, see <see cref="SecurityErrorCodes"/>). Not recoverable by <c>xsl:try</c>.</summary>
-public sealed class SecurityPolicyException : XPathException
+public sealed class SecurityPolicyException : XPathDynamicException
 {
     /// <summary>Creates the exception for one of the <see cref="SecurityErrorCodes"/>.</summary>
     public SecurityPolicyException(string errorCode, string message) : base(errorCode, message) { }

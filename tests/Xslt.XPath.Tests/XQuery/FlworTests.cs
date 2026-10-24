@@ -18,7 +18,7 @@ public class FlworTests
     {
         try { Run(q); }
         catch (XPathStaticException e) { return e.ErrorCode; }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         return "none";
     }
 

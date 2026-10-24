@@ -4,6 +4,26 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Breaking: naming and consistency pass (api-review step 10, owner decision Q2 = A)
+
+One breaking pre-1.0 change (versions stay `0.x` previews). Each row is its own commit; the API baselines in `tests/Xslt.ApiSurface.Tests/api-baseline/` show only these moves.
+
+| Old | New |
+| --- | --- |
+| `Xslt.Transform.DtdMode`, `Xslt.Transform.FileAccessMode` (declared in the `Xslt.XPath` assembly) | `Xslt.XPath.Security.DtdMode`, `Xslt.XPath.Security.FileAccessMode` (add `using Xslt.XPath.Security;`) |
+| `Xslt.Transform.XsltSecurityOptions` (in the `Xslt.Transform` assembly) | `Xslt.XPath.Security.SecurityPolicyBuilder` (in the `Xslt.XPath` assembly, so XQuery and schema hosts can use it too). Same members; an empty builder is still `Legacy`, not `Restricted` (SECREV2-7 is undecided) |
+| `Xslt.XPath.Xdm.XPathErrorException`, `Xslt.XPath.Xdm.ErrorLocation` | `Xslt.XPath.XPathErrorException`, `Xslt.XPath.ErrorLocation` (root namespace; add `using Xslt.XPath;`). `ErrorName` is now a `QName` that is never null (the `err` namespace unless set); it was `QName?` |
+| `Xslt.XPath.Xdm.XPathException` | `Xslt.XPath.XPathDynamicException` (same behaviour; not sealed because `SecurityPolicyException` derives from it) |
+| `Xslt.XPath.Parsing.XPathStaticException` | `Xslt.XPath.XPathStaticException` |
+| `Xslt.Transform.Serialization.SerializationParameters` (record, public) | internal (renamed `OutputParameters`); the one public type is `Xslt.XPath.Serialization31.SerializationParameters` (a mutable class, defaults of `fn:serialize`: `OmitXmlDeclaration` true) |
+| `XdmResult.Serialization` (record, `with` expressions) | returns a new `Serialization31.SerializationParameters` with the effective values of `xsl:output`; use `XdmResult.Serialize(new SerializationParameters { ... })` instead of `r.Serialize(r.Serialization with { ... })` |
+| `XdmResult.Serialize(Transform.Serialization.SerializationParameters)`, `XsltTransformation.ResultDocumentWriter` (`Func<Uri, record, TextWriter>`) | the same members with `Serialization31.SerializationParameters`. Everything set on the object counts as specified, so the output method is not chosen from the shape of the result tree any more (the class default is `xml`); `version`, `html-version` and `item-separator` count as specified only when set |
+| public constructor `XdmResult(XdmDocument, SerializationParameters)` | internal |
+| `XQueryCompiler.CompileLibrary(string, string)` | `CompileLibrary(string, string, CancellationToken)` (source compatible, binary incompatible) |
+
+New API in the same pass: `XsltCompiler.Compile(string)`, `Compile(TextReader)`, `Compile(Uri)` and a `CancellationToken` variant of every compile entry point (`XsltCompiler`, `XQueryCompiler.Compile/CompileLibrary`, `XPathExpression.Compile`; `XSEC0004`, partial RT-05). `XsltCompiler` compiles with a snapshot of the options object (changes after `Compile` no longer reach the executable). `UriPolicy` has value equality (lists compared element by element), so equal policies built separately are equal; `SecurityPolicy` and the other records follow. `XPathErrorException.ErrorName` is never null. The extension function builder's registration methods carry `[RequiresDynamicCode]`/`[RequiresUnreferencedCode]`. Static expressions of a stylesheet now run under the step and time limits of the policy (they had no budget).
+
+
 ### Breaking: the public API is cut down to the designed surface (API freeze pass, steps 4 to 9)
 
 The public surface of the four packages shrinks from 290 to 141 public types (nested types included). Everything the review classified as accidental is now `internal`: the parsers and the evaluator (`XPathParser`, `XQueryParser`, `XPathEvaluator`, `Coercion`, `AtomicMap`, `XQueryStaticSettings`), the function library and modules (`FunctionLibrary`, `XPathFunction`, `FunctionRegistry`, the `*FunctionsModule` classes), the formatting engines and `DecimalFormat`, `RegexTranslator`, the hook interfaces and registries (`ITransformHook`, `IXmlParserHook`, `ISerializerHook`, ...), the schema seam (`ISchemaContext`, `ISchemaType`, ...) and the component model, content models, simple types and validation plumbing of `Xslt.Schema`, `Seq`, `Atomics`, `NodeAxes`, `ArraySequence`, the function item subclasses, `ExecutionBudget`, `Serializer31`, `LanguageFeatures`, `IResultSink`, `NodeSerialization`, `PostureProbe`, `StreamSelect` and the token-source and window layers of the streaming cursor.

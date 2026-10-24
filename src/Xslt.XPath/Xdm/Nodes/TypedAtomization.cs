@@ -29,7 +29,7 @@ internal static class TypedAtomization
             {
                 case ComplexContentKind.Empty: return;
                 case ComplexContentKind.ElementOnly:
-                    throw new XPathException("FOTY0012", $"The element has element-only content of type {Describe(type)}: it has no typed value");
+                    throw new XPathDynamicException("FOTY0012", $"The element has element-only content of type {Describe(type)}: it has no typed value");
                 case ComplexContentKind.Simple when type.SimpleContentType is { } content:
                     AppendOfType(n, content, ref b);
                     return;
@@ -45,7 +45,7 @@ internal static class TypedAtomization
         }
         string lexical = n.StringValue;
         if (!type.TryValidate(lexical, Resolver(n), out var values, out var error))
-            throw new XPathException("FORG0001", $"The value \"{lexical}\" does not conform to its type annotation {Describe(type)}: {error}");
+            throw new XPathDynamicException("FORG0001", $"The value \"{lexical}\" does not conform to its type annotation {Describe(type)}: {error}");
         foreach (var v in values) b.Add(v);
     }
 
@@ -56,7 +56,7 @@ internal static class TypedAtomization
         Append(n, ref b);
         var s = b.ToSequence();
         if (s.Count == 1) return (IAtomicValue)s[0];
-        throw new XPathException("XPTY0004", s.Count == 0
+        throw new XPathDynamicException("XPTY0004", s.Count == 0
             ? "The typed value of the node is the empty sequence where a single atomic value is required"
             : $"The typed value of the node is a sequence of {s.Count} values where a single atomic value is required");
     }

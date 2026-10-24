@@ -32,7 +32,7 @@ public class StandaloneRootTests
 
     private static string Capture(Action a)
     {
-        try { a(); } catch (XPathException ex) { return ex.ErrorCode; }
+        try { a(); } catch (XPathDynamicException ex) { return ex.ErrorCode; }
         return "NO-ERROR";
     }
 

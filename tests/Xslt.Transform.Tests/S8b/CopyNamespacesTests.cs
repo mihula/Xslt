@@ -15,7 +15,7 @@ public class CopyNamespacesTests
     {
         var sheet = $"<xsl:stylesheet version='3.0' xmlns:xsl='{T.XslNs}' xmlns:f='urn:f' xmlns:xs='http://www.w3.org/2001/XMLSchema' exclude-result-prefixes='f xs'>{decls}{Fn}</xsl:stylesheet>";
         var r = T.Run(sheet, "<doc/>", options: V30);
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     private const string Report = "<out><xsl:for-each select='$cap//*'><e n='{local-name()}' ns='{f:ns(.)}'/></xsl:for-each></out>";

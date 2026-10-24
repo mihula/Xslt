@@ -1,4 +1,6 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.S8e;
 
@@ -163,7 +165,7 @@ public class S8eTests
             var inUri = new Uri(Path.Combine(dir, "in.xml")).AbsoluteUri;
             var sheet = Sheet($"<xsl:template match=\"/\"><xsl:variable name=\"a\" select=\"doc('{inUri}')\"/><xsl:result-document href=\"{inUri}\"><boo/></xsl:result-document></xsl:template>");
             string? code = null;
-            try { T.Run(sheet, "<doc/>", t => { t.BaseOutputUri = new Uri("file:///test/out.xml"); t.Security = XsltSecurityOptions.Permissive; }, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.Permissive }); }
+            try { T.Run(sheet, "<doc/>", t => { t.BaseOutputUri = new Uri("file:///test/out.xml"); t.Security = SecurityPolicyBuilder.Permissive; }, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = SecurityPolicyBuilder.Permissive }); }
             catch (XPathErrorException e) { code = e.ErrorCode; }
             Assert.Equal("XTDE1500", code);
         }

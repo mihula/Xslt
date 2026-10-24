@@ -441,7 +441,7 @@ var set = new ExtensionFunctionSetBuilder()
 | `function-available('acme:internal'), function-available('acme:safe')` in the stylesheet | `true true` |
 | `count(function-lookup(QName('urn:acme:fn', 'internal'), 1))`, the same for `safe`, inside `xsl:evaluate` | `0 1` |
 
-Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. Since SEC10a the default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = XsltSecurityOptions.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
+Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. Since SEC10a the default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = SecurityPolicyBuilder.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
 
 ## Using the set from XQuery
 
@@ -461,7 +461,7 @@ var result = exe.Evaluate((IItem?)null);   // hello-world
 
 ## Security
 
-The security model in one paragraph: **extension functions are trusted host code.** The file and network policy (`XsltSecurityOptions`, `SecurityPolicy`) governs what the engine reads on behalf of the stylesheet; it does not constrain what C# code does on its own. A stylesheet author can call every registered function, so an untrusted stylesheet should only run against a set the host is willing to expose. The controls the engine gives the host:
+The security model in one paragraph: **extension functions are trusted host code.** The file and network policy (`SecurityPolicyBuilder`, `SecurityPolicy`) governs what the engine reads on behalf of the stylesheet; it does not constrain what C# code does on its own. A stylesheet author can call every registered function, so an untrusted stylesheet should only run against a set the host is willing to expose. The controls the engine gives the host:
 
 | Control | What it does |
 | --- | --- |
@@ -477,13 +477,13 @@ The security model in one paragraph: **extension functions are trusted host code
 
 ### Errors from host code
 
-Any exception thrown by host code, except `OperationCanceledException` and out-of-memory, becomes the dynamic error `XEXT0001`. It is catchable by `xsl:try`/`xsl:catch` (and XQuery `try/catch`); the original exception is the `InnerException` of the engine exception for in-process logging. To raise your own error code, throw `XPathException(code, message)`: it passes through unchanged and is catchable as well.
+Any exception thrown by host code, except `OperationCanceledException` and out-of-memory, becomes the dynamic error `XEXT0001`. It is catchable by `xsl:try`/`xsl:catch` (and XQuery `try/catch`); the original exception is the `InnerException` of the engine exception for in-process logging. To raise your own error code, throw `XPathDynamicException(code, message)`: it passes through unchanged and is catchable as well.
 
 ```csharp
 var set = new ExtensionFunctionSetBuilder()
     .Function("urn:acme:fn", "parse-int", (string s) => int.Parse(s))                                  // throws FormatException
     .Function("urn:acme:fn", "checked", new Func<string, string>(s =>
-        throw new XPathException("ACME0001", "invalid order " + s)))                                   // own error code
+        throw new XPathDynamicException("ACME0001", "invalid order " + s)))                                   // own error code
     .Build();
 ```
 
@@ -520,7 +520,7 @@ var set = new ExtensionFunctionSetBuilder()
 | Situation | Code | Catchable by `xsl:try` |
 | --- | --- | --- |
 | host code threw | `XEXT0001` | yes |
-| host code threw `XPathException(code, ...)` | that code | yes |
+| host code threw `XPathDynamicException(code, ...)` | that code | yes |
 | result not convertible | `XEXT0002` | yes |
 | call denied (untrusted read, `use-when` call of a non-deterministic function) | `XEXT0003` | yes (at compile time in `use-when`: a static error) |
 | instance method without instance | `XEXT0016` | yes |
@@ -606,6 +606,10 @@ var set = new ExtensionFunctionSetBuilder()
 
 Today the declaration only keeps the analysis from reporting `Unknown`: the streaming executor accepts no prefixed function in a streamed body, so even a `Motionless` call runs in memory. No node is ever handed to a host function while streaming. See [streaming-analysis.md](streaming-analysis.md) and [streaming-execution.md](streaming-execution.md).
 
+## Trimming and native AOT
+
+The assemblies are not marked trimmable or AOT-compatible. The registration entry points are annotated so that a consumer who publishes trimmed or AOT gets the warning at the call: the typed `Function<...>(Func<...>)` overloads carry `[RequiresDynamicCode]` (the call is bound with expression trees compiled at run time), and the overloads that take a `Delegate`, a `MethodInfo` or a `Type`, `Type<T>(...)` and `AddAssembly(...)` carry `[RequiresUnreferencedCode]` as well (host types and members are discovered and mapped by reflection, so keep them). Nothing else in the public surface needs dynamic code. XPath, XQuery and XSLT without host extension functions do not use reflection over host types. Marking the assemblies `IsTrimmable` and `IsAotCompatible` is open: it needs a trim-analyzer pass over the whole library.
+
 ## Performance
 
 - **Invokers.** At `Build()` each function gets a plan; the invoker is compiled lazily on the first call with an expression tree (`ExtensionInvokerMode.Compiled`, the default) and falls back to a reflection invoker where dynamic code is unavailable (`RuntimeFeature.IsDynamicCodeCompiled` false). `InvokerMode(ExtensionInvokerMode.Reflection)` selects the reflection invoker explicitly. NativeAOT is not a target. The reflection invoker is about 4 times slower and allocates about 3 times more per call (1.6 us and 208 bytes against 0.4 us and 64 bytes for a string function); results are identical.
@@ -654,7 +658,7 @@ Registration codes are the `ErrorCode` of an `ExtensionRegistrationException` (t
 
 | Code | When | Typical cause and fix |
 | --- | --- | --- |
-| `XEXT0001` | run time | Host code threw. Look at the `InnerException` in-process; raise `ExceptionDetail` while debugging; throw `XPathException(code, message)` for a code of your own |
+| `XEXT0001` | run time | Host code threw. Look at the `InnerException` in-process; raise `ExceptionDetail` while debugging; throw `XPathDynamicException(code, message)` for a code of your own |
 | `XEXT0002` | run time | The result cannot be converted to the declared type: `null` for a mandatory result (declare `string?`, with an explicit lambda return type) or an unmappable value |
 | `XEXT0003` | run time or compile time | Denied: an untrusted function used `ResolveReadAccess`/`OpenRead` (register `Trusted()`), or a non-deterministic or focus-dependent function was called in `use-when` (mark `Deterministic()`, or `AvailableInUseWhen(true)`) |
 | `XEXT0010` | registration | A .NET type in a signature is not mapped (host type without a mapper, `ulong`, `BigInteger`, `ref`/`out`, open generic method), an `[XPathType]` or `Returns` override the type cannot hold, or an unknown XDM type name (including user-defined schema types) |
@@ -772,7 +776,7 @@ and `log` holds `audit: rate 0.21 applied`. The same executable rendered concurr
 - **XQuery:** a module loaded from an XSLT run with `fn:load-xquery-module` receives no host functions (an XQuery host gets the dynamic-visible subset, see [Using the set from XQuery](#using-the-set-from-xquery)); static typing and extension instructions are not provided.
 - **Nested `fn:transform` runs** receive neither the function set nor `Services`.
 - **Source generator** for the invokers and NativeAOT: not a target (the reflection invoker is the fallback).
-- **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathException` with the code you need.
+- **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathDynamicException` with the code you need.
 
 ## Where things live
 

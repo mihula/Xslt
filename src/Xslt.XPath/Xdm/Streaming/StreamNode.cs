@@ -8,7 +8,7 @@ namespace Xslt.XPath.Xdm.Streaming;
 /// the validity rules: text/comment/PI handles die when the cursor moves; element/document handles live while the
 /// element is open; attribute handles live while their owner is open. Every member except identity operations
 /// (<see cref="CompareDocumentOrder"/>, <see cref="IsSameNode"/>, <see cref="IsAlive"/>, <see cref="Kind"/>) throws
-/// XPathException XTDE3365 on a dead handle.
+/// XPathDynamicException XTDE3365 on a dead handle.
 /// </summary>
 public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
 {

@@ -1,6 +1,7 @@
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 
@@ -235,7 +236,7 @@ public sealed class CallerSuppliedBaseUriTests : IDisposable
         string Compile(string import)
         {
             var options = new XsltCompilerOptions { SchemaAware = true };
-            if (Policy(policy) is { } p) options.Security = XsltSecurityOptions.From(p);
+            if (Policy(policy) is { } p) options.Security = SecurityPolicyBuilder.From(p);
             try { T.Compile($"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{H.Xsl}\">{import}<xsl:template match=\"/\"><o/></xsl:template></xsl:stylesheet>", options, Main); return "compiled " + Secret; }
             catch (XPathErrorException e) { return e.ErrorCode; }
         }

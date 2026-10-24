@@ -4,6 +4,7 @@ using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
+using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
@@ -433,7 +434,7 @@ public class XQueryPrologTests
     public void StaticErrorsAreXPathStaticExceptions()
     {
         Assert.Throws<XPathStaticException>(() => new XQueryCompiler().Compile("declare variable $x := 1; declare variable $x := 1; 1"));
-        Assert.Throws<XPathException>(() => Run("declare variable $x external; $x"));
+        Assert.Throws<XPathDynamicException>(() => Run("declare variable $x external; $x"));
     }
 
     [Theory]

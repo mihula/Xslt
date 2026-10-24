@@ -12,7 +12,7 @@ This is **not** XSLT 3.0 streaming execution (the static analysis lives in the X
 - **Window state.** The only thing the cursor remembers is an ancestor stack of pooled frames (element name, sequence number, position among siblings, child counters, and a 64-bit mask scratch used by `StreamSelect`). Frames are reused; after warm-up no frame is allocated.
 - **Attributes and namespaces** are not snapshotted. They are read lazily from the reader while the cursor is positioned on the element, and cannot be read after it moves on.
 - **Text** of the current text node lives in a pooled `char` buffer; adjacent text, CDATA and whitespace tokens are merged into one text node using one token of look-ahead. `CurrentText` is a `ReadOnlySpan<char>` over that buffer, valid until the next movement.
-- **Handles.** `cursor.Current` is a `StreamNode`, a lightweight `INode`. Every movement bumps a *generation*. Text/comment/PI handles are valid while the generation is unchanged. Element and document handles are valid while their pooled frame has not been popped (a serial number detects reuse), that is, while the cursor is still inside that element; this is what makes `parent`, `ancestor` and `ancestor-or-self` work from the stack. Attribute handles carry their value and live while the owning element is open. Using a dead handle throws `XPathException` **XTDE3365**.
+- **Handles.** `cursor.Current` is a `StreamNode`, a lightweight `INode`. Every movement bumps a *generation*. Text/comment/PI handles are valid while the generation is unchanged. Element and document handles are valid while their pooled frame has not been popped (a serial number detects reuse), that is, while the cursor is still inside that element; this is what makes `parent`, `ancestor` and `ancestor-or-self` work from the stack. Attribute handles carry their value and live while the owning element is open. Using a dead handle throws `XPathDynamicException` **XTDE3365**.
 - **Document order.** Each node gets a global sequence number; an element's attributes are numbered right after it, before its children. `StreamNode.CompareDocumentOrder` compares those numbers.
 - **Options.** `StreamingOptions.StripWhitespace` drops whitespace-only text nodes; `SubtreeBuffering` enables `Materialize()`. Without `StripWhitespace`, pretty-printed input yields whitespace text nodes between elements (and whitespace outside the root element is always dropped).
 
@@ -132,7 +132,7 @@ using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhite
     var order = c.Current;
     Console.WriteLine(order.IsAlive);   // True
     c.Skip();
-    try { _ = order.Name; } catch (XPathException e) { Console.WriteLine(e.ErrorCode + " " + e.Message); }
+    try { _ = order.Name; } catch (XPathDynamicException e) { Console.WriteLine(e.ErrorCode + " " + e.Message); }
 }
 ```
 

@@ -35,7 +35,7 @@ public sealed class XdmArray : XdmFunctionItem
     public ISequence Get(long position)
     {
         if (position < 1 || position > _members.Length)
-            throw new XPathException("FOAY0001", $"Array index {position} is out of bounds (the array has {_members.Length} members)");
+            throw new XPathDynamicException("FOAY0001", $"Array index {position} is out of bounds (the array has {_members.Length} members)");
         return _members[(int)position - 1];
     }
 
@@ -46,7 +46,7 @@ public sealed class XdmArray : XdmFunctionItem
     {
         var atoms = Atomics.AtomizeToSequence(args[0]);
         if (atoms.Count != 1 || atoms[0] is not XsInteger i)
-            throw new XPathException("XPTY0004", "The position of an array lookup must be a single xs:integer");
+            throw new XPathDynamicException("XPTY0004", "The position of an array lookup must be a single xs:integer");
         return Get(i.Value);
     }
 

@@ -1,4 +1,5 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Serialization;
 
@@ -14,6 +15,20 @@ public class SerializationTests
     {
         try { Ser(outputs, body); return null; }
         catch (XPathErrorException e) { return e.ErrorCode; }
+    }
+
+    [Fact]
+    public void PublicSerializationParameters_AreTheOneLibraryType_AndBridgeBothWays()
+    {
+        var r = T.Run(T.Sheet("<xsl:output indent=\"yes\" omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a><b/></a></xsl:template>"));
+        Xslt.XPath.Serialization31.SerializationParameters p = r.Serialization;   // effective values of xsl:output, a new object per call
+        Assert.True(p.Indent);
+        Assert.True(p.OmitXmlDeclaration);
+        Assert.NotSame(p, r.Serialization);
+        p.Indent = false;
+        Assert.Equal("<a><b/></a>", r.Serialize(p));
+        Assert.Equal("<a>\n  <b/>\n</a>", r.Serialize());   // the result itself is unchanged
+        Assert.Equal(Decl + "<a><b/></a>", r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = false }));
     }
 
     // ---------------------------------------------------------------- output definitions
@@ -75,8 +90,8 @@ public class SerializationTests
     public void Output_ParametersKeepTheirExplicitStatus()
     {
         var r = T.Run(T.Sheet("<xsl:output indent=\"no\"/><xsl:template match=\"/\"><a/></xsl:template>"));
-        Assert.Equal(false, r.Serialization.IndentRaw);
-        Assert.Null(r.Serialization.MethodRaw);
+        Assert.Equal(false, r.Output.IndentRaw);
+        Assert.Null(r.Output.MethodRaw);
         Assert.Equal("xml", r.Serialization.Method);
     }
 

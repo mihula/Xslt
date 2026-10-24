@@ -103,7 +103,7 @@ public class StreamingCursorTests
     public void Current_throws_when_no_current_node()
     {
         using var c = C("<a/>");
-        var ex = Assert.Throws<XPathException>(() => c.Current);
+        var ex = Assert.Throws<XPathDynamicException>(() => c.Current);
         Assert.Equal("XTDE3365", ex.ErrorCode);
     }
 
@@ -158,7 +158,7 @@ public class StreamingCursorTests
         var b = c.Current;
         c.Skip();
         Assert.False(b.IsAlive);
-        Assert.Equal("XTDE3365", Assert.Throws<XPathException>(() => b.Name).ErrorCode);
+        Assert.Equal("XTDE3365", Assert.Throws<XPathDynamicException>(() => b.Name).ErrorCode);
         Assert.True(c.MoveNext());
         Assert.Equal("d", c.CurrentLocalName);
     }
@@ -183,10 +183,10 @@ public class StreamingCursorTests
         var t = c.Current;
         Assert.Equal("t", t.StringValue);
         c.MoveNext();
-        var ex = Assert.Throws<XPathException>(() => t.StringValue);
+        var ex = Assert.Throws<XPathDynamicException>(() => t.StringValue);
         Assert.Equal("XTDE3365", ex.ErrorCode);
         Assert.Contains("no longer available", ex.Message);
-        Assert.Throws<XPathException>(() => t.Parent);
+        Assert.Throws<XPathDynamicException>(() => t.Parent);
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class StreamingCursorTests
         Assert.Equal("b", b.Name.Local);
         c.MoveNext();   // d
         Assert.False(b.IsAlive);
-        Assert.Throws<XPathException>(() => b.Name);
+        Assert.Throws<XPathDynamicException>(() => b.Name);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public class StreamingCursorTests
         c.MoveNext(); c.MoveNext();
         var a = c.Current;
         c.Dispose();
-        Assert.Throws<XPathException>(() => a.Name);
+        Assert.Throws<XPathDynamicException>(() => a.Name);
     }
 
     // ---- unsupported axes / buffering
@@ -246,7 +246,7 @@ public class StreamingCursorTests
         var axis = (Axis)axisArg;
         using var c = C("<a><b/><c/></a>");
         c.MoveNext(); c.MoveNext();
-        var ex = Assert.Throws<XPathException>(() => c.Current.Select(axis));
+        var ex = Assert.Throws<XPathDynamicException>(() => c.Current.Select(axis));
         Assert.Equal("XTSE3430", ex.ErrorCode);
         Assert.Contains("streaming", ex.Message);
     }
@@ -259,7 +259,7 @@ public class StreamingCursorTests
     {
         var axis = (Axis)axisArg;
         using var c = C("<a/>");
-        var ex = Assert.Throws<XPathException>(() => new StreamSelect(c, [new StreamStep(axis, new NodeTest(NodeTestKind.AnyNode))]));
+        var ex = Assert.Throws<XPathDynamicException>(() => new StreamSelect(c, [new StreamStep(axis, new NodeTest(NodeTestKind.AnyNode))]));
         Assert.Equal("XTSE3430", ex.ErrorCode);
     }
 
@@ -269,8 +269,8 @@ public class StreamingCursorTests
         using var c = C("<a><b>x</b><c/></a>");
         c.MoveNext(); c.MoveNext(); c.MoveNext();
         var b = c.Current;
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => b.StringValue).ErrorCode);
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => b.TypedValue).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => b.StringValue).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => b.TypedValue).ErrorCode);
         Assert.True(c.MoveNext());
         Assert.Equal(NodeKind.Text, c.CurrentKind);   // nothing was consumed
     }
@@ -303,7 +303,7 @@ public class StreamingCursorTests
     {
         using var c = C("<a><b/></a>");
         c.MoveNext(); c.MoveNext();
-        var ex = Assert.Throws<XPathException>(() => c.Current.Materialize());
+        var ex = Assert.Throws<XPathDynamicException>(() => c.Current.Materialize());
         Assert.Equal("XTSE3430", ex.ErrorCode);
     }
 
@@ -343,7 +343,7 @@ public class StreamingCursorTests
     {
         using var c = C("<a/>", buffering: true);
         c.MoveNext();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => c.Current.Materialize()).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => c.Current.Materialize()).ErrorCode);
     }
 
     // ---- names, namespaces, attributes
@@ -397,7 +397,7 @@ public class StreamingCursorTests
         c.MoveNext(); c.MoveNext();
         var a = c.Current;
         c.MoveNext();
-        Assert.Equal("XTSE3430", Assert.Throws<XPathException>(() => a.Attributes.ToList()).ErrorCode);
+        Assert.Equal("XTSE3430", Assert.Throws<XPathDynamicException>(() => a.Attributes.ToList()).ErrorCode);
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 using Xslt.Transform.Streaming.Execution;
 using Xslt.XPath.Xdm;
 using Xunit;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Streaming;
 
@@ -31,13 +33,13 @@ public class StreamingExecutionTests : IDisposable
     private (string Out, XsltStreamingStats Stats) Run(string sheet, bool streaming, string? xml = null, Action<XsltTransformation>? setup = null)
     {
         var uri = WriteDoc(xml ?? Doc);
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = XsltSecurityOptions.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
-        t.Security = XsltSecurityOptions.Permissive;
+        t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
         setup?.Invoke(t);
         var r = t.Transform();
-        return (r.Serialize(r.Serialization with { OmitXmlDeclaration = true }), t.StreamingStats);
+        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
     }
 
     /// <summary>Runs in memory and streamed, asserts the same output and returns the streamed stats.</summary>
@@ -181,9 +183,9 @@ public class StreamingExecutionTests : IDisposable
     {
         var sheet = Sheet(Sd("<xsl:value-of select='count(root/rec)'/>"));
         var uri = WriteDoc();
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true, Security = XsltSecurityOptions.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
-        t.Security = XsltSecurityOptions.Permissive;
+        t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
         t.StreamResolver = _ => null;
         t.Transform();

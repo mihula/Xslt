@@ -2,6 +2,7 @@ using Xslt.Transform.Functions;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -14,7 +15,7 @@ public sealed class Sec10bTests
     private static string CodeOf(DynamicContext ctx, string xpath)
     {
         try { XPathExpression.Compile(xpath, ctx.Static).Evaluate(ctx); return "NO-ERROR"; }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
     }
 
     private static DynamicContext Context(ITransformHook hook) => new((IItem?)null) { TransformHook = hook, Static = StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31) };

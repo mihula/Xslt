@@ -1,6 +1,7 @@
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions;
 
@@ -61,9 +62,9 @@ internal static class XsltFunctions
     {
         // XSLT 3.0: a dynamic call of current#0 is a dynamic error.
         if (c.InvokedThroughItem is { Local: "current" } via && via.Namespace == FunctionLibrary.FnNamespace)
-            throw new XPathException("XTDE1360", "The function current() cannot be called dynamically");
+            throw new XPathDynamicException("XTDE1360", "The function current() cannot be called dynamically");
         if (!c.TryGetVariable(CurrentHolder.VariableName, out var holder) || holder.Count == 0)
-            throw new XPathException("XTDE1360", "current() was called but there is no current item");
+            throw new XPathDynamicException("XTDE1360", "current() was called but there is no current item");
         return holder[0];
     }
 }

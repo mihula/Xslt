@@ -130,8 +130,8 @@ public static class Data
     /// <summary>The security policy of every stylesheet scenario (LIM0): <see cref="SecurityPolicy.Permissive"/> unless <c>--policy</c> says otherwise.</summary>
     public static SecurityPolicy Policy { get; set; } = SecurityPolicy.Permissive;
 
-    /// <summary>A fresh builder of <see cref="Policy"/> (for <see cref="SecurityPolicy.Permissive"/> equal to <c>XsltSecurityOptions.Permissive</c>).</summary>
-    public static XsltSecurityOptions Security() => XsltSecurityOptions.From(Policy);
+    /// <summary>A fresh builder of <see cref="Policy"/> (for <see cref="SecurityPolicy.Permissive"/> equal to <c>SecurityPolicyBuilder.Permissive</c>).</summary>
+    public static SecurityPolicyBuilder Security() => SecurityPolicyBuilder.From(Policy);
 
     public static bool TryParsePolicy(string? name, out SecurityPolicy policy)
     {

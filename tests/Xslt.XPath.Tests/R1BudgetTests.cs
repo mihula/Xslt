@@ -30,7 +30,7 @@ public class R1BudgetTests
         else ctx = Context(limits, out _);
         setup?.Invoke(ctx);
         try { return Xslt.XPath.Tests.Evaluation.X.Str(XPathExpression.Compile(xpath, F31.Sc(XPathLanguageVersion.XPath31)).Evaluate(ctx)); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
     }
 
     private static string XQuery(string query, SecurityLimits? limits)
@@ -39,7 +39,7 @@ public class R1BudgetTests
         if (limits == null) ctx = new DynamicContext((IItem?)null);
         else ctx = Context(limits, out _);
         try { return string.Join(" ", new XQueryCompiler().Compile(query).Evaluate(ctx).Select(i => i.StringValue)); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
     }
 
     private static readonly SecurityLimits Steps = new() { MaxSteps = 100_000 };

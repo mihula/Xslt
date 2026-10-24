@@ -1,10 +1,12 @@
+using Xslt.XPath.Security;
+
 namespace Xslt.Transform.Tests.S5b;
 
 /// <summary>Work package S5b: xsl:evaluate (dynamic XPath).</summary>
 public class EvaluateTests
 {
-    private static readonly XsltCompilerOptions V30 = new() { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
-    private static readonly XsltCompilerOptions V20 = new() { Security = XsltSecurityOptions.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt20 };
+    private static readonly XsltCompilerOptions V30 = new() { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30 };
+    private static readonly XsltCompilerOptions V20 = new() { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt20 };
 
     private static string Sheet(string body, string decls = "", string attrs = "") =>
         $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:f=\"urn:f\" exclude-result-prefixes=\"xs f\" {attrs}>{decls}" +

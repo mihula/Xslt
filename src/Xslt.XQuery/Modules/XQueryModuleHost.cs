@@ -2,6 +2,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.XQuery;
 
@@ -55,9 +56,9 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
         _budget?.Tick();
 
         var o = Options.Read(options);
-        if (moduleUri.Length == 0) throw new XPathException("FOQM0001", $"{Fn}: the module URI is a zero-length string");
+        if (moduleUri.Length == 0) throw new XPathDynamicException("FOQM0001", $"{Fn}: the module URI is a zero-length string");
         if (o.Version is { } v && v != 1.0m && v != 3.0m && v != 3.1m)
-            throw new XPathException("FOQM0006", $"{Fn}: no XQuery {v} processor is available (1.0, 3.0 and 3.1 are supported)");
+            throw new XPathDynamicException("FOQM0006", $"{Fn}: no XQuery {v} processor is available (1.0, 3.0 and 3.1 are supported)");
 
         // The module, the modules it imports and whatever it reads are below the roots of the caller: the scope of the run, else that of the calling context. The location hints
         // and the static base URI of the call (xml:base, the base-uri of xsl:evaluate, declare base-uri) only say where to look, they never make a directory readable.
@@ -70,7 +71,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
             catch (XPathStaticException e) when (SecurityErrorCodes.IsSecurityCode(e.ErrorCode)) { throw new SecurityPolicyException(e.ErrorCode, e.Message); }
         }
         if (sources == null || sources.Count == 0)
-            throw new XPathException("FOQM0002", $"{Fn}: no module can be found for the namespace '{moduleUri}'");
+            throw new XPathDynamicException("FOQM0002", $"{Fn}: no module can be found for the namespace '{moduleUri}'");
         var source = sources[0];
 
         var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions, HostScope = scope };
@@ -78,13 +79,13 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
         catch (XPathStaticException e) when (SecurityErrorCodes.IsSecurityCode(e.ErrorCode)) { throw new SecurityPolicyException(e.ErrorCode, e.Message); }
-        catch (XPathStaticException e) { throw new XPathException("FOQM0003", $"{Fn}: static error in the module '{moduleUri}': {e.ErrorCode}: {e.Message}"); }
+        catch (XPathStaticException e) { throw new XPathDynamicException("FOQM0003", $"{Fn}: static error in the module '{moduleUri}': {e.ErrorCode}: {e.Message}"); }
         if (library.TargetNamespace != moduleUri)
-            throw new XPathException("FOQM0002", $"{Fn}: the module found for '{moduleUri}' has the target namespace '{library.TargetNamespace}'");
+            throw new XPathDynamicException("FOQM0002", $"{Fn}: the module found for '{moduleUri}' has the target namespace '{library.TargetNamespace}'");
 
         // A module that loads itself without end must not exhaust the stack.
         if (_depth >= MaxNesting || !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new XPathException("XQDY9001", $"{Fn}: modules are loaded too deeply nested (probable infinite recursion)");
+            throw new XPathDynamicException("XQDY9001", $"{Fn}: modules are loaded too deeply nested (probable infinite recursion)");
         _depth++;
         try { return library.Load(context, o.ContextItem, o.Variables, policy, scope); }
         finally { _depth--; }
@@ -98,7 +99,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
         public IItem? ContextItem;
         public Dictionary<QName, ISequence>? Variables;
 
-        private static XPathException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
+        private static XPathDynamicException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
 
         public static Options Read(XdmMap? map)
         {

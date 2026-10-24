@@ -223,7 +223,7 @@ public class InstructionTests
         var t = exe.CreateTransformation();
         t.InitialTemplate = new QName("", "start");
         var r = t.Transform();
-        Assert.Equal("hello 2", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("hello 2", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 
     [Fact]

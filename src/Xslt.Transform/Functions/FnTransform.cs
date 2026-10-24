@@ -6,6 +6,7 @@ using Xslt.Transform.Serialization;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Functions;
 
@@ -42,13 +43,13 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         // The roots of the caller: those of the calling run, else those of the calling context (the roots its host fixed, or the directory of the host's static base URI).
         var access = run != null ? run.Access.Under(policy) : PolicyAccess.ScopeFor(c, policy);
         try { return Run(options, c, policy, budget, access); }
-        catch (XPathErrorException e) when (e is not XPathException) { throw new XPathException(e.ErrorCode, e.Message); }
+        catch (XPathErrorException e) when (e is not XPathDynamicException) { throw new XPathDynamicException(e.ErrorCode, e.Message); }
     }
 
     // ------------------------------------------------------------------ option access
 
-    private static XPathException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
-    private static XPathException Invalid(string message, string code = "FOXT0002") => new(code, $"{Fn}: {message}");
+    private static XPathDynamicException TypeError(string option, string expected) => new("XPTY0004", $"{Fn}: the option '{option}' must be {expected}");
+    private static XPathDynamicException Invalid(string message, string code = "FOXT0002") => new(code, $"{Fn}: {message}");
 
     private static ISequence? Opt(XdmMap o, string name) => o.TryGet(XsString.Of(name), out var v) ? v : null;
 
@@ -202,7 +203,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         main = t.Transform();
 
         // ---- the delivered map
-        SerializationParameters? overrides = serializationParams == null ? null : ToSerializationParameters(serializationParams[0]);
+        OutputParameters? overrides = serializationParams == null ? null : ToSerializationParameters(serializationParams[0]);
         var builder = new XdmMap.Builder();
         if (Delivers(main, delivery)) Deliver(builder, baseOutput ?? "output", main, isPrincipal: true);
         foreach (var (uri, result) in secondary) Deliver(builder, uri, result, isPrincipal: false);
@@ -212,7 +213,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         {
             ISequence value = delivery switch
             {
-                "serialized" => XsString.Of(overrides == null ? result.Serialize() : result.Serialize(result.Serialization.Overlay(overrides))),
+                "serialized" => XsString.Of(overrides == null ? result.Serialize() : result.Serialize(result.Output.Overlay(overrides))),
                 "raw" when isPrincipal && result.ResultSequence != null => ClosedOver(result.ResultSequence, t.RunGlobalContext),
                 _ => result.Root,
             };
@@ -288,7 +289,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
         var nested = new NestedCompilation(c, access);
         var options = new XsltCompilerOptions
         {
-            Security = XsltSecurityOptions.From(security),
+            Security = SecurityPolicyBuilder.From(security),
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
             AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)
@@ -343,7 +344,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.Security.Sec
 
     // ------------------------------------------------------------------ serialization parameters
 
-    private static SerializationParameters ToSerializationParameters(IItem item)
+    private static OutputParameters ToSerializationParameters(IItem item)
     {
         if (item is INode node) return ParameterDocuments.FromDocument(node);
         var map = (XdmMap)item;

@@ -31,7 +31,7 @@ internal static class DecimalFormatScope
         if (s.StartsWith("Q{", StringComparison.Ordinal))
         {
             int close = s.IndexOf('}');
-            if (close < 0 || !DecimalFormat.IsNCName(s[(close + 1)..])) throw new XPathException("FODF1280", $"'{lexicalName}' is not a valid decimal format name");
+            if (close < 0 || !DecimalFormat.IsNCName(s[(close + 1)..])) throw new XPathDynamicException("FODF1280", $"'{lexicalName}' is not a valid decimal format name");
             key = s;
         }
         else
@@ -39,14 +39,14 @@ internal static class DecimalFormatScope
             int colon = s.IndexOf(':');
             string prefix = colon < 0 ? "" : s[..colon], local = colon < 0 ? s : s[(colon + 1)..];
             if (!DecimalFormat.IsNCName(local) || (colon >= 0 && !DecimalFormat.IsNCName(prefix)))
-                throw new XPathException("FODF1280", $"'{lexicalName}' is not a valid decimal format name");
+                throw new XPathDynamicException("FODF1280", $"'{lexicalName}' is not a valid decimal format name");
             string uri = "";
             if (colon >= 0 && (namespaces == null || !namespaces.TryResolve(prefix, out uri!) || uri.Length == 0))
-                throw new XPathException("FODF1280", $"The prefix of the decimal format name '{lexicalName}' is not declared");
+                throw new XPathDynamicException("FODF1280", $"The prefix of the decimal format name '{lexicalName}' is not declared");
             key = "Q{" + uri + "}" + local;
         }
         if (Current.Value is { } d && d.TryGetValue(key, out var f)) return f;
-        throw new XPathException("FODF1280", $"No decimal format named '{lexicalName}' is available");
+        throw new XPathDynamicException("FODF1280", $"No decimal format named '{lexicalName}' is available");
     }
 
     private sealed class Restore(IReadOnlyDictionary<string, DecimalFormat>? previous) : IDisposable

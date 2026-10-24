@@ -17,7 +17,7 @@ public class XsDuration : ItemBase, IAtomicValue
     private protected XsDuration(long months, decimal seconds)
     {
         if ((months < 0 && seconds > 0) || (months > 0 && seconds < 0))
-            throw new XPathException("FORG0001", "Duration components must have the same sign");
+            throw new XPathDynamicException("FORG0001", "Duration components must have the same sign");
         Months = months; Seconds = seconds;
     }
 
@@ -131,9 +131,9 @@ public class XsDuration : ItemBase, IAtomicValue
                 }
             }
         }
-        catch (OverflowException) { throw new XPathException("FODT0002", $"Duration \"{s}\" is out of range"); }
+        catch (OverflowException) { throw new XPathDynamicException("FODT0002", $"Duration \"{s}\" is out of range"); }
         if (!any || (sawT && !timeAny)) throw DtLex.Bad(typeName, s);
-        if (totalMonths > long.MaxValue) throw new XPathException("FODT0002", $"Duration \"{s}\" is out of range");
+        if (totalMonths > long.MaxValue) throw new XPathDynamicException("FODT0002", $"Duration \"{s}\" is out of range");
         months = (long)totalMonths;
         seconds = secs;
         if (neg) { months = -months; seconds = -seconds; }

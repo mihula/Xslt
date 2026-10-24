@@ -1,7 +1,7 @@
 namespace Xslt.Transform.Compilation;
 
 // Work package S6: registers its instructions and declarations here (Instruction("name", Factory.Compile); Declaration("name", Handler)),
-// and adds the matching version-tagged rows to Static/XsltSchema.S6.cs. See docs/xslt3-plan.md, decision 4.
+// and adds the matching version-tagged rows to Static/XsltSchema.Packages.cs. See docs/xslt3-plan.md, decision 4.
 internal static partial class InstructionRegistry
 {
     private static void RegisterS6()

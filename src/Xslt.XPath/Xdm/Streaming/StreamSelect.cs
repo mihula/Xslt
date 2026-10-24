@@ -73,7 +73,7 @@ internal sealed class StreamSelect
     internal static bool CanDrive(Path path, out string? reason)
     {
         try { return CanDrive(ToSteps(path), out reason); }
-        catch (XPathException e) { reason = e.Message; return false; }
+        catch (XPathDynamicException e) { reason = e.Message; return false; }
     }
 
     /// <summary>True when <see cref="StreamSelect(StreamingCursor, IReadOnlyList{StreamStep})"/> would accept <paramref name="steps"/>.</summary>
@@ -84,7 +84,7 @@ internal sealed class StreamSelect
             if (Normalize(steps).Length > MaxSteps) throw Errors.Streamability("paths with more than 63 steps are not supported");
             reason = null; return true;
         }
-        catch (XPathException e) { reason = e.Message; return false; }
+        catch (XPathDynamicException e) { reason = e.Message; return false; }
     }
 
     private static List<StreamStep> ToSteps(Path path)

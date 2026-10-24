@@ -1,4 +1,5 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Templates;
 
@@ -35,7 +36,7 @@ public class CallTemplateTests
         Assert.Equal("5000", T.Out(T.Sheet(
             "<xsl:template match=\"/\"><xsl:call-template name=\"count\"/></xsl:template>" +
             "<xsl:template name=\"count\"><xsl:param name=\"n\" select=\"0\"/><xsl:choose><xsl:when test=\"$n = 5000\"><xsl:value-of select=\"$n\"/></xsl:when>" +
-            "<xsl:otherwise><xsl:call-template name=\"count\"><xsl:with-param name=\"n\" select=\"$n + 1\"/></xsl:call-template></xsl:otherwise></xsl:choose></xsl:template>"), options: new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy }));
+            "<xsl:otherwise><xsl:call-template name=\"count\"><xsl:with-param name=\"n\" select=\"$n + 1\"/></xsl:call-template></xsl:otherwise></xsl:choose></xsl:template>"), options: new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }));
 
     [Fact]
     public void CallTemplate_UnknownTemplate_IsXTSE0650() =>
@@ -81,6 +82,6 @@ public class CallTemplateTests
         t.InitialTemplate = new QName("", "main");
         t.Parameters[new QName("", "p")] = XsString.Of("v");
         var r = t.Transform();
-        Assert.Equal("p=v", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("p=v", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 }

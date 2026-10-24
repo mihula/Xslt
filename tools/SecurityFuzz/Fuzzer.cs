@@ -7,6 +7,7 @@ using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
+using Xslt.XPath;
 
 namespace SecurityFuzz;
 
@@ -169,11 +170,11 @@ internal static class Fuzzer
             }
             case "xslt":
             {
-                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.From(policy) };
+                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = SecurityPolicyBuilder.From(policy) };
                 var exe = new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(input)));
                 var t = exe.CreateTransformation();
                 t.InitialContextItem = ParseOrDefault(xml).Root;
-                t.Security = XsltSecurityOptions.From(policy);
+                t.Security = SecurityPolicyBuilder.From(policy);
                 t.MessageHandler = _ => { };
                 t.ResultDocumentHandler = (_, _) => { };
                 t.Transform().Serialize();
@@ -182,10 +183,10 @@ internal static class Fuzzer
             case "xml":
             {
                 var doc = XdmTreeBuilder.Parse(input);
-                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = XsltSecurityOptions.From(policy) };
+                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = SecurityPolicyBuilder.From(policy) };
                 var t = new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(IdentitySheet))).CreateTransformation();
                 t.InitialContextItem = doc.Root;
-                t.Security = XsltSecurityOptions.From(policy);
+                t.Security = SecurityPolicyBuilder.From(policy);
                 t.Transform().Serialize();
                 break;
             }

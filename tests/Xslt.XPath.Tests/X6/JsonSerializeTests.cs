@@ -28,7 +28,7 @@ public class JsonSerializeTests
     private static string Code(string xpath, string? xml = null, XPathLanguageVersion v = XPathLanguageVersion.XPath31, IItem? p = null)
     {
         try { Run(xpath, xml, v, p); }
-        catch (XPathException e) { return e.ErrorCode; }
+        catch (XPathDynamicException e) { return e.ErrorCode; }
         catch (XPathStaticException e) { return e.ErrorCode; }
         return "NO-ERROR";
     }

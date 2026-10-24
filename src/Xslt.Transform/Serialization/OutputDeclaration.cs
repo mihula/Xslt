@@ -110,14 +110,14 @@ internal sealed class OutputCollector
         var maps = BuildMaps();
         foreach (var u in _extraMapUses)
             if (!maps.ContainsKey(u)) throw new XsltStaticException("XTSE1590", $"The character map '{u}' is not declared");
-        var named = new Dictionary<QName, SerializationParameters>();
+        var named = new Dictionary<QName, OutputParameters>();
         foreach (var group in _outputs.Where(o => o.Name != null).GroupBy(o => o.Name!.Value))
             named[group.Key] = Merge(group.ToList(), maps);
         var unnamed = Merge(_outputs.Where(o => o.Name == null).ToList(), maps);
         return new OutputDefinitions(unnamed, named, maps);
     }
 
-    private SerializationParameters Merge(List<OutDecl> group, Dictionary<QName, Dictionary<int, string>> maps)
+    private OutputParameters Merge(List<OutDecl> group, Dictionary<QName, Dictionary<int, string>> maps)
     {
         var merged = new Dictionary<string, string>();
         foreach (var attr in Names(_v30))
@@ -189,12 +189,12 @@ internal sealed class OutputCollector
 }
 
 /// <summary>The merged output definitions of a stylesheet: the unnamed one, the named ones and the expanded character maps.</summary>
-internal sealed class OutputDefinitions(SerializationParameters unnamed, Dictionary<QName, SerializationParameters> named, Dictionary<QName, Dictionary<int, string>> maps)
+internal sealed class OutputDefinitions(OutputParameters unnamed, Dictionary<QName, OutputParameters> named, Dictionary<QName, Dictionary<int, string>> maps)
 {
-    public static readonly OutputDefinitions Empty = new(SerializationParameters.Default, [], []);
+    public static readonly OutputDefinitions Empty = new(OutputParameters.Default, [], []);
 
-    public SerializationParameters Unnamed { get; } = unnamed;
-    public IReadOnlyDictionary<QName, SerializationParameters> Named { get; } = named;
+    public OutputParameters Unnamed { get; } = unnamed;
+    public IReadOnlyDictionary<QName, OutputParameters> Named { get; } = named;
     public IReadOnlyDictionary<QName, Dictionary<int, string>> Maps { get; } = maps;
 
     /// <summary>The expanded character map for a list of character-map names (later names take precedence).</summary>
@@ -270,11 +270,11 @@ internal static class OutputAttributes
     private static bool IsNmtokenChar(char c) => char.IsLetterOrDigit(c) || c is '.' or '-' or '_' or ':';
 
     /// <summary>Builds the parameters from the (already normalized) attribute texts.</summary>
-    public static SerializationParameters Parse(Dictionary<string, string> a, string code, bool v30 = false)
+    public static OutputParameters Parse(Dictionary<string, string> a, string code, bool v30 = false)
     {
         bool? Flag(string n) => a.TryGetValue(n, out var v) ? v == "yes" : null;
         a.TryGetValue("method", out var method);
-        return new SerializationParameters
+        return new OutputParameters
         {
             MethodRaw = method,
             VersionRaw = a.GetValueOrDefault("version"),

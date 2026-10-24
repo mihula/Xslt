@@ -35,11 +35,12 @@ Cost principle for every change: the default path of an ordinary stylesheet or e
 ## Layering and namespaces
 
 ```
-Xslt.XPath.Xdm            sequences, items, QName, XPathException            (no dependencies)
+Xslt.XPath.Xdm            sequences, items, QName                                   (no dependencies)
+Xslt.XPath                root namespace: the error family, XPathErrorException, XPathDynamicException, XPathStaticException, ErrorLocation
 Xslt.XPath.Xdm.Nodes      XdmDocument, XdmNode, XdmTreeBuilder, NodeAxes
 Xslt.XPath.Xdm.Streaming  StreamingCursor, StreamNode, StreamAxes, StreamSelect, token sources
 Xslt.XPath.Ast            Expr records, Axis, NodeTest
-Xslt.XPath.Parsing        lexer, parser, StaticNamespaces, XPathStaticException
+Xslt.XPath.Parsing        lexer, parser, StaticNamespaces
 Xslt.XPath.Functions      FunctionLibrary and the fn:/xs: implementations
 Xslt.XPath.Evaluation     StaticContext, DynamicContext, XPathExpression, XPathEvaluator
 ```
@@ -99,12 +100,14 @@ Two exception types, both carrying a W3C error code in `ErrorCode`:
 
 | Type | Namespace | Raised by | Examples |
 | --- | --- | --- | --- |
-| `XPathStaticException` | `Xslt.XPath.Parsing` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
-| `XPathException` | `Xslt.XPath.Xdm` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
+| `XPathStaticException` | `Xslt.XPath` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
+| `XPathDynamicException` | `Xslt.XPath` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
 
-The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath.Xdm`, which carries `ErrorCode`), not from each other, so a `catch (XPathException)` still sees only dynamic errors and existing catch orders keep compiling; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
+The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath`, which carries `ErrorCode`, `ErrorName` as a QName and `Location`), not from each other, so a `catch (XPathDynamicException)` still sees only dynamic errors and existing catch orders keep compiling; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
 
-Internally, casting and comparison use exceptions for control flow in a few places (`Atomics.TryCast` catches `XPathException`); that is acceptable for an error path but not for a hot loop.
+The whole family (api-review 3.6): `XPathErrorException` is the root (`ErrorCode`, `ErrorName` as a QName that is never null, `Location`); leaves are `XPathStaticException`, `XPathDynamicException` (not sealed: `SecurityPolicyException`, the XSEC family that `xsl:try` and `try/catch` never catch, derives from it), `XsltStaticException` and `XsltDynamicException` (`Xslt.Transform`). XQuery reuses the XPath leaves. `ExtensionRegistrationException` (an `ArgumentException`: a bad host registration) and `SchemaCompilationException` (a list of diagnostics) are deliberately outside the family.
+
+Internally, casting and comparison use exceptions for control flow in a few places (`Atomics.TryCast` catches `XPathDynamicException`); that is acceptable for an error path but not for a hot loop.
 
 ### Compile once, evaluate many
 

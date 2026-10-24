@@ -19,7 +19,7 @@ internal sealed class LimitedFinalSink(IFinalResultSink inner, OutputCounter cou
     private readonly IReadOnlyDictionary<int, string>? _map = map is { Count: > 0 } ? map : null;
 
     public bool HasContent => inner.HasContent;
-    public XdmResult Complete(SerializationParameters parameters) { var r = inner.Complete(parameters); r.SerializedLimit = counter.Max; return r; }
+    public XdmResult Complete(OutputParameters parameters) { var r = inner.Complete(parameters); r.SerializedLimit = counter.Max; return r; }
 
     public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => inner.ElementType(type, nilled);
     public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) { Count(name.Local.Length + Mapped(value) + 4); inner.TypedAttribute(name, value, type); }

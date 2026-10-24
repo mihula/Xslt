@@ -21,7 +21,7 @@ internal static class XPath10Compat
     {
         if (a is XsDouble) return a;
         try { return Atomics.Cast(a, XsType.Double); }
-        catch (XPathException) { return NaN; }
+        catch (XPathDynamicException) { return NaN; }
     }
 
     /// <summary>

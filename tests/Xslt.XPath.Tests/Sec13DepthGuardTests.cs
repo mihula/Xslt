@@ -17,7 +17,7 @@ public sealed class Sec13DepthGuardTests
     [Fact]
     public void RegexGroups_BeyondTheLimit_AreXSEC0002()
     {
-        var ex = Assert.Throws<XPathException>(() => Eval("matches('a', '" + new string('(', 600) + "a" + new string(')', 600) + "')"));
+        var ex = Assert.Throws<XPathDynamicException>(() => Eval("matches('a', '" + new string('(', 600) + "a" + new string(')', 600) + "')"));
         Assert.Equal("XSEC0002", ex.ErrorCode);
     }
 

@@ -153,7 +153,7 @@ internal static class SchemaImports
         var options = cc.Options;
         var compiler = new XsdSchemaCompiler
         {
-            // The XsltSecurityOptions of the stylesheet, copied: DOCTYPE handling and the entity limit apply to the schema documents. File and network
+            // The SecurityPolicyBuilder of the stylesheet, copied: DOCTYPE handling and the entity limit apply to the schema documents. File and network
             // reads go through the resolver below (which enforces the whole policy, including ReadRules), so the loader's own checks are not the gate:
             // a read that the resolver declined (a missing file) must not turn into a bogus XSEC0001 there.
             Security = new SchemaSecurityOptions

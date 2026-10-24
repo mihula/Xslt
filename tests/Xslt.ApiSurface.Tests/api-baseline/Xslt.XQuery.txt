@@ -15,8 +15,10 @@ Xslt.XQuery.XQueryCompiler | public Xslt.XPath.Extensions.ExtensionFunctionSet E
 Xslt.XQuery.XQueryCompiler | public Xslt.XPath.Security.SecurityPolicy Security { get; set; }
 Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.IModuleResolver ModuleResolver { get; set; }
 Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryCompiler DeclareVariable(Xslt.XPath.Xdm.QName name)
+Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryExecutable Compile(System.IO.TextReader query, System.Threading.CancellationToken token = null)
 Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryExecutable Compile(string query)
-Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryLibrary CompileLibrary(string text, string location = null)
+Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryExecutable Compile(string query, System.Threading.CancellationToken token)
+Xslt.XQuery.XQueryCompiler | public Xslt.XQuery.XQueryLibrary CompileLibrary(string text, string location = null, System.Threading.CancellationToken token = null)
 Xslt.XQuery.XQueryCompiler | public ctor()
 Xslt.XQuery.XQueryCompiler | public string StaticBaseUri { get; set; }
 Xslt.XQuery.XQueryCompiler | public void ClearModuleCache()

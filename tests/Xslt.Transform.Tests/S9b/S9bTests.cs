@@ -36,7 +36,7 @@ public class S9bTests
         t.ResultDocumentHandler = (uri, _) => seen.Add(uri.ToString());
         t.InitialTemplate = new Xslt.XPath.Xdm.QName("http://www.w3.org/1999/XSL/Transform", "initial-template", "xsl");
         var r = t.Transform();
-        Assert.Equal("<a>1</a>", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("<a>1</a>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
         Assert.Single(seen);
     }
 
@@ -71,6 +71,6 @@ public class S9bTests
         var t = T.Compile(main, options).CreateTransformation();
         t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "main");
         var r = t.Transform();
-        Assert.Equal("110 110  11 false", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+        Assert.Equal("110 110  11 false", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
 }

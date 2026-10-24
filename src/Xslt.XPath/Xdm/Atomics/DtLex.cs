@@ -19,7 +19,7 @@ internal static class DtLex
         return a == 0 && b == s.Length ? s : s.Substring(a, b - a);
     }
 
-    public static XPathException Bad(string type, string text, string? why = null) =>
+    public static XPathDynamicException Bad(string type, string text, string? why = null) =>
         new("FORG0001", $"Invalid {type} \"{text}\"" + (why == null ? "" : ": " + why));
 
     public static long FloorDiv(long a, long b) { long q = a / b; return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q; }
@@ -54,7 +54,7 @@ internal static class DtLex
         int len = i - st;
         if (len < 4 || (len > 4 && s[st] == '0')) throw Bad(type, text, "bad year");
         if (len > 12 && deferRange) return neg ? -long.MaxValue : long.MaxValue; // the caller validates the rest first, its constructor then raises FODT0001
-        if (len > 12) throw new XPathException("FODT0001", $"Year out of supported range in \"{text}\"");
+        if (len > 12) throw new XPathDynamicException("FODT0001", $"Year out of supported range in \"{text}\"");
         long y = long.Parse(s.AsSpan(st, len), NumberStyles.None, CultureInfo.InvariantCulture);
         return neg ? -y : y;
     }
@@ -127,11 +127,11 @@ internal static class DtLex
     public static void CheckTz(int? tz)
     {
         if (tz is int t && (t < -840 || t > 840))
-            throw new XPathException("FORG0001", "Timezone offset must be within -14:00..+14:00");
+            throw new XPathDynamicException("FORG0001", "Timezone offset must be within -14:00..+14:00");
     }
 
     public static void CheckYear(long y)
     {
-        if (y < -MaxAbsYear || y > MaxAbsYear) throw new XPathException("FODT0001", "Year out of supported range");
+        if (y < -MaxAbsYear || y > MaxAbsYear) throw new XPathDynamicException("FODT0001", "Year out of supported range");
     }
 }

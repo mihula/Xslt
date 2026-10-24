@@ -2,6 +2,7 @@ using Xslt.Transform.Compilation;
 using Xslt.Transform.Templates;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Runtime;
 

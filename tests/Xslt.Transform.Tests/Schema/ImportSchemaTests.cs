@@ -75,7 +75,7 @@ public class ImportSchemaTests
             var t = T.Compile(xsl, Aware(), new Uri(Path.Combine(dir, "main.xsl")).AbsoluteUri).CreateTransformation();
             t.InitialContextItem = Validated();
             var r = t.Transform();
-            Assert.Equal("true", r.Serialize(r.Serialization with { OmitXmlDeclaration = true }));
+            Assert.Equal("true", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
         }
         finally { Directory.Delete(dir, true); }
     }

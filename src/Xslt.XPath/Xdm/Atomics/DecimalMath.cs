@@ -46,7 +46,7 @@ internal static class DecimalMath
     {
         var (x, sx) = a.Parts();
         var (y, sy) = b.Parts();
-        if (y.IsZero) throw new XPathException("FOAR0001", "Division by zero");
+        if (y.IsZero) throw new XPathDynamicException("FOAR0001", "Division by zero");
         if (x.IsZero) return new XsDecimal(0m);
         // value = x * 10^sy / (y * 10^sx); keep DivisionDigits significant digits.
         var num = x * Pow10(sy);
@@ -58,14 +58,14 @@ internal static class DecimalMath
     public static XsDecimal Mod(XsDecimal a, XsDecimal b)
     {
         Align(a, b, out var x, out var y, out int s);
-        if (y.IsZero) throw new XPathException("FOAR0001", "Division by zero");
+        if (y.IsZero) throw new XPathDynamicException("FOAR0001", "Division by zero");
         return XsDecimal.FromScaled(BigInteger.Remainder(x, y), s);
     }
 
     public static BigInteger IDiv(XsDecimal a, XsDecimal b)
     {
         Align(a, b, out var x, out var y, out _);
-        if (y.IsZero) throw new XPathException("FOAR0001", "Division by zero");
+        if (y.IsZero) throw new XPathDynamicException("FOAR0001", "Division by zero");
         return BigInteger.Divide(x, y);
     }
 

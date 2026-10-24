@@ -5,6 +5,8 @@ using Xslt.Schema.Loading;
 using Xslt.Schema.Validation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Schema;
 
@@ -58,7 +60,7 @@ internal static class SchemaTestKit
     }
 
     public static XsltCompilerOptions Aware(XsdSchemaSet? set = null, XsltProcessorVersion version = XsltProcessorVersion.Xslt20) =>
-        new() { Security = XsltSecurityOptions.Legacy, SchemaAware = true, SchemaSet = set, ProcessorVersion = version };
+        new() { Security = SecurityPolicyBuilder.Legacy, SchemaAware = true, SchemaSet = set, ProcessorVersion = version };
 
     public static string Sheet(string body, string version = "2.0", string attrs = "") =>
         $"<xsl:stylesheet version=\"{version}\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:e=\"urn:e\" exclude-result-prefixes=\"#all\" {attrs}>{body}</xsl:stylesheet>";
@@ -69,7 +71,7 @@ internal static class SchemaTestKit
         var t = T.Compile(xsl, options).CreateTransformation();
         t.InitialContextItem = source ?? Validated();
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(r.Output with { OmitXmlDeclaration = true });
     }
 
     public static string? Code(string xsl, XsltCompilerOptions options, XdmNode? source = null)

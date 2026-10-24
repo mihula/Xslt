@@ -2,6 +2,7 @@ using Xslt.Transform;
 using System.Text;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Serialization31;
 
 namespace Xslt.Consumer.Tests;
 
@@ -14,6 +15,6 @@ internal static class T
         t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+        return r.Serialize(new SerializationParameters { OmitXmlDeclaration = true });
     }
 }

@@ -88,7 +88,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         var defs = run.Model.Outputs;
 
         // Output definition and overrides.
-        SerializationParameters p = defs.Unnamed;
+        OutputParameters p = defs.Unnamed;
         if (_format != null)
         {
             QName fq;
@@ -184,7 +184,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     internal static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
 
-    internal static Encoding EncodingOf(SerializationParameters p) =>
+    internal static Encoding EncodingOf(OutputParameters p) =>
         (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name)) ? Encoding.GetEncoding(name.Trim()) : new UTF8Encoding(false);
 
     private static void WriteFile(Uri uri, XdmResult result, AccessScope access)
@@ -192,14 +192,14 @@ internal sealed class ResultDocumentInstruction : Instruction
         string text = result.Serialize();
         try
         {
-            using var writer = new StreamWriter(access.OpenWrite(uri), EncodingOf(result.Serialization));
+            using var writer = new StreamWriter(access.OpenWrite(uri), EncodingOf(result.Output));
             writer.Write(text);
         }
         catch (AccessDeniedException e) { throw new XsltDynamicException("XSEC0001", $"Access denied: {e.Message}"); }
     }
 
     /// <summary>T11: opens the file of a streamed secondary result (same policy checks, directory creation and encoding as <see cref="WriteFile"/>).</summary>
-    internal static TextWriter OpenFile(Uri uri, SerializationParameters p, AccessScope access)
+    internal static TextWriter OpenFile(Uri uri, OutputParameters p, AccessScope access)
     {
         try { return new StreamWriter(access.OpenWrite(uri), EncodingOf(p), 1 << 16); }
         catch (AccessDeniedException e) { throw new XsltDynamicException("XSEC0001", $"Access denied: {e.Message}"); }

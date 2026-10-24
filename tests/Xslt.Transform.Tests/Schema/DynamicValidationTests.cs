@@ -2,6 +2,7 @@ using Xslt.Schema;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;
@@ -467,7 +468,7 @@ public class DynamicValidationTests
                 var t = T.Compile(xsl, Aware(TestSchema, XsltProcessorVersion.Xslt30), baseUri).CreateTransformation();
                 t.InitialContextItem = Validated();
                 var r = t.Transform();
-                return r.Serialize(r.Serialization with { OmitXmlDeclaration = true });
+                return r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }
             Assert.Equal("false", Go("", "good.xml"));
             Assert.Equal("true", Go("validation=\"strict\"", "good.xml"));
@@ -480,7 +481,7 @@ public class DynamicValidationTests
             var t2 = T.Compile(xsl2, Aware(TestSchema, XsltProcessorVersion.Xslt30), baseUri).CreateTransformation();
             t2.InitialContextItem = Validated();
             var r2 = t2.Transform();
-            Assert.Equal("false", r2.Serialize(r2.Serialization with { OmitXmlDeclaration = true }));
+            Assert.Equal("false", r2.Serialize(r2.Output with { OmitXmlDeclaration = true }));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -543,7 +544,7 @@ public class DynamicValidationTests
         string body = """<xsl:try><xsl:for-each select="1 to 100000"><e:age xsl:type="e:Age">5</e:age></xsl:for-each><xsl:catch errors="*">caught</xsl:catch></xsl:try>""";
         var t = T.Compile(Sh(body, v), Aware(Both, v)).CreateTransformation();
         t.InitialContextItem = Validated();
-        t.Security = new XsltSecurityOptions { Limits = new SecurityLimits { MaxSteps = 5000 } };
+        t.Security = new SecurityPolicyBuilder { Limits = new SecurityLimits { MaxSteps = 5000 } };
         var ex = Assert.ThrowsAny<XPathErrorException>(() => t.Transform());
         Assert.Equal("XSEC0003", ex.ErrorCode);
     }

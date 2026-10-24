@@ -119,7 +119,7 @@ public sealed class ResourceLimitTests
             for (int i = 0; i < 9; i++)
             {
                 var t = exe.CreateTransformation();
-                t.Security = XsltSecurityOptions.From(policy);
+                t.Security = SecurityPolicyBuilder.From(policy);
                 t.InitialContextItem = doc.Root;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 H.Serialize(t.Transform());

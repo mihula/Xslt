@@ -4,6 +4,7 @@ using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -26,7 +27,7 @@ public sealed class Lim4aRunTests : IDisposable
     {
         var t = T.Compile(T.Sheet(sheet, "").Replace("version=\"2.0\"", "version=\"3.0\"")).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-        t.Security = XsltSecurityOptions.From(policy);
+        t.Security = SecurityPolicyBuilder.From(policy);
         if (shared != null) t.SharedBudget = shared;
         t.Transform();
         return t.RunGlobalContext!;
@@ -175,7 +176,7 @@ public sealed class Lim4aRunTests : IDisposable
         {
             var t = T.Compile(T.Sheet(OuterCalling(loop), "").Replace("version=\"2.0\"", "version=\"3.0\"")).CreateTransformation();
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-            t.Security = XsltSecurityOptions.From(policy);
+            t.Security = SecurityPolicyBuilder.From(policy);
             t.SharedBudget = budget;
             t.Transform();
         }
@@ -223,7 +224,7 @@ public sealed class Lim4aRunTests : IDisposable
             PackageResolver = name => name == "urn:lib" ? [new XsltPackageSource(name, "1.0", new Uri("file:///test/lib.xsl"), () => new MemoryStream(Encoding.UTF8.GetBytes(lib)))] : [],
         };
         var policy = WithLimits(l => l with { MaxSteps = 5000 });
-        Assert.Equal("XSEC0003", T.Code(main, setup: t => t.Security = XsltSecurityOptions.From(policy), options: options));
+        Assert.Equal("XSEC0003", T.Code(main, setup: t => t.Security = SecurityPolicyBuilder.From(policy), options: options));
     }
 
     // ---- 11 (red on main: 240.8 against 208.0 bytes per copy; green after LIM4a)
