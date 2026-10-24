@@ -9,7 +9,7 @@ namespace Xslt.Transform.Modes;
 /// <summary>
 /// <c>xsl:mode</c> (XSLT 3.0 section 6.6.1). The handler records one declaration per element; <see cref="Build"/> merges the declarations of each mode
 /// when the stylesheet model is built: every attribute takes the value of the declarations of highest import precedence that specify it, and two
-/// such declarations that disagree are XTSE0545. The attribute values themselves are checked by the validator (<c>Validator.S2.cs</c>).
+/// such declarations that disagree are XTSE0545. The attribute values themselves are checked by the validator (<c>Validator.Modes.cs</c>).
 /// </summary>
 internal static class ModeDeclarations
 {

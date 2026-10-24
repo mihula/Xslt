@@ -89,7 +89,7 @@ internal static partial class XsltSchema
         var d = new Dictionary<string, ElementSpec>();
         var b = new Builder(d);
         RegisterCore(b);
-        // One call per work package, each in its own partial file (XsltSchema.S1.cs ...): packages add rows there, never here.
+        // One call per work package, each in its own partial file (XsltSchema.Core30.cs ...): packages add rows there, never here.
         RegisterS1(b); RegisterS2(b); RegisterS3(b); RegisterS4(b); RegisterS5a(b); RegisterS5b(b); RegisterS6(b); RegisterS7(b);
         return d;
     }

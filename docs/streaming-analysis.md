@@ -253,7 +253,7 @@ StylesheetCompiler.Build(cc, package, link, declarations)
 `StylesheetCompiler.Build` is the single hook. At XSLT 3.0 every compilation goes through `PackageCompiler`, which builds each package (the principal one and every used package, each with its own `cc` and its own `PackageInstance.Declarations`) with `Build(u.Cc, u.Info, link, u.Declarations)`; so the pass runs once per package, as the spec requires ("a package contains a construct..."). The XSLT 2.0 path calls `Build` too but the option is ignored there. The pass needs `cc.ModeTable`/`Modes` (which modes are streamable), `cc.UserFunctions` (categories, added in A5), accumulator definitions, and the element tree; it re-parses XPath with `XPathParser.Parse` and uses `cc.RootScopeFor(el)` for the static context (reusing the compiled `XPathExpression.Ast` is a later optimisation).
 
 ```csharp
-// src/Xslt.Transform/XsltCompilerOptions.S6a.cs
+// src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
 public bool StreamabilityAnalysis { get; set; }   // default false; ignored when ProcessorVersion == Xslt20
 ```
 

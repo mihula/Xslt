@@ -141,7 +141,7 @@ internal static class TemplateExecution
 
     /// <summary>
     /// The built-in template rules of the mode (XSLT 2.0 section 6.6; XSLT 3.0 section 6.7, where <c>xsl:mode on-no-match</c> chooses the rule family);
-    /// parameters received are passed on to the children. See <c>BuiltInRules.S2.cs</c> for the families other than text-only-copy.
+    /// parameters received are passed on to the children. See <c>BuiltInRules.cs</c> for the families other than text-only-copy.
     /// </summary>
     private static void BuiltIn(ExecContext ctx, IItem item, int position, int size, QName mode, Dictionary<QName, ISequence>? passed, IResultSink output)
     {

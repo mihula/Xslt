@@ -92,7 +92,7 @@ internal sealed partial class Pattern
         return result;
     }
 
-    /// <summary>An XSLT 2.0 restriction that XSLT 3.0 lifts: the pattern is invalid in 2.0 mode, but in 3.0 mode it is matched by the general matcher (Pattern.S2.cs).</summary>
+    /// <summary>An XSLT 2.0 restriction that XSLT 3.0 lifts: the pattern is invalid in 2.0 mode, but in 3.0 mode it is matched by the general matcher (Pattern.Xslt30.cs).</summary>
     private static XsltStaticException Shape(string text, string why)
     {
         var e = Invalid(text, why);

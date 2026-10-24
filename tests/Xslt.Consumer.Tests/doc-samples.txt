@@ -52,7 +52,7 @@ docs/performance-optimization-notes.md | 1 | 6786465e35d39cba | [MemoryDiagnoser
 docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new XsltExecutionOptions
 docs/security.md | 1 | 62aa976d8d666056 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
 docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file as before
-docs/streaming-analysis.md | 1 | b44215336c2880ab | // src/Xslt.Transform/XsltCompilerOptions.S6a.cs
+docs/streaming-analysis.md | 1 | 3c77fb66b65f1a65 | // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
 docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))

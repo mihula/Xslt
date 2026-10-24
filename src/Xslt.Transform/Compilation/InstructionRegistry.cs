@@ -17,7 +17,7 @@ internal delegate void DeclarationHandler(CompileContext cc, Declaration declara
 
 /// <summary>
 /// The one place where XSLT elements are mapped to their compilers. Work packages register their instructions and declarations
-/// by adding lines to the Register method of their own partial file (InstructionRegistry.S1.cs ... S7.cs), so that no two packages edit
+/// by adding lines to the Register method of their own partial file (InstructionRegistry.Core30.cs, .Modes.cs and so on), so that no two packages edit
 /// the same lines; nothing else in the compiler needs to change. Instructions and declarations that exist only in XSLT 3.0 are
 /// declared in the version-tagged <see cref="Static.XsltSchema"/>; in XSLT 2.0 mode the registry treats them as unknown.
 /// </summary>
