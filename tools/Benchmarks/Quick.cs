@@ -1,3 +1,4 @@
+using Xslt.XPath.Xdm.Nodes;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -79,8 +80,17 @@ public static class Quick
         list.Add(new Scenario("st-tiny-transforms-300", "stress", () =>
         {
             var exe = Compile(Sheet("<xsl:template match='/'><out><xsl:value-of select='/r/@a'/></out></xsl:template>"));
-            var doc = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<r a='1'/>");
+            var doc = XdmTreeBuilder.Parse("<r a='1'/>");
             return () => { for (int i = 0; i < 300; i++) { var t = exe.CreateTransformation(); t.InitialContextItem = doc.Root; t.Transform(); } };
+        }));
+        // Variable lookup with many globals (perf track item 2): 1,000 global variables, 3,000 stylesheet function calls and references to the first global.
+        list.Add(new Scenario("st-globals-1000", "stress", () =>
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < 1000; i++) sb.Append($"<xsl:variable name='g{i}' select='{i}'/>");
+            sb.Append("<xsl:function name='f:inc'><xsl:param name='x'/><xsl:sequence select='$x + 1'/></xsl:function>");
+            sb.Append("<xsl:template match='/'><out><xsl:for-each select='1 to 3000'><v><xsl:value-of select='f:inc(.) + $g0 + $g999 + number(current())'/></v></xsl:for-each></out></xsl:template>");
+            return RunXslt(Sheet(sb.ToString()), XdmTreeBuilder.Parse("<r/>"));
         }));
         list.Add(ExtensionBench.QuickScenario());   // EX9: the only extension function scenario of the quick profile
         return list;

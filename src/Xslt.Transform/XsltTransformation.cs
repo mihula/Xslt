@@ -252,6 +252,9 @@ public sealed partial class XsltTransformation
             }
         }
         else InitializeGlobals(run, model, gc, contextNode);
+        // B2: the bindings of the global contexts are complete; with many globals a lookup is one hash probe instead of a walk (no effect below 24 bindings).
+        if (run.PackageRuntimes != null) foreach (var pr in run.PackageRuntimes) pr.GlobalContext.IndexVariables();
+        else gc.IndexVariables();
 
         if (InitialFunction is { } initialFunction && model.ProcessorVersion == XsltProcessorVersion.Xslt30)
             return CallInitialFunction(run, model, initialFunction);

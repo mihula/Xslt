@@ -103,7 +103,10 @@ internal static partial class XPathEvaluator
     private static ISequence LookupVar(QName name, DynamicContext c)
     {
         for (var s = c.Scope; s != null; s = s.Parent)
+        {
             if (s.Name == name) return s.Value;
+            if (s is IndexedVarScope ix) { if (ix.Index.TryGetValue(name, out var iv)) return iv; break; }
+        }
         if (c.GlobalVariables is { } g && g(name, c) is { } gv) return gv;
         throw new XPathDynamicException("XPST0008", $"Variable ${name} is not declared");
     }
