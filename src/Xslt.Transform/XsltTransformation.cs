@@ -101,21 +101,8 @@ public sealed partial class XsltTransformation
     /// <summary>The budget shared with an enclosing run (for nested runs, SEC9); null: the run creates its own from the policy limits and <see cref="CancellationToken"/>.</summary>
     internal XPath.Security.ExecutionBudget? SharedBudget { get; set; }
 
-    // Templates recurse on the native stack: run on a thread with a large stack so that deep (but legitimate) recursion works.
-    private static T OnLargeStack<T>(Func<T> body)
-    {
-        T? result = default;
-        ExceptionDispatchInfo? error = null;
-        var thread = new Thread(() =>
-        {
-            try { result = body(); }
-            catch (Exception e) { error = ExceptionDispatchInfo.Capture(e); }
-        }, 256 * 1024 * 1024);
-        thread.Start();
-        thread.Join();
-        error?.Throw();
-        return result!;
-    }
+    // Templates recurse on the native stack: run on a pooled thread with a large stack so that deep (but legitimate) recursion works.
+    private static T OnLargeStack<T>(Func<T> body) => LargeStackWorkers.Run(body);
 
     private XdmResult Run()
     {
