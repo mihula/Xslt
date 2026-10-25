@@ -35,6 +35,13 @@ public static class Scenarios
         XP("xp-sequence-range-sum", "sum(for $i in 1 to 300000 return $i * 2)", "flat", 0.01);
         XP("xp-sequence-nested-for", "count(for $i in 1 to 400, $j in 1 to 400 return $i * $j)", "flat", 0.01);
         XP("xp-sequence-quantified", "(some $i in 1 to 500000 satisfies $i = 499999)", "flat", 0.01);
+        Add("xp-early-exit", "xpath", () =>
+        {
+            var doc = Doc("flat", Mb(2));
+            var sc = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build();
+            var compiled = XPathExpression.Compile("string-join((string(exists(//item)), string(empty(//item)), string(exists(/root/item/@name)), string(head(//item)/@id), string((//item)[1]/@id), string(exists(//nothing))), ',')", sc);
+            return () => { foreach (var _ in compiled.Evaluate(doc.Root)) { } };
+        });
         XP("xp-sequence-index-of", "count(index-of(for $i in 1 to 20000 return $i mod 100, 7))", "flat", 0.01);
         Add("xp-compile-only", "xpath", () =>
         {

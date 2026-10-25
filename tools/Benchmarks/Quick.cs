@@ -22,7 +22,7 @@ public static class Quick
         // XPath: path, predicate, string, sequence, compile
         "xp-path-descendant", "xp-path-child-steps", "xp-predicate-attr-eq", "xp-predicate-numeric", "xp-predicate-position",
         "xp-union-doc-order", "xp-string-functions", "xp-string-contains", "xp-regex-matches", "xp-distinct-values",
-        "xp-sequence-nested-for", "xp-sequence-quantified", "xp-sequence-index-of", "xp-compile-only",
+        "xp-sequence-nested-for", "xp-sequence-quantified", "xp-sequence-index-of", "xp-early-exit", "xp-compile-only",
         // parse, compile
         "parse-flat-2mb", "parse-invoice-2mb", "parse-deep-1000", "parse-wide-2mb",
         "compile-small-stylesheet", "compile-100-templates", "compile-large-realistic",

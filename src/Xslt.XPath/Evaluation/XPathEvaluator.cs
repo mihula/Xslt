@@ -141,6 +141,7 @@ internal static partial class XPathEvaluator
         c.TickBudgetPoll();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise); RT-08: and polls the clock, a call can be one expensive step
         int n = f.Args.Length;
         if (n == 0) return fn(c, NoArgs);
+        if (n == 1 && f.Args[0] is Path && TryFirstNodeCall(f, c, out var early)) return early;   // B3: exists/empty/head of a path stop at the first node
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(f.Args[i], c);
         if (c.XPath10Compatibility) XPath10Compat.ConvertArguments(f.Name, args);
@@ -562,6 +563,7 @@ internal static partial class XPathEvaluator
 
     private static ISequence EvalFilter(Filter f, DynamicContext c)
     {
+        if (f.Predicates.Length == 1 && f.Primary is Path && TryFirstFilter(f, c, out var first)) return first;   // B3: (path)[1]
         var seq = Eval(f.Primary, c);
         int n = seq.Count;
         if (n == 0) return seq;
