@@ -75,6 +75,13 @@ public static class Quick
             o.SchemaResolver = null;
             return o;
         })));
+        // Fixed per-Transform cost (thread hand-off, run state): 300 transformations of a one-item document (perf track item 1).
+        list.Add(new Scenario("st-tiny-transforms-300", "stress", () =>
+        {
+            var exe = Compile(Sheet("<xsl:template match='/'><out><xsl:value-of select='/r/@a'/></out></xsl:template>"));
+            var doc = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<r a='1'/>");
+            return () => { for (int i = 0; i < 300; i++) { var t = exe.CreateTransformation(); t.InitialContextItem = doc.Root; t.Transform(); } };
+        }));
         list.Add(ExtensionBench.QuickScenario());   // EX9: the only extension function scenario of the quick profile
         return list;
     }
