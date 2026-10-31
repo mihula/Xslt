@@ -5,6 +5,7 @@ using Xslt.XPath.Schema;
 
 namespace Xslt.XPath.Xdm.Nodes;
 
+/// <summary>Options of <see cref="XdmTreeBuilder"/> and its parsing helpers.</summary>
 public sealed class XdmTreeBuilderOptions
 {
     /// <summary>Drop whitespace-only text nodes while parsing. Default false (strip nothing).</summary>
@@ -59,8 +60,10 @@ public sealed class XdmTreeBuilder
     /// </summary>
     public string? BaseUri { get => _baseUri; set => _baseUri = value; }
 
+    /// <summary>Creates a builder; <paramref name="baseUri"/> becomes the base URI of the document.</summary>
     public XdmTreeBuilder(string? baseUri = null) : this(baseUri, null) { }
 
+    /// <summary>Creates a builder with options.</summary>
     public XdmTreeBuilder(string? baseUri, XdmTreeBuilderOptions? options)
     {
         _baseUri = baseUri;
@@ -73,6 +76,7 @@ public sealed class XdmTreeBuilder
 
     // ------------------------------------------------------------------ static helpers
 
+    /// <summary>Parses XML text into a document; DTDs are prohibited unless the options allow them.</summary>
     public static XdmDocument Parse(string xml, XdmTreeBuilderOptions? options = null)
     {
         using var sr = new StringReader(xml);
@@ -80,12 +84,14 @@ public sealed class XdmTreeBuilder
         return Load(r, null, options);
     }
 
+    /// <summary>Parses XML from a stream into a document.</summary>
     public static XdmDocument Load(Stream stream, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
         using var r = XmlReader.Create(stream, Settings(options), baseUri ?? "");
         return Load(r, baseUri, options);
     }
 
+    /// <summary>Builds a document from the content of the reader.</summary>
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
         var b = new XdmTreeBuilder(baseUri ?? (string.IsNullOrEmpty(reader.BaseURI) ? null : reader.BaseURI));
@@ -222,6 +228,7 @@ public sealed class XdmTreeBuilder
 
     // ------------------------------------------------------------------ programmatic API
 
+    /// <summary>Starts an element; attributes and namespace declarations are added next.</summary>
     public void StartElement(QName name)
     {
         int parent = _open.Peek();
@@ -268,6 +275,7 @@ public sealed class XdmTreeBuilder
         (_hidden ??= [])[_open.Peek()] = prefixes;
     }
 
+    /// <summary>Ends the innermost open element.</summary>
     public void EndElement()
     {
         if (_open.Count <= 1) throw new InvalidOperationException("No open element");
@@ -277,6 +285,7 @@ public sealed class XdmTreeBuilder
         _attrsAllowed = false;
     }
 
+    /// <summary>Adds a text node (adjacent text is merged; empty text adds nothing).</summary>
     public void Text(string value)
     {
         if (value.Length == 0) return;
@@ -316,6 +325,7 @@ public sealed class XdmTreeBuilder
         _end[i] = i + 1;
     }
 
+    /// <summary>Adds a comment node.</summary>
     public void Comment(string value)
     {
         _attrsAllowed = false;
@@ -324,6 +334,7 @@ public sealed class XdmTreeBuilder
         _end[i] = i + 1;
     }
 
+    /// <summary>Adds a processing-instruction node.</summary>
     public void ProcessingInstruction(string target, string data)
     {
         _attrsAllowed = false;
@@ -332,6 +343,7 @@ public sealed class XdmTreeBuilder
         _end[i] = i + 1;
     }
 
+    /// <summary>Finishes the tree and returns it; the builder cannot be used afterwards.</summary>
     public XdmDocument Complete()
     {
         if (_open.Count != 1) throw new InvalidOperationException("Unclosed element");

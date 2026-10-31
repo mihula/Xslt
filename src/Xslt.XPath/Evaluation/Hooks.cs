@@ -11,6 +11,7 @@ internal interface ISerializerHook
 {
     /// <param name="items">The sequence to serialize.</param>
     /// <param name="parameters">The serialization parameters (a map item or an <c>output:serialization-parameters</c> element), or null.</param>
+    /// <param name="context">The dynamic context of the call.</param>
     string Serialize(ISequence items, IItem? parameters, DynamicContext context);
 }
 

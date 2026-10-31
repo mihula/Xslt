@@ -20,6 +20,7 @@ public sealed class XdmArray : XdmFunctionItem
 
     private XdmArray(ImmutableArray<ISequence> members) => _members = members;
 
+    /// <summary>Creates an array whose members are the given sequences.</summary>
     public static XdmArray Of(IEnumerable<ISequence> members)
     {
         var a = members.ToImmutableArray();
@@ -29,6 +30,7 @@ public sealed class XdmArray : XdmFunctionItem
     /// <summary>The number of members.</summary>
     public int Size => _members.Length;
 
+    /// <summary>The members, in order.</summary>
     public IReadOnlyList<ISequence> Members => _members;
 
     /// <summary>The member at the 1-based <paramref name="position"/>; FOAY0001 when out of bounds.</summary>
@@ -39,9 +41,11 @@ public sealed class XdmArray : XdmFunctionItem
         return _members[(int)position - 1];
     }
 
+    /// <summary>Always 1: an array is a function from a position to a member.</summary>
     public override int Arity => 1;
     internal override FunctionSignature Signature => ArraySignature;
 
+    /// <summary>Returns the member at the 1-based position given as the argument (a single xs:integer, else XPTY0004); raises FOAY0001 when it is out of range.</summary>
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
         var atoms = Atomics.AtomizeToSequence(args[0]);

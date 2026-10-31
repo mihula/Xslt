@@ -70,7 +70,9 @@ public sealed class ExtensionFunctionDescriptor
 
     /// <summary>The expanded name.</summary>
     public QName Name { get; }
+    /// <summary>The namespace URI of the function name.</summary>
     public string Namespace => Name.Namespace;
+    /// <summary>The local part of the function name.</summary>
     public string LocalName => Name.Local;
     /// <summary>The smallest arity (for a delegate function the only one).</summary>
     public int MinArity { get; }
@@ -89,7 +91,9 @@ public sealed class ExtensionFunctionDescriptor
     public bool UsesContext { get; }
     /// <summary>True for a function registered with <c>RawFunction</c>.</summary>
     public bool IsRaw { get; }
+    /// <summary>True when the host declared the function deterministic (the result depends only on the arguments).</summary>
     public bool Deterministic { get; }
+    /// <summary>True when <c>xsl:evaluate</c> and <c>fn:eval</c>-style dynamic expressions may call the function.</summary>
     public bool VisibleInDynamicEvaluation { get; }
     /// <summary>The function may read through <see cref="ExtensionContext.ResolveReadAccess"/> (EX4).</summary>
     public bool Trusted { get; }
@@ -97,6 +101,7 @@ public sealed class ExtensionFunctionDescriptor
     public TimeSpan? CallTimeout { get; }
     /// <summary>A call is allowed in <c>use-when</c> (availability checks are always possible).</summary>
     public bool AvailableInUseWhen { get; }
+    /// <summary>Optional text for tooling; null when none was given.</summary>
     public string? Description { get; }
     /// <summary>The declared streamability (default <see cref="ExtensionStreamability.Unclassified"/>).</summary>
     public ExtensionStreamability Streamability { get; }

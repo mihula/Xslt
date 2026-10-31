@@ -77,10 +77,13 @@ public static partial class SchemaErrors
         return [.. Table.Concat(SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Concat(ValidationEntries()).Concat(Validation.IdentityErrors.Entries).Where(e => seen.Add(e.Code))];
     }
 
+    /// <summary>Every error code the schema package can raise, with family, specification reference and message template.</summary>
     public static IReadOnlyList<SchemaErrorInfo> All => AllEntries;
 
+    /// <summary>Looks up an error code; returns false when the code is unknown.</summary>
     public static bool TryGet(string code, out SchemaErrorInfo info) => ByCode.TryGetValue(code, out info!);
 
+    /// <summary>Looks up an error code; throws <see cref="KeyNotFoundException"/> when the code is unknown.</summary>
     public static SchemaErrorInfo Get(string code) => ByCode.TryGetValue(code, out var i) ? i : throw new KeyNotFoundException("Unknown schema error code " + code);
 
     /// <summary>The message of <paramref name="code"/> with its placeholders filled.</summary>

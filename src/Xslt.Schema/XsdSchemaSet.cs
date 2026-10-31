@@ -29,6 +29,7 @@ public sealed class XsdSchemaSet : ISchemaContext, ISchemaNodeValidator
         _attributeGroups = new(b.AttributeGroups); _notations = new(b.Notations); _constraints = new(b.IdentityConstraints);
     }
 
+    /// <summary>Always true: a compiled schema set makes the evaluation schema-aware.</summary>
     public bool IsSchemaAware => true;
 
     /// <summary>

@@ -27,11 +27,10 @@
          pass -p:IncludeToolFriends=false when building for pack (docs/packaging.md). Default true so the whole solution builds and the tools run. -->
     <IncludeToolFriends Condition="'$(IncludeToolFriends)' == ''">true</IncludeToolFriends>
 
-    <!-- Missing XML docs are tracked separately; keep the build at zero warnings meanwhile. -->
-    <!-- Existing doc-comment defects (param/paramref/cref/XML form) are suppressed too: they are fixed together with the missing docs. -->
-    <NoWarn>$(NoWarn);CS1591;CS1570;CS1573;CS1574;CS1734;CS0419</NoWarn>
+    <!-- XML documentation: the four shipped projects set GenerateDocumentationFile and make CS1591 (missing XML comment on a public type or member) an error, see below.
+         CS1591 only reports the public surface, so internal code needs no comments. The other doc-comment warnings (CS1570, CS1573, CS1574, CS1734, CS0419) are no longer suppressed. -->
   </PropertyGroup>
 
-  <!-- GenerateDocumentationFile is set in the four packable projects only: tools and tests would raise doc-comment warnings. -->
+  <!-- GenerateDocumentationFile and WarningsAsErrors=CS1591 are set in the four packable projects only: tools and tests are not documented. -->
 
 </Project>

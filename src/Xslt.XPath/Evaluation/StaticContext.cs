@@ -88,14 +88,17 @@ public sealed class StaticContext
         return c;
     }
 
+    /// <summary>Returns a copy with the prefix bound to the namespace URI; this instance is not changed.</summary>
     public StaticContext WithNamespace(string prefix, string uri) => With(c => c.Namespaces = Namespaces.Clone().Add(prefix, uri));
 
+    /// <summary>Returns a copy with the default element and type namespace set; this instance is not changed.</summary>
     public StaticContext WithDefaultElementNamespace(string uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
         return With(c => { c.Namespaces = Namespaces.Clone(); c.Namespaces.DefaultElementNamespace = uri; });
     }
 
+    /// <summary>Returns a copy with the default function namespace set; this instance is not changed.</summary>
     public StaticContext WithDefaultFunctionNamespace(string uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
@@ -170,6 +173,7 @@ public sealed class StaticContext
         return With(c => c.XQuery = settings);
     }
 
+    /// <summary>Returns a copy with the static base URI set; this instance is not changed.</summary>
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
     /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
@@ -221,6 +225,7 @@ public sealed class StaticContext
     /// <summary>Mutable builder producing an immutable <see cref="StaticContext"/>.</summary>
     public static Builder CreateBuilder() => new();
 
+    /// <summary>Fluent builder of a <see cref="StaticContext"/>.</summary>
     public sealed class Builder
     {
         private readonly StaticNamespaces _ns = new();
@@ -236,6 +241,7 @@ public sealed class StaticContext
         private string? _defaultCollationList;
         private XPathCollation? _defaultCollation;
 
+        /// <summary>Binds a prefix to a namespace URI.</summary>
         public Builder AddNamespace(string prefix, string uri) { _ns.Add(prefix, uri); return this; }
         /// <summary>
         /// Drops the predeclared binding of a prefix (xs, xsi, fn, local) unless it has been rebound, so that only declared prefixes resolve.
@@ -243,8 +249,11 @@ public sealed class StaticContext
         /// (unprefixed function names still use the default function namespace).
         /// </summary>
         public Builder WithoutPredeclaredPrefix(string prefix) { _ns.RemovePredeclared(prefix); return this; }
+        /// <summary>Sets the default element and type namespace.</summary>
         public Builder DefaultElementNamespace(string uri) { _ns.DefaultElementNamespace = uri; return this; }
+        /// <summary>Sets the default function namespace.</summary>
         public Builder DefaultFunctionNamespace(string uri) { _ns.DefaultFunctionNamespace = uri; return this; }
+        /// <summary>Sets the static base URI.</summary>
         public Builder BaseUri(string? uri) { _baseUri = uri; return this; }
         /// <summary>Sets XPath 1.0 compatibility mode (see <see cref="StaticContext.XPath10Compatibility"/>).</summary>
         public Builder XPath10Compatibility(bool enabled = true) { _xp10 = enabled; return this; }
@@ -255,6 +264,7 @@ public sealed class StaticContext
         /// <summary>Sets the XPath 2.0 rule for <c>xs:QName()</c> (see <see cref="StaticContext.StrictQNameConstructor"/>).</summary>
         /// <summary>Sets the XPath language level (see <see cref="StaticContext.LanguageVersion"/>); standard function libraries follow it.</summary>
         public Builder LanguageVersion(XPathLanguageVersion version) { LanguageFeatureTable.For(version); _version = version; return this; }
+        /// <summary>Sets the XPath 2.0 rule for the constructor function <c>xs:QName(x)</c>: a string operand must be a literal (see <see cref="StaticContext.StrictQNameConstructor"/>).</summary>
         public Builder StrictQNameConstructor(bool enabled = true) { _strictQName = enabled; return this; }
 
         /// <summary>Sets the expression nesting limit (see <see cref="StaticContext.MaxExpressionDepth"/>).</summary>
@@ -274,6 +284,7 @@ public sealed class StaticContext
             return this;
         }
         private List<ExtensionFunctionSet>? _extSets;
+        /// <summary>Declares an in-scope variable, so that references to it compile; its value is supplied at evaluation.</summary>
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
         /// <summary>
         /// Declares the statically known variables as a ready-made set that is used as is (not copied), so that many contexts can share a persistent set instead of each
@@ -281,6 +292,7 @@ public sealed class StaticContext
         /// </summary>
         public Builder VariableNames(IReadOnlySet<QName> names) { _varSet = names ?? throw new ArgumentNullException(nameof(names)); return this; }
         private IReadOnlySet<QName>? _varSet;
+        /// <summary>Declares an in-scope variable with a name in no namespace.</summary>
         public Builder AddVariable(string localName) => AddVariable(new QName("", localName));
         /// <summary>The registry collation URIs are resolved in (default: <see cref="CollationRegistry.Default"/>).</summary>
         public Builder Collations(CollationRegistry registry) { _collations = registry ?? throw new ArgumentNullException(nameof(registry)); return this; }
@@ -292,6 +304,7 @@ public sealed class StaticContext
         /// <summary>Sets the default collation object directly.</summary>
         public Builder DefaultCollation(XPathCollation collation) { _defaultCollation = collation; _defaultCollationList = null; return this; }
 
+        /// <summary>Creates the immutable static context.</summary>
         public StaticContext Build()
         {
             var lib = (_fnsOwned ? _fns.Clone() : _fns).WithVersion(_version);

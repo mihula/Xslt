@@ -9,6 +9,7 @@ namespace Xslt.Transform;
 /// </summary>
 public sealed class XsltStaticException : XPathErrorException
 {
+    /// <summary>Creates a static error with its W3C error code; the message is prefixed with the code.</summary>
     public XsltStaticException(string errorCode, string message) : base(errorCode, $"{errorCode}: {message}") { }
 
     private XsltStaticException(string errorCode, string fullMessage, bool _) : base(errorCode, fullMessage) { }
@@ -23,6 +24,7 @@ public sealed class XsltStaticException : XPathErrorException
 /// </summary>
 public sealed class XsltDynamicException : XPathErrorException
 {
+    /// <summary>Creates a dynamic error with its W3C error code; the message is prefixed with the code.</summary>
     public XsltDynamicException(string errorCode, string message) : base(errorCode, $"{errorCode}: {message}") { }
 
     private XsltDynamicException(string errorCode, string fullMessage, bool _) : base(errorCode, fullMessage) { }

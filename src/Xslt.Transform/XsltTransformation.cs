@@ -64,6 +64,9 @@ public sealed partial class XsltTransformation
     public IDictionary<QName, ISequence> Parameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Resolves absolute URIs for <c>doc()</c>, <c>document()</c> and source documents. Null: files are loaded from the file system.</summary>
     public Func<string, INode?>? DocumentResolver { get; set; }
+    /// <summary>
+    /// Opens the text for <c>unparsed-text()</c> and related functions for an absolute URI. Null: files are read from the file system under the security policy.
+    /// </summary>
     public Func<Uri, TextReader>? UnparsedTextResolver { get; set; }
     /// <summary>Resolves <c>collection()</c>: receives the collection URI (null for the default collection), returns null when unknown.</summary>
     public Func<string?, ISequence?>? CollectionResolver { get; set; }

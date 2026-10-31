@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
     <PackageId>Xslt.Schema</PackageId>
     <Description>Managed XML Schema (XSD) compiler and validator for .NET, built on Xslt.XPath, with no native dependencies.</Description>
     <PackageTags>xsd;xml-schema;validation;xml;schema</PackageTags>

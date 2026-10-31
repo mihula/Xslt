@@ -43,6 +43,9 @@ public sealed class XQueryLibrary
     /// </summary>
     private static bool NeedsRoots(DynamicContext c) => c.SecurityState is null or { XsltRun: true } or { Implicit: true };
 
+    /// <param name="context">The dynamic context of the calling expression.</param>
+    /// <param name="contextItem">The context item for the module's variable initializers, or null.</param>
+    /// <param name="variables">External variable values by name, or null.</param>
     /// <param name="policy">The policy of the load (the caller's, narrowed); a context without a security state gets it.</param>
     /// <param name="roots">The roots of the load (those of the caller); the module's own base URI is not one of them.</param>
     internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, XPath.Security.AccessScope? roots)

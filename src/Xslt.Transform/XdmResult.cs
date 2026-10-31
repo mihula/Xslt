@@ -59,6 +59,7 @@ public sealed class XdmResult
         return w.ToString();
     }
 
+    /// <summary>Serializes <see cref="Output"/> to the writer with the stylesheet's output definition; <see cref="Serialize()"/> returns the text instead.</summary>
     public void Serialize(TextWriter writer) => Write(Output, writer);
 
     /// <summary>SECREV2-3: the most characters <see cref="Serialize()"/> may write (<c>MaxOutputCharacters</c> of the run that made this result), counting what the serializer adds (indentation); null: no limit.</summary>

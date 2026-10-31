@@ -5,13 +5,17 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
 {
     private const byte KAttr = (byte)NodeKind.Attribute;
 
+    /// <summary>The tree the node is in.</summary>
     public XdmDocument Document { get; }
+    /// <summary>The position of the node in document order within <see cref="Document"/>.</summary>
     public int Index { get; }
 
     internal XdmNode(XdmDocument doc, int index) { Document = doc; Index = index; }
 
+    /// <inheritdoc/>
     public NodeKind Kind => (NodeKind)Document.Kind[Index];
 
+    /// <inheritdoc/>
     public QName Name
     {
         get
@@ -21,12 +25,16 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
+    /// <inheritdoc/>
     public bool HasName => Document.Name[Index] >= 0;
 
+    /// <summary>The base URI of the document the node is in; null when unknown.</summary>
     public string? BaseUri => Document.BaseUri;
 
+    /// <summary>The root of the tree the node is in.</summary>
     public XdmNode Root => new(Document, 0);
 
+    /// <inheritdoc/>
     public INode? Parent
     {
         get
@@ -36,6 +44,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
+    /// <inheritdoc/>
     public override string StringValue
     {
         get
@@ -51,6 +60,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
+    /// <inheritdoc/>
     public IAtomicValue TypedValue => Document.Annotations is not null && TypedAtomization.IsAnnotated(this)
         ? TypedAtomization.Single(this)   // schema-annotated element or attribute (opt-in: untyped documents never take this branch)
         : Kind is NodeKind.Comment or NodeKind.ProcessingInstruction
@@ -63,6 +73,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
     /// <summary>True when this element is nilled (xsi:nil="true" validated against a nillable declaration).</summary>
     public bool IsNilled => Document.IsNilled(Index);
 
+    /// <inheritdoc/>
     public int CompareDocumentOrder(INode other)
     {
         if (other is NamespaceNode ns) return -ns.CompareDocumentOrder(this);
@@ -71,15 +82,21 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         return Document.Id.CompareTo(o.Document.Id);
     }
 
+    /// <inheritdoc/>
     public bool IsSameNode(INode other) => other is XdmNode o && ReferenceEquals(o.Document, Document) && o.Index == Index;
 
+    /// <summary>True when both are the same node of the same tree.</summary>
     public bool Equals(XdmNode? o) => o is not null && ReferenceEquals(o.Document, Document) && o.Index == Index;
+    /// <inheritdoc/>
     public override bool Equals(object? o) => o is XdmNode n && Equals(n);
+    /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Document.Id, Index);
+    /// <inheritdoc/>
     public override string ToString() => $"{Kind}#{Index}";
 
     // ------------------------------------------------------------------ children / attributes
 
+    /// <inheritdoc/>
     public IEnumerable<INode> Children
     {
         get
@@ -96,6 +113,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
+    /// <inheritdoc/>
     public IEnumerable<INode> Attributes
     {
         get
@@ -109,6 +127,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
 
     // ------------------------------------------------------------------ axes (axis order)
 
+    /// <summary>The descendants in document order (without attributes and without the node itself).</summary>
     public IEnumerable<INode> Descendants()
     {
         var d = Document;
@@ -117,6 +136,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
             if (d.Kind[j] != KAttr) yield return new XdmNode(d, j);
     }
 
+    /// <summary>The node followed by its descendants in document order.</summary>
     public IEnumerable<INode> DescendantsOrSelf()
     {
         yield return this;
@@ -130,12 +150,14 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         for (int p = d.Parent[Index]; p >= 0; p = d.Parent[p]) yield return new XdmNode(d, p);
     }
 
+    /// <summary>The node followed by its ancestors, nearest first.</summary>
     public IEnumerable<INode> AncestorsOrSelf()
     {
         yield return this;
         foreach (var n in Ancestors()) yield return n;
     }
 
+    /// <summary>The following siblings in document order.</summary>
     public IEnumerable<INode> FollowingSiblings()
     {
         var d = Document;
@@ -162,6 +184,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
         }
     }
 
+    /// <summary>The nodes after this one in document order that are not descendants (the <c>following</c> axis).</summary>
     public IEnumerable<INode> Following()
     {
         var d = Document;

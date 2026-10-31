@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
     <PackageId>Xslt.XQuery</PackageId>
     <Description>Managed XQuery 3.1 compiler and evaluator for .NET, built on Xslt.XPath, with no native dependencies.</Description>
     <PackageTags>xquery;xquery31;xml;xpath</PackageTags>

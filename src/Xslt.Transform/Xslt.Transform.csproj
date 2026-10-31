@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
     <PackageId>Xslt.Transform</PackageId>
     <Description>Managed XSLT 2.0 / 3.0 processor for .NET, built on Xslt.XPath, with no native dependencies.</Description>
     <PackageTags>xslt;xslt3;xml;transform;xpath</PackageTags>

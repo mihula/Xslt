@@ -96,6 +96,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     /// <summary>First item; throws on an empty sequence.</summary>
     public IItem First => IsEmpty ? throw new InvalidOperationException("Sequence is empty") : this[0];
 
+    /// <summary>Gets the first item; returns false when the sequence is empty.</summary>
     public bool TryGetFirst(out IItem item)
     {
         if (IsEmpty) { item = null!; return false; }
@@ -124,6 +125,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return Slice(_array!, _offset + start, length); // a single item always hits the full-range case above
     }
 
+    /// <summary>The items from the 0-based <paramref name="start"/> to the end.</summary>
     public XdmSequence Subsequence(int start) => Subsequence(start, Count - start);
 
     /// <summary>Flat concatenation. Returns an operand unchanged when the other is empty; otherwise allocates one exact-size array.</summary>
@@ -138,14 +140,17 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return new XdmSequence(arr, 0, a + b);
     }
 
+    /// <summary>The items of this sequence followed by those of <paramref name="other"/>.</summary>
     public XdmSequence Concat(ISequence other) => Concat(other.ToXdm());
 
+    /// <summary>Copies the items into the array starting at <paramref name="index"/>.</summary>
     public void CopyTo(IItem[] destination, int index)
     {
         if (_array != null) Array.Copy(_array, _offset, destination, index, _length);
         else if (_single != null) destination[index] = _single;
     }
 
+    /// <summary>Copies the items into a new array.</summary>
     public IItem[] ToArray()
     {
         int n = Count;
@@ -168,11 +173,13 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     // ------------------------------------------------------------ enumeration
 
+    /// <inheritdoc/>
     public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<IItem> IEnumerable<IItem>.GetEnumerator() => IsEmpty ? EmptyEnumerator.Instance : new BoxedEnumerator(this);
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<IItem>)this).GetEnumerator();
 
+    /// <summary>Allocation-free enumerator of an <see cref="XdmSequence"/>.</summary>
     public struct Enumerator
     {
         private readonly IItem? _single;
@@ -188,8 +195,10 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
             else { _pos = -1; _end = s._single != null ? 1 : 0; }
         }
 
+        /// <summary>The current item.</summary>
         public readonly IItem Current => _array != null ? _array[_pos] : _single!;
 
+        /// <summary>Advances to the next item; false at the end.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MoveNext() => ++_pos < _end;
     }
@@ -216,6 +225,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     // ------------------------------------------------------------ equality (item-wise reference equality)
 
+    /// <summary>True when both sequences are the same value (same array and range, or the same single item).</summary>
     public bool Equals(XdmSequence other)
     {
         int n = Count;
@@ -225,8 +235,10 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return true;
     }
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is XdmSequence o && Equals(o);
 
+    /// <inheritdoc/>
     public override int GetHashCode()
     {
         var h = new HashCode();
@@ -234,7 +246,9 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return h.ToHashCode();
     }
 
+    /// <summary>Equality as in <see cref="Equals(XdmSequence)"/>; it is not the XPath <c>=</c> comparison.</summary>
     public static bool operator ==(XdmSequence a, XdmSequence b) => a.Equals(b);
+    /// <summary>Negation of <c>==</c>.</summary>
     public static bool operator !=(XdmSequence a, XdmSequence b) => !a.Equals(b);
 
     // ------------------------------------------------------------ builder
@@ -249,8 +263,10 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         private IItem? _single;    // used while _count == 1 and no buffer rented
         private int _count;
 
+        /// <summary>The number of items added so far.</summary>
         public readonly int Count => _count;
 
+        /// <summary>Appends one item.</summary>
         public void Add(IItem item)
         {
             ArgumentNullException.ThrowIfNull(item);
@@ -259,6 +275,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
             _buf![_count++] = item;
         }
 
+        /// <summary>Appends all items of a sequence.</summary>
         public void AddRange(XdmSequence s)
         {
             int n = s.Count;
@@ -291,6 +308,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
             }
         }
 
+        /// <summary>Appends all items of a span.</summary>
         public void AddRange(ReadOnlySpan<IItem> items)
         {
             foreach (var i in items) Add(i);
@@ -338,6 +356,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 }
 
+/// <summary>Conversions to <see cref="XdmSequence"/>.</summary>
 public static class XdmSequenceExtensions
 {
     /// <summary>Converts any ISequence to XdmSequence; cheap (no copy) for XdmSequence, items, ArraySequence and the empty sequence.</summary>

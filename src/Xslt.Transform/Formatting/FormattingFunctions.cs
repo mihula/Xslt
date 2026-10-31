@@ -8,7 +8,7 @@ namespace Xslt.Transform.Formatting;
 
 /// <summary>
 /// Registers format-number, format-date, format-time and format-dateTime in the stylesheet function library.
-/// format-number reads the stylesheet's decimal formats through <paramref name="formats"/>, which belongs to the compilation.
+/// format-number reads the stylesheet's decimal formats through the decimal formats of the compilation.
 /// </summary>
 internal static class FormattingFunctions
 {

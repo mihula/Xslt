@@ -49,7 +49,7 @@ public sealed class XPathExpression
 
     /// <summary>
     /// Statically checks an already parsed tree (an XQuery module body, function body or variable initializer) with the same checks as
-    /// <see cref="Compile"/>: unknown functions (XPST0017), unknown types (XPST0051) and, when <paramref name="variables"/> or the static context
+    /// <c>Compile</c>: unknown functions (XPST0017), unknown types (XPST0051) and, when <paramref name="variables"/> or the static context
     /// declare their variables, undeclared variables (XPST0008).
     /// </summary>
     internal static XPathExpression CompileParsed(string source, Expr ast, StaticContext sc, IReadOnlySet<QName>? variables = null)
@@ -82,6 +82,7 @@ public sealed class XPathExpression
     /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus.</summary>
     public XdmSequence Evaluate(IItem? contextItem) => Evaluate(new DynamicContext(contextItem));
 
+    /// <summary>The source text of the expression.</summary>
     public override string ToString() => Source;
 
     private sealed class Checker(StaticContext sc)

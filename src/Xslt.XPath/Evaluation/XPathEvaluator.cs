@@ -872,7 +872,7 @@ internal static partial class XPathEvaluator
         catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }
     }
 
-    /// <summary>XPath 2.0 F&O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>
+    /// <summary>XPath 2.0 F&amp;O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>
     private static void CheckQNameCastSource(Expr operand, IAtomicValue a, XsType target)
     {
         if (target == XsType.QName && a is not XsQName && operand is not Literal { Value: XsString })

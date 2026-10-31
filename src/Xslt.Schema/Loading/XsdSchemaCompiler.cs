@@ -87,6 +87,7 @@ public sealed class XsdSchemaCompiler
     /// <summary>Adds an <c>xs:schema</c> element (for example the inline schema of <c>xsl:import-schema</c>); <paramref name="baseUri"/> resolves its relative locations.</summary>
     public void Add(XElement schema, string? baseUri = null) => _roots.Add(new(schema, baseUri ?? (string.IsNullOrEmpty(schema.BaseUri) ? null : schema.BaseUri), null));
 
+    /// <summary>Adds a schema document that is already parsed; <paramref name="baseUri"/> resolves its includes, imports and redefines.</summary>
     public void Add(XDocument document, string? baseUri = null) { if (document.Root != null) Add(document.Root, baseUri); }
 
     /// <summary>Loads the schema for <paramref name="namespaceUri"/> through the <see cref="Catalog"/> or the <see cref="Resolver"/> (<c>xsl:import-schema namespace=""</c> without a location).</summary>

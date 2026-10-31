@@ -3,6 +3,7 @@ namespace Xslt.XPath.Parsing;
 /// <summary>Static namespace context used by the parser to resolve prefixes.</summary>
 public sealed class StaticNamespaces
 {
+    /// <summary>The namespace URI of the standard functions, <c>http://www.w3.org/2005/xpath-functions</c>.</summary>
     public const string XPathFunctionsNamespace = "http://www.w3.org/2005/xpath-functions";
 
     private static readonly Dictionary<string, string> Predeclared = new(StringComparer.Ordinal)
@@ -61,6 +62,7 @@ public sealed class StaticNamespaces
         return c;
     }
 
+    /// <summary>Resolves a prefix to its namespace URI; returns false when the prefix is not bound.</summary>
     public bool TryResolve(string prefix, out string uri)
     {
         if (_map.TryGetValue(prefix, out var u)) { uri = u; return true; }

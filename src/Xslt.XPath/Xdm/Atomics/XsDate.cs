@@ -13,14 +13,20 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     /// <summary>Largest absolute year supported (keeps minute arithmetic inside long).</summary>
     public const long MaxAbsYear = 4_294_967_296;   // 2^32: larger years are FODT0001 (the W3C XSLT suite assumes no processor goes beyond)
 
+    /// <summary>The year (may be negative or exceed four digits).</summary>
     public long Year { get; }
+    /// <summary>The month (1 to 12).</summary>
     public int Month { get; }
+    /// <summary>The day of the month.</summary>
     public int Day { get; }
     /// <summary>Timezone offset from UTC in minutes, or null when the value has no timezone.</summary>
     public int? TimezoneMinutes { get; }
 
     private string? _text;
 
+    /// <summary>
+    /// Creates an xs:date; <paramref name="timezoneMinutes"/> is the offset from UTC in minutes, or null for none. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.
+    /// </summary>
     public XsDate(long year, int month, int day, int? timezoneMinutes = null)
     {
         if (year < -MaxAbsYear || year > MaxAbsYear)
@@ -32,13 +38,17 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
         Year = year; Month = month; Day = day; TimezoneMinutes = timezoneMinutes;
     }
 
+    /// <inheritdoc/>
     public XsType Type => XsType.Date;
+    /// <summary>True when the value has a timezone.</summary>
     public bool HasTimezone => TimezoneMinutes.HasValue;
 
     // ------------------------------------------------------------ calendar helpers
 
+    /// <summary>True when the proleptic Gregorian year is a leap year.</summary>
     public static bool IsLeapYear(long year) => year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
 
+    /// <summary>The number of days in the month of the year.</summary>
     public static int DaysInMonth(long year, int month) => month switch
     {
         2 => IsLeapYear(year) ? 29 : 28,
@@ -59,6 +69,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
         return era * 146097 + doe - 719468;
     }
 
+    /// <summary>Converts a day count since 1970-01-01 to year, month and day.</summary>
     public static void CivilFromDays(long z, out long year, out int month, out int day)
     {
         z += 719468;
@@ -110,6 +121,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
 
     // ------------------------------------------------------------ parsing
 
+    /// <summary>Parses the lexical form of xs:date; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
     public static XsDate Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -118,12 +130,14 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
         return date!;
     }
 
+    /// <summary>Parses the lexical form of xs:date; returns false instead of throwing when the text is not valid.</summary>
     public static bool TryParse(string? text, [NotNullWhen(true)] out XsDate? result)
     {
         if (text == null) { result = null; return false; }
         return TryParseCore(text.AsSpan(), out result, out _);
     }
 
+    /// <summary>Parses the lexical form of xs:date; returns false instead of throwing when the text is not valid.</summary>
     public static bool TryParse(ReadOnlySpan<char> text, [NotNullWhen(true)] out XsDate? result) =>
         TryParseCore(text, out result, out _);
 
@@ -223,7 +237,10 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     public bool Equals(XsDate? other) =>
         other is not null && Year == other.Year && Month == other.Month && Day == other.Day && TimezoneMinutes == other.TimezoneMinutes;
 
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is XsDate d && Equals(d);
+    /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Year, Month, Day, TimezoneMinutes);
+    /// <inheritdoc/>
     public override string ToString() => StringValue;
 }

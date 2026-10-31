@@ -17,7 +17,15 @@ public enum ValidationMode
 }
 
 /// <summary>The <c>[validity]</c> of an assessed item.</summary>
-public enum Validity { NotKnown, Valid, Invalid }
+public enum Validity
+{
+    /// <summary>The item was not assessed.</summary>
+    NotKnown,
+    /// <summary>The item is valid.</summary>
+    Valid,
+    /// <summary>The item is invalid.</summary>
+    Invalid,
+}
 
 /// <summary>One validity error: the <c>cvc-*</c> id, a message and the location path of the offending node (<c>/a/b[2]/@id</c>).</summary>
 /// <param name="Code">The outer constraint id (for example <c>cvc-complex-type.2.4.a</c>, <c>cvc-type.3.1.3</c>, <c>cvc-attribute.3</c>).</param>
@@ -28,12 +36,14 @@ public enum Validity { NotKnown, Valid, Invalid }
 /// <param name="InnerCode">For value errors the datatype constraint id of the simple type package (<c>cvc-pattern-valid</c>, <c>cvc-datatype-valid.1.2.1</c>, ...), else null.</param>
 public sealed record ValidationError(string Code, string Message, string Path, int Line = 0, int Column = 0, string? InnerCode = null)
 {
+    /// <inheritdoc/>
     public override string ToString() => (Line > 0 ? $"{Line}:{Column} " : "") + $"{Path}: {Code}: {Message}";
 }
 
 /// <summary>The outcome of a validation run: the validity of the root, the errors, and for the tree drivers the annotated tree.</summary>
 public sealed class ValidationResult
 {
+    /// <summary>Creates a result from its parts.</summary>
     public ValidationResult(Validity validity, IReadOnlyList<ValidationError> errors, IReadOnlyList<string> warnings, XdmDocument? document = null, XdmNode? root = null)
     {
         Validity = validity; Errors = errors; Warnings = warnings; Document = document; Root = root;
@@ -41,7 +51,9 @@ public sealed class ValidationResult
 
     /// <summary><see cref="Validity.Valid"/> when no error was found and at least one element was assessed, <see cref="Validity.NotKnown"/> when nothing was assessed.</summary>
     public Validity Validity { get; }
+    /// <summary>True when there is no error (note that a document in which nothing was assessed has no errors; see <see cref="Validity"/>).</summary>
     public bool IsValid => Errors.Count == 0;
+    /// <summary>The validity errors, empty when the document is valid.</summary>
     public IReadOnlyList<ValidationError> Errors { get; }
     /// <summary>Non-fatal notes, for example a schema location hint that could not be loaded.</summary>
     public IReadOnlyList<string> Warnings { get; }
@@ -79,6 +91,7 @@ public sealed class SchemaValidatorOptions
 /// <summary>An attribute after assessment, as delivered to an <see cref="IValidatedContentSink"/>.</summary>
 public sealed class ValidatedAttribute
 {
+    /// <summary>The attribute name.</summary>
     public QName Name { get; init; }
     /// <summary>The value as written (or the default value inserted).</summary>
     public string Value { get; init; } = "";
@@ -88,6 +101,7 @@ public sealed class ValidatedAttribute
     public IReadOnlyList<IAtomicValue>? TypedValue { get; init; }
     /// <summary>True for an attribute inserted from a default or fixed value.</summary>
     public bool Defaulted { get; init; }
+    /// <summary>The validity of the attribute after assessment.</summary>
     public Validity Validity { get; init; }
     internal XsdAttributeDecl? Declaration { get; init; }
     /// <summary>The ID role the identity tracker assigned (xs:ID, xs:IDREF(S)); the tree sink marks the XDM id tables from it.</summary>

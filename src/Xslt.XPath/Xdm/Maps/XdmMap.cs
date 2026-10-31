@@ -29,11 +29,14 @@ public sealed class XdmMap : XdmFunctionItem
     /// <summary>The number of entries.</summary>
     public int Size => _dict.Count;
 
+    /// <summary>Always 1: a map is a function from a key to a value.</summary>
     public override int Arity => 1;
     internal override FunctionSignature Signature => MapSignature;
 
+    /// <summary>True when the map has an entry for the key (keys are compared with the XDM 3.1 same-key rule).</summary>
     public bool ContainsKey(IAtomicValue key) => _dict.ContainsKey(key);
 
+    /// <summary>Gets the value for the key; returns false when there is no entry.</summary>
     public bool TryGet(IAtomicValue key, out ISequence value)
     {
         if (_dict.TryGetValue(key, out var e)) { value = e.Value; return true; }
@@ -70,10 +73,13 @@ public sealed class XdmMap : XdmFunctionItem
         }
     }
 
+    /// <summary>The keys.</summary>
     public IEnumerable<IAtomicValue> Keys => Entries.Select(static e => e.Key);
 
+    /// <summary>The values, in the order of <see cref="Keys"/>.</summary>
     public IEnumerable<ISequence> Values => Entries.Select(static e => e.Value);
 
+    /// <summary>Returns the value for the key given as the argument (a single atomic value, else XPTY0004), or the empty sequence when there is none.</summary>
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
         var atoms = Atomics.AtomizeToSequence(args[0]);
@@ -87,6 +93,7 @@ public sealed class XdmMap : XdmFunctionItem
         private readonly Dictionary<IAtomicValue, Entry> _b = new(MapKeyComparer.Instance);
         private long _next;
 
+        /// <summary>The number of entries added so far.</summary>
         public int Count => _b.Count;
 
         /// <summary>Adds an entry; false when the key is already present (nothing changes).</summary>
@@ -104,6 +111,7 @@ public sealed class XdmMap : XdmFunctionItem
             else _b.Add(key, new Entry(key, value, _next++));
         }
 
+        /// <summary>Creates the immutable map.</summary>
         public XdmMap ToMap() => _b.Count == 0 ? Empty : new XdmMap(_b.ToImmutableDictionary(static kv => kv.Key, static kv => kv.Value, MapKeyComparer.Instance), _next);
     }
 }

@@ -24,7 +24,7 @@ internal sealed record FunctionSignature(SequenceType[] ParamTypes, SequenceType
 
 /// <summary>
 /// A function item (XPath 3.0): a named function reference, an inline function, a partial application, a host function, and (X2) maps and
-/// arrays. A function item is a single XDM item. <see cref="Call"/> applies the coercion rules to arguments and result; <see cref="Invoke"/> is
+/// arrays. A function item is a single XDM item. <c>Call</c> applies the coercion rules to arguments and result; <see cref="Invoke"/> is
 /// the raw body and receives arguments that already have the declared types.
 /// </summary>
 public abstract class XdmFunctionItem : ItemBase
@@ -68,7 +68,7 @@ public abstract class XdmFunctionItem : ItemBase
         return Coercion.IsTrivial(sig.ReturnType) ? result : Coercion.Coerce(result, sig.ReturnType, ctx, $"the result of the function {Describe()}");
     }
 
-    /// <summary>Convenience for hosts: <see cref="Call"/> with an array.</summary>
+    /// <summary>Convenience for hosts: <c>Call</c> with an array.</summary>
     public ISequence Call(ISequence[] args, DynamicContext ctx) => Call(args.AsSpan(), ctx);
 
     private string Describe() => Name is { } n ? n.ToString() : "(anonymous)";
@@ -153,7 +153,7 @@ internal sealed class InlineFunctionItem : XdmFunctionItem
     }
 }
 
-/// <summary>Partial function application: some arguments of <paramref name="target"/> are fixed, the others (null entries) are the parameters of the new function.</summary>
+/// <summary>Partial function application: some arguments of the target function are fixed, the others (null entries) are the parameters of the new function.</summary>
 internal sealed class PartialFunctionItem : XdmFunctionItem
 {
     private readonly XdmFunctionItem _target;

@@ -4,12 +4,21 @@ using Xslt.XPath.Security;
 
 namespace Xslt.Schema.Loading;
 
-public enum SchemaDiagnosticSeverity { Warning, Error }
+/// <summary>Severity of a <see cref="SchemaDiagnostic"/>.</summary>
+public enum SchemaDiagnosticSeverity
+{
+    /// <summary>The schema is usable; the problem is reported only.</summary>
+    Warning,
+    /// <summary>The schema component is invalid; the schema set is not usable.</summary>
+    Error,
+}
 
 /// <summary>One message of schema loading or compilation: a deterministic id (see <see cref="SchemaErrors"/>), severity and the location in the schema document.</summary>
 public sealed record SchemaDiagnostic(string Code, SchemaDiagnosticSeverity Severity, string Message, string? SourceUri, int Line, int Column)
 {
+    /// <summary>True when <see cref="SchemaDiagnostic.Severity"/> is <see cref="SchemaDiagnosticSeverity.Error"/>.</summary>
     public bool IsError => Severity == SchemaDiagnosticSeverity.Error;
+    /// <inheritdoc/>
     public override string ToString() => $"{Severity.ToString().ToLowerInvariant()} {Code}: {Message}" + (SourceUri == null ? "" : $" ({SourceUri}" + (Line > 0 ? $":{Line}" : "") + ")");
 }
 
@@ -17,26 +26,47 @@ public sealed record SchemaDiagnostic(string Code, SchemaDiagnosticSeverity Seve
 public sealed class SchemaCompilationException(IReadOnlyList<SchemaDiagnostic> diagnostics)
     : Exception(diagnostics.FirstOrDefault(d => d.IsError)?.ToString() ?? "Schema compilation failed")
 {
+    /// <summary>Every diagnostic of the failed compilation (errors and warnings).</summary>
     public IReadOnlyList<SchemaDiagnostic> Diagnostics { get; } = diagnostics;
 }
 
 /// <summary>The outcome of <see cref="XsdSchemaCompiler.Compile"/>: a best-effort schema set (always built) and every diagnostic.</summary>
 public sealed class SchemaCompilationResult(XsdSchemaSet schemas, IReadOnlyList<SchemaDiagnostic> diagnostics)
 {
+    /// <summary>The schema set built from the schema documents; it is always built, also when there are errors.</summary>
     public XsdSchemaSet Schemas { get; } = schemas;
+    /// <summary>Every diagnostic, errors and warnings, in the order they were found.</summary>
     public IReadOnlyList<SchemaDiagnostic> Diagnostics { get; } = diagnostics;
+    /// <summary>True when at least one diagnostic is an error.</summary>
     public bool HasErrors => Diagnostics.Any(d => d.IsError);
+    /// <summary>The diagnostics of severity <see cref="SchemaDiagnosticSeverity.Error"/>.</summary>
     public IEnumerable<SchemaDiagnostic> Errors => Diagnostics.Where(d => d.IsError);
+    /// <summary>The diagnostics of severity <see cref="SchemaDiagnosticSeverity.Warning"/>.</summary>
     public IEnumerable<SchemaDiagnostic> Warnings => Diagnostics.Where(d => !d.IsError);
 
+    /// <summary>Returns <see cref="Schemas"/>, or throws <see cref="SchemaCompilationException"/> when <see cref="HasErrors"/>.</summary>
     public XsdSchemaSet GetSchemaOrThrow() => HasErrors ? throw new SchemaCompilationException(Diagnostics) : Schemas;
 }
 
 /// <summary>Which local files the built-in schema loader may read (mirrors <c>FileAccessMode</c> of the XSLT security options).</summary>
-public enum SchemaFileAccess { Deny, BaseRelative, Unrestricted }
+public enum SchemaFileAccess
+{
+    /// <summary>No schema document is read from the file system.</summary>
+    Deny,
+    /// <summary>Schema documents may be read from below the base directory of the including document.</summary>
+    BaseRelative,
+    /// <summary>Any file the process can read may be loaded (trusted input only).</summary>
+    Unrestricted,
+}
 
 /// <summary>How a DOCTYPE in a schema document is handled.</summary>
-public enum SchemaDtdMode { Prohibit, InternalSubset }
+public enum SchemaDtdMode
+{
+    /// <summary>A DOCTYPE declaration is rejected.</summary>
+    Prohibit,
+    /// <summary>The internal DTD subset is processed within the entity limits; external subsets are not loaded.</summary>
+    InternalSubset,
+}
 
 /// <summary>
 /// Security policy of the built-in schema loader. It has the semantics of <c>SecurityPolicyBuilder</c> (<c>Xslt.Transform</c>): DOCTYPE prohibited by default,
@@ -46,10 +76,15 @@ public enum SchemaDtdMode { Prohibit, InternalSubset }
 /// </summary>
 public sealed class SchemaSecurityOptions
 {
+    /// <summary>How a DOCTYPE in a schema document is handled; default <see cref="SchemaDtdMode.Prohibit"/>.</summary>
     public SchemaDtdMode Dtd { get; set; } = SchemaDtdMode.Prohibit;
+    /// <summary>Limit on the characters produced by entity expansion when <see cref="Dtd"/> allows the internal subset; default 1,000,000.</summary>
     public long MaxCharactersFromEntities { get; set; } = 1_000_000;
+    /// <summary>Which local files may be read; default <see cref="SchemaFileAccess.BaseRelative"/>.</summary>
     public SchemaFileAccess FileAccess { get; set; } = SchemaFileAccess.BaseRelative;
+    /// <summary>Extra directories (besides the directory of the referring document) from which schema documents may be read.</summary>
     public IList<string> AllowedDirectories { get; } = [];
+    /// <summary>True to allow loading schema documents over the network; default false.</summary>
     public bool AllowNetwork { get; set; }
     /// <summary>RT-09: match time limit of the <c>pattern</c> facets of the compiled schema (null, the default: none). A match that exceeds it raises XSEC0006 from the validation. The host copies <c>SecurityLimits.RegexMatchTimeout</c> here.</summary>
     public TimeSpan? RegexMatchTimeout { get; set; }
@@ -57,6 +92,7 @@ public sealed class SchemaSecurityOptions
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
     public static SchemaSecurityOptions Permissive => new() { Dtd = SchemaDtdMode.InternalSubset, FileAccess = SchemaFileAccess.Unrestricted };
 
+    /// <summary>Returns an independent copy of these options.</summary>
     public SchemaSecurityOptions Clone()
     {
         var c = new SchemaSecurityOptions { Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork, RegexMatchTimeout = RegexMatchTimeout };
@@ -77,6 +113,7 @@ public sealed class SchemaCatalog
     private readonly Dictionary<string, List<Uri>> _byNamespace = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Uri> _byLocation = new(StringComparer.Ordinal);
 
+    /// <summary>Adds a document to load when the namespace is imported without (or in addition to) a schema location.</summary>
     public void AddNamespace(string namespaceUri, Uri location)
     {
         if (!_byNamespace.TryGetValue(namespaceUri, out var l)) _byNamespace[namespaceUri] = l = [];
@@ -86,8 +123,10 @@ public sealed class SchemaCatalog
     /// <summary>Redirects the location a schema document names (for example <c>http://www.w3.org/2001/xml.xsd</c>) to another one.</summary>
     public void AddLocation(Uri original, Uri replacement) => _byLocation[original.AbsoluteUri] = replacement;
 
+    /// <summary>Looks up the replacement registered by <see cref="AddLocation"/> for a schema location; returns false when there is none.</summary>
     public bool TryMapLocation(Uri original, out Uri replacement) => _byLocation.TryGetValue(original.AbsoluteUri, out replacement!);
 
+    /// <summary>The documents registered for the namespace by <see cref="AddNamespace"/> or a loaded catalog; empty when there are none.</summary>
     public IReadOnlyList<Uri> ForNamespace(string namespaceUri) => _byNamespace.TryGetValue(namespaceUri, out var l) ? l : [];
 
     /// <summary>Reads <c>uri</c> (name is a namespace or location), <c>system</c> (systemId is a location) and <c>rewriteURI</c>-free OASIS catalog entries.</summary>
