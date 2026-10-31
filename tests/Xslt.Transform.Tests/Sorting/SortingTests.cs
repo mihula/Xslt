@@ -1,5 +1,10 @@
 namespace Xslt.Transform.Tests.Sorting;
 
+/// <summary>The performance test at the end has a wall-clock bound; "Timing" runs on its own after the parallel collections (process.md, flake list).</summary>
+[CollectionDefinition("Timing", DisableParallelization = true)]
+public sealed class TimingCollection { }
+
+[Collection("Timing")]
 public class SortingTests
 {
     private const string Doc = "<d><i k='b'>2</i><i k='a'>10</i><i k='c'>1</i><i k='A'>3</i></d>";
