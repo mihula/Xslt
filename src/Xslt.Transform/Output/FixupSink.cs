@@ -193,6 +193,27 @@ internal abstract class FixupSink : IResultSink
         return p;
     }
 
+    // Loops instead of Exists/RemoveAll with lambdas: the closures allocated a display class and a delegate for every element start (perf track item 4).
+    private static bool HasPrefix(List<(string Prefix, string Uri)> decls, string prefix)
+    {
+        for (int i = 0; i < decls.Count; i++) if (decls[i].Prefix == prefix) return true;
+        return false;
+    }
+
+    /// <summary>Removes the declarations that bind a prefix to the URI it already has in scope from the parent.</summary>
+    private void DropInherited(List<(string Prefix, string Uri)> decls)
+    {
+        int w = 0;
+        for (int r = 0; r < decls.Count; r++)
+        {
+            var d = decls[r];
+            string inherited = "";
+            for (int i = _bindings.Count - 1; i >= _floor; i--)
+                if (_bindings[i].Prefix == d.Prefix) { inherited = _bindings[i].Uri; break; }
+            if (inherited != d.Uri) decls[w++] = d;
+        }
+        if (w < decls.Count) decls.RemoveRange(w, decls.Count - w);
+    }
     private void FlushPending()
     {
         if (!_pending) return;
@@ -213,7 +234,7 @@ internal abstract class FixupSink : IResultSink
         else if (name.Prefix != "xml" && InScope(name.Prefix, decls) != name.Namespace)
         {
             // A namespace node of this very element that binds the prefix to another URI wins: the element gets another prefix.
-            if (decls.Exists(d => d.Prefix == name.Prefix))
+            if (HasPrefix(decls, name.Prefix))
                 name = new QName(name.Namespace, name.Local, PrefixFor(name.Namespace, name.Prefix, decls, true));
             else SetDecl(decls, name.Prefix, name.Namespace);
         }
@@ -232,13 +253,7 @@ internal abstract class FixupSink : IResultSink
         }
 
         // Drop declarations that are already in scope from the parent.
-        decls.RemoveAll(d =>
-        {
-            string inherited = "";
-            for (int i = _bindings.Count - 1; i >= _floor; i--)
-                if (_bindings[i].Prefix == d.Prefix) { inherited = _bindings[i].Uri; break; }
-            return inherited == d.Uri;
-        });
+        DropInherited(decls);
 
         _marks.Push(_bindings.Count);
         _floors.Push(outerFloor);
