@@ -9,6 +9,7 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 /// Regression tests of brief steps 4d and 4e and red-team findings RT-09 to RT-12 (docs/security-decision-brief.md section 5, docs/security-redteam.md):
 /// R2 (one output counter per run), RT-10 (character map), RT-11, RT-09, RT-12, S3, S5. Each has a Permissive (unchanged) counterpart.
 /// </summary>
+[Collection("Timing")]
 public sealed class RedTeamStep4Tests
 {
     private static SecurityPolicy WithOutputLimit(long max) => H.Limited(l => l with { MaxOutputCharacters = max });

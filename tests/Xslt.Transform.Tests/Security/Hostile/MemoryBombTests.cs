@@ -7,6 +7,7 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 /// RT-07 (docs/security-redteam.md): memory that grows below every limit, closed under limits (an explicit limit or a budget): text and tree doubling through temporary trees,
 /// and the R1 loops inside an XSLT run. Without limits (Permissive, Restricted today) the same stylesheets behave as before.
 /// </summary>
+[Collection("Timing")]
 public sealed class MemoryBombTests
 {
     private static string TextDoubling(int iterations) =>

@@ -9,6 +9,14 @@ using Path = Xslt.XPath.Ast.Path;
 
 namespace Xslt.XPath.Tests.Streaming;
 
+/// <summary>
+/// The live-heap test reads <c>GC.GetTotalMemory</c>, which counts every thread of the process, so another test class running at the same time inflates the "streaming" figure.
+/// A collection without parallelization runs on its own, after the parallel ones (process.md, flake list).
+/// </summary>
+[CollectionDefinition("Timing", DisableParallelization = true)]
+public sealed class TimingCollection { }
+
+[Collection("Timing")]
 public class StreamingMemoryTests(ITestOutputHelper output, StreamingMemoryTests.BigFile file) : IClassFixture<StreamingMemoryTests.BigFile>
 {
     public const int Items = 200_000;

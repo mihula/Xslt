@@ -6,6 +6,7 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 /// Independent review 2 (docs/security-review-2.md): regression tests of the findings SECREV2-1 to SECREV2-6, all bounded to a few seconds (the original reproductions ran for minutes).
 /// Each test runs under the secure preset with some limits replaced; a case without a policy is a control that must keep working.
 /// </summary>
+[Collection("Timing")]
 public sealed class SecurityReview2Tests
 {
     private static string Code(string body, SecurityPolicy policy, string decls = "") => H.Code(H.Sheet(body, decls), policy);
