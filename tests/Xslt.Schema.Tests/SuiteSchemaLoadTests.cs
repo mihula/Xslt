@@ -46,7 +46,7 @@ public class SuiteSchemaLoadTests
 
     internal static IEnumerable<(string Suite, string Root, string File)> AllSchemas()
     {
-        foreach (var (suite, env, dflt) in new[] { ("xslt30-test", "XSLT30_PATH", @"C:\Projects\_github\xslt30-test"), ("qt3tests", "QT3_PATH", @"C:\Projects\_github\qt3tests") })
+        foreach (var (suite, env, dflt) in new[] { ("xslt30-test", "XSLT30_PATH", SuiteLocation.Find("XSLT30_PATH", "xslt30-test")), ("qt3tests", "QT3_PATH", SuiteLocation.Find("QT3_PATH", "qt3tests")) })
         {
             var root = SuiteRoot(env, dflt);
             if (root == null) continue;

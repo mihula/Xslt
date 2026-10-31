@@ -51,7 +51,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        string suite = "C:/Projects/_github/xsdtests";
+        string suite = SuiteLocation.Find("XSDTESTS_PATH", "xsdtests");
         string outDir = "xsd-results";
         string? setFilter = null, checkBaseline = null, writeBaseline = null, acceptRegressions = null, allowedSkips = null;
         bool allowSuiteChange = false;

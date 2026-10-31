@@ -102,3 +102,15 @@ Every owner decision on an API shape or a security default is recorded in the de
 ## 7. Cost rule and the metric
 
 The default path stays small, fast and safe ([architecture.md](architecture.md#goal-and-cost-principle)). Allocation is gated as "not higher" on the default path; time (minimum of N runs on a quiet machine) is gated too once the performance gate of roadmap item 6 exists. An opt-in feature that is on has a stated budget that is gated, not only reported. A marginal feature is opt-in and must show zero cost with it off (`optin-off-plain` against `optin-off-explicit`).
+
+## 8. Linux
+
+`.github/workflows/ci.yml` builds, tests and packs on `windows-latest` and `ubuntu-latest`; a second job runs the conformance gates (QT3 XPath 3.1, XQuery 3.1 and 2.0, XSLT 3.0 and 2.0) with the suites cloned at the commits recorded in the baselines. The Windows conformance leg gates (the baselines were written there); the Linux leg runs the same commands with `continue-on-error` until a Linux run has been seen green. The suites are found by `SuiteLocation` (environment variable, then a sibling folder), so the workflow clones them next to the repository.
+
+Code and tests were reviewed statically for Windows assumptions (the repository was written on Windows and no Linux run of anything had happened). Changed: the suite default paths (`C:\Projects\_github\...`) became a sibling search, the directory enumerations that fed an ordered result are sorted (`SecurityFuzz` corpus, the `sf-*` listing), and `FileSystemHostileTests.ClearEscapes_AreXSEC0001` no longer expects a backslash escape (`%5c`) to be a separator on Linux. Not verified (nothing could run on Linux here, no WSL or Docker):
+
+- the whole `dotnet test` run on Linux (timing-bounded tests have only been seen on a 24-core Windows machine);
+- `file://host/share/...` and `file:////host/...` URIs on Linux (`Uri.LocalPath` forms and what `PathGuard` makes of them; the Windows UNC rule is `OperatingSystem.IsWindows()` only), `/proc/self/...` and device files, symlinks as seen by `PathGuard.ResolveLinks` (the symlink tests run on Linux, where creating a link needs no privilege, but were never run), and case-only differences of file names (`FileSystemHostileTests` checks `DATA.XML` on Windows only);
+- the W3C suites on a case-sensitive file system: a catalog entry whose case differs from the file name works on Windows only, which would show as a new failure in the Linux conformance leg;
+- the line-ending assumptions of the baselines and fingerprints (the readers normalise `\r\n`; no `.gitattributes` exists);
+- `Process` use by the tests (`dotnet` for the hostile child process; the junction helper is Windows-only and falls back to symlinks).

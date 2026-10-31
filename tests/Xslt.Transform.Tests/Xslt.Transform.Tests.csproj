@@ -21,6 +21,7 @@
   <ItemGroup>
     <!-- EX7: the runner's fixture functions, shared with the XsltRunner fixture mode (self-contained file: only Xslt.XPath.Extensions types). -->
     <Compile Include="..\..\tools\XsltRunner\ExtensionFunctionFixtures.cs" Link="Extensions\ExtensionFunctionFixtures.cs" />
+    <Compile Include="..\..\tools\Shared\SuiteLocation.cs" Link="Shared\SuiteLocation.cs" />
   </ItemGroup>
 
   <ItemGroup>

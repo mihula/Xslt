@@ -8,7 +8,7 @@ namespace Qt3Runner;
 
 public sealed class CliOptions
 {
-    public string Suite { get; set; } = Environment.GetEnvironmentVariable("QT3_PATH") ?? @"C:\Projects\_github\qt3tests";
+    public string Suite { get; set; } = SuiteLocation.Find("QT3_PATH", "qt3tests");
     public string? Set { get; set; }
     public string? Test { get; set; }
     public string Out { get; set; } = "qt3-results";

@@ -108,7 +108,7 @@ Existing: `SecurityPolicy` with presets, URI and path policy, resource limits, e
 | License: source-available commercial EULA ([EULA.md](EULA.md)), shipped in the packages | done |
 | Third-party notices for the bundled Unicode and W3C-derived data ([THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md), draft) | partial: the owner reviews the legal wording; the Unicode generator script and the SpecialCasing version are not recorded |
 | Zero build warnings (CI builds with warnings-as-errors) | done |
-| Linux and Windows CI running the scripted gate (build, tests, API snapshot, baselines, quick benchmark for both policies); Linux hostile-path tests | open |
+| Linux and Windows CI running the scripted gate (build, tests, API snapshot, baselines, quick benchmark for both policies); Linux hostile-path tests | partial: `.github/workflows/ci.yml` has a Windows and Linux matrix for build, tests, pack and package checks and a conformance job (Windows is the gate, Linux informational until seen green); no run of it has happened (no remote), see [process.md](process.md) section 8 for what is unverified on Linux. Open: the quick benchmark gates (time-based, not for shared CI runners), Linux hostile-path tests (symlinks, `/proc`, case) |
 | Corpus of real-world stylesheets as smoke tests | open |
 | Truthful README and package READMEs (statements checked against the code) | partial: aligned with the reviews in the docs pass, re-check at release |
 

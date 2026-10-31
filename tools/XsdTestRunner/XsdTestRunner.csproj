@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\BaselineGate.cs" Link="Shared\BaselineGate.cs" />
+    <Compile Include="..\Shared\SuiteLocation.cs" Link="Shared\SuiteLocation.cs" />
   </ItemGroup>
 
 </Project>

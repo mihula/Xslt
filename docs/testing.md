@@ -71,7 +71,7 @@ dotnet build tools/Qt3Runner -c Release
 dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --out qt3-results --check-baseline
 ```
 
-The suite path defaults to `$QT3_PATH`, then `C:\Projects\_github\qt3tests` (`--suite <path>` overrides).
+The suite path defaults to `$QT3_PATH`, then a folder `qt3tests` found next to the repository (a child of the current directory, of the program directory or of any of their parents; `tools/Shared/SuiteLocation.cs`), then `C:\Projects\_github\qt3tests` (`--suite <path>` overrides). The XSLT runner does the same with `$XSLT30_PATH` and `xslt30-test`, the XSD runner with `$XSDTESTS_PATH` and `xsdtests`.
 
 | Option | Meaning |
 | --- | --- |

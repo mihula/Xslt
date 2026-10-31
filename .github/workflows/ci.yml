@@ -1,7 +1,7 @@
-# Minimal CI: restore, build (Release, zero warnings expected), unit tests, pack as artifact.
-# NOT included on purpose: the W3C conformance gates (Qt3Runner, XsltRunner with --check-baseline).
-# They need the external W3C suites (qt3tests, xslt30-test) checked out next to the repository
-# and are run manually, see docs/testing.md.
+# CI: restore, build (Release, zero warnings), unit tests and package checks on Windows and Linux; the W3C conformance gates in a second job.
+# The package checks are one script that runs on both systems (tools/ci/check-packages.ps1, PowerShell 7 is on both runners).
+# The conformance job needs the external W3C suites next to the repository; they are cloned at the commits the committed baselines were written with
+# (the gate fails with SUITE CHANGED otherwise, see docs/testing.md). Procedure and the unverified-on-Linux list: docs/process.md, docs/packaging.md.
 name: ci
 
 on:
@@ -11,7 +11,13 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    name: build, test, pack (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -22,30 +28,66 @@ jobs:
       - run: dotnet test Xslt.slnx -c Release --no-build
       # No --no-build: the tool friend assemblies (InternalsVisibleTo for Qt3Runner, XsltRunner, Benchmarks, SecurityFuzz) are omitted from the packed assemblies
       # with IncludeToolFriends=false, which needs a rebuild of the four src projects (docs/packaging.md).
-      - run: dotnet pack Xslt.slnx -c Release -p:IncludeToolFriends=false -o ${{ runner.temp }}/nupkgs
-      - name: Check that the packed assemblies have no tool InternalsVisibleTo and that the package dependencies are exact
-        run: |
-          set -e
-          dir="${{ runner.temp }}/nupkgs"
-          for id in Xslt.XPath Xslt.Schema Xslt.XQuery Xslt.Transform; do
-            if unzip -p "$dir"/$id.*[0-9].nupkg "lib/net10.0/$id.dll" | grep -a -q -E 'Qt3Runner|Benchmarks|SecurityFuzz|XsltRunner[^.]'; then
-              echo "tool friend assembly name found in $id.dll"; exit 1
-            fi
-          done
-          for id in Xslt.Schema Xslt.XQuery Xslt.Transform; do
-            unzip -p "$dir"/$id.*[0-9].nupkg "$id.nuspec" | grep -q '<dependency id="Xslt.XPath" version="\[[^]]*\]"'
-          done
-          unzip -p "$dir"/Xslt.Transform.*[0-9].nupkg Xslt.Transform.nuspec | grep -q '<dependency id="Xslt.Schema" version="\[[^]]*\]"'
-      - name: Check that exactly four packages and four symbol packages were produced
-        run: |
-          set -e
-          dir="${{ runner.temp }}/nupkgs"
-          test "$(ls "$dir" | grep -c '\.nupkg$')" -eq 4
-          test "$(ls "$dir" | grep -c '\.snupkg$')" -eq 4
-          for id in Xslt.XPath Xslt.Schema Xslt.XQuery Xslt.Transform; do
-            ls "$dir"/$id.*.nupkg "$dir"/$id.*.snupkg > /dev/null
-          done
+      - name: Pack
+        run: dotnet pack Xslt.slnx -c Release -p:IncludeToolFriends=false -o "${{ runner.temp }}/nupkgs"
+      - name: Package checks (four packages and four symbol packages, no tool InternalsVisibleTo, exact dependencies, XML documentation, SourceLink)
+        shell: pwsh
+        run: ./tools/ci/check-packages.ps1 -Directory "${{ runner.temp }}/nupkgs" -RequireSourceLink
+      - name: Sample hosts built from the packed packages only (samples/README.md)
+        shell: pwsh
+        run: ./samples/run-samples.ps1 -PackageDirectory "${{ runner.temp }}/nupkgs"
       - uses: actions/upload-artifact@v4
         with:
-          name: nupkgs
+          name: nupkgs-${{ matrix.os }}
           path: ${{ runner.temp }}/nupkgs/*
+
+  conformance:
+    # The baselines were written on Windows, so that leg is the gate. The Linux leg runs the same gates but may not fail the workflow until a Linux run has been
+    # seen green (case-sensitive suite file names, path separators): its result is information, see docs/process.md "Linux".
+    name: conformance gates (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            gate: true
+          - os: ubuntu-latest
+            gate: false
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ !matrix.gate }}
+    timeout-minutes: 240
+    env:
+      QT3_PATH: ${{ github.workspace }}/../qt3tests
+      XSLT30_PATH: ${{ github.workspace }}/../xslt30-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check out the W3C suites at the pinned commits (qt3tests 201a6e4, xslt30-test fddf1cf)
+        shell: bash
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE/.."
+          git clone --quiet https://github.com/w3c/qt3tests.git qt3tests
+          git -C qt3tests checkout --quiet 201a6e466940cdfc727f4babfedcde5332b9f578
+          git clone --quiet https://github.com/w3c/xslt30-test.git xslt30-test
+          git -C xslt30-test checkout --quiet fddf1cf920087e791f13315d68dfbe874d97dc56
+      - run: |
+          dotnet build tools/Qt3Runner -c Release -warnaserror
+          dotnet build tools/XsltRunner -c Release -warnaserror
+        shell: bash
+      - name: QT3 gates (XPath 3.1, XQuery 3.1, XPath 2.0)
+        shell: bash
+        run: |
+          set -e
+          dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --xpath 31 --out qt3-results-31 --check-baseline
+          dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --xquery 31 --out qt3-results-xq31 --check-baseline
+          dotnet tools/Qt3Runner/bin/Release/net10.0/Qt3Runner.dll --xpath 20 --out qt3-results --check-baseline
+      - name: XSLT gates (3.0, 2.0; misc/unicode-90 excluded, see docs/testing.md)
+        shell: bash
+        run: |
+          set -e
+          dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --xslt 30 --out xslt-results-30 --exclude-set "misc/unicode-90" --check-baseline
+          dotnet tools/XsltRunner/bin/Release/net10.0/XsltRunner.dll --xslt 20 --out xslt-results --exclude-set "misc/unicode-90" --check-baseline

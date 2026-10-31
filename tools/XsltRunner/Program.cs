@@ -7,7 +7,7 @@ namespace XsltRunner;
 
 public sealed class CliOptions
 {
-    public string Suite { get; set; } = Environment.GetEnvironmentVariable("XSLT30_PATH") ?? @"C:\Projects\_github\xslt30-test";
+    public string Suite { get; set; } = SuiteLocation.Find("XSLT30_PATH", "xslt30-test");
     public string? Set { get; set; }
     public string? Test { get; set; }
     public string Out { get; set; } = "xslt-results";
