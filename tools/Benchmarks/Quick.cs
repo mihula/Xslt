@@ -158,7 +158,7 @@ public static class Quick
     }
 
     /// <summary>Measures every scenario under the current <see cref="Data.Policy"/> into <paramref name="file"/>; scenarios the policy itself refuses are printed and left out.</summary>
-    private static void Collect(BaselineFile file, string policyName, bool steps)
+    internal static void Collect(BaselineFile file, string policyName, bool steps)
     {
         var sw = Stopwatch.StartNew();
         Console.WriteLine($"quick profile: policy {policyName}, scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
@@ -245,6 +245,8 @@ public static class Quick
         }
         catch { return null; }
     }
+
+    internal static string CurrentCommit() => GitCommit();
 
     private static string GitCommit()
     {
