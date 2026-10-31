@@ -9,4 +9,13 @@
     </ItemGroup>
   </Target>
 
+  <!-- SourceLink: the four packages embed the repository URL and commit and map the source files to raw.githubusercontent.com, so a debugger steps into
+       the library source from the symbol package. Build-time only (PrivateAssets=All): it adds no package dependency. The .NET SDK does not bundle it, the package is
+       needed (version 8.0.0 pulls Microsoft.Build.Tasks.Git 8.0.0 and later versions up to 10.0.103, which have advisory GHSA-23fw-v26w-5fgq and fail -warnaserror with NU1902). docs/packaging.md. -->
+  <!-- Only when the repository URL is known (RepositoryUrl, or a CI build where the checkout has the origin remote): without it SourceLink fails the build with
+       "Source control information is not available", which would break local builds of a clone that has no remote. -->
+  <ItemGroup Condition="'$(IsPackable)' == 'true' and ('$(RepositoryUrl)' != '' or '$(ContinuousIntegrationBuild)' == 'true')">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.404" PrivateAssets="All" />
+  </ItemGroup>
+
 </Project>
