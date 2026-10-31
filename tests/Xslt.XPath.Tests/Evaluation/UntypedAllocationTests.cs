@@ -97,8 +97,8 @@ public class UntypedAllocationTests(ITestOutputHelper output)
     private const long StringJoin = 4048;
     private const long InstanceOf = 1472;
     private const long InstanceOfTyped = 1472;
-    private const long CastAndConstructor = 7680;
-    private const long ValueComparison = 1664;
+    private const long CastAndConstructor = 6480;   // perf item 3: (//i)[1] stops at the first node (was 7680)
+    private const long ValueComparison = 464;   // perf item 3: (//i)[1] stops at the first node (was 1664)
     private const long Nilled = 9784;
     private const long MinDeepEqual = 18936;
 }

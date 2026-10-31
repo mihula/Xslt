@@ -18,6 +18,8 @@ public static class Program
           compare   <baseline.json> <new.json> [--threshold 0.25] [--metric both|alloc|time]   exit code 1 on regressions
           budget    [--rounds 21] [--scale 1] [--filter a,b] [--no-clock] [--policy permissive|legacy|restricted] [--no-warmup]   opt-in profile (not part of quick): ExecutionBudget overhead ON vs OFF, target below 3 percent
           ext       [--calls 1000000] [--rounds 7]   opt-in profile (not part of quick): host extension functions (EX9): per-call time and allocation versus built-ins, Warmup, start-up of N functions, concurrency
+          perf      [--rounds 5] [--out f.json] [--against f.json] [--tolerance 0.10] [--scenario-tolerance 0.5] [--policy p] [--any-machine]   time gate (not part of quick): minimum over rounds, summed, against a file of the same machine
+          allocprofile --filter <quick scenario>[,..] [--rounds 20] [--top 18]   opt-in (not part of quick): sampled allocation by type (GCAllocationTick), to choose what to optimise
           generate  --kind invoice|flat|deep|wide --mb 100 [--dir <temp>] [--seed 42] [--depth 1000]
         """;
 
@@ -51,6 +53,10 @@ public static class Program
                 return Compare.RunQuick(pos[0], BaselineFile.Load(pos[1]), D("threshold", 0.05), (long)D("floor", 4096)) > 0 ? 1 : 0;
             case "budget":
                 return BudgetOverhead.Run(o);
+            case "perf":
+                return Perf.Run(o);
+            case "allocprofile":
+                return AllocProfile.Run(o);
             case "ext":
                 return ExtensionBench.Run(o);
             case "generate":

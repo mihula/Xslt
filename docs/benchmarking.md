@@ -76,6 +76,32 @@ dotnet run -c Release --project tools/Benchmarks -- budget --policy restricted [
 
 `quick --policy restricted` against the permissive baseline: allocation +1.2 percent in total (366.7 against 362.4 MB), identity templates +3.8, wide document +4.9, 1,000 templates +5.8 percent, everything else within 0.25 percent; time +7.4 percent in total (+11.4 percent over the stylesheet scenarios), minimum of three alternating runs. Two scenarios (`st-recursion-*-5000`) are refused by `MaxRecursionDepth` 2,000. Largest step count at scale 0.1: `xs-keys` 90,327. `budget --policy restricted`: `Restricted` against `Permissive` +22 to +48 percent aggregate, worst scenario +61 to +98 percent (two runs, other work on the machine). Details and reading in [security-decision-brief.md](security-decision-brief.md) section 9. These figures predate LIM4a; `baseline-quick-restricted.json` is committed since BL1 (see the history below for the current numbers).
 
+### Time gate: `perf`
+
+`quick` gates allocation, which is deterministic. Time is not: between two idle runs of the quick profile the per-scenario minimum of three iterations differed by 25 percent on average and by 80 percent at worst (scenarios of 1 to 60 ms), so a time verdict per scenario or against a committed file from another machine is not stable and is not attempted. What is stable enough is the minimum over several complete rounds, summed over the scenarios of at least 1 ms, compared with a file taken on the same machine shortly before:
+
+```
+dotnet run -c Release --project tools/Benchmarks -- perf --rounds 5 --out before.json                 # old build
+dotnet run -c Release --project tools/Benchmarks -- perf --rounds 5 --against before.json [--tolerance 0.10] [--policy restricted]   # new build
+```
+
+`--against` exits 1 when the summed minima are more than `--tolerance` (default 10 percent) slower; scenarios more than `--scenario-tolerance` (default 50 percent) off are listed as warnings only. The file records the machine and the policy and is refused on another machine or policy (`--any-machine` overrides). Measured noise (2026-11-17, 24 cores, quiet machine, 5 rounds against 5 rounds of the same build): summed minima 587.8 against 614.1 ms, ratio 1.045, so the gate detects a regression of about 10 percent in aggregate and nothing smaller; individual scenarios swung up to 1.9x. There is no committed time baseline, because timings do not travel between machines; the orchestrator takes `before.json` on the merge machine from the commit before the package and compares the merged build with it.
+
+### Performance track measurements (2026-11-17)
+
+Each row is the quick scenario that targets the change, minimum of the measured iterations, before and after, same machine and session; allocation from `quick --compare` (both policies: 0 regressions).
+
+| Item | Scenario | Before | After |
+| --- | --- | --- | --- |
+| Pooled run threads | `st-tiny-transforms-300` (300 transformations of a one-item document) | 101.8 ms, 3,624 KB | 4.5 ms, 3,520 KB |
+| Pooled run threads | `st-batch-2000-small-docs` (full run, 2,000 documents of 2,000 items) | 1,480 ms | about 500 ms |
+| Indexed global variables | `st-globals-1000` (1,000 globals, 3,000 function calls) | 52.7 ms, 6,748 KB | 10.0 ms, 6,904 KB (one dictionary per run) |
+| Early exit | `xp-early-exit` (`exists`, `empty`, `head`, `[1]` over 2,000 items) | 2.44 ms, 2,452 KB | 0.23 ms, 239 KB |
+| Closure-free namespace fixup | quick total, permissive | 366,703 KB | 348,758 KB (-4.9 percent; `st-wide-document-apply` -12.6, `st-deep-apply-templates-1000` -12.3, `st-many-templates-1000` -10.1) |
+
+The quick profile gained three scenarios (st-tiny-transforms-300, st-globals-1000, xp-early-exit; 57 scenarios); quick --compare lists them as new until the orchestrator refreshes the baselines.
+
+New opt-in commands: `perf` (above) and `allocprofile --filter <quick scenario>[,..] [--rounds 20] [--top 18]`, which lists the sampled allocation by type from the runtime's `GCAllocationTick` event (statistical, one sample per about 100 KB; use it to choose a target, then confirm with the exact numbers). Current top types of the template scenarios: `DynamicContext` (26 to 30 percent), `Int32[]` of the result tree builder (10 to 15), `ExecContext` (6 to 10), node iterators and `INode[]`, `Matcher` (4).
 ### Baseline history
 
 | Date | Commit | Machine | Headline |

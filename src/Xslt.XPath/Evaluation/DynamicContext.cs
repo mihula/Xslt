@@ -5,11 +5,20 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>Immutable linked variable scope; extending it is a single small allocation.</summary>
-internal sealed class VarScope(QName name, ISequence value, VarScope? parent)
+internal class VarScope(QName name, ISequence value, VarScope? parent)
 {
     public readonly QName Name = name;
     public readonly ISequence Value = value;
     public readonly VarScope? Parent = parent;
+}
+/// <summary>
+/// The bottom of a variable chain whose bindings were copied into a dictionary (<see cref="DynamicContext.IndexVariables"/>): a lookup that reaches it asks the
+/// dictionary instead of walking on. Used for the global variables of a stylesheet with many of them; a chain without it behaves exactly as before.
+/// </summary>
+internal sealed class IndexedVarScope(Dictionary<QName, ISequence> index) : VarScope(Marker, Seq.Empty, null)
+{
+    private static readonly QName Marker = new("urn:xslt:internal", "indexed-variable-scope");
+    public readonly Dictionary<QName, ISequence> Index = index;
 }
 
 /// <summary>
@@ -328,9 +337,32 @@ public sealed class DynamicContext
         for (var s = Scope; s != null; s = s.Parent)
         {
             if (s.Name == name) { value = s.Value; return true; }
+            if (s is IndexedVarScope ix) return ix.Index.TryGetValue(name, out value!);
         }
         value = Seq.Empty;
         return false;
+    }
+
+    /// <summary>Chains shorter than this are walked; hashing a name costs about as much as walking three to five bindings.</summary>
+    private const int IndexThreshold = 24;
+
+    /// <summary>
+    /// Replaces the current variable chain by a dictionary over the same bindings (the nearest binding of a name wins, as in a walk) when the chain is long, so that
+    /// lookups of the global variables of a large stylesheet cost one hash lookup instead of a walk over every global (docs/solution-review.md, B2). Contexts copied
+    /// from this one afterwards share the index; bindings added later sit above it. Call it once, when the bindings are complete.
+    /// </summary>
+    internal void IndexVariables()
+    {
+        int n = 0;
+        for (var s = Scope; s != null && n < IndexThreshold; s = s.Parent) n++;
+        if (n < IndexThreshold) return;
+        var index = new Dictionary<QName, ISequence>();
+        for (var s = Scope; s != null; s = s.Parent)
+        {
+            if (s is IndexedVarScope inner) { foreach (var (k, v) in inner.Index) index.TryAdd(k, v); break; }
+            index.TryAdd(s.Name, s.Value);
+        }
+        Scope = new IndexedVarScope(index);
     }
 
     private DynamicContext Clone() => new()

@@ -1,3 +1,4 @@
+using Xslt.XPath.Xdm.Nodes;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -21,7 +22,7 @@ public static class Quick
         // XPath: path, predicate, string, sequence, compile
         "xp-path-descendant", "xp-path-child-steps", "xp-predicate-attr-eq", "xp-predicate-numeric", "xp-predicate-position",
         "xp-union-doc-order", "xp-string-functions", "xp-string-contains", "xp-regex-matches", "xp-distinct-values",
-        "xp-sequence-nested-for", "xp-sequence-quantified", "xp-sequence-index-of", "xp-compile-only",
+        "xp-sequence-nested-for", "xp-sequence-quantified", "xp-sequence-index-of", "xp-early-exit", "xp-compile-only",
         // parse, compile
         "parse-flat-2mb", "parse-invoice-2mb", "parse-deep-1000", "parse-wide-2mb",
         "compile-small-stylesheet", "compile-100-templates", "compile-large-realistic",
@@ -75,6 +76,22 @@ public static class Quick
             o.SchemaResolver = null;
             return o;
         })));
+        // Fixed per-Transform cost (thread hand-off, run state): 300 transformations of a one-item document (perf track item 1).
+        list.Add(new Scenario("st-tiny-transforms-300", "stress", () =>
+        {
+            var exe = Compile(Sheet("<xsl:template match='/'><out><xsl:value-of select='/r/@a'/></out></xsl:template>"));
+            var doc = XdmTreeBuilder.Parse("<r a='1'/>");
+            return () => { for (int i = 0; i < 300; i++) { var t = exe.CreateTransformation(); t.InitialContextItem = doc.Root; t.Transform(); } };
+        }));
+        // Variable lookup with many globals (perf track item 2): 1,000 global variables, 3,000 stylesheet function calls and references to the first global.
+        list.Add(new Scenario("st-globals-1000", "stress", () =>
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < 1000; i++) sb.Append($"<xsl:variable name='g{i}' select='{i}'/>");
+            sb.Append("<xsl:function name='f:inc'><xsl:param name='x'/><xsl:sequence select='$x + 1'/></xsl:function>");
+            sb.Append("<xsl:template match='/'><out><xsl:for-each select='1 to 3000'><v><xsl:value-of select='f:inc(.) + $g0 + $g999 + number(current())'/></v></xsl:for-each></out></xsl:template>");
+            return RunXslt(Sheet(sb.ToString()), XdmTreeBuilder.Parse("<r/>"));
+        }));
         list.Add(ExtensionBench.QuickScenario());   // EX9: the only extension function scenario of the quick profile
         return list;
     }
@@ -141,7 +158,7 @@ public static class Quick
     }
 
     /// <summary>Measures every scenario under the current <see cref="Data.Policy"/> into <paramref name="file"/>; scenarios the policy itself refuses are printed and left out.</summary>
-    private static void Collect(BaselineFile file, string policyName, bool steps)
+    internal static void Collect(BaselineFile file, string policyName, bool steps)
     {
         var sw = Stopwatch.StartNew();
         Console.WriteLine($"quick profile: policy {policyName}, scale {Scale}, {QuickHarness.Warmups} warm-up + {QuickHarness.Iterations} measured iterations per scenario");
@@ -228,6 +245,8 @@ public static class Quick
         }
         catch { return null; }
     }
+
+    internal static string CurrentCommit() => GitCommit();
 
     private static string GitCommit()
     {
