@@ -29,7 +29,7 @@ public sealed class SecurityPolicyBuilder
     /// <summary>The remaining write rules of the policy (<c>Overwrite</c>, <c>Custom</c>); <c>Files</c> and <c>BaseDirectories</c> are taken from the builder properties.</summary>
     public UriPolicy WriteRules { get => _writeExtras; set => _writeExtras = value ?? throw new ArgumentNullException(nameof(value)); }
 
-    /// <summary>Resource limits carried into the policy (only <see cref="SecurityLimits.MaxEntityCharacters"/> is mirrored by <see cref="MaxCharactersFromEntities"/>; the other limits are not yet enforced).</summary>
+    /// <summary>Resource limits carried into the policy (<see cref="SecurityLimits.MaxEntityCharacters"/> is also mirrored by <see cref="MaxCharactersFromEntities"/>; the other limits are set on this value and enforced as described on <see cref="SecurityLimits"/>).</summary>
     public SecurityLimits Limits { get; set; } = DefaultLimits;
     /// <summary>Enabled capabilities (default: dynamic evaluation and <c>fn:transform</c> on). <c>Network</c>, <c>ExternalDtd</c> and <c>ResultDocumentFiles</c> are derived by <see cref="Build"/>.</summary>
     public SecurityFeatures Features { get; set; } = SecurityFeatures.DynamicEvaluation | SecurityFeatures.FnTransform | SecurityFeatures.LoadXQueryModule;

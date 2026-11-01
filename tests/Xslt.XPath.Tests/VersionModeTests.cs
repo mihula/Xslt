@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// Language version modes (docs/xpath31-plan.md, decision 1): XPath 2.0 stays strictly 2.0. One negative test per
+/// Language version modes (docs/architecture.md, "Language versions and function modules"): XPath 2.0 stays strictly 2.0. One negative test per
 /// syntax and function row the later work packages add; each new 3.x feature extends this file.
 /// </summary>
 public class VersionModeTests

@@ -12,7 +12,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions;
 
 /// <summary>
-/// A group of library functions registered together. Each work package of docs/xpath31-plan.md fills its own module
+/// A group of library functions registered together. Each function area (see docs/xpath-support.md) fills its own module
 /// (a file in its own directory); no package edits this list.
 /// </summary>
 internal interface IFunctionModule

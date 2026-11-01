@@ -1,7 +1,7 @@
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>
-/// The XPath language level an expression is compiled under (docs/xpath31-plan.md, decision 1).
+/// The XPath language level an expression is compiled under (docs/architecture.md, "Language versions and function modules").
 /// It is part of the compiled expression; <see cref="StaticContext.Default"/> and every existing caller stay on
 /// <see cref="XPath20"/>, which is strictly XPath 2.0.
 /// </summary>
