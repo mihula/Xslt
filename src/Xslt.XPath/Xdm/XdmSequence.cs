@@ -173,7 +173,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     // ------------------------------------------------------------ enumeration
 
-    /// <inheritdoc/>
+    /// <summary>Returns the allocation-free enumerator of the items.</summary>
     public Enumerator GetEnumerator() => new(this);
 
     IEnumerator<IItem> IEnumerable<IItem>.GetEnumerator() => IsEmpty ? EmptyEnumerator.Instance : new BoxedEnumerator(this);

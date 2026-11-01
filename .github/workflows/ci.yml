@@ -45,7 +45,7 @@ jobs:
     # The baselines were written on Windows, so that leg is the gate. The Linux leg runs the same gates but may not fail the workflow until a Linux run has been
     # seen green (case-sensitive suite file names, path separators): its result is information, see docs/process.md "Linux".
     name: conformance gates (${{ matrix.os }})
-    needs: build
+    # No "needs: build": a red Linux unit-test leg must not stop the Windows conformance gate from running.
     strategy:
       fail-fast: false
       matrix:

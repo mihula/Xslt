@@ -7,7 +7,7 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 ### Release preparation (2026-11-17)
 
 - XML documentation for every public type and member of the four packages (`CS1591` is an error in them, the xml files ship in the packages); the remaining doc-comment warnings are fixed and no longer suppressed. No API surface change.
-- SourceLink (`Microsoft.SourceLink.GitHub`, build-time only) and deterministic CI builds; the symbol packages carry the source link map.
+- SourceLink (bundled in the .NET 10 SDK) and deterministic CI builds; the symbol packages carry the source link map when the checkout has an origin remote.
 - CI on Windows and Linux (build, tests, pack, package checks) and a conformance job; `SuiteLocation` finds the W3C suites next to the repository.
 - Regular expressions accept the Unicode 9.0 block names `IsAdlam`, `IsBhaiksuki`, `IsMarchen` and `IsTangut` (astral blocks) at every language level.
 - Stale "not yet enforced" and `xpath31-plan.md` comments corrected.

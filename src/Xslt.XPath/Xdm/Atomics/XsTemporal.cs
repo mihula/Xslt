@@ -62,7 +62,7 @@ public sealed class XsDateTime : XsTemporal
     public decimal Second { get; }
 
     /// <summary>
-    /// Creates an xs:dateTime from local fields; the timezone is in minutes from UTC or null. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.
+    /// Creates an xs:dateTime from local fields; the timezone is in minutes from UTC or null. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.
     /// </summary>
     public XsDateTime(long year, int month, int day, int hour, int minute, decimal second, int? tz = null) : base(tz)
     {
@@ -129,7 +129,7 @@ public sealed class XsDateTime : XsTemporal
         sb.Append(':'); DtLex.AppendSeconds(sb, Second);
     }
 
-    /// <summary>Parses the lexical form of xs:dateTime; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:dateTime; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsDateTime Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -169,7 +169,7 @@ public sealed class XsTime : XsTemporal
     public decimal Second { get; }
 
     /// <summary>
-    /// Creates an xs:time; the timezone is in minutes from UTC or null. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.
+    /// Creates an xs:time; the timezone is in minutes from UTC or null. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.
     /// </summary>
     public XsTime(int hour, int minute, decimal second, int? tz = null) : base(tz)
     {
@@ -201,7 +201,7 @@ public sealed class XsTime : XsTemporal
         sb.Append(':'); DtLex.AppendSeconds(sb, Second);
     }
 
-    /// <summary>Parses the lexical form of xs:time; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:time; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsTime Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -219,7 +219,7 @@ public sealed class XsGYearMonth : XsTemporal
     public long Year { get; }
     /// <summary>The month (1 to 12) component.</summary>
     public int Month { get; }
-    /// <summary>Creates an xs:gYearMonth value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.</summary>
+    /// <summary>Creates an xs:gYearMonth value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.</summary>
     public XsGYearMonth(long year, int month, int? tz = null) : base(tz)
     {
         DtLex.CheckYear(year);
@@ -231,7 +231,7 @@ public sealed class XsGYearMonth : XsTemporal
     /// <inheritdoc/>
     protected override void Format(StringBuilder sb) { DtLex.AppendYear(sb, Year); sb.Append('-'); DtLex.Append2(sb, Month); }
 
-    /// <summary>Parses the lexical form of xs:gYearMonth; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:gYearMonth; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsGYearMonth Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -247,14 +247,14 @@ public sealed class XsGYear : XsTemporal
 {
     /// <summary>The year component.</summary>
     public long Year { get; }
-    /// <summary>Creates an xs:gYear value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.</summary>
+    /// <summary>Creates an xs:gYear value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.</summary>
     public XsGYear(long year, int? tz = null) : base(tz) { DtLex.CheckYear(year); Year = year; }
     /// <inheritdoc/>
     public override XsType Type => XsType.GYear;
     /// <inheritdoc/>
     protected override void Format(StringBuilder sb) => DtLex.AppendYear(sb, Year);
 
-    /// <summary>Parses the lexical form of xs:gYear; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:gYear; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsGYear Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -271,7 +271,7 @@ public sealed class XsGMonthDay : XsTemporal
     public int Month { get; }
     /// <summary>The day of the month component.</summary>
     public int Day { get; }
-    /// <summary>Creates an xs:gMonthDay value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.</summary>
+    /// <summary>Creates an xs:gMonthDay value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.</summary>
     public XsGMonthDay(int month, int day, int? tz = null) : base(tz)
     {
         if (month < 1 || month > 12 || day < 1 || day > XsDate.DaysInMonth(2000, month))
@@ -283,7 +283,7 @@ public sealed class XsGMonthDay : XsTemporal
     /// <inheritdoc/>
     protected override void Format(StringBuilder sb) { sb.Append("--"); DtLex.Append2(sb, Month); sb.Append('-'); DtLex.Append2(sb, Day); }
 
-    /// <summary>Parses the lexical form of xs:gMonthDay; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:gMonthDay; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsGMonthDay Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -301,7 +301,7 @@ public sealed class XsGDay : XsTemporal
 {
     /// <summary>The day of the month component.</summary>
     public int Day { get; }
-    /// <summary>Creates an xs:gDay value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.</summary>
+    /// <summary>Creates an xs:gDay value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.</summary>
     public XsGDay(int day, int? tz = null) : base(tz)
     {
         if (day < 1 || day > 31) throw new XPathDynamicException("FORG0001", "Invalid xs:gDay");
@@ -312,7 +312,7 @@ public sealed class XsGDay : XsTemporal
     /// <inheritdoc/>
     protected override void Format(StringBuilder sb) { sb.Append("---"); DtLex.Append2(sb, Day); }
 
-    /// <summary>Parses the lexical form of xs:gDay; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:gDay; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsGDay Parse(string text)
     {
         string s = DtLex.Trim(text);
@@ -329,7 +329,7 @@ public sealed class XsGMonth : XsTemporal
 {
     /// <summary>The month (1 to 12) component.</summary>
     public int Month { get; }
-    /// <summary>Creates an xs:gMonth value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.</summary>
+    /// <summary>Creates an xs:gMonth value; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.</summary>
     public XsGMonth(int month, int? tz = null) : base(tz)
     {
         if (month < 1 || month > 12) throw new XPathDynamicException("FORG0001", "Invalid xs:gMonth");
@@ -340,7 +340,7 @@ public sealed class XsGMonth : XsTemporal
     /// <inheritdoc/>
     protected override void Format(StringBuilder sb) { sb.Append("--"); DtLex.Append2(sb, Month); }
 
-    /// <summary>Parses the lexical form of xs:gMonth; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:gMonth; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsGMonth Parse(string text)
     {
         string s = DtLex.Trim(text);

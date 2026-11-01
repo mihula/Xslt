@@ -25,7 +25,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     private string? _text;
 
     /// <summary>
-    /// Creates an xs:date; <paramref name="timezoneMinutes"/> is the offset from UTC in minutes, or null for none. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) for components out of range.
+    /// Creates an xs:date; <paramref name="timezoneMinutes"/> is the offset from UTC in minutes, or null for none. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.
     /// </summary>
     public XsDate(long year, int month, int day, int? timezoneMinutes = null)
     {
@@ -121,7 +121,7 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
 
     // ------------------------------------------------------------ parsing
 
-    /// <summary>Parses the lexical form of xs:date; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c>) when the text is not valid.</summary>
+    /// <summary>Parses the lexical form of xs:date; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsDate Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

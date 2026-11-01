@@ -112,7 +112,7 @@ public sealed record UriPolicy
     }
 }
 
-/// <summary>Resource limits; null means unlimited. Every limit is enforced (see docs/security.md, "Resource limits" and "Execution budget"); a limit that is exceeded raises XSEC0002 (<see cref="MaxSteps"/> and <see cref="WallClockTimeout"/> have their own codes).</summary>
+/// <summary>Resource limits; null means unlimited. Every limit is enforced (see docs/security.md, "Resource limits" and "Execution budget"); a limit that is exceeded raises XSEC0002, except <see cref="MaxSteps"/> and <see cref="WallClockTimeout"/> (XSEC0003) and <see cref="RegexMatchTimeout"/> (XSEC0006).</summary>
 public sealed record SecurityLimits
 {
     /// <summary>Characters one document may get from entity expansion.</summary>

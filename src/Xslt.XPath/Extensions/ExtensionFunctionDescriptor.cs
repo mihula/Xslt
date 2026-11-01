@@ -93,7 +93,7 @@ public sealed class ExtensionFunctionDescriptor
     public bool IsRaw { get; }
     /// <summary>True when the host declared the function deterministic (the result depends only on the arguments).</summary>
     public bool Deterministic { get; }
-    /// <summary>True when <c>xsl:evaluate</c> and <c>fn:eval</c>-style dynamic expressions may call the function.</summary>
+    /// <summary>True when <c>xsl:evaluate</c> (dynamically evaluated expressions) may call the function.</summary>
     public bool VisibleInDynamicEvaluation { get; }
     /// <summary>The function may read through <see cref="ExtensionContext.ResolveReadAccess"/> (EX4).</summary>
     public bool Trusted { get; }

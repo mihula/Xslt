@@ -113,4 +113,10 @@ Code and tests were reviewed statically for Windows assumptions (the repository 
 - `file://host/share/...` and `file:////host/...` URIs on Linux (`Uri.LocalPath` forms and what `PathGuard` makes of them; the Windows UNC rule is `OperatingSystem.IsWindows()` only), `/proc/self/...` and device files, symlinks as seen by `PathGuard.ResolveLinks` (the symlink tests run on Linux, where creating a link needs no privilege, but were never run), and case-only differences of file names (`FileSystemHostileTests` checks `DATA.XML` on Windows only);
 - the W3C suites on a case-sensitive file system: a catalog entry whose case differs from the file name works on Windows only, which would show as a new failure in the Linux conformance leg;
 - the line-ending assumptions of the baselines and fingerprints (the readers normalise `\r\n`; no `.gitattributes` exists);
+- conformance per-test timeouts on 2 to 4 vCPU hosted runners (the flake list already shows load timeouts on a 24-core machine); the Windows conformance gate may need `--timeout-ms` or `--parallel` set for the runner size;
+- line endings of the suite clones (`core.autocrlf=true` here, so local clones are probably CRLF, Linux checkouts are LF; the baselines record the commit, not the bytes);
+- `Sec7Tests.TraversalAliasesAreDenied` and the `file://server/share` and `file:////server/share` expectations of `Sec7Tests` and `FileSystemHostileTests` on Linux (the backslash case was made Windows-only, the UNC-like URIs were not changed).
+
 - `Process` use by the tests (`dotnet` for the hostile child process; the junction helper is Windows-only and falls back to symlinks).
+
+Finding (security file, not changed): `PathRedactor` redacts `file:` URIs, drive paths, UNC paths and the policy roots, but a bare POSIX absolute path outside the roots (for example `/etc/passwd` or `/home/user/x.xml` in an error text) is not redacted, and the root replacement is case-insensitive on every system (over-redaction on Linux). Decide before a Linux release whether `RedactPaths` should also catch `/`-rooted paths.
