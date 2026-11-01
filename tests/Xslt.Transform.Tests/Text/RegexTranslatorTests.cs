@@ -62,6 +62,18 @@ public class RegexTranslatorTests
     [InlineData("\\p{IsPrivateUse}", 0x1D400, false)]
     [InlineData("\\P{IsGothic}", 0x10330, false)]
     [InlineData("\\P{IsGothic}", 0x10300, true)]
+    [InlineData("\\p{IsAdlam}", 0x1E900, true)]
+    [InlineData("\\p{IsAdlam}", 0x1E95F, true)]
+    [InlineData("\\p{IsAdlam}", 0x1E960, false)]
+    [InlineData("\\p{IsBhaiksuki}", 0x11C00, true)]
+    [InlineData("\\p{IsBhaiksuki}", 0x11C70, false)]
+    [InlineData("\\p{IsMarchen}", 0x11C70, true)]
+    [InlineData("\\p{IsMarchen}", 0x11CBF, true)]
+    [InlineData("\\p{IsTangut}", 0x17000, true)]
+    [InlineData("\\p{IsTangut}", 0x187FF, true)]
+    [InlineData("\\p{IsTangut}", 0x18800, false)]
+    [InlineData("\\P{IsTangut}", 0x17000, false)]
+    [InlineData("[\\p{IsAdlam}\\p{IsMarchen}]", 0x11C80, true)]
     public void AstralBlocks(string pattern, int codePoint, bool expected) =>
         Assert.Equal(expected, Full(pattern, Astral(codePoint)));
 

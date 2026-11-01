@@ -96,7 +96,7 @@ public sealed class SupportTable
     };
 
     /// <summary>
-    /// Test sets whose work package (docs/xpath31-plan.md) has not landed yet. At levels 30 and 31 every test of a listed set is skipped
+    /// Test sets of features that have not landed yet (the list is empty today: every XPath 3.1 area is implemented, see docs/spec-coverage.md). At levels 30 and 31 every test of a listed set is skipped
     /// with reason <c>unsupported:Xn</c>; a package deletes its own rows here when it merges (the sets then run). Level 20 ignores the list
     /// (those sets are out of scope there anyway), and <see cref="IncludeUnlanded"/> (<c>--include-unlanded</c>) ignores it to measure the raw state.
     /// Only sets that are wholly new territory are listed; mixed sets (<c>fn-round</c>, <c>prod-CastExpr</c>, ...) always run so their failures stay visible.

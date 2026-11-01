@@ -47,6 +47,7 @@ public sealed class XsltCompiler
 {
     private readonly XsltCompilerOptions _options;
 
+    /// <summary>Creates a compiler; the options (default: a new <see cref="XsltCompilerOptions"/>) are copied at every <c>Compile</c> call.</summary>
     public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); Functions.XsltXmlParserHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>

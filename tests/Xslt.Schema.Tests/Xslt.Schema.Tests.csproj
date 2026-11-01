@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\tools\Shared\SuiteLocation.cs" Link="Shared\SuiteLocation.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Xslt.XPath\Xslt.XPath.csproj" />
     <ProjectReference Include="..\..\src\Xslt.Schema\Xslt.Schema.csproj" />
   </ItemGroup>

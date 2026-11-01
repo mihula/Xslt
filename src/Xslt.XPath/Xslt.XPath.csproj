@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
     <PackageId>Xslt.XPath</PackageId>
     <Description>Managed XPath 2.0 / 3.1, Functions and Operators and XDM library for .NET, with no native dependencies.</Description>
     <PackageTags>xpath;xpath31;xdm;functions-and-operators;xml</PackageTags>

@@ -6,6 +6,8 @@ namespace Xslt.Transform.Streaming.Analysis;
 /// <param name="Context">The posture of the context (the base of the step).</param>
 /// <param name="Axes">The axes the row covers.</param>
 /// <param name="SelectsElements">null: the row does not depend on whether the step selects elements; otherwise the required value.</param>
+/// <param name="Result">The posture of the result of the step.</param>
+/// <param name="Sweep">The sweep of the step.</param>
 internal readonly record struct AxisRow(Posture Context, Axis[] Axes, bool? SelectsElements, Posture Result, Sweep Sweep);
 
 /// <summary>

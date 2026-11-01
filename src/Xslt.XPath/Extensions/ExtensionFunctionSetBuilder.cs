@@ -247,7 +247,7 @@ public sealed partial class ExtensionNamespaceBuilder
     /// <summary>The namespace URI of this block.</summary>
     public string NamespaceUri => _namespace;
 
-    /// <summary>See <see cref="ExtensionFunctionSetBuilder.Function"/>.</summary>
+    /// <summary>See <c>ExtensionFunctionSetBuilder.Function</c>.</summary>
     [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
     [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionNamespaceBuilder Function(string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)

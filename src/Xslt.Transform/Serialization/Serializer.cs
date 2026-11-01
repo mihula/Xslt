@@ -100,7 +100,7 @@ internal sealed class Serializer
         new Serializer(w, p, method).Run(events);
     }
 
-    /// <summary>T11: the serializer for incremental use (see <see cref="StreamingSerializer"/>): the method must be known.</summary>
+    /// <summary>T11: the serializer for incremental use (see <c>StreamingSerializer</c>): the method must be known.</summary>
     internal static Serializer ForStreaming(OutputParameters p, string method, TextWriter w)
     {
         if (method.StartsWith('{')) method = "xml";

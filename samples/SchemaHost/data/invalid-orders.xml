@@ -1,0 +1,3 @@
+<orders>
+  <order id="o1" status="cancelled"><total>ten</total></order>
+</orders>

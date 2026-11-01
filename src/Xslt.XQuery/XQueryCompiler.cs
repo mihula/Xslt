@@ -123,7 +123,7 @@ public sealed class XQueryCompiler
 
     /// <summary>
     /// Compiles <paramref name="text"/> as a library module on its own (package XQ8; the compile step of <c>fn:load-xquery-module</c>). The module's imports are resolved as for
-    /// <see cref="Compile"/> (<see cref="ModuleResolver"/>, else <see cref="Security"/>). <paramref name="location"/> is the absolute URI the text came from: the base URI of the
+    /// <c>Compile</c> (<see cref="ModuleResolver"/>, else <see cref="Security"/>). <paramref name="location"/> is the absolute URI the text came from: the base URI of the
     /// module and the origin of its relative location hints. Throws <see cref="XPathStaticException"/> for static errors, XPST0003 when the text is a main module.
     /// </summary>
     public XQueryLibrary CompileLibrary(string text, string? location = null, CancellationToken token = default)

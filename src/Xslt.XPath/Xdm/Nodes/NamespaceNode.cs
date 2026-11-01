@@ -9,8 +9,11 @@ namespace Xslt.XPath.Xdm.Nodes;
 /// </summary>
 public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
 {
+    /// <summary>The element the namespace node belongs to.</summary>
     public XdmNode Element { get; }
+    /// <summary>The prefix; empty for the default namespace.</summary>
     public string Prefix { get; }
+    /// <summary>The namespace URI; this is also the string value.</summary>
     public string Uri { get; }
 
     private bool _parentless;
@@ -34,13 +37,21 @@ public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
         throw new InvalidOperationException("Cannot materialise a namespace node");
     }
 
+    /// <inheritdoc/>
     public NodeKind Kind => NodeKind.Namespace;
+    /// <inheritdoc/>
     public QName Name => new("", Prefix);
+    /// <inheritdoc/>
     public bool HasName => Prefix.Length > 0;
+    /// <inheritdoc/>
     public INode? Parent => _parentless ? null : Element;
+    /// <inheritdoc/>
     public IEnumerable<INode> Children => [];
+    /// <inheritdoc/>
     public IEnumerable<INode> Attributes => [];
+    /// <inheritdoc/>
     public override string StringValue => Uri;
+    /// <inheritdoc/>
     public IAtomicValue TypedValue => new XsString(Uri);
 
     /// <summary>The namespace nodes of <paramref name="element"/> in document order (ordinal prefix order).</summary>
@@ -49,6 +60,7 @@ public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
             .OrderBy(static ns => ns.prefix, StringComparer.Ordinal)
             .Select(ns => (INode)new NamespaceNode(element, ns.prefix, ns.uri));
 
+    /// <inheritdoc/>
     public int CompareDocumentOrder(INode other)
     {
         if (other is NamespaceNode o)
@@ -62,9 +74,14 @@ public sealed class NamespaceNode : ItemBase, INode, IEquatable<NamespaceNode>
         return x.Index <= Element.Index ? 1 : -1;
     }
 
+    /// <inheritdoc/>
     public bool IsSameNode(INode other) => other is NamespaceNode o && Element.Equals(o.Element) && o.Prefix == Prefix;
+    /// <summary>True when both are the same namespace node (same element and prefix).</summary>
     public bool Equals(NamespaceNode? o) => o is not null && IsSameNode(o);
+    /// <inheritdoc/>
     public override bool Equals(object? o) => o is NamespaceNode n && Equals(n);
+    /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Element, Prefix);
+    /// <inheritdoc/>
     public override string ToString() => $"Namespace({Prefix}={Uri})";
 }

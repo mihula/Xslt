@@ -70,6 +70,8 @@ internal static partial class XsltFunctionSet
     private static readonly ConditionalWeakTable<XdmDocument, string> BaseUriOverrides = new();
 
     /// <summary>Gives the standalone tree <paramref name="copy"/> (a copy of <paramref name="original"/> with no parent) the base URI of the original.</summary>
+    /// <param name="copy">The standalone copy.</param>
+    /// <param name="original">The node that was copied.</param>
     /// <param name="deep">A deep copy also copies an <c>xml:base</c> attribute of the element; that attribute then resolves against the base URI of the tree under construction, so no override is needed.</param>
     internal static void CopyBaseUri(XdmDocument copy, INode original, bool deep)
     {

@@ -10,7 +10,9 @@ namespace Xslt.XPath.Xdm;
 /// </summary>
 public class XsDuration : ItemBase, IAtomicValue
 {
+    /// <summary>The month component (total months; carries the sign).</summary>
     public long Months { get; }
+    /// <summary>The seconds component (total seconds including the fraction; carries the sign).</summary>
     public decimal Seconds { get; }
     private string? _text;
 
@@ -21,13 +23,18 @@ public class XsDuration : ItemBase, IAtomicValue
         Months = months; Seconds = seconds;
     }
 
+    /// <summary>Creates an xs:duration; the two components must not have opposite signs (<c>FORG0001</c>).</summary>
     public static XsDuration Of(long months, decimal seconds) => new(months, seconds);
 
+    /// <summary>The type tag: <see cref="XsType.Duration"/>, or the subtype's own tag.</summary>
     public virtual XsType Type => XsType.Duration;
+    /// <summary>True when the duration is negative.</summary>
     public bool IsNegative => Months < 0 || Seconds < 0;
 
+    /// <summary>True for the year-month subtype, so that a zero duration is written as <c>P0M</c> instead of <c>PT0S</c>.</summary>
     protected virtual bool ZeroIsMonths => false;
 
+    /// <summary>The canonical lexical form (for example <c>P1Y2M</c>, <c>PT0.5S</c>).</summary>
     public override string StringValue => _text ??= Format();
 
     private string Format()
@@ -65,8 +72,11 @@ public class XsDuration : ItemBase, IAtomicValue
         return sb.ToString();
     }
 
+    /// <inheritdoc/>
     public override string ToString() => StringValue;
+    /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is XsDuration d && d.Months == Months && d.Seconds == Seconds;
+    /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Months, Seconds);
 
     // ------------------------------------------------------------ parsing
@@ -139,6 +149,7 @@ public class XsDuration : ItemBase, IAtomicValue
         if (neg) { months = -months; seconds = -seconds; }
     }
 
+    /// <summary>Parses the lexical form of xs:duration; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static XsDuration Parse(string text)
     {
         ParseParts(text, "xs:duration", out long m, out decimal s, out _, out _);
@@ -149,10 +160,14 @@ public class XsDuration : ItemBase, IAtomicValue
 /// <summary>xs:yearMonthDuration.</summary>
 public sealed class XsYearMonthDuration : XsDuration
 {
+    /// <summary>Creates an xs:yearMonthDuration of the given number of months.</summary>
     public XsYearMonthDuration(long months) : base(months, 0m) { }
+    /// <summary>Always <see cref="XsType.YearMonthDuration"/>.</summary>
     public override XsType Type => XsType.YearMonthDuration;
+    /// <summary>Always true.</summary>
     protected override bool ZeroIsMonths => true;
 
+    /// <summary>Parses the lexical form of xs:yearMonthDuration; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static new XsYearMonthDuration Parse(string text)
     {
         ParseParts(text, "xs:yearMonthDuration", out long m, out _, out _, out bool dt);
@@ -164,9 +179,12 @@ public sealed class XsYearMonthDuration : XsDuration
 /// <summary>xs:dayTimeDuration.</summary>
 public sealed class XsDayTimeDuration : XsDuration
 {
+    /// <summary>Creates an xs:dayTimeDuration of the given number of seconds.</summary>
     public XsDayTimeDuration(decimal seconds) : base(0, seconds) { }
+    /// <summary>Always <see cref="XsType.DayTimeDuration"/>.</summary>
     public override XsType Type => XsType.DayTimeDuration;
 
+    /// <summary>Parses the lexical form of xs:dayTimeDuration; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
     public static new XsDayTimeDuration Parse(string text)
     {
         ParseParts(text, "xs:dayTimeDuration", out _, out decimal s, out bool ym, out _);

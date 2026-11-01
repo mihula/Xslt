@@ -28,14 +28,15 @@ internal sealed class IndexedVarScope(Dictionary<QName, ISequence> index) : VarS
 /// </summary>
 public sealed class DynamicContext
 {
+    /// <summary>The URI of the Unicode codepoint collation.</summary>
     public const string CodepointCollation = "http://www.w3.org/2005/xpath-functions/collation/codepoint";
 
     private DateTimeOffset? _now;
 
-    /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
     /// <summary>The name of the built-in function being invoked through a function item (<c>f#n</c> or a dynamic call), else null; XSLT uses it to refuse current-group() and current-grouping-key() there.</summary>
     public QName? InvokedThroughItem { get; set; }
 
+    /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
     public IItem? ContextItem { get; set; }
     /// <summary>1-based context position, as returned by fn:position().</summary>
     public int Position { get; set; } = 1;
@@ -74,6 +75,7 @@ public sealed class DynamicContext
     }
     /// <summary>True when the static context in force enables XPath 1.0 compatibility mode.</summary>
     internal bool XPath10Compatibility => _static?.XPath10Compatibility ?? false;
+    /// <summary>The default collation URI of the static context in force (the codepoint collation when there is none).</summary>
     public string DefaultCollation => _static?.DefaultCollation ?? CodepointCollation;
     /// <summary>The in-scope schema components (taken from the static context; the built-in context when none was set). Never null.</summary>
     internal Xslt.XPath.Schema.ISchemaContext Schema => _static?.Schema ?? Xslt.XPath.Schema.BuiltInSchemaContext.Instance;

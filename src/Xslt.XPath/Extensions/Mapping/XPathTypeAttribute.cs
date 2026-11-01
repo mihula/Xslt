@@ -14,5 +14,6 @@ public sealed class XPathTypeAttribute : Attribute
     /// <summary>The sequence type text.</summary>
     public string Type { get; }
 
+    /// <summary>Declares the XPath sequence type (for example <c>xs:string*</c>) of the parameter or return value, overriding the one inferred from the .NET type.</summary>
     public XPathTypeAttribute(string type) => Type = type ?? throw new ArgumentNullException(nameof(type));
 }

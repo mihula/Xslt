@@ -10,6 +10,7 @@ public sealed class XPathNamespaceAttribute : Attribute
     /// <summary>The namespace URI (non-empty, not reserved).</summary>
     public string NamespaceUri { get; }
 
+    /// <summary>Declares the namespace URI of the extension functions of the type.</summary>
     public XPathNamespaceAttribute(string namespaceUri) => NamespaceUri = namespaceUri ?? throw new ArgumentNullException(nameof(namespaceUri));
 }
 
@@ -21,8 +22,10 @@ public sealed class XPathNamespaceAttribute : Attribute
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
 public sealed class XPathFunctionAttribute : Attribute
 {
+    /// <summary>Marks a method as an extension function named after the method in kebab-case (<c>ConcatAll</c> becomes <c>concat-all</c>).</summary>
     public XPathFunctionAttribute() { }
 
+    /// <summary>Marks a method as an extension function with an explicit local name.</summary>
     public XPathFunctionAttribute(string name) => Name = name ?? throw new ArgumentNullException(nameof(name));
 
     /// <summary>The local name; null derives it from the method name.</summary>

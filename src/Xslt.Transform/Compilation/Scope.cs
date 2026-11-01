@@ -249,7 +249,7 @@ internal sealed class Scope
         b.XPath10Compatibility(Ns.Backwards);
         b.StrictQNameConstructor(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20);
         b.MaxExpressionDepth(_cc.MaxExpressionDepth);
-        // XPath language level of every expression of the stylesheet follows the processor mode (docs/xpath31-plan.md, decision 1).
+        // XPath language level of every expression of the stylesheet follows the processor mode (docs/architecture.md, "Language versions and function modules").
         b.LanguageVersion(_cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt20 ? XPathLanguageVersion.XPath20 : XPathLanguageVersion.XPath31);
         // Always declare at least the reserved variable so that undeclared $variables are static errors (XPST0008).
         // The reserved variables, the globals and the local variables as one persistent set: the locals are the linked VarChain, shared by all scopes that extend it.

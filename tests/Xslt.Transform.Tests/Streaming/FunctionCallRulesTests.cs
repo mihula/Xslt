@@ -630,10 +630,10 @@ public class FunctionCallRulesTests
     [Fact]
     public void Table_CoversTheSfSetsPresentInTheSuiteDirectory()
     {
-        var root = Environment.GetEnvironmentVariable("XSLT30_PATH") ?? @"C:\Projects\_github\xslt30-test";
+        var root = SuiteLocation.Find("XSLT30_PATH", "xslt30-test");
         var strm = System.IO.Path.Combine(root, "tests", "strm");
         if (!Directory.Exists(strm)) return; // the suite is optional
-        foreach (var dir in Directory.GetDirectories(strm, "sf-*"))
+        foreach (var dir in Directory.GetDirectories(strm, "sf-*").Order(StringComparer.Ordinal))
         {
             var name = System.IO.Path.GetFileName(dir)[3..];
             if (name == "map-new") continue; // xsl:map-entry, not a function

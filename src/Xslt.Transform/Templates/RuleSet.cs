@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Templates;
 
 /// <summary>
-/// The template rules of one mode, best first, indexed by the kind and name of the nodes they can match: <see cref="Candidates"/>
+/// The template rules of one mode, best first, indexed by the kind and name of the nodes they can match: <c>Candidates</c>
 /// returns only the rules that can possibly match a node (its own name or no name restriction), in rank order, so most nodes are
 /// tested against a handful of patterns instead of every rule.
 /// </summary>
@@ -33,7 +33,7 @@ internal sealed class RuleSet
 
     public RuleEntry[] All => _all;
 
-    /// <summary>The rules that can match <paramref name="node"/>, best first.</summary>
+    /// <summary>The rules that can match <paramref name="item"/>, best first.</summary>
     public RuleEntry[] Candidates(IItem item) => item is INode n ? Candidates(n) : _byKind[7];
 
     /// <summary>The rules that can match <paramref name="node"/>, best first.</summary>

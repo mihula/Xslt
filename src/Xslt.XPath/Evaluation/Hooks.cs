@@ -2,7 +2,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-// Seams the library cannot fulfil alone (docs/xpath31-plan.md, decision 3). They hang off DynamicContext, each with a default
+// Seams the library cannot fulfil alone (docs/architecture.md, "Language versions and function modules"). They hang off DynamicContext, each with a default
 // implementation that raises the error the function would raise without the capability. Xslt.XPath never depends on
 // Xslt.Transform: the host (the XSLT engine, a test runner) installs implementations.
 
@@ -11,6 +11,7 @@ internal interface ISerializerHook
 {
     /// <param name="items">The sequence to serialize.</param>
     /// <param name="parameters">The serialization parameters (a map item or an <c>output:serialization-parameters</c> element), or null.</param>
+    /// <param name="context">The dynamic context of the call.</param>
     string Serialize(ISequence items, IItem? parameters, DynamicContext context);
 }
 

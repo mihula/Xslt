@@ -7,7 +7,7 @@ namespace Xslt.Transform.Validation;
 
 /// <summary>
 /// SC9: the sink an instruction with <c>validation="strict|lax"</c> or <c>type</c> writes its content to. It builds the constructed element (or the
-/// children of a document node, <paramref name="document"/>) in a private tree, which gives namespace fixup before assessment, and on
+/// children of a document node) in a private tree, which gives namespace fixup before assessment, and on
 /// <see cref="Complete"/> validates the tree through the schema validator and delivers the annotated result to the real output. Validation is a
 /// boundary step: the buffered tree was already built under the limits and the budget of the run, and one budget tick is taken per validation.
 /// </summary>

@@ -156,10 +156,14 @@ internal static partial class Atomics
 /// </summary>
 public sealed class XsBigInteger : ItemBase, IAtomicValue
 {
+    /// <summary>The value.</summary>
     public BigInteger Value { get; }
     private readonly XsType _type;
     internal XsBigInteger(BigInteger value, XsType type) { Value = value; _type = type; }
+    /// <summary>The canonical lexical form.</summary>
     public override string StringValue => Value.ToString(CultureInfo.InvariantCulture);
+    /// <inheritdoc/>
     public XsType Type => _type;
+    /// <inheritdoc/>
     public override string ToString() => StringValue;
 }

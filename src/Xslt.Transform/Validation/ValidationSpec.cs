@@ -11,7 +11,7 @@ internal enum ValidationKind { Strip, Preserve, Lax, Strict }
 /// <summary>
 /// SC9: what an instruction does with the type annotations of the nodes it constructs: the effective <c>[xsl:]validation</c> (the default comes from
 /// <c>[xsl:]default-validation</c> of the innermost element that has one in the same module) or the <c>[xsl:]type</c> to validate against.
-/// Parsed once at compile time and only for a schema-aware compilation; <see cref="Parse"/> returns null for strip, so an instruction without
+/// Parsed once at compile time and only for a schema-aware compilation; <c>Parse</c> returns null for strip, so an instruction without
 /// validation is compiled exactly as before. This type refers to no <c>Xslt.Schema</c> type (the validator is reached through <see cref="SchemaBridge"/>).
 /// </summary>
 internal sealed class ValidationSpec(ValidationKind kind, ISchemaType? type)
@@ -23,6 +23,8 @@ internal sealed class ValidationSpec(ValidationKind kind, ISchemaType? type)
     public bool Validates => Type != null || Kind is ValidationKind.Strict or ValidationKind.Lax;
     public bool Preserves => Type == null && Kind == ValidationKind.Preserve;
 
+    /// <param name="cc">The compile context (options and schema set).</param>
+    /// <param name="el">The instruction element.</param>
     /// <param name="useDefault">false for xsl:source-document and xsl:stream, which validate only on an explicit request (default-validation has no effect on them).</param>
     public static ValidationSpec? Parse(CompileContext cc, XElement el, bool useDefault = true) =>
         cc.Options.SchemaAware ? Parse(cc.SchemaSet, el, useDefault) : null;

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Xslt.XPath" Version="$(XsltPackagesVersion)" />
+    <PackageReference Include="Xslt.XQuery" Version="$(XsltPackagesVersion)" />
+  </ItemGroup>
+
+</Project>

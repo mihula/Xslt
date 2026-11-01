@@ -26,11 +26,13 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
         Cursor = cursor; Kind = kind; _name = name; _seq = seq; Gen = gen; Frame = frame; FrameSerial = serial; _position = position; _value = value;
     }
 
+    /// <summary>The node kind.</summary>
     public NodeKind Kind { get; }
 
     /// <summary>Global document-order sequence number (unique per cursor).</summary>
     public long SequenceNumber => _seq;
 
+    /// <summary>False once the cursor has moved past the node: its members then throw.</summary>
     public bool IsAlive => Frame.Serial == FrameSerial
         && (Kind is NodeKind.Document or NodeKind.Element or NodeKind.Attribute || Cursor.Generation == Gen && Cursor.HasCurrent);
 
@@ -39,12 +41,15 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
     /// <summary>True if this is the node the cursor is positioned on right now.</summary>
     public bool IsCurrentNode => Cursor.IsCurrent(this);
 
+    /// <summary>The node name; throws when the node is no longer alive.</summary>
     public QName Name { get { EnsureAlive(); return _name; } }
+    /// <summary>True for elements, attributes and processing instructions.</summary>
     public bool HasName { get { EnsureAlive(); return Kind is NodeKind.Element or NodeKind.Attribute or NodeKind.ProcessingInstruction; } }
 
     /// <summary>1-based position among all siblings at the time the node was reached (0 for attributes).</summary>
     public int Position { get { EnsureAlive(); return _position; } }
 
+    /// <summary>The depth of the node below the document node.</summary>
     public int Depth
     {
         get
@@ -54,6 +59,7 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
         }
     }
 
+    /// <inheritdoc/>
     public INode? Parent => ParentHandle();
 
     internal StreamNode? ParentHandle()
@@ -69,6 +75,7 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
 
     internal StackFrame ParentFrame => Kind == NodeKind.Element ? Cursor.FrameAt(Frame.Depth - 1) : Frame;
 
+    /// <inheritdoc/>
     public override string StringValue
     {
         get
@@ -87,6 +94,7 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
         }
     }
 
+    /// <inheritdoc/>
     public IAtomicValue TypedValue => Kind is NodeKind.Comment or NodeKind.ProcessingInstruction
         ? new XsString(StringValue)
         : new XsUntypedAtomic(StringValue);
@@ -121,15 +129,21 @@ public sealed class StreamNode : ItemBase, INode, IEquatable<StreamNode>
     /// <summary>Consumes this element and pushes its string value to a sink.</summary>
     internal void ConsumeStringValueTo(IStreamContentSink sink) { RequireCurrent(); Cursor.ConsumeStringValueTo(sink); }
 
+    /// <inheritdoc/>
     public int CompareDocumentOrder(INode other)
     {
         if (other is not StreamNode o) throw new NotSupportedException("Cannot order nodes of different implementations");
         return ReferenceEquals(o.Cursor, Cursor) ? _seq.CompareTo(o._seq) : Cursor.Id.CompareTo(o.Cursor.Id);
     }
 
+    /// <inheritdoc/>
     public bool IsSameNode(INode other) => other is StreamNode o && ReferenceEquals(o.Cursor, Cursor) && o._seq == _seq && o.Kind == Kind;
+    /// <summary>True when both are the same node of the same cursor.</summary>
     public bool Equals(StreamNode? o) => o is not null && IsSameNode(o);
+    /// <inheritdoc/>
     public override bool Equals(object? o) => o is StreamNode n && Equals(n);
+    /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Cursor.Id, _seq);
+    /// <inheritdoc/>
     public override string ToString() => $"{Kind}@{_seq}";
 }

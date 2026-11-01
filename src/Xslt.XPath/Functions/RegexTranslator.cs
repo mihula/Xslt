@@ -188,11 +188,17 @@ internal static class RegexTranslator
             ["IsSupplementaryPrivateUseArea-A"] = [(0xF0000, 0xFFFFD)],
             ["IsSupplementaryPrivateUseArea-B"] = [(0x100000, 0x10FFFD)],
             ["IsEmoticons"] = [(0x1F600, 0x1F64F)],   // blocks added after the XSD 1.0 list (F&O 3.1 uses the current Unicode block names)
+            // Unicode 9.0 blocks (the unicode-90 sets of the W3C XSLT suite); astral only, accepted at every language level.
+            ["IsBhaiksuki"] = [(0x11C00, 0x11C6F)],
+            ["IsMarchen"] = [(0x11C70, 0x11CBF)],
+            ["IsTangut"] = [(0x17000, 0x187FF)],
+            ["IsAdlam"] = [(0x1E900, 0x1E95F)],
         };
 
         private static readonly HashSet<string> AstralOnly = ["IsOldItalic", "IsGothic", "IsDeseret", "IsByzantineMusicalSymbols",
             "IsMusicalSymbols", "IsMathematicalAlphanumericSymbols", "IsCJKUnifiedIdeographsExtensionB",
-            "IsCJKCompatibilityIdeographsSupplement", "IsTags", "IsSupplementaryPrivateUseArea-A", "IsSupplementaryPrivateUseArea-B", "IsEmoticons"];
+            "IsCJKCompatibilityIdeographsSupplement", "IsTags", "IsSupplementaryPrivateUseArea-A", "IsSupplementaryPrivateUseArea-B", "IsEmoticons",
+            "IsBhaiksuki", "IsMarchen", "IsTangut", "IsAdlam"];
 
         public static bool IsAstralOnlyBlock(string name) => AstralOnly.Contains(name);
 

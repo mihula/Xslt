@@ -34,8 +34,10 @@ public static class ExtensionErrorCodes
 /// <summary>A registration of an extension function was rejected at build time; <see cref="ErrorCode"/> is one of <see cref="ExtensionErrorCodes"/>.</summary>
 public sealed class ExtensionRegistrationException : ArgumentException
 {
+    /// <summary>The registration error code (<c>XEXT*</c>), see <see cref="ExtensionErrorCodes"/>.</summary>
     public string ErrorCode { get; }
 
+    /// <summary>Creates a registration error with its code, message and, when it concerns an argument, the parameter name.</summary>
     public ExtensionRegistrationException(string errorCode, string message, string? paramName = null) : base($"{errorCode}: {message}", paramName) => ErrorCode = errorCode;
 }
 

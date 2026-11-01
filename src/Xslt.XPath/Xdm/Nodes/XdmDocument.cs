@@ -48,10 +48,13 @@ public sealed class XdmDocument
 
     /// <summary>Creation counter used to order nodes of different trees stably.</summary>
     public int Id { get; }
+    /// <summary>The base URI of the document node; null when unknown.</summary>
     public string? BaseUri { get; set; }
     /// <summary>True for a document that has a base URI but was not retrieved from a location (fn:parse-xml): fn:document-uri() is then empty.</summary>
     public bool NoDocumentUri { get; set; }
+    /// <summary>The number of nodes in the tree.</summary>
     public int NodeCount => Kind.Length;
+    /// <summary>The document node (or the standalone root when the tree was built with <see cref="XdmTreeBuilderOptions.StandaloneRoot"/>).</summary>
     public XdmNode Root => new(this, 0);
 
     internal XdmDocument(byte[] kind, int[] name, int[] parent, int[] end, int[] valStart, int[] valLen, int[] attrCount,
@@ -64,6 +67,7 @@ public sealed class XdmDocument
         Id = Interlocked.Increment(ref _counter);
     }
 
+    /// <summary>The node with the given index in document order.</summary>
     public XdmNode GetNode(int index) => new(this, index);
 
     /// <summary>A document that shares this document's immutable node arrays but carries no schema type annotations (<c>input-type-annotations="strip"</c>); the node indexes are the same.</summary>

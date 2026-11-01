@@ -17,3 +17,5 @@ qt3-tmp/
 TestResults/
 *.dmp
 xr*-out/
+samples/.feed/
+samples/.packages/

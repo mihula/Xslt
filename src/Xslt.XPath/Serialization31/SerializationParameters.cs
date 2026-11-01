@@ -17,34 +17,53 @@ public sealed class SerializationParameters
 
     private static readonly HashSet<string> Methods = ["xml", "xhtml", "html", "text", "json", "adaptive"];
 
+    /// <summary>The output method: xml, xhtml, html, text, json or adaptive; default xml.</summary>
     public string Method { get; set; } = "xml";
+    /// <summary>JSON output: allow duplicate keys in a map (<c>allow-duplicate-names</c>).</summary>
     public bool AllowDuplicateNames { get; set; }
+    /// <summary>Write a byte order mark when serializing to bytes (<c>byte-order-mark</c>).</summary>
     public bool ByteOrderMark { get; set; }
+    /// <summary>Names of the elements whose text is written as CDATA sections (<c>cdata-section-elements</c>).</summary>
     public HashSet<QName> CdataSectionElements { get; } = [];
+    /// <summary>The public identifier of the DOCTYPE (<c>doctype-public</c>).</summary>
     public string? DoctypePublic { get; set; }
+    /// <summary>The system identifier of the DOCTYPE (<c>doctype-system</c>).</summary>
     public string? DoctypeSystem { get; set; }
+    /// <summary>The output encoding name; default UTF-8.</summary>
     public string Encoding { get; set; } = "UTF-8";
+    /// <summary>Escape URI attribute values in the html and xhtml methods (<c>escape-uri-attributes</c>); default true.</summary>
     public bool EscapeUriAttributes { get; set; } = true;
+    /// <summary>Add a <c>meta</c> content-type element to the html and xhtml head (<c>include-content-type</c>); default true.</summary>
     public bool IncludeContentType { get; set; } = true;
+    /// <summary>Indent the output (<c>indent</c>); default false.</summary>
     public bool Indent { get; set; }
+    /// <summary>The string written between items of a sequence (<c>item-separator</c>); null: none.</summary>
     public string? ItemSeparator { get; set; }
+    /// <summary>The method used for nodes inside JSON output (<c>json-node-output-method</c>); default xml.</summary>
     public string JsonNodeOutputMethod { get; set; } = "xml";
+    /// <summary>The media type (<c>media-type</c>); null: not specified.</summary>
     public string? MediaType { get; set; }
+    /// <summary>The Unicode normalization form: none, NFC, NFD, NFKC, NFKD or fully-normalized; default none.</summary>
     public string NormalizationForm { get; set; } = "none";
     /// <summary>Default yes: <c>fn:serialize</c> produces the markup without an XML declaration unless asked.</summary>
     public bool OmitXmlDeclaration { get; set; } = true;
     /// <summary>null (omit), "yes" or "no".</summary>
     public string? Standalone { get; set; }
+    /// <summary>Names of the elements whose content is never indented (<c>suppress-indentation</c>).</summary>
     public HashSet<QName> SuppressIndentation { get; } = [];
+    /// <summary>XML 1.1 namespace undeclaration (<c>undeclare-prefixes</c>); default false.</summary>
     public bool UndeclarePrefixes { get; set; }
+    /// <summary>The character map, from code point to replacement string, applied before escaping (<c>use-character-maps</c> after resolution).</summary>
     public Dictionary<int, string> CharacterMaps { get; } = [];
     private string? _version;
     private decimal? _htmlVersion;
+    /// <summary>The version of the output method (<c>version</c>); default 1.0.</summary>
     public string Version { get => _version ?? "1.0"; set => _version = value; }
     /// <summary>True when <see cref="Version"/> was set (the XSLT bridge passes only specified values on).</summary>
     internal bool HasVersion => _version != null;
     /// <summary>True when <see cref="HtmlVersion"/> was set.</summary>
     internal bool HasHtmlVersion => _htmlVersion != null;
+    /// <summary>The HTML version of the html and xhtml methods (<c>html-version</c>); default 5.0.</summary>
     public decimal HtmlVersion { get => _htmlVersion ?? 5.0m; set => _htmlVersion = value; }
     /// <summary>The HTML version that governs the html and xhtml methods: <c>html-version</c>, else (html method only) <c>version</c> when it is numeric, else 5.0.</summary>
     internal decimal EffectiveHtmlVersion =>

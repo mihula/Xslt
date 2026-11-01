@@ -35,7 +35,7 @@ internal sealed class Corpus
         var literals = new HashSet<string>(StringComparer.Ordinal);
         if (repoRoot != null) ScanSources(Path.Combine(repoRoot, "tests"), literals);
         if (corpusDir != null && Directory.Exists(corpusDir))
-            foreach (var f in Directory.EnumerateFiles(corpusDir, "*", SearchOption.AllDirectories))
+            foreach (var f in Directory.EnumerateFiles(corpusDir, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
             {
                 string ext = Path.GetExtension(f).ToLowerInvariant();
                 string text;
@@ -76,7 +76,7 @@ internal sealed class Corpus
     private static void ScanSources(string dir, HashSet<string> into)
     {
         if (!Directory.Exists(dir)) return;
-        foreach (var f in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (var f in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             if (f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") || f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")) continue;
             if (f.Contains($"{Path.DirectorySeparatorChar}Hostile{Path.DirectorySeparatorChar}")) continue;   // generated hostile strings are not seeds

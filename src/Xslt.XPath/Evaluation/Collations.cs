@@ -12,10 +12,13 @@ namespace Xslt.XPath.Evaluation;
 /// </summary>
 public abstract class XPathCollation
 {
+    /// <summary>The collation URI.</summary>
     public abstract string Uri { get; }
+    /// <summary>Orders two strings: negative, zero or positive as <paramref name="a"/> sorts before, equal to or after <paramref name="b"/>.</summary>
     public abstract int Compare(string a, string b);
     /// <summary>Equal strings under the collation produce equal keys.</summary>
     public abstract string Key(string s);
+    /// <summary>True when the two strings compare equal under the collation.</summary>
     public virtual bool Equal(string a, string b) => Compare(a, b) == 0;
 
     /// <summary>Index of the first occurrence of <paramref name="sub"/> in <paramref name="s"/> (-1 if none) and the length of the matching text.</summary>
@@ -26,17 +29,24 @@ public abstract class XPathCollation
         return Key(s).IndexOf(Key(sub), StringComparison.Ordinal);
     }
 
+    /// <summary>True when <paramref name="s"/> starts with <paramref name="prefix"/> under the collation.</summary>
     public virtual bool StartsWith(string s, string prefix) => Key(s).StartsWith(Key(prefix), StringComparison.Ordinal);
+    /// <summary>True when <paramref name="s"/> ends with <paramref name="suffix"/> under the collation.</summary>
     public virtual bool EndsWith(string s, string suffix) => Key(s).EndsWith(Key(suffix), StringComparison.Ordinal);
 }
 
 /// <summary>The Unicode codepoint collation (the default of the default).</summary>
 public sealed class CodepointCollation : XPathCollation
 {
+    /// <summary>The shared instance.</summary>
     public static readonly CodepointCollation Instance = new();
+    /// <inheritdoc/>
     public override string Uri => DynamicContext.CodepointCollation;
+    /// <inheritdoc/>
     public override int Compare(string a, string b) => Xslt.XPath.Xdm.Atomics.CodepointCompare(a, b);
+    /// <inheritdoc/>
     public override string Key(string s) => s;
+    /// <inheritdoc/>
     public override bool Equal(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
 }
 
@@ -239,6 +249,7 @@ public sealed class CollationRegistry
 /// <summary>The built-in collations and helpers; the lookup methods use <see cref="CollationRegistry.Default"/>.</summary>
 public static class Collations
 {
+    /// <summary>The Unicode codepoint collation (the default collation unless a static context says otherwise).</summary>
     public static XPathCollation Codepoint => CodepointCollation.Instance;
 
     /// <inheritdoc cref="CollationRegistry.TryResolve"/>

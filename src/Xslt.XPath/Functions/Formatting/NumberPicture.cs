@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>
-/// The format-number function (F&O 3.1 section 4.7 (XSLT 2.0 section 16.4)): analysis of the picture string and formatting of the number.
+/// The format-number function (F&amp;O 3.1 section 4.7 (XSLT 2.0 section 16.4)): analysis of the picture string and formatting of the number.
 /// Numbers are handled as exact decimal digit strings, so doubles and decimals of any magnitude are formatted without loss.
 /// </summary>
 internal static class NumberPicture

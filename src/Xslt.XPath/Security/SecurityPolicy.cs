@@ -38,15 +38,15 @@ public enum SecurityFeatures
     ExternalDtd = 8,
     /// <summary>Writing <c>xsl:result-document</c> files (derived from <see cref="SecurityPolicy.Write"/> by the builder).</summary>
     ResultDocumentFiles = 16,
-    /// <summary>Environment variables (not yet provided by the engine).</summary>
+    /// <summary>Reserved: the policy carries the flag but the engine does not read it. <c>fn:environment-variable</c> is controlled by the host's environment hook, which supplies no variables by default.</summary>
     Environment = 32,
-    /// <summary>Host extension functions (not yet provided by the engine).</summary>
+    /// <summary>Reserved: the policy carries the flag but the engine does not read it. Host extension functions are exposed by registering a set (docs/extension-functions.md); no set, or an empty one, exposes nothing.</summary>
     ExtensionFunctions = 64,
     /// <summary><c>fn:load-xquery-module</c> (dynamic code: it compiles and runs query text found at run time). Off in <see cref="SecurityPolicy.Restricted"/>.</summary>
     LoadXQueryModule = 128,
 }
 
-/// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Settings marked "not yet enforced" are carried for the work packages SEC8 to SEC10.</summary>
+/// <summary>Rules for reading or writing resources by URI. Immutable; <c>with</c> creates a modified copy. Every setting is enforced by the built-in loaders (see docs/security.md).</summary>
 public sealed record UriPolicy
 {
     internal static readonly IReadOnlyList<string> FileSchemes = ["file"];
@@ -112,16 +112,16 @@ public sealed record UriPolicy
     }
 }
 
-/// <summary>Resource limits; null means unlimited. Enforced today: <see cref="MaxEntityCharacters"/> and, since SEC5, <see cref="MaxOutputCharacters"/>, <see cref="MaxStringLength"/>, <see cref="MaxSequenceLength"/> and <see cref="RegexMatchTimeout"/> (the rest arrives with SEC6 to SEC10).</summary>
+/// <summary>Resource limits; null means unlimited. Every limit is enforced (see docs/security.md, "Resource limits" and "Execution budget"); a limit that is exceeded raises XSEC0002, except <see cref="MaxSteps"/> and <see cref="WallClockTimeout"/> (XSEC0003) and <see cref="RegexMatchTimeout"/> (XSEC0006).</summary>
 public sealed record SecurityLimits
 {
     /// <summary>Characters one document may get from entity expansion.</summary>
     public long? MaxEntityCharacters { get; init; } = 1_000_000;
-    /// <summary>Nesting depth of expressions and stylesheet elements (not yet enforced from the policy; see <c>XsltCompilerOptions.MaxExpressionDepth</c>).</summary>
+    /// <summary>Nesting depth of expressions and stylesheet elements. The XSLT compiler enforces the smaller of this and <c>XsltCompilerOptions.MaxExpressionDepth</c>; XPath and XQuery compilation take the depth from <c>StaticContext.WithMaxExpressionDepth</c>, not from the policy.</summary>
     public int? MaxExpressionDepth { get; init; }
-    /// <summary>Depth of template and function recursion (not yet enforced).</summary>
+    /// <summary>Depth of template and function recursion (enforced by the execution budget; exceeding it is XSEC0002).</summary>
     public int? MaxRecursionDepth { get; init; }
-    /// <summary>Nodes per document and run (not yet enforced).</summary>
+    /// <summary>Nodes per document and run (enforced for loaded documents, constructed trees and parsed text; exceeding it is XSEC0002).</summary>
     public long? MaxNodes { get; init; }
     /// <summary>Characters of output per run (enforced by SEC5).</summary>
     public long? MaxOutputCharacters { get; init; }
@@ -129,7 +129,7 @@ public sealed record SecurityLimits
     public long? MaxStringLength { get; init; }
     /// <summary>Length of a sequence (enforced by SEC5).</summary>
     public long? MaxSequenceLength { get; init; }
-    /// <summary>Bytes of one input document (not yet enforced).</summary>
+    /// <summary>Bytes of one input document (enforced when a resource is opened and for XML text given to <c>fn:parse-xml</c>; exceeding it is XSEC0002).</summary>
     public long? MaxDocumentBytes { get; init; }
     /// <summary>Regular expression match timeout (enforced by SEC5).</summary>
     public TimeSpan? RegexMatchTimeout { get; init; }

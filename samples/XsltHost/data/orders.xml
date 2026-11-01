@@ -1,0 +1,4 @@
+<orders>
+  <order sku="A1" qty="2"/>
+  <order sku="B2" qty="3"/>
+</orders>

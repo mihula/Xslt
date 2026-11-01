@@ -6,7 +6,7 @@ namespace Xslt.Transform.Output;
 /// <summary>
 /// RT-07: a <see cref="TreeSink"/> for a run with limits. It counts the nodes and the characters written to the one tree it builds and ends in <c>XSEC0002</c> past
 /// <c>MaxNodes</c> or <c>MaxStringLength</c>, and counts one budget step per node (so a deep copy ticks and polls the clock). A run without those limits gets a plain
-/// <see cref="TreeSink"/> from <see cref="RunState.NewTree"/>, which neither counts nor tests anything: the default path is unchanged.
+/// <see cref="TreeSink"/> from <c>RunState.NewTree</c>, which neither counts nor tests anything: the default path is unchanged.
 /// The limit is per tree, not per run: a temporary tree is garbage once it is unreachable, and what a run holds is bounded by the trees it keeps.
 /// </summary>
 internal sealed class LimitedTreeSink(string? baseUri, bool standaloneRoot, long maxNodes, long maxCharacters, ExecutionBudget? budget) : TreeSink(baseUri, standaloneRoot)

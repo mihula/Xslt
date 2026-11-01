@@ -1,14 +1,17 @@
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>
-/// The XPath language level an expression is compiled under (docs/xpath31-plan.md, decision 1).
+/// The XPath language level an expression is compiled under (docs/architecture.md, "Language versions and function modules").
 /// It is part of the compiled expression; <see cref="StaticContext.Default"/> and every existing caller stay on
 /// <see cref="XPath20"/>, which is strictly XPath 2.0.
 /// </summary>
 public enum XPathLanguageVersion
 {
+    /// <summary>XPath 2.0.</summary>
     XPath20 = 20,
+    /// <summary>XPath 3.0.</summary>
     XPath30 = 30,
+    /// <summary>XPath 3.1.</summary>
     XPath31 = 31,
     /// <summary>
     /// XQuery 3.1 (package XQ0): a strict superset of <see cref="XPath31"/> (it compares as <c>&gt;= XPath31</c>, so every 3.1 behaviour

@@ -102,35 +102,47 @@ public sealed class ResourceLimitTests
     }
 
     /// <summary>
-    /// SEC11-F11, fixed by LIM4a (the policy lives in the shared holder, so a limit costs no side-table entry per context copy) and gated by LIM5. A timing assertion: the minimum of 9 runs with a
-    /// step budget against the minimum without, 10 percent margin. If it fails, re-run it alone on a quiet machine before concluding (the deterministic gates are the allocation test
-    /// <c>HostServicesTests.CopyOfAContextWithHostSecurity_AllocatesAsMuchAsACopyOfAPlainContext</c> and <c>quick --gate</c>).
+    /// SEC11-F11, fixed by LIM4a (the policy lives in the shared holder, so a limit costs no side-table entry per context copy) and gated by LIM5. The intent is that setting a limit
+    /// does not slow the run by more than about ten percent. Two assertions, because a single timing ratio of two minima fluctuated to 14 percent on an idle machine (the 20 ms
+    /// scale of the run is within the noise of the scheduler and the GC):
+    /// (1) allocation, which is deterministic: the bytes allocated by a run with a step budget stay within 10 percent of a run without (the same bound as the old timing check; the
+    /// quick gate holds it to 0.5 percent);
+    /// (2) time, loose: the two settings are measured in alternation (so slow drift of the machine affects both alike), 25 runs each, and the minimum with the limit must be below
+    /// 1.35 times the minimum without. A real slowdown of this kind (a side-table entry per context copy was about 45 percent) still fails it.
+    /// If (2) fails, re-run it alone on a quiet machine before concluding; (1) and <c>HostServicesTests.CopyOfAContextWithHostSecurity_AllocatesAsMuchAsACopyOfAPlainContext</c> are the exact gates.
     /// </summary>
     [Fact]
     public void F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent()
     {
         string xml = "<r>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<i a='{i}'><c/></i>")) + "</r>";
         string sheet = H.Sheet("<xsl:apply-templates mode=\"id\"/>", "<xsl:template match=\"*\" mode=\"id\"><xsl:copy><xsl:apply-templates select=\"@*|node()\" mode=\"id\"/></xsl:copy></xsl:template><xsl:template match=\"@*\" mode=\"id\"/>");
-        var exe = T.Compile(sheet);   // compile and parse once: only the run is timed
+        var exe = T.Compile(sheet);   // compile and parse once: only the run is measured
         var doc = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse(xml);
-        double Min(SecurityPolicy policy)
+        var offPolicy = SecurityPolicy.Permissive;
+        var onPolicy = SecurityPolicy.Permissive with { Limits = new SecurityLimits { MaxSteps = long.MaxValue / 4 } };
+        (double Ms, long Bytes) Run(SecurityPolicy policy)
         {
-            var times = new List<double>();
-            for (int i = 0; i < 9; i++)
-            {
-                var t = exe.CreateTransformation();
-                t.Security = SecurityPolicyBuilder.From(policy);
-                t.InitialContextItem = doc.Root;
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                H.Serialize(t.Transform());
-                times.Add(sw.Elapsed.TotalMilliseconds);
-            }
-            return times.Min();
+            var t = exe.CreateTransformation();
+            t.Security = SecurityPolicyBuilder.From(policy);
+            t.InitialContextItem = doc.Root;
+            long before = GC.GetTotalAllocatedBytes(precise: true);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            H.Serialize(t.Transform());
+            double ms = sw.Elapsed.TotalMilliseconds;
+            return (ms, GC.GetTotalAllocatedBytes(precise: true) - before);
         }
-        _ = Min(SecurityPolicy.Permissive);   // warm-up
-        double off = Min(SecurityPolicy.Permissive);
-        double on = Min(SecurityPolicy.Permissive with { Limits = new SecurityLimits { MaxSteps = long.MaxValue / 4 } });
-        Assert.True(on < off * 1.10, $"off {off:F1} ms, on {on:F1} ms ({(on / off - 1) * 100:F0} %)");
+        for (int i = 0; i < 3; i++) { _ = Run(offPolicy); _ = Run(onPolicy); }   // warm-up (JIT, pooled run threads, buffers)
+        double offMs = double.MaxValue, onMs = double.MaxValue;
+        long offBytes = long.MaxValue, onBytes = long.MaxValue;
+        for (int i = 0; i < 25; i++)
+        {
+            var off = Run(offPolicy);
+            var on = Run(onPolicy);
+            offMs = Math.Min(offMs, off.Ms); onMs = Math.Min(onMs, on.Ms);
+            offBytes = Math.Min(offBytes, off.Bytes); onBytes = Math.Min(onBytes, on.Bytes);
+        }
+        Assert.True(onBytes <= offBytes * 1.10, $"allocation: off {offBytes / 1024} KB, on {onBytes / 1024} KB ({(double)onBytes / offBytes * 100 - 100:F1} %)");
+        Assert.True(onMs < offMs * 1.35, $"time: off {offMs:F1} ms, on {onMs:F1} ms ({(onMs / offMs - 1) * 100:F0} %)");
     }
 
     [Fact]

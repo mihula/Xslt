@@ -6,6 +6,7 @@ namespace Xslt.Transform.Streaming.Analysis;
 
 /// <summary>What a stylesheet function looks like to a call site: the declared types, used for the type-determined operand usages (19.3). Supplied by A5 through <see cref="PostureSweepAnalyzer.FindStylesheetFunction"/>.</summary>
 /// <param name="ParameterTypes">The declared parameter types; null entries mean no <c>as</c> attribute (item()*).</param>
+/// <param name="ResultType">The declared result type; null when there is no <c>as</c> attribute.</param>
 internal sealed record UserFunctionInfo(SequenceType?[] ParameterTypes, SequenceType? ResultType);
 
 /// <summary>Where the call being analysed sits, for the rules that depend on more than the call (current-group, accumulator-after); supplied by the instruction analyzer (A4).</summary>

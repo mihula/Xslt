@@ -24,7 +24,7 @@ internal sealed record ConstructionOptions(bool PreserveNamespaces = true, bool 
 /// copied elements get declarations as needed; an element or attribute whose prefix a namespace node of the content binds to another URI receives a generated prefix; two namespace nodes binding one prefix to different URIs raise XQDY0102.</item>
 /// </list>
 /// A builder produces exactly one node. Use <see cref="ForElement"/> or <see cref="ForDocument"/>, then
-/// <see cref="StartElement"/> ... <see cref="EndElement"/> (an element builder: exactly one root element), then <see cref="Complete"/>. The static
+/// <c>StartElement</c> ... <c>EndElement</c> (an element builder: exactly one root element), then <see cref="Complete"/>. The static
 /// <c>New*</c> methods build the other node kinds. Every result is the root of its own tree (document order, <c>is</c> and <c>root()</c> follow).
 /// </summary>
 internal sealed class ContentBuilder

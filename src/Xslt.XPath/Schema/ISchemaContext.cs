@@ -13,7 +13,6 @@ internal interface ISchemaContext
     bool TryGetType(QName name, out ISchemaType type);
     bool TryGetElement(QName name, out ISchemaElementDecl declaration);
     bool TryGetAttribute(QName name, out ISchemaAttributeDecl declaration);
-    /// <summary>True when <paramref name="type"/> is <paramref name="ancestor"/> or derives from it.</summary>
     /// <summary>True when a schema for the target namespace (the empty string: no namespace) is available; the XQuery <c>import schema</c> of an unknown namespace is XQST0059. The default accepts every namespace.</summary>
     bool HasNamespace(string namespaceUri) => true;
     bool IsDerived(ISchemaType type, ISchemaType ancestor) => type.IsDerivedFrom(ancestor);

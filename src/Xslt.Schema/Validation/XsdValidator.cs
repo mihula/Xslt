@@ -15,12 +15,14 @@ public sealed class XsdValidator
 {
     private readonly XsdSchemaSet _schemas;
 
+    /// <summary>Creates a validator over a compiled schema set; the options default to <see cref="SchemaValidatorOptions"/> defaults.</summary>
     public XsdValidator(XsdSchemaSet schemas, SchemaValidatorOptions? options = null)
     {
         _schemas = schemas ?? throw new ArgumentNullException(nameof(schemas));
         Options = options ?? new SchemaValidatorOptions();
     }
 
+    /// <summary>The options every call of this validator uses.</summary>
     public SchemaValidatorOptions Options { get; }
 
     /// <summary>A validator state machine for push use, configured with these options.</summary>
@@ -42,6 +44,9 @@ public sealed class XsdValidator
         return Finish(result, sink);
     }
 
+    /// <summary>
+    /// Validates XML text; with <paramref name="buildTree"/> the result carries the annotated tree. <paramref name="mode"/> overrides <see cref="SchemaValidatorOptions.Mode"/>.
+    /// </summary>
     public ValidationResult Validate(string xml, bool buildTree = false, ValidationMode? mode = null, string? baseUri = null)
     {
         using var sr = new StringReader(xml);
@@ -49,18 +54,21 @@ public sealed class XsdValidator
         return Validate(reader, buildTree, mode);
     }
 
+    /// <summary>Validates XML read from a stream; <paramref name="baseUri"/> resolves relative schema location hints.</summary>
     public ValidationResult Validate(Stream stream, string? baseUri = null, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = XmlReader.Create(stream, ReaderSettings(), baseUri);
         return Validate(reader, buildTree, mode);
     }
 
+    /// <summary>Validates a LINQ to XML document.</summary>
     public ValidationResult Validate(XDocument document, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = document.CreateReader(ReaderOptions.None);
         return Validate(reader, buildTree, mode);
     }
 
+    /// <summary>Validates a LINQ to XML element as the root of the assessment.</summary>
     public ValidationResult Validate(XElement element, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = element.CreateReader(ReaderOptions.None);

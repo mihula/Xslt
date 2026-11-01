@@ -60,6 +60,7 @@ namespace Xslt.XPath.Xdm.Streaming;
 //   * Entities/DTDs are rejected by the reader (DtdProcessing.Prohibit).
 // ============================================================================================================
 
+/// <summary>Options of a <see cref="StreamingCursor"/>.</summary>
 public sealed class StreamingOptions
 {
     /// <summary>Drop whitespace-only text nodes. Default false.</summary>
@@ -251,6 +252,7 @@ public sealed class StreamingCursor : IDisposable
     internal StackFrame FrameAt(int depth) => _frames[depth];
     internal StackFrame ParentFrameOfCurrent => _kind == NodeKind.Element ? _frames[_depth - 2] : _frames[_depth - 1];
 
+    /// <summary>The namespace URI of the current element; empty for other kinds. Throws when there is no current node.</summary>
     public string CurrentNamespace => _has ? _kind switch
     {
         NodeKind.Element => Top.Name.Namespace,
@@ -258,6 +260,7 @@ public sealed class StreamingCursor : IDisposable
         _ => "",
     } : throw Errors.NoCurrent();
 
+    /// <summary>The local name of the current element or the target of the current processing instruction; empty for other kinds.</summary>
     public string CurrentLocalName => _has ? _kind switch
     {
         NodeKind.Element => Top.Name.Local,
@@ -265,6 +268,7 @@ public sealed class StreamingCursor : IDisposable
         _ => "",
     } : throw Errors.NoCurrent();
 
+    /// <summary>The prefix of the current element; empty for other kinds.</summary>
     public string CurrentPrefix => _has && _kind == NodeKind.Element ? Top.Name.Prefix : "";
 
     /// <summary>Name of the current element/PI; default for other kinds.</summary>
@@ -799,6 +803,7 @@ public sealed class StreamingCursor : IDisposable
         _buf = nb;
     }
 
+    /// <summary>Releases the reader the cursor owns.</summary>
     public void Dispose()
     {
         if (_buf.Length > 0)

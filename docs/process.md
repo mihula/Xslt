@@ -58,7 +58,7 @@ Tests and scenarios known to fail or vary under load without a code change. An e
 | `si-choose-012` | XsltRunner | load-dependent failure | orchestrator | 2026-11-30 |
 | `app-Demos` `currencysvg`, `raytracer` | XsltRunner | timeout under load | orchestrator | 2026-11-30 |
 | `StreamingMemoryTests` | `dotnet test` | live-heap measurement (`GC.GetTotalMemory`) counts other test classes running at once; fixed by the `Timing` collection (no parallelization) since the BL2 repeat, kept here until it has stayed green for two weeks | orchestrator | 2026-11-30 |
-| `ResourceLimitTests.F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent` | `dotnet test` | timing ratio of two minima (14 percent in one full run, off 124 ms against on 141 ms); also fails when the class runs alone in its serial collection, so it is noise of the test, not parallel load | PLACEHOLDER owner | PLACEHOLDER 2026-11-30 |
+| `ResourceLimitTests.F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent` | `dotnet test` | timing ratio of two minima (14 percent in one full run, off 124 ms against on 141 ms); also fails when the class runs alone in its serial collection, so it is noise of the test, not parallel load. Made robust (2026-11-17): the test now asserts allocation (within 10 percent, deterministic) and a loose time bound (minimum of 25 alternating runs each, 35 percent margin); six full `Xslt.Transform.Tests` runs afterwards: five green, one with one failing test that was not captured (not shown to be F11), see the commit | PLACEHOLDER owner | PLACEHOLDER 2026-11-30 |
 | `SecurityReview2Tests.SECREV2_1_*` (time-boxed, Transform.Tests) | `dotnet test` | wall-clock bound missed under load | PLACEHOLDER owner | PLACEHOLDER 2026-11-30 |
 | `MemoryBombTests` `R1` tests | `dotnet test` | wall-clock bound missed under load | PLACEHOLDER owner | PLACEHOLDER 2026-11-30 |
 | `RedTeamStep4Tests` (for example `S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003`, "one failed load took 3,38s") | `dotnet test` | wall-clock bound missed under load | PLACEHOLDER owner | PLACEHOLDER 2026-11-30 |
@@ -102,3 +102,21 @@ Every owner decision on an API shape or a security default is recorded in the de
 ## 7. Cost rule and the metric
 
 The default path stays small, fast and safe ([architecture.md](architecture.md#goal-and-cost-principle)). Allocation is gated as "not higher" on the default path; time (minimum of N runs on a quiet machine) is gated too once the performance gate of roadmap item 6 exists. An opt-in feature that is on has a stated budget that is gated, not only reported. A marginal feature is opt-in and must show zero cost with it off (`optin-off-plain` against `optin-off-explicit`).
+
+## 8. Linux
+
+`.github/workflows/ci.yml` builds, tests and packs on `windows-latest` and `ubuntu-latest`; a second job runs the conformance gates (QT3 XPath 3.1, XQuery 3.1 and 2.0, XSLT 3.0 and 2.0) with the suites cloned at the commits recorded in the baselines. The Windows conformance leg gates (the baselines were written there); the Linux leg runs the same commands with `continue-on-error` until a Linux run has been seen green. The suites are found by `SuiteLocation` (environment variable, then a sibling folder), so the workflow clones them next to the repository.
+
+Code and tests were reviewed statically for Windows assumptions (the repository was written on Windows and no Linux run of anything had happened). Changed: the suite default paths (`C:\Projects\_github\...`) became a sibling search, the directory enumerations that fed an ordered result are sorted (`SecurityFuzz` corpus, the `sf-*` listing), and `FileSystemHostileTests.ClearEscapes_AreXSEC0001` no longer expects a backslash escape (`%5c`) to be a separator on Linux. Not verified (nothing could run on Linux here, no WSL or Docker):
+
+- the whole `dotnet test` run on Linux (timing-bounded tests have only been seen on a 24-core Windows machine);
+- `file://host/share/...` and `file:////host/...` URIs on Linux (`Uri.LocalPath` forms and what `PathGuard` makes of them; the Windows UNC rule is `OperatingSystem.IsWindows()` only), `/proc/self/...` and device files, symlinks as seen by `PathGuard.ResolveLinks` (the symlink tests run on Linux, where creating a link needs no privilege, but were never run), and case-only differences of file names (`FileSystemHostileTests` checks `DATA.XML` on Windows only);
+- the W3C suites on a case-sensitive file system: a catalog entry whose case differs from the file name works on Windows only, which would show as a new failure in the Linux conformance leg;
+- the line-ending assumptions of the baselines and fingerprints (the readers normalise `\r\n`; no `.gitattributes` exists);
+- conformance per-test timeouts on 2 to 4 vCPU hosted runners (the flake list already shows load timeouts on a 24-core machine); the Windows conformance gate may need `--timeout-ms` or `--parallel` set for the runner size;
+- line endings of the suite clones (`core.autocrlf=true` here, so local clones are probably CRLF, Linux checkouts are LF; the baselines record the commit, not the bytes);
+- `Sec7Tests.TraversalAliasesAreDenied` and the `file://server/share` and `file:////server/share` expectations of `Sec7Tests` and `FileSystemHostileTests` on Linux (the backslash case was made Windows-only, the UNC-like URIs were not changed).
+
+- `Process` use by the tests (`dotnet` for the hostile child process; the junction helper is Windows-only and falls back to symlinks).
+
+Finding (security file, not changed): `PathRedactor` redacts `file:` URIs, drive paths, UNC paths and the policy roots, but a bare POSIX absolute path outside the roots (for example `/etc/passwd` or `/home/user/x.xml` in an error text) is not redacted, and the root replacement is case-insensitive on every system (over-redaction on Linux). Decide before a Linux release whether `RedactPaths` should also catch `/`-rooted paths.
