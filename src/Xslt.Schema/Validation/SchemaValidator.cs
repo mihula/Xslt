@@ -826,13 +826,19 @@ internal sealed class SchemaValidator
             else
             {
                 var access = new SchemaAccess(security);
-                if (access.DenyRead(loc, baseUri, []) is { } reason) { _warnings.Add($"XSEC0001: schema location hint '{location}' ignored: {reason}"); return; }
-                using var stream = access.Open(loc);
-                if (stream == null) { _warnings.Add($"schema location hint '{location}' could not be read"); return; }
-                compiler.Load(stream, loc);
+                Stream? stream;
+                try
+                {
+                    if (access.DenyRead(loc, baseUri, []) is { } reason) { _warnings.Add(access.Redact($"XSEC0001: schema location hint '{location}' ignored: {reason}")); return; }
+                    stream = access.Open(loc, baseUri, []);
+                }
+                catch (Xslt.XPath.Security.AccessDeniedException e) { _warnings.Add(access.Redact($"XSEC0001: schema location hint '{location}' ignored: {e.Message}")); return; }
+                using var hint = stream;
+                if (hint == null) { _warnings.Add($"schema location hint '{location}' could not be read"); return; }
+                compiler.Load(hint, loc);
             }
             var result = compiler.Compile();
-            if (result.HasErrors) { _warnings.Add($"schema location hint '{location}' ignored: {result.Errors.First()}"); return; }
+            if (result.HasErrors) { _warnings.Add($"schema location hint '{location}' ignored: {result.Errors.First()}"); return; }   // the diagnostics are redacted by the compiler
             _sets.Add(result.Schemas);
             _knownNamespaces = null;
             _factory = new ContentModelFactory(CollectElements());

@@ -287,17 +287,25 @@ internal sealed partial class SchemaCompilation
         if (stream == null)
         {
             Uri.TryCreate(from?.Uri, UriKind.Absolute, out var referrer);
-            if (_access.DenyRead(abs, referrer, _rootUris) is { } reason)
+            try
             {
-                Report("XSEC0001", severity, from, at, abs.AbsoluteUri + " (" + reason + ")");
+                if (_access.DenyRead(abs, referrer, _rootUris) is { } reason)
+                {
+                    Report("XSEC0001", severity, from, at, _access.Redact(abs.AbsoluteUri + " (" + reason + ")", _access.ScopeFor(referrer, _rootUris)));
+                    return null;
+                }
+                stream = _access.Open(abs, referrer, _rootUris);
+            }
+            catch (Xslt.XPath.Security.AccessDeniedException e)
+            {
+                Report("XSEC0001", severity, from, at, _access.Redact(abs.AbsoluteUri + " (" + e.Message + ")", _access.ScopeFor(referrer, _rootUris)));
                 return null;
             }
-            try { stream = _access.Open(abs); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { stream = null; }
         }
         if (stream == null)
         {
-            Report("schema_reference.4", severity, from, at, abs.AbsoluteUri);
+            Report("schema_reference.4", severity, from, at, _access.Redact(abs.AbsoluteUri));
             return null;
         }
         var root = ParseStream(stream, abs.AbsoluteUri, from, true);
@@ -313,12 +321,12 @@ internal sealed partial class SchemaCompilation
         }
         catch (XmlException e)
         {
-            if (report) _diagnostics.Add(new SchemaDiagnostic("src-parse", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("src-parse", e.Message), uri ?? e.SourceUri, e.LineNumber, e.LinePosition));
+            if (report) _diagnostics.Add(new SchemaDiagnostic("src-parse", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("src-parse", _access.Redact(e.Message)), uri ?? e.SourceUri, e.LineNumber, e.LinePosition));
             return null;
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
         {
-            if (report) _diagnostics.Add(new SchemaDiagnostic("src-parse", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("src-parse", e.Message), uri, 0, 0));
+            if (report) _diagnostics.Add(new SchemaDiagnostic("src-parse", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("src-parse", _access.Redact(e.Message)), uri, 0, 0));
             return null;
         }
     }

@@ -4,6 +4,10 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Security follow-up (RS-02, entity cache, path redaction, cancellation in parsers; 2026-11-17)
+
+- RS-02: the standalone schema loaders (`XsdSchemaCompiler.Load`, schema references, validator location hints) read through `AccessScope`: links resolved, guarded network fetcher, root documents checked, paths redacted. Default is restricted (below the base directory, no network). New public members `SchemaSecurityOptions.AllowedHosts` and `SchemaSecurityOptions.RedactPaths`; `AllowNetwork` alone no longer opens every host; `SchemaSecurityOptions.Permissive` is the opt-out. RS-01 fall-through of `xsl:import-schema` closed. See [docs/security.md](docs/security.md).
+
 ### Release preparation (2026-11-17)
 
 - XML documentation for every public type and member of the four packages (`CS1591` is an error in them, the xml files ship in the packages); the remaining doc-comment warnings are fixed and no longer suppressed. No API surface change.

@@ -46,11 +46,13 @@ Xslt.Schema.Loading.SchemaResolver | public virtual System.IO.Stream EndInvoke(S
 Xslt.Schema.Loading.SchemaResolver | public virtual System.IO.Stream Invoke(System.Uri location, string namespaceUri)
 Xslt.Schema.Loading.SchemaSecurityOptions | public sealed class Xslt.Schema.Loading.SchemaSecurityOptions
 Xslt.Schema.Loading.SchemaSecurityOptions | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public System.Collections.Generic.IList<string> AllowedHosts { get; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public System.TimeSpan? RegexMatchTimeout { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaDtdMode Dtd { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaFileAccess FileAccess { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaSecurityOptions Clone()
 Xslt.Schema.Loading.SchemaSecurityOptions | public bool AllowNetwork { get; set; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public bool RedactPaths { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public ctor()
 Xslt.Schema.Loading.SchemaSecurityOptions | public long MaxCharactersFromEntities { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public static Xslt.Schema.Loading.SchemaSecurityOptions Permissive { get; }

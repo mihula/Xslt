@@ -44,19 +44,24 @@ public sealed class XsdSchemaCompiler
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
-    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: trusted, its directory becomes readable for its own references).</summary>
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="SchemaFileAccess.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
     public void Load(Uri location)
     {
         if (!location.IsAbsoluteUri) location = new Uri(Path.GetFullPath(location.OriginalString));
+        var access = new SchemaAccess(Security);
         try
         {
-            using var stream = Resolver?.Invoke(location, null) ?? (location.IsFile ? File.OpenRead(location.LocalPath) : new SchemaAccess(Security).Open(location))
+            using var stream = Resolver?.Invoke(location, null) ?? access.OpenRoot(location)
                 ?? throw new FileNotFoundException("not found", location.ToString());
             Load(stream, location);
         }
+        catch (Xslt.XPath.Security.AccessDeniedException e)
+        {
+            _pending.Add(new("XSEC0001", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("XSEC0001", access.Redact(location.AbsoluteUri + " (" + e.Message + ")")), location.AbsoluteUri, 0, 0));
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _pending.Add(new("schema_reference.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("schema_reference.4", location), location.AbsoluteUri, 0, 0));
+            _pending.Add(new("schema_reference.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("schema_reference.4", access.Redact(location.ToString())), location.AbsoluteUri, 0, 0));
         }
     }
 
