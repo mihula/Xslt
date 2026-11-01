@@ -33,7 +33,7 @@ public class DocSamplesCoverageTests
         [("docs/streaming-analysis.md", 1)] = "a one-line declaration excerpt of a source file, not a sample",
     };
 
-    private static readonly string[] Skipped = ["/.claude/", "/bin/", "/obj/", "/node_modules/", "/.git/"];
+    private static readonly string[] Skipped = ["/.claude/", "/bin/", "/obj/", "/node_modules/", "/.git/", "/samples/.packages/", "/samples/.feed/"];
 
     private static string RepoRoot()
     {

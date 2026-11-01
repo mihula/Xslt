@@ -1,0 +1,5 @@
+<orders>
+  <order id="o1" status="open"><total>10.50</total></order>
+  <order id="o2" status="shipped"><total>99</total></order>
+  <order id="o3" status="open"><total>5</total></order>
+</orders>

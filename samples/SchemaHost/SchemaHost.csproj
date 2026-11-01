@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Xslt.Schema" Version="$(XsltPackagesVersion)" />
+    <PackageReference Include="Xslt.Transform" Version="$(XsltPackagesVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="data/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
