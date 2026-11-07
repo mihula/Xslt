@@ -68,6 +68,7 @@ internal static class PathExprInfo
     /// </summary>
     public static bool Any(Expr e, Func<Expr, bool> match, bool sameFocusOnly)
     {
+        CompileGuard.Check();
         if (match(e)) return true;
         if (!sameFocusOnly) return Children(e).Any(c => Any(c, match, false));
         switch (e)
@@ -113,6 +114,7 @@ internal static class PathExprInfo
     /// </summary>
     public static UType TypeOf(Expr e, UType contextType, bool asPredicate = false)
     {
+        CompileGuard.Check();
         switch (e)
         {
             case Literal l:

@@ -26,6 +26,7 @@ internal static class PatternAnalyzer
     /// </summary>
     public static UType MatchType(Expr pattern)
     {
+        CompileGuard.Check();
         switch (pattern)
         {
             case Binary { Op: BinaryOp.Union } u: return MatchType(u.Left) | MatchType(u.Right);

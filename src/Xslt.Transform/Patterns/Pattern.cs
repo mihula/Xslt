@@ -460,7 +460,10 @@ internal sealed partial class Pattern
     // ------------------------------------------------------------------ static analysis
 
     /// <summary>Conservative: true if the expression contains a call of position() or last() anywhere.</summary>
-    internal static bool UsesFocus(Expr e) =>
-        (e is FunctionCall f && IsFn(f.Name) && f.Name.Local is "position" or "last")
-        || Streaming.Analysis.PathExprInfo.Children(e).Any(UsesFocus);
+    internal static bool UsesFocus(Expr e)
+    {
+        CompileGuard.Check();
+        return (e is FunctionCall f && IsFn(f.Name) && f.Name.Local is "position" or "last")
+            || Streaming.Analysis.PathExprInfo.Children(e).Any(UsesFocus);
+    }
 }

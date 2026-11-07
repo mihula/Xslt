@@ -255,6 +255,7 @@ internal sealed partial class PostureSweepAnalyzer
     /// <summary>True if <paramref name="e"/> contains a reference to one of <paramref name="names"/> that is not shadowed by a binding inside it or by <paramref name="shadowed"/>.</summary>
     internal static bool ReferencesAny(Expr e, HashSet<QName> names, HashSet<QName> shadowed)
     {
+        CompileGuard.Check();
         bool R(Expr x) => ReferencesAny(x, names, shadowed);
         bool Rs(IEnumerable<Expr> xs) => xs.Any(R);
         bool Bound(ForBinding[] bs, Expr body)

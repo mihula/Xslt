@@ -103,6 +103,7 @@ internal sealed class StreamSelect
 
     private static void CollectFilter(Expr e, List<AttributeFilter> into)
     {
+        StackGuard.CheckExpression();
         switch (e)
         {
             case Binary { Op: BinaryOp.And } and:

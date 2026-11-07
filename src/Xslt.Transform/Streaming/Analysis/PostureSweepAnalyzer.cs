@@ -13,12 +13,16 @@ namespace Xslt.Transform.Streaming.Analysis;
 /// </summary>
 internal sealed partial class PostureSweepAnalyzer
 {
-    public PostureSweep Walk(Expr e, in Focus focus, Env env) => e switch
+    public PostureSweep Walk(Expr e, in Focus focus, Env env)
     {
-        Path or Filter or SimpleMap => WalkPaths(e, focus, env),
-        FunctionCall or DynamicCall or PartialCall or NamedFunctionRef => WalkCalls(e, focus, env),
-        _ => WalkExpressions(e, focus, env),
-    };
+        CompileGuard.Check();   // RT-13: a deep tree is XSEC0002, not a stack overflow
+        return e switch
+        {
+            Path or Filter or SimpleMap => WalkPaths(e, focus, env),
+            FunctionCall or DynamicCall or PartialCall or NamedFunctionRef => WalkCalls(e, focus, env),
+            _ => WalkExpressions(e, focus, env),
+        };
+    }
 
     private partial PostureSweep WalkExpressions(Expr e, in Focus focus, Env env);
     private partial PostureSweep WalkPaths(Expr e, in Focus focus, Env env);

@@ -34,6 +34,7 @@ internal static class StaticTypes
     /// </summary>
     public static UType Infer(Expr e, UType cit, Env env, bool predicate = false)
     {
+        CompileGuard.Check();
         switch (e)
         {
             case Literal l: return OfXsType(l.Value.Type);

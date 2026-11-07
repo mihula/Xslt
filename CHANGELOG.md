@@ -4,6 +4,11 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Security: long operator chains no longer overflow the stack (RT-13, 2026-11-17)
+
+- Fixed (high): a single left-associative chain of 1 000 or more links (`1+1+1+...`, `or`, `and`, `||`, `|`, `!`, dynamic calls, lookups) in an XPath or XQuery expression, an XQuery prolog initialiser or a stylesheet expression ended the process with a stack overflow on a 1 MB stack (600 links worked). The static check walks long chains iteratively, and every recursive pass over an expression tree (static check, opt-in streamability analysis, pattern analysers, streaming `select`) probes the stack and ends in `XSEC0002` instead. Chains of 4 000 links compile everywhere; a 1 MB caller stack evaluates about 600 links before the evaluator reports `XSEC0002`, the XSLT worker (256 MB) all 4 000. See docs/security.md ("Long operator chains and the stack") and RT-13 in docs/security-redteam.md.
+- `tools/SecurityFuzz`: about 270 `rt13-*` probes (20 chain families at 1 000 and 3 900 links; a representative subset in the quick run).
+
 ### Parser chain budget fix (2026-11-17)
 
 - Fixed: the parser's operator-chain budget (SEC3, 4 000 links) was never reset and also counted every primary, so one XQuery module (or one parse with many declarations) was limited to about 2 000 primaries in total: a prolog with more than ~2 000 `declare variable` declarations, many functions, or a flat sequence of thousands of items failed with `XSEC0002`. The budget is now per top-level expression (reset for each declaration initializer, function body and main expression) and counts only chain links that are really applied (binary operators, `=>`, `!`, `||`, postfix calls and lookups). Genuinely chained expressions (`1+1+...`) and nested depth still end in `XSEC0002`.
