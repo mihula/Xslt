@@ -1,0 +1,1 @@
+<article><title>Guide</title><sect1 id="s1"><title>Intro</title><para>Hello <emphasis>big</emphasis> world &amp; <code>x&lt;y</code>.</para><itemizedlist><listitem><para>one</para></listitem><listitem><para>two</para></listitem></itemizedlist></sect1><sect1 id="s2"><title>End</title><para>See <xref linkend="s1"/>.</para></sect1></article>

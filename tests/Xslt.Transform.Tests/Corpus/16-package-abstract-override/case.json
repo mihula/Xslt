@@ -1,0 +1,1 @@
+{ "description": "xsl:use-package with an abstract named template overridden by the using package", "input": "none", "initialTemplate": "main", "packages": { "urn:corpus:fmt": "fmt-package.xsl" } }

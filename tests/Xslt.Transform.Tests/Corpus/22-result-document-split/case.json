@@ -1,0 +1,1 @@
+{ "description": "xsl:result-document splits chapters into files, the principal result is a table of contents", "resultDocuments": { "out/ch-1.xml": "expected-ch-1.xml", "out/ch-2.xml": "expected-ch-2.xml" } }

@@ -1,0 +1,1 @@
+<sales><sale region="East" product="Pen" amount="10.50"/><sale region="West" product="Ink" amount="7"/><sale region="East" product="Ink" amount="3.25"/><sale region="East" product="Pen" amount="4.50"/><sale region="West" product="Pen" amount="1"/><sale region="North" product="Pad" amount="12"/></sales>

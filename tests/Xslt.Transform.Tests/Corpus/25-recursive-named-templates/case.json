@@ -1,0 +1,1 @@
+{ "description": "recursive named templates: factorial, gcd, string reversal, a 1500 deep accumulating recursion", "input": "none", "initialTemplate": "main" }

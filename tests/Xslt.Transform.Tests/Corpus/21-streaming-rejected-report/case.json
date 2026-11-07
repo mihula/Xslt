@@ -1,0 +1,1 @@
+{ "description": "a streamable mode whose rule uses preceding-sibling: the analysis rejects it (advisory mode), the run still works in memory", "streamability": { "accepted": 1, "rejected": 1 } }

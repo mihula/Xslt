@@ -1,0 +1,1 @@
+<r><shallow><doc>a<b>b<C/></b><!--x--><?pi z?></doc></shallow><deep><doc>a<b>b<c>c</c></b><!--x--><?pi z?></doc></deep><text>abc</text><deepskip><got>bc</got></deepskip><failed code="XTDE0555"/></r>

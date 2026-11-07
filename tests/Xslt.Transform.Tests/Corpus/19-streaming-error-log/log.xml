@@ -1,0 +1,1 @@
+<log><entry level="INFO"><msg>start</msg></entry><entry level="ERROR"><msg>disk full</msg></entry><entry level="WARN"><msg>slow</msg></entry><entry level="ERROR"><msg>timeout</msg></entry></log>

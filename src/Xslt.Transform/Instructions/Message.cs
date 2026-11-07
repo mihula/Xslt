@@ -45,9 +45,11 @@ internal static class ErrorCodes
     /// <summary>The expanded code of an error: the local name the exception carries and its namespace.</summary>
     public static QName CodeOf(XPathErrorException e)
     {
-        // fn:error(QName) reports only the local part of the code it was given (a gap in the XPath library): a code of the shape of
+        // A code raised with a namespace of its own (fn:error(QName('urn:app', 'E01'))) carries it in ErrorName. Otherwise a code of the shape of
         // the standard ones (XPTY0004, FORG0001, XTDE0030 ...) is taken to be in the errors namespace, any other one in no namespace.
-        string ns = Namespaces.TryGetValue(e, out var registered) ? registered : StandardCode.IsMatch(e.ErrorCode) ? ErrNamespace : "";
+        string ns = Namespaces.TryGetValue(e, out var registered) ? registered
+            : e.ErrorName is { } named && named.Local == e.ErrorCode && named.Namespace != ErrNamespace ? named.Namespace
+            : StandardCode.IsMatch(e.ErrorCode) ? ErrNamespace : "";
         return new(ns, e.ErrorCode, ns == ErrNamespace ? "err" : "");
     }
 

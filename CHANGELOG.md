@@ -4,6 +4,11 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Stylesheet corpus (2026-11-17)
+
+- `tests/Xslt.Transform.Tests/Corpus`: 37 hand-verified real-world-style stylesheet cases with a data-driven xUnit runner (policies, result documents, streamability report, no warnings); see docs/testing.md and docs/corpus-findings.md.
+- Fixed: a namespaced error code raised by `fn:error(QName('urn:app', 'E01'))` kept no namespace in `xsl:catch` (`$err:code`, `errors="app:E01"` did not match, the error escaped the `xsl:try`).
+
 ### Sample-host ergonomics (api-review.md section 9, 2026-11-17)
 
 Additive only; no breaking change, nothing on the default path changed (the new members are thin wrappers over the existing entry points).

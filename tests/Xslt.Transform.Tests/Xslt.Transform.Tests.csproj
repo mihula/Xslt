@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The regression corpus (Corpus/): stylesheets, inputs and expected outputs are read from disk by CorpusTests. -->
+    <None Include="Corpus\**\*" Exclude="Corpus\**\*.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Xslt.Transform\Xslt.Transform.csproj" />
     <!-- The hostile-input probes run in a child process of this executable (Security/Hostile), so a stack overflow cannot kill the test host. -->
     <ProjectReference Include="..\..\tools\SecurityFuzz\SecurityFuzz.csproj" />

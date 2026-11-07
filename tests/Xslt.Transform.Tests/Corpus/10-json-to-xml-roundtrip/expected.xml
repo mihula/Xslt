@@ -1,0 +1,1 @@
+<result><person name="Ann" age="30" tags="a b" addr-null="true" ok="true"/><json>{"name":"Ann","age":30,"tags":["a","b"],"addr":null,"ok":true}</json></result>

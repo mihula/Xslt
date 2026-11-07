@@ -1,0 +1,6 @@
+Dev Cy 90
+Dev Abe 70
+Dev Ann 70
+Dev Di 9
+Ops Bo 100
+Ops Zed 50

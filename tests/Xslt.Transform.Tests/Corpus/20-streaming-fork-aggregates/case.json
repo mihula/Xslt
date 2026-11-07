@@ -1,0 +1,1 @@
+{ "description": "xsl:fork over one streamed pass: count, sum and maximum of a price list", "input": "none", "initialTemplate": "main", "streamability": { "accepted": 1, "rejected": 0 } }

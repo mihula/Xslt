@@ -1,0 +1,11 @@
+15
+A B
+3 6 9
+fig pear apple
+30
+cba
+xyz
+3
+5
+3 2 1
+HEAD TAIL

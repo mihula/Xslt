@@ -1,0 +1,1 @@
+{ "description": "key-based join of orders to customers, aggregate per customer, orphan detection" }
