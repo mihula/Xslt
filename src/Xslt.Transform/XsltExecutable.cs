@@ -24,6 +24,35 @@ public sealed class XsltExecutable
     /// </summary>
     public StreamabilityReport Streamability => _streamability ??= StreamabilityReport.From(Model.Streamability);
 
+    /// <summary>
+    /// Convenience for the common run: parses the <c>file:</c> document at <paramref name="inputLocation"/> (DTDs prohibited), uses it as the initial context item and transforms. The host named the file,
+    /// so it is not checked against the policy (as with <see cref="XsltCompiler.Compile(Uri, CancellationToken)"/>); use <see cref="CreateTransformation"/> for anything else (parameters, mode, resolvers).
+    /// </summary>
+    public XdmResult Transform(Uri inputLocation, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputLocation);
+        if (!inputLocation.IsAbsoluteUri || !inputLocation.IsFile) throw new ArgumentException($"The input location must be an absolute file: URI, not '{inputLocation}'", nameof(inputLocation));
+        using var stream = File.OpenRead(inputLocation.LocalPath);
+        return Transform(stream, inputLocation, token);
+    }
+
+    /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> for a document read from <paramref name="input"/>; <paramref name="baseUri"/> (default: none) is its base URI.</summary>
+    public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var doc = baseUri == null ? XPath.Xdm.Nodes.XdmTreeBuilder.Load(input) : XPath.Xdm.Nodes.XdmTreeBuilder.Load(input, baseUri);
+        return Transform(doc.Root, token);
+    }
+
+    /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> with <paramref name="input"/> (a node or any item) as the initial context item.</summary>
+    public XdmResult Transform(XPath.Xdm.IItem input, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var t = CreateTransformation();
+        t.InitialContextItem = input;
+        return t.Transform(token);
+    }
+
     /// <summary>Creates the per-run state (cheap).</summary>
     public XsltTransformation CreateTransformation() => new(this);
 }

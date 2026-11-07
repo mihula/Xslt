@@ -128,6 +128,7 @@ Xslt.Schema.Validation.ValidationResult | public System.Collections.Generic.IRea
 Xslt.Schema.Validation.ValidationResult | public Xslt.Schema.Validation.Validity Validity { get; }
 Xslt.Schema.Validation.ValidationResult | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
 Xslt.Schema.Validation.ValidationResult | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
+Xslt.Schema.Validation.ValidationResult | public bool IsAssessedValid { get; }
 Xslt.Schema.Validation.ValidationResult | public bool IsValid { get; }
 Xslt.Schema.Validation.ValidationResult | public ctor(Xslt.Schema.Validation.Validity validity, System.Collections.Generic.IReadOnlyList<Xslt.Schema.Validation.ValidationError> errors, System.Collections.Generic.IReadOnlyList<string> warnings, Xslt.XPath.Xdm.Nodes.XdmDocument document = null, Xslt.XPath.Xdm.Nodes.XdmNode root = null)
 Xslt.Schema.Validation.Validity | public enum Xslt.Schema.Validation.Validity : int
@@ -136,6 +137,7 @@ Xslt.Schema.Validation.Validity | public const Xslt.Schema.Validation.Validity N
 Xslt.Schema.Validation.Validity | public const Xslt.Schema.Validation.Validity Valid = 1
 Xslt.Schema.Validation.XsdValidator | public sealed class Xslt.Schema.Validation.XsdValidator
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.SchemaValidatorOptions Options { get; }
+Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.IO.Stream stream, System.Uri baseUri, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.IO.Stream stream, string baseUri = null, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.Xml.Linq.XDocument document, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)
 Xslt.Schema.Validation.XsdValidator | public Xslt.Schema.Validation.ValidationResult Validate(System.Xml.Linq.XElement element, bool buildTree = false, Xslt.Schema.Validation.ValidationMode? mode = null)

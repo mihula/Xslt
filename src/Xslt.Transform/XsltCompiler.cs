@@ -74,6 +74,9 @@ public sealed class XsltCompiler
         return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = options };
     }
 
+    /// <summary>As <see cref="Compile(Uri, Stream, CancellationToken)"/>, with the stream first like the <see cref="string"/> and <see cref="TextReader"/> overloads (the base URI last).</summary>
+    public XsltExecutable Compile(Stream stylesheet, Uri baseUri, CancellationToken token = default) => Compile(baseUri, stylesheet, token);
+
     /// <summary>Compiles the stylesheet in <paramref name="stylesheet"/>; <paramref name="baseUri"/> (default: none, so relative <c>xsl:include</c> locations cannot be resolved) is the base URI of the module.</summary>
     public XsltExecutable Compile(string stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {

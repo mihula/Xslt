@@ -312,6 +312,15 @@ public sealed class XQueryExecutable
     public XdmSequence Evaluate(IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? externals = null) =>
         Evaluate(new XQueryContext { ContextItem = contextItem, Variables = externals });
 
+    /// <summary>
+    /// As <see cref="Evaluate(IItem?, IReadOnlyDictionary{QName, ISequence}?)"/> under <paramref name="policy"/> (overrides that of the compiler for this run) and a cancellation <paramref name="token"/>.
+    /// </summary>
+    public XdmSequence Evaluate(IItem? contextItem, XPath.Security.SecurityPolicy policy, CancellationToken token = default, IReadOnlyDictionary<QName, ISequence>? externals = null)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        return Evaluate(new XQueryContext { ContextItem = contextItem, Variables = externals, Security = policy }, token);
+    }
+
     /// <summary>Evaluates against an <see cref="XQueryContext"/>.</summary>
     public XdmSequence Evaluate(XQueryContext context) => Evaluate(context.CreateDynamicContext());
 
