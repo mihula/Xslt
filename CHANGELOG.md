@@ -4,6 +4,19 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Sample-host ergonomics (api-review.md section 9, 2026-11-17)
+
+Additive only; no breaking change, nothing on the default path changed (the new members are thin wrappers over the existing entry points).
+
+| Finding | New member | Notes |
+| --- | --- | --- |
+| 1 base URI types | `XdmTreeBuilder.Load(Stream, Uri, options)`, `StaticContext.WithBaseUri(Uri)`, `XsdValidator.Validate(Stream, Uri, buildTree, mode)` | `string` overloads stay; a `Uri` becomes `AbsoluteUri` (relative: `OriginalString`) |
+| 2 argument order | `XsltCompiler.Compile(Stream, Uri baseUri, CancellationToken = default)` | same order as the `string` and `TextReader` forms; `Compile(Uri, Stream)` stays |
+| 3 transform a file | `XsltExecutable.Transform(Uri inputLocation, token)`, `Transform(Stream, Uri?, token)`, `Transform(IItem, token)` | parse (DTD prohibited) + initial context item + run; the file named by the host is not policy-checked, like `Compile(Uri)` |
+| 5 policy and token | `XPathExpression.Evaluate(IItem?, SecurityPolicy, CancellationToken = default)`, `Evaluate(IItem?, CancellationToken)`, `XQueryExecutable.Evaluate(IItem?, SecurityPolicy, CancellationToken = default, externals = null)` | wrappers over `DynamicContext { Security }` and `XQueryContext { Security }` |
+| 6 sequence values | `XdmSequence.FirstOrDefault()`, `Single()`, `SingleString()`, `ToStringValue(separator = " ")` | `Single()` and `SingleString()` throw `InvalidOperationException` unless exactly one item |
+| 8 IsValid semantics | `ValidationResult.IsAssessedValid` | true only for `Validity.Valid`; `IsValid` keeps meaning "no errors" (documented on both) |
+
 ### Security: long operator chains no longer overflow the stack (RT-13, 2026-11-17)
 
 - Fixed (high): a single left-associative chain of 1 000 or more links (`1+1+1+...`, `or`, `and`, `||`, `|`, `!`, dynamic calls, lookups) in an XPath or XQuery expression, an XQuery prolog initialiser or a stylesheet expression ended the process with a stack overflow on a 1 MB stack (600 links worked). The static check walks long chains iteratively, and every recursive pass over an expression tree (static check, opt-in streamability analysis, pattern analysers, streaming `select`) probes the stack and ends in `XSEC0002` instead. Chains of 4 000 links compile everywhere; a 1 MB caller stack evaluates about 600 links before the evaluator reports `XSEC0002`, the XSLT worker (256 MB) all 4 000. See docs/security.md ("Long operator chains and the stack") and RT-13 in docs/security-redteam.md.

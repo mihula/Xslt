@@ -176,6 +176,13 @@ public sealed class StaticContext
     /// <summary>Returns a copy with the static base URI set; this instance is not changed.</summary>
     public StaticContext WithBaseUri(string? baseUri) => With(c => c.BaseUri = baseUri);
 
+    /// <summary>As <see cref="WithBaseUri(string?)"/> with a <see cref="Uri"/> (<see cref="Uri.AbsoluteUri"/> for an absolute one, else <see cref="Uri.OriginalString"/>).</summary>
+    public StaticContext WithBaseUri(Uri baseUri)
+    {
+        ArgumentNullException.ThrowIfNull(baseUri);
+        return WithBaseUri(baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString);
+    }
+
     /// <summary>XQuery construction settings (copy-namespaces and construction mode of the prolog); the defaults are preserve, inherit, strip.</summary>
     internal Xslt.XPath.Xdm.Nodes.ConstructionOptions Construction { get; private set; } = Xslt.XPath.Xdm.Nodes.ConstructionOptions.Default;
 

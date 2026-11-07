@@ -61,6 +61,13 @@ public sealed class XsdValidator
         return Validate(reader, buildTree, mode);
     }
 
+    /// <summary>As <see cref="Validate(Stream, string?, bool, ValidationMode?)"/> with the base URI as a <see cref="Uri"/>.</summary>
+    public ValidationResult Validate(Stream stream, Uri baseUri, bool buildTree = false, ValidationMode? mode = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseUri);
+        return Validate(stream, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString, buildTree, mode);
+    }
+
     /// <summary>Validates a LINQ to XML document.</summary>
     public ValidationResult Validate(XDocument document, bool buildTree = false, ValidationMode? mode = null)
     {

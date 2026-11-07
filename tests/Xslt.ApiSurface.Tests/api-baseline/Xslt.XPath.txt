@@ -62,6 +62,7 @@ Xslt.XPath.Evaluation.StaticContext | public sealed class Xslt.XPath.Evaluation.
 Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlyList<Xslt.XPath.Extensions.ExtensionFunctionSet> ExtensionFunctions { get; }
 Xslt.XPath.Evaluation.StaticContext | public System.Collections.Generic.IReadOnlySet<Xslt.XPath.Xdm.QName> VariableNames { get; }
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.CollationRegistry Collations { get; }
+Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithBaseUri(System.Uri baseUri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithBaseUri(string baseUri)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithCollations(Xslt.XPath.Evaluation.CollationRegistry registry)
 Xslt.XPath.Evaluation.StaticContext | public Xslt.XPath.Evaluation.StaticContext WithDefaultCollation(Xslt.XPath.Evaluation.XPathCollation collation)
@@ -127,6 +128,8 @@ Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Evaluation.StaticConte
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext ctx, System.Threading.CancellationToken token)
 Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem)
+Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem, System.Threading.CancellationToken token)
+Xslt.XPath.Evaluation.XPathExpression | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem, Xslt.XPath.Security.SecurityPolicy policy, System.Threading.CancellationToken token = null)
 Xslt.XPath.Evaluation.XPathExpression | public override string ToString()
 Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc = null)
 Xslt.XPath.Evaluation.XPathExpression | public static Xslt.XPath.Evaluation.XPathExpression Compile(string xpath, Xslt.XPath.Evaluation.StaticContext sc, System.Threading.CancellationToken token)
@@ -536,6 +539,7 @@ Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public sealed class Xslt.XPath.Xdm.Nodes.X
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public Xslt.XPath.Xdm.Nodes.XdmDocument Complete()
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public ctor(string baseUri = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public ctor(string baseUri, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options)
+Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Load(System.IO.Stream stream, System.Uri baseUri, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Load(System.IO.Stream stream, string baseUri = null, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Load(System.Xml.XmlReader reader, string baseUri = null, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
 Xslt.XPath.Xdm.Nodes.XdmTreeBuilder | public static Xslt.XPath.Xdm.Nodes.XdmDocument Parse(string xml, Xslt.XPath.Xdm.Nodes.XdmTreeBuilderOptions options = null)
@@ -671,6 +675,8 @@ Xslt.XPath.Xdm.XdmMap.Entry | public static bool op_Equality(Xslt.XPath.Xdm.XdmM
 Xslt.XPath.Xdm.XdmMap.Entry | public static bool op_Inequality(Xslt.XPath.Xdm.XdmMap.Entry left, Xslt.XPath.Xdm.XdmMap.Entry right)
 Xslt.XPath.Xdm.XdmSequence | public readonly struct Xslt.XPath.Xdm.XdmSequence : System.Collections.Generic.IEnumerable<Xslt.XPath.Xdm.IItem>, System.Collections.IEnumerable, System.IEquatable<Xslt.XPath.Xdm.XdmSequence>, Xslt.XPath.Xdm.ISequence
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem First { get; }
+Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem FirstOrDefault()
+Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem Single()
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem this[int index] { get; }
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.IItem[] ToArray()
 Xslt.XPath.Xdm.XdmSequence | public Xslt.XPath.Xdm.ISequence ToSequence()
@@ -694,6 +700,8 @@ Xslt.XPath.Xdm.XdmSequence | public static Xslt.XPath.Xdm.XdmSequence Of(Xslt.XP
 Xslt.XPath.Xdm.XdmSequence | public static Xslt.XPath.Xdm.XdmSequence op_Implicit(Xslt.XPath.Xdm.ItemBase item)
 Xslt.XPath.Xdm.XdmSequence | public static bool op_Equality(Xslt.XPath.Xdm.XdmSequence a, Xslt.XPath.Xdm.XdmSequence b)
 Xslt.XPath.Xdm.XdmSequence | public static bool op_Inequality(Xslt.XPath.Xdm.XdmSequence a, Xslt.XPath.Xdm.XdmSequence b)
+Xslt.XPath.Xdm.XdmSequence | public string SingleString()
+Xslt.XPath.Xdm.XdmSequence | public string ToStringValue(string separator = " ")
 Xslt.XPath.Xdm.XdmSequence | public void CopyTo(Xslt.XPath.Xdm.IItem[] destination, int index)
 Xslt.XPath.Xdm.XdmSequence.Builder | public struct Xslt.XPath.Xdm.XdmSequence.Builder
 Xslt.XPath.Xdm.XdmSequence.Builder | public Xslt.XPath.Xdm.XdmSequence ToSequence()

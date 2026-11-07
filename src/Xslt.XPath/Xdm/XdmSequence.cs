@@ -112,6 +112,26 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return false;
     }
 
+    /// <summary>The first item, or null for the empty sequence.</summary>
+    public IItem? FirstOrDefault() => IsEmpty ? null : this[0];
+
+    /// <summary>The only item; throws <see cref="InvalidOperationException"/> unless the sequence holds exactly one item.</summary>
+    public IItem Single() => Count == 1 ? this[0] : throw new InvalidOperationException($"The sequence holds {Count} items, not exactly one");
+
+    /// <summary>The string value of the only item (<c>Single().StringValue</c>); throws <see cref="InvalidOperationException"/> unless the sequence holds exactly one item.</summary>
+    public string SingleString() => Single().StringValue;
+
+    /// <summary>The string values of the items joined with <paramref name="separator"/> (default one space); empty for the empty sequence. Not the XPath <c>fn:string</c>.</summary>
+    public string ToStringValue(string separator = " ")
+    {
+        int n = Count;
+        if (n == 0) return "";
+        if (n == 1) return this[0].StringValue;
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < n; i++) { if (i > 0) sb.Append(separator); sb.Append(this[i].StringValue); }
+        return sb.ToString();
+    }
+
     // ------------------------------------------------------------ operations
 
     /// <summary>O(1) slice sharing the backing array. Out-of-range requests are clamped.</summary>

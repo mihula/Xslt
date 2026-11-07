@@ -91,6 +91,13 @@ public sealed class XdmTreeBuilder
         return Load(r, baseUri, options);
     }
 
+    /// <summary>As <see cref="Load(Stream, string?, XdmTreeBuilderOptions?)"/> with the base URI as a <see cref="Uri"/> (<see cref="Uri.OriginalString"/> for a relative one, else <see cref="Uri.AbsoluteUri"/>).</summary>
+    public static XdmDocument Load(Stream stream, Uri baseUri, XdmTreeBuilderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(baseUri);
+        return Load(stream, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString, options);
+    }
+
     /// <summary>Builds a document from the content of the reader.</summary>
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {

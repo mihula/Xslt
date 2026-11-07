@@ -41,6 +41,7 @@ Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Serialization31.SerializationPa
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext context)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Evaluation.DynamicContext context, System.Threading.CancellationToken token)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> externals = null)
+Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XPath.Xdm.IItem contextItem, Xslt.XPath.Security.SecurityPolicy policy, System.Threading.CancellationToken token = null, System.Collections.Generic.IReadOnlyDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> externals = null)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XQuery.XQueryContext context)
 Xslt.XQuery.XQueryExecutable | public Xslt.XPath.Xdm.XdmSequence Evaluate(Xslt.XQuery.XQueryContext context, System.Threading.CancellationToken token)
 Xslt.XQuery.XQueryExecutable | public bool IsUpdating { get; }

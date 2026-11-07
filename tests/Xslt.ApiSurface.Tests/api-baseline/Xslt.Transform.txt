@@ -34,6 +34,7 @@ Xslt.Transform.XdmResult | public string Serialize()
 Xslt.Transform.XdmResult | public string Serialize(Xslt.XPath.Serialization31.SerializationParameters parameters)
 Xslt.Transform.XdmResult | public void Serialize(System.IO.TextWriter writer)
 Xslt.Transform.XsltCompiler | public sealed class Xslt.Transform.XsltCompiler
+Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.IO.Stream stylesheet, System.Uri baseUri, System.Threading.CancellationToken token = null)
 Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.IO.TextReader stylesheet, System.Uri baseUri = null, System.Threading.CancellationToken token = null)
 Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri baseUri, System.IO.Stream stylesheet)
 Xslt.Transform.XsltCompiler | public Xslt.Transform.XsltExecutable Compile(System.Uri baseUri, System.IO.Stream stylesheet, System.Threading.CancellationToken token)
@@ -62,6 +63,9 @@ Xslt.Transform.XsltDynamicException | public sealed class Xslt.Transform.XsltDyn
 Xslt.Transform.XsltDynamicException | public ctor(string errorCode, string message)
 Xslt.Transform.XsltExecutable | public sealed class Xslt.Transform.XsltExecutable
 Xslt.Transform.XsltExecutable | public Xslt.Transform.StreamabilityReport Streamability { get; }
+Xslt.Transform.XsltExecutable | public Xslt.Transform.XdmResult Transform(System.IO.Stream input, System.Uri baseUri = null, System.Threading.CancellationToken token = null)
+Xslt.Transform.XsltExecutable | public Xslt.Transform.XdmResult Transform(System.Uri inputLocation, System.Threading.CancellationToken token = null)
+Xslt.Transform.XsltExecutable | public Xslt.Transform.XdmResult Transform(Xslt.XPath.Xdm.IItem input, System.Threading.CancellationToken token = null)
 Xslt.Transform.XsltExecutable | public Xslt.Transform.XsltTransformation CreateTransformation()
 Xslt.Transform.XsltFnTransform | public static class Xslt.Transform.XsltFnTransform
 Xslt.Transform.XsltFnTransform | public static void Register()

@@ -53,6 +53,8 @@ public sealed class ValidationResult
     public Validity Validity { get; }
     /// <summary>True when there is no error (note that a document in which nothing was assessed has no errors; see <see cref="Validity"/>).</summary>
     public bool IsValid => Errors.Count == 0;
+    /// <summary>True only when <see cref="Validity"/> is <see cref="Validity.Valid"/>: no error and at least one element was assessed. Unlike <see cref="IsValid"/> it is false for a document in which nothing was assessed (lax or skip mode without a declaration).</summary>
+    public bool IsAssessedValid => Validity == Validity.Valid;
     /// <summary>The validity errors, empty when the document is valid.</summary>
     public IReadOnlyList<ValidationError> Errors { get; }
     /// <summary>Non-fatal notes, for example a schema location hint that could not be loaded.</summary>

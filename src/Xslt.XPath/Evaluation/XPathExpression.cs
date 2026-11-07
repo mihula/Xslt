@@ -79,6 +79,19 @@ public sealed class XPathExpression
         return XPathEvaluator.EvaluateToXdm(Ast, ctx);
     }
 
+    /// <summary>
+    /// Convenience: evaluates with <paramref name="contextItem"/> as focus under <paramref name="policy"/> (limits such as <c>MaxSteps</c> and the access rules of resource functions) and, optionally, a
+    /// cancellation <paramref name="token"/>; the same as <c>Evaluate(new DynamicContext(contextItem) { Security = policy }, token)</c>.
+    /// </summary>
+    public XdmSequence Evaluate(IItem? contextItem, Security.SecurityPolicy policy, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        return Evaluate(new DynamicContext(contextItem) { Security = policy }, token);
+    }
+
+    /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus and a cancellation <paramref name="token"/>.</summary>
+    public XdmSequence Evaluate(IItem? contextItem, CancellationToken token) => Evaluate(new DynamicContext(contextItem), token);
+
     /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus.</summary>
     public XdmSequence Evaluate(IItem? contextItem) => Evaluate(new DynamicContext(contextItem));
 
