@@ -111,6 +111,7 @@ Xslt.Transform.XsltTransformation | public Xslt.Transform.StreamedTransformResul
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform()
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform(System.Threading.CancellationToken cancellationToken)
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltStreamingStats StreamingStats { get; }
+Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltTransformation SetParameter(string name, Xslt.XPath.Xdm.ISequence value)
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.IItem InitialContextItem { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.ISequence InitialMatchSelection { get; set; }

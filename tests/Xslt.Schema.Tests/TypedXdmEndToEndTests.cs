@@ -10,7 +10,7 @@ using Xslt.XPath;
 
 namespace Xslt.Schema.Tests;
 
-/// <summary>SC6 end to end: real schema (SC2 to SC4), real validation (SC5a), typed XDM and XPath over the annotated tree.</summary>
+/// <summary>End to end: real schema, real validation, typed XDM and XPath over the annotated tree.</summary>
 public class TypedXdmEndToEndTests
 {
     private const string Xsd = """

@@ -3,7 +3,7 @@ using Xslt.XPath.Extensions;
 namespace XsltRunner.Tests;
 
 /// <summary>
-/// Package EX7: the runner's extension-function fixture mode. The default support table keeps the <c>extension-function</c> dependency
+/// The runner's extension-function fixture mode. The default support table keeps the <c>extension-function</c> dependency
 /// unsupported (so the baselines cannot move); the fixture table satisfies exactly the functions the fixtures register; the runner-owned mini
 /// catalog passes completely through the real runner path (catalog parser, dependency filter, executor, assertions) in fixture mode and is
 /// skipped completely without it.

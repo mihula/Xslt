@@ -10,7 +10,7 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Schema;
 
-/// <summary>SC8 test kit: a real schema (loader of SC3, types of SC2/SC4), real validation (SC5a) and stylesheets compiled with <see cref="XsltCompilerOptions.SchemaAware"/>.</summary>
+/// <summary>Test kit: a real schema (the loader and its types), real validation and stylesheets compiled with <see cref="XsltCompilerOptions.SchemaAware"/>.</summary>
 internal static class SchemaTestKit
 {
     public const string Xsd = """

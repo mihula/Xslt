@@ -1,3 +1,4 @@
+using Xslt.XPath.Security;
 using System.Text;
 using Xslt.Schema.Components;
 using Xslt.Schema.Loading;
@@ -217,7 +218,7 @@ public sealed class SchemaLoaderFilesTests : IDisposable
     {
         Write("main.xsd", "<xs:include schemaLocation='inc.xsd'/>");
         Write("inc.xsd", "<xs:element name='x'/>");
-        var r = Compile(Path.Combine(_dir, "main.xsd"), c => c.Security.FileAccess = SchemaFileAccess.Deny);
+        var r = Compile(Path.Combine(_dir, "main.xsd"), c => c.Security.FileAccess = FileAccessMode.Deny);
         Assert.Contains(r.Errors, e => e.Code == "XSEC0001");
     }
 
@@ -248,7 +249,7 @@ public sealed class SchemaLoaderFilesTests : IDisposable
         string path = Path.Combine(_dir, "dtd.xsd");
         File.WriteAllText(path, "<!DOCTYPE xs:schema [<!ENTITY n 'a'>]><xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='&n;'/></xs:schema>");
         Assert.Contains("src-parse", Codes(Compile(path)));
-        var r = Compile(path, c => c.Security.Dtd = SchemaDtdMode.InternalSubset);
+        var r = Compile(path, c => c.Security.Dtd = DtdMode.InternalSubset);
         Assert.False(r.HasErrors, string.Join("\n", r.Diagnostics));
         Assert.True(r.Schemas.TryGetElement(new QName("", "a"), out _));
     }
@@ -260,8 +261,19 @@ public sealed class SchemaLoaderFilesTests : IDisposable
         File.WriteAllText(secret, "stolen");
         string path = Path.Combine(_dir, "xxe.xsd");
         File.WriteAllText(path, $"<!DOCTYPE xs:schema [<!ENTITY x SYSTEM '{new Uri(secret).AbsoluteUri}'>]><xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='e' default='&x;'/></xs:schema>");
-        var r = Compile(path, c => c.Security.Dtd = SchemaDtdMode.InternalSubset);
+        var r = Compile(path, c => c.Security.Dtd = DtdMode.InternalSubset);
         Assert.True(r.HasErrors);
+        Assert.False(r.Schemas.TryGetElement(new QName("", "e"), out var e) && e is XsdElementDecl { Default: "stolen" });
+    }
+
+    [Fact]
+    public void ExternalSubsetMode_IsAcceptedAndNeverLoadsExternalEntities()
+    {
+        string secret = Path.Combine(_dir, "secret2.txt");
+        File.WriteAllText(secret, "stolen");
+        string path = Path.Combine(_dir, "xxe2.xsd");
+        File.WriteAllText(path, $"<!DOCTYPE xs:schema [<!ENTITY x SYSTEM '{new Uri(secret).AbsoluteUri}'>]><xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='e' default='&x;'/></xs:schema>");
+        var r = Compile(path, c => c.Security.Dtd = DtdMode.ExternalSubset);
         Assert.False(r.Schemas.TryGetElement(new QName("", "e"), out var e) && e is XsdElementDecl { Default: "stolen" });
     }
 
@@ -274,7 +286,7 @@ public sealed class SchemaLoaderFilesTests : IDisposable
         string other = SchemaLoaderTests.Schema("<xs:element name='e'/>", "targetNamespace='urn:o'");
         var c = new XsdSchemaCompiler
         {
-            Security = new SchemaSecurityOptions { FileAccess = SchemaFileAccess.Deny },
+            Security = new SchemaSecurityOptions { FileAccess = FileAccessMode.Deny },
             Resolver = (uri, ns) => { seen.Add(uri.AbsoluteUri + "|" + ns); return new MemoryStream(Encoding.UTF8.GetBytes(other)); },
         };
         c.Add(System.Xml.Linq.XDocument.Parse(SchemaLoaderTests.Schema("<xs:import namespace='urn:o' schemaLocation='http://example.org/o.xsd'/>", "targetNamespace='urn:t'")));

@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Tests.Extensions;
 
-/// <summary>Package EX1': the .NET to XDM type mapper (design section 4), optional and params arities, [XPathType], host mappers, error mapping, allocation.</summary>
+/// <summary>The .NET to XDM type mapper (design section 4), optional and params arities, [XPathType], host mappers, error mapping, allocation.</summary>
 public class ExtensionMappingTests
 {
     private const string Ns = "urn:acme:map";

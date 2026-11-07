@@ -12,7 +12,7 @@ namespace Xslt.Transform.Tests.Security;
 /// LIM4a (docs/lim-carrier-design.md 2.4 and 3.6): what the security state, the budget and the limits of an XSLT run look like from the global context and from its copies.
 /// Tests 1 to 10 pin behaviour that must not move (they were written against main first); the R3=B clause (copies of a run see its policy) is the one intended change.
 /// </summary>
-[Collection("S8 serial recursion")]
+[Collection("Serial recursion")]
 public sealed class Lim4aRunTests : IDisposable
 {
     private const string Plain = "<xsl:template match=\"/\"><r/></xsl:template>";

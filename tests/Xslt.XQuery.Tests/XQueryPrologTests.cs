@@ -8,7 +8,7 @@ using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
-/// <summary>Package XQ1: prolog declarations, compiler API, static and dynamic context handling. Assertions are on error codes, not messages.</summary>
+/// <summary>Prolog declarations, compiler API, static and dynamic context handling. Assertions are on error codes, not messages.</summary>
 public class XQueryPrologTests
 {
     private static string Run(string query, IItem? contextItem = null, Dictionary<QName, ISequence>? externals = null, XQueryCompiler? compiler = null)

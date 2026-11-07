@@ -3,7 +3,7 @@ using XsltRunner;
 
 namespace XsltRunner.Tests;
 
-/// <summary>SC7: the <c>--schema</c> level of XsltRunner: schema roles of the catalog, the schema buckets SA/SB/SC, the support table, schema sets and source validation.</summary>
+/// <summary>the <c>--schema</c> level of XsltRunner: schema roles of the catalog, the schema buckets SA/SB/SC, the support table, schema sets and source validation.</summary>
 public sealed class SchemaLevelTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "xslt-schema-" + Guid.NewGuid().ToString("N"));

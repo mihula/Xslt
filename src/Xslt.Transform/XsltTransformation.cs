@@ -62,6 +62,14 @@ public sealed partial class XsltTransformation
     public IDictionary<QName, ISequence> TunnelParameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Values of global parameters, by name.</summary>
     public IDictionary<QName, ISequence> Parameters { get; } = new Dictionary<QName, ISequence>();
+    /// <summary>Sets the global parameter <paramref name="name"/> (a name in no namespace; use <see cref="Parameters"/> with a <see cref="QName"/> for a namespaced one). Any <see cref="XdmSequence"/> or item is an <see cref="ISequence"/>. Returns this transformation.</summary>
+    public XsltTransformation SetParameter(string name, ISequence value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(value);
+        Parameters[new QName("", name)] = value;
+        return this;
+    }
     /// <summary>Resolves absolute URIs for <c>doc()</c>, <c>document()</c> and source documents. Null: files are loaded from the file system.</summary>
     public Func<string, INode?>? DocumentResolver { get; set; }
     /// <summary>

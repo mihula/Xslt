@@ -2,7 +2,7 @@ using Xslt.XPath.Extensions;
 
 namespace Xslt.Transform.Tests.Extensions;
 
-/// <summary>Package EX0: the compiler option exists, is off by default and carries an immutable set (the compiler integration is EX3).</summary>
+/// <summary>The compiler option exists, is off by default and carries an immutable set (the compiler integration is EX3).</summary>
 public class ExtensionOptionTests
 {
     [Fact]

@@ -9,6 +9,7 @@ Xslt.Schema.Loading.SchemaCatalog | public void Load(System.Uri catalog)
 Xslt.Schema.Loading.SchemaCompilationException | public sealed class Xslt.Schema.Loading.SchemaCompilationException : System.Exception, System.Runtime.Serialization.ISerializable
 Xslt.Schema.Loading.SchemaCompilationException | public System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> Diagnostics { get; }
 Xslt.Schema.Loading.SchemaCompilationException | public ctor(System.Collections.Generic.IReadOnlyList<Xslt.Schema.Loading.SchemaDiagnostic> diagnostics)
+Xslt.Schema.Loading.SchemaCompilationException | public string ErrorCode { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public sealed class Xslt.Schema.Loading.SchemaCompilationResult
 Xslt.Schema.Loading.SchemaCompilationResult | public System.Collections.Generic.IEnumerable<Xslt.Schema.Loading.SchemaDiagnostic> Errors { get; }
 Xslt.Schema.Loading.SchemaCompilationResult | public System.Collections.Generic.IEnumerable<Xslt.Schema.Loading.SchemaDiagnostic> Warnings { get; }
@@ -32,13 +33,6 @@ Xslt.Schema.Loading.SchemaDiagnostic | public string SourceUri { get; init; }
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public enum Xslt.Schema.Loading.SchemaDiagnosticSeverity : int
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public const Xslt.Schema.Loading.SchemaDiagnosticSeverity Error = 1
 Xslt.Schema.Loading.SchemaDiagnosticSeverity | public const Xslt.Schema.Loading.SchemaDiagnosticSeverity Warning = 0
-Xslt.Schema.Loading.SchemaDtdMode | public enum Xslt.Schema.Loading.SchemaDtdMode : int
-Xslt.Schema.Loading.SchemaDtdMode | public const Xslt.Schema.Loading.SchemaDtdMode InternalSubset = 1
-Xslt.Schema.Loading.SchemaDtdMode | public const Xslt.Schema.Loading.SchemaDtdMode Prohibit = 0
-Xslt.Schema.Loading.SchemaFileAccess | public enum Xslt.Schema.Loading.SchemaFileAccess : int
-Xslt.Schema.Loading.SchemaFileAccess | public const Xslt.Schema.Loading.SchemaFileAccess BaseRelative = 1
-Xslt.Schema.Loading.SchemaFileAccess | public const Xslt.Schema.Loading.SchemaFileAccess Deny = 0
-Xslt.Schema.Loading.SchemaFileAccess | public const Xslt.Schema.Loading.SchemaFileAccess Unrestricted = 2
 Xslt.Schema.Loading.SchemaResolver | public delegate Xslt.Schema.Loading.SchemaResolver : System.ICloneable, System.Runtime.Serialization.ISerializable
 Xslt.Schema.Loading.SchemaResolver | public ctor(object object, System.IntPtr method)
 Xslt.Schema.Loading.SchemaResolver | public virtual System.IAsyncResult BeginInvoke(System.Uri location, string namespaceUri, System.AsyncCallback callback, object object)
@@ -48,9 +42,9 @@ Xslt.Schema.Loading.SchemaSecurityOptions | public sealed class Xslt.Schema.Load
 Xslt.Schema.Loading.SchemaSecurityOptions | public System.Collections.Generic.IList<string> AllowedDirectories { get; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public System.Collections.Generic.IList<string> AllowedHosts { get; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public System.TimeSpan? RegexMatchTimeout { get; set; }
-Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaDtdMode Dtd { get; set; }
-Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaFileAccess FileAccess { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.Schema.Loading.SchemaSecurityOptions Clone()
+Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.XPath.Security.DtdMode Dtd { get; set; }
+Xslt.Schema.Loading.SchemaSecurityOptions | public Xslt.XPath.Security.FileAccessMode FileAccess { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public bool AllowNetwork { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public bool RedactPaths { get; set; }
 Xslt.Schema.Loading.SchemaSecurityOptions | public ctor()

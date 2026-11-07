@@ -8,7 +8,7 @@ using Path = Xslt.XPath.Ast.Path;
 
 namespace Xslt.XPath.Tests.Streaming;
 
-/// <summary>Package T2: bounded windows with ancestor skeleton, streaming copy to a sink, consume-once rules, StreamSelect.CanDrive.</summary>
+/// <summary>Bounded windows with ancestor skeleton, streaming copy to a sink, consume-once rules, StreamSelect.CanDrive.</summary>
 public class StreamingWindowTests
 {
     private const string Doc =

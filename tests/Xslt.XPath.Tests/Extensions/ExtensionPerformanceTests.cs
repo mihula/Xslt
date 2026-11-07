@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.XPath.Tests.Extensions;
 
 /// <summary>
-/// Package EX9: allocation per call of the extension function adapter (compiled invoker) for string, integer, double, boolean and node-sequence arguments and
+/// Allocation per call of the extension function adapter (compiled invoker) for string, integer, double, boolean and node-sequence arguments and
 /// results, warm versus cold, the effect of <see cref="ExtensionFunctionSet.Warmup"/>, and the reflection fallback switch. The adapter is called directly
 /// (<c>ExtensionFunctionDescriptor.Function</c>) with prepared arguments, so the numbers are exactly what the adapter and the invoker allocate; the argument array
 /// that <c>EvalCall</c> allocates for every call (built-in or host function) is not part of it. <c>GC.GetAllocatedBytesForCurrentThread</c> is per thread, so the

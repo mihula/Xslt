@@ -6,7 +6,7 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Extensions;
 
-/// <summary>Package EX3: host extension functions in the XSLT compiler: calls, function-available, use-when, override-extension-function, packages, errors.</summary>
+/// <summary>Host extension functions in the XSLT compiler: calls, function-available, use-when, override-extension-function, packages, errors.</summary>
 public class ExtensionIntegrationTests
 {
     private const string Ns = "urn:acme:fn";

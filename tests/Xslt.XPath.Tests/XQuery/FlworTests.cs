@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.XQuery;
 
-/// <summary>Package XQ2: FLWOR expressions at the XQuery 3.1 level (prolog-free, no constructors).</summary>
+/// <summary>FLWOR expressions at the XQuery 3.1 level (prolog-free, no constructors).</summary>
 public class FlworTests
 {
     private static string Run(string q)

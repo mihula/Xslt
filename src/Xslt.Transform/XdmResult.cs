@@ -16,8 +16,11 @@ public sealed class XdmResult
     public XdmDocument Document { get; }
     /// <summary>The document node of <see cref="Document"/>.</summary>
     public XdmNode Root => Document.Root;
-    /// <summary>The result as a sequence (one document node).</summary>
-    public XdmSequence Items => XdmSequence.Of(Root);
+    /// <summary>
+    /// The result as a sequence: the items of <see cref="ResultSequence"/> when the run delivered items (the initial function, <c>build-tree="no"</c>, the json and adaptive methods),
+    /// otherwise the one document node of <see cref="Document"/>.
+    /// </summary>
+    public XdmSequence Items => ResultSequence is { } items ? items.ToXdm() : XdmSequence.Of(Root);
     /// <summary>The XSLT output definition that applies to this result (<c>xsl:output</c>, overridden by <c>xsl:result-document</c>), with absent versus specified kept apart.</summary>
     internal OutputParameters Output { get; }
 

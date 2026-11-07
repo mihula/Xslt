@@ -1,6 +1,6 @@
 namespace Xslt.Transform.Tests.Instructions;
 
-/// <summary>Work package S3: xsl:iterate, xsl:try, conditional content construction, xsl:fork, xsl:message 3.0 and xsl:sequence content (XSLT 3.0 mode).</summary>
+/// <summary>Xsl:iterate, xsl:try, conditional content construction, xsl:fork, xsl:message 3.0 and xsl:sequence content (XSLT 3.0 mode).</summary>
 public class ControlFlowTests
 {
     private static readonly XsltCompilerOptions V30 = new() { ProcessorVersion = XsltProcessorVersion.Xslt30 };

@@ -4,7 +4,7 @@ using Xslt.XPath.Evaluation;
 
 namespace Xslt.XPath.Tests.Qt3;
 
-/// <summary>SC7: the <c>--schema</c> level of Qt3Runner: catalog parsing of schema roles, the support table, schema sets, source validation and the executor.</summary>
+/// <summary>the <c>--schema</c> level of Qt3Runner: catalog parsing of schema roles, the support table, schema sets, source validation and the executor.</summary>
 public sealed class SchemaLevelTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "qt3-schema-" + Guid.NewGuid().ToString("N"));

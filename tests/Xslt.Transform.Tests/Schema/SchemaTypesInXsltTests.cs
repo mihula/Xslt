@@ -4,7 +4,7 @@ using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;
 
-/// <summary>SC8 end to end with the real loader and validator: schema types in <c>as</c>, patterns with schema kind tests, typed atomization in the XSLT instructions.</summary>
+/// <summary>End to end with the real loader and validator: schema types in <c>as</c>, patterns with schema kind tests, typed atomization in the XSLT instructions.</summary>
 public class SchemaTypesInXsltTests
 {
     public static IEnumerable<object[]> Versions => [[XsltProcessorVersion.Xslt20], [XsltProcessorVersion.Xslt30]];

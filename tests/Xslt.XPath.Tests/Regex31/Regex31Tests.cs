@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Regex31;
 
-/// <summary>Work package X8: XPath 3.x regular expression differences, gated on the language version (2.0 stays strict).</summary>
+/// <summary>XPath 3.x regular expression differences, gated on the language version (2.0 stays strict).</summary>
 public class Regex31Tests
 {
     private const XPathLanguageVersion V20 = XPathLanguageVersion.XPath20, V30 = XPathLanguageVersion.XPath30, V31 = XPathLanguageVersion.XPath31;

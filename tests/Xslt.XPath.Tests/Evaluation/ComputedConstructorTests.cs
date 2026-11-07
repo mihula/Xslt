@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Tests.Evaluation;
 
-/// <summary>Package XQ3: the construction runtime (ContentBuilder) and the computed constructors.</summary>
+/// <summary>The construction runtime (ContentBuilder) and the computed constructors.</summary>
 public class ComputedConstructorTests
 {
     private static StaticContext Xq() => StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XQuery31).Build().WithNamespace("x", "urn:x");
