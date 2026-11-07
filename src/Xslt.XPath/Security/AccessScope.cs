@@ -35,6 +35,10 @@ internal sealed class AccessScope
     public string Redact(string text) =>
         Policy.Redaction.RedactPaths ? PathRedactor.Redact(text, _readRoots.Concat(_writeRoots)) : text;
 
+    /// <summary>As <see cref="Redact(string)"/>, and the paths the exception <paramref name="source"/> names (a file name carried by it) are redacted wherever they occur in <paramref name="text"/>.</summary>
+    public string Redact(string text, Exception? source) =>
+        Policy.Redaction.RedactPaths ? PathRedactor.Redact(text, _readRoots.Concat(_writeRoots), PathRedactor.PathsOf(source)) : text;
+
     /// <param name="policy">The (immutable) policy.</param>
     /// <param name="baseUris">Locations (file URIs of documents or stylesheets) whose directories become readable roots.</param>
     /// <param name="outputBase">The base output URI whose directory becomes the writable root.</param>

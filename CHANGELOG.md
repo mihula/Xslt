@@ -8,6 +8,7 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 - RS-02: the standalone schema loaders (`XsdSchemaCompiler.Load`, schema references, validator location hints) read through `AccessScope`: links resolved, guarded network fetcher, root documents checked, paths redacted. Default is restricted (below the base directory, no network). New public members `SchemaSecurityOptions.AllowedHosts` and `SchemaSecurityOptions.RedactPaths`; `AllowNetwork` alone no longer opens every host; `SchemaSecurityOptions.Permissive` is the opt-out. RS-01 fall-through of `xsl:import-schema` closed. See [docs/security.md](docs/security.md).
 - `unparsed-entity-uri` cache is per run (access scope) and document, not per document: the first run's policy no longer decides for later runs.
+- `PathRedactor` (`RedactPaths`) also redacts bare POSIX absolute paths after a marker word (`file`, `path`, `cannot open`, ...) and the file names carried by an exception, without touching XPath or QName text; the root replacement is case-sensitive off Windows.
 
 ### Release preparation (2026-11-17)
 
