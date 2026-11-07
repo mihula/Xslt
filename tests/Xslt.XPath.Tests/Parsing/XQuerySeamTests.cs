@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Parsing;
 
-/// <summary>Package XQ0: the XQuery seams must not change XPath behaviour and must fail with named errors until their package lands.</summary>
+/// <summary>The XQuery seams must not change XPath behaviour and must fail with named errors until their package lands.</summary>
 public class XQuerySeamTests
 {
     private const LanguageFeatures XQueryOnly = LanguageFeatures.XQueryExpressions | LanguageFeatures.XQueryProlog | LanguageFeatures.XQueryLexical;

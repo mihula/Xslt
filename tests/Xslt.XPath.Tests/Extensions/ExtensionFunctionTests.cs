@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Extensions;
 
-/// <summary>Package EX0: the core model of host extension functions (builder, set, registration, error mapping).</summary>
+/// <summary>The core model of host extension functions (builder, set, registration, error mapping).</summary>
 public class ExtensionFunctionTests
 {
     private const string Ns = "urn:acme:fn";

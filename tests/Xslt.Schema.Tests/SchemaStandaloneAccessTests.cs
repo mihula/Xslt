@@ -1,3 +1,4 @@
+using Xslt.XPath.Security;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -152,7 +153,7 @@ public sealed class SchemaStandaloneAccessTests : IDisposable
     public void DenyFileAccess_AlsoDeniesTheRootDocument()
     {
         string main = Write("main.xsd", "<xs:element name='e'/>");
-        var c = new XsdSchemaCompiler { Security = new SchemaSecurityOptions { FileAccess = SchemaFileAccess.Deny } };
+        var c = new XsdSchemaCompiler { Security = new SchemaSecurityOptions { FileAccess = FileAccessMode.Deny } };
         c.Load(new Uri(main));
         Assert.Contains(c.Compile().Errors, e => e.Code == "XSEC0001");
     }

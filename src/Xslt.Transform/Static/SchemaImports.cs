@@ -158,9 +158,9 @@ internal static class SchemaImports
             // a read that the resolver declined (a missing file) must not turn into a bogus XSEC0001 there.
             Security = new SchemaSecurityOptions
             {
-                Dtd = policy.Dtd == DtdMode.Prohibit ? SchemaDtdMode.Prohibit : SchemaDtdMode.InternalSubset,
+                Dtd = policy.Dtd,
                 MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
-                FileAccess = SchemaFileAccess.Unrestricted,
+                FileAccess = FileAccessMode.Unrestricted,
                 AllowNetwork = false,   // RS-01: the resolver is the only reader; a null from it is "not found", never a retry over an unguarded network path
                 RedactPaths = policy.Redaction.RedactPaths,
                 RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // RT-09: pattern facets of the schema

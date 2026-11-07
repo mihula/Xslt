@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Tests.Extensions;
 
-/// <summary>Package EX2: attribute discovery (Type, AddAssembly), instance lifetimes, optional parameters, MethodInfo registration, typed delegate overloads, rejected signatures.</summary>
+/// <summary>Attribute discovery (Type, AddAssembly), instance lifetimes, optional parameters, MethodInfo registration, typed delegate overloads, rejected signatures.</summary>
 public class ExtensionDiscoveryTests
 {
     internal const string Ns = "urn:acme:disc";

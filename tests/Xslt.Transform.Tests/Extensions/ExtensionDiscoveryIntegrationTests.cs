@@ -2,7 +2,7 @@ using Xslt.XPath.Extensions;
 
 namespace Xslt.Transform.Tests.Extensions;
 
-/// <summary>Package EX2: attribute-discovered and typed-builder functions called from a stylesheet (instances, lifetimes, optional arities, AddAssembly).</summary>
+/// <summary>Attribute-discovered and typed-builder functions called from a stylesheet (instances, lifetimes, optional arities, AddAssembly).</summary>
 public class ExtensionDiscoveryIntegrationTests
 {
     private const string Ns = "urn:acme:xd";

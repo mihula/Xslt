@@ -44,7 +44,7 @@ public sealed class XsdSchemaCompiler
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
-    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="SchemaFileAccess.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.Security.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
     public void Load(Uri location)
     {
         if (!location.IsAbsoluteUri) location = new Uri(Path.GetFullPath(location.OriginalString));

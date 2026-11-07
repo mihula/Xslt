@@ -1,6 +1,6 @@
 namespace Xslt.Transform.Tests.Patterns;
 
-/// <summary>Work package S2: the XSLT 3.0 pattern grammar (only in XSLT 3.0 mode; XSLT 2.0 mode keeps the 2.0 grammar, see <c>PatternTests</c>).</summary>
+/// <summary>The XSLT 3.0 pattern grammar (only in XSLT 3.0 mode; XSLT 2.0 mode keeps the 2.0 grammar, see <c>PatternTests</c>).</summary>
 public class Pattern30Tests
 {
     private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };

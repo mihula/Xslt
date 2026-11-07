@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>fn:transform and xsl:evaluate used against the engine: self-recursion, shared budget, nesting limit, inherited policy, redaction of nested errors.</summary>
-[Collection("S8 serial recursion")]
+[Collection("Serial recursion")]
 public sealed class NestedRunHostileTests : IDisposable
 {
     private readonly H.TempTree _tree = new();

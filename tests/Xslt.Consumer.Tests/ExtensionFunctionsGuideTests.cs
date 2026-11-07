@@ -26,7 +26,7 @@ namespace Acme.Functions
 namespace Xslt.Consumer.Tests
 {
     /// <summary>
-    /// Package EX8: every code sample of docs/extension-functions.md is compiled and run here and the documented output is asserted. When a sample in the
+    /// Every code sample of docs/extension-functions.md is compiled and run here and the documented output is asserted. When a sample in the
     /// guide changes, change the matching test (the test names say which section they belong to).
     /// </summary>
     public class ExtensionFunctionsGuideTests

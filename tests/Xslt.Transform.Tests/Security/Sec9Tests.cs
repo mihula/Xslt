@@ -10,7 +10,7 @@ namespace Xslt.Transform.Tests.Security;
 /// SEC9: <c>Features.FnTransform</c> / <c>DynamicEvaluation</c>, nested runs (fn:transform, xsl:evaluate) share the budget, depth limit and policy of the caller and can only narrow it,
 /// <c>RedactPaths</c>, message caps, the output limit of result documents, and the budget tick of the XPath evaluator.
 /// </summary>
-[Collection("S8 serial recursion")]
+[Collection("Serial recursion")]
 public sealed class Sec9Tests
 {
     private static string Sheet(string body) =>

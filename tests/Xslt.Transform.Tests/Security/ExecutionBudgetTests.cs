@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>SEC6: step budget (XSEC0003), wall-clock timeout (XSEC0003), cancellation (XSEC0004); none catchable by xsl:try; no limit, no change.</summary>
-[Collection("S8 serial recursion")]
+[Collection("Serial recursion")]
 public sealed class ExecutionBudgetTests
 {
     private const string Ns = "xmlns:f=\"urn:f\" exclude-result-prefixes=\"f\"";

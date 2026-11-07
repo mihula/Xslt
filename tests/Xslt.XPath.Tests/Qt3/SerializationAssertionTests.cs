@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Qt3;
 
-/// <summary>Package XQ0: serialization-matches, assert-serialization and assert-serialization-error in the QT3 runner, plus the XQuery level.</summary>
+/// <summary>Serialization-matches, assert-serialization and assert-serialization-error in the QT3 runner, plus the XQuery level.</summary>
 public class SerializationAssertionTests
 {
     private static readonly XNamespace Ns = "http://www.w3.org/2010/09/qt-fots-catalog";

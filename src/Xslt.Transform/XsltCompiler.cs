@@ -24,14 +24,14 @@ public sealed partial class XsltCompilerOptions
     /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
     public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
 
-    /// <summary>How ambiguous template rule matches are handled (default: recover by using the last matching rule).</summary>
+    /// <summary>How ambiguous template rule matches are handled (default: recover by using the last matching rule). This is the XSLT 2.0 processor-wide recovery choice and it is combined with the per-mode <c>on-multiple-match</c> of XSLT 3.0 by "either says fail": <see cref="MultipleMatchPolicy.UseLast"/> leaves the decision to the modes (a mode that declares <c>on-multiple-match="fail"</c> still raises XTRE0540), <see cref="MultipleMatchPolicy.Fail"/> makes every mode fail whatever it declares.</summary>
     public MultipleMatchPolicy OnMultipleMatch { get; set; } = MultipleMatchPolicy.UseLast;
 }
 
 /// <summary>What to do when two template rules of equal import precedence and priority match the same node (XSLT 2.0 section 6.4).</summary>
 public enum MultipleMatchPolicy
 {
-    /// <summary>Recover by choosing the rule that occurs last in the stylesheet (the XSLT 3.0 default).</summary>
+    /// <summary>Recover by choosing the rule that occurs last in the stylesheet (the default; XSLT 3.0 also uses it for a mode that does not say otherwise). Modes that declare <c>on-multiple-match="fail"</c> still fail.</summary>
     UseLast,
     /// <summary>Raise the dynamic error XTRE0540.</summary>
     Fail,

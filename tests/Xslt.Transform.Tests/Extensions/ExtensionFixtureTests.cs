@@ -10,7 +10,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Extensions;
 
 /// <summary>
-/// Package EX7: integration of host extension functions across XPath, XSLT 2.0 and 3.0, modules and packages, <c>xsl:evaluate</c> visibility,
+/// Integration of host extension functions across XPath, XSLT 2.0 and 3.0, modules and packages, <c>xsl:evaluate</c> visibility,
 /// the streaming fallback, concurrency and security, driven by the runner's <see cref="ExtensionFunctionFixtures"/> (the same functions the runner's
 /// fixture mode and its mini catalog use). The unit-level behaviour of each feature is in the EX0..EX5 test classes next to this one.
 /// </summary>

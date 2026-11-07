@@ -154,7 +154,7 @@ Two NuGet packages in lockstep versions (`Xslt.XPath`, `Xslt.Transform`) can be 
 | XSLT 2.0 numbers and documented failures | [xslt-status.md](xslt-status.md) (generated), [xslt-support.md](xslt-support.md#documented-failures) |
 | Per-feature status | [spec-coverage.md](spec-coverage.md) |
 | XPath behaviour and version gating | `tests/Xslt.XPath.Tests` (`Evaluation/`, `Functions31/`, `VersionModeTests.cs`) |
-| XSLT constructs | `tests/Xslt.Transform.Tests` (one folder per area; `S1` to `S9b` for the XSLT 3.0 packages) |
+| XSLT constructs | `tests/Xslt.Transform.Tests` (one folder per area, named for the area: `EntryPointsAndStatics`, `Accumulators`, `PackageFeatures`, `Xslt30ErrorCodes` and so on) |
 | Security | `tests/Xslt.Transform.Tests/Security/` |
 | Host extension functions | `tests/Xslt.XPath.Tests/Extensions/`, `tests/Xslt.Transform.Tests/Extensions/` (the examples of the guide: `DocumentationExamplesTests`) |
 | Streaming | `tests/Xslt.XPath.Tests/Streaming/`, `tests/Xslt.Transform.Tests/Streaming/`, `tools/StreamBench` |

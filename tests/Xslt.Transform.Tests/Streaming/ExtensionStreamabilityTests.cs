@@ -13,7 +13,7 @@ using Xslt.XPath.Security;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// Package EX5: the declared <see cref="ExtensionStreamability"/> of host functions in the streamability analysis (Unknown by default, Motionless like an
+/// The declared <see cref="ExtensionStreamability"/> of host functions in the streamability analysis (Unknown by default, Motionless like an
 /// absorbing built-in), the registration check, the executor guard, and "nothing changes" for the default path. The XSLT call path itself belongs to EX3;
 /// until it is on main the analyzer is driven directly with a compile context that carries the set, like the function call rule tests.
 /// </summary>

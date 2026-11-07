@@ -336,6 +336,8 @@ public class SchemaLoaderTests
         var bad = Compile(Schema("<xs:element name='a' type='nope'/>"));
         var ex = Assert.Throws<SchemaCompilationException>(() => bad.GetSchemaOrThrow());
         Assert.Contains(ex.Diagnostics, d => d.Code == "src-resolve");
+        Assert.Equal(ex.Diagnostics.First(d => d.IsError).Code, ex.ErrorCode);
+        Assert.Equal("schema-compilation-failed", new SchemaCompilationException([]).ErrorCode);
     }
 
     [Fact]

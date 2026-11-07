@@ -6,7 +6,7 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 /// Catastrophic regex, huge strings and sequences, unbounded recursion and loops, message floods and output floods under the Restricted preset (plus the limits that the host
 /// chooses: the preset itself sets no step, time, string or sequence limit). Each asserts the XSEC code, that <c>xsl:try</c> does not catch it and that the run ends quickly.
 /// </summary>
-[Collection("S8 serial recursion")]
+[Collection("Serial recursion")]
 public sealed class ResourceLimitTests
 {
     private static readonly TimeSpan Fast = TimeSpan.FromSeconds(30);

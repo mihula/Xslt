@@ -4,6 +4,20 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Deferred items of the API review (api-review.md section 8, 2026-11-17)
+
+Mostly additive. Nothing on the default path changed (benchmark `quick --compare`, both policies: 0 allocation regressions).
+
+| Change | Notes |
+| --- | --- |
+| **Breaking:** `Xslt.Schema.Loading.SchemaFileAccess` and `SchemaDtdMode` removed | `SchemaSecurityOptions.FileAccess` is now `Xslt.XPath.Security.FileAccessMode` (`Deny`, `BaseRelative`, `Unrestricted`: same names and values) and `SchemaSecurityOptions.Dtd` is `Xslt.XPath.Security.DtdMode` (`Prohibit`, `InternalSubset` as before). Migration: replace the type names and add `using Xslt.XPath.Security;`. New value `DtdMode.ExternalSubset` is accepted and behaves as `InternalSubset` (the loader never loads external subsets or entities) |
+| **Behaviour:** `XdmResult.Items` | returns the items of `ResultSequence` when the run delivered items (initial function, `build-tree="no"`, json and adaptive methods); it used to be the document node wrapper in every case. Tree results are unchanged |
+| `XQueryCompiler.Compile(Stream, Uri?, CancellationToken)`, `Compile(Uri, CancellationToken)` | same inputs as `XsltCompiler`; the base URI applies to the one compilation and the compiler is not modified. UTF-8 (byte order mark honoured) |
+| `XsltTransformation.SetParameter(string, ISequence)` | fluent setter of a global parameter by name |
+| `SchemaCompilationException.ErrorCode` | code of the first error diagnostic, or `schema-compilation-failed` |
+| Documentation | `OnMultipleMatch`/`UseLast` semantics, `RawResult` |
+| Tests | folders, files, namespaces and classes lose their sprint tags (no test removed; the xunit collection `S8 serial recursion` is `Serial recursion`) |
+
 ### Sample-host ergonomics (api-review.md section 9, 2026-11-17)
 
 Additive only; no breaking change, nothing on the default path changed (the new members are thin wrappers over the existing entry points).

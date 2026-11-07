@@ -5,7 +5,7 @@ using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;
 
-/// <summary>SC8: <c>xsl:import-schema</c> in its three forms, the options, and the error codes of the declaration.</summary>
+/// <summary><c>xsl:import-schema</c> in its three forms, the options, and the error codes of the declaration.</summary>
 public class ImportSchemaTests
 {
     private const string InlineImport = """

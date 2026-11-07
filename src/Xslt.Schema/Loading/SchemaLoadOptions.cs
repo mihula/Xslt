@@ -28,6 +28,9 @@ public sealed class SchemaCompilationException(IReadOnlyList<SchemaDiagnostic> d
 {
     /// <summary>Every diagnostic of the failed compilation (errors and warnings).</summary>
     public IReadOnlyList<SchemaDiagnostic> Diagnostics { get; } = diagnostics;
+
+    /// <summary>The <see cref="SchemaDiagnostic.Code"/> of the first error (the one in <see cref="Exception.Message"/>), or <c>schema-compilation-failed</c> when no diagnostic is an error. The exception carries a list of diagnostics, so this is the code a host would log or branch on first, not the only one.</summary>
+    public string ErrorCode { get; } = diagnostics.FirstOrDefault(d => d.IsError)?.Code ?? "schema-compilation-failed";
 }
 
 /// <summary>The outcome of <see cref="XsdSchemaCompiler.Compile"/>: a best-effort schema set (always built) and every diagnostic.</summary>
@@ -48,26 +51,6 @@ public sealed class SchemaCompilationResult(XsdSchemaSet schemas, IReadOnlyList<
     public XsdSchemaSet GetSchemaOrThrow() => HasErrors ? throw new SchemaCompilationException(Diagnostics) : Schemas;
 }
 
-/// <summary>Which local files the built-in schema loader may read (mirrors <c>FileAccessMode</c> of the XSLT security options).</summary>
-public enum SchemaFileAccess
-{
-    /// <summary>No schema document is read from the file system.</summary>
-    Deny,
-    /// <summary>Schema documents may be read from below the base directory of the including document.</summary>
-    BaseRelative,
-    /// <summary>Any file the process can read may be loaded (trusted input only).</summary>
-    Unrestricted,
-}
-
-/// <summary>How a DOCTYPE in a schema document is handled.</summary>
-public enum SchemaDtdMode
-{
-    /// <summary>A DOCTYPE declaration is rejected.</summary>
-    Prohibit,
-    /// <summary>The internal DTD subset is processed within the entity limits; external subsets are not loaded.</summary>
-    InternalSubset,
-}
-
 /// <summary>
 /// Security policy of the built-in schema loader. It has the semantics of <c>SecurityPolicyBuilder</c> (<c>Xslt.Transform</c>): DOCTYPE prohibited by default,
 /// local files only below the directory of the referring document (and <see cref="AllowedDirectories"/>), network off, a denied read is XSEC0001.
@@ -76,12 +59,12 @@ public enum SchemaDtdMode
 /// </summary>
 public sealed class SchemaSecurityOptions
 {
-    /// <summary>How a DOCTYPE in a schema document is handled; default <see cref="SchemaDtdMode.Prohibit"/>.</summary>
-    public SchemaDtdMode Dtd { get; set; } = SchemaDtdMode.Prohibit;
+    /// <summary>How a DOCTYPE in a schema document is handled; default <see cref="DtdMode.Prohibit"/>. <see cref="DtdMode.ExternalSubset"/> is accepted and behaves like <see cref="DtdMode.InternalSubset"/>: the schema loader never loads external DTD subsets or external entities.</summary>
+    public DtdMode Dtd { get; set; } = DtdMode.Prohibit;
     /// <summary>Limit on the characters produced by entity expansion when <see cref="Dtd"/> allows the internal subset; default 1,000,000.</summary>
     public long MaxCharactersFromEntities { get; set; } = 1_000_000;
-    /// <summary>Which local files may be read; default <see cref="SchemaFileAccess.BaseRelative"/>.</summary>
-    public SchemaFileAccess FileAccess { get; set; } = SchemaFileAccess.BaseRelative;
+    /// <summary>Which local files may be read; default <see cref="FileAccessMode.BaseRelative"/>.</summary>
+    public FileAccessMode FileAccess { get; set; } = FileAccessMode.BaseRelative;
     /// <summary>Extra directories (besides the directory of the referring document) from which schema documents may be read.</summary>
     public IList<string> AllowedDirectories { get; } = [];
     /// <summary>True to allow loading schema documents over the network; default false.</summary>
@@ -94,7 +77,7 @@ public sealed class SchemaSecurityOptions
     public TimeSpan? RegexMatchTimeout { get; set; }
 
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
-    public static SchemaSecurityOptions Permissive => new() { Dtd = SchemaDtdMode.InternalSubset, FileAccess = SchemaFileAccess.Unrestricted, RedactPaths = false };
+    public static SchemaSecurityOptions Permissive => new() { Dtd = DtdMode.InternalSubset, FileAccess = FileAccessMode.Unrestricted, RedactPaths = false };
 
     /// <summary>Returns an independent copy of these options.</summary>
     public SchemaSecurityOptions Clone()
@@ -171,10 +154,10 @@ internal sealed class SchemaAccess(SchemaSecurityOptions options)
 
     private static SecurityPolicy ToPolicy(SchemaSecurityOptions o)
     {
-        var files = o.FileAccess switch { SchemaFileAccess.Deny => FileAccessMode.Deny, SchemaFileAccess.Unrestricted => FileAccessMode.Unrestricted, _ => FileAccessMode.BaseRelative };
+        var files = o.FileAccess;
         return new SecurityPolicy
         {
-            Dtd = o.Dtd == SchemaDtdMode.Prohibit ? DtdMode.Prohibit : DtdMode.InternalSubset,
+            Dtd = o.Dtd == DtdMode.Prohibit ? DtdMode.Prohibit : DtdMode.InternalSubset, // ExternalSubset is not honoured by the schema loader
             Read = new UriPolicy
             {
                 Files = files,
@@ -190,7 +173,7 @@ internal sealed class SchemaAccess(SchemaSecurityOptions options)
 
     public XmlReaderSettings ReaderSettings() => new()
     {
-        DtdProcessing = Options.Dtd == SchemaDtdMode.Prohibit ? DtdProcessing.Prohibit : DtdProcessing.Parse,
+        DtdProcessing = Options.Dtd == DtdMode.Prohibit ? DtdProcessing.Prohibit : DtdProcessing.Parse,
         XmlResolver = null,
         MaxCharactersFromEntities = Options.MaxCharactersFromEntities,
         CloseInput = true,

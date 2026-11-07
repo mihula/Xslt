@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Tests.Extensions;
 
-/// <summary>Package EX4: security and runtime services of host extension functions (xsl:evaluate visibility, services, cancellation, timeout, messages, trusted reads).</summary>
+/// <summary>Security and runtime services of host extension functions (xsl:evaluate visibility, services, cancellation, timeout, messages, trusted reads).</summary>
 public class ExtensionRuntimeServicesTests
 {
     private const string Ns = "urn:acme:rt";

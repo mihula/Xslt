@@ -2,7 +2,7 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Templates;
 
-/// <summary>Work package S2: <c>xsl:mode</c> (on-no-match families, on-multiple-match, typed, visibility, default-mode) in XSLT 3.0 mode; 2.0 mode rejects all of it.</summary>
+/// <summary><c>xsl:mode</c> (on-no-match families, on-multiple-match, typed, visibility, default-mode) in XSLT 3.0 mode; 2.0 mode rejects all of it.</summary>
 public class ModeDeclarationTests
 {
     private static readonly XsltCompilerOptions V20 = new() { ProcessorVersion = XsltProcessorVersion.Xslt20 };

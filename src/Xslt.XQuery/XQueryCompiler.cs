@@ -103,6 +103,35 @@ public sealed class XQueryCompiler
     }
 
     /// <summary>
+    /// Compiles the query text in <paramref name="query"/> (UTF-8, a byte order mark is honoured; an <c>encoding</c> declaration of the version declaration is not used to re-decode it) with
+    /// <paramref name="baseUri"/> as the static base URI (and, under a base-relative <see cref="Security"/> policy, the readable root of the query and its imports). A null <paramref name="baseUri"/>
+    /// keeps the base URI of <see cref="StaticContext"/>. The compiler's own properties are not changed.
+    /// </summary>
+    public XQueryExecutable Compile(Stream query, Uri? baseUri, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        string text;
+        using (var reader = new StreamReader(query, System.Text.Encoding.UTF8, true, 1024, leaveOpen: true)) text = reader.ReadToEnd();
+        return baseUri == null ? Compile(text, token) : WithBaseUri(baseUri).Compile(text, token);
+    }
+
+    /// <summary>
+    /// Compiles the query in the file <paramref name="location"/> (an absolute <c>file:</c> URI), which becomes its static base URI. The host named it, so it is not checked against
+    /// <see cref="Security"/> (as with a <see cref="Stream"/> the host opened); see <see cref="Compile(Stream, Uri?, CancellationToken)"/> for the encoding.
+    /// </summary>
+    public XQueryExecutable Compile(Uri location, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        if (!location.IsAbsoluteUri || !location.IsFile) throw new ArgumentException($"The location of the query must be an absolute file: URI, not '{location}'", nameof(location));
+        using var stream = File.OpenRead(location.LocalPath);
+        return Compile(stream, location, token);
+    }
+
+    /// <summary>A copy for one compilation with another base URI: same policy, extension functions, module resolver and run scope; the module cache is not shared.</summary>
+    private XQueryCompiler WithBaseUri(Uri baseUri) =>
+        new() { StaticContext = StaticContext.WithBaseUri(baseUri), Security = Security, ExtensionFunctions = ExtensionFunctions, _moduleResolver = _moduleResolver, HostScope = HostScope };
+
+    /// <summary>
     /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.Security.SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties
     /// are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
