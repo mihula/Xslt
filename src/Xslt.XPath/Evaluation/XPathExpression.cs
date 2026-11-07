@@ -33,14 +33,14 @@ public sealed class XPathExpression
 
     /// <summary>
     /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="Security.SecurityPolicyException"/>
-    /// (<c>XSEC0004</c>), checked before parsing and before the static check. Parsing itself is bounded by the expression depth limit of the static context and is not interrupted in the middle.
+    /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
     /// </summary>
     public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
         Security.LimitChecks.ThrowIfCancelled(token);
-        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema);
+        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema, token);
         Security.LimitChecks.ThrowIfCancelled(token);
         var checker = new Checker(sc);
         checker.Check(ast, sc.VariableNames);

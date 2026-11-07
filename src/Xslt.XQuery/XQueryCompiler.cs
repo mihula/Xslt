@@ -104,7 +104,7 @@ public sealed class XQueryCompiler
 
     /// <summary>
     /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.Security.SecurityPolicyException"/>
-    /// (<c>XSEC0004</c>), checked before parsing, after parsing and before the module is analysed; parsing and analysis of one module are not interrupted in the middle. The compiler's properties
+    /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties
     /// are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
     /// </summary>
     public XQueryExecutable Compile(string query, CancellationToken token)
@@ -113,11 +113,11 @@ public sealed class XQueryCompiler
         XPath.Security.LimitChecks.ThrowIfCancelled(token);
         query = query.Replace("\r\n", "\n").Replace('\r', '\n'); // XML end-of-line handling
         var ns = StaticContext.Namespaces.Clone();
-        var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema);
+        var ast = XQueryParser.ParseModule(query, ns, StaticContext.Schema, token);
         XPath.Security.LimitChecks.ThrowIfCancelled(token);
         if (ast.IsLibrary) throw new XPathStaticException("XPST0003", "A library module cannot be evaluated as a query");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, CompilationScope()) : null);
-        var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program);
+        var main = ModuleProgram.Compile(query, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, token: token);
         return new XQueryExecutable(main, program) { Security = Security, ModuleHost = NewHost(), RootBaseUri = StaticContext.BaseUri, HostScope = HostScope };
     }
 
@@ -132,10 +132,10 @@ public sealed class XQueryCompiler
         XPath.Security.LimitChecks.ThrowIfCancelled(token);
         var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         var ns = StaticContext.Namespaces.Clone();
-        var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema);
+        var ast = XQueryParser.ParseModule(normalized, ns, StaticContext.Schema, token);
         if (!ast.IsLibrary) throw new XPathStaticException("XPST0003", "A main module cannot be loaded as a library module");
         IModuleResolver? resolver = _moduleResolver ?? (Security != null ? new FileModuleResolver(Security, CompilationScope(location)) : null);
-        var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text);
+        var module = ModuleProgram.Compile(normalized, ast, EffectiveStatic(), ns, resolver, _moduleCache, out var program, location, location ?? "text:" + text, token);
         return new XQueryLibrary(module, program, NewHost());
     }
 }

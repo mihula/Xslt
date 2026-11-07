@@ -23,6 +23,10 @@ internal sealed class ModuleProgram
     private readonly IModuleResolver? _resolver;
     private readonly ConcurrentDictionary<string, ParsedModule> _cache;
     private readonly Dictionary<string, QueryModule> _byKey = [];
+    private CancellationToken _token;   // RT-05: polled between the modules of the import chain and handed to their parser
+
+    /// <summary>Most modules a chain of imports may nest (each loads the next while the first is still being loaded): a deeper chain is XSEC0002, not a stack overflow.</summary>
+    private const int MaxImportDepth = 500;
 
     private ModuleProgram(StaticContext host, IModuleResolver? resolver, ConcurrentDictionary<string, ParsedModule> cache)
     {
@@ -31,9 +35,9 @@ internal sealed class ModuleProgram
         _cache = cache;
     }
 
-    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns, IModuleResolver? resolver, ConcurrentDictionary<string, ParsedModule> cache, out ModuleProgram program, string? location = null, string? selfKey = null)
+    public static QueryModule Compile(string source, ModuleAst ast, StaticContext host, StaticNamespaces ns, IModuleResolver? resolver, ConcurrentDictionary<string, ParsedModule> cache, out ModuleProgram program, string? location = null, string? selfKey = null, CancellationToken token = default)
     {
-        program = new ModuleProgram(host, resolver, cache);
+        program = new ModuleProgram(host, resolver, cache) { _token = token };
         return program.Build(source, ast, ns, location, selfKey);
     }
 
@@ -42,7 +46,7 @@ internal sealed class ModuleProgram
         Main = QueryModule.Prepare(source, ast, _host, ns, location);
         if (selfKey != null) _byKey[selfKey] = Main;   // a library compiled on its own (XQ8): its own import of itself, or a cycle back to it, finds this module instead of loading a copy
         Modules.Add(Main);
-        LoadImports(Main);
+        LoadImports(Main, 0);
         if (ast.Version == "1.0") CheckNoCycles();   // XQuery 3.0 allows circular imports; 1.0 does not (XQST0093)
         foreach (var m in Modules)
         {
@@ -56,10 +60,13 @@ internal sealed class ModuleProgram
         return Main;
     }
 
-    private void LoadImports(QueryModule module)
+    private void LoadImports(QueryModule module, int depth)
     {
+        if (depth > MaxImportDepth || (depth & 7) == 0 && !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XPathStaticException("XSEC0002", $"The chain of module imports is nested too deeply (limit {MaxImportDepth}); depth limit exceeded");
         foreach (var imp in module.Ast.Declarations.OfType<ModuleImport>())
         {
+            XPath.Security.LimitChecks.ThrowIfCancelled(_token);   // RT-05: a long import chain is cancellable between modules
             var sources = ResolveImport(imp, module);
             foreach (var src in sources)
             {
@@ -74,7 +81,7 @@ internal sealed class ModuleProgram
                     Modules.Add(loaded);
                     if (loaded.TargetNamespace != imp.Uri)
                         throw new XPathStaticException("XQST0059", $"The module found for '{imp.Uri}' has the target namespace '{loaded.TargetNamespace}'");
-                    LoadImports(loaded);
+                    LoadImports(loaded, depth + 1);
                 }
                 else if (loaded.TargetNamespace != imp.Uri)
                     throw new XPathStaticException("XQST0059", $"The module found for '{imp.Uri}' has the target namespace '{loaded.TargetNamespace}'");
@@ -98,7 +105,7 @@ internal sealed class ModuleProgram
         if (src.Location != null && _cache.TryGetValue(key, out var hit) && hit.Raw == src.Text) return hit;
         var text = src.Text.Replace("\r\n", "\n").Replace('\r', '\n');   // XML end-of-line handling
         var ns = _host.Namespaces.Clone();
-        var parsed = new ParsedModule(src.Text, text, XQueryParser.ParseModule(text, ns, _host.Schema), ns);
+        var parsed = new ParsedModule(src.Text, text, XQueryParser.ParseModule(text, ns, _host.Schema, _token), ns);
         if (src.Location != null) _cache[key] = parsed;
         return parsed;
     }
