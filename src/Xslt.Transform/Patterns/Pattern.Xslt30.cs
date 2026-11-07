@@ -51,6 +51,7 @@ internal sealed partial class Pattern
 
     private static void FlattenUnion(Expr e, List<Expr> into)
     {
+        CompileGuard.Check();
         if (e is Binary { Op: BinaryOp.Union } b) { FlattenUnion(b.Left, into); FlattenUnion(b.Right, into); }
         else into.Add(e);
     }
@@ -93,7 +94,7 @@ internal sealed partial class Pattern
     /// The grammar of XSLT 3.0 patterns (section 5.5.1). A predicate pattern (<c>.</c> or <c>.[...]</c>) stands alone: it is neither an operand of
     /// <c>|</c>, <c>intersect</c> or <c>except</c> nor parenthesized (<paramref name="top"/> is false inside those).
     /// </summary>
-    private static bool IsPattern30(Expr e, bool top = true) => e switch
+    private static bool IsPattern30(Expr e, bool top = true) => GuardedExpr(e) switch
     {
         Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } b => IsPattern30(b.Left, false) && IsPattern30(b.Right, false),
         Path p => (p.Start == null || IsPatternRoot(p.Start)) && p.Steps.All(IsPatternStep),
@@ -130,8 +131,11 @@ internal sealed partial class Pattern
     /// node itself when it is the parentless root of a tree that is not a document (so <c>x/a</c> matches an <c>a</c> in a tree whose root is an <c>x</c>).
     /// The step becomes <c>(child::T | self::T[not(parent::node())][not(self::document-node())])</c> with its predicates applied to the union.
     /// </summary>
+    private static Expr GuardedExpr(Expr e) { CompileGuard.Check(); return e; }
+
     private static Expr ChildOrTop(Expr e)
     {
+        CompileGuard.Check();
         switch (e)
         {
             case Binary { Op: BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except } b:

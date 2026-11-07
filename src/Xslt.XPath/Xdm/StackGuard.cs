@@ -12,5 +12,12 @@ internal static class StackGuard
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw TooDeep();
     }
 
+    /// <summary>RT-13: the same guard for a recursive pass over a parsed expression (static checks, analysis): a tree deeper than the stack allows is the static error XSEC0002.</summary>
+    public static void CheckExpression()
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XPathStaticException("XSEC0002", "The expression is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
+    }
+
     internal static XPathDynamicException TooDeep() => new("XSEC0002", "A value is nested too deeply: the execution stack is exhausted (depth limit exceeded)");
 }

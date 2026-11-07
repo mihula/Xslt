@@ -23,6 +23,7 @@ internal static class PatternShape
     /// </summary>
     public static Tri IsMotionlessPattern(Expr pattern, PostureSweepAnalyzer analyzer, Env env, UType contextType = UType.Any)
     {
+        CompileGuard.Check();
         if (PathExprInfo.ReferencesAny(pattern, env.Variables)) return Tri.No;
         switch (pattern)
         {

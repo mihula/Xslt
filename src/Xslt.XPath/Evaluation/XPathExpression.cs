@@ -97,6 +97,9 @@ public sealed class XPathExpression
         // vars == null: variable check disabled. Extending creates a new set.
         public void Check(Expr e, IReadOnlySet<QName>? vars)
         {
+            // RT-13: a residual deep tree ends in XSEC0002, not a stack overflow; a long left-deep chain (1+1+1+... within the parser's chain budget) is walked iteratively.
+            Xdm.StackGuard.CheckExpression();
+            if (SpineNext(e) != null && SpineLength(e) > SpineRecursionLimit) { CheckSpine(e, vars); return; }
             switch (e)
             {
                 case VarRef v:
@@ -104,9 +107,7 @@ public sealed class XPathExpression
                         throw new XPathStaticException("XPST0008", $"Variable ${v.Name} is not declared");
                     break;
                 case FunctionCall f:
-                    NoteFunction(f.Name);
-                    if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _) && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, sc.Schema, sc.LanguageVersion, out _))
-                        throw new XPathStaticException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+                    CheckCallHead(f);
                     foreach (var a in f.Args) Check(a, vars);
                     break;
                 case Sequence s: foreach (var i in s.Items) Check(i, vars); break;
@@ -183,6 +184,77 @@ public sealed class XPathExpression
                 case Cast c: CheckCastTarget(c.Target); Check(c.Operand, vars); break;
                 case Castable ca: CheckCastTarget(ca.Target); Check(ca.Operand, vars); break;
                 case XQueryExpr xq: CheckXQuery(xq, vars); break;
+            }
+        }
+
+        private void CheckCallHead(FunctionCall f)
+        {
+            NoteFunction(f.Name);
+            if (!sc.Functions.TryGet(f.Name, f.Args.Length, out _) && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, sc.Schema, sc.LanguageVersion, out _))
+                throw new XPathStaticException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
+        }
+
+        private const int SpineRecursionLimit = 16;
+
+        /// <summary>The operand a left-deep chain continues through (binary operators, <c>!</c>, filters, dynamic calls, lookups, casts, path starts), or null for any other node.</summary>
+        private static Expr? SpineNext(Expr e) => e switch
+        {
+            Binary b => b.Left,
+            SimpleMap m => m.Left,
+            Filter f => f.Primary,
+            DynamicCall dc => dc.Target,
+            PartialCall pc => pc.Target,
+            Lookup lk => lk.Input,
+            InstanceOf io => io.Operand,
+            Treat t => t.Operand,
+            Cast c => c.Operand,
+            Castable ca => ca.Operand,
+            Ast.Path { Start: { } start } => start,
+            FunctionCall { Args: [var first, _], Name: { Local: "concat" } n } when n.Namespace == Functions.FunctionLibrary.FnNamespace => first,   // a || b || c is concat(concat(a, b), c)
+            _ => null,
+        };
+
+        private static int SpineLength(Expr e)
+        {
+            int n = 0;
+            for (var cur = e; n <= SpineRecursionLimit && SpineNext(cur) is { } next; cur = next) n++;
+            return n;
+        }
+
+        /// <summary>Checks a long chain from its innermost operand outwards (the order the recursive walk uses), in one stack frame for the whole chain.</summary>
+        private void CheckSpine(Expr top, IReadOnlySet<QName>? vars)
+        {
+            var spine = new List<Expr>();
+            var leaf = top;
+            while (SpineNext(leaf) is { } next) { spine.Add(leaf); leaf = next; }
+            Check(leaf, vars);
+            for (int i = spine.Count - 1; i >= 0; i--)
+            {
+                switch (spine[i])
+                {
+                    case Binary b: Check(b.Right, vars); break;
+                    case SimpleMap m: Check(m.Right, vars); break;
+                    case FunctionCall fc: CheckCallHead(fc); Check(fc.Args[1], vars); break;
+                    case Filter f: foreach (var p in f.Predicates) Check(p, vars); break;
+                    case DynamicCall dc: foreach (var a in dc.Args) Check(a, vars); break;
+                    case PartialCall pc: foreach (var a in pc.Args) Check(a, vars); break;
+                    case Lookup lk: if (lk.Key.Key != null) Check(lk.Key.Key, vars); break;
+                    case InstanceOf io: CheckItemType(io.Type); break;
+                    case Treat t: CheckItemType(t.Type); break;
+                    case Cast c: CheckCastTarget(c.Target); break;
+                    case Castable ca: CheckCastTarget(ca.Target); break;
+                    case Ast.Path p:
+                        foreach (var st in p.Steps)
+                        {
+                            if (st.Expression != null) Check(st.Expression, vars);
+                            if (st.AxisStep is { } ax)
+                            {
+                                CheckNodeTestType(ax.Test);
+                                foreach (var pr in ax.Predicates) Check(pr, vars);
+                            }
+                        }
+                        break;
+                }
             }
         }
 

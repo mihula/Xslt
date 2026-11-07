@@ -90,6 +90,7 @@ internal static class CallSupport
     /// </summary>
     public static bool? HigherOrderOnPath(Expr root, Expr target, bool seen = false)
     {
+        CompileGuard.Check();
         if (ReferenceEquals(root, target)) return seen;
         foreach (var (child, ho) in Children(root))
             if (HigherOrderOnPath(child, target, seen || ho) is { } r) return r;
@@ -130,7 +131,7 @@ internal static class CallSupport
     /// A best-effort static type of an expression (19.1), used only to decide whether an absorbed operand can have children. It errs towards
     /// the smaller type, which makes the analysis accept more (an absorbed attribute or text node is an inspection). A1's inference may replace it.
     /// </summary>
-    public static UType EstimateType(Expr e, UType contextType) => e switch
+    public static UType EstimateType(Expr e, UType contextType) => Guarded(e) switch
     {
         Literal or Range or Binary { Op: not (BinaryOp.Union or BinaryOp.Intersect or BinaryOp.Except) } or Unary or Cast or Castable or InstanceOf or Quantified
             or MapConstructor or SquareArrayConstructor or CurlyArrayConstructor or InlineFunction or NamedFunctionRef => e switch
@@ -150,6 +151,8 @@ internal static class CallSupport
         FunctionCall f => EstimateCall(f, contextType),
         _ => UType.Any,
     };
+
+    private static Expr Guarded(Expr e) { CompileGuard.Check(); return e; }
 
     private static UType EstimatePath(Path p, UType contextType)
     {

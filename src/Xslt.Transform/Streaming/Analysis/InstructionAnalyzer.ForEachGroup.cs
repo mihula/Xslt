@@ -30,6 +30,7 @@ internal sealed partial class InstructionAnalyzer
 
     private static bool ContainsCurrentGroup(Expr e)
     {
+        CompileGuard.Check();
         if (e is FunctionCall { Args.Length: 0 } fc && fc.Name.Namespace == FunctionStreamabilityTable.Fn && fc.Name.Local == "current-group") return true;
         foreach (var (child, _) in CallSupport.Children(e)) if (ContainsCurrentGroup(child)) return true;
         return false;

@@ -130,6 +130,26 @@ Every compile entry point has a `CancellationToken` variant (RT-05, partly): `Xs
 
 The policy records have value equality: two policies built separately with the same settings are equal (`UriPolicy` compares its lists element by element in order, and `Custom` by delegate equality). The engine never relies on it (it compares policies by reference), so it costs nothing on the run path.
 
+## Long operator chains and the stack (RT-13)
+
+A single left-associative chain that the parser lets through (`1+1+1+...`, `a or b or ...`, `'a' || 'a' || ...`, `a | a | ...`, `x ! y ! ...`, `f()()()...`, `a?b?c...`; the parser's chain budget is 4 000 applied links) builds a left-deep tree of that many nodes, and every recursive pass over the tree costs stack in proportion. Before RT-13 a chain of 1 000 links in an XPath or XQuery expression ended the process with a stack overflow (uncatchable, reachable under `Restricted`) on a 1 MB stack, which is the stack of the caller's thread for the XPath and XQuery entry points; 600 links worked. The overflowing pass was the static check of the expression (`XPathExpression.Checker.Check`, about 2.3 KB of stack per level, 441 levels on 1 MB); it runs for XPath, XQuery (main expression, prolog variable initialisers, function bodies) and every XPath expression of a stylesheet (`select`, `test`, attribute value templates, `use-when`, global variables). A second family was found while testing: the opt-in streamability analysis (`StreamabilityAnalysis = true`) overflowed at 1 000 links in `PostureSweepAnalyzer.Walk`, `StaticTypes.Infer`, `PathExprInfo`, `InstructionAnalyzer.ContainsCurrentGroup`, the pattern analysers and `StreamSelect.CollectFilter`.
+
+Fix, in two layers:
+
+1. The static check walks a long chain iteratively: a node that continues through its first operand (binary operators including `||`, `!`, filters, dynamic and partial calls, lookups, `cast`/`treat`/`instance of`, path starts) is followed in a loop when the chain is longer than 16 links, in the same order as the recursive walk (innermost first), so the errors reported do not change. Chains of 4 000 links compile with one frame for the whole chain.
+2. Every recursive pass over an expression tree has a stack probe: `XPathExpression.Checker.Check` (static error `XSEC0002`), the streamability analysis and the pattern analysers (`CompileGuard.Check()` in `Xslt.Transform/Errors.cs`, static error `XSEC0002`), `StreamSelect.CollectFilter` (`StackGuard.CheckExpression()`). The evaluator already probed (SEC3, `XPathEvaluator.Eval`). The probe is `RuntimeHelpers.TryEnsureSufficientExecutionStack()`, a stack-pointer comparison; it is only in compile-time passes, never in a per-item loop.
+
+Result by entry point (probes `rt13-*` in `tools/SecurityFuzz`, 1 000 and 3 900 links, 20 families, run in a child process on a 1 MB thread and on the main thread, under `restricted` and `legacy`; no crash in any):
+
+| Entry point | Stack | 300 links | 600 links | 1 000 to 3 900 links |
+|---|---|---|---|---|
+| XSLT run: `select`, `test`, AVT, global variable, patterns, sort and key expressions | 256 MB worker | works | works | works |
+| `use-when` and static expressions (compile time, caller thread) | caller, 1 MB | works | works | `XSEC0002` |
+| `XPathExpression.Compile` + `Evaluate`, XQuery main expression, prolog initialisers and function bodies | caller, 1 MB | works | works for `+ - * or and \|\| !` and set operators | compiles; `XSEC0002` from the evaluator probe |
+| Streamability analysis (opt-in) | caller, 1 MB | works | works | `XSEC0002` or accepted, never a crash |
+
+Left-deep chains of about 600 links evaluate on a 1 MB stack (measured: `+` works at 500 and fails at 700, `||` works at 600 after the check became iterative for it); a host that needs longer chains on its own threads runs the call on a thread with a bigger stack (the XSLT worker has 256 MB and takes all 4 000). Residual risks are listed in the red-team document under RT-13: the AST node types are records, so a `ToString()`, `Equals` or `GetHashCode` on a deep tree would recurse (nothing in the library calls them on a whole tree; the probes include a chain that ends in an error); a new recursive pass over `Expr` must call one of the guards (`CompileGuard.Check()`, `StackGuard.CheckExpression()`).
+
 ## URI and path policy (SEC7)
 
 Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access is unchanged. The XSLT default is flipped (SEC10a); XPath-only and XQuery have the default access rules of SEC10b.
@@ -295,7 +315,7 @@ XSLT_SLOW_TESTS=1 dotnet test tests/Xslt.Transform.Tests -c Release --filter "Fu
 
 | Area | Cases |
 |---|---|
-| Nesting | about 60 probes: XPath parser (parentheses, calls, predicates, `if`, unary, inline functions, sequence types, maps, arrays, `for`, quantified, comments, left-deep operator chains), XQuery (constructors, FLWOR, comments, enclosed expressions), stylesheet XML nesting, source XML (load, `copy-of`, serialization, identity templates, wide attributes), `parse-xml`, `parse-json`, regex groups/classes/alternations, deep arrays and maps (`deep-equal`, flatten, atomize, serialize), variable chains, recursion in XPath/XQuery/XSLT |
+| Nesting | about 60 probes, plus about 270 `rt13-*` probes (RT-13: 20 families of long left-deep chains at 1 000 and 3 900 links through XPath, XQuery, prolog initialisers, stylesheet `select`/AVT/global variables/patterns/`use-when` and the streamability analysis; a representative 84 in the quick run, all in the slow run): XPath parser (parentheses, calls, predicates, `if`, unary, inline functions, sequence types, maps, arrays, `for`, quantified, comments, left-deep operator chains), XQuery (constructors, FLWOR, comments, enclosed expressions), stylesheet XML nesting, source XML (load, `copy-of`, serialization, identity templates, wide attributes), `parse-xml`, `parse-json`, regex groups/classes/alternations, deep arrays and maps (`deep-equal`, flatten, atomize, serialize), variable chains, recursion in XPath/XQuery/XSLT |
 | Entities | billion laughs and quadratic blowup through `doc()`, `parse-xml`, the stylesheet text; external entity and external DTD (file and http, never contacted); `Dtd = Prohibit`; configurable cap |
 | Resources | catastrophic regex in `matches/replace/tokenize/xsl:analyze-string` (`XSEC0006`), huge strings and sequences, infinite function/template recursion, iterate, nested loops, huge sort, wall clock, `CancellationToken`, message flood (count and size), output flood (principal and result documents) |
 | Network | local `HttpListener`: default off (server never contacted), host and port allow-list, loopback and private/metadata address block in every spelling (`127.1`, decimal, hex, octal, IPv6 and mapped forms), redirect to metadata/file/ftp/data/credentials/other host, redirect loops, endless body, trickled body, hanging server |
