@@ -67,7 +67,7 @@ internal sealed partial class ParserCore
 
     /// <summary>
     /// Left-associative operator chains (<c>1+1+1+...</c>, <c>a[1][1]...</c>) are parsed by loops, so they do not deepen the call stack here, but they build
-    /// an AST as deep as the chain and every later recursive pass (checks, evaluation, analysis) walks it. The links of one expression share a budget.
+    /// an AST as deep as the chain and every later recursive pass (checks, evaluation, analysis) walks it. Only a link actually applied counts (a primary without postfix operators is free); the links of one top-level expression share a budget, reset in <see cref="ParseExprSingle"/> at depth 0.
     /// </summary>
     private void ChainLink()
     {
@@ -185,6 +185,7 @@ internal sealed partial class ParserCore
 
     private Expr ParseExprSingle()
     {
+        if (_depth == 0) _chain = 0;   // the chain budget is per top-level expression (each prolog declaration, function body, main expression), not per parse
         EnterDepth();
         var e = ParseExprSingleCore();
         _depth--;
@@ -822,19 +823,21 @@ internal sealed partial class ParserCore
         var e = ParsePrimary();
         while (true)
         {
-            ChainLink();
             if (_cur.Kind == TokenKind.LBracket)
             {
+                ChainLink();
                 e = new Filter(e, ParsePredicates());
             }
             else if (_cur.Kind == TokenKind.LParen && Has(LanguageFeatures.DynamicFunctionCall))
             {
+                ChainLink();
                 Advance();
                 var args = ParseArguments(out bool partial);
                 e = partial ? new PartialCall(e, args) : new DynamicCall(e, args);
             }
             else if (_cur.Kind == TokenKind.Question && Has(LanguageFeatures.Lookup))
             {
+                ChainLink();
                 Advance();
                 e = new Lookup(e, ParseLookupKey());
             }

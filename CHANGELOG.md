@@ -4,6 +4,10 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Parser chain budget fix (2026-11-17)
+
+- Fixed: the parser's operator-chain budget (SEC3, 4 000 links) was never reset and also counted every primary, so one XQuery module (or one parse with many declarations) was limited to about 2 000 primaries in total: a prolog with more than ~2 000 `declare variable` declarations, many functions, or a flat sequence of thousands of items failed with `XSEC0002`. The budget is now per top-level expression (reset for each declaration initializer, function body and main expression) and counts only chain links that are really applied (binary operators, `=>`, `!`, `||`, postfix calls and lookups). Genuinely chained expressions (`1+1+...`) and nested depth still end in `XSEC0002`.
+
 ### Security follow-up (RS-02, entity cache, path redaction, cancellation in parsers; 2026-11-17)
 
 - RS-02: the standalone schema loaders (`XsdSchemaCompiler.Load`, schema references, validator location hints) read through `AccessScope`: links resolved, guarded network fetcher, root documents checked, paths redacted. Default is restricted (below the base directory, no network). New public members `SchemaSecurityOptions.AllowedHosts` and `SchemaSecurityOptions.RedactPaths`; `AllowNetwork` alone no longer opens every host; `SchemaSecurityOptions.Permissive` is the opt-out. RS-01 fall-through of `xsl:import-schema` closed. See [docs/security.md](docs/security.md).
