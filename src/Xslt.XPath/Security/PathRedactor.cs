@@ -19,20 +19,62 @@ internal static class PathRedactor
         @"file:/{1,3}[^\s'""<>]*|(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s'""<>|*?]*|\\\\[^\s'""<>|*?\\]+\\[^\s'""<>|*?]*",
         RegexOptions.CultureInvariant);
 
-    /// <summary>Redacts <paramref name="text"/>; <paramref name="roots"/> are directories (with or without trailing separator) to hide wherever they occur.</summary>
-    public static string Redact(string text, IEnumerable<string>? roots = null)
+    // A bare POSIX absolute path is redacted only where the text says it is a path: after a marker word ("file", "path", "directory", "open", "read", "find",
+    // "retrieve", "load", "access", "denied", ...) and at most a few filler words and quotes. Anything else with slashes in it is an XPath, a QName or a division and
+    // stays (the roots of the policy and the paths of the exception are handled separately and replace wherever they occur). The path is atomic and must end at
+    // a boundary: "/doc/item[1]", "/a/b(", "/a/@id", "/a/b::c" are expressions, not paths. One segment ("/etc") counts only when it is quoted.
+    private static readonly Regex Posix = new(
+        @"(?<pre>\b(?:file|files|path|directory|folder|dir|uri|open|opening|read|reading|find|retrieve|load|loading|access|denied|exist|exists|resolve)\b(?:[\s:'""]|\b(?:a|the|to|at|of|from|file|path|directory|part)\b)*)(?<p>(?>(?:/[A-Za-z0-9._~%+\-]+)+)/?)(?!::|[\w\[(@=$*|/])",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
+
+    /// <summary>The paths an exception names (<see cref="FileNotFoundException.FileName"/>, <see cref="FileLoadException.FileName"/>, <see cref="System.Xml.XmlException.SourceUri"/>), to be redacted wherever they occur in a text built from it.</summary>
+    public static IEnumerable<string> PathsOf(Exception? e)
+    {
+        for (; e != null; e = e.InnerException)
+        {
+            string? name = e switch { FileNotFoundException f => f.FileName, FileLoadException l => l.FileName, System.Xml.XmlException x => x.SourceUri, _ => null };
+            if (!string.IsNullOrEmpty(name)) yield return name;
+        }
+    }
+
+    /// <summary>Redacts <paramref name="text"/>; <paramref name="roots"/> are directories (with or without trailing separator) to hide wherever they occur, <paramref name="hostPaths"/> are complete paths or URIs (for example the ones <see cref="PathsOf"/> finds) to hide wherever they occur.</summary>
+    public static string Redact(string text, IEnumerable<string>? roots = null, IEnumerable<string>? hostPaths = null)
     {
         if (text.Length == 0) return text;
         var result = text;
+        if (hostPaths != null)
+            foreach (var path in hostPaths)
+            {
+                if (path.Length < 2) continue;
+                foreach (var form in Spellings(path.TrimEnd('/', '\\')))
+                {
+                    int cut = Math.Max(form.LastIndexOf('/'), form.LastIndexOf('\\'));
+                    string name = cut >= 0 && cut < form.Length - 1 ? form[(cut + 1)..] : "";
+                    result = result.Replace(form, Marker + "/" + name, PathGuard.Comparison);
+                }
+            }
         if (roots != null)
             foreach (var root in roots)
             {
                 string trimmed = root.TrimEnd('/', '\\');
                 if (trimmed.Length < 2) continue;
                 foreach (var form in Spellings(trimmed))
-                    result = result.Replace(form + "\\", Marker + "/", StringComparison.OrdinalIgnoreCase)
-                                   .Replace(form + "/", Marker + "/", StringComparison.OrdinalIgnoreCase);
+                    result = result.Replace(form + "\\", Marker + "/", PathGuard.Comparison)
+                                   .Replace(form + "/", Marker + "/", PathGuard.Comparison);
             }
+        result = Posix.Replace(result, m =>
+        {
+            string path = m.Groups["p"].Value;
+            string pre = m.Groups["pre"].Value;
+            bool quoted = pre.Length > 0 && pre[^1] is '\'' or '"';
+            if (!quoted && path.TrimEnd('/').LastIndexOf('/') == 0) return m.Value;   // one unquoted segment: too likely an XPath step
+            int end = path.Length;
+            while (end > 0 && path[end - 1] is '.' or ',' or ';') end--;
+            string kept = path[..end];
+            int cut = kept.LastIndexOf('/');
+            string name = cut >= 0 && cut < kept.Length - 1 ? kept[(cut + 1)..] : "";
+            return pre + Marker + "/" + name + path[end..];
+        });
         return Absolute.Replace(result, m =>
         {
             string v = m.Value;

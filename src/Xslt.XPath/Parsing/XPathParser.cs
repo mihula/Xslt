@@ -14,7 +14,7 @@ internal static class XPathParser
     /// Throws <see cref="XPathStaticException"/> on static errors.
     /// </summary>
     internal static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
-        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null)
+        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return new ParserCore(expression, ns ?? new StaticNamespaces(), LanguageFeatureTable.For(version))
@@ -22,6 +22,7 @@ internal static class XPathParser
             StrictQNameConstructor = strictQNameConstructor,
             MaxDepth = maxDepth,
             SchemaContext = schema is { IsSchemaAware: true } ? schema : null,
+            Cancel = token,
         }.ParseTop();
     }
 }
@@ -87,7 +88,18 @@ internal sealed partial class ParserCore
 
     // ---------- helpers ----------
 
-    private void Advance() => _cur = _lex.Next();
+    /// <summary>RT-05: cooperative cancellation while parsing; the token is read every <see cref="PollInterval"/> tokens (never when it cannot be cancelled: one field read and a branch).</summary>
+    public CancellationToken Cancel { get; init; }
+
+    private const int PollInterval = 256;
+    private int _polls;
+
+    private void Poll()
+    {
+        if (Cancel.CanBeCanceled && (++_polls & (PollInterval - 1)) == 0) Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(Cancel);
+    }
+
+    private void Advance() { Poll(); _cur = _lex.Next(); }
 
     private Token Peek()
     {

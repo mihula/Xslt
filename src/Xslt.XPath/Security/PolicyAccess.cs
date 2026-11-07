@@ -95,7 +95,7 @@ internal static class PolicyAccess
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             if (AccessDenial.Find(e) is { } denied) throw new XPathDynamicException("XSEC0001", scope.Redact($"{fn}: access denied: {denied.Message}"));
-            throw new XPathDynamicException("FOUT1170", scope.Redact($"{fn}: cannot read '{uri}': {e.Message}"));
+            throw new XPathDynamicException("FOUT1170", scope.Redact($"{fn}: cannot read '{uri}': {e.Message}", e));
         }
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];
         if (xmlCharsOnly && !AllXmlChars(text)) throw new XPathDynamicException("FOUT1190", scope.Redact($"{fn}: '{uri}' contains characters that are not valid in XML"));

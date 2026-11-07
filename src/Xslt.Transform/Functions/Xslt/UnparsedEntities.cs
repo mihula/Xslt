@@ -19,7 +19,12 @@ internal static partial class XsltFunctionSet
 {
     private sealed record UnparsedEntity(string SystemUri, string? PublicId);
 
-    private static readonly ConditionalWeakTable<XdmDocument, Dictionary<string, UnparsedEntity>> EntityCache = new();
+    /// <summary>
+    /// Declarations read for a document, per access scope. The scope is the one of the run (a nested run has its own), so the access rules of the run that asks decide what
+    /// it sees: a result that one run read under its policy is neither served to a later run of another policy nor does a denied read stand in for a later permitted one.
+    /// Both levels are weak, so the entries go with the run or the document.
+    /// </summary>
+    private static readonly ConditionalWeakTable<AccessScope, ConditionalWeakTable<XdmDocument, Dictionary<string, UnparsedEntity>>> EntityCache = new();
 
     /// <summary>The DOCTYPE precedes the root element: only this many characters of the document are scanned for declarations (SEC2, F12).</summary>
     private const int MaxDeclarationScanCharacters = 4 * 1024 * 1024;
@@ -84,7 +89,8 @@ internal static partial class XsltFunctionSet
         if (xn.Root.Kind != NodeKind.Document) throw new XPathDynamicException(code, $"{fn}: the root of the tree containing the context node is not a document node");
         var origin = xn.Document;
         while (CopiedFrom.TryGetValue(origin, out var source)) origin = source;
-        var entities = EntityCache.GetValue(origin, doc => LoadEntities(doc.BaseUri, Holder(c).Run.Access));
+        var access = Holder(c).Run.Access;
+        var entities = EntityCache.GetValue(access, static _ => new()).GetValue(origin, doc => LoadEntities(doc.BaseUri, access));
         return entities.TryGetValue(name, out var e) ? e : null;
     }
 

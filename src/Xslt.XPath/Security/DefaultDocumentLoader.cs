@@ -27,7 +27,7 @@ internal static class DefaultDocumentLoader
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)
         {
             if (AccessDenial.Find(e) is { } denied) throw new XPathDynamicException("XSEC0001", access.Redact($"Access denied: {denied.Message}"));
-            throw new XPathDynamicException("FODC0002", access.Redact($"Cannot load the document '{absoluteUri}': {e.Message}"));
+            throw new XPathDynamicException("FODC0002", access.Redact($"Cannot load the document '{absoluteUri}': {e.Message}", e));
         }
     }
 }

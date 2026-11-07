@@ -119,4 +119,4 @@ Code and tests were reviewed statically for Windows assumptions (the repository 
 
 - `Process` use by the tests (`dotnet` for the hostile child process; the junction helper is Windows-only and falls back to symlinks).
 
-Finding (security file, not changed): `PathRedactor` redacts `file:` URIs, drive paths, UNC paths and the policy roots, but a bare POSIX absolute path outside the roots (for example `/etc/passwd` or `/home/user/x.xml` in an error text) is not redacted, and the root replacement is case-insensitive on every system (over-redaction on Linux). Decide before a Linux release whether `RedactPaths` should also catch `/`-rooted paths.
+Finding (resolved 2026-11-17): `PathRedactor` now also redacts a bare POSIX absolute path after a marker word (`file`, `path`, `cannot open`, ...) and the paths an exception names; root replacement uses the platform's path comparison (case-sensitive off Windows). See [security.md](security.md) (`RedactPaths`). Not verified on Linux itself: the string tests run on every platform.

@@ -125,7 +125,7 @@ internal sealed class CompileContext
             // has no wildcard seam, so each unknown name found by the static check is registered and the expression is compiled again.
             for (int attempt = 0; ; attempt++)
             {
-                try { return XPathExpression.Compile(text, sc); }
+                try { return XPathExpression.Compile(text, sc, Options.CompileToken); }   // RT-05: the parser polls the token of the compilation
                 catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && Static.FallbackFunctions.TryRegister(e, scope, ref sc)) { }
             }
         }

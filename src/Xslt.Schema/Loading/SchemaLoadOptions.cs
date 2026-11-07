@@ -86,17 +86,22 @@ public sealed class SchemaSecurityOptions
     public IList<string> AllowedDirectories { get; } = [];
     /// <summary>True to allow loading schema documents over the network; default false.</summary>
     public bool AllowNetwork { get; set; }
+    /// <summary>RS-02: host allow-list for network reads (exact names or <c>*.example.org</c>); with <see cref="AllowNetwork"/> and no host nothing is read from the network. Private, loopback and link-local addresses are refused whatever the list says.</summary>
+    public IList<string> AllowedHosts { get; } = [];
+    /// <summary>RS-02: remove absolute host paths from the messages of access denials and unreadable locations (default true; <see cref="Permissive"/> sets false).</summary>
+    public bool RedactPaths { get; set; } = true;
     /// <summary>RT-09: match time limit of the <c>pattern</c> facets of the compiled schema (null, the default: none). A match that exceeds it raises XSEC0006 from the validation. The host copies <c>SecurityLimits.RegexMatchTimeout</c> here.</summary>
     public TimeSpan? RegexMatchTimeout { get; set; }
 
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
-    public static SchemaSecurityOptions Permissive => new() { Dtd = SchemaDtdMode.InternalSubset, FileAccess = SchemaFileAccess.Unrestricted };
+    public static SchemaSecurityOptions Permissive => new() { Dtd = SchemaDtdMode.InternalSubset, FileAccess = SchemaFileAccess.Unrestricted, RedactPaths = false };
 
     /// <summary>Returns an independent copy of these options.</summary>
     public SchemaSecurityOptions Clone()
     {
-        var c = new SchemaSecurityOptions { Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork, RegexMatchTimeout = RegexMatchTimeout };
+        var c = new SchemaSecurityOptions { Dtd = Dtd, MaxCharactersFromEntities = MaxCharactersFromEntities, FileAccess = FileAccess, AllowNetwork = AllowNetwork, RegexMatchTimeout = RegexMatchTimeout, RedactPaths = RedactPaths };
         foreach (var d in AllowedDirectories) c.AllowedDirectories.Add(d);
+        foreach (var h in AllowedHosts) c.AllowedHosts.Add(h);
         return c;
     }
 }
@@ -153,14 +158,35 @@ public sealed class SchemaCatalog
     }
 }
 
-/// <summary>Reads schema documents under a <see cref="SchemaSecurityOptions"/> policy.</summary>
+/// <summary>
+/// Reads schema documents under a <see cref="SchemaSecurityOptions"/> policy. RS-02: the decisions and the reads are those of <see cref="AccessScope"/> (the mechanism of
+/// <c>xsl:import-schema</c>): links and junctions resolved, the file re-checked after open, the network only through the guarded fetcher with a host allow-list.
+/// </summary>
 internal sealed class SchemaAccess(SchemaSecurityOptions options)
 {
-    private const int MaxNetworkBytes = 50 * 1024 * 1024;
-    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-    private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = MaxNetworkBytes });
-
     public SchemaSecurityOptions Options { get; } = options;
+
+    private readonly SecurityPolicy _policy = ToPolicy(options);
+    private readonly Dictionary<string, AccessScope> _scopes = [];
+
+    private static SecurityPolicy ToPolicy(SchemaSecurityOptions o)
+    {
+        var files = o.FileAccess switch { SchemaFileAccess.Deny => FileAccessMode.Deny, SchemaFileAccess.Unrestricted => FileAccessMode.Unrestricted, _ => FileAccessMode.BaseRelative };
+        return new SecurityPolicy
+        {
+            Dtd = o.Dtd == SchemaDtdMode.Prohibit ? DtdMode.Prohibit : DtdMode.InternalSubset,
+            Read = new UriPolicy
+            {
+                Files = files,
+                Schemes = o.AllowNetwork ? UriPolicy.NetworkSchemes : UriPolicy.FileSchemes,
+                Hosts = o.AllowedHosts.ToArray(),
+                BaseDirectories = o.AllowedDirectories.ToArray(),
+            },
+            Write = new UriPolicy { Files = FileAccessMode.Deny, Overwrite = false },
+            Limits = new SecurityLimits { MaxEntityCharacters = o.MaxCharactersFromEntities },
+            Redaction = new SecurityRedaction { RedactPaths = o.RedactPaths },
+        };
+    }
 
     public XmlReaderSettings ReaderSettings() => new()
     {
@@ -172,65 +198,29 @@ internal sealed class SchemaAccess(SchemaSecurityOptions options)
         IgnoreProcessingInstructions = true,
     };
 
-    private static string? DirectoryOf(Uri? uri)
+    /// <summary>The scope for a read by a document at <paramref name="referrer"/>: the directories of the referrer, of the root documents and the allowed directories.</summary>
+    public AccessScope ScopeFor(Uri? referrer, IReadOnlyList<Uri> roots)
     {
-        if (uri == null || !uri.IsAbsoluteUri || !uri.IsFile || uri.Host.Length > 0) return null;
-        try { return FullDirectory(Path.GetDirectoryName(uri.LocalPath)); } catch (ArgumentException) { return null; }
+        string key = (referrer?.AbsoluteUri ?? "") + "|" + roots.Count;
+        if (_scopes.TryGetValue(key, out var scope)) return scope;
+        var bases = new List<string?>(roots.Count + 1) { referrer?.AbsoluteUri };
+        foreach (var r in roots) bases.Add(r.AbsoluteUri);
+        return _scopes[key] = new AccessScope(_policy, bases);
     }
 
-    private static string? FullDirectory(string? dir)
-    {
-        if (string.IsNullOrEmpty(dir)) return null;
-        try
-        {
-            string full = Path.GetFullPath(dir);
-            return full.EndsWith(Path.DirectorySeparatorChar) ? full : full + Path.DirectorySeparatorChar;
-        }
-        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
-    }
+    /// <summary><paramref name="text"/> without absolute host paths when <see cref="SchemaSecurityOptions.RedactPaths"/> is set.</summary>
+    public string Redact(string text, AccessScope? scope = null) => Options.RedactPaths ? (scope ?? ScopeFor(null, [])).Redact(text) : text;
 
     /// <summary>Null when <paramref name="target"/> may be read by a document at <paramref name="referrer"/>, else the reason it is denied.</summary>
-    public string? DenyRead(Uri target, Uri? referrer, IEnumerable<Uri> roots)
+    public string? DenyRead(Uri target, Uri? referrer, IReadOnlyList<Uri> roots)
     {
-        if (target.Scheme is "http" or "https") return Options.AllowNetwork ? null : $"network access to '{target}' is not enabled";
-        if (!target.IsFile) return $"the scheme of '{target}' is not supported";
-        switch (Options.FileAccess)
-        {
-            case SchemaFileAccess.Unrestricted: return null;
-            case SchemaFileAccess.Deny: return $"file access to '{target}' is denied";
-        }
-        if (target.Host.Length > 0) return $"'{target}' is outside the directories readable by the security policy";
-        string full;
-        try { full = Path.GetFullPath(target.LocalPath); } catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return $"'{target}' is not a valid path"; }
-        var allowed = new List<string>();
-        if (DirectoryOf(referrer) is { } r) allowed.Add(r);
-        foreach (var x in roots) if (DirectoryOf(x) is { } d) allowed.Add(d);
-        foreach (var d in Options.AllowedDirectories) if (FullDirectory(d) is { } f) allowed.Add(f);
-        foreach (var a in allowed) if (full.StartsWith(a, PathComparison)) return null;
-        return $"'{target}' is outside the directories readable by the security policy";
+        if (!(target.Scheme is "http" or "https") && !target.IsFile) return $"the scheme of '{target}' is not supported";
+        return ScopeFor(referrer, roots).DenyRead(target);
     }
 
-    /// <summary>Opens a file or network resource after the policy check (call <see cref="DenyRead"/> first); null when missing.</summary>
-    public Stream? Open(Uri uri)
-    {
-        if (uri.IsFile) return File.Exists(uri.LocalPath) ? File.OpenRead(uri.LocalPath) : null;
-        try
-        {
-            using var response = Http.Value.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaxNetworkBytes) return null;
-            var buffer = new MemoryStream();
-            using var s = response.Content.ReadAsStream();
-            var chunk = new byte[81920];
-            int n;
-            while ((n = s.Read(chunk, 0, chunk.Length)) > 0)
-            {
-                buffer.Write(chunk, 0, n);
-                if (buffer.Length > MaxNetworkBytes) return null;
-            }
-            buffer.Position = 0;
-            return buffer;
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException) { return null; }
-    }
+    /// <summary>Opens a file or network resource after the policy check; null when missing. Throws <see cref="AccessDeniedException"/> when the policy denies it (also when the file changed while it was being opened).</summary>
+    public Stream? Open(Uri uri, Uri? referrer, IReadOnlyList<Uri> roots) => ScopeFor(referrer, roots).Open(uri);
+
+    /// <summary>Opens the root document <paramref name="location"/>: its own directory is the base, everything else is as for any other read.</summary>
+    public Stream? OpenRoot(Uri location) => ScopeFor(location, []).Open(location);
 }

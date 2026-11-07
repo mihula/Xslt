@@ -77,6 +77,27 @@ public class RegexTranslatorTests
     public void AstralBlocks(string pattern, int codePoint, bool expected) =>
         Assert.Equal(expected, Full(pattern, Astral(codePoint)));
 
+    /// <summary>
+    /// The computation of the W3C tests unicode90-100 to unicode90-107 (misc/unicode-90, <c>unicode90-002.xsl</c>): the number of code points of
+    /// (70001 to 74000, 125001 to 127000, 93001 to 102000) that match the pattern. These eight tests need nothing from the heavy generated documents of the set.
+    /// </summary>
+    [Theory]
+    [InlineData(@"\p{IsAdlam}", 96)]
+    [InlineData(@"\P{IsAdlam}", 14904)]
+    [InlineData(@"\p{IsBhaiksuki}", 112)]
+    [InlineData(@"\P{IsBhaiksuki}", 14888)]
+    [InlineData(@"\p{IsMarchen}", 80)]
+    [InlineData(@"\P{IsMarchen}", 14920)]
+    [InlineData(@"\p{IsTangut}", 6144)]
+    [InlineData(@"\P{IsTangut}", 8856)]
+    public void Unicode90BlockTests_GiveTheCountsOfTheSuite(string pattern, int expected)
+    {
+        var regex = RegexTranslator.Get(pattern, "");
+        int count = Enumerable.Range(70001, 4000).Concat(Enumerable.Range(125001, 2000)).Concat(Enumerable.Range(93001, 9000))
+            .Count(cp => regex.IsMatch(Astral(cp)));
+        Assert.Equal(expected, count);
+    }
+
     [Fact]
     public void PrivateUseBlockCoversTheBmpAreaToo() => Assert.True(Full("\\p{IsPrivateUse}", ""));
 

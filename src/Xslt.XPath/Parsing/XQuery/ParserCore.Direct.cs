@@ -171,6 +171,7 @@ internal sealed partial class ParserCore
         int depth = 1;
         while (true)
         {
+            Poll();
             var t = lx.Next();
             if (t.Kind == TokenKind.Eof) throw Fail("unterminated enclosed expression", pos);
             if (t.Kind == TokenKind.LBrace) depth++;
@@ -185,6 +186,7 @@ internal sealed partial class ParserCore
         int start = pos;
         while (pos < _src.Length)
         {
+            Poll();
             if (_src[pos] == '`' && pos + 1 < _src.Length && _src[pos + 1] == '{')
             {
                 pos = SkipEnclosed(pos + 1);
@@ -218,6 +220,7 @@ internal sealed partial class ParserCore
         }
         while (true)
         {
+            Poll();
             if (pos >= _src.Length) throw Fail("unterminated attribute value", start);
             char c = _src[pos];
             if (c == quote)
@@ -281,6 +284,7 @@ internal sealed partial class ParserCore
         int p = pos;
         while (true)
         {
+            Poll();
             bool space = SkipXmlSpace(ref p);
             if (p >= _src.Length) throw Fail($"unterminated start tag <{tag}>", elemStart);
             char c = _src[p];
@@ -406,6 +410,7 @@ internal sealed partial class ParserCore
         int open = pos;
         while (true)
         {
+            Poll();
             if (pos >= _src.Length) throw Fail($"the direct element constructor <{tag}> is not closed", open);
             char c = _src[pos];
             switch (c)

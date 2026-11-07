@@ -161,7 +161,8 @@ internal static class SchemaImports
                 Dtd = policy.Dtd == DtdMode.Prohibit ? SchemaDtdMode.Prohibit : SchemaDtdMode.InternalSubset,
                 MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
                 FileAccess = SchemaFileAccess.Unrestricted,
-                AllowNetwork = policy.Read.AllowsNetwork,
+                AllowNetwork = false,   // RS-01: the resolver is the only reader; a null from it is "not found", never a retry over an unguarded network path
+                RedactPaths = policy.Redaction.RedactPaths,
                 RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // RT-09: pattern facets of the schema
             },
             Resolver = (location, ns) => Open(options, access, location, ns),
