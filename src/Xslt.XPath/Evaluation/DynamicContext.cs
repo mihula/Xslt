@@ -393,6 +393,25 @@ public sealed class DynamicContext
         Scope = new IndexedVarScope(index);
     }
 
+    /// <summary>
+    /// PERF2: makes this context, a copy of <paramref name="origin"/> that the caller is finished with, ready to be handed out again: the variable chain and the focus are reset
+    /// and true is returned when everything else is still as in the origin (static context, function library, namespaces, host services, date and time, no dynamic invocation
+    /// running). False means somebody changed the context and it must not be reused.
+    /// </summary>
+    internal bool TryRecycle(DynamicContext origin)
+    {
+        if (!ReferenceEquals(_static, origin._static) || !ReferenceEquals(_functions, origin._functions) || !ReferenceEquals(_namespaces, origin._namespaces) || !ReferenceEquals(_host, origin._host)
+            || InDynamicInvocation || _invokedThrough != null || _nowTicks != origin._nowTicks || _implicitTimezone != origin._implicitTimezone) return false;
+        Scope = origin.Scope; ContextItem = null; Position = 1; Size = 1;
+        return true;
+    }
+
+    /// <summary>The state a recycled copy starts with: the variable chain of <paramref name="origin"/> and the given focus.</summary>
+    internal void Reuse(DynamicContext origin, IItem? item, int position, int size)
+    {
+        Scope = origin.Scope; ContextItem = item; Position = position; Size = size;
+    }
+
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,

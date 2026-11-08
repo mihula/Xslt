@@ -102,6 +102,20 @@ Each row is the quick scenario that targets the change, minimum of the measured 
 The quick profile gained three scenarios (st-tiny-transforms-300, st-globals-1000, xp-early-exit; 57 scenarios); quick --compare lists them as new until the orchestrator refreshes the baselines.
 
 New opt-in commands: `perf` (above) and `allocprofile --filter <quick scenario>[,..] [--rounds 20] [--top 18]`, which lists the sampled allocation by type from the runtime's `GCAllocationTick` event (statistical, one sample per about 100 KB; use it to choose a target, then confirm with the exact numbers). Current top types of the template scenarios: `DynamicContext` (26 to 30 percent), `Int32[]` of the result tree builder (10 to 15), `ExecContext` (6 to 10), node iterators and `INode[]`, `Matcher` (4).
+### PERF2 measurements (2026-11-18)
+
+Quick scenarios, allocation from `quick --compare` against the committed baselines (0 regressions, both policies), minimum time of the three measured iterations on a shared machine (times indicative). Permissive total 358,670 to 328,552 KB (-8.4 percent), Restricted 349,021 to 320,776 KB (-8.1 percent); `quick --gate` Restricted +0.37 percent (margin 0.5). `perf --rounds 5 --against` (summed minima, 51 scenarios): 761.1 to 750.8 ms, ratio 0.986, time gate ok.
+
+| Item | Scenario | Before | After |
+| --- | --- | --- | --- |
+| Early exit: `some`, `boolean`, `not`, predicated paths | `xp-early-exit-2` (new scenario) | 18.8 ms, 11,553 KB | 10.0 ms, 6,027 KB |
+| `//a[pred]` as `descendant::a[pred]` | `xp-predicate-attr-eq` / `xp-union-doc-order` / `xp-regex-matches` | 2,337 / 4,676 / 2,376 KB | 1,265 / 2,531 / 1,304 KB |
+| Smaller and recycled `DynamicContext`, struct `Matcher` | `xs-identity-apply-templates` | 14,933 KB | 11,197 KB |
+| the same | `st-many-templates-1000` / `st-wide-document-apply` | 36,106 / 21,340 KB | 29,897 / 17,924 KB |
+| the same | `st-recursion-named-template-5000` | 5,487 KB | 4,678 KB |
+
+The pinned allocation numbers of `UntypedAllocationTests` were lowered by 96 bytes (a context copy is 96 bytes, was 144), the two predicate cases by about 3.5 KB (no sort step), and the reference-field pin of `HostServicesTests` rose from 6 to 7 (the invoking function's name is one object reference). Conformance after the change, unchanged: QT3 XPath 3.1 22,049 passes, XPath 2.0 15,212, XQuery 3.1 30,329, XSLT 3.0 10,877 (`misc/unicode-90` excluded), 0 failing in each baseline check.
+
 ### Baseline history
 
 | Date | Commit | Machine | Headline |

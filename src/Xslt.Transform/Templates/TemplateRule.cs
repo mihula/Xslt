@@ -46,7 +46,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         if (IsAbstract) throw new XsltDynamicException("XTDE3052", $"The abstract template {Name} was called, but no package overrides it");
         using var inPackage = run.EnterPackage(Owner);
         if (ContextItem != null) focus = ContextItem.Apply(focus, "the template");
-        var dc = run.GlobalContext.WithFocus(focus, position, size);
+        var dc = run.RentFocusContext(focus, position, size);
         var ctx = new ExecContext(run, dc, mode, this, matched);
         var savedTunnel = ParamBinding.Enter(run, passed);
         // S9a: a template that declares xsl:context-item use="absent" runs without a focus, and with it without a current group and grouping key (si-fork-113).
@@ -65,6 +65,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         finally
         {
             run.Budget?.Leave();
+            run.ReturnFocusContext(dc);
             ParamBinding.Leave(run, savedTunnel);
             if (groups != null) { groups.CurrentGroup = savedGroup; groups.CurrentGroupingKey = savedKey; }
         }
