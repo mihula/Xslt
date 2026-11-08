@@ -1,0 +1,1 @@
+{ "description": "a 5000 deep accumulating template recursion: Restricted caps recursion at 2000 (XSEC0002), Legacy has no limit", "policy": "legacy", "restrictedError": "XSEC0002", "input": "none", "initialTemplate": "main" }

@@ -1,0 +1,1 @@
+{ "description": "document() of a lookup file outside the stylesheet directory: a Restricted run refuses it (XSEC0001), Legacy with the directory allowed reads it", "policy": "legacy", "allowedDirectories": ["../_shared"], "restrictedError": "XSEC0001" }

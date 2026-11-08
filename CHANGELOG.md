@@ -17,6 +17,10 @@ Mostly additive. Nothing on the default path changed (benchmark `quick --compare
 | `SchemaCompilationException.ErrorCode` | code of the first error diagnostic, or `schema-compilation-failed` |
 | Documentation | `OnMultipleMatch`/`UseLast` semantics, `RawResult` |
 | Tests | folders, files, namespaces and classes lose their sprint tags (no test removed; the xunit collection `S8 serial recursion` is `Serial recursion`) |
+### Stylesheet corpus (2026-11-17)
+
+- `tests/Xslt.Transform.Tests/Corpus`: 37 hand-verified real-world-style stylesheet cases with a data-driven xUnit runner (policies, result documents, streamability report, no warnings); see docs/testing.md and docs/corpus-findings.md.
+- Fixed: a namespaced error code raised by `fn:error(QName('urn:app', 'E01'))` kept no namespace in `xsl:catch` (`$err:code`, `errors="app:E01"` did not match, the error escaped the `xsl:try`).
 
 ### Sample-host ergonomics (api-review.md section 9, 2026-11-17)
 

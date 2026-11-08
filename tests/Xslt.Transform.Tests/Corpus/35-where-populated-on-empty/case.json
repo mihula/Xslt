@@ -1,0 +1,1 @@
+{ "description": "xsl:where-populated drops an empty list wrapper and xsl:on-empty supplies a fallback" }

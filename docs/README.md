@@ -29,6 +29,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baseline and compare, first measurement and hotspots |
 | [packaging.md](packaging.md) | NuGet packages: how to pack, metadata, version policy, what is checked |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines and how to regenerate the reports |
+| [corpus-findings.md](corpus-findings.md) | Findings of the real-world-style stylesheet corpus (one fixed bug, spec doubts) |
 | [conformance.md](conformance.md) | Generated complete conformance report: every non-passing test classified by cause, pass rates per feature category, unsupported optional features, defect clusters; do not edit by hand |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate; the XQuery 3.1 level is in conformance.md); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate, bucket A); do not edit by hand |

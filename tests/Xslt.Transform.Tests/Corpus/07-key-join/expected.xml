@@ -1,0 +1,1 @@
+<result><customer name="Acme" orders="2" sum="55"/><customer name="Birch" orders="1" sum="20"/><orphan order="4"/></result>

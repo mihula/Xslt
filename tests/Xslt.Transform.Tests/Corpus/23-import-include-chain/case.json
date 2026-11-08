@@ -1,0 +1,1 @@
+{ "description": "import precedence: main imports base which includes common; apply-imports and an overridden named template" }

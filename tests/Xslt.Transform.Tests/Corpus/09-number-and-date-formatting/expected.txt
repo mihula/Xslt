@@ -1,0 +1,13 @@
+1,234,567.89
+50%
+(12.5)
+1.234,50
+NaN
+XIV
+fourteen
+c
+1,234
+Thursday, 29th February 2024
+5:05 pm
+007
+AB

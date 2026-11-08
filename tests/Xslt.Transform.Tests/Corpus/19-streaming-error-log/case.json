@@ -1,0 +1,1 @@
+{ "description": "xsl:source-document streamable with a streamable mode: errors extracted from a log without building the tree", "input": "none", "initialTemplate": "main", "streamability": { "accepted": 3, "rejected": 0 } }

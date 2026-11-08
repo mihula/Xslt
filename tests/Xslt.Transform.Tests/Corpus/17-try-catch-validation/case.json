@@ -1,0 +1,1 @@
+{ "description": "xsl:try around a failing cast, caught by code; custom error() with a QName caught by namespace-qualified name" }
