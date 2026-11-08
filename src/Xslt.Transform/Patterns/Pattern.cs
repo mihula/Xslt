@@ -340,7 +340,7 @@ internal sealed partial class Pattern
         return false;
     }
 
-    private sealed class Matcher(Pattern p, DynamicContext context)
+    private struct Matcher(Pattern p, DynamicContext context)   // a struct: one is made per match test, nothing to allocate
     {
         private DynamicContext? _dc;
 
