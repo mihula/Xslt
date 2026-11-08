@@ -42,6 +42,13 @@ public static class Scenarios
             var compiled = XPathExpression.Compile("string-join((string(exists(//item)), string(empty(//item)), string(exists(/root/item/@name)), string(head(//item)/@id), string((//item)[1]/@id), string(exists(//nothing))), ',')", sc);
             return () => { foreach (var _ in compiled.Evaluate(doc.Root)) { } };
         });
+        Add("xp-early-exit-2", "xpath", () =>
+        {
+            var doc = Doc("flat", Mb(2));
+            var sc = StaticContext.CreateBuilder().LanguageVersion(XPathLanguageVersion.XPath31).Build();
+            var compiled = XPathExpression.Compile("string-join((string(some $i in //item satisfies $i/@id), string(boolean(//item[@cat = 'c1'])), string(not(//item[@cat = 'none'])), string(exists(//item[1])), string(exists(//item[@id][@cat = 'c1'])), string(count(//item[@cat = 'c1']))), ',')", sc);
+            return () => { foreach (var _ in compiled.Evaluate(doc.Root)) { } };
+        });
         XP("xp-sequence-index-of", "count(index-of(for $i in 1 to 20000 return $i mod 100, 7))", "flat", 0.01);
         Add("xp-compile-only", "xpath", () =>
         {

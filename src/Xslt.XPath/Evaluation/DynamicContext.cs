@@ -31,10 +31,22 @@ public sealed class DynamicContext
     /// <summary>The URI of the Unicode codepoint collation.</summary>
     public const string CodepointCollation = "http://www.w3.org/2005/xpath-functions/collation/codepoint";
 
-    private DateTimeOffset? _now;
+    // PERF2: a context is copied for every template application, so its fields are kept small: "now" as ticks plus offset in minutes (0 ticks: not fixed yet) instead of a
+    // DateTimeOffset?, the implicit timezone as an int with a sentinel instead of an int?, and the invoking function's name as a reference (set only while a function item runs).
+    private long _nowTicks;
+    private short _nowOffsetMinutes;
+
+    private object? _invokedThrough;
 
     /// <summary>The name of the built-in function being invoked through a function item (<c>f#n</c> or a dynamic call), else null; XSLT uses it to refuse current-group() and current-grouping-key() there.</summary>
-    public QName? InvokedThroughItem { get; set; }
+    public QName? InvokedThroughItem
+    {
+        get => _invokedThrough is QName q ? q : null;
+        set => _invokedThrough = value.HasValue ? value.Value : null;
+    }
+
+    /// <summary>The same as <see cref="InvokedThroughItem"/>, as the boxed name, so that a caller that sets it for every call boxes the name once.</summary>
+    internal object? InvokedThroughBox { get => _invokedThrough; set => _invokedThrough = value; }
 
     /// <summary>The context item (focus item); null means the context item is absent (XPDY0002 when an expression needs it).</summary>
     public IItem? ContextItem { get; set; }
@@ -288,18 +300,32 @@ public sealed class DynamicContext
     }
 
     /// <summary>Current date/time; fixed on first access so it is stable during one evaluation.</summary>
-    public DateTimeOffset CurrentDateTime => _now ??= DateTimeOffset.Now;
+    public DateTimeOffset CurrentDateTime
+    {
+        get
+        {
+            if (_nowTicks == 0)
+            {
+                var now = DateTimeOffset.Now;
+                _nowOffsetMinutes = (short)(now.Offset.Ticks / TimeSpan.TicksPerMinute);
+                _nowTicks = now.Ticks;
+                return now;
+            }
+            return new DateTimeOffset(_nowTicks, TimeSpan.FromMinutes(_nowOffsetMinutes));
+        }
+    }
 
-    private int? _implicitTimezone;
+    private const int NoTimezone = int.MinValue;
+    private int _implicitTimezone = NoTimezone;
 
     /// <summary>Implicit timezone in minutes from UTC (default 0 = Z); applied to timezone-less date/time values.</summary>
     public int ImplicitTimezoneMinutes
     {
-        get => _implicitTimezone ?? Atomics.ImplicitTimezoneMinutes;
+        get => _implicitTimezone == NoTimezone ? Atomics.ImplicitTimezoneMinutes : _implicitTimezone;
         set => _implicitTimezone = value;
     }
 
-    internal int? ExplicitImplicitTimezone => _implicitTimezone;
+    internal int? ExplicitImplicitTimezone => _implicitTimezone == NoTimezone ? null : _implicitTimezone;
 
     /// <summary>A context with an absent context item, position 1 and size 1.</summary>
     public DynamicContext() { }
@@ -367,10 +393,29 @@ public sealed class DynamicContext
         Scope = new IndexedVarScope(index);
     }
 
+    /// <summary>
+    /// PERF2: makes this context, a copy of <paramref name="origin"/> that the caller is finished with, ready to be handed out again: the variable chain and the focus are reset
+    /// and true is returned when everything else is still as in the origin (static context, function library, namespaces, host services, date and time, no dynamic invocation
+    /// running). False means somebody changed the context and it must not be reused.
+    /// </summary>
+    internal bool TryRecycle(DynamicContext origin)
+    {
+        if (!ReferenceEquals(_static, origin._static) || !ReferenceEquals(_functions, origin._functions) || !ReferenceEquals(_namespaces, origin._namespaces) || !ReferenceEquals(_host, origin._host)
+            || InDynamicInvocation || _invokedThrough != null || _nowTicks != origin._nowTicks || _implicitTimezone != origin._implicitTimezone) return false;
+        Scope = origin.Scope; ContextItem = null; Position = 1; Size = 1;
+        return true;
+    }
+
+    /// <summary>The state a recycled copy starts with: the variable chain of <paramref name="origin"/> and the given focus.</summary>
+    internal void Reuse(DynamicContext origin, IItem? item, int position, int size)
+    {
+        Scope = origin.Scope; ContextItem = item; Position = position; Size = size;
+    }
+
     private DynamicContext Clone() => new()
     {
         ContextItem = ContextItem, Position = Position, Size = Size, Scope = Scope,
-        _static = _static, _functions = _functions, _namespaces = _namespaces, _host = _host, _limited = _limited, InDynamicInvocation = InDynamicInvocation, _now = _now, _implicitTimezone = _implicitTimezone,
+        _static = _static, _functions = _functions, _namespaces = _namespaces, _host = _host, _limited = _limited, InDynamicInvocation = InDynamicInvocation, _nowTicks = _nowTicks, _nowOffsetMinutes = _nowOffsetMinutes, _implicitTimezone = _implicitTimezone,
     };
 
     /// <summary>Copy that runs under <paramref name="sc"/> while keeping explicit Functions/Namespaces overrides.</summary>

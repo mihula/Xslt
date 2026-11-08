@@ -221,7 +221,7 @@ public sealed class HostServicesTests
             f => !f.IsLiteral && f.FieldType.Name.StartsWith("ConditionalWeakTable", StringComparison.Ordinal));
         // and a copy shrinks with it: the instance is not larger than the pinned number of reference fields allows
         int references = fields.Count(f => !f.FieldType.IsValueType);
-        Assert.True(references <= 6, $"DynamicContext has {references} reference fields (ContextItem, Scope, _static, _functions, _namespaces, _host)");
+        Assert.True(references <= 7, $"DynamicContext has {references} reference fields (ContextItem, Scope, _static, _functions, _namespaces, _host, _invokedThrough)");
     }
 
     [Fact]

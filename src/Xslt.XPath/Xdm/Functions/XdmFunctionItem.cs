@@ -91,6 +91,7 @@ internal sealed class BuiltInFunctionItem : XdmFunctionItem
     }
 
     public override QName? Name { get; }
+    private object? _nameBox;   // the name boxed once, set as InvokedThroughItem on every call
     public override int Arity { get; }
     internal override FunctionSignature Signature => _signature;
 
@@ -99,10 +100,10 @@ internal sealed class BuiltInFunctionItem : XdmFunctionItem
         // A context-dependent function (static-base-uri, function-lookup) sees the static context where the reference was made, not the caller's (differences in the base URI,
         // as when a module hands the item out); the common case, the same base URI, costs one reference comparison.
         if (!ReferenceEquals(ctx.Static.BaseUri, _static.BaseUri) && ctx.Static.BaseUri != _static.BaseUri) ctx = ctx.CloneWithStatic(_static);
-        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var via = ctx.InvokedThroughItem; bool dynamic = ctx.InDynamicInvocation;
-        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size; ctx.InvokedThroughItem = Name; ctx.InDynamicInvocation = true;
+        var item = ctx.ContextItem; int pos = ctx.Position, size = ctx.Size; var via = ctx.InvokedThroughBox; bool dynamic = ctx.InDynamicInvocation;
+        ctx.ContextItem = _focusItem; ctx.Position = _position; ctx.Size = _size; ctx.InvokedThroughBox = _nameBox ??= Name; ctx.InDynamicInvocation = true;
         try { return _fn(ctx, args.ToArray()); }
-        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InvokedThroughItem = via; ctx.InDynamicInvocation = dynamic; }
+        finally { ctx.ContextItem = item; ctx.Position = pos; ctx.Size = size; ctx.InvokedThroughBox = via; ctx.InDynamicInvocation = dynamic; }
     }
 }
 

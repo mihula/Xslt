@@ -60,7 +60,7 @@ internal static partial class XPathEvaluator
             case FunctionCall f: return EvalCall(f, c);
             case Sequence s: return EvalSequence(s, c);
             case Filter f: return EvalFilter(f, c);
-            case If i: return Atomics.EffectiveBooleanValue(Eval(i.Cond, c)) ? Eval(i.Then, c) : Eval(i.Else, c);
+            case If i: return EvalEbv(i.Cond, c) ? Eval(i.Then, c) : Eval(i.Else, c);
             case SimpleMap m: return EvalSimpleMap(m, c);
             case Unary u: return EvalUnary(u, c);
             case Range r: return EvalRange(r, c);
@@ -332,9 +332,9 @@ internal static partial class XPathEvaluator
         switch (op)
         {
             case BinaryOp.Or:
-                return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) || Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
+                return XsBoolean.Of(EvalEbv(b.Left, c) || EvalEbv(b.Right, c));
             case BinaryOp.And:
-                return XsBoolean.Of(Atomics.EffectiveBooleanValue(Eval(b.Left, c)) && Atomics.EffectiveBooleanValue(Eval(b.Right, c)));
+                return XsBoolean.Of(EvalEbv(b.Left, c) && EvalEbv(b.Right, c));
             case >= BinaryOp.GenEq and <= BinaryOp.GenGe:
                 if (c.XPath10Compatibility) return XsBoolean.Of(XPath10Compat.GeneralCompare(op, Eval(b.Left, c), Eval(b.Right, c), c.Static.NonCodepointDefaultCollation, c.Limits?.Budget));
                 if ((b.Left is Range || b.Right is Range) && TryRangeCompare(b, c) is { } shortcut) return shortcut;
@@ -477,10 +477,26 @@ internal static partial class XPathEvaluator
 
     private static bool EvalQuantified(Quantified q, int idx, DynamicContext c)
     {
-        if (idx == q.Bindings.Length) return Atomics.EffectiveBooleanValue(Eval(q.Satisfies, c));
+        if (idx == q.Bindings.Length) return EvalEbv(q.Satisfies, c);
         ref readonly var bind = ref q.Bindings[idx];
-        var seq = Eval(bind.In, c);
         var saved = c.Scope;
+        if (bind.In is Path ip && LazyPathNodes(ip, c) is { } lazy)
+        {
+            // some/every over a descendant path: stop at the first decisive node instead of building the whole sequence (the path is evaluated in the scope of the binding)
+            using var en = lazy.GetEnumerator();
+            while (true)
+            {
+                c.Scope = saved;
+                if (!en.MoveNext()) break;
+                c.TickBudget();   // R1: one step per iteration of a quantified expression
+                c.Scope = new VarScope(bind.Var, en.Current, saved);
+                bool r = EvalQuantified(q, idx + 1, c);
+                if (q.Every ? !r : r) { c.Scope = saved; return !q.Every; }
+            }
+            c.Scope = saved;
+            return q.Every;
+        }
+        var seq = Eval(bind.In, c);
         int n = seq.Count;
         for (int i = 0; i < n; i++)
         {
@@ -613,9 +629,9 @@ internal static partial class XPathEvaluator
             if (step.AxisStep is { } ax)
             {
                 // '//name' (descendant-or-self::node()/child::name without predicates) == descendant::name
-                if (ax.Axis == Axis.DescendantOrSelf && ax.Test.Kind == NodeTestKind.AnyNode && ax.Predicates.Length == 0
-                    && i + 1 < steps.Length && steps[i + 1].AxisStep is { Axis: Axis.Child, Predicates.Length: 0 } next)
+                if (IsDescendantFold(steps, i))
                 {
+                    var next = steps[i + 1].AxisStep!.Value;
                     cur = EvalAxisStep(new Step(Axis.Descendant, next.Test, next.Predicates), cur, c, i == 0 ? firstError : "XPTY0019");
                     i++;
                     continue;

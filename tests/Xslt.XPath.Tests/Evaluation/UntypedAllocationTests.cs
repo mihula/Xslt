@@ -10,7 +10,7 @@ namespace Xslt.XPath.Tests.Evaluation;
 /// allocated before the typed-XDM work (SC6). The expected values were measured on the tree before SC6 (main at 4e536a3) with
 /// <see cref="GC.GetAllocatedBytesForCurrentThread"/> (thread-local and deterministic: minimum over repeated runs after a warm-up) and are
 /// compared with a tolerance of 0.5 % (the allocation of a string or array can differ by an alignment step between runtime builds).
-/// LIM4c: every expected value is 128 bytes lower than the SC6 measurement, because each of the two contexts of an evaluation lost 64 bytes (208 to 144, the hooks and resolvers live in the shared holder).
+/// PERF2: a context copy is 96 bytes (was 144: "now" and the implicit timezone packed, the invoking function's name a reference), so every value without the path changes is 96 bytes lower again; the two predicate values also lost the sorting of the //i step. LIM4c: every expected value is 128 bytes lower than the SC6 measurement, because each of the two contexts of an evaluation lost 64 bytes (208 to 144, the hooks and resolvers live in the shared holder).
 /// If one fails after a deliberate engine change on the default path, re-measure with the output of the failing test and justify it.
 /// </summary>
 public class UntypedAllocationTests(ITestOutputHelper output)
@@ -90,15 +90,15 @@ public class UntypedAllocationTests(ITestOutputHelper output)
     }
 
     // Measured on the tree before SC6 (see the class remarks).
-    private const long GeneralComparison = 7760;
-    private const long NumericPredicate = 7640;
-    private const long Sum = 2624;
-    private const long Data = 2192;
-    private const long StringJoin = 4048;
-    private const long InstanceOf = 1472;
-    private const long InstanceOfTyped = 1472;
-    private const long CastAndConstructor = 6480;   // perf item 3: (//i)[1] stops at the first node (was 7680)
-    private const long ValueComparison = 464;   // perf item 3: (//i)[1] stops at the first node (was 1664)
-    private const long Nilled = 9784;
-    private const long MinDeepEqual = 18936;
+    private const long GeneralComparison = 4240;   // PERF2: //i[@id = ..] is evaluated as descendant::i[..] (was 7760)
+    private const long NumericPredicate = 4120;   // PERF2: as above (was 7640)
+    private const long Sum = 2528;
+    private const long Data = 2096;
+    private const long StringJoin = 3952;
+    private const long InstanceOf = 1376;
+    private const long InstanceOfTyped = 1376;
+    private const long CastAndConstructor = 6384;   // perf item 3: (//i)[1] stops at the first node (was 7680)
+    private const long ValueComparison = 368;   // perf item 3: (//i)[1] stops at the first node (was 1664)
+    private const long Nilled = 9688;
+    private const long MinDeepEqual = 18840;
 }

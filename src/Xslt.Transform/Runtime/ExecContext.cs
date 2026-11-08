@@ -84,6 +84,28 @@ internal sealed class RunState
     public int TemporaryDepth { get; set; }
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
+
+    // PERF2: the copy of the global context that every template application needs (focus and parameters are its own) is recycled when the application ends, instead of one object
+    // per application. Single-threaded like the run; the free list belongs to one global context (a package switch empties it).
+    private Stack<DynamicContext>? _freeFocus;
+    private DynamicContext? _freeFocusOwner;
+
+    /// <summary>A copy of <see cref="GlobalContext"/> with the given focus, to be given back with <see cref="ReturnFocusContext"/> when the template body has run.</summary>
+    public DynamicContext RentFocusContext(IItem? item, int position, int size)
+    {
+        var g = GlobalContext;
+        if (!ReferenceEquals(g, _freeFocusOwner)) { _freeFocus?.Clear(); _freeFocusOwner = g; }
+        if (_freeFocus != null && _freeFocus.TryPop(out var dc)) { dc.Reuse(g, item, position, size); return dc; }
+        return g.WithFocus(item, position, size);
+    }
+
+    /// <summary>Gives a context from <see cref="RentFocusContext"/> back; it is kept only while it is still an unchanged copy of the global context.</summary>
+    public void ReturnFocusContext(DynamicContext dc)
+    {
+        var g = GlobalContext;
+        if (!ReferenceEquals(g, _freeFocusOwner) || (_freeFocus?.Count ?? 0) >= 64 || !dc.TryRecycle(g)) return;   // 64: enough for the nesting of ordinary stylesheets; a deep recursion does not keep its whole depth alive
+        (_freeFocus ??= new()).Push(dc);
+    }
     public Func<string, INode?>? DocumentResolver { get; set; }
 
     /// <summary>T3: the streamed execution of the xsl:source-document body that is running (null outside one, and always null without <c>StreamingExecution</c>).</summary>
