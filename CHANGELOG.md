@@ -14,6 +14,17 @@ Additive only; nothing on the default path changed.
 | `StreamabilityEntry.Execution` (`StreamingExecutionStatus`), `FallbackReason`, `StreamabilityReport.FallbackEntries` | which constructs of `XsltExecutable.Streamability` run on the cursor (decided at compile time with the executor's own plan builder) and why the others do not |
 | Documentation | library default `ProcessorVersion = Xslt30` confirmed and recorded with its counter-argument (architecture document, READMEs); `known-failures.csv` and the documented failures re-verified against a fresh run (no stale row); `StreamNode.StringValue` stays as documented (api-review finding 7) |
 
+### Security tests, edge-case catalogue and two fixes (SECTEST1, 2026-11-18)
+
+Documentation, tests, one XML-doc paragraph and two small engine fixes (F2, F3 below). The security defaults did not change.
+
+- **Empty builder is Legacy (SECREV2-7, kept).** `new SecurityPolicyBuilder()` has every protection off. `XsltCompilerOptions.Security = new SecurityPolicyBuilder { AllowNetwork = true }` therefore replaces the `Restricted` default by Legacy plus one tweak. Start from `SecurityPolicyBuilder.Restricted`, or edit `new XsltCompilerOptions().Security` in place. The owner has not decided to change the default; see docs/security.md "An empty builder is Legacy (SECREV2-7)".
+- **Migration note (corpus finding CF3).** Under the default `Restricted` policy `Limits.MaxRecursionDepth` is 2000: stylesheets that loop by recursion deeper than that (a named template summing 1..3000, the `st-recursion-*-5000` benchmark scenarios) end in `XSEC0002`. Raise `Limits.MaxRecursionDepth`, choose `Legacy`/`Permissive` for trusted input, or loop with `xsl:iterate`/`for-each`. Related, unchanged (CF2): the `fn` and `err` prefixes must be declared in a stylesheet (XSLT rule).
+- **Fixed (SECTEST1-F2):** `xsl:number level="any"` without a `count` pattern was cubic in the number of siblings (4 000 nodes took 204 s, now 2 s); `NumberInstruction.PreviousInDocumentOrder` goes by node index.
+- **Fixed (SECTEST1-F3):** a chain of a few thousand `xsl:include` / `xsl:import` files ended the process with a stack overflow; it is now the static error `XSEC0002` (stack probe per module).
+- **Open findings:** F1 (FIFO below the root blocks a read, suspected, Linux) and F4 (include/import diamond loads 2^n modules, not bounded); see docs/security.md "Edge-case catalogue and enforced limits".
+- Hostile-path tests for Linux (symlinks, `/proc`, `/dev`, case-sensitive roots) and Windows (reserved device names, UNC, alternate data streams), an edge-case catalogue with limits and error codes (docs/security.md "Edge-case catalogue"), a thread-safety and memory-stability scenario for repeated runs of one executable.
+
 ### Deferred items of the API review (api-review.md section 8, 2026-11-17)
 
 Mostly additive. Nothing on the default path changed (benchmark `quick --compare`, both policies: 0 allocation regressions).

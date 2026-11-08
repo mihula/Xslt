@@ -51,7 +51,7 @@ options.Security.Features |= SecurityFeatures.DynamicEvaluation;   // xsl:evalua
 
 **What migrating hosts will hit first** (found while moving the repository's own tests and tools):
 
-- **Deep recursion is refused.** `MaxRecursionDepth` is 2 000: a named template or stylesheet function that recurses 5 000 deep ends in `XSEC0002`. The `quick` benchmark scenarios `st-recursion-named-template-5000` and `st-recursion-function-5000` are refused by `Restricted` for this reason. Raise `Limits.MaxRecursionDepth` or use `Legacy`.
+- **Deep recursion is refused (corpus finding CF3).** `MaxRecursionDepth` is 2 000: a named template or stylesheet function that recurses 5 000 deep ends in `XSEC0002`. The `quick` benchmark scenarios `st-recursion-named-template-5000` and `st-recursion-function-5000` are refused by `Restricted` for this reason. Raise `Limits.MaxRecursionDepth` or use `Legacy`.
 - **`xsl:evaluate` and `fn:transform` stop working** (`XTDE3175`, `XSEC0005`). Switch the feature on (`Features |= ...`); a function called from `xsl:evaluate` needs `visibility="public"` (decision S5).
 - **`xsl:result-document` without a handler fails.** Set a `ResultDocumentHandler` (trusted), or name an output root in `AllowedOutputDirectories`.
 - **Large inputs meet the limits.** 10 M nodes, 100 M steps and so on. A transform that legitimately needs more raises the limit it hits (`XSEC0002` / `XSEC0003`); `MaxDocumentBytes` is not set by `Restricted`.
@@ -115,7 +115,7 @@ The "Default" column is the value of the property on a fresh `new SecurityPolicy
 
 `SecurityPolicyBuilder` is a mutable builder; `Build()` freezes it into an immutable `SecurityPolicy` (`Xslt.XPath.Security`, in the `Xslt.XPath` assembly) with `Dtd`, `Read`/`Write` (`UriPolicy`), `Limits`, `Features` and `Redaction`;
 
-`SecurityPolicyBuilder` (formerly `XsltSecurityOptions`, in `Xslt.XPath.Security`, usable by XSLT, XQuery and schema loading alike) keeps the semantics of its predecessor: an empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy`, not `Restricted`. Start from `SecurityPolicyBuilder.Restricted` (equivalent to `SecurityPolicyBuilder.From(SecurityPolicy.Restricted)`) for untrusted input. Whether an empty builder should start from `Restricted` is an open owner decision (SECREV2-7) and is not changed here.
+`SecurityPolicyBuilder` (formerly `XsltSecurityOptions`, in `Xslt.XPath.Security`, usable by XSLT, XQuery and schema loading alike) keeps the semantics of its predecessor: an empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy`, not `Restricted`. Start from `SecurityPolicyBuilder.Restricted` (equivalent to `SecurityPolicyBuilder.From(SecurityPolicy.Restricted)`) for untrusted input. Whether an empty builder should start from `Restricted` is an open owner decision (SECREV2-7); the behaviour is kept and documented, see "An empty builder is Legacy (SECREV2-7)" below.
 `SecurityPolicyBuilder.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` live in the `Xslt.XPath` assembly and, since the naming pass (api-review step 10), in the namespace `Xslt.XPath.Security` like the rest of the policy (they were in `Xslt.Transform`).
 Presets: `SecurityPolicy.Legacy` (the defaults before SEC10a; the migration preset), `SecurityPolicy.Permissive` (trusted input and conformance runners, `SecurityPolicyBuilder.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set; limits include `MaxSteps`, `WallClockTimeout`, `MaxStringLength` and `MaxSequenceLength` since S1).
@@ -370,6 +370,58 @@ Result (24 cores, shared with other agents' builds and test runs, so indicative 
 | 7 rounds, with allocation | +44 % / +45 % | +52 % / +52 % | stylesheet function calls +113 % |
 
 Per scenario (third run, minimum-based, ON; allocated bytes of one run ON against OFF in brackets, a load-independent check): for-each +28 % (+6 %), identity apply-templates +41 % (+3 %), template modes +29 % (+8 %), stylesheet function calls +113 % (+3 %), function recursion +24 % (+4 %), XPath function calls -3 % (0 %), XPath path steps +2 % (0 %), XPath `for` loop +7 % (0 %), sort +28 % (0 %), group-by +21 % (0 %), keys +21 % (0 %), iterate +41 % (0 %), invoice report +20 % (0 %). The goal of below 3 percent is **not met** when a limit is set: the cost sits in the carried policy (F11), not in the budget (carry-only is as slow as the full budget), and it is CPU time, since allocation is almost unchanged. The pure-XPath scenarios (path steps, function calls, `for`) are the only ones near the goal (-3 to +7 percent, the evaluator ticks). This contradicts the "about 1 ns per tick" argument of the SEC6 note for the whole run: the tick is cheap, the lookups around it are not. Without limits (`Legacy`, `Permissive`) the default path is unchanged (`quick --compare`).
+
+## An empty builder is Legacy (SECREV2-7)
+
+**Behaviour (unchanged, by recommendation of the review; the owner has not decided otherwise).** `new SecurityPolicyBuilder()` is `Legacy`: every protection off (no limits, no redaction, `xsl:evaluate`, `fn:transform` and result-document files on). Only `XsltCompilerOptions.Security` and a `null` policy start from `Restricted`. So the obvious "configure one thing" pattern is the unsafe one:
+
+```text
+// UNSAFE: replaces the Restricted default by an empty (= Legacy) builder with one tweak
+var bad = new XsltCompilerOptions { Security = new SecurityPolicyBuilder { AllowNetwork = true } };
+
+// SAFE: start from the preset (or edit the default in place)
+var good = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Restricted };
+good.Security.AllowedDirectories.Add("/data/shared");      // the default already is Restricted
+```
+
+Rule of thumb: assigning `new SecurityPolicyBuilder(...)` to `Security` means "I take over everything"; for untrusted input always begin with `SecurityPolicyBuilder.Restricted`. The same warning is in the XML documentation of `SecurityPolicyBuilder`, in the CHANGELOG and in [security-review-2.md](security-review-2.md). A change of this default (obsoleting the constructor or starting from `Restricted`) would be a breaking change and remains an owner decision.
+
+## Edge-case catalogue and enforced limits (SECTEST1)
+
+Tests: `tests/Xslt.Transform.Tests/Security/Hostile/EdgeCaseCatalogueTests.cs`, `PlatformHostilePathTests.cs`, `RepeatedRunStressTests.cs`. All rows are measured on Windows, .NET 10, Release, under the `Restricted` preset unless stated; times are for the test machine.
+
+| Case | Setting / limit | Outcome | Test |
+|---|---|---|---|
+| Catastrophic regex (`^(a+)+$`, `^(a\|aa)+$`, `(a*)*b?c`, nested quantifier groups) in `matches`, `replace`, `tokenize`, `analyze-string`, `xsl:analyze-string` | `Limits.RegexMatchTimeout` (2 s in `Restricted`) | `XSEC0006`, not catchable | `Regex_CatastrophicBacktracking_IsXSEC0006` |
+| Same regex under `Legacy`/`Permissive` | none | unbounded by design (the run lasts as long as the backtracking) | not tested |
+| Invalid quantifier `a{99999999999}` | | `FORX0002` | `Regex_InvalidQuantifier_IsFORX0002` |
+| Pattern with 200 000 nested groups | translator depth and stack check | `XSEC0002` in 40 ms, no stack overflow | `Regex_PatternNestedTooDeeply_IsXSEC0002_NotAStackOverflow` |
+| `format-integer(10^12, 'I')`, `xsl:number value="1e300" format="I"`, 400 digit integers as `a` / `w` | | Roman numerals above the table fall back to decimal; no gigantic string | `Number_*` |
+| `xsl:number level="any"` without `count` on 4 000 sibling elements | | 2 s after the fix (SECTEST1-F2); with `count` it is linear (running counts) | `Number_LevelAny_WithoutCount_OnFourThousandSiblings_IsFast` |
+| `xsl:number level="any"` on 20 000 nodes, no count pattern | `WallClockTimeout` | quadratic by nature; ends in `XSEC0003` at the deadline at worst | `Number_LevelAny_ManyNodes_StaysUnderTheWallClock` |
+| Include/import chain of 100 modules | | works | `Chain_OfOneHundredModules_Works` |
+| Include/import chain deeper than the stack allows (about 1 500 modules on a 1.5 MB stack, about 130 per 256 KB) | stack probe per module | static `XSEC0002`; before SECTEST1-F3 a process-killing stack overflow | `Chain_TooDeepForTheStack_IsXSEC0002_NotAStackOverflow` |
+| Circular include / import | | `XTSE0180` / `XTSE0210` | `Chain_Circular_IsAStaticError` |
+| Include of a module outside the stylesheet directory | `AllowedDirectories` | `XSEC0001` | `Chain_ModuleOutsideTheRoot_IsXSEC0001` |
+| Include "diamond" (every module includes the next twice: 2^n loads) | none | **unbounded**: n = 10 takes 5 s (measured), the doubling per level is extrapolated; finding SECTEST1-F4 | `Chain_Diamond_IsBounded` (skipped, FINDING) |
+| `sort` of 1 000 000 integers / strings | | 1 to 2 s | `Sort_OneMillion*` |
+| `sort` of 2 000 000 items with `MaxSequenceLength` 1 000 000 | `Limits.MaxSequenceLength` | `XSEC0002` (checked at the range) | `Sort_BeyondMaxSequenceLength_IsXSEC0002` |
+| `sort` with a key function over 1 000 000 items | `MaxSteps` 100 000 / `WallClockTimeout` 0.5 s | `XSEC0003` | `Sort_WithExpensiveKey_*` |
+| `xsl:sort` of 200 000 nodes | | under 1 s | `XslSort_TwoHundredThousandNodes_Completes` |
+| Hostile paths: look-alike sibling directories, UNC and device names, alternate data streams, symbolic links, `/proc`, `/dev`, case | roots | `XSEC0001` (reasons in "URI and path policy (SEC7)"); a backslash URI is refused earlier as an invalid URI (`FODC0005` for `doc`, `FOUT1170` for the text readers); reserved device names other than `NUL` are "cannot retrieve" (`FODC0002` / `FOUT1170`): the device is never opened | `PlatformHostilePathTests` |
+
+**Enforced limits, as a statement.** Under `Restricted` the engine enforces, per run: 100 000 000 steps (`XSEC0003`), 5 minutes wall clock (`XSEC0003`), recursion depth 2 000, 10 000 000 nodes, 100 000 000 output characters, 100 000 000 string characters, 10 000 000 sequence items, expression depth 500 (all `XSEC0002`), a regex match budget of 2 s (`XSEC0006`), 10 000 messages, 8 nested transforms. Not limited: the number of modules loaded by include/import (F4), compile time (the compiler honours a `CancellationToken` only), blocking opens of non-regular files (F1, suspected), and everything under `Legacy`/`Permissive`. The static caches that were reviewed are bounded (regex 512 entries, number formats 1 000, schema word sets 1 024). Native stack use is protected by stack probes (RT-13, and the module chain since F3), so a hostile nesting ends in `XSEC0002` rather than killing the process.
+
+**Stress and leak check.** `RepeatedRunStressTests`: one compiled `XsltExecutable` is run on 8 threads (40 runs each as warm-up), then 4 rounds of 8 x 100 further runs (3 200), every run with its own regex (the parameter is part of the pattern, so no pattern repeats) and one of 50 picture strings, and the results checked against each other. The managed heap, measured after forced collections, must grow by less than 16 MB over those 3 200 runs (the assertion); failing runs (`XSEC0003`, 8 threads x 100) leave the executable usable and the heap flat. `SameExecutable_LongRun_MemoryDoesNotTrend` (8 x 2 500 runs, ten samples, behind `XSLT_SLOW_TESTS=1`) looks for a trend. The sharing model is the documented one: the executable is shared, each thread has its own `XsltTransformation`.
+
+### Findings of SECTEST1
+
+| Id | Finding | Status |
+|---|---|---|
+| SECTEST1-F1 | A named pipe (FIFO) below the readable root passes the root check; opening it blocks until a writer appears and no wall clock reaches into `File.Open`. Suspected from the code (Linux only, not run). Fix idea: refuse non-regular files in `AccessScope.Open` | Open, unverified; skipped test `Fifo_BelowTheRoot_DoesNotBlockTheRun` |
+| SECTEST1-F2 | `xsl:number level="any"` without `count` was cubic (`PreviousInDocumentOrder` rescanned the siblings per step): 500 nodes 2 s, 2 000 24 s, 4 000 204 s (20 000 nodes would only end at the 5 minute wall clock) | Fixed (`NumberInstruction.cs`: previous node by index, skipping attributes); 4 000 nodes 2 s |
+| SECTEST1-F3 | A chain of about 3 000 `xsl:include` / `xsl:import` files killed the process with a stack overflow (compile-time recursion in `ModuleLoader`) | Fixed (stack probe per module, static `XSEC0002`) |
+| SECTEST1-F4 | An include/import diamond loads 2^n modules; nothing bounds it (n = 10: 5 s, doubling per level) | Open: needs a module-count limit (a new policy knob); skipped test `Chain_Diamond_IsBounded` |
 
 ## SECREV2: fixes of the second independent review
 
