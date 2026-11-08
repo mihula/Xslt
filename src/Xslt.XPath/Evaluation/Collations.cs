@@ -1,9 +1,7 @@
 using System.Globalization;
 using System.Text;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Evaluation;
+namespace Xslt.XPath;
 
 /// <summary>
 /// A collation as XSLT needs it for xsl:sort, xsl:for-each-group and xsl:key. Besides ordering it can produce a hash key:

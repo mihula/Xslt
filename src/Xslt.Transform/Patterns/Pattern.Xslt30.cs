@@ -182,7 +182,7 @@ internal sealed partial class Pattern
             }
             return false;
         }
-        catch (XPathDynamicException e) when (!global::Xslt.XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   /* XSEC*: a limit violation is not a non-match */
+        catch (XPathDynamicException e) when (!global::Xslt.XPath.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))   /* XSEC*: a limit violation is not a non-match */
         {
             return false;
         }

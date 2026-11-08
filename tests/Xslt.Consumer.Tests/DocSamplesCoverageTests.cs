@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-using Xslt.XPath.Security;
 
 namespace Xslt.Consumer.Tests;
 

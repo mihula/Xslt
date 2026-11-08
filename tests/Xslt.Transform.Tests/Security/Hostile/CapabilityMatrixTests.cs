@@ -1,8 +1,5 @@
 using System.Text.RegularExpressions;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;

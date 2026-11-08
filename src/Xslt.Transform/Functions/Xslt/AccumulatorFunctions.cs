@@ -1,8 +1,6 @@
 using Xslt.Transform.Accumulators;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;

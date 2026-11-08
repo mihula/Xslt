@@ -1,4 +1,3 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions.FunctionItems;

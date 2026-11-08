@@ -1,10 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;

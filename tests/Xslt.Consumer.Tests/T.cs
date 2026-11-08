@@ -1,7 +1,6 @@
 using Xslt.Transform;
 using System.Text;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Serialization31;
 
 namespace Xslt.Consumer.Tests;

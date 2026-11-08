@@ -1,6 +1,4 @@
 using System.Xml.Linq;
-using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using XsltRunner;
 
 namespace XsltRunner.Tests;

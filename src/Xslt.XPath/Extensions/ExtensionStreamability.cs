@@ -1,6 +1,6 @@
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// The streamability a host declares for an extension function (work package EX5). It only informs the streamability analysis of the XSLT

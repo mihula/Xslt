@@ -1,6 +1,5 @@
 using System.Reflection;
 using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Evaluation;

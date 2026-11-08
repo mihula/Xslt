@@ -1,7 +1,4 @@
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests.Extensions;

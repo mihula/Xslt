@@ -6,9 +6,7 @@ using Xslt.Transform.Serialization;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -90,11 +88,11 @@ internal sealed class CompileContext
     /// <summary>SC8: the instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
     public List<XElement>? TypeAttributeUses { get; set; }
 
-    public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.Security.SecurityPolicy? policy = null)
+    public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.SecurityPolicy? policy = null)
     {
         Options = options;
         MaxExpressionDepth = policy?.Limits.MaxExpressionDepth is { } policyDepth ? Math.Min(options.MaxExpressionDepth, policyDepth) : options.MaxExpressionDepth;
-        DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.XPath.Security.SecurityFeatures.DynamicEvaluation));
+        DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.XPath.SecurityFeatures.DynamicEvaluation));
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);

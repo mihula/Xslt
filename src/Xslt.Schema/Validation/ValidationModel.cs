@@ -1,9 +1,9 @@
 using Xslt.Schema.Components;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
-namespace Xslt.Schema.Validation;
+using Xslt.Schema.Validation;
+namespace Xslt.Schema;
 
 /// <summary>How the root of a validated tree (or of a subtree) is assessed (XSD Part 1, 5.2; the XSLT <c>validation</c> attribute without preserve/strip).</summary>
 public enum ValidationMode
@@ -72,10 +72,10 @@ public sealed class SchemaValidatorOptions
     public ValidationMode Mode { get; set; } = ValidationMode.Strict;
     /// <summary>Honour <c>xsi:schemaLocation</c> and <c>xsi:noNamespaceSchemaLocation</c> hints (default off: instance documents are untrusted input).</summary>
     public bool AllowSchemaLocationHints { get; set; }
-    /// <summary>Policy of the loader for hinted schema documents; relative to <see cref="BaseUri"/> (default: <see cref="Loading.SchemaSecurityOptions"/> defaults).</summary>
-    public Loading.SchemaSecurityOptions? Security { get; set; }
+    /// <summary>Policy of the loader for hinted schema documents; relative to <see cref="BaseUri"/> (default: <see cref="SchemaSecurityOptions"/> defaults).</summary>
+    public SchemaSecurityOptions? Security { get; set; }
     /// <summary>Trusted host hook that opens hinted schema documents (bypasses <see cref="Security"/>).</summary>
-    public Loading.SchemaResolver? SchemaResolver { get; set; }
+    public SchemaResolver? SchemaResolver { get; set; }
     /// <summary>Base URI of the instance document: resolves relative hints and is the referrer of the security check.</summary>
     public string? BaseUri { get; set; }
     /// <summary>Insert default and fixed attribute and element values (default true).</summary>

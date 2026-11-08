@@ -11,7 +11,7 @@ public sealed partial class XsltCompilerOptions
     /// <summary>Stops the compilation (XSEC0004) when its token was cancelled; one flag read when it cannot be.</summary>
     internal void ThrowIfCancelled()
     {
-        if (CompileToken.IsCancellationRequested) throw XPath.Security.SecurityPolicyException.Cancelled("The compilation was cancelled");
+        if (CompileToken.IsCancellationRequested) throw XPath.SecurityPolicyException.Cancelled("The compilation was cancelled");
     }
 
     /// <summary>

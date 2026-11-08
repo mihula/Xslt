@@ -8,9 +8,7 @@ using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
 using Xslt.Transform.Whitespace;
 using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform;

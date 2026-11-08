@@ -1,5 +1,3 @@
-using Xslt.XPath.Extensions;
-using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
 namespace XsltRunner;

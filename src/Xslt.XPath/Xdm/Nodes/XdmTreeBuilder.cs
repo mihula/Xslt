@@ -3,7 +3,7 @@ using System.Xml;
 using Xslt.XPath.Schema;
 
 
-namespace Xslt.XPath.Xdm.Nodes;
+namespace Xslt.XPath.Xdm;
 
 /// <summary>Options of <see cref="XdmTreeBuilder"/> and its parsing helpers.</summary>
 public sealed class XdmTreeBuilderOptions
@@ -158,7 +158,7 @@ public sealed class XdmTreeBuilder
         long defaultBudget = long.MaxValue;
         while (reader.Read())
         {
-            if (_count > maxNodes) throw Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The document has more than {maxNodes} nodes (MaxNodes)");
+            if (_count > maxNodes) throw Xslt.XPath.SecurityPolicyException.LimitExceeded($"The document has more than {maxNodes} nodes (MaxNodes)");
             switch (reader.NodeType)
             {
                 case XmlNodeType.Element:
@@ -490,7 +490,7 @@ public sealed class XdmTreeBuilder
         return i;
     }
 
-    private void TooManyNodes() => throw Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The tree has more than {_maxNodes} nodes (MaxNodes)");
+    private void TooManyNodes() => throw Xslt.XPath.SecurityPolicyException.LimitExceeded($"The tree has more than {_maxNodes} nodes (MaxNodes)");
 
     private void SetMisc(int i, string value)
     {

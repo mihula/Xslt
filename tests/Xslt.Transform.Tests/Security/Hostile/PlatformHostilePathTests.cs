@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Xslt.XPath;
-using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 

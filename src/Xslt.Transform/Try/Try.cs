@@ -4,7 +4,6 @@ using Xslt.Transform.Instructions;
 using Xslt.Transform.Output;
 using Xslt.Transform.Populated;
 using Xslt.Transform.Runtime;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 

@@ -45,7 +45,7 @@ public sealed class XQueryCompiler
     /// <c>fn:doc</c>, <c>fn:doc-available</c>, <c>fn:unparsed-text*</c> and <c>fn:json-doc</c> when no resolver answers, and the evaluation limits. A policy on the
     /// <see cref="XQueryContext"/> or <see cref="DynamicContext"/> given to a run takes precedence. A host <see cref="XQueryContext.DocumentResolver"/> stays trusted.
     /// </summary>
-    public XPath.Security.SecurityPolicy? Security { get; set; }
+    public XPath.SecurityPolicy? Security { get; set; }
 
     /// <summary>
     /// The host extension functions the compiled queries can call (EX6), or null for none (the default: nothing is registered, nothing is allocated). Same semantics as
@@ -53,7 +53,7 @@ public sealed class XQueryCompiler
     /// <c>declare function ns:f($x) external;</c> binds by name and arity to a function of the set (XPST0017 when there is none). Imported library modules see the same set. A module
     /// loaded by <c>fn:load-xquery-module</c> sees only the functions flagged <c>VisibleInDynamicEvaluation</c>, as <c>xsl:evaluate</c> does.
     /// </summary>
-    public XPath.Extensions.ExtensionFunctionSet? ExtensionFunctions { get; set; }
+    public XPath.ExtensionFunctionSet? ExtensionFunctions { get; set; }
 
     private StaticContext EffectiveStatic() =>
         ExtensionFunctions is { Functions.Count: > 0 } set && !StaticContext.ExtensionFunctions.Contains(set) ? StaticContext.WithExtensionFunctions(set) : StaticContext;
@@ -132,7 +132,7 @@ public sealed class XQueryCompiler
         new() { StaticContext = StaticContext.WithBaseUri(baseUri), Security = Security, ExtensionFunctions = ExtensionFunctions, _moduleResolver = _moduleResolver, HostScope = HostScope };
 
     /// <summary>
-    /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.Security.SecurityPolicyException"/>
+    /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties
     /// are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
     /// </summary>
@@ -181,7 +181,7 @@ public sealed class XQueryExecutable
     internal XQueryExecutable(QueryModule module, ModuleProgram program) { _module = module; _program = program; }
 
     /// <summary>The policy of the compiler that made this query; applied to runs whose context carries none (each run gets its own document cache).</summary>
-    public XPath.Security.SecurityPolicy? Security { get; internal init; }
+    public XPath.SecurityPolicy? Security { get; internal init; }
 
     /// <summary>The loader of <c>fn:load-xquery-module</c> for runs of this query: the compiler's module resolver and policy (an explicit loader on the run's context wins).</summary>
     internal XQueryModuleHost? ModuleHost { get; init; }
@@ -202,7 +202,7 @@ public sealed class XQueryExecutable
         if (c.SecurityState is not XPath.Security.RootedSecurityState)
         {
             if ((c.Security ?? Security) is { } policy) c.SetRootedSecurity(policy, RootBaseUri, HostScope);
-            else c.SetRootedSecurity(XPath.Security.SecurityPolicy.Legacy, RootBaseUri, HostScope, isDefault: true);   // SEC10b: the default access rules, never an unpoliced read
+            else c.SetRootedSecurity(XPath.SecurityPolicy.Legacy, RootBaseUri, HostScope, isDefault: true);   // SEC10b: the default access rules, never an unpoliced read
         }
         c.AttachBudget(token);
     }
@@ -344,7 +344,7 @@ public sealed class XQueryExecutable
     /// <summary>
     /// As <see cref="Evaluate(IItem?, IReadOnlyDictionary{QName, ISequence}?)"/> under <paramref name="policy"/> (overrides that of the compiler for this run) and a cancellation <paramref name="token"/>.
     /// </summary>
-    public XdmSequence Evaluate(IItem? contextItem, XPath.Security.SecurityPolicy policy, CancellationToken token = default, IReadOnlyDictionary<QName, ISequence>? externals = null)
+    public XdmSequence Evaluate(IItem? contextItem, XPath.SecurityPolicy policy, CancellationToken token = default, IReadOnlyDictionary<QName, ISequence>? externals = null)
     {
         ArgumentNullException.ThrowIfNull(policy);
         return Evaluate(new XQueryContext { ContextItem = contextItem, Variables = externals, Security = policy }, token);
@@ -373,7 +373,7 @@ public sealed class XQueryContext
     public Func<string?, ISequence?>? CollectionResolver { get; set; }
 
     /// <summary>The security policy of this run (overrides that of the compiler); null: the compiler's, if any. See <see cref="XQueryCompiler.Security"/>.</summary>
-    public XPath.Security.SecurityPolicy? Security { get; set; }
+    public XPath.SecurityPolicy? Security { get; set; }
 
     /// <summary>The dynamic context this wrapper stands for.</summary>
     public DynamicContext CreateDynamicContext()

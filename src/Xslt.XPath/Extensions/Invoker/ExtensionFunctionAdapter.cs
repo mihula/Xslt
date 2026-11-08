@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Xslt.XPath;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;

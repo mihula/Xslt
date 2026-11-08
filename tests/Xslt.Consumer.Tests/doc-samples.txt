@@ -1,6 +1,6 @@
 # Fingerprints of the C# blocks of the documents (generated, see DocSamplesCoverageTests). file | block | sha256 prefix | first line
 CHANGELOG.md | 1 | 28952c577dbc5f4c | var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };       // the behaviour before this change
-README.md | 1 | 182bbbe4e26ed781 | using Xslt.XPath.Evaluation;
+README.md | 1 | 61946af686de984e | using Xslt.XPath;
 README.md | 2 | 8ad1dc351a68760a | using Xslt.Transform;
 README.md | 3 | e511f40e0afdaadd | var total = XPathExpression.Compile("sum(/library/book/price)");
 README.md | 4 | 6d4d265b74e2f868 | var sc = StaticContext.Default.WithVariableNames("minYear");
@@ -53,12 +53,12 @@ docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new Xslt
 docs/security.md | 1 | 62aa976d8d666056 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
 docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file as before
 docs/streaming-analysis.md | 1 | 3c77fb66b65f1a65 | // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
-docs/streaming.md | 1 | e5baa2b3db9c8a05 | using Xslt.XPath.Xdm;
+docs/streaming.md | 1 | 2fbdc25b1fc13460 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 4 | 4621da4a4aa48308 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 5 | 97371a81a027686a | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { StripWhitespace = true }))
-docs/streaming.md | 6 | d95866cad00774fa | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
+docs/streaming.md | 6 | 802a67c814d2fbd1 | using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuffering = true }))
 docs/xdm.md | 1 | 9ba18d9c4be1768b | XdmSequence empty = [];
 docs/xdm.md | 2 | 6325f317b0508e00 | var b = new XdmSequence.Builder();
 docs/xdm.md | 3 | e88957db961b3e8d | ISequence legacy = three.ToSequence();
@@ -67,7 +67,7 @@ docs/xdm.md | 5 | b2035182af4f1b11 | static string Eval(string xpath) => string.
 docs/xdm.md | 6 | 058f8c3b88161bf2 | var d = XsDate.Parse("2024-02-29+01:00");
 docs/xdm.md | 7 | a12a1c25d7624c20 | var b = new XdmTreeBuilder("urn:base");
 docs/xdm.md | 8 | c92b73b7dd3ccf5c | XdmDocument doc = XdmTreeBuilder.Parse("<r xmlns:p='urn:p'><a id='1'>x</a><a id='2'>y<!--c--></a><p:b/></r>");
-src/Xslt.Transform/README.nuget.md | 1 | 822dfb5ef78d8d45 | using Xslt.Transform;
-src/Xslt.Transform/README.nuget.md | 2 | e6547c91dd297bed | using Xslt.XPath.Extensions;
-src/Xslt.XPath/README.nuget.md | 1 | d30db2d6c2b93471 | using Xslt.XPath.Evaluation;
-src/Xslt.XPath/README.nuget.md | 2 | 58e2cfa50f7415bf | using Xslt.XPath.Extensions;
+src/Xslt.Transform/README.nuget.md | 1 | e351c96548e515c6 | using Xslt.Transform;
+src/Xslt.Transform/README.nuget.md | 2 | 0d56c8d6c6382df6 | using Xslt.XPath;
+src/Xslt.XPath/README.nuget.md | 1 | 35bc1e8fbf8f28df | using Xslt.XPath;
+src/Xslt.XPath/README.nuget.md | 2 | 2f00600b51add37e | using Xslt.XPath;

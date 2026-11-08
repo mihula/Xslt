@@ -38,7 +38,7 @@ public class EngineBugTests
     public void EmbeddedStylesheet_AncestorXpathDefaultNamespaceHasNoEffect()
     {
         var t = T.Compile(Embedding, baseUri: "file:///test/embed.xml#s").CreateTransformation();
-        t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc><item/></doc>").Root;
+        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc><item/></doc>").Root;
         var r = t.Transform();
         Assert.Equal("<out xmlns:foo=\"urn:foo\"><item/></out>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
@@ -48,7 +48,7 @@ public class EngineBugTests
     {
         string doc = Embedding.Replace("<out>", "<out xmlns:foo=\"urn:foo\">");
         var t = T.Compile(doc, baseUri: "file:///test/embed.xml#s").CreateTransformation();
-        t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
         var r = t.Transform();
         Assert.Equal("<out xmlns:foo=\"urn:foo\"/>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }

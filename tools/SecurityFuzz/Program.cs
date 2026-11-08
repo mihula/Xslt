@@ -1,5 +1,5 @@
 using System.Globalization;
-using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace SecurityFuzz;
 

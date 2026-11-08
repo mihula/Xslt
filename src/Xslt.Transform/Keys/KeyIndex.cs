@@ -1,3 +1,4 @@
+using Xslt.XPath;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Sorting;
 using Xslt.Transform.Templates;

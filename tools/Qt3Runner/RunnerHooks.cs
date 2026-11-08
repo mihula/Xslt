@@ -1,7 +1,5 @@
 using System.Text;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Qt3Runner;
@@ -15,8 +13,8 @@ internal static class RunnerHooks
         dyn.UnparsedTextResolver = new FileTextResolver(env);
         dyn.XmlParser = new XmlHook();
         // SEC10b: the conformance suites test the functions, not the default policy: they name Permissive (any local file, dynamic code on, no limits) explicitly.
-        dyn.Security = Xslt.XPath.Security.SecurityPolicy.Permissive;
-        Xslt.Transform.XsltFnTransform.Register(Xslt.XPath.Security.SecurityPolicy.Permissive);
+        dyn.Security = Xslt.XPath.SecurityPolicy.Permissive;
+        Xslt.Transform.XsltFnTransform.Register(Xslt.XPath.SecurityPolicy.Permissive);
     }
 
     /// <summary>

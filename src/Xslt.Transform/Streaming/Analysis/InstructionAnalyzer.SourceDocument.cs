@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Xslt.Transform.Compilation;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Streaming.Analysis;
 

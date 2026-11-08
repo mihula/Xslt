@@ -75,7 +75,7 @@ internal enum ComputedKind { Element, Attribute, Document, Text, Comment, Proces
 
 /// <summary><c>element name { content }</c> and friends: <c>Name</c> for a literal name, <c>NameExpr</c> for <c>{ expr }</c> (both null for document/text/comment).</summary>
 /// <remarks><c>EnclosingScope</c> (element constructors) is the namespaces declared by the enclosing direct constructors, as for <see cref="DirElem"/>. <c>InScope</c> is a snapshot of the parse-time namespaces (prolog declarations and enclosing direct-constructor <c>xmlns</c> scopes) taken when <c>NameExpr</c> is present: a string name is resolved with it at run time.</remarks>
-internal sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content, Xslt.XPath.Parsing.StaticNamespaces? InScope = null, NamespaceDecl[]? EnclosingScope = null) : XQueryExpr;
+internal sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr? NameExpr, Expr? Content, Xslt.XPath.StaticNamespaces? InScope = null, NamespaceDecl[]? EnclosingScope = null) : XQueryExpr;
 
 /// <summary>String constructor <c>``[ text `{ expr }` text ]``</c> (the parser may desugar it to concatenation).</summary>
 internal sealed record StringConstructor(Expr[] Parts) : XQueryExpr;

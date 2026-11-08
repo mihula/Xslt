@@ -1,10 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
 using Xslt.XPath;
 

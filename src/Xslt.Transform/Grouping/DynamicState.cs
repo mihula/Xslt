@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Xslt.Transform.Keys;
 using Xslt.Transform.Runtime;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 

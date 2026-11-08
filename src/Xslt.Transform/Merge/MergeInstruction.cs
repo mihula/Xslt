@@ -6,9 +6,7 @@ using Xslt.Transform.Modes;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Sorting;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Merge;

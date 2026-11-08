@@ -1,6 +1,5 @@
 using System.Globalization;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Path = Xslt.XPath.Ast.Path;
 using Range = Xslt.XPath.Ast.Range;

@@ -3,7 +3,6 @@ using Xslt.Transform.Compilation;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Templates;
 using Xslt.Transform.Variables;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 

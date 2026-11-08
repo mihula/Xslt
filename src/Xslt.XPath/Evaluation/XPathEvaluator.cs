@@ -854,7 +854,7 @@ internal static partial class XPathEvaluator
             if (sv.Count == 0) return ca.AllowEmpty;
             if (sv.Count > 1) return false;
             try { AtomicTypes.CastToStamp(Atomics.AtomizeItem(sv[0]), c); return true; }
-            catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }   // RT-09: a policy limit is not "cannot be cast"
+            catch (XPathDynamicException e) when (e is not SecurityPolicyException) { return false; }   // RT-09: a policy limit is not "cannot be cast"
         }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(ca.Target, out var listItem))
         {
@@ -863,7 +863,7 @@ internal static partial class XPathEvaluator
             if (lv.Count == 0) return ca.AllowEmpty;
             if (lv.Count > 1) return false;
             try { AtomicTypes.CastToList(Atomics.AtomizeItem(lv[0]), listItem, c); return true; }
-            catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }
+            catch (XPathDynamicException e) when (e is not SecurityPolicyException) { return false; }
         }
         bool numeric = AtomicTypes.IsNumericUnion(ca.Target);
         XsType target = XsType.Double;
@@ -885,7 +885,7 @@ internal static partial class XPathEvaluator
             CastAtomic(a, target, c);
             return true;
         }
-        catch (XPathDynamicException e) when (e is not Security.SecurityPolicyException) { return false; }
+        catch (XPathDynamicException e) when (e is not SecurityPolicyException) { return false; }
     }
 
     /// <summary>XPath 2.0 F&amp;O 17.1.1: a cast to xs:QName accepts only an xs:QName or a string literal operand.</summary>

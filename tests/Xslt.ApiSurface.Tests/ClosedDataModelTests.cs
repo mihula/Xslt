@@ -9,7 +9,7 @@ namespace Xslt.ApiSurface.Tests;
 /// </summary>
 public class ClosedDataModelTests
 {
-    private static readonly Assembly XPath = typeof(Xslt.XPath.Evaluation.XPathExpression).Assembly;
+    private static readonly Assembly XPath = typeof(Xslt.XPath.XPathExpression).Assembly;
 
     [Fact]
     public void ISequence_has_an_internal_abstract_member()

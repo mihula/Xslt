@@ -1,8 +1,6 @@
-using Xslt.Schema.Validation;
 using Xslt.XPath;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Schema;
 

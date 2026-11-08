@@ -8,10 +8,8 @@
 using System.Globalization;
 using System.Text;
 using Xslt.Schema;
-using Xslt.Schema.Loading;
-using Xslt.Schema.Validation;
 using Xslt.Transform;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Streaming;
 
 string baseDir = AppContext.BaseDirectory;

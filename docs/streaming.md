@@ -20,7 +20,6 @@ This is **not** XSLT 3.0 streaming execution (the static analysis lives in the X
 
 ```csharp
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
 
 const string xml = """
@@ -155,7 +154,7 @@ using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuf
         if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order") && c.GetAttribute("id") == "o1")
         {
             XdmDocument frag = c.Current.Materialize();
-            var r = Xslt.XPath.Evaluation.XPathExpression
+            var r = Xslt.XPath.XPathExpression
                 .Compile("order/total * 2, order/note/preceding-sibling::total/string()").Evaluate(frag.Root);
             Console.WriteLine(string.Join(", ", r.Select(i => i.StringValue)));
             break;

@@ -1,10 +1,10 @@
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Evaluation;
+using Xslt.XPath.Evaluation;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Static evaluation context: namespace bindings, function library, base URI, default collation and

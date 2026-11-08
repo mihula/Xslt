@@ -1,4 +1,5 @@
-namespace Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm.Nodes;
+namespace Xslt.XPath.Xdm;
 
 /// <summary>Lightweight handle (document + index) onto a node of an <see cref="XdmDocument"/>. Equality is by (document, index).</summary>
 public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>

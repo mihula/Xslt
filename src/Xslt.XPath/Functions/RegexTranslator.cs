@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions;
 

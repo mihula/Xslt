@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions.Formatting;

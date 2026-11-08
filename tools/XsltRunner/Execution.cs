@@ -1,10 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Xml;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace XsltRunner;

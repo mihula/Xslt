@@ -1,8 +1,6 @@
 using System.Xml.Linq;
 using Xslt.Transform.Compilation;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -40,7 +38,7 @@ internal static class UseWhen
             foreach (var (name, value) in StaticVariables(cc)) dc.SetVariable(name, value);
             // A static expression runs under the policy of the compilation: what fn:doc, fn:unparsed-text*, fn:json-doc and fn:transform read is below the directory of the module
             // (not of an xml:base) and the directories of the policy; in the stylesheet of a nested run, below the roots of its caller. The scope is built on the first read.
-            var policy = cc.Options.Security?.Build() ?? global::Xslt.XPath.Security.SecurityPolicy.Restricted;
+            var policy = cc.Options.Security?.Build() ?? global::Xslt.XPath.SecurityPolicy.Restricted;
             dc.SetRootedSecurity(policy, el.Document?.BaseUri is { Length: > 0 } module ? module : null, Functions.NestedCompilation.ScopeOf(cc.Options, policy));
             // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
             if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(policy, null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;

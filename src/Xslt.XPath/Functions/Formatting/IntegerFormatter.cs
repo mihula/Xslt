@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Text.RegularExpressions;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Functions.Formatting;
 

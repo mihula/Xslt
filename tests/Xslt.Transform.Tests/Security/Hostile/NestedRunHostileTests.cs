@@ -1,5 +1,3 @@
-using Xslt.XPath.Security;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 

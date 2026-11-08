@@ -2,7 +2,6 @@ using System.Xml.Linq;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Whitespace;
 

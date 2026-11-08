@@ -1,12 +1,8 @@
 using System.Globalization;
 using System.Text;
 using SequenceType = Xslt.XPath.Ast.SequenceType;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Acme.Functions

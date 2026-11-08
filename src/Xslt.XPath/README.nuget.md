@@ -16,9 +16,8 @@ XQuery is in the separate `Xslt.XQuery` package; this package evaluates XPath on
 ## Quick example
 
 ```csharp
-using Xslt.XPath.Evaluation;
+using Xslt.XPath;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 const string xml = """
     <library>
@@ -42,7 +41,7 @@ A compiled `XPathExpression` is immutable and thread-safe.
 Register your own C# functions and call them from XPath (and XSLT) as `acme:slug($s)`. Nothing is callable unless you register it; the set is immutable and thread-safe.
 
 ```csharp
-using Xslt.XPath.Extensions;
+using Xslt.XPath;
 
 var functions = new ExtensionFunctionSetBuilder()
     .Namespace("urn:acme:fn", ns => ns

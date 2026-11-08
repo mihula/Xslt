@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
+using Xslt.XPath.Xdm;
 using Xslt.Schema;
-using Xslt.Schema.Loading;
-using Xslt.Schema.Validation;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Qt3Runner;
 

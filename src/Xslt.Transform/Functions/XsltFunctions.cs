@@ -58,7 +58,7 @@ internal static class XsltFunctions
     }
 
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>
-    private static ISequence Current(Xslt.XPath.Evaluation.DynamicContext c)
+    private static ISequence Current(Xslt.XPath.DynamicContext c)
     {
         // XSLT 3.0: a dynamic call of current#0 is a dynamic error.
         if (c.InvokedThroughItem is { Local: "current" } via && via.Namespace == FunctionLibrary.FnNamespace)

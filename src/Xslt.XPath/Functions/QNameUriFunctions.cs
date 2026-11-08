@@ -1,8 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Functions;
 
@@ -125,7 +123,7 @@ internal static class QNameUriFunctions
             string? uri = Conv.StringOpt(a[0], "fn:doc-available");
             if (uri == null) return XsBoolean.False;
             try { return XsBoolean.Of(LoadDocument(c, uri, "fn:doc-available") != null); }
-            catch (XPathDynamicException e) when (!Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode) || c.SecurityState is not { XsltRun: false, Implicit: false }) { return XsBoolean.False; }   // XPath-only and XQuery: a policy denial aborts, it is not "unavailable"
+            catch (XPathDynamicException e) when (!SecurityErrorCodes.IsSecurityCode(e.ErrorCode) || c.SecurityState is not { XsltRun: false, Implicit: false }) { return XsBoolean.False; }   // XPath-only and XQuery: a policy denial aborts, it is not "unavailable"
         });
         l.RegisterFn("document-uri", 1, 1, static (_, a) =>
         {

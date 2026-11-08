@@ -33,8 +33,8 @@ Xslt.Transform.StreamingExecutionStatus | public const Xslt.Transform.StreamingE
 Xslt.Transform.XdmResult | public sealed class Xslt.Transform.XdmResult
 Xslt.Transform.XdmResult | public Xslt.XPath.Serialization31.SerializationParameters Serialization { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.ISequence ResultSequence { get; }
-Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.Nodes.XdmDocument Document { get; }
-Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.Nodes.XdmNode Root { get; }
+Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.XdmDocument Document { get; }
+Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.XdmNode Root { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.XdmSequence Items { get; }
 Xslt.Transform.XdmResult | public bool IsStreamed { get; }
 Xslt.Transform.XdmResult | public string Serialize()
@@ -52,13 +52,13 @@ Xslt.Transform.XsltCompilerOptions | public sealed class Xslt.Transform.XsltComp
 Xslt.Transform.XsltCompilerOptions | public System.Collections.Generic.IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; }
 Xslt.Transform.XsltCompilerOptions | public System.Func<System.Uri, System.IO.Stream> StylesheetResolver { get; set; }
 Xslt.Transform.XsltCompilerOptions | public System.Func<string, System.Collections.Generic.IEnumerable<Xslt.Transform.XsltPackageSource>> PackageResolver { get; set; }
-Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.Loading.SchemaResolver SchemaResolver { get; set; }
+Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.SchemaResolver SchemaResolver { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.XsdSchemaSet SchemaSet { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.MultipleMatchPolicy OnMultipleMatch { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.PackageVersionPolicy PackageVersionPolicy { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.XsltProcessorVersion ProcessorVersion { get; set; }
-Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Extensions.ExtensionFunctionSet ExtensionFunctions { get; set; }
-Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
+Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.ExtensionFunctionSet ExtensionFunctions { get; set; }
+Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool AllowDynamicEvaluation { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool EnableAssertions { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool RequireStreamedExecution { get; set; }
@@ -77,7 +77,7 @@ Xslt.Transform.XsltExecutable | public Xslt.Transform.XdmResult Transform(Xslt.X
 Xslt.Transform.XsltExecutable | public Xslt.Transform.XsltTransformation CreateTransformation()
 Xslt.Transform.XsltFnTransform | public static class Xslt.Transform.XsltFnTransform
 Xslt.Transform.XsltFnTransform | public static void Register()
-Xslt.Transform.XsltFnTransform | public static void Register(Xslt.XPath.Security.SecurityPolicy policy)
+Xslt.Transform.XsltFnTransform | public static void Register(Xslt.XPath.SecurityPolicy policy)
 Xslt.Transform.XsltPackageSource | public sealed class Xslt.Transform.XsltPackageSource : System.IEquatable<Xslt.Transform.XsltPackageSource>
 Xslt.Transform.XsltPackageSource | public System.Func<System.IO.Stream> Open { get; init; }
 Xslt.Transform.XsltPackageSource | public System.Uri BaseUri { get; init; }
@@ -120,7 +120,7 @@ Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform()
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform(System.Threading.CancellationToken cancellationToken)
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltStreamingStats StreamingStats { get; }
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltTransformation SetParameter(string name, Xslt.XPath.Xdm.ISequence value)
-Xslt.Transform.XsltTransformation | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
+Xslt.Transform.XsltTransformation | public Xslt.XPath.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.IItem InitialContextItem { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.ISequence InitialMatchSelection { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.QName? InitialFunction { get; set; }

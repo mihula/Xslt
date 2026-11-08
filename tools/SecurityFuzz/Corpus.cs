@@ -1,10 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
-using Xslt.XPath.Security;
 
 namespace SecurityFuzz;
 

@@ -1,8 +1,6 @@
 using System.Text;
 using Xslt.XPath.Security;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Functions.Misc31;
 
@@ -105,7 +103,7 @@ internal static class StringFunctions31
     private static string NodeId(INode node) => node switch
     {
         XdmNode x => $"d{x.Document.Id}n{x.Index}",
-        Xdm.Nodes.NamespaceNode ns => NodeId(ns.Element) + "ns" + (ns.Prefix.Length == 0 ? "_default" : ns.Prefix.Replace('.', '_').Replace('-', '_')),
+        NamespaceNode ns => NodeId(ns.Element) + "ns" + (ns.Prefix.Length == 0 ? "_default" : ns.Prefix.Replace('.', '_').Replace('-', '_')),
         _ => throw new InvalidOperationException("Unknown node implementation"),
     };
 }

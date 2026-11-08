@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Serialization31;
 

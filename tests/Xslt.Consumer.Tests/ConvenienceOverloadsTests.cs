@@ -1,12 +1,8 @@
 using System.Text;
 using Xslt.Schema;
-using Xslt.Schema.Validation;
 using Xslt.Transform;
 using Xslt.XPath;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XQuery;
 
 namespace Xslt.Consumer.Tests;

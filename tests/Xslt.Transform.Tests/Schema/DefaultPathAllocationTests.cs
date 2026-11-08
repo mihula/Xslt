@@ -1,6 +1,6 @@
 using System.Text;
 using Xunit.Abstractions;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Tests.Schema;
 

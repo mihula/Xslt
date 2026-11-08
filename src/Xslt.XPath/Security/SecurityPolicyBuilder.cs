@@ -1,4 +1,4 @@
-namespace Xslt.XPath.Security;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Mutable builder of the immutable <see cref="SecurityPolicy"/>, shared by XSLT, XQuery and schema loading: XML parsing limits, which resources the built-in loaders may read and where

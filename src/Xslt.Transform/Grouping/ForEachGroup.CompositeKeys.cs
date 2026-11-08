@@ -1,3 +1,4 @@
+using Xslt.XPath;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 

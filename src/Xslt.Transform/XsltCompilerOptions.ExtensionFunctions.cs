@@ -1,4 +1,4 @@
-using Xslt.XPath.Extensions;
+using Xslt.XPath;
 
 namespace Xslt.Transform;
 

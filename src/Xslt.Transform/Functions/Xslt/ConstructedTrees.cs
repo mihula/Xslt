@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Functions.Defined;
 

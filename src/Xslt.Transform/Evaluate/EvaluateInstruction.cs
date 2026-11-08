@@ -4,11 +4,8 @@ using Xslt.Transform.Functions.Defined;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Variables;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Evaluate;
@@ -80,7 +77,7 @@ internal sealed class EvaluateInstruction : Instruction
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new EvaluateInstruction(cc, el, scope);
 
     private static FunctionLibrary BuildLibrary(FunctionLibrary full, Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> userFunctions,
-        XPath.Extensions.ExtensionFunctionSet? hostFunctions)
+        XPath.ExtensionFunctionSet? hostFunctions)
     {
         var lib = FunctionLibrary.Default31.Clone();
         foreach (string local in AllowedFunctions)

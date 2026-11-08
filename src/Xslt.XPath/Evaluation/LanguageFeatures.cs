@@ -1,4 +1,4 @@
-namespace Xslt.XPath.Evaluation;
+namespace Xslt.XPath;
 
 /// <summary>
 /// The XPath language level an expression is compiled under (docs/architecture.md, "Language versions and function modules").

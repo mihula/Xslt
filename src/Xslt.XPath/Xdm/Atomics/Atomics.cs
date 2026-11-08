@@ -42,12 +42,12 @@ internal static partial class Atomics
     /// </summary>
     public static void AtomizeInto(INode node, ref Seq.Builder b)
     {
-        if (node is Nodes.XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn)) Nodes.TypedAtomization.Append(xn, ref b);
+        if (node is XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn)) Nodes.TypedAtomization.Append(xn, ref b);
         else b.Add(node.TypedValue);
     }
 
     /// <summary>True for an element or attribute of a schema-annotated tree: its typed value can be several values (a list type) or none (nilled, empty content), so a caller that needs "one value per item" must use <see cref="AtomizeInto"/>.</summary>
-    internal static bool IsTyped(IItem item) => item is Nodes.XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn);
+    internal static bool IsTyped(IItem item) => item is XdmNode { Document.Annotations: not null } xn && Nodes.TypedAtomization.IsAnnotated(xn);
 
     public static IAtomicValue[] Atomize(ISequence seq)
     {
@@ -232,7 +232,7 @@ internal static partial class Atomics
     }
 
     /// <summary>Cast of an untyped value to xs:QName with the in-scope namespaces of the expression (general comparison, XPath 2.0 3.5.2).</summary>
-    private static XsQName CastToQName(string s, Parsing.StaticNamespaces ns)
+    private static XsQName CastToQName(string s, StaticNamespaces ns)
     {
         s = Trim(s);
         int c = s.IndexOf(':');
@@ -693,7 +693,7 @@ internal static partial class Atomics
     /// Value comparison (<c>eq ne lt le gt ge</c>). Strings (and anyURI/untypedAtomic compared as strings) are compared with
     /// <paramref name="collation"/>, the codepoint collation when null.
     /// </summary>
-    internal static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null, bool binaryOrdering = false)
+    internal static bool ValueCompare(BinaryOp op, IAtomicValue a, IAtomicValue b, XPathCollation? collation = null, bool binaryOrdering = false)
     {
         if (op < BinaryOp.ValEq || op > BinaryOp.ValGe) throw new ArgumentException("Not a value comparison operator", nameof(op));
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtValueCompare(op, a, b);
@@ -735,7 +735,7 @@ internal static partial class Atomics
         _ => throw new ArgumentException("Not a general comparison operator", nameof(op)),
     };
 
-    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, Evaluation.XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false, Security.ExecutionBudget? budget = null)
+    internal static bool GeneralCompare(BinaryOp op, ISequence a, ISequence b, XPathCollation? collation = null, bool aIsStable = false, bool bIsStable = false, StaticNamespaces? namespaces = null, bool binaryOrdering = false, Security.ExecutionBudget? budget = null)
     {
         var vop = ToValueOp(op);
         if (ContainsArray(a)) { a = AtomizeToSequence(a); aIsStable = false; }
@@ -775,7 +775,7 @@ internal static partial class Atomics
     /// sides are all integers or all string-like (see <see cref="AtomIndex"/>), where no type error can occur and equality is hash
     /// equality; returns false (and the caller scans pairwise) otherwise.
     /// </summary>
-    private static bool TryIndexedEquals(ISequence a, int na, ISequence b, int nb, Evaluation.XPathCollation? collation, bool aIsStable, bool bIsStable, out bool result)
+    private static bool TryIndexedEquals(ISequence a, int na, ISequence b, int nb, XPathCollation? collation, bool aIsStable, bool bIsStable, out bool result)
     {
         result = false;
         bool bigIsB = nb >= na;
@@ -818,7 +818,7 @@ internal static partial class Atomics
     }
 
     /// <summary>One pair of a general comparison: apply the XPath 2.0 untypedAtomic conversion rules, then value-compare.</summary>
-    internal static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, Evaluation.XPathCollation? collation = null, Parsing.StaticNamespaces? namespaces = null, bool binaryOrdering = false)
+    internal static bool GeneralPair(BinaryOp valueOp, IAtomicValue x, IAtomicValue y, XPathCollation? collation = null, StaticNamespaces? namespaces = null, bool binaryOrdering = false)
     {
         // Fast paths for the overwhelmingly common pairs (no untypedAtomic conversion, no promotion, nothing that can raise).
         if (x is XsInteger xi && y is XsInteger yi)
@@ -846,7 +846,7 @@ internal static partial class Atomics
         return ValueCompare(valueOp, x, y, collation, binaryOrdering);
     }
 
-    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other, Parsing.StaticNamespaces? namespaces = null) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
+    private static IAtomicValue ConvertUntyped(XsUntypedAtomic u, IAtomicValue other, StaticNamespaces? namespaces = null) => other is XsBinary ? Cast(u, other.Type) : Category(other) switch
     {
         Cat.Numeric => Cast(u, XsType.Double),
         Cat.Str => new XsString(u.Value),
@@ -858,7 +858,7 @@ internal static partial class Atomics
     };
 
     /// <summary>Total order for order by / min / max. NaN sorts before every other number (and equals NaN). Strings by code point.</summary>
-    public static int Compare(IAtomicValue a, IAtomicValue b, Evaluation.XPathCollation? collation = null)
+    public static int Compare(IAtomicValue a, IAtomicValue b, XPathCollation? collation = null)
     {
         if (IsDateTimeFamily(a.Type) || IsDateTimeFamily(b.Type)) return DtCompare(a, b);
         if (a is XsBinary ba && b is XsBinary bb && ba.Type == bb.Type) return Math.Sign(ba.Bytes.SequenceCompareTo(bb.Bytes));

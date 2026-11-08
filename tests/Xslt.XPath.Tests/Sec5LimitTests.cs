@@ -1,7 +1,4 @@
 using System.Diagnostics;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
-using Xslt.XPath.Security;
 using Xslt.XPath.Tests.Functions31;
 using Xslt.XPath.Xdm;
 

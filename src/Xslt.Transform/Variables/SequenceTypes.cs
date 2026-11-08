@@ -1,7 +1,5 @@
 using Xslt.Transform.Compilation;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Schema;
 using Xslt.XPath;

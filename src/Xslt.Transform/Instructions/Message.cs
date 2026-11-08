@@ -3,7 +3,6 @@ using System.Xml.Linq;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Runtime;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -25,7 +24,7 @@ internal static class ErrorCodes
     public static void MarkUncatchable(Exception e) => Uncatchable.AddOrUpdate(e, e);
 
     public static bool IsCatchable(Exception e) =>
-        !(e is XPathErrorException x && XPath.Security.SecurityErrorCodes.IsSecurityCode(x.ErrorCode))   // XSEC*: policy and limit violations abort the run
+        !(e is XPathErrorException x && XPath.SecurityErrorCodes.IsSecurityCode(x.ErrorCode))   // XSEC*: policy and limit violations abort the run
         && !Uncatchable.TryGetValue(e, out _);
 
     private static readonly ConditionalWeakTable<Exception, ISequence> Values = [];

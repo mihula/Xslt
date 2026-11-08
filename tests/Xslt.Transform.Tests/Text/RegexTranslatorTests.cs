@@ -1,5 +1,4 @@
 using Xslt.XPath.Functions;
-using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Text;

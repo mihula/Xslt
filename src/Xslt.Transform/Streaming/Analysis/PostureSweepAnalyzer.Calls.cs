@@ -269,14 +269,14 @@ internal sealed partial class PostureSweepAnalyzer
     }
 
     /// <summary>
-    /// A call of a host extension function (EX5). Anything not declared <see cref="Xslt.XPath.Extensions.ExtensionStreamability.Motionless"/> is Unknown (accepted by
+    /// A call of a host extension function (EX5). Anything not declared <see cref="Xslt.XPath.ExtensionStreamability.Motionless"/> is Unknown (accepted by
     /// the analysis, never executed streamed). A motionless function absorbs every argument (the call conversion atomizes) and gives a grounded, motionless
     /// result; one that reads the focus (declares an ExtensionContext) is only classified over a grounded focus.
     /// </summary>
     private PostureSweep ApplyExtension(FunctionCall call, IReadOnlyList<PostureSweep> args, Focus focus, Env env)
     {
         var set = env.Cc.Options.ExtensionFunctions;
-        if (set == null || !set.TryGetDescriptor(call.Name, call.Args.Length, out var d) || d.Streamability != Xslt.XPath.Extensions.ExtensionStreamability.Motionless)
+        if (set == null || !set.TryGetDescriptor(call.Name, call.Args.Length, out var d) || d.Streamability != Xslt.XPath.ExtensionStreamability.Motionless)
             return PostureSweep.Unknown;
         if (d.UsesContext && focus.Posture != Posture.Grounded) return PostureSweep.Unknown;
         var operands = new List<Operand>();

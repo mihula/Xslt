@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 // EX2: typed delegate overloads, so a lambda with implicit parameter types can be registered (Function<string, string>(ns, "f", s => s + "!")).
 // Each one is the Delegate overload with the same analysis; the .NET signature is the XPath signature. They have lower overload priority: a lambda with

@@ -1,4 +1,3 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
 // The namespace is Mathematics, not Math, so that System.Math stays reachable from every file in Xslt.XPath.Functions.

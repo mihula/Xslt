@@ -1,10 +1,6 @@
 using System.Text;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using XsltRunner;
-using Xslt.XPath.Security;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Extensions;

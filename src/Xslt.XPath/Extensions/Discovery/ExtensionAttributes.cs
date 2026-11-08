@@ -1,4 +1,4 @@
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Declares the namespace URI of the extension functions of a class. Required by <see cref="ExtensionFunctionSetBuilder.Type{T}(Action{ExtensionFunctionOptions}?)"/>

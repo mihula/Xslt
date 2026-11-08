@@ -1,7 +1,6 @@
 using System.Text;
 using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
@@ -329,8 +328,8 @@ public sealed class Sec9Tests
     public void RedactPaths_XPathOnlyDocumentErrors()
     {
         // XPath-only host: the policy on the context governs fn:doc and its error texts.
-        var c = new Xslt.XPath.Evaluation.DynamicContext((IItem?)null) { Security = Redacting(true), Static = Xslt.XPath.Evaluation.StaticContext.CreateBuilder().LanguageVersion(Xslt.XPath.Evaluation.XPathLanguageVersion.XPath31).BaseUri("file:///test/q.xml").Build() };
-        var e = Assert.ThrowsAny<XPathErrorException>(() => Xslt.XPath.Evaluation.XPathExpression.Compile($"doc('{PrivateUri}')", c.Static).Evaluate(c));
+        var c = new Xslt.XPath.DynamicContext((IItem?)null) { Security = Redacting(true), Static = Xslt.XPath.StaticContext.CreateBuilder().LanguageVersion(Xslt.XPath.XPathLanguageVersion.XPath31).BaseUri("file:///test/q.xml").Build() };
+        var e = Assert.ThrowsAny<XPathErrorException>(() => Xslt.XPath.XPathExpression.Compile($"doc('{PrivateUri}')", c.Static).Evaluate(c));
         Assert.DoesNotContain("zz_private_sec9_dir", e.Message);
     }
 

@@ -1,6 +1,5 @@
 using Xslt.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;

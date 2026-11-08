@@ -7,13 +7,13 @@ public sealed class XsltExecutable
 {
     internal StylesheetModel Model { get; }
 
-    internal XPath.Security.SecurityPolicy Policy { get; }
+    internal XPath.SecurityPolicy Policy { get; }
     internal string? BaseUri { get; }
     /// <summary>The options the stylesheet was compiled with (the package resolver, for fn:transform), when known.</summary>
     internal XsltCompilerOptions? Options { get; init; }
     internal bool HasDefaultInitialTemplate => Model.NamedTemplates.ContainsKey(new Xslt.XPath.Xdm.QName(XsltNs.Uri, "initial-template", "xsl"));
 
-    internal XsltExecutable(StylesheetModel model, XPath.Security.SecurityPolicy policy, string? baseUri) { Model = model; Policy = policy; BaseUri = baseUri; }
+    internal XsltExecutable(StylesheetModel model, XPath.SecurityPolicy policy, string? baseUri) { Model = model; Policy = policy; BaseUri = baseUri; }
 
     private StreamabilityReport? _streamability;
 
@@ -42,7 +42,7 @@ public sealed class XsltExecutable
     public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var doc = baseUri == null ? XPath.Xdm.Nodes.XdmTreeBuilder.Load(input) : XPath.Xdm.Nodes.XdmTreeBuilder.Load(input, baseUri);
+        var doc = baseUri == null ? XPath.Xdm.XdmTreeBuilder.Load(input) : XPath.Xdm.XdmTreeBuilder.Load(input, baseUri);
         return Transform(doc.Root, token);
     }
 

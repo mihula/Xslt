@@ -1,7 +1,7 @@
 using System.Collections;
 using Xslt.XPath.Schema;
 
-namespace Xslt.XPath.Xdm.Nodes;
+namespace Xslt.XPath.Xdm;
 
 /// <summary>
 /// Immutable XDM tree in struct-of-arrays form. Nodes are numbered in document order:

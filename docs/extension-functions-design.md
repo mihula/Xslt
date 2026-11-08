@@ -11,7 +11,7 @@ These answer open questions 2, 3, 4, 9, 10 and 11 of section 11 and override the
 3. **Errors and `use-when` (questions 10, 11).** A host exception becomes `XEXT0001` (no stack trace by default; `ExceptionDetail` raises it) and is catchable by `xsl:try`/`xsl:catch` and XQuery `try/catch`. The code family stays `XEXT*`. Extension functions in `use-when` are allowed only for functions the host marks deterministic (and that do not use the focus); availability checks (`function-available`) work for every registered function.
 4. **NativeAOT (question 9).** Not a target. JIT expression-tree invokers as designed; a reflection invoker is kept as a fallback (selected by `ExtensionInvokerMode.Reflection`, and used automatically when dynamic code is not available) because it is cheap.
 
-EX0 (core model, implemented) follows these decisions: `Xslt.XPath.Extensions` (`ExtensionFunctionSetBuilder`, `ExtensionFunctionSet`, `ExtensionFunctionDescriptor`, `ExtensionContext`, `ExtensionErrorCodes`), delegate registration for string, double, long, int, decimal, bool, `IItem`, `ISequence`, `XdmSequence` and arrays or sequences of the scalar ones, `RawFunction`, `StaticContext.AddExtensionFunctions` / `WithExtensionFunctions` and `XsltCompilerOptions.ExtensionFunctions` (data only until EX3). The error codes in use: `XEXT0001` host failure, `XEXT0002` result not convertible, `XEXT0003` denied (EX3/EX4), `XEXT0010` unsupported type, `XEXT0011` async, `XEXT0012` reserved namespace, `XEXT0013` duplicate, `XEXT0014` not in the allow-list, `XEXT0015` invalid registration.
+EX0 (core model, implemented) follows these decisions: `Xslt.XPath.Extensions` (since NS1 the public types are in `Xslt.XPath`; `ExtensionFunctionSetBuilder`, `ExtensionFunctionSet`, `ExtensionFunctionDescriptor`, `ExtensionContext`, `ExtensionErrorCodes`), delegate registration for string, double, long, int, decimal, bool, `IItem`, `ISequence`, `XdmSequence` and arrays or sequences of the scalar ones, `RawFunction`, `StaticContext.AddExtensionFunctions` / `WithExtensionFunctions` and `XsltCompilerOptions.ExtensionFunctions` (data only until EX3). The error codes in use: `XEXT0001` host failure, `XEXT0002` result not convertible, `XEXT0003` denied (EX3/EX4), `XEXT0010` unsupported type, `XEXT0011` async, `XEXT0012` reserved namespace, `XEXT0013` duplicate, `XEXT0014` not in the allow-list, `XEXT0015` invalid registration.
 
 ## 1. Requirements and use cases
 
@@ -51,7 +51,7 @@ Conclusion: the registry machinery is almost enough. What is missing: a typed C#
 
 ## 3. Public API proposal
 
-New public namespace `Xslt.XPath.Extensions` in `Xslt.XPath` (so the XPath-only host, XSLT and XQuery share it). Everything is registered into a `FunctionLibrary` plus `RegisterSignature`; no evaluator change is needed for the call path.
+New public namespace `Xslt.XPath.Extensions` in `Xslt.XPath` (merged into the namespace `Xslt.XPath` by NS1, api-review.md section 10) (so the XPath-only host, XSLT and XQuery share it). Everything is registered into a `FunctionLibrary` plus `RegisterSignature`; no evaluator change is needed for the call path.
 
 ```csharp
 // Build once, immutable and thread-safe afterwards.

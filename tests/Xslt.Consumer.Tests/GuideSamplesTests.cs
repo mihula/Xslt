@@ -1,10 +1,7 @@
 using System.Text;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
-using Xslt.XPath.Security;
 using Xslt.XPath;
 
 namespace Xslt.Consumer.Tests;
@@ -357,7 +354,7 @@ public class GuideSamplesTests
                     if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order") && c.GetAttribute("id") == "o1")
                     {
                         XdmDocument frag = c.Current.Materialize();
-                        var r = Xslt.XPath.Evaluation.XPathExpression
+                        var r = Xslt.XPath.XPathExpression
                             .Compile("order/total * 2, order/note/preceding-sibling::total/string()").Evaluate(frag.Root);
                         Console.WriteLine(string.Join(", ", r.Select(i => i.StringValue)));
                         break;

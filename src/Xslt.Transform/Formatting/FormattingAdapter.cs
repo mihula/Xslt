@@ -1,5 +1,4 @@
 using System.Numerics;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using XP = Xslt.XPath.Functions.Formatting;

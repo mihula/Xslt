@@ -1,9 +1,6 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
-using Xslt.XPath.Security;
 using Xslt.XPath;
 using Xslt.Schema;
 
@@ -115,7 +112,7 @@ public class CompileApiTests
 
     // ---------------------------------------------------------------- overloads
 
-    private static string Run(XsltExecutable exe) { var t = exe.CreateTransformation(); t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root; var r = t.Transform(); return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters()); }
+    private static string Run(XsltExecutable exe) { var t = exe.CreateTransformation(); t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root; var r = t.Transform(); return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters()); }
 
     [Fact]
     public void StringAndTextReaderOverloads_CompileText()

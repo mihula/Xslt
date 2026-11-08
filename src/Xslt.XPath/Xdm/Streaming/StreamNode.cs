@@ -1,5 +1,4 @@
 using Xslt.XPath.Ast;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Xdm.Streaming;
 

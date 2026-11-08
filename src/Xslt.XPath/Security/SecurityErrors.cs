@@ -1,6 +1,5 @@
-using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Security;
+namespace Xslt.XPath;
 
 /// <summary>Error codes of security policy violations. All of them abort the run: <c>xsl:try</c>/<c>xsl:catch</c> and XQuery <c>try/catch</c> never catch them (host extension errors, XEXT0001, stay catchable).</summary>
 public static class SecurityErrorCodes

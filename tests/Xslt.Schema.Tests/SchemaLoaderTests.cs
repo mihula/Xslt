@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using Xslt.Schema;
 using Xslt.Schema.Components;
 using Xslt.Schema.Loading;
 using Xslt.XPath.Schema;

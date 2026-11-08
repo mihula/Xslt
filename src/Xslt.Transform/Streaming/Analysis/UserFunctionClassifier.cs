@@ -1,7 +1,6 @@
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Functions.User;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Streaming.Analysis;
 

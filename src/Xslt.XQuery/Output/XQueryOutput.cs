@@ -1,12 +1,8 @@
 using System.Text;
 using System.Xml;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
-using Xslt.XPath.Security;
 using Xslt.XPath.Serialization31;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.XQuery;

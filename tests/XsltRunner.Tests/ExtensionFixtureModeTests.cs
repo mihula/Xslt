@@ -1,4 +1,3 @@
-using Xslt.XPath.Extensions;
 
 namespace XsltRunner.Tests;
 

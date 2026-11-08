@@ -1,8 +1,5 @@
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Tests.Schema;
 
@@ -175,10 +172,10 @@ internal sealed class TestSchema : ISchemaContext
 
     // ---------------------------------------------------------------- documents and evaluation
 
-    public static StaticContext Typed => Xslt.XPath.Evaluation.StaticContext.Default
+    public static StaticContext Typed => Xslt.XPath.StaticContext.Default
         .WithLanguageVersion(XPathLanguageVersion.XPath31).WithNamespace("t", Ns).WithSchema(Instance);
 
-    public static StaticContext Untyped => Xslt.XPath.Evaluation.StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31).WithNamespace("t", Ns);
+    public static StaticContext Untyped => Xslt.XPath.StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31).WithNamespace("t", Ns);
 
     /// <summary>
     /// <c>&lt;t:root&gt;</c> with typed children: t:age 42 (Age), t:age nilled, t:sizes "1 2 3" (Sizes), t:val 7 and t:val 2020-01-02 (IntOrDate),

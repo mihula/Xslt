@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Linq.Expressions;
 using System.Reflection;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Extensions.Mapping;
 using Xslt.XPath.Xdm;
 

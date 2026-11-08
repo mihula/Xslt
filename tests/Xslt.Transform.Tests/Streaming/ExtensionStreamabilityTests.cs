@@ -1,10 +1,9 @@
 using System.Xml.Linq;
+using Xslt.XPath;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Streaming.Analysis;
 using Xslt.Transform.Streaming.Execution;
 using Xslt.XPath.Ast;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xunit;

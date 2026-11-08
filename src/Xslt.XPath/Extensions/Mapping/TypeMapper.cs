@@ -3,7 +3,6 @@ using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions.Signatures;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Extensions.Mapping;
 

@@ -1,6 +1,5 @@
-using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// The <c>XEXT</c> error code family of host extension functions (a project code family like <c>XSEC</c>). Run-time codes are raised as

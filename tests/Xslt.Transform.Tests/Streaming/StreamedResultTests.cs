@@ -1,5 +1,6 @@
 using System.Text;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Xunit;
 using Xslt.XPath.Security;
 

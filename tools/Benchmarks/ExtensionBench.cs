@@ -1,9 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Xslt.XPath;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Extensions;
 using Xslt.XPath.Xdm;
 using static Benchmarks.Data;
 

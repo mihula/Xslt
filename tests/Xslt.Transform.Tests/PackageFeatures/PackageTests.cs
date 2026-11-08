@@ -368,7 +368,7 @@ public class PackageTests
             [("urn:lib", "1.0")] = Pkg("name=\"urn:lib\"", "<xsl:strip-space elements=\"*\"/><xsl:function name=\"f:count\" visibility=\"public\"><xsl:sequence select=\"count(doc('d.xml')/*/text())\"/></xsl:function>"),
         };
         var main = Pkg("", "<xsl:use-package name=\"urn:lib\"/><xsl:template name=\"main\" visibility=\"public\"><xsl:value-of select=\"f:count(), count(doc('d.xml')/*/text())\"/></xsl:template>");
-        var resolver = new Func<string, INode?>(uri => uri.EndsWith("d.xml", StringComparison.Ordinal) ? Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<d> <a/> </d>").Root : null);
+        var resolver = new Func<string, INode?>(uri => uri.EndsWith("d.xml", StringComparison.Ordinal) ? Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<d> <a/> </d>").Root : null);
         Assert.Equal("0 2", T.Out(main, "<doc/>", t => { t.InitialTemplate = new QName("", "main"); t.DocumentResolver = resolver; }, libs.Options()));
     }
 }

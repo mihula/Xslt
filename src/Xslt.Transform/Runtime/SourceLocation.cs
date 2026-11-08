@@ -1,6 +1,5 @@
 using System.Xml;
 using System.Xml.Linq;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Runtime;
 

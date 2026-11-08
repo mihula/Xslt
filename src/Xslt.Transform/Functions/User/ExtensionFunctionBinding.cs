@@ -1,6 +1,5 @@
 using Xslt.XPath.Extensions;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 

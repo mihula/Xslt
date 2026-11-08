@@ -49,7 +49,7 @@ public class ModuleFragmentTests
         // The runner addresses a stylesheet embedded in a source document as "source.xml#id": the id attribute of xsl:stylesheet identifies it.
         string document = $"<doc xmlns:xsl=\"{T.XslNs}\"><xsl:stylesheet version=\"2.0\" id=\"s\"><xsl:template match=\"/\">embedded</xsl:template></xsl:stylesheet></doc>";
         var transformation = T.Compile(document, baseUri: "file:///test/source.xml#s").CreateTransformation();
-        transformation.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+        transformation.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
         var result = transformation.Transform();
         Assert.Equal("embedded", result.Serialize(result.Output with { OmitXmlDeclaration = true }));
     }

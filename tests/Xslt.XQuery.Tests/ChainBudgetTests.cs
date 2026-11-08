@@ -1,7 +1,4 @@
 using Xslt.XPath;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.XQuery.Tests;
 

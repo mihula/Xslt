@@ -6,7 +6,6 @@ using Xslt.Transform.Runtime;
 using Xslt.Transform.Variables;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Validation;
 

@@ -1,4 +1,3 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions.FunctionItems;
 using Xslt.XPath.Functions.Formatting;
 using Xslt.XPath.Functions.HigherOrder;

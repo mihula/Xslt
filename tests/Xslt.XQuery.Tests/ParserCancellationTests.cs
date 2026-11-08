@@ -1,8 +1,6 @@
 using Xslt.XPath;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Schema;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XQuery;
 

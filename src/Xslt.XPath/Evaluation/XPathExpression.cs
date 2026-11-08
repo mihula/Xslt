@@ -2,7 +2,8 @@ using Xslt.XPath.Ast;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Evaluation;
+using Xslt.XPath.Evaluation;
+namespace Xslt.XPath;
 
 /// <summary>
 /// An XPath expression parsed and statically checked once. The instance is immutable and may be evaluated
@@ -32,7 +33,7 @@ public sealed class XPathExpression
     public static XPathExpression Compile(string xpath, StaticContext? sc = null) => Compile(xpath, sc, CancellationToken.None);
 
     /// <summary>
-    /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="Security.SecurityPolicyException"/>
+    /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
     /// </summary>
     public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token)
@@ -83,7 +84,7 @@ public sealed class XPathExpression
     /// Convenience: evaluates with <paramref name="contextItem"/> as focus under <paramref name="policy"/> (limits such as <c>MaxSteps</c> and the access rules of resource functions) and, optionally, a
     /// cancellation <paramref name="token"/>; the same as <c>Evaluate(new DynamicContext(contextItem) { Security = policy }, token)</c>.
     /// </summary>
-    public XdmSequence Evaluate(IItem? contextItem, Security.SecurityPolicy policy, CancellationToken token = default)
+    public XdmSequence Evaluate(IItem? contextItem, SecurityPolicy policy, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(policy);
         return Evaluate(new DynamicContext(contextItem) { Security = policy }, token);

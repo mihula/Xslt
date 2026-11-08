@@ -8,6 +8,8 @@ Three small console applications that use the library the way a customer would: 
 | `XPathHost` | `Xslt.XPath`, `Xslt.XQuery` | a host extension function used from an XPath expression and from an XQuery; a step budget (`XSEC0003`) and a `CancellationToken` (`XSEC0004`) |
 | `SchemaHost` | `Xslt.Schema`, `Xslt.Transform` | an XSD compiled once, validation from a stream (with error codes), validation and a `StreamingCursor` pass over a 100,000-element generated document, and a schema-aware XSLT run with the same schema set |
 
+Namespaces a host imports (NS1, [api-review.md](../docs/api-review.md) section 10): `XPathHost` `Xslt.XPath` and `Xslt.XPath.Xdm` (plus `Xslt.XQuery`), `XsltHost` `Xslt.Transform`, `Xslt.XPath` (for `XPathErrorException`) and `Xslt.XPath.Xdm`, `SchemaHost` `Xslt.Schema`, `Xslt.Transform`, `Xslt.XPath.Xdm` and `Xslt.XPath.Xdm.Streaming`.
+
 Every sample prints what it does and exits with a non-zero code when a result differs from what it states.
 
 ## Run

@@ -122,7 +122,7 @@ options.Security.Dtd = DtdMode.Prohibit;
 // doc('x.xml') in a stylesheet compiled with these options fails with XSEC0001
 ```
 
-`DtdMode` and `FileAccessMode` are in the namespace `Xslt.XPath.Security`.
+`DtdMode` and `FileAccessMode` are in the namespace `Xslt.XPath`.
 
 CPU and memory exhaustion by stylesheet logic is out of scope. Full model: [security.md](security.md).
 
@@ -139,7 +139,7 @@ CPU and memory exhaustion by stylesheet logic is out of scope. Full model: [secu
 
 ### 2.10 Host extension functions
 
-The host registers C# functions (`ExtensionFunctionSetBuilder` in `Xslt.XPath.Extensions`: typed delegates, `[XPathFunction]` types, `AddAssembly`, `XdmSequence` parameters for raw access) and passes the immutable set in `XsltCompilerOptions.ExtensionFunctions` or `StaticContext.AddExtensionFunctions`; stylesheets and XPath expressions then call them as `acme:slug($s)`. Typed conversion between XDM and .NET (scalars, nullable, sequences, maps, arrays, nodes, function items, host types through mappers), optional and `params` arities, `function-available` and `use-when` (deterministic functions only), `xsl:evaluate` visibility (hidden by default), trusted reads through the security policy, cancellation and per-call time limits, per-transformation services, streamability metadata and `XEXT*` error codes. Opt-in: without a set nothing changes. Guide with tested examples: [extension-functions.md](extension-functions.md); design and decisions: [extension-functions-design.md](extension-functions-design.md). Not provided: extension instructions, async functions, XQuery binding (package EX6).
+The host registers C# functions (`ExtensionFunctionSetBuilder` in `Xslt.XPath`: typed delegates, `[XPathFunction]` types, `AddAssembly`, `XdmSequence` parameters for raw access) and passes the immutable set in `XsltCompilerOptions.ExtensionFunctions` or `StaticContext.AddExtensionFunctions`; stylesheets and XPath expressions then call them as `acme:slug($s)`. Typed conversion between XDM and .NET (scalars, nullable, sequences, maps, arrays, nodes, function items, host types through mappers), optional and `params` arities, `function-available` and `use-when` (deterministic functions only), `xsl:evaluate` visibility (hidden by default), trusted reads through the security policy, cancellation and per-call time limits, per-transformation services, streamability metadata and `XEXT*` error codes. Opt-in: without a set nothing changes. Guide with tested examples: [extension-functions.md](extension-functions.md); design and decisions: [extension-functions-design.md](extension-functions-design.md). Not provided: extension instructions, async functions, XQuery binding (package EX6).
 
 ### 2.11 Packaging and license
 

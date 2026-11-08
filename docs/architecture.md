@@ -35,17 +35,20 @@ Cost principle for every change: the default path of an ordinary stylesheet or e
 ## Layering and namespaces
 
 ```
-Xslt.XPath.Xdm            sequences, items, QName                                   (no dependencies)
-Xslt.XPath                root namespace: the error family, XPathErrorException, XPathDynamicException, XPathStaticException, ErrorLocation
-Xslt.XPath.Xdm.Nodes      XdmDocument, XdmNode, XdmTreeBuilder, NodeAxes
+Xslt.XPath.Xdm            sequences, items, QName, and the public tree types XdmDocument, XdmNode, XdmTreeBuilder (no dependencies)
+Xslt.XPath                host namespace (NS1): StaticContext, DynamicContext, XPathExpression, SecurityPolicy and its family, the error family
+                          (XPathErrorException, ...), ErrorLocation, StaticNamespaces and the extension-function types
+Xslt.XPath.Xdm.Nodes      internal: NodeAxes and the tree implementation (the public tree types are in Xslt.XPath.Xdm)
 Xslt.XPath.Xdm.Streaming  StreamingCursor, StreamNode, StreamAxes, StreamSelect, token sources
 Xslt.XPath.Ast            Expr records, Axis, NodeTest
-Xslt.XPath.Parsing        lexer, parser, StaticNamespaces
+Xslt.XPath.Parsing        internal: lexer, parser
 Xslt.XPath.Functions      FunctionLibrary and the fn:/xs: implementations
-Xslt.XPath.Evaluation     StaticContext, DynamicContext, XPathExpression, XPathEvaluator
+Xslt.XPath.Evaluation     internal: XPathEvaluator and the evaluation machinery (the public types are in Xslt.XPath)
+Xslt.XPath.Security       internal: PathGuard, ExecutionBudget and the other guards
+Xslt.XPath.Extensions     internal: discovery, mapping and invocation of extension functions
 ```
 
-The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
+Since NS1 (api-review.md section 10) the namespace of a public type is the package namespace (`Xslt.XPath`, `Xslt.XPath.Xdm`, `Xslt.Schema`, `Xslt.Transform`, `Xslt.XQuery`) and no longer follows the folder; the folders keep the internal layers. The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
 
 Public entry points for a host application: `XdmTreeBuilder` (get a document), `StaticContext` + `XPathExpression` (compile), `DynamicContext` (focus and variables), `XdmSequence` (read results), `StreamingCursor` / `StreamSelect` (large inputs).
 

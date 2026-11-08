@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Xml;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Xdm.Streaming;
 

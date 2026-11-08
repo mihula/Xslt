@@ -1,9 +1,6 @@
 using System.Text;
 using System.Xml.Linq;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Qt3Runner;

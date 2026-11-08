@@ -1,6 +1,6 @@
 using System.Xml.Linq;
+using Xslt.XPath;
 using Xslt.Schema;
-using Xslt.Schema.Loading;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Functions.Defined;
 using Xslt.XPath.Security;

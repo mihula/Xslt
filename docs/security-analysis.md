@@ -76,7 +76,7 @@ Legend: Risk = SSRF, FILE (local read/disclosure), PATH (write/traversal), XXE, 
 ### 3.1 Shape
 
 Replace the scattered switches by one immutable `SecurityPolicy` (extend, not rename: `XsltSecurityOptions` stays as a mutable builder that produces
-a frozen `SecurityPolicy` via `Build()`; `Clone()` becomes `ToBuilder()`). The policy lives in `Xslt.XPath` (namespace `Xslt.XPath.Security`) so XPath-only,
+a frozen `SecurityPolicy` via `Build()`; `Clone()` becomes `ToBuilder()`). The policy lives in `Xslt.XPath` (namespace `Xslt.XPath.Security`, since NS1 `Xslt.XPath`) so XPath-only,
 XQuery and XSLT use the same type; the loaders (`AccessScope`) move there too.
 
 - `UriPolicy Read`, `UriPolicy Write`: `Schemes` (default `file`), `Hosts` + `Ports` (network only; exact or `*.suffix`), `BaseDirectories`,

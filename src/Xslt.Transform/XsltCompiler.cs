@@ -1,5 +1,4 @@
 using Xslt.XPath.Security;
-using Xslt.XPath.Xdm;
 using Xslt.Transform.Compilation;
 using Xslt.XPath;
 
@@ -61,7 +60,7 @@ public sealed class XsltCompiler
         var options = _options.Snapshot(token);
         options.ThrowIfCancelled();
         if (options.RequireStreamedExecution) options.StreamingExecution = true;
-        var security = options.Security?.Build() ?? XPath.Security.SecurityPolicy.Restricted;
+        var security = options.Security?.Build() ?? XPath.SecurityPolicy.Restricted;
         StylesheetModel model;
         try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }
         catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
@@ -133,6 +132,6 @@ public sealed class XsltCompiler
         return System.Text.RegularExpressions.Regex.Replace(text[..end], "\\s+encoding\\s*=\\s*(\"[^\"]*\"|'[^']*')", "") + text[end..];
     }
 
-    private static string RedactCompileError(string message, XPath.Security.SecurityPolicy security, Uri baseUri) =>
+    private static string RedactCompileError(string message, XPath.SecurityPolicy security, Uri baseUri) =>
         new AccessScope(security, [baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null]).Redact(message);
 }

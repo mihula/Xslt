@@ -1,5 +1,4 @@
 using Xslt.Transform.Streaming.Execution;
-using Xslt.XPath.Xdm;
 using Xunit;
 using Xslt.XPath.Security;
 using Xslt.XPath;

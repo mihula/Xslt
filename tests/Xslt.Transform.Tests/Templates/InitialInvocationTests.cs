@@ -1,5 +1,4 @@
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Tests.Templates;
 

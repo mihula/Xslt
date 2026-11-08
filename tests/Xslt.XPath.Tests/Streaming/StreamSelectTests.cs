@@ -62,7 +62,7 @@ public class StreamSelectTests
     [Fact]
     public void Matches_inmemory_tree_on_elements_named_item()
     {
-        var tree = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse(Doc);
+        var tree = Xslt.XPath.Xdm.XdmTreeBuilder.Parse(Doc);
         var expected = tree.Root.Descendants().Where(n => n.Kind == NodeKind.Element && n.Name.Local == "item")
             .Select(n => n.Attributes.FirstOrDefault(a => a.Name.Local == "id")?.StringValue ?? "").ToList();
         var actual = Q(Doc, "//item").Select(s => s.Substring("item#".Length)).ToList();

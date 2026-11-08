@@ -1,4 +1,3 @@
-using Xslt.Schema;
 using Xslt.Schema.Components;
 using Xslt.Schema.SimpleTypes;
 using Xslt.XPath.Schema;

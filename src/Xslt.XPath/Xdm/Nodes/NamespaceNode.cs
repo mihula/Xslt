@@ -1,4 +1,4 @@
-namespace Xslt.XPath.Xdm.Nodes;
+namespace Xslt.XPath.Xdm;
 
 /// <summary>
 /// A namespace node, produced only by the (optional, deprecated in XPath 2.0) <c>namespace::</c> axis. The document tree does

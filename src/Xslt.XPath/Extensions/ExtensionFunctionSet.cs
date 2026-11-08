@@ -4,11 +4,11 @@ using Xslt.XPath.Extensions.Invoker;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// The host functions a host exposes to XPath, XSLT and XQuery code: immutable and safe to share between threads and transformations. Build it
-/// with <see cref="ExtensionFunctionSetBuilder"/>; give it to a <see cref="Evaluation.StaticContext"/> (<c>AddExtensionFunctions</c> /
+/// with <see cref="ExtensionFunctionSetBuilder"/>; give it to a <see cref="StaticContext"/> (<c>AddExtensionFunctions</c> /
 /// <c>WithExtensionFunctions</c>) or to a compiler option. Functions are registered into a <see cref="FunctionLibrary"/> together with their
 /// signatures, so a call, <c>function-lookup</c>, <c>function-arity</c> and <c>function-available</c> see them like any other function.
 /// </summary>

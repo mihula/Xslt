@@ -287,7 +287,7 @@ public class RealEngineBindingTests
             Stylesheet = System.Text.Encoding.UTF8.GetBytes(xsl),
             BaseOutputUri = new Uri("file:///test/result.xml"),
         };
-        req.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+        req.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(req);
         return new RealEngine().Run(req);
     }

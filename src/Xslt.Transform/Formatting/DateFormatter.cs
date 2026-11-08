@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 

@@ -1,6 +1,4 @@
-using Xslt.Schema;
-using Xslt.Schema.Loading;
-using Xslt.XPath.Security;
+using Xslt.XPath;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;

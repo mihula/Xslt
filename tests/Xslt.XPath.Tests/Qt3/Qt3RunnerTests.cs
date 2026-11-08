@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Qt3Runner;
-using Xslt.XPath.Evaluation;
 
 namespace Xslt.XPath.Tests.Qt3;
 
@@ -177,7 +176,7 @@ public class Qt3RunnerTests
     [Fact]
     public void AssertXmlCanonicalizationIgnoresAttributeOrderAndPrefixes()
     {
-        var doc = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<a xmlns:p='urn:p' y='2' x='1'><p:b/></a>");
+        var doc = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<a xmlns:p='urn:p' y='2' x='1'><p:b/></a>");
         var sb = new System.Text.StringBuilder();
         AssertionEvaluator.Canon(doc.Root, sb);
         Assert.Equal("<a x=\"1\" y=\"2\"><{urn:p}b></{urn:p}b></a>", sb.ToString());

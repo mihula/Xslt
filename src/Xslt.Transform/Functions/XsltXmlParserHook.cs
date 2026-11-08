@@ -1,8 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath;
 
 namespace Xslt.Transform.Functions;
@@ -25,13 +23,13 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
     }
 
     /// <summary>The size limits that apply to the text itself: <c>MaxDocumentBytes</c> (SEC12) and, RT-11, <c>MaxStringLength</c> (a string longer than the limit already got past it).</summary>
-    private static void CheckText(global::Xslt.XPath.Security.SecurityLimits? limits, string text)
+    private static void CheckText(global::Xslt.XPath.SecurityLimits? limits, string text)
     {
         if (limits == null) return;
         if (limits.MaxDocumentBytes is { } maxBytes && System.Text.Encoding.UTF8.GetByteCount(text) > maxBytes)
-            throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
+            throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
         if (limits.MaxStringLength is { } maxChars && text.Length > maxChars)
-            throw global::Xslt.XPath.Security.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxChars} characters (MaxStringLength)");
+            throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxChars} characters (MaxStringLength)");
     }
 
     public INode ParseXml(string text, string? baseUri, DynamicContext context)

@@ -4,6 +4,23 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Breaking: namespace consolidation (NS1, 2026-11-18)
+
+Namespaces only: no type, member, signature or behaviour changed (the API snapshot differs from the previous one in namespace text only; allocation of the benchmark scenarios is byte-identical). One entry namespace per package: an XPath or XQuery host imports `Xslt.XPath` and `Xslt.XPath.Xdm` (plus `Xslt.XQuery`), an XSLT host `Xslt.Transform` and `Xslt.XPath.Xdm` (`Xslt.XPath` only to name `XPathErrorException` or the policy types), a schema host `Xslt.Schema`. Migration: replace the old `using` lines with the new ones; fully qualified names change the same way. Design, counts and the strongest counter-argument: [docs/api-review.md](docs/api-review.md) section 10.
+
+| Old namespace | New namespace | Types |
+| --- | --- | --- |
+| `Xslt.XPath.Evaluation` | `Xslt.XPath` | `CodepointCollation`, `CollationRegistry`, `Collations`, `DynamicContext`, `IEnvironmentProvider`, `IUnparsedTextResolver`, `StaticContext`, `XPathCollation`, `XPathExpression`, `XPathLanguageVersion` |
+| `Xslt.XPath.Security` | `Xslt.XPath` | `DtdMode`, `FileAccessMode`, `SecurityErrorCodes`, `SecurityFeatures`, `SecurityLimits`, `SecurityPolicy`, `SecurityPolicyBuilder`, `SecurityPolicyException`, `SecurityRedaction`, `UriPolicy` |
+| `Xslt.XPath.Extensions` | `Xslt.XPath` | `ExtensionContext`, `ExtensionErrorCodes`, `ExtensionExceptionDetail`, `ExtensionFunctionDescriptor`, `ExtensionFunctionOptions`, `ExtensionFunctionSet`, `ExtensionFunctionSetBuilder`, `ExtensionInvokerMode`, `ExtensionLifetime`, `ExtensionNamespaceBuilder`, `ExtensionRegistrationException`, `ExtensionStreamability`, `ExtensionTypeMapper<T>`, `XPathFunctionAttribute`, `XPathNamespaceAttribute`, `XPathOptionalAttribute`, `XPathTypeAttribute` |
+| `Xslt.XPath.Parsing` | `Xslt.XPath` | `StaticNamespaces` |
+| `Xslt.XPath.Xdm.Nodes` | `Xslt.XPath.Xdm` | `NamespaceNode`, `XdmDocument`, `XdmNode`, `XdmTreeBuilder`, `XdmTreeBuilderOptions` |
+| `Xslt.Schema.Loading` | `Xslt.Schema` | `SchemaCatalog`, `SchemaCompilationException`, `SchemaCompilationResult`, `SchemaDiagnostic`, `SchemaDiagnosticSeverity`, `SchemaResolver`, `SchemaSecurityOptions`, `XsdSchemaCompiler` |
+| `Xslt.Schema.Validation` | `Xslt.Schema` | `SchemaValidatorOptions`, `ValidatedAttribute`, `ValidationError`, `ValidationMode`, `ValidationResult`, `Validity`, `XsdValidator` |
+| unchanged | | `Xslt.XPath` (error family, `ErrorLocation`), `Xslt.XPath.Xdm`, `Xslt.XPath.Xdm.Streaming`, `Xslt.XPath.Serialization31` (its `SerializationParameters` would clash with the XSLT one), `Xslt.Transform`, `Xslt.XQuery` |
+
+Files stay in their folders; internal types keep their old namespaces.
+
 ### Must stream or fail, processor version default, failure list (SMALL1, 2026-11-18)
 
 Additive only; nothing on the default path changed.

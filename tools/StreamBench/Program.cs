@@ -5,9 +5,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Xslt.XPath;
 using Xslt.Transform;
-using Xslt.XPath.Xdm.Nodes;
-using Xslt.XPath.Security;
 
 namespace StreamBench;
 

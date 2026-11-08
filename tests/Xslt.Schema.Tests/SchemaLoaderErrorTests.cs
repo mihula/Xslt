@@ -1,5 +1,3 @@
-using Xslt.Schema;
-using Xslt.Schema.Loading;
 
 namespace Xslt.Schema.Tests;
 

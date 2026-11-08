@@ -6,7 +6,7 @@ using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Collects host functions and produces an immutable <see cref="ExtensionFunctionSet"/>. A builder is not thread-safe; the set it builds is.

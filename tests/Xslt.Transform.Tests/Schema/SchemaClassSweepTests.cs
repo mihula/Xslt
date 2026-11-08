@@ -1,6 +1,5 @@
 using Xslt.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 
 namespace Xslt.Transform.Tests.Schema;
@@ -87,7 +86,7 @@ public class SchemaClassSweepTests
         Assert.Null(Code(xsl, Aware(Schema, XsltProcessorVersion.Xslt30), XdmDocumentFromString("<r/>")));
     }
 
-    private static XdmNode XdmDocumentFromString(string xml) => Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse(xml).Root;
+    private static XdmNode XdmDocumentFromString(string xml) => Xslt.XPath.Xdm.XdmTreeBuilder.Parse(xml).Root;
 
     [Fact]
     public void Strict_typed_mode_rejects_a_pattern_starting_with_an_undeclared_element_name()

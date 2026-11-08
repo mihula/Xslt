@@ -1,9 +1,6 @@
 using System.Text;
 using Xslt.XPath;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 

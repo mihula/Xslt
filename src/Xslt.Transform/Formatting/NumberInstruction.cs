@@ -1,13 +1,12 @@
 using System.Globalization;
 using System.Numerics;
 using System.Xml.Linq;
+using Xslt.XPath;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Patterns;
 using Xslt.Transform.Runtime;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Formatting;
 

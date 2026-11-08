@@ -1,5 +1,5 @@
 using System.Net;
-using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security.Hostile;
 

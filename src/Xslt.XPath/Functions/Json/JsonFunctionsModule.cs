@@ -1,4 +1,3 @@
-using Xslt.XPath.Evaluation;
 
 namespace Xslt.XPath.Functions.Json;
 

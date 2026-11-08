@@ -7,7 +7,6 @@ A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java depen
 ```csharp
 using Xslt.Transform;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 XdmDocument doc = XdmTreeBuilder.Parse("<library><book><title>Trees</title><price>7.25</price></book></library>");
 
@@ -37,7 +36,7 @@ Errors carry the W3C code (`XsltStaticException`, `XsltDynamicException`).
 Register C# functions and call them from a stylesheet as `acme:slug(...)`. Nothing is callable unless the host registered it; without a set the processor is unchanged.
 
 ```csharp
-using Xslt.XPath.Extensions;
+using Xslt.XPath;
 
 var functions = new ExtensionFunctionSetBuilder()
     .Namespace("urn:acme:fn", ns => ns

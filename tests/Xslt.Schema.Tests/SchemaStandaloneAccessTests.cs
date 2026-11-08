@@ -1,9 +1,8 @@
-using Xslt.XPath.Security;
+using Xslt.XPath;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using Xslt.Schema.Loading;
 
 namespace Xslt.Schema.Tests;
 

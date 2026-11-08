@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Reflection;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using Xslt.Transform.Evaluate;
-using Xslt.XPath.Xdm.Nodes;
-using Xslt.XPath.Security;
 
 namespace Xslt.Transform.Tests.Security;
 

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using Xslt.XPath;
 using Xslt.Transform;
 using Xslt.XPath.Security;
 using static Benchmarks.Data;

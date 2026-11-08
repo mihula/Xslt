@@ -1,7 +1,7 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+using Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// What a host function may read of the evaluation: the focus and a few dynamic context values. A function receives it when its first
@@ -117,7 +117,7 @@ public sealed class ExtensionContext
                 throw new XPathDynamicException(ExtensionErrorCodes.Denied, $"The relative URI '{uri}' cannot be resolved: there is no absolute static base URI");
             uri = new Uri(baseUri, uri);
         }
-        if (access.DenyRead(uri) is { } reason) throw Security.SecurityPolicyException.Denied(reason);
+        if (access.DenyRead(uri) is { } reason) throw SecurityPolicyException.Denied(reason);
         return uri;
     }
 
@@ -126,7 +126,7 @@ public sealed class ExtensionContext
     {
         var resolved = ResolveReadAccess(uri);
         try { return _host!.Access!.Open(resolved) ?? throw new FileNotFoundException($"'{resolved}' was not found or its scheme is not supported", resolved.ToString()); }
-        catch (Security.AccessDeniedException e) { throw Security.SecurityPolicyException.Denied(e.Message); }
+        catch (Security.AccessDeniedException e) { throw SecurityPolicyException.Denied(e.Message); }
     }
 
     private Security.AccessScope Authorize()

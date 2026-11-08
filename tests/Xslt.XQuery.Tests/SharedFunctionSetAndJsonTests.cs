@@ -1,4 +1,3 @@
-using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
@@ -14,7 +13,7 @@ public class SharedFunctionSetAndJsonTests : IDisposable
 
     private static string Run(string query, XQueryCompiler? compiler = null)
     {
-        var r = (compiler ?? new XQueryCompiler()).Compile(query).Evaluate(new XQueryContext { Security = Xslt.XPath.Security.SecurityPolicy.Permissive });   // SEC10b: the files are in a temp directory, outside the default roots
+        var r = (compiler ?? new XQueryCompiler()).Compile(query).Evaluate(new XQueryContext { Security = Xslt.XPath.SecurityPolicy.Permissive });   // SEC10b: the files are in a temp directory, outside the default roots
         return string.Join(" ", Enumerable.Range(0, r.Count).Select(i => r[i].StringValue));
     }
 

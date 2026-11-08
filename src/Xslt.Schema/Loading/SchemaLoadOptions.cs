@@ -1,8 +1,9 @@
 using System.Xml;
 using System.Xml.Linq;
+using Xslt.XPath;
 using Xslt.XPath.Security;
 
-namespace Xslt.Schema.Loading;
+namespace Xslt.Schema;
 
 /// <summary>Severity of a <see cref="SchemaDiagnostic"/>.</summary>
 public enum SchemaDiagnosticSeverity

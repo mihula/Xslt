@@ -1,4 +1,3 @@
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Tests.CopyNamespacesAndKeys;
 

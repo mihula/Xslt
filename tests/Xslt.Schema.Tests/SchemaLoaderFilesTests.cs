@@ -1,7 +1,6 @@
-using Xslt.XPath.Security;
+using Xslt.XPath;
 using System.Text;
 using Xslt.Schema.Components;
-using Xslt.Schema.Loading;
 using Xslt.XPath.Xdm;
 
 namespace Xslt.Schema.Tests;

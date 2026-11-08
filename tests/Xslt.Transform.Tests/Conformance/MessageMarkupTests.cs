@@ -1,5 +1,4 @@
 using Xslt.Transform.Serialization;
-using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Tests.Conformance;
 

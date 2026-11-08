@@ -10,5 +10,5 @@ public sealed partial class XsltTransformation
     public bool RawResult { get; set; }
 
     /// <summary>The global dynamic context of the last run: function items the run delivers must be called in it, not in the caller's context.</summary>
-    internal Xslt.XPath.Evaluation.DynamicContext? RunGlobalContext { get; private set; }
+    internal Xslt.XPath.DynamicContext? RunGlobalContext { get; private set; }
 }

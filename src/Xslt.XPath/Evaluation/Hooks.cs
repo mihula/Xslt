@@ -1,6 +1,6 @@
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Evaluation;
+namespace Xslt.XPath;
 
 // Seams the library cannot fulfil alone (docs/architecture.md, "Language versions and function modules"). They hang off DynamicContext, each with a default
 // implementation that raises the error the function would raise without the capability. Xslt.XPath never depends on
@@ -103,16 +103,16 @@ internal static class XQueryHookRegistry
     /// Creates the loader of one XSLT run from the policy and the execution budget of that run (so a nested module shares the budget and can only narrow the policy);
     /// null when no engine is installed.
     /// </summary>
-    public static Func<Xslt.XPath.Security.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, IXQueryModuleLoader?>? RunFactory { get; set; }
+    public static Func<Xslt.XPath.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, IXQueryModuleLoader?>? RunFactory { get; set; }
 
     /// <summary>The loader for a run, or null when no engine is installed (one static read on the default path).</summary>
-    public static IXQueryModuleLoader? ForRun(Xslt.XPath.Security.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget) => RunFactory?.Invoke(policy, budget);
+    public static IXQueryModuleLoader? ForRun(Xslt.XPath.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget) => RunFactory?.Invoke(policy, budget);
 
     /// <summary>Like <see cref="RunFactory"/>, with the access scope of the run: the modules the loader reads itself are read below the roots of that run (set by <c>XQueryEngine.Install</c>).</summary>
-    internal static Func<Xslt.XPath.Security.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, Xslt.XPath.Security.AccessScope?, IXQueryModuleLoader?>? ScopedRunFactory { get; set; }
+    internal static Func<Xslt.XPath.SecurityPolicy?, Xslt.XPath.Security.ExecutionBudget?, Xslt.XPath.Security.AccessScope?, IXQueryModuleLoader?>? ScopedRunFactory { get; set; }
 
     /// <summary>The loader for a run that has an access scope; falls back to <see cref="RunFactory"/> when a host installed only that.</summary>
-    internal static IXQueryModuleLoader? ForRun(Xslt.XPath.Security.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget, Xslt.XPath.Security.AccessScope? access) =>
+    internal static IXQueryModuleLoader? ForRun(Xslt.XPath.SecurityPolicy? policy, Xslt.XPath.Security.ExecutionBudget? budget, Xslt.XPath.Security.AccessScope? access) =>
         ScopedRunFactory is { } scoped ? scoped(policy, budget, access) : RunFactory?.Invoke(policy, budget);
 }
 

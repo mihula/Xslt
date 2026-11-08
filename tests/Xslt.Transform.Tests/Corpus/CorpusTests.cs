@@ -2,9 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Xslt.XPath;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xunit;
 
 namespace Xslt.Transform.Tests.Corpus;

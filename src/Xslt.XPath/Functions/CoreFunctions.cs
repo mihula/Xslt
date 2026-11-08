@@ -107,7 +107,7 @@ internal static class CoreFunctions
             // Only a schema-validated element can be nilled (xsi:nil on a nillable declaration). Non-element nodes yield the empty sequence (F&O 14.1.8).
             if (a[0].Count == 0) return Seq.Empty;
             if (a[0].Count > 1 || a[0][0] is not INode n) throw Conv.TypeError("fn:nilled", "expected a single node");
-            return n.Kind == NodeKind.Element ? XsBoolean.Of(n is Xdm.Nodes.XdmNode { IsNilled: true }) : Seq.Empty;
+            return n.Kind == NodeKind.Element ? XsBoolean.Of(n is XdmNode { IsNilled: true }) : Seq.Empty;
         });
         l.RegisterFn("lang", 1, 2, static (c, a) => Lang(c, a));
 

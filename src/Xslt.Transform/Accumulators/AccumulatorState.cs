@@ -1,9 +1,7 @@
 using System.Runtime.CompilerServices;
 using Xslt.Transform.Runtime;
 using Xslt.Transform.Templates;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.Transform.Accumulators;
 

@@ -1,4 +1,4 @@
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Tests.EvaluateAndMerge;
 

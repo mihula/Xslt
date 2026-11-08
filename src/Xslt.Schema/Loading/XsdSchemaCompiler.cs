@@ -1,7 +1,8 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace Xslt.Schema.Loading;
+using Xslt.Schema.Loading;
+namespace Xslt.Schema;
 
 /// <summary>
 /// Loads XSD 1.0 schema documents and compiles them into an immutable <see cref="XsdSchemaSet"/>. Usage: configure (<see cref="Security"/>,
@@ -44,7 +45,7 @@ public sealed class XsdSchemaCompiler
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
-    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.Security.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
     public void Load(Uri location)
     {
         if (!location.IsAbsoluteUri) location = new Uri(Path.GetFullPath(location.OriginalString));

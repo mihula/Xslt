@@ -29,9 +29,9 @@ internal sealed class Misc31FunctionsModule : IFunctionModule
         // ---- zero-argument forms (context item)
         r.RegisterFn("data", 0, 0, static (c, _) => Conv.ContextItem(c) is var item && Atomics.IsTyped(item) ? Atomics.AtomizeToSequenceTyped(Seq.Of(item)) : Atomics.AtomizeItem(item), V30);
         r.RegisterFn("nilled", 0, 0, static (c, _) =>
-            Conv.ContextItem(c) is INode { Kind: NodeKind.Element } en ? XsBoolean.Of(en is Xdm.Nodes.XdmNode { IsNilled: true }) : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:nilled", "the context item is not a node"), V30);
+            Conv.ContextItem(c) is INode { Kind: NodeKind.Element } en ? XsBoolean.Of(en is XdmNode { IsNilled: true }) : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:nilled", "the context item is not a node"), V30);
         r.RegisterFn("document-uri", 0, 0, static (c, _) =>
-            Conv.ContextItem(c) is Xdm.Nodes.XdmNode { Kind: NodeKind.Document } d && !d.Document.NoDocumentUri && d.BaseUri is { } u ? XsAnyUri.Of(u)
+            Conv.ContextItem(c) is XdmNode { Kind: NodeKind.Document } d && !d.Document.NoDocumentUri && d.BaseUri is { } u ? XsAnyUri.Of(u)
             : Conv.ContextItem(c) is INode ? Seq.Empty : throw Conv.TypeError("fn:document-uri", "the context item is not a node"), V30);
         r.RegisterFn("trace", 1, 1, static (c, a) =>
         {

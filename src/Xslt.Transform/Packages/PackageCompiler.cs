@@ -16,7 +16,7 @@ namespace Xslt.Transform.Packages;
 /// available are linked into the using package: functions at once (they are needed to analyse expressions), named templates, attribute sets,
 /// variables and modes when the using package is complete, after its <c>xsl:override</c> declarations replaced the components they override.
 /// </summary>
-internal sealed class PackageCompiler(XsltCompilerOptions options, XPath.Security.SecurityPolicy security)
+internal sealed class PackageCompiler(XsltCompilerOptions options, XPath.SecurityPolicy security)
 {
     private int _precedenceCounter;
 

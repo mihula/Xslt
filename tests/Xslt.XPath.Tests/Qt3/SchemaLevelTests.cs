@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Qt3Runner;
-using Xslt.XPath.Evaluation;
 
 namespace Xslt.XPath.Tests.Qt3;
 

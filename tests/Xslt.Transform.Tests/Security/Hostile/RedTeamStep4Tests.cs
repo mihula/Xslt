@@ -1,5 +1,3 @@
-using Xslt.XPath.Xdm;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Security;
 using Xslt.XPath;
 
@@ -101,7 +99,7 @@ public sealed class RedTeamStep4Tests
         {
             var options = new XsltCompilerOptions { SchemaAware = true, Security = SecurityPolicyBuilder.From(policy) };
             var t = T.Compile(xsl, options, "file:///test/main.xsl").CreateTransformation();
-            t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+            t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
             t.Security = SecurityPolicyBuilder.From(policy);
             return H.Serialize(t.Transform());
         }
@@ -131,16 +129,16 @@ public sealed class RedTeamStep4Tests
         // no timeout is set under Permissive: a harmless pattern gives the same answers as before
         Assert.Contains("false", RunSchema(PatternSheet("a+b"), SecurityPolicy.Permissive));
         Assert.Contains("true", RunSchema(PatternSheet("a+c"), SecurityPolicy.Permissive));
-        var options = new Xslt.Schema.Loading.SchemaSecurityOptions();
+        var options = new Xslt.Schema.SchemaSecurityOptions();
         Assert.Null(options.RegexMatchTimeout);
-        Assert.Null(Xslt.Schema.Loading.SchemaSecurityOptions.Permissive.RegexMatchTimeout);
+        Assert.Null(Xslt.Schema.SchemaSecurityOptions.Permissive.RegexMatchTimeout);
     }
 
     [Fact]
     public void RT09_StandaloneSchemaCompiler_HonoursTheTimeout()
     {
         const string xsd = "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:m\"><xs:simpleType name=\"t\"><xs:restriction base=\"xs:string\"><xs:pattern value=\"(a+)+b\"/></xs:restriction></xs:simpleType></xs:schema>";
-        var compiler = new Xslt.Schema.Loading.XsdSchemaCompiler { Security = new Xslt.Schema.Loading.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
+        var compiler = new Xslt.Schema.XsdSchemaCompiler { Security = new Xslt.Schema.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
         compiler.UseFullChecking();
         compiler.Add(System.Xml.Linq.XElement.Parse(xsd), null);
         var set = compiler.Compile().GetSchemaOrThrow();

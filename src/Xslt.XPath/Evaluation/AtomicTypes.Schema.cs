@@ -1,7 +1,6 @@
 using Xslt.XPath.Ast;
 using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Evaluation;
 

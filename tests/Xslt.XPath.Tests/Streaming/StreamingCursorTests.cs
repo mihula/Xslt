@@ -1,6 +1,5 @@
 using Xslt.XPath.Ast;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 using Xslt.XPath.Xdm.Streaming;
 
 namespace Xslt.XPath.Tests.Streaming;

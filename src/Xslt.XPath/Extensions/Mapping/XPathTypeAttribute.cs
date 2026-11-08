@@ -1,4 +1,4 @@
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>
 /// Declares the XDM type of a parameter or of the return value of a host function when the .NET type alone does not say it: a <c>string</c> that

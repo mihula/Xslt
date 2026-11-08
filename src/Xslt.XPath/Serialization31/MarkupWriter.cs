@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Xslt.XPath.Serialization31;
 
@@ -343,7 +342,7 @@ internal sealed class MarkupWriter
         if (_sb.Length > _max) TooLong();   // SECREV2-3: indentation is quadratic in the depth of a tree and counted nowhere else
     }
 
-    private void TooLong() => throw Security.SecurityPolicyException.LimitExceeded($"The serialized text exceeds the limit of {_max} characters (MaxStringLength)");
+    private void TooLong() => throw SecurityPolicyException.LimitExceeded($"The serialized text exceeds the limit of {_max} characters (MaxStringLength)");
 
     private void WriteMeta()
     {

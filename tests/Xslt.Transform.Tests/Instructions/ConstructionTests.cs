@@ -1,4 +1,4 @@
-using Xslt.XPath.Security;
+using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Instructions;
 
@@ -293,7 +293,7 @@ public class ConstructionTests
         Parallel.For(0, 16, i =>
         {
             var t = exe.CreateTransformation();
-            t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
+            t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
             var r = t.Transform();
             results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });

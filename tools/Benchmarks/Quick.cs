@@ -1,4 +1,4 @@
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;

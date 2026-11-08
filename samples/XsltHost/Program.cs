@@ -5,7 +5,7 @@
 // run, where the host names that one directory, works. The program exits with a non-zero code when either run does something else.
 using Xslt.Transform;
 using Xslt.XPath;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
 
 string baseDir = AppContext.BaseDirectory;
 string stylesheet = Path.Combine(baseDir, "data", "report.xsl");

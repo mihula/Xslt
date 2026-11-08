@@ -4,8 +4,6 @@ using System.Xml;
 using System.Xml.Linq;
 using Xslt.Tools.Baseline;
 using Xslt.Schema;
-using Xslt.Schema.Loading;
-using Xslt.Schema.Validation;
 
 namespace XsdTestRunner;
 

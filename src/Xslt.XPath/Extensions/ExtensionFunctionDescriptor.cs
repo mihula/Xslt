@@ -1,7 +1,7 @@
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 
-namespace Xslt.XPath.Extensions;
+namespace Xslt.XPath;
 
 /// <summary>Per-function metadata set while registering (<see cref="ExtensionFunctionSetBuilder"/>).</summary>
 public sealed class ExtensionFunctionOptions

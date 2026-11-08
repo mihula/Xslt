@@ -1,4 +1,3 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 
@@ -28,7 +27,7 @@ internal static partial class XsltFunctionSet
         foreach (var item in arg) if (item is not INode) { allNodes = false; break; }
         if (allNodes) return arg;
         var text = string.Concat(arg.Select(i => Atomics.AtomizeItem(i).StringValue));
-        var b = new Xslt.XPath.Xdm.Nodes.XdmTreeBuilder();
+        var b = new Xslt.XPath.Xdm.XdmTreeBuilder();
         b.Text(text);
         return b.Complete().Root;
     }

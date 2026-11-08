@@ -48,7 +48,7 @@ public sealed class XQueryLibrary
     /// <param name="variables">External variable values by name, or null.</param>
     /// <param name="policy">The policy of the load (the caller's, narrowed); a context without a security state gets it.</param>
     /// <param name="roots">The roots of the load (those of the caller); the module's own base URI is not one of them.</param>
-    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.Security.SecurityPolicy? policy, XPath.Security.AccessScope? roots)
+    internal XdmMap Load(DynamicContext context, IItem? contextItem, IReadOnlyDictionary<QName, ISequence>? variables, XPath.SecurityPolicy? policy, XPath.Security.AccessScope? roots)
     {
         ArgumentNullException.ThrowIfNull(context);
         var module = _module;
@@ -67,7 +67,7 @@ public sealed class XQueryLibrary
                         if (!QueryModule.Matches(value, v.Type, v.Static) && !QueryModule.Matches(Coercion.Coerce(value, v.Type, context, $"the external variable ${v.Name}"), v.Type, v.Static))
                             throw new XPathDynamicException("XPTY0004", "no match");
                     }
-                    catch (XPathDynamicException e) when (!XPath.Security.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))
+                    catch (XPathDynamicException e) when (!XPath.SecurityErrorCodes.IsSecurityCode(e.ErrorCode))
                     {
                         throw new XPathDynamicException("FOQM0005", $"fn:load-xquery-module: the value of the variable ${v.Name} does not match its declared type: {e.Message}");
                     }

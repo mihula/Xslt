@@ -1,6 +1,5 @@
 using System.Xml.Linq;
 using Qt3Runner;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Serialization31;
 using Xslt.XPath.Xdm;
 

@@ -1,6 +1,6 @@
 using System.Text;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Xdm.Nodes;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 using static Benchmarks.Data;
 
 namespace Benchmarks;

@@ -1,10 +1,9 @@
 using System.Diagnostics;
 using System.Text;
+using Xslt.XPath;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Security;
-using Xslt.XPath.Xdm.Nodes;
 
 namespace Benchmarks;
 

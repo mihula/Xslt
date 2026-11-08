@@ -1,6 +1,4 @@
-using Xslt.XPath.Evaluation;
 using Xslt.XPath.Functions;
-using Xslt.XPath.Parsing;
 using Xslt.XPath.Tests.Evaluation;
 using Xslt.XPath.Xdm;
 

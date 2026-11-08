@@ -1,7 +1,5 @@
 using System.Text;
 using Xslt.Transform;
-using Xslt.XPath.Evaluation;
-using Xslt.XPath.Security;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -119,7 +117,7 @@ public sealed class XQueryCallerSuppliedBaseUriTests : IDisposable
         {
             var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.From(Policy(policy)) };
             var t = new XsltCompiler(options).Compile(new Uri(new Uri(Path.Combine(_site, "main.xsl")).AbsoluteUri), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
-            t.InitialContextItem = Xslt.XPath.Xdm.Nodes.XdmTreeBuilder.Parse("<doc/>").Root;
+            t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
             t.Security = SecurityPolicyBuilder.From(Policy(policy));
             var r = t.Transform();
             return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true });
