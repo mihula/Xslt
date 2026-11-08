@@ -417,3 +417,49 @@ The pass ran as small commits after the freeze pass, each with `dotnet build -wa
 | 11 | **Package README drift (fixed here).** The three package READMEs still said the `Restricted` preset "is not yet the default", after SEC10a (XSLT) and SEC10b (XPath, XQuery) defined the defaults. They now state the actual defaults. | reading the READMEs for the samples | done | |
 
 Positive findings worth keeping: the compile-once model (`XsltCompiler` to `XsltExecutable` to a per-run `XsltTransformation`) was easy to follow; `ErrorCode` on `XPathErrorException` is enough to branch on every security outcome (`XSEC0001`, `XSEC0003`, `XSEC0004`); the extension function builder is a few lines; and a host that supplies a compiled `XsdSchemaSet` reaches the same schema through validation, streaming and XSLT without a conversion step.
+
+## 10. Namespace consolidation (NS1, 2026-11-18, owner decision Q2 = A, design delegated)
+
+Record format as in [process.md](process.md) section 6. This is the last breaking pass before 1.0; it answers section 8 finding 10 and 3.7.
+
+**Question.** A host should have one obvious entry namespace per package. Today an XPath-only host imports five namespaces (`Xslt.XPath`, `.Evaluation`, `.Extensions`, `.Security`, `.Xdm.Nodes`), an XSLT host also needs `Xslt.XPath` for the base error type, and a schema host imports three (`Xslt.Schema`, `.Loading`, `.Validation`).
+
+**Evidence (public types per namespace, from `tests/Xslt.ApiSurface.Tests/api-baseline`, nested types not counted; 139 public types in all four assemblies, no duplicate simple name except the nested `Builder`s).**
+
+| Assembly | Namespace | Public types |
+| --- | --- | --- |
+| Xslt.XPath | `Xslt.XPath` | 4 (`ErrorLocation`, `XPathErrorException`, `XPathStaticException`, `XPathDynamicException`) |
+| | `.Evaluation` | 10 (`StaticContext`, `DynamicContext`, `XPathExpression`, `XPathLanguageVersion`, collations, two resolver interfaces) |
+| | `.Security` | 10 (`SecurityPolicy`, `SecurityPolicyBuilder`, `SecurityLimits`, `SecurityFeatures`, `UriPolicy`, `DtdMode`, `FileAccessMode`, `SecurityErrorCodes`, `SecurityPolicyException`, `SecurityRedaction`) |
+| | `.Extensions` | 17 (host extension functions) |
+| | `.Parsing` | 1 (`StaticNamespaces`, the type of `DynamicContext.Namespaces`) |
+| | `.Serialization31` | 1 (`SerializationParameters`) |
+| | `.Xdm` | 36 |
+| | `.Xdm.Nodes` | 5 (`XdmTreeBuilder`, `XdmTreeBuilderOptions`, `XdmDocument`, `XdmNode`, `NamespaceNode`) |
+| | `.Xdm.Streaming` | 3 |
+| Xslt.Transform | `Xslt.Transform` | 18 (already one namespace; `XsltStaticException` and `XsltDynamicException` derive from `XPathErrorException`) |
+| Xslt.XQuery | `Xslt.XQuery` | 10 (already one namespace) |
+| Xslt.Schema | `Xslt.Schema` / `.Loading` / `.Validation` | 4 / 8 / 7 |
+
+**Options.** (a) Move only the six security types and the evaluation types into `Xslt.XPath` and keep `Extensions`, `Xdm.Nodes` separate: an XPath host still needs three to four namespaces. (b) The decision below. (c) One namespace for all of `Xslt.XPath`: 85 types in one, with the data model mixed into the host API; rejected.
+
+**Decision.**
+
+| Old namespace | New namespace | Types |
+| --- | --- | --- |
+| `Xslt.XPath.Evaluation` | `Xslt.XPath` | all 10 public types |
+| `Xslt.XPath.Security` | `Xslt.XPath` | all 10 |
+| `Xslt.XPath.Parsing` | `Xslt.XPath` | `StaticNamespaces` |
+| `Xslt.XPath.Extensions` | `Xslt.XPath` | all 17 |
+| `Xslt.XPath.Xdm.Nodes` | `Xslt.XPath.Xdm` | all 5 |
+| `Xslt.Schema.Loading` | `Xslt.Schema` | all 8 |
+| `Xslt.Schema.Validation` | `Xslt.Schema` | all 7 |
+| unchanged | | `Xslt.XPath.Xdm`, `Xslt.XPath.Xdm.Streaming`, `Xslt.XPath.Serialization31`, `Xslt.Transform`, `Xslt.XQuery` |
+
+Result: `Xslt.XPath` has 42 public types (under the 60 limit set for this pass), `Xslt.XPath.Xdm` 41, `Xslt.Schema` 19. An XPath or XQuery host needs `Xslt.XPath` and `Xslt.XPath.Xdm` (plus `Xslt.XQuery` for XQuery); an XSLT host needs `Xslt.Transform` and `Xslt.XPath.Xdm`, and `Xslt.XPath` only to name the shared error type `XPathErrorException` or the policy types (property access such as `options.Security.AllowedDirectories.Add(...)` needs no import); a schema host needs `Xslt.Schema`. Types cannot move between assemblies, so the base error type stays in the XPath assembly.
+
+Reasons for the deviations from "keep as is": (1) `Xdm.Nodes` merges into `Xdm` because every sample and almost every test needs `XdmTreeBuilder` (the way a host loads a document) next to `INode`/`IItem`; keeping it makes the target of two namespaces unreachable for even the smallest host. `Xdm.Streaming` stays (opt-in, three types). (2) `Extensions` merges because it is below the 60-type limit, has no simple-name clash with any public type of the four assemblies, and the XPath sample uses it. (3) `Serialization31` stays: its `SerializationParameters` clashes with `Xslt.Transform.Serialization.SerializationParameters` (different shape), and a host importing `Xslt.XPath` and the XSLT serialization namespace would get an ambiguity. (4) `Xslt.Schema` is consolidated although the brief named only XPath and XSLT hosts: the same "one entry namespace per package" rule, 19 types, no clash. (5) Files stay in their folders: the namespace of a public type is now the package namespace and no longer follows the folder (as in many libraries); moving about 45 files into the project root would only add history noise. Internal types keep their old namespaces, so `InternalsVisibleTo` tests are unaffected.
+
+**Strongest counter-argument.** `Xslt.XPath` now lists 42 types in IntelliSense, 17 of which (extension functions) a basic host never uses, and namespace no longer equals folder, so a reader finds a type by name search rather than by path. The old split documented the layers. **What would change it:** the owner prefers a layered import (keep `Extensions` separate, 25 types in `Xslt.XPath`): a mechanical revert of one table row; or a measured IntelliSense or discoverability complaint from the hosts.
+
+**Checks.** The api-baseline diff must be namespace text only (types and members equal after stripping the namespace prefix); the sample hosts are rebuilt from the packed packages; the doc-sample fingerprints change only in `using` lines and qualified names.
