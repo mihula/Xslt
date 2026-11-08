@@ -33,4 +33,18 @@ public class StreamabilityReportTests
         Assert.Contains(report.Entries, e => e.Verdict == StreamabilityVerdict.Rejected && e.Line == 3);
         Assert.False(report.AllAccepted);
     }
+
+    [Fact]
+    public void ReportSaysWhatRunsOnTheCursor_AndRequireStreamedExecutionRejectsTheRest()
+    {
+        var report = Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true }).Streamability;
+        Assert.Contains(report.Entries, e => e.Line == 2 && e.Execution == StreamingExecutionStatus.Streamed && e.FallbackReason == null);
+        var fallback = Assert.Single(report.FallbackEntries);
+        Assert.Equal(3, fallback.Line);
+        Assert.Equal("analysis-rejected", fallback.FallbackReason);
+
+        var e = Assert.Throws<XsltStaticException>(() => Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, RequireStreamedExecution = true }));
+        Assert.Equal("XSTR0001", e.ErrorCode);
+        Assert.Contains("analysis-rejected", e.Message);
+    }
 }

@@ -60,6 +60,7 @@ public sealed class XsltCompiler
         ArgumentNullException.ThrowIfNull(stylesheet);
         var options = _options.Snapshot(token);
         options.ThrowIfCancelled();
+        if (options.RequireStreamedExecution) options.StreamingExecution = true;
         var security = options.Security?.Build() ?? XPath.Security.SecurityPolicy.Restricted;
         StylesheetModel model;
         try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }
@@ -71,7 +72,18 @@ public sealed class XsltCompiler
             if (e.ExplicitErrorName is { } en) redacted.ErrorName = en;
             throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
         }
-        return new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = options };
+        var executable = new XsltExecutable(model, security, baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null) { Options = options };
+        if (options.RequireStreamedExecution && options.ProcessorVersion == XsltProcessorVersion.Xslt30) RequireStreamed(executable.Streamability);
+        return executable;
+    }
+
+    /// <summary>"Must stream or fail": XSTR0001 for the streamable constructs that would run in memory.</summary>
+    private static void RequireStreamed(StreamabilityReport report)
+    {
+        var fallback = report.FallbackEntries;
+        if (fallback.Count == 0) return;
+        var lines = fallback.Select(e => $"{e.Construct} (line {e.Line}): {e.FallbackReason}");
+        throw new XsltStaticException("XSTR0001", $"{fallback.Count} streamable construct(s) would run in memory instead of on the streaming cursor: " + string.Join("; ", lines));
     }
 
     /// <summary>As <see cref="Compile(Uri, Stream, CancellationToken)"/>, with the stream first like the <see cref="string"/> and <see cref="TextReader"/> overloads (the base URI last).</summary>

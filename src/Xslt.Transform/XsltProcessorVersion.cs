@@ -12,7 +12,7 @@ public enum XsltProcessorVersion
     /// The default: the engine follows XSLT 3.0 wherever that is a superset of working 2.0 stylesheets (see xslt-architecture.md):
     /// parameters and required parameters of the initial template, an initial mode together with an initial template,
     /// <c>required="yes"</c> on function parameters, <c>xs:QName()</c> on a run-time string, <c>generate-id()</c> in static expressions.
-    /// The XSLT 3.0 element and attribute table applies; the 3.0 constructs themselves arrive with the work packages S1 to S7.
+    /// The XSLT 3.0 element and attribute table applies, whatever the <c>version</c> attribute of the stylesheet says (a <c>version="2.0"</c> stylesheet may use 3.0 constructs).
     /// </summary>
     Xslt30,
 

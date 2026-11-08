@@ -7,13 +7,16 @@ Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersion
 Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Lowest = 1
 Xslt.Transform.StreamabilityEntry | public sealed class Xslt.Transform.StreamabilityEntry : System.IEquatable<Xslt.Transform.StreamabilityEntry>
 Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamabilityVerdict Verdict { get; init; }
+Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamingExecutionStatus Execution { get; init; }
 Xslt.Transform.StreamabilityEntry | public ctor(string Construct, int Line, Xslt.Transform.StreamabilityVerdict Verdict)
 Xslt.Transform.StreamabilityEntry | public int Line { get; init; }
 Xslt.Transform.StreamabilityEntry | public static bool op_Equality(Xslt.Transform.StreamabilityEntry left, Xslt.Transform.StreamabilityEntry right)
 Xslt.Transform.StreamabilityEntry | public static bool op_Inequality(Xslt.Transform.StreamabilityEntry left, Xslt.Transform.StreamabilityEntry right)
 Xslt.Transform.StreamabilityEntry | public string Construct { get; init; }
+Xslt.Transform.StreamabilityEntry | public string FallbackReason { get; init; }
 Xslt.Transform.StreamabilityReport | public sealed class Xslt.Transform.StreamabilityReport
 Xslt.Transform.StreamabilityReport | public System.Collections.Generic.IReadOnlyList<Xslt.Transform.StreamabilityEntry> Entries { get; }
+Xslt.Transform.StreamabilityReport | public System.Collections.Generic.IReadOnlyList<Xslt.Transform.StreamabilityEntry> FallbackEntries { get; }
 Xslt.Transform.StreamabilityReport | public bool AllAccepted { get; }
 Xslt.Transform.StreamabilityVerdict | public enum Xslt.Transform.StreamabilityVerdict : int
 Xslt.Transform.StreamabilityVerdict | public const Xslt.Transform.StreamabilityVerdict Accepted = 1
@@ -23,6 +26,10 @@ Xslt.Transform.StreamedTransformResult | public sealed class Xslt.Transform.Stre
 Xslt.Transform.StreamedTransformResult | public bool Streamed { get; }
 Xslt.Transform.StreamedTransformResult | public ctor()
 Xslt.Transform.StreamedTransformResult | public string FallbackReason { get; }
+Xslt.Transform.StreamingExecutionStatus | public enum Xslt.Transform.StreamingExecutionStatus : int
+Xslt.Transform.StreamingExecutionStatus | public const Xslt.Transform.StreamingExecutionStatus InMemory = 2
+Xslt.Transform.StreamingExecutionStatus | public const Xslt.Transform.StreamingExecutionStatus NotApplicable = 0
+Xslt.Transform.StreamingExecutionStatus | public const Xslt.Transform.StreamingExecutionStatus Streamed = 1
 Xslt.Transform.XdmResult | public sealed class Xslt.Transform.XdmResult
 Xslt.Transform.XdmResult | public Xslt.XPath.Serialization31.SerializationParameters Serialization { get; }
 Xslt.Transform.XdmResult | public Xslt.XPath.Xdm.ISequence ResultSequence { get; }
@@ -54,6 +61,7 @@ Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Extensions.ExtensionFunct
 Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.Security.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool AllowDynamicEvaluation { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool EnableAssertions { get; set; }
+Xslt.Transform.XsltCompilerOptions | public bool RequireStreamedExecution { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool SchemaAware { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool StreamabilityAnalysis { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool StreamingExecution { get; set; }

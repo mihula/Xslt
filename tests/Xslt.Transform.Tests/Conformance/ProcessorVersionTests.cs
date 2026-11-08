@@ -20,6 +20,17 @@ public class ProcessorVersionTests
     [Fact]
     public void DefaultIsXslt30() => Assert.Equal(XsltProcessorVersion.Xslt30, new XsltCompilerOptions().ProcessorVersion);
 
+    // The default is the processor mode, not the stylesheet's version attribute: a version="2.0" stylesheet (T.Sheet writes one) may use 3.0 constructs
+    // under the default and gets the 2.0 static errors only when the host asks for Xslt20 (docs/xslt-architecture.md, "XSLT 2.0 versus 3.0 behaviour").
+    [Fact]
+    public void Version20Stylesheet_UsesXslt30Rules_ByDefault_AndXslt20Rules_OnRequest()
+    {
+        string sheet = T.Body("<xsl:iterate select=\"1 to 3\"><xsl:value-of select=\"(., 10) ! string(.)\" separator=\"\"/></xsl:iterate>");
+        Assert.StartsWith("<xsl:stylesheet version=\"2.0\"", sheet);
+        Assert.Equal("110210310", T.Out(sheet));
+        Assert.Equal("XTSE0010", T.Code(sheet, options: V20));
+    }
+
     [Fact]
     public void InitialTemplateWithSuppliedParameter_Default_Works() =>
         Assert.Equal("<r>5</r>", T.Out(T.Sheet(InitialSheet), setup: t => { t.InitialTemplate = new QName("", "t"); Supply(t); }));

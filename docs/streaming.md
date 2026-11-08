@@ -53,7 +53,7 @@ Always dispose the cursor: it returns pooled buffers and, for `Create(Stream)` /
 
 ### Element string values
 
-`StreamNode.StringValue` on an element or document throws XTSE3430, because producing the string consumes the subtree and would silently invalidate later nodes. Ask for it explicitly:
+`StreamNode.StringValue` on an element or document throws XTSE3430, because producing the string consumes the subtree and would silently invalidate later nodes. This is deliberate and stays (a `SelectValues` helper or a dedicated exception type is a design item, see [api-review.md](api-review.md) section 9 finding 7). Ask for it explicitly:
 
 ```csharp
 using (var c = StreamingCursor.FromString(xml))

@@ -20,9 +20,11 @@ public sealed class XsltExecutable
     /// <summary>
     /// The streamability verdicts of this stylesheet's constructs (XSLT 3.0): which template rules of streamable modes, accumulators and <c>xsl:source-document</c>
     /// instructions the analysis accepts. Empty unless the stylesheet was compiled at XSLT 3.0 with <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> or
-    /// <see cref="XsltCompilerOptions.StreamingExecution"/> set; with only the latter nothing is thrown for a rejected construct, the report says so.
+    /// <see cref="XsltCompilerOptions.StreamingExecution"/> set; with only the latter nothing is thrown for a rejected construct, the report says so. Each entry also says whether the construct
+    /// runs on the streaming cursor or falls back to memory and why (<see cref="StreamabilityEntry.Execution"/>), which is what
+    /// <see cref="XsltCompilerOptions.RequireStreamedExecution"/> checks.
     /// </summary>
-    public StreamabilityReport Streamability => _streamability ??= StreamabilityReport.From(Model.Streamability);
+    public StreamabilityReport Streamability => _streamability ??= StreamabilityReport.From(Model);
 
     /// <summary>
     /// Convenience for the common run: parses the <c>file:</c> document at <paramref name="inputLocation"/> (DTDs prohibited), uses it as the initial context item and transforms. The host named the file,

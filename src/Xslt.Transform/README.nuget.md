@@ -1,6 +1,6 @@
 # Xslt.Transform
 
-A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java dependency. It is built on `Xslt.XPath` and `Xslt.Schema` (both installed as dependencies; all packages of the family are released in lockstep). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times.
+A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java dependency. It is built on `Xslt.XPath` and `Xslt.Schema` (both installed as dependencies; all packages of the family are released in lockstep). A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. The default is the XSLT 3.0 processor, also for a stylesheet that says `version="2.0"`; set `XsltCompilerOptions.ProcessorVersion = XsltProcessorVersion.Xslt20` for the strict 2.0 rules.
 
 ## Quick example
 

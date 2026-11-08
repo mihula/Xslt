@@ -27,6 +27,7 @@ public sealed partial class XsltCompilerOptions
             Security = Security?.Clone()!,
             OnMultipleMatch = OnMultipleMatch,
             StreamingExecution = StreamingExecution,
+            RequireStreamedExecution = RequireStreamedExecution,
             ExtensionFunctions = ExtensionFunctions,
             EnableAssertions = EnableAssertions,
             PackageResolver = PackageResolver,

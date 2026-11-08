@@ -4,6 +4,16 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Must stream or fail, processor version default, failure list (SMALL1, 2026-11-18)
+
+Additive only; nothing on the default path changed.
+
+| Change | Notes |
+| --- | --- |
+| `XsltCompilerOptions.RequireStreamedExecution` | opt-in (default false): implies `StreamingExecution`; `Compile` throws `XsltStaticException` `XSTR0001` listing every streamable construct that would run in memory instead of on the streaming cursor, with line and reason |
+| `StreamabilityEntry.Execution` (`StreamingExecutionStatus`), `FallbackReason`, `StreamabilityReport.FallbackEntries` | which constructs of `XsltExecutable.Streamability` run on the cursor (decided at compile time with the executor's own plan builder) and why the others do not |
+| Documentation | library default `ProcessorVersion = Xslt30` confirmed and recorded with its counter-argument (architecture document, READMEs); `known-failures.csv` and the documented failures re-verified against a fresh run (no stale row); `StreamNode.StringValue` stays as documented (api-review finding 7) |
+
 ### Deferred items of the API review (api-review.md section 8, 2026-11-17)
 
 Mostly additive. Nothing on the default path changed (benchmark `quick --compare`, both policies: 0 allocation regressions).

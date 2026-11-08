@@ -184,3 +184,22 @@ Code: `Streaming/Execution/StreamPlanBuilder.cs` (`ApplyTemplates`, `Aggregate`,
 | copy-of | 170 / 53 | 517 / 57 | 1572 / 57 | 1.08x |
 | for-each | 101 / 49 | 255 / 51 | 687 / 58 | 1.18x |
 | iterate | 84 / 86 | 188 / 187 | 559 / 560 | fallback (shape 4 not implemented) |
+
+## Must stream or fail
+
+(SMALL1, the small package that replaces further streaming shapes for 1.0; see [roadmap.md](roadmap.md).) Two parts, both public API, both opt-in.
+
+**The report.** `XsltExecutable.Streamability` (a `StreamabilityReport`, api-review decision Q5) lists the constructs the analysis records: `xsl:source-document`, template rules of streamable modes, streamable accumulators and streamable attribute sets. Each `StreamabilityEntry` has the analysis verdict (`Verdict`) and, new, `Execution` (`Streamed`, `InMemory`, `NotApplicable`) with a `FallbackReason` for `InMemory`; `StreamabilityReport.FallbackEntries` lists the in-memory ones. `Execution` is computed at compile time by the same code that plans a streamed run (`StreamPlanBuilder`), so it says what runs on the cursor today:
+
+| Construct | `Streamed` when | otherwise `InMemory`, reason |
+| --- | --- | --- |
+| `xsl:source-document streamable="yes"` | `StreamingExecution` is on and the body has a recognised shape (the shapes 1 to 3 above) | `streaming-execution-off`, `analysis-rejected`, `analysis-not-analysed`, `for-each-sort`, `value-of-expression`, `window-body:...`, `instruction:xsl:...` and the other refusal reasons of the plan builder |
+| `xsl:source-document` without `streamable="yes"` | never: `NotApplicable` | |
+| template rule of a streamable mode | a planned `apply-templates` of a streamed source-document reaches its mode | `template-not-reached-by-a-streamed-apply-templates` |
+| streamable accumulator, streamable attribute set | never today | `accumulator-not-executed-streamed`, `attribute-set-not-executed-streamed` |
+
+Without `StreamingExecution` (for example only `StreamabilityAnalysis`) every streamable construct is `InMemory` with `streaming-execution-off`. The report is the best case: a run can still fall back for a reason only the run knows (an href with a fragment or that is not absolute, a document with a DOCTYPE, `xml:space="preserve"` under whitespace stripping, a sequence output); those are in `XsltTransformation.StreamingStats.RefusedReasons`. Stylesheet functions with a streamability category are not recorded by the analysis and are not in the report. Only the principal package is reported.
+
+**The option.** `XsltCompilerOptions.RequireStreamedExecution` (default false) implies `StreamingExecution` and makes `XsltCompiler.Compile` fail with an `XsltStaticException` with the code `XSTR0001` when `FallbackEntries` is not empty. The message names every construct with its line and reason. A stylesheet with no streamable construct compiles (nothing falls back); the option is ignored at `Xslt20` like the other streaming options. Cost: one boolean test per `Compile`; nothing at run time and nothing on the default path (the benchmark gate is unchanged). `XSTR0001` is a library code (as `XSEC000x` are), not a W3C one.
+
+Not decided here: whether a stylesheet that streams nothing at all should also be rejected (it is accepted, since a stylesheet without a streamable construct has nothing to stream), and whether `Execution` should look at the inputs of a particular run (it cannot; it is static).
