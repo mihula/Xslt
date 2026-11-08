@@ -25,12 +25,10 @@ internal static partial class XPathEvaluator
         if (f.Args[0] is not Path p || f.Name.Namespace != FnNamespace || c.XPath10Compatibility) return false;
         switch (f.Name.Local)
         {
-            case "exists": case "empty":
+            case "exists": case "empty": case "boolean": case "not":
                 {
-                    if (!TryStart(p, c, out var start, out int ticks) || !ShapeAllows(p.Steps, ordered: false)) return false;
-                    for (int t = 0; t < ticks; t++) c.TickBudget();
-                    bool found = FirstNode(start, p.Steps, 0, c, out _);
-                    result = XsBoolean.Of(f.Name.Local == "exists" ? found : !found);
+                    if (!TryExists(p, c, out bool found)) return false;
+                    result = XsBoolean.Of(f.Name.Local is "exists" or "boolean" ? found : !found);   // the effective boolean value of a node sequence is "not empty"
                     return true;
                 }
             case "head":
@@ -41,6 +39,20 @@ internal static partial class XPathEvaluator
             default: return false;
         }
     }
+
+    /// <summary>Whether the path selects any node, found without building the node sequence; false when the shape is not handled (the caller evaluates the path as usual).</summary>
+    private static bool TryExists(Path p, DynamicContext c, out bool found)
+    {
+        found = false;
+        if (c.XPath10Compatibility || !TryStart(p, c, out var start, out int ticks) || !ShapeAllows(p.Steps, ordered: false)) return false;
+        for (int t = 0; t < ticks; t++) c.TickBudget();
+        found = FirstNode(start, p.Steps, 0, c, out _);
+        return true;
+    }
+
+    /// <summary>The effective boolean value of an expression; a path of axis steps is answered by <see cref="TryExists"/>.</summary>
+    private static bool EvalEbv(Expr e, DynamicContext c) =>
+        e is Path p && TryExists(p, c, out bool found) ? found : Atomics.EffectiveBooleanValue(Eval(e, c));
 
     /// <summary><c>(P)[1]</c> over a single forward axis step: the first node in document order, or the empty sequence.</summary>
     private static bool TryFirstFilter(Filter f, DynamicContext c, out ISequence result)
@@ -74,10 +86,63 @@ internal static partial class XPathEvaluator
         return true;
     }
 
-    /// <summary><c>descendant-or-self::node()/child::name</c> without predicates, written <c>//name</c>: evaluated as <c>descendant::name</c> (as in <see cref="EvalPath"/>).</summary>
+    /// <summary>
+    /// <c>descendant-or-self::node()/child::name</c>, written <c>//name</c>: evaluated as <c>descendant::name</c> (as in <see cref="EvalPath"/>). The child step may carry predicates
+    /// only when none of them depends on position or size (<see cref="IsPositionFree"/>): then the filter gives the same nodes per parent and per ancestor.
+    /// </summary>
     private static bool IsDescendantFold(PathStep[] steps, int i) =>
         steps[i].AxisStep is { Axis: Axis.DescendantOrSelf, Test.Kind: NodeTestKind.AnyNode, Predicates.Length: 0 }
-        && i + 1 < steps.Length && steps[i + 1].AxisStep is { Axis: Axis.Child, Predicates.Length: 0 };
+        && i + 1 < steps.Length && steps[i + 1].AxisStep is { Axis: Axis.Child } child && PositionFree(child.Predicates);
+
+    private static bool PositionFree(Expr[] predicates)
+    {
+        foreach (var p in predicates) if (!IsPositionFree(p)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// True for a predicate that is certainly boolean (a comparison, <c>and</c>/<c>or</c>, a path of axis steps whose value is a node sequence, a boolean function) and does not
+    /// call <c>position()</c> or <c>last()</c> at its own focus: such a predicate keeps a node or drops it without looking at the other nodes. Everything else (a number, a
+    /// variable, an unknown shape) answers false, and the caller keeps the general evaluation.
+    /// </summary>
+    private static bool IsPositionFree(Expr e)
+    {
+        switch (e)
+        {
+            case Path p: return IsNodePath(p);
+            case Binary { Op: BinaryOp.And or BinaryOp.Or or (>= BinaryOp.GenEq and <= BinaryOp.ValGe) } b: return NoPositionCall(b.Left) && NoPositionCall(b.Right);
+            case FunctionCall f when f.Name.Namespace == FnNamespace:
+                if (f.Name.Local is not ("not" or "exists" or "empty" or "boolean" or "contains" or "starts-with" or "ends-with" or "matches" or "true" or "false")) return false;
+                foreach (var a in f.Args) if (!NoPositionCall(a)) return false;
+                return true;
+            default: return false;
+        }
+    }
+
+    /// <summary>A relative or rooted path of axis steps only: its predicates have a focus of their own.</summary>
+    private static bool IsNodePath(Path p)
+    {
+        if (p.Start != null) return false;
+        foreach (var st in p.Steps) if (st.AxisStep is null) return false;
+        return true;
+    }
+
+    /// <summary>Conservative: false when the expression might read the position or size of the focus it is evaluated in.</summary>
+    private static bool NoPositionCall(Expr e)
+    {
+        switch (e)
+        {
+            case Literal or VarRef or ContextItem: return true;
+            case Path p: return IsNodePath(p);
+            case Binary b: return NoPositionCall(b.Left) && NoPositionCall(b.Right);
+            case Unary u: return NoPositionCall(u.Operand);
+            case FunctionCall f:
+                if (f.Name.Local is "position" or "last" || f.Name.Namespace != FnNamespace) return false;
+                foreach (var a in f.Args) if (!NoPositionCall(a)) return false;
+                return true;
+            default: return false;
+        }
+    }
 
     private static Step StepAt(PathStep[] steps, int i, out int next)
     {
@@ -98,7 +163,7 @@ internal static partial class XPathEvaluator
         {
             if (steps[i].AxisStep is null) return false;
             var st = StepAt(steps, i, out int next);
-            if (st.Predicates.Length != 0 || st.Axis == Axis.Namespace) return false;
+            if (st.Axis == Axis.Namespace || (st.Predicates.Length != 0 && ordered)) return false;   // unordered: a predicate is applied per input node, as the general evaluator does
             if (k > 0 && st.Axis is not (Axis.Child or Axis.Attribute or Axis.Self)) return false;
             if (ordered && (k > 0 || NodeAxes.IsReverse(st.Axis))) return false;
             i = next;
@@ -111,13 +176,75 @@ internal static partial class XPathEvaluator
     {
         var st = StepAt(steps, i, out int next);
         var schema = AtomicTypes.UsesSchema(st.Test) ? c.Schema : null;
-        foreach (var m in NodeAxes.Select(node, st.Axis))
+        if (st.Predicates.Length == 0)
         {
-            if (!AtomicTypes.Matches(m, st.Test, st.Axis, schema)) continue;
-            if (next >= steps.Length) { found = m; return true; }
-            if (FirstNode(m, steps, next, c, out found)) return true;
+            foreach (var m in NodeAxes.Select(node, st.Axis))
+            {
+                if (!AtomicTypes.Matches(m, st.Test, st.Axis, schema)) continue;
+                if (next >= steps.Length) { found = m; return true; }
+                if (FirstNode(m, steps, next, c, out found)) return true;
+            }
+        }
+        else
+        {
+            foreach (var m in StepNodes(node, st, c, schema))
+            {
+                if (next >= steps.Length) { found = m; return true; }
+                if (FirstNode(m, steps, next, c, out found)) return true;
+            }
         }
         found = null;
         return false;
+    }
+
+    /// <summary>The nodes of one step with predicates from one input node, in axis order, positions counted per input node (as <see cref="EvalAxisStep"/>); the focus is restored.</summary>
+    private static List<INode> StepNodes(INode node, in Step st, DynamicContext c, Xslt.XPath.Schema.ISchemaContext? schema)
+    {
+        var list = new List<INode>();
+        foreach (var m in NodeAxes.Select(node, st.Axis))
+            if (AtomicTypes.Matches(m, st.Test, st.Axis, schema)) list.Add(m);
+        var si = c.ContextItem; int sp = c.Position, ss = c.Size;
+        foreach (var pred in st.Predicates)
+        {
+            ApplyPredicate(list, pred, c);
+            if (list.Count == 0) break;
+        }
+        c.ContextItem = si; c.Position = sp; c.Size = ss;
+        return list;
+    }
+
+    /// <summary>
+    /// Every node of a path of an unordered shape, produced one at a time (no document order, no duplicates); used by <c>some</c> and <c>every</c>, which stop at the first
+    /// decisive item. Null when the shape or the context is not handled.
+    /// </summary>
+    private static IEnumerable<INode>? LazyPathNodes(Path p, DynamicContext c)
+    {
+        if (c.XPath10Compatibility || p.Steps.Length == 0 || p.Steps[0].AxisStep is not { Axis: Axis.Descendant or Axis.DescendantOrSelf }) return null;
+        if (!TryStart(p, c, out var start, out int ticks) || !ShapeAllows(p.Steps, ordered: false)) return null;
+        for (int t = 0; t < ticks; t++) c.TickBudget();
+        return LazyNodes(start, p.Steps, 0, c);
+    }
+
+    private static IEnumerable<INode> LazyNodes(INode node, PathStep[] steps, int i, DynamicContext c)
+    {
+        var st = StepAt(steps, i, out int next);
+        var schema = AtomicTypes.UsesSchema(st.Test) ? c.Schema : null;
+        if (st.Predicates.Length == 0)
+        {
+            foreach (var m in NodeAxes.Select(node, st.Axis))
+            {
+                if (!AtomicTypes.Matches(m, st.Test, st.Axis, schema)) continue;
+                if (next >= steps.Length) { yield return m; continue; }
+                foreach (var r in LazyNodes(m, steps, next, c)) yield return r;
+            }
+        }
+        else
+        {
+            foreach (var m in StepNodes(node, st, c, schema))
+            {
+                if (next >= steps.Length) { yield return m; continue; }
+                foreach (var r in LazyNodes(m, steps, next, c)) yield return r;
+            }
+        }
     }
 }
