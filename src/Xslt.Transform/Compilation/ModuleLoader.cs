@@ -167,8 +167,19 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
     private Action<XElement>? Hook(Uri moduleUri, List<string> path) =>
         options.ProcessorVersion != XsltProcessorVersion.Xslt30 ? null : directive => Preload(directive, moduleUri, path);
 
+    /// <summary>
+    /// SECTEST1-F3: a chain of xsl:include / xsl:import files that is nested deeper than the stack allows ends in the static error XSEC0002 instead of a process-killing stack overflow
+    /// (the chain is walked recursively in three places). The check is a stack-pointer comparison per module.
+    /// </summary>
+    private static void GuardModuleDepth(List<string> path)
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new XsltStaticException("XSEC0002", $"The chain of xsl:include / xsl:import modules is nested too deeply ({path.Count} levels): the execution stack is exhausted (depth limit exceeded)");
+    }
+
     private void Preload(XElement directive, Uri moduleUri, List<string> path)
     {
+        GuardModuleDepth(path);
         bool isImport = directive.Name.LocalName == "import";
         var target = Resolve(directive, moduleUri, out var fragment);
         string key = Key(target) + (fragment == null ? "" : "#" + fragment);
@@ -187,6 +198,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
     private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null, XElement? preloadedRoot = null)
     {
         cc.Options.ThrowIfCancelled();   // RT-05: a compilation can be stopped between modules
+        GuardModuleDepth(path);
         var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path), allowPackage: path.Count == 1);
         PrincipalRoot ??= root;
         var own = new List<XElement>();
@@ -224,6 +236,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.Security.SecurityPol
 
     private void Flatten(XElement stylesheet, Uri moduleUri, List<string> path, List<XElement> own, List<(XElement Element, Uri ModuleUri)> imports)
     {
+        GuardModuleDepth(path);
         bool seenDeclaration = false;
         foreach (var child in stylesheet.Elements())
         {

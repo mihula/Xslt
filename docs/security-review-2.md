@@ -6,7 +6,7 @@ Scope: default (nothing set) and `Restricted` as threat models, main at `60a20e0
 
 ## Status of the fixes
 
-SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixes of the second independent review". The repro tests are un-skipped, reduced to a few seconds and corrected (the original bodies nested a template in a template, so they never ran as written): `SecurityReview2Tests` in `Xslt.Transform.Tests/Security/Hostile` and in `Xslt.XQuery.Tests`. Fix details that differ from the suggestions: SECREV2-1 charges one row of pairs per outer item (not `na*nb` up front, so an early hit costs little); SECREV2-2 also applies when only a wall clock is set; SECREV2-3 wraps the writer only for indented output (no allocation otherwise); SECREV2-4 counts the nodes of XQuery constructors per run on the budget (a per-tree check cannot see ten million small trees). SECREV2-7 is an owner decision and is not changed. Of the SUSPECTED items `WordSets` is capped at 1024 entries; the `EntityCache` keying and the standalone `XsdSchemaCompiler` loaders stay open.
+SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixes of the second independent review". The repro tests are un-skipped, reduced to a few seconds and corrected (the original bodies nested a template in a template, so they never ran as written): `SecurityReview2Tests` in `Xslt.Transform.Tests/Security/Hostile` and in `Xslt.XQuery.Tests`. Fix details that differ from the suggestions: SECREV2-1 charges one row of pairs per outer item (not `na*nb` up front, so an early hit costs little); SECREV2-2 also applies when only a wall clock is set; SECREV2-3 wraps the writer only for indented output (no allocation otherwise); SECREV2-4 counts the nodes of XQuery constructors per run on the budget (a per-tree check cannot see ten million small trees). SECREV2-7 is an owner decision (undecided); following the review's recommendation the behaviour is kept and documented (security.md "An empty builder is Legacy (SECREV2-7)", the XML documentation of `SecurityPolicyBuilder`, CHANGELOG). Of the SUSPECTED items `WordSets` is capped at 1024 entries; the `EntityCache` keying and the standalone `XsdSchemaCompiler` loaders stay open.
 
 ## CONFIRMED findings
 
@@ -18,7 +18,7 @@ SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixe
 | SECREV2-4 | Medium | Fixed | `fn:analyze-string`, `json-to-xml`, `parse-json`, `string-to-codepoints` and XQuery constructors exceed `MaxNodes` / `MaxSequenceLength` (raw OOM) |
 | SECREV2-5 | Low-Medium | Fixed | `format-date`/`dateTime`/`time` width modifier pads past `MaxStringLength` |
 | SECREV2-6 | Low | Fixed | `$err:description` of caught `unparsed-text`/`json-doc` errors carries the full host path |
-| SECREV2-7 | Low (footgun) | Open (owner decision, unchanged) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
+| SECREV2-7 | Low (footgun) | Open (owner decision; behaviour kept, documented) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
 
 ### SECREV2-1 quadratic general comparison (High)
 Repro (default policy, nothing set; also XQuery under `Restricted`):

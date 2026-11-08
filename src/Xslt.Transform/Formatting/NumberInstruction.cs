@@ -349,6 +349,17 @@ internal sealed class NumberInstruction : Instruction
     /// <summary>The node that precedes <paramref name="node"/> in document order (attributes excluded): the deepest last descendant of the previous sibling, else the parent.</summary>
     private static INode? PreviousInDocumentOrder(INode node)
     {
+        if (node is XdmNode xn && xn.Kind != NodeKind.Attribute)
+        {
+            // FINDING SECTEST1-F2: the sibling scan below made level="any" without count cubic (4000 siblings: 204 s). Tree nodes are stored in document order, so the previous node is the previous index, skipping attributes.
+            var doc = xn.Document;
+            for (int j = xn.Index - 1; j >= 0; j--)
+            {
+                var candidate = doc.GetNode(j);
+                if (candidate.Kind != NodeKind.Attribute) return candidate;
+            }
+            return null;
+        }
         var parent = node.Parent;
         if (parent == null) return null;
         INode? previous = null;
