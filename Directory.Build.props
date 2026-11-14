@@ -10,7 +10,8 @@
     <!-- TODO: set RepositoryUrl and RepositoryType once a public remote exists; the repository has no remote yet. -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <!-- SourceLink (Microsoft.SourceLink.*) is not in the offline NuGet cache, so it is not referenced yet. -->
+    <!-- SourceLink: the .NET SDK includes Microsoft.SourceLink.GitHub, so there is no package reference (docs/packaging.md); it is active when the checkout has an origin remote.
+         ContinuousIntegrationBuild makes the paths in the pdb deterministic; GitHub Actions sets CI=true. -->
 
     <PackageLicenseFile>EULA.md</PackageLicenseFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>

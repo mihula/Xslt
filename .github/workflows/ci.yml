@@ -25,7 +25,9 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore Xslt.slnx
       - run: dotnet build Xslt.slnx -c Release --no-restore -warnaserror
-      - run: dotnet test Xslt.slnx -c Release --no-build
+      # Every test project of the solution, including tests/Xslt.ApiSurface.Tests (public surface against api-baseline/) and tests/Xslt.Consumer.Tests (documented samples, no friend access).
+      - name: Test (all projects of Xslt.slnx, ApiSurface and Consumer included)
+        run: dotnet test Xslt.slnx -c Release --no-build
       # No --no-build: the tool friend assemblies (InternalsVisibleTo for Qt3Runner, XsltRunner, Benchmarks, SecurityFuzz) are omitted from the packed assemblies
       # with IncludeToolFriends=false, which needs a rebuild of the four src projects (docs/packaging.md).
       - name: Pack
