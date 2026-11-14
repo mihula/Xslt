@@ -293,12 +293,35 @@ public sealed class PlatformHostilePathTests : IDisposable
         Assert.Equal("ERR:XSEC0001", Doc(Abs(Path.Combine(_tree.Root.ToUpperInvariant(), "SITE-EVIL", "secret.xml"))));
     }
 
-    // ================================================================ FINDING (suspected, not run): a FIFO below the root blocks a read
+    // ================================================================ SECTEST1-F1: only a regular file is read
 
-    [Fact(Skip = "FINDING SECTEST1-F1 (suspected, Linux only, unverified): a named pipe below the root passes the root check and opening it for reading blocks until a writer appears; no wall clock polls inside File.Open. Repro: mkfifo site/pipe; doc('site/pipe') under Restricted with WallClockTimeout 3 s. Fix idea: refuse non-regular files (FileAttributes / UnixFileMode) in AccessScope.Open.")]
+    [Fact]
+    public void FileKinds_TellRegularFileFromDirectoryAndMissing_OnEveryPlatform()
+    {
+        Assert.Equal(Xslt.XPath.Security.FileKind.Regular, Xslt.XPath.Security.FileKinds.Classify(Path.Combine(_site, "data.xml")));
+        Assert.Equal(Xslt.XPath.Security.FileKind.Missing, Xslt.XPath.Security.FileKinds.Classify(_site));
+        Assert.Equal(Xslt.XPath.Security.FileKind.Missing, Xslt.XPath.Security.FileKinds.Classify(Path.Combine(_site, "none.xml")));
+    }
+
+    [Fact]
+    public void ADirectoryGivenAsAFile_IsRefusedWithoutALeak_UnderTheDefaultPolicy()
+    {
+        string r = Doc(SiteUri("").TrimEnd('/'));
+        Assert.True(r is "ERR:FODC0002" or "ERR:XSEC0001", r);   // not a file: never read, nothing returned
+        Assert.Equal("site", Doc(SiteUri("data.xml")));
+    }
+
+    [WindowsFact]
+    public void ADeviceName_IsRefused_NotRead()
+    {
+        string r = Doc(Abs(Path.Combine(_site, "NUL")));
+        Assert.True(r.StartsWith("ERR:"), r);
+    }
+
+    // The FIFO case needs mkfifo, so it runs on Linux only; UNVERIFIED there (no Linux run happened, docs/process.md section 8). Fix: AccessScope.OpenCore refuses a non-regular file (FileKinds.Classify, statx on Linux).
+    [LinuxFact]
     public void Fifo_BelowTheRoot_DoesNotBlockTheRun()
     {
-        if (!OperatingSystem.IsLinux()) return;
         Process.Start("mkfifo", Path.Combine(_site, "pipe"))!.WaitForExit();
         var policy = H.Limited(l => l with { WallClockTimeout = TimeSpan.FromSeconds(3) });
         Assert.StartsWith("ERR:", Doc(SiteUri("pipe"), policy));

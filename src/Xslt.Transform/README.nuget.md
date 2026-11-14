@@ -50,6 +50,8 @@ var executable = new XsltCompiler(new XsltCompilerOptions { ExtensionFunctions =
 
 `xsl:evaluate` sees only functions marked `VisibleInDynamicEvaluation()`; per-transformation services, cancellation and time limits, `use-when` rules and the `XEXT` error codes are described in `docs/extension-functions.md` of the repository.
 
+Trimming and native AOT: registering host extension functions reflects over your types, so those calls carry `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` and are not trim-safe or AOT-compatible (keep the host types when trimming; there is no AOT-safe registration). The rest of the package is trim and AOT analyzer clean. See `docs/packaging.md`.
+
 ## Packages
 
 | Package | Contains | Depends on |

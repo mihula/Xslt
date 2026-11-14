@@ -4,6 +4,11 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Trimming and AOT declarations, FIFO read guard (TRIM1 and SECTEST1-F1, 2026-11-18)
+
+- **Changed:** `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery` and `Xslt.Transform` declare `IsTrimmable` and `IsAotCompatible`; the trim and AOT analyzers report 0 warnings. The extension-function machinery was annotated, not rewritten: the typed `Function<...>(Func<...>)` overloads now also carry `[RequiresUnreferencedCode]` (they had `[RequiresDynamicCode]` only), and the internal reflection chain carries both attributes. No AOT-safe registration path exists; host extension functions are not trim-safe and not native-AOT compatible, everything else is. See `docs/extension-functions.md` (Trimming and native AOT) and `docs/packaging.md`. A trimmed publish smoke script is `samples/trim-smoke.ps1` (not part of CI); native AOT publish was not run.
+- **Fixed (SECTEST1-F1, UNVERIFIED on Linux):** a FIFO or other non-regular file below an allowed root no longer blocks a read: `AccessScope.Open` refuses it with `XSEC0001`. No cost on Windows (the existing `File.Exists` is the check; a device name is already refused by `PathGuard`).
+
 ### One policy for the schema loader, module count limit (3.3 and SECTEST1-F4, 2026-11-18)
 
 Additive; no default of an existing option changed (`SchemaSecurityOptions` defaults are as before, `Legacy` and `Permissive` stay unlimited).

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Immutable;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -50,6 +51,8 @@ internal sealed class DelegatePlan
     /// <summary>The most arguments, or -1 when the function has a <c>params</c> parameter.</summary>
     public int MaxArity => HasParams ? -1 : Parameters.Length;
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static MethodInfo Helper(string name, Type t, Type conv) => typeof(ExtConv).GetMethod(name)!.MakeGenericMethod(t, conv);
     private static MethodInfo Raw(string name) => typeof(ExtConv).GetMethod(name)!;
 
@@ -59,6 +62,8 @@ internal sealed class DelegatePlan
     /// <param name="displayName">The function name for error messages.</param>
     /// <param name="mappers">The host mappers registered so far, or null.</param>
     /// <param name="returnsOverride">The text of <c>Returns(...)</c>: overrides <c>[return: XPathType]</c>.</param>
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     public static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null) =>
         Analyze(d, displayName, mappers, returnsOverride, null);
 
@@ -66,6 +71,8 @@ internal sealed class DelegatePlan
     /// Analyzes a method (EX2). A static method needs no <paramref name="target"/>; an instance method is bound to <paramref name="target"/>, or, with a
     /// <paramref name="source"/>, to the instance the host supplies at call time. Generic, ref/out and unmappable methods are rejected.
     /// </summary>
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     public static DelegatePlan Analyze(MethodInfo method, object? target, Func<ExtensionContext, object>? source, string displayName, MapperRegistry? mappers = null, string? returnsOverride = null)
     {
         if (method.IsGenericMethodDefinition || method.ContainsGenericParameters) throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, displayName, "an open generic method cannot be registered");
@@ -102,6 +109,8 @@ internal sealed class DelegatePlan
         return Analyze(d, displayName, mappers, returnsOverride, open ? source : null, open);
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static DelegatePlan Analyze(Delegate d, string displayName, MapperRegistry? mappers, string? returnsOverride, Func<ExtensionContext, object>? source, bool openInstance = false)
     {
         if (d.GetInvocationList().Length != 1) throw TypeMapper.Bad(ExtensionErrorCodes.InvalidRegistration, displayName, "a multicast delegate cannot be registered");
@@ -181,6 +190,8 @@ internal sealed class DelegatePlan
     private static ExtensionRegistrationException OccurrenceError(string fn, string where, Type t, char occ, string hint) =>
         TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: the occurrence indicator '{occ}' does not suit the .NET type {TypeMapper.Pretty(t)} ({hint})");
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static Conversion MapParams(Type pt, string? declared, string fn, int index, MapperRegistry? mappers)
     {
         string where = $"parameter {index} (params)";
@@ -197,6 +208,8 @@ internal sealed class DelegatePlan
         return new Conversion(Shape.Params, pt, Helper(nameof(ExtConv.ParamsArray), map.Clr, map.ConvType), map.ItemType, TypeMapper.Parse(map.ItemType, ' '), map.Conv, map.ConvType);
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static Conversion MapParameter(Type pt, bool nullable, string? declared, string fn, int index, MapperRegistry? mappers)
     {
         string where = $"parameter {index}";
@@ -250,6 +263,8 @@ internal sealed class DelegatePlan
         throw TypeMapper.Bad(ExtensionErrorCodes.UnsupportedType, fn, $"{where}: the type {TypeMapper.Pretty(pt)} cannot be mapped to an XDM type (supported: {SupportedParams}; register an ExtensionTypeMapper for host types)");
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static Conversion MapResult(Type rt, bool nullable, string? declared, string fn, MapperRegistry? mappers)
     {
         const string where = "the return type";

@@ -138,6 +138,8 @@ public sealed partial class ExtensionFunctionSetBuilder
         return this;
     }
 
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     internal void AddDelegate(string ns, string name, Delegate function, Action<ExtensionFunctionOptions>? configure) => Function(ns, name, function, configure);
 
     internal void AddRaw(string ns, string name, int min, int max, Func<ExtensionContext, ISequence[], ISequence> function, FunctionSignature? signature, Action<ExtensionFunctionOptions>? configure) =>

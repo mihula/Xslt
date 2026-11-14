@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Immutable;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
@@ -85,6 +86,8 @@ internal static class TypeMapper
     /// dictionaries, host-mapped types). False when the type is not such a type (collections, nullable wrappers, raw sequences); throws for a known type with
     /// an override it cannot hold. <paramref name="decl"/> is the item type of <c>[XPathType]</c> or null.
     /// </summary>
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     public static bool TryItem(Type t, string? decl, MapperRegistry? mappers, string fn, string where, out ItemMapping map)
     {
         if (mappers != null && mappers.TryGet(t, out var host))
@@ -185,6 +188,8 @@ internal static class TypeMapper
         return false;
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     public static ItemMapping Item(Type t, string? decl, MapperRegistry? mappers, string fn, string where, string supported)
     {
         if (TryItem(t, decl, mappers, fn, where, out var m)) return m;
@@ -205,6 +210,8 @@ internal static class TypeMapper
             new Func2Conv<A, AC, B, BC, R, RC>((AC)ac, (BC)bc, (RC)rc, t);
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static object Create(string name, Type[] generic, params object[] args) => typeof(Make).GetMethod(name)!.MakeGenericMethod(generic).Invoke(null, args)!;
 
     private static void ExpectKind(string fn, string where, Type t, string decl, Func<SequenceType, bool> ok, string allowed)
@@ -219,6 +226,8 @@ internal static class TypeMapper
         return M<T, ItemClassConv<T>>(new ItemClassConv<T>(decl == null || Norm(decl) == Norm(def)), decl ?? def);
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static ItemMapping DictionaryMapping(Type valueType, string? decl, MapperRegistry? mappers, string fn, string where)
     {
         var v = Item(valueType, null, mappers, fn, where + " (map value)", "scalar types, items, nodes, maps, arrays");
@@ -230,6 +239,8 @@ internal static class TypeMapper
         return new ItemMapping(typeof(IReadOnlyDictionary<,>).MakeGenericType(typeof(string), valueType), convType, conv, item);
     }
 
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     private static ItemMapping FuncMapping(Type delegateType, Type[] args, string? decl, MapperRegistry? mappers, string fn, string where)
     {
         var parts = new List<ItemMapping>();
@@ -260,6 +271,8 @@ internal static class TypeMapper
     }
 
     /// <summary>The element type of a sequence-valued .NET type: arrays, the collection interfaces an array satisfies (parameters) or any <c>IEnumerable&lt;T&gt;</c> (results). Strings, dictionaries and XDM items are single items and never reach this.</summary>
+    [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]
+    [RequiresUnreferencedCode("Maps host types by reflection; trimming can remove the members and interfaces it inspects.")]
     public static bool ElementOf(Type t, bool forParameter, out Type elem, out bool isList, out bool isImmutable)
     {
         elem = null!; isList = false; isImmutable = false;

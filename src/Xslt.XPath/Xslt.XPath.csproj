@@ -5,6 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>true</IsPackable>
+    <!-- TRIM1: trim and AOT analyzers on. The extension-function registration APIs (Xslt.XPath) that reflect over host types are annotated [RequiresUnreferencedCode]/[RequiresDynamicCode]; see docs/packaging.md. -->
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
     <PackageId>Xslt.XPath</PackageId>

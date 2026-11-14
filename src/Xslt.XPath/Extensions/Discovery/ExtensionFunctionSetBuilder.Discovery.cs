@@ -103,6 +103,8 @@ public sealed partial class ExtensionFunctionSetBuilder
         return this;
     }
 
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     internal ExtensionFunctionSetBuilder AddMethod(string ns, string name, MethodInfo method, object? target, Func<ExtensionContext, object>? source,
         Action<ExtensionFunctionOptions>? configure, XPathFunctionAttribute? attribute)
     {
@@ -113,6 +115,8 @@ public sealed partial class ExtensionFunctionSetBuilder
         return this;
     }
 
+    [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
+    [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     private ExtensionFunctionSetBuilder RegisterType(System.Type type, object? instance, Func<ExtensionContext, object>? source, Action<ExtensionFunctionOptions>? configure)
     {
         string who = type.FullName ?? type.Name;

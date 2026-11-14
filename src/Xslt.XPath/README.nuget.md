@@ -59,6 +59,8 @@ Console.WriteLine(result[0].StringValue);   // hello-world
 
 Typed mapping between XDM and .NET, optional and variadic arguments, instance lifetimes and services, `use-when`, `xsl:evaluate` visibility, trusted reads, cancellation and error codes are described in `docs/extension-functions.md` of the repository.
 
+Trimming and native AOT: registering host extension functions reflects over your types, so those calls carry `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` and are not trim-safe or AOT-compatible (keep the host types when trimming; there is no AOT-safe registration). The rest of the package is trim and AOT analyzer clean. See `docs/packaging.md`.
+
 ## Support level
 
 Preview (`0.x`): the public API is not frozen and may change between preview versions. Schema-aware XPath (typed nodes, `schema-element`, casts to user-defined types) is an opt-in that needs a schema supplied by `Xslt.Schema`; without one, nodes atomize to `xs:untypedAtomic`. Not supported: XML 1.1, XSD 1.1 and the static typing feature. XQuery is provided by `Xslt.XQuery`. Without a policy, XPath evaluation reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: pass a policy (`SecurityPolicy.Restricted`) on the `DynamicContext` for untrusted input (`docs/security.md`, "Default for XPath-only and XQuery hosts"). See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.

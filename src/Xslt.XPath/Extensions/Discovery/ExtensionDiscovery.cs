@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text;
 
@@ -8,6 +9,8 @@ internal static class ExtensionDiscovery
     private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
     /// <summary>The methods of <paramref name="type"/> carrying <see cref="XPathFunctionAttribute"/>, in a deterministic order; a non-public one is an error (nothing is silently skipped).</summary>
+    [RequiresDynamicCode("Discovers extension functions by reflection over a host type.")]
+    [RequiresUnreferencedCode("Discovers extension functions by reflection over a host type; trimming can remove its members.")]
     public static List<(MethodInfo Method, XPathFunctionAttribute Attribute)> Find(System.Type type)
     {
         var list = new List<(MethodInfo, XPathFunctionAttribute)>();

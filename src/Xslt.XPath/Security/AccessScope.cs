@@ -198,7 +198,10 @@ internal sealed class AccessScope
         if (uri.IsFile)
         {
             if (real == null) return File.Exists(uri.LocalPath) ? File.OpenRead(uri.LocalPath) : null;   // unrestricted: as before
-            if (!File.Exists(real)) return null;
+            var kind = FileKinds.Classify(real);
+            if (kind == FileKind.Missing) return null;
+            // SECTEST1-F1: a FIFO (or other special file) below the root passes the root check and opening it blocks until a writer appears
+            if (kind == FileKind.Special) throw new AccessDeniedException($"'{uri}' is not a regular file");
             var stream = new FileStream(real, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (!Unchanged(uri.LocalPath, real)) { stream.Dispose(); throw new AccessDeniedException($"'{uri}' changed while it was being opened"); }
             return stream;
