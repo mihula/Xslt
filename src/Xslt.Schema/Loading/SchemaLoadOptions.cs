@@ -80,6 +80,32 @@ public sealed class SchemaSecurityOptions
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
     public static SchemaSecurityOptions Permissive => new() { Dtd = DtdMode.InternalSubset, FileAccess = FileAccessMode.Unrestricted, RedactPaths = false };
 
+    /// <summary>
+    /// The schema loader options that correspond to <paramref name="policy"/>, so a host builds one <see cref="SecurityPolicy"/> for the transformation and the schemas it loads.
+    /// Mapped: <see cref="DtdMode"/> (<see cref="DtdMode.ExternalSubset"/> becomes <see cref="DtdMode.InternalSubset"/>, which is what the loader does with it), <c>Read.Files</c> to <see cref="FileAccess"/>,
+    /// <c>Read.BaseDirectories</c> to <see cref="AllowedDirectories"/>, <c>Read.AllowsNetwork</c> to <see cref="AllowNetwork"/>, <c>Read.Hosts</c> to <see cref="AllowedHosts"/>, <c>Redaction.RedactPaths</c> to <see cref="RedactPaths"/>,
+    /// <c>Limits.MaxEntityCharacters</c> to <see cref="MaxCharactersFromEntities"/> (null, unlimited, becomes 0, the value the XML reader reads as no cap) and <c>Limits.RegexMatchTimeout</c> to <see cref="RegexMatchTimeout"/>.
+    /// Not mapped, because the schema loader has no equivalent: <c>Write</c> (the loader writes nothing), <c>Features</c>, every other limit (<c>MaxDocumentBytes</c>, <c>MaxNodes</c>, <c>MaxSteps</c>, <c>WallClockTimeout</c>, ...),
+    /// and the finer <c>Read</c> rules (<c>Ports</c>, <c>MaxRedirects</c>, <c>MaxBytes</c>, <c>Timeout</c>, <c>DenyPrivateAddresses</c>, <c>FollowCrossHostRedirects</c>, <c>Custom</c>), which keep the loader's own defaults.
+    /// Note that <c>Hosts</c> of the policy are copied only when the policy allows the network (a policy without http or https schemes reads nothing from the network whatever its host list says, and neither does the result).
+    /// </summary>
+    public static SchemaSecurityOptions From(SecurityPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var o = new SchemaSecurityOptions
+        {
+            Dtd = policy.Dtd == DtdMode.Prohibit ? DtdMode.Prohibit : DtdMode.InternalSubset,
+            MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
+            FileAccess = policy.Read.Files,
+            AllowNetwork = policy.Read.AllowsNetwork,
+            RedactPaths = policy.Redaction.RedactPaths,
+            RegexMatchTimeout = policy.Limits.RegexMatchTimeout,
+        };
+        foreach (var d in policy.Read.BaseDirectories) o.AllowedDirectories.Add(d);
+        if (o.AllowNetwork) foreach (var h in policy.Read.Hosts) o.AllowedHosts.Add(h);
+        return o;
+    }
+
     /// <summary>Returns an independent copy of these options.</summary>
     public SchemaSecurityOptions Clone()
     {

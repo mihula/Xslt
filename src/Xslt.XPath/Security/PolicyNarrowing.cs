@@ -45,6 +45,7 @@ internal static class PolicyNarrowing
             MaxMessages = Min(a.MaxMessages, b.MaxMessages),
             MaxMessageCharacters = Min(a.MaxMessageCharacters, b.MaxMessageCharacters),
             MaxNestedTransforms = Min(a.MaxNestedTransforms, b.MaxNestedTransforms),
+            MaxModuleCount = Min(a.MaxModuleCount, b.MaxModuleCount),
         };
     }
 

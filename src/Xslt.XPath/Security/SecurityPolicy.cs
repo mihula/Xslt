@@ -144,6 +144,8 @@ public sealed record SecurityLimits
     public long? MaxMessageCharacters { get; init; }
     /// <summary>Nesting depth of <c>fn:transform</c> runs inside one another; exceeding it is XSEC0002 (enforced since SEC9). Each nested run is a thread with a large stack, so a stylesheet that transforms itself must be bounded.</summary>
     public int? MaxNestedTransforms { get; init; }
+    /// <summary>Number of stylesheet modules one compilation may load (the principal module plus every <c>xsl:include</c> and <c>xsl:import</c>, each occurrence counted, so a module included twice counts twice); exceeding it is XSEC0002 (SECTEST1-F4). A module that two others both include is legal and its declarations are repeated, so an include "diamond" of depth n loads 2^n modules; this limit bounds it. <see cref="SecurityPolicy.Restricted"/> sets 1 000; <see cref="SecurityPolicy.Legacy"/> and <see cref="SecurityPolicy.Permissive"/> leave it unset.</summary>
+    public int? MaxModuleCount { get; init; }
 
     /// <summary>
     /// True when any limit other than the entity cap is set. Only then do the copies that <see cref="Xslt.XPath.DynamicContext"/> makes (focus, variables,
@@ -217,7 +219,7 @@ public sealed record SecurityPolicy
             MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,
             MaxOutputCharacters = 100_000_000, RegexMatchTimeout = TimeSpan.FromSeconds(2),
             MaxSteps = 100_000_000, WallClockTimeout = TimeSpan.FromMinutes(5), MaxStringLength = 100_000_000, MaxSequenceLength = 10_000_000,   // S1 (brief 3, step 5)
-            MaxMessages = 10_000, MaxMessageCharacters = 10_000_000, MaxNestedTransforms = 8,
+            MaxMessages = 10_000, MaxMessageCharacters = 10_000_000, MaxNestedTransforms = 8, MaxModuleCount = 1000,
         },
         Features = SecurityFeatures.None,
         Redaction = new SecurityRedaction { RedactPaths = true },

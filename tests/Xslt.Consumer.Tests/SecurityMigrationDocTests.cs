@@ -1,3 +1,4 @@
+using Xslt.Schema;
 using System.Text;
 using Xslt.Transform;
 using Xslt.XPath.Xdm;
@@ -35,6 +36,19 @@ public class SecurityMigrationDocTests
         Assert.Equal("2", Run(permissive));
         Assert.Equal("2", Run(edited));
         Assert.Equal("XTDE3175", Assert.ThrowsAny<XPathErrorException>(() => Run(new XsltCompilerOptions())).ErrorCode);   // the default: dynamic code is off
+    }
+
+    [Fact]
+    [DocSample("docs/security.md", 3)]
+    public void SchemaLoader_OptionsFromTheSamePolicy_3_3()
+    {
+        // --- guide: "One policy for the transformation and its schemas"
+        var policy = SecurityPolicy.Restricted with { Read = new UriPolicy { BaseDirectories = ["/data/schemas"] } };
+        var compiler = new XsdSchemaCompiler { Security = SchemaSecurityOptions.From(policy) };
+        // --- end
+        Assert.Equal(["/data/schemas"], compiler.Security.AllowedDirectories);
+        Assert.Equal(DtdMode.InternalSubset, compiler.Security.Dtd);
+        Assert.False(compiler.Security.AllowNetwork);
     }
 
     [Fact]

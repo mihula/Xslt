@@ -219,6 +219,7 @@ Xslt.XPath.SecurityLimits | public System.TimeSpan? RegexMatchTimeout { get; ini
 Xslt.XPath.SecurityLimits | public System.TimeSpan? WallClockTimeout { get; init; }
 Xslt.XPath.SecurityLimits | public ctor()
 Xslt.XPath.SecurityLimits | public int? MaxExpressionDepth { get; init; }
+Xslt.XPath.SecurityLimits | public int? MaxModuleCount { get; init; }
 Xslt.XPath.SecurityLimits | public int? MaxNestedTransforms { get; init; }
 Xslt.XPath.SecurityLimits | public int? MaxRecursionDepth { get; init; }
 Xslt.XPath.SecurityLimits | public long? MaxDocumentBytes { get; init; }

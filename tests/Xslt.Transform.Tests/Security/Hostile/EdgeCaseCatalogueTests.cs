@@ -161,9 +161,48 @@ public sealed class EdgeCaseCatalogueTests
         Assert.Equal("XSEC0001", H.Code(main, SecurityPolicy.Restricted, baseUri: H.TempTree.Uri(Path.Combine(tree.Dir("site"), "main.xsl"))));
     }
 
-    [Fact(Skip = "FINDING SECTEST1-F4: an include/import 'diamond' loads 2^n modules (every module includes the next one twice) and the compile is not covered by the wall clock. n = 10 takes 5 s, each level doubles (n = 20 would take about 80 minutes). Repro: RunChain with links = i => two includes of m(i+1). Not fixed: needs a module-count limit (a new policy knob).")]
+    [Fact]
     public void Chain_Diamond_IsBounded() =>
         Assert.StartsWith("XSEC", RunChain("include", 20, links: i => i < 20 ? $"<xsl:include href=\"m{i + 1}.xsl\"/><xsl:include href=\"m{i + 1}.xsl\"/>" : ""));
+
+    private static string Diamond(int depth, SecurityPolicy policy, string kind = "include")
+    {
+        using var tree = new H.TempTree();
+        for (int i = 1; i <= depth; i++)
+            tree.File($"m{i}.xsl", Module(i < depth ? $"<xsl:{kind} href=\"m{i + 1}.xsl\"/><xsl:{kind} href=\"m{i + 1}.xsl\"/>" : ""));
+        string main = Module($"<xsl:{kind} href=\"m1.xsl\"/><xsl:template match=\"/\">ok</xsl:template>");
+        return H.Code(main, policy, baseUri: H.TempTree.Uri(Path.Combine(tree.Root, "main.xsl")));
+    }
+
+    [Theory]
+    [InlineData("include")]
+    [InlineData("import")]
+    public void Chain_Diamond_ModuleCountLimit_IsXSEC0002_AndTheLimitIsTheOnlyBound(string kind)
+    {
+        // depth 7 loads 2^7 - 1 modules below the principal one: 128 module occurrences in all
+        Assert.Equal("XSEC0002", Diamond(7, H.Limited(l => l with { MaxModuleCount = 100 }), kind));
+        Assert.Equal("ok", Diamond(7, H.Limited(l => l with { MaxModuleCount = 200 }), kind));
+        Assert.Equal("ok", Diamond(7, H.Limited(l => l with { MaxModuleCount = null }), kind));
+    }
+
+    [Fact]
+    public void Chain_Diamond_PresetValues_AndLegacyIsNotBounded()
+    {
+        Assert.Equal("ok", Diamond(9, SecurityPolicy.Legacy));   // 1023 occurrences, above the Restricted limit
+        Assert.Equal("XSEC0002", Diamond(10, SecurityPolicy.Restricted));
+        Assert.Null(SecurityPolicy.Legacy.Limits.MaxModuleCount);
+        Assert.Null(SecurityPolicy.Permissive.Limits.MaxModuleCount);
+        Assert.Equal(1000, SecurityPolicy.Restricted.Limits.MaxModuleCount);
+    }
+
+    [Fact]
+    public void ModuleCountLimit_NarrowingTakesTheSmaller()
+    {
+        var a = SecurityPolicy.Legacy with { Limits = new SecurityLimits { MaxModuleCount = 50 } };
+        Assert.Equal(50, a.NarrowedBy(SecurityPolicy.Permissive).Limits.MaxModuleCount);
+        Assert.Equal(50, SecurityPolicy.Restricted.NarrowedBy(a).Limits.MaxModuleCount);
+        Assert.Equal(1000, SecurityPolicy.Restricted.NarrowedBy(SecurityPolicy.Legacy).Limits.MaxModuleCount);
+    }
 
     [Fact]
     public void Chain_SmallDiamond_Works() =>

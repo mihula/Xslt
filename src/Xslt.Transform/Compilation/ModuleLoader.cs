@@ -42,8 +42,13 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
     /// <summary>The URI of the resource without its fragment identifier.</summary>
     private static Uri WithoutFragment(Uri u) => u.IsAbsoluteUri && u.Fragment.Length > 0 ? new Uri(u.GetLeftPart(UriPartial.Query)) : u;
 
+    private int _moduleCount;
+
     private XDocument Parse(Uri baseUri, Stream stream)
     {
+        // SECTEST1-F4: every module occurrence is parsed (a module reached twice has its declarations twice), so an include diamond is exponential; the count bounds it.
+        if (security.Limits.MaxModuleCount is { } maxModules && ++_moduleCount > maxModules)
+            throw new XsltStaticException("XSEC0002", $"The stylesheet loads more than {maxModules} modules through xsl:include and xsl:import (module count limit exceeded)");
         var settings = _access.ReaderSettings();
         try
         {

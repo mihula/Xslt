@@ -68,6 +68,7 @@ Xslt.Schema.SchemaSecurityOptions | public bool AllowNetwork { get; set; }
 Xslt.Schema.SchemaSecurityOptions | public bool RedactPaths { get; set; }
 Xslt.Schema.SchemaSecurityOptions | public ctor()
 Xslt.Schema.SchemaSecurityOptions | public long MaxCharactersFromEntities { get; set; }
+Xslt.Schema.SchemaSecurityOptions | public static Xslt.Schema.SchemaSecurityOptions From(Xslt.XPath.SecurityPolicy policy)
 Xslt.Schema.SchemaSecurityOptions | public static Xslt.Schema.SchemaSecurityOptions Permissive { get; }
 Xslt.Schema.SchemaValidatorOptions | public sealed class Xslt.Schema.SchemaValidatorOptions
 Xslt.Schema.SchemaValidatorOptions | public Xslt.Schema.SchemaResolver SchemaResolver { get; set; }

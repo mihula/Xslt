@@ -4,6 +4,13 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### One policy for the schema loader, module count limit (3.3 and SECTEST1-F4, 2026-11-18)
+
+Additive; no default of an existing option changed (`SchemaSecurityOptions` defaults are as before, `Legacy` and `Permissive` stay unlimited).
+
+- **Added:** `SchemaSecurityOptions.From(SecurityPolicy)`: the loader options from the policy a host already built for the transformation. Mapped: `Dtd` (`ExternalSubset` becomes `InternalSubset`, which is what the loader does with it), `Read.Files`, `Read.BaseDirectories`, network and `Read.Hosts`, `Redaction.RedactPaths`, `Limits.MaxEntityCharacters` (null becomes 0, unlimited), `Limits.RegexMatchTimeout`. Not mapped (no equivalent in the loader): `Write`, `Features`, the other limits, `Read.Ports/MaxRedirects/MaxBytes/Timeout/DenyPrivateAddresses/FollowCrossHostRedirects/Custom`. See docs/security.md (RS-02 section) and docs/api-review.md 3.3.
+- **Added:** `SecurityLimits.MaxModuleCount` (null by default; `SecurityPolicy.Restricted` sets 1 000; narrowing takes the smaller): the number of stylesheet modules one compilation loads through `xsl:include` / `xsl:import`, each occurrence counted; exceeding it is the static error `XSEC0002`. This fixes SECTEST1-F4: an include/import diamond (every module includes the next twice) loaded 2^n modules without bound (n = 10: 5 s). A cache or de-duplication was rejected because a module reached by two paths is legal and its declarations are repeated in the flattened stylesheet. Behaviour change under `Restricted` only: a stylesheet with more than 1 000 module occurrences is now refused (set `MaxModuleCount = null` to lift it). `Chain_Diamond_IsBounded` is un-skipped.
+
 ### Breaking: namespace consolidation (NS1, 2026-11-18)
 
 Namespaces only: no type, member, signature or behaviour changed (the API snapshot differs from the previous one in namespace text only; allocation of the benchmark scenarios is byte-identical). One entry namespace per package: an XPath or XQuery host imports `Xslt.XPath` and `Xslt.XPath.Xdm` (plus `Xslt.XQuery`), an XSLT host `Xslt.Transform` and `Xslt.XPath.Xdm` (`Xslt.XPath` only to name `XPathErrorException` or the policy types), a schema host `Xslt.Schema`. Migration: replace the old `using` lines with the new ones; fully qualified names change the same way. Design, counts and the strongest counter-argument: [docs/api-review.md](docs/api-review.md) section 10.
@@ -39,7 +46,7 @@ Documentation, tests, one XML-doc paragraph and two small engine fixes (F2, F3 b
 - **Migration note (corpus finding CF3).** Under the default `Restricted` policy `Limits.MaxRecursionDepth` is 2000: stylesheets that loop by recursion deeper than that (a named template summing 1..3000, the `st-recursion-*-5000` benchmark scenarios) end in `XSEC0002`. Raise `Limits.MaxRecursionDepth`, choose `Legacy`/`Permissive` for trusted input, or loop with `xsl:iterate`/`for-each`. Related, unchanged (CF2): the `fn` and `err` prefixes must be declared in a stylesheet (XSLT rule).
 - **Fixed (SECTEST1-F2):** `xsl:number level="any"` without a `count` pattern was cubic in the number of siblings (4 000 nodes took 204 s, now 2 s); `NumberInstruction.PreviousInDocumentOrder` goes by node index.
 - **Fixed (SECTEST1-F3):** a chain of a few thousand `xsl:include` / `xsl:import` files ended the process with a stack overflow; it is now the static error `XSEC0002` (stack probe per module).
-- **Open findings:** F1 (FIFO below the root blocks a read, suspected, Linux) and F4 (include/import diamond loads 2^n modules, not bounded); see docs/security.md "Edge-case catalogue and enforced limits".
+- **Open findings:** F1 (FIFO below the root blocks a read, suspected, Linux; F4 was fixed afterwards, see Unreleased); see docs/security.md "Edge-case catalogue and enforced limits".
 - Hostile-path tests for Linux (symlinks, `/proc`, `/dev`, case-sensitive roots) and Windows (reserved device names, UNC, alternate data streams), an edge-case catalogue with limits and error codes (docs/security.md "Edge-case catalogue"), a thread-safety and memory-stability scenario for repeated runs of one executable.
 
 ### Deferred items of the API review (api-review.md section 8, 2026-11-17)
