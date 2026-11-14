@@ -67,7 +67,7 @@ public class ExtensionDiscoveryIntegrationTests
     public void InstanceFromTheTransformationServiceProvider()
     {
         var set = new ExtensionFunctionSetBuilder().Type<Greeter>().Build();
-        Assert.Equal("Moin bob", Out(set, "<xsl:value-of select=\"a:greet('bob')\"/>", setup: t => t.Services = new Provider(new Greeter("Moin"))));
+        Assert.Equal("Moin bob", Out(set, "<xsl:value-of select=\"a:greet('bob')\"/>", setup: t => t.ServiceProvider = new Provider(new Greeter("Moin"))));
         Assert.Equal("9", Out(set, "<xsl:value-of select=\"a:triple(3)\"/>"));                    // static: no provider needed
     }
 
@@ -104,7 +104,7 @@ public class ExtensionDiscoveryIntegrationTests
         IServiceProvider? seen = null;
         var provider = new Provider(new object());
         var set = new ExtensionFunctionSetBuilder().Type<Greeter>(sp => { seen = sp; return new Greeter(); }, ExtensionLifetime.PerTransformation).Build();
-        Out(set, "<xsl:value-of select=\"a:greet('x')\"/>", setup: t => t.Services = provider);
+        Out(set, "<xsl:value-of select=\"a:greet('x')\"/>", setup: t => t.ServiceProvider = provider);
         Assert.Same(provider, seen);
     }
 

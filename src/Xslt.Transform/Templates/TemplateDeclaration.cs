@@ -50,7 +50,7 @@ internal static class TemplateDeclaration
         }
         var body = cc.Body(children.Skip(idx), bodyScope);
         var rule = new TemplateRule(name, parameters.ToArray(), body) { ResultType = VariableValue.CompileType(cc, el, bodyScope), ContextItem = contextItem };
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.RegisterTemplate(rule, el);   // T4
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.RegisterTemplate(rule, el);   // T4
 
         if (name != null)
         {

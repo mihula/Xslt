@@ -32,15 +32,15 @@ internal sealed class StylesheetModel
     public bool StripInputAnnotations { get => (_flags & 1) != 0; init => _flags = (byte)(value ? _flags | 1 : _flags & ~1); }
     // StripInputAnnotations and SchemaAware share one byte: a second bool field would grow every compiled model (the default path allocates exactly as before SC9).
     private byte _flags;
-    /// <summary>SC9: the compilation was schema-aware (<see cref="XsltCompilerOptions.SchemaAware"/>): constructed trees keep type annotations and the validation attributes are honoured, even when no schema was imported (built-in types only).</summary>
+    /// <summary>SC9: the compilation was schema-aware (<see cref="XsltCompilerOptions.EnableSchemaAwareness"/>): constructed trees keep type annotations and the validation attributes are honoured, even when no schema was imported (built-in types only).</summary>
     public bool SchemaAware { get => (_flags & 2) != 0; init => _flags = (byte)(value ? _flags | 2 : _flags & ~2); }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>
     public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
-    /// <summary>E2: per-construct streamability acceptance of this package (empty unless <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> or <see cref="XsltCompilerOptions.StreamingExecution"/> is set at XSLT 3.0).</summary>
+    /// <summary>E2: per-construct streamability acceptance of this package (empty unless <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> or <see cref="XsltCompilerOptions.EnableStreaming"/> is set at XSLT 3.0).</summary>
     public Streaming.Analysis.StreamabilityMap Streamability { get; init; } = Streaming.Analysis.StreamabilityMap.Empty;
-    /// <summary>T3: <see cref="XsltCompilerOptions.StreamingExecution"/> was on when this package was compiled at XSLT 3.0.</summary>
+    /// <summary>T3: <see cref="XsltCompilerOptions.EnableStreaming"/> was on when this package was compiled at XSLT 3.0.</summary>
     public bool StreamingExecution { get; init; }
     /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
     public Static.ContextItemDeclaration? GlobalContextItem { get; init; }

@@ -17,10 +17,10 @@ internal sealed class DocumentInstruction(SequenceConstructor body) : Instructio
             throw new XsltStaticException("XTSE0020", $"Invalid validation attribute '{validation}'");
         // S9a: a basic 3.0 processor treats lax like strip (as the other validation attributes do); strict and type stay XTSE1660.
         bool lax30 = validation == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30;
-        if (!cc.Options.SchemaAware && ((validation is "lax" && !lax30) || validation is "strict" || el.Attribute("type") != null))
+        if (!cc.Options.EnableSchemaAwareness && ((validation is "lax" && !lax30) || validation is "strict" || el.Attribute("type") != null))
             throw new XsltStaticException("XTSE1660", "Schema validation of constructed documents is not supported (the processor is not schema-aware)");
         var built = new DocumentInstruction(cc.Body(el, scope));
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Document(cc, el, built) : built;
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Document(cc, el, built) : built;
     }
 
     /// <summary>SC9: the sequence constructor (the validating decorator builds the document itself).</summary>

@@ -183,7 +183,7 @@ public sealed class CapabilityMatrixTests : IDisposable
         {
             try
             {
-                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
+                var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true };
                 o.Security = SecurityPolicyBuilder.From(p);
                 var t = T.Compile(H.Sheet(string.Format(body, uri)), o, Main).CreateTransformation();
                 t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;

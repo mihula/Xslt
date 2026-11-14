@@ -53,13 +53,13 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             string v = dv.Value.Trim();
             if (v is not ("strip" or "preserve" or "strict" or "lax")) throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed");
             // The permitted values are preserve and strip (XSLT 3.0 24.4; the W3C test attr/validation/validation-0110 expects XTSE0020 for strict in a schema-aware 2.0 stylesheet too).
-            if (cc.Options.SchemaAware && v is "strict" or "lax") throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed: only preserve and strip are");
-            if (!cc.Options.SchemaAware && v != "strip" && !(v == "preserve" && PreserveAllowed(root)) && !(v == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
+            if (cc.Options.EnableSchemaAwareness && v is "strict" or "lax") throw Err("XTSE0020", $"The value '{dv.Value}' of default-validation is not allowed: only preserve and strip are");
+            if (!cc.Options.EnableSchemaAwareness && v != "strip" && !(v == "preserve" && PreserveAllowed(root)) && !(v == "lax" && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)) throw Err("XTSE1660", "A basic XSLT processor supports only default-validation=\"strip\"");
         }
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
             _inputTypeAnnotations.Add(ita.Value.Trim());
-            if (ita.Value.Trim() == "strip" && cc.Options.SchemaAware) cc.StripInputAnnotations = true;   // SC8
+            if (ita.Value.Trim() == "strip" && cc.Options.EnableSchemaAwareness) cc.StripInputAnnotations = true;   // SC8
             if (_inputTypeAnnotations.Count > 1)
                 throw Err("XTSE0265", "One module specifies input-type-annotations=\"strip\" and another \"preserve\"");
         }
@@ -226,10 +226,10 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (type != null)
         {
             // SC8/SC9: a schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530) and validates against it at run time.
-            if (cc.Options.SchemaAware) { (cc.TypeAttributeUses ??= []).Add(el); return; }
+            if (cc.Options.EnableSchemaAwareness) { (cc.TypeAttributeUses ??= []).Add(el); return; }
             throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
         }
-        if (cc.Options.SchemaAware)
+        if (cc.Options.EnableSchemaAwareness)
         {
             if (validation != null && validation.Value.Trim() is not ("strict" or "lax" or "preserve" or "strip" or "#default")) throw Err("XTSE0020", $"The value '{validation.Value}' is not a valid validation value");
             return;
@@ -614,7 +614,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 break;
             }
             case "import-schema":
-                if (!cc.Options.SchemaAware) throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
+                if (!cc.Options.EnableSchemaAwareness) throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
                 break;   // SC8: the declaration is processed as a whole by SchemaImports once the modules are loaded
         }
     }

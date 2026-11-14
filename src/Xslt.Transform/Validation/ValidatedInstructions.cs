@@ -17,7 +17,7 @@ internal static class ValidationDecorators
 {
     /// <summary>xsl:element and literal result elements: the constructed element is validated, or marked xs:anyType (preserve).</summary>
     public static Instruction Element(CompileContext cc, XElement el, Instruction inner) =>
-        ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedElement(inner, spec) : cc.Options.SchemaAware && cc.SchemaSet != null ? new StrippedElement(inner) : inner;
+        ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedElement(inner, spec) : cc.Options.EnableSchemaAwareness && cc.SchemaSet != null ? new StrippedElement(inner) : inner;
 
     public static Instruction Attribute(CompileContext cc, XElement el, Instruction inner) =>
         ValidationSpec.Parse(cc, el) is { } spec && spec.Validates ? new ValidatedAttribute(inner, spec) : inner;   // preserve on xsl:attribute is strip

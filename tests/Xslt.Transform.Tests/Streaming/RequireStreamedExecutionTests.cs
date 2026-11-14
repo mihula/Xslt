@@ -16,7 +16,7 @@ public class RequireStreamedExecutionTests
     private const string Sorted = "<xsl:value-of select='root/item/@a ! upper-case(.)'/>";
 
     private static XsltCompilerOptions Opts(bool execution = false, bool require = false, bool analysis = false, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
-        new() { ProcessorVersion = v, StreamingExecution = execution, RequireStreamedExecution = require, StreamabilityAnalysis = analysis };
+        new() { ProcessorVersion = v, EnableStreaming = execution, RequireStreamedExecution = require, EnableStreamabilityAnalysis = analysis };
 
     [Fact]
     public void DefaultIsOff() => Assert.False(new XsltCompilerOptions().RequireStreamedExecution);

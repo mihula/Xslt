@@ -4,14 +4,14 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>E2-T1: the StreamingExecution option, the advisory mode of the analysis and the per-construct acceptance map.</summary>
+/// <summary>E2-T1: the EnableStreaming option, the advisory mode of the analysis and the per-construct acceptance map.</summary>
 public class StreamingExecutionOptionTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">";
     private static readonly XNamespace Xsl = "http://www.w3.org/1999/XSL/Transform";
 
     private static XsltCompilerOptions Opts(bool analysis, bool execution, XsltProcessorVersion v = XsltProcessorVersion.Xslt30) =>
-        new() { ProcessorVersion = v, StreamabilityAnalysis = analysis, StreamingExecution = execution };
+        new() { ProcessorVersion = v, EnableStreamabilityAnalysis = analysis, EnableStreaming = execution };
 
     // grounded-consuming body: accepted
     private const string GoodSd = "<xsl:template name='good'><xsl:source-document href='a.xml' streamable='yes'><xsl:value-of select='sum(//item/@price)'/></xsl:source-document></xsl:template>";
@@ -30,7 +30,7 @@ public class StreamingExecutionOptionTests
     }
 
     [Fact]
-    public void DefaultIsOff() => Assert.False(new XsltCompilerOptions().StreamingExecution);
+    public void DefaultIsOff() => Assert.False(new XsltCompilerOptions().EnableStreaming);
 
     [Fact]
     public void BothOff_NoAnalysis_EmptyMap_NoThrow()

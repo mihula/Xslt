@@ -227,7 +227,7 @@ public sealed class Sec7Tests : IDisposable
     {
         string sheet = T.Sheet("<xsl:template match=\"/\"><xsl:result-document href=\"s.xml\"><out/></xsl:result-document></xsl:template>").Replace("version=\"2.0\"", "version=\"3.0\"");
         File.WriteAllText(Path.Combine(_site, "s.xml"), "keep");
-        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true };
+        var o = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy, ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true };
         var t = T.Compile(sheet, o, Main).CreateTransformation();
         t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
         t.BaseOutputUri = new Uri(Path.Combine(_site, "out.xml"));

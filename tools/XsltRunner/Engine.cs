@@ -49,10 +49,10 @@ public sealed class TransformRequest
     /// <summary>The test requires enable_assertions to be absent (satisfied="false"): xsl:assert is not evaluated.</summary>
     public bool DisableAssertions { get; set; }
 
-    /// <summary>Phase 6: run the engine's streamability analysis (XsltCompilerOptions.StreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
+    /// <summary>Phase 6: run the engine's streamability analysis (XsltCompilerOptions.EnableStreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
     public bool StreamabilityAnalysis { get; set; }
 
-    /// <summary>T9: run with <c>XsltCompilerOptions.StreamingExecution</c> (the second run of the differential gate).</summary>
+    /// <summary>T9: run with <c>XsltCompilerOptions.EnableStreaming</c> (the second run of the differential gate).</summary>
     public bool StreamingExecution { get; set; }
 
     /// <summary>T9: receives the streaming statistics of the run (also when the run fails after the transformation was created).</summary>
@@ -70,7 +70,7 @@ public sealed class TransformRequest
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }
 
-    /// <summary>SC7 (<c>--schema</c>): the stylesheet is compiled schema-aware (<c>XsltCompilerOptions.SchemaAware</c>). False (the default) leaves the engine untouched.</summary>
+    /// <summary>SC7 (<c>--schema</c>): the stylesheet is compiled schema-aware (<c>XsltCompilerOptions.EnableSchemaAwareness</c>). False (the default) leaves the engine untouched.</summary>
     public bool SchemaAware { get; set; }
 
     /// <summary>SC7 (<c>--schema</c>): the schemas the environment's <c>stylesheet-import</c> roles name, imported for every stylesheet (<c>XsltCompilerOptions.SchemaSet</c>); null when none.</summary>
@@ -107,7 +107,7 @@ public sealed class TransformRequest
     public Action<string>? WarningHandler { get; set; }
 }
 
-/// <summary>T9: what the streaming executor did in one run (copy of <c>XsltTransformation.StreamingStats</c>).</summary>
+/// <summary>T9: what the streaming executor did in one run (copy of <c>XsltTransformation.StreamingStatistics</c>).</summary>
 public sealed record StreamingRunInfo(bool Streamed, int StreamedConstructs, string? RefusedReason, IReadOnlyDictionary<string, int>? RefusedReasons = null);
 
 /// <summary>A library package of the test environment: its name, version, location and source.</summary>

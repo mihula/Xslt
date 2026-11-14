@@ -73,10 +73,10 @@ public class CompileApiTests
         var options = new XsltCompilerOptions();
         var compiler = new XsltCompiler(options);
         var first = compiler.Compile(Sheet);
-        options.StreamingExecution = true;
+        options.EnableStreaming = true;
         var second = compiler.Compile(Sheet);
-        Assert.False(first.Options!.StreamingExecution);
-        Assert.True(second.Options!.StreamingExecution);
+        Assert.False(first.Options!.EnableStreaming);
+        Assert.True(second.Options!.EnableStreaming);
     }
 
     // ---------------------------------------------------------------- value equality of the policy records (step 10d)

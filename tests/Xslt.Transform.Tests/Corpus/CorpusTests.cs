@@ -58,7 +58,7 @@ public class CorpusTests
         };
         JsonElement? streaming = spec.TryGetProperty("streamability", out var sv) ? sv : null;
         // Expecting only accepted constructs: analysis on (a rejected construct would be XTSE3430). Expecting a rejection: advisory mode, the report says which.
-        if (streaming != null) { options.StreamabilityAnalysis = streaming.Value.GetProperty("rejected").GetInt32() == 0; options.StreamingExecution = true; }
+        if (streaming != null) { options.EnableStreamabilityAnalysis = streaming.Value.GetProperty("rejected").GetInt32() == 0; options.EnableStreaming = true; }
         if (spec.TryGetProperty("packages", out var pk))
         {
             var map = pk.EnumerateObject().ToDictionary(p => p.Name, p => Path.Combine(dir, p.Value.GetString()!));

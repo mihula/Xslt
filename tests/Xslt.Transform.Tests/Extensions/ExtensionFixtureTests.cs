@@ -169,7 +169,7 @@ public class ExtensionFixtureTests
 
     // ---------------------------------------------------------------- streaming fallback (EX5 end to end)
 
-    private static (string Out, XsltStreamingStats Stats) RunStreamed(string sheet, bool streaming, bool analysis = false)
+    private static (string Out, XsltStreamingStatistics Stats) RunStreamed(string sheet, bool streaming, bool analysis = false)
     {
         var dir = Path.Combine(Path.GetTempPath(), "extfx-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(dir);
@@ -178,14 +178,14 @@ public class ExtensionFixtureTests
             var path = Path.Combine(dir, "w.xml");
             File.WriteAllText(path, "<root><rec><b>1</b></rec><rec><b>2.5</b></rec><rec><b>2.5</b></rec></root>");
             var o = Opts();
-            o.StreamingExecution = streaming;
-            o.StreamabilityAnalysis = analysis;
+            o.EnableStreaming = streaming;
+            o.EnableStreamabilityAnalysis = analysis;
             o.Security = SecurityPolicyBuilder.Permissive;
             var t = T.Compile(sheet, o).CreateTransformation();
             t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
             var r = t.Transform();
-            return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
+            return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStatistics);
         }
         finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
@@ -252,7 +252,7 @@ public class ExtensionFixtureTests
         Parallel.For(0, Runs, new ParallelOptions { MaxDegreeOfParallelism = 12 }, i =>
         {
             var t = exe.CreateTransformation();
-            t.Services = new Provider(new TagService("run" + i));
+            t.ServiceProvider = new Provider(new TagService("run" + i));
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
             var r = t.Transform();
             results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });

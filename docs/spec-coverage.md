@@ -74,7 +74,7 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | `use-when`, static analysis (XTSE errors), namespace aliases | supported | [xslt-architecture.md](xslt-architecture.md#static-analysis). |
 | Extension functions | supported (host-registered) | The host registers C# functions (`XsltCompilerOptions.ExtensionFunctions`), callable from XPath and XSLT, visible to `function-available` and `use-when` (deterministic only), hidden from `xsl:evaluate` unless marked. No EXSLT, no vendor namespaces. [extension-functions.md](extension-functions.md). |
 | Extension instructions | not supported | They compile to `xsl:fallback` or raise XTDE1450; not planned. |
-| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | partial (opt-in) | Opt-in through `XsltCompilerOptions.SchemaAware` (and `SchemaSet`): `xsl:import-schema`, `type`, `validation`, typed atomization and validated source and result documents (SC8, SC9). Without it these are XTSE1650 / XTSE1660. Streaming validation is deferred; see [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Schema-aware processing (`xsl:import-schema`, `type`, `validation`) | partial (opt-in) | Opt-in through `XsltCompilerOptions.EnableSchemaAwareness` (and `SchemaSet`): `xsl:import-schema`, `type`, `validation`, typed atomization and validated source and result documents (SC8, SC9). Without it these are XTSE1650 / XTSE1660. Streaming validation is deferred; see [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | |
 | Documented behaviour of the XSLT 2.0 conformance gate | see report | Every failing test has a reason in [xslt-support.md](xslt-support.md#documented-failures); the counts are in [xslt-status.md](xslt-status.md). |
 
@@ -88,15 +88,15 @@ Detail: [xquery-support.md](xquery-support.md). QT3 run `--xquery 31`: 30,329 of
 | `xsl:map`, `xsl:map-entry`, `xsl:copy` with `select`, `xsl:evaluate`, `xsl:fork`, `xsl:merge` | supported | `xsl:evaluate` can be disabled (`AllowDynamicEvaluation`, [security.md](security.md)). |
 | `xsl:accumulator`, `accumulator-before()`/`accumulator-after()`, `snapshot()`, `copy-of()` | supported | |
 | `xsl:source-document`, `xsl:global-context-item`, `xsl:context-item`, `xsl:initial-template` | supported | |
-| Packages: `xsl:package`, `xsl:use-package`, `xsl:expose`, `xsl:accept`, `xsl:override`, visibility | supported | Version resolution policy: `PackageVersionPolicy`. |
+| Packages: `xsl:package`, `xsl:use-package`, `xsl:expose`, `xsl:accept`, `xsl:override`, visibility | supported | Version resolution policy: `PackageVersionSelection`. |
 | First-class stylesheet functions (`cache`, `new-each-time`), `xsl:function` as function items | supported | |
 | `fn:transform`, `available-system-properties()`, `current-merge-group()`/`current-merge-key()`, `stream-available()` | supported | |
 | Serialization 3.1 methods `json` and `adaptive`, `item-separator`, `build-tree` | supported | |
 | HTML5 serialization (`html-version="5"`) | partial | DOCTYPE and version check only; no HTML5 element rules. |
 | Streaming: `xsl:stream`, `xsl:source-document streamable`, streamable modes, accumulators and functions | partial | Accepted and executed through the in-memory fallback (guaranteed by the specification for a processor that does not claim streaming); `system-property('xsl:supports-streaming')` is `no`. |
-| Static streamability analysis (posture and sweep, XTSE3430) | partial | Implemented, optional, off by default (`StreamabilityAnalysis`); [streaming-analysis.md](streaming-analysis.md). |
-| Streaming execution through `StreamingCursor` with bounded memory | partial | Opt-in (`StreamingExecution`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, other constructs fall back to memory; a streaming result sink comes first, see [streaming-execution.md](streaming-execution.md) and [roadmap](roadmap.md#streaming). |
-| Schema awareness, `xsl:import-schema`, `xsl:validate`, XSD 1.1 | partial (opt-in) | Schema awareness is opt-in (`XsltCompilerOptions.SchemaAware`, see the row above); XSD 1.1 is not supported. [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
+| Static streamability analysis (posture and sweep, XTSE3430) | partial | Implemented, optional, off by default (`EnableStreamabilityAnalysis`); [streaming-analysis.md](streaming-analysis.md). |
+| Streaming execution through `StreamingCursor` with bounded memory | partial | Opt-in (`EnableStreaming`): `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, other constructs fall back to memory; a streaming result sink comes first, see [streaming-execution.md](streaming-execution.md) and [roadmap](roadmap.md#streaming). |
+| Schema awareness, `xsl:import-schema`, `xsl:validate`, XSD 1.1 | partial (opt-in) | Schema awareness is opt-in (`XsltCompilerOptions.EnableSchemaAwareness`, see the row above); XSD 1.1 is not supported. [roadmap](roadmap.md#schema-awareness-and-xsd-validation). |
 | XML 1.1 | not supported | Not planned for now. |
 | Host extension functions | supported | XPath and XSLT: [extension-functions.md](extension-functions.md). XQuery binding (EX6) not delivered. |
 

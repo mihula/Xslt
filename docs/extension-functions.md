@@ -151,7 +151,7 @@ var set = new ExtensionFunctionSetBuilder()
 var provider = new Provider(new AcmeFunctions(new FixedTax(0.21m)));   // in an application: your DI container's scope
 ```
 
-The provider is passed per transformation (`t.Services = provider`, see [instances](#instances-lifetimes-and-services)). `acme:vat(100)` then gives `21`. Without a provider (or when it returns `null`) the call fails with `XEXT0016`. Static methods and static classes need no instance (`Type(typeof(StaticClass))`, the non-generic overload, is the only form for a static class).
+The provider is passed per transformation (`t.ServiceProvider = provider`, see [instances](#instances-lifetimes-and-services)). `acme:vat(100)` then gives `21`. Without a provider (or when it returns `null`) the call fails with `XEXT0016`. Static methods and static classes need no instance (`Type(typeof(StaticClass))`, the non-generic overload, is the only form for a static class).
 
 ### `AddAssembly`
 
@@ -356,7 +356,7 @@ The host supplies every instance. The engine never creates one.
 | Need | Registration | Instance |
 | --- | --- | --- |
 | Static method, delegate, singleton service | `Function(...)`, `Type(typeof(Static))`, `Type(instance)` | the delegate's target or the instance you passed: shared by all transformations, thread-safe by contract |
-| Instance from the host's container | `Type<T>()` or `AddAssembly` | looked up at call time through `ExtensionContext.GetService`: the transformation's provider (`t.Services`), else the set's (`builder.Services(provider)`); missing means `XEXT0016` |
+| Instance from the host's container | `Type<T>()` or `AddAssembly` | looked up at call time through `ExtensionContext.GetService`: the transformation's provider (`t.ServiceProvider`), else the set's (`builder.Services(provider)`); missing means `XEXT0016` |
 | Host factory with a lifetime | `Type<T>(Func<IServiceProvider?, T> factory, ExtensionLifetime lifetime)` | see below |
 
 ```csharp
@@ -375,7 +375,7 @@ With a method `[XPathFunction("next")] public long Next() => ++_n;` in `CounterF
 
 Outside a transformation (plain XPath) `PerTransformation` behaves as `PerCall`. A factory that returns `null` is `XEXT0016`. Instances are not disposed by the engine; the provider owns them. Value types need an explicit instance.
 
-**Services.** A function that declares an `ExtensionContext` reaches the host's services with `GetService<T>()`, `GetRequiredService<T>()` (a missing service is `XEXT0001`) or `Services`. `XsltTransformation.Services` (an `IServiceProvider`, default `null`) is per transformation and wins over the provider of the set; the set's provider is the fallback. Instances obtained from the transformation provider are kept for the rest of the run (one resolution per type), `null` results are not cached. `fn:transform` nested runs do not inherit `Services` or the function set.
+**Services.** A function that declares an `ExtensionContext` reaches the host's services with `GetService<T>()`, `GetRequiredService<T>()` (a missing service is `XEXT0001`) or `Services`. `XsltTransformation.ServiceProvider` (an `IServiceProvider`, default `null`) is per transformation and wins over the provider of the set; the set's provider is the fallback. Instances obtained from the transformation provider are kept for the rest of the run (one resolution per type), `null` results are not cached. `fn:transform` nested runs do not inherit `Services` or the function set.
 
 **Threads.** One transformation calls functions on one thread, never concurrently. Different transformations of one executable run concurrently, so shared instances (`Type(instance)`, singletons, captured state of delegates) must be thread-safe. The set itself never changes after `Build()`.
 
@@ -593,7 +593,7 @@ and `function-available('acme:slug')` is `false`.
 
 ## Streaming metadata
 
-The static streamability analysis (`StreamabilityAnalysis`, off by default) knows nothing about host code, so by default a call is `Unknown` and `Unknown` never produces an error: a stylesheet that uses host functions is accepted and a streaming execution of the surrounding construct falls back to the in-memory path with the identical result. A host may declare more:
+The static streamability analysis (`EnableStreamabilityAnalysis`, off by default) knows nothing about host code, so by default a call is `Unknown` and `Unknown` never produces an error: a stylesheet that uses host functions is accepted and a streaming execution of the surrounding construct falls back to the in-memory path with the identical result. A host may declare more:
 
 ```csharp
 var set = new ExtensionFunctionSetBuilder()
@@ -750,7 +750,7 @@ string Render(string xml, IRateSource rates, List<string> log)
 {
     XsltTransformation t = executable.CreateTransformation();
     t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-    t.Services = new Provider(rates);                    // IServiceProvider: the tenant's services
+    t.ServiceProvider = new Provider(rates);                    // IServiceProvider: the tenant's services
     t.MessageHandler = log.Add;                          // receives ExtensionContext.Message and xsl:message
     return t.Transform().Serialize();
 }
@@ -785,7 +785,7 @@ and `log` holds `audit: rate 0.21 applied`. The same executable rendered concurr
 | What | Where |
 | --- | --- |
 | Public API | `src/Xslt.XPath/Extensions/` (`ExtensionFunctionSetBuilder`, `ExtensionFunctionSet`, `ExtensionFunctionDescriptor`, `ExtensionFunctionOptions`, `ExtensionContext`, `ExtensionTypeMapper<T>`, attributes, `ExtensionErrorCodes`) |
-| XSLT binding | `XsltCompilerOptions.ExtensionFunctions`, `XsltTransformation.Services`, `XsltTransformation.CancellationToken` |
+| XSLT binding | `XsltCompilerOptions.ExtensionFunctions`, `XsltTransformation.ServiceProvider`, `XsltTransformation.CancellationToken` |
 | The tests of this guide | `tests/Xslt.Transform.Tests/Extensions/DocumentationExamplesTests.cs` |
 | Behaviour tests | `tests/Xslt.XPath.Tests/Extensions/`, `tests/Xslt.Transform.Tests/Extensions/`, `tests/Xslt.Transform.Tests/Streaming/ExtensionStreamabilityTests.cs` |
 | Runner fixtures | `XsltRunner --extension-fixtures` ([testing.md](testing.md)) |

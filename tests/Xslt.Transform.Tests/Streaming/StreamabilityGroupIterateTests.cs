@@ -11,7 +11,7 @@ public class StreamabilityGroupIterateTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">";
 
-    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true };
+    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true };
 
     private static string Sheet(string body) => Head + "<xsl:mode streamable=\"yes\"/>" + "<xsl:template match=\"root\">" + body + "</xsl:template></xsl:stylesheet>";
 

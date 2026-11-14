@@ -138,7 +138,7 @@ public class SchemaAwareLongTailTests
     public void Type_available_in_a_schema_aware_stylesheet_without_a_schema_knows_the_builtin_types()   // W3C type-available-0147
     {
         var xsl = Sheet("""<xsl:template match="/"><xsl:value-of select="type-available('xs:int'), type-available('xs:IDREFS'), type-available('xs:NOTATION'), type-available('xs:nope')"/></xsl:template>""", "2.0");
-        var t = T.Compile(xsl, new XsltCompilerOptions { SchemaAware = true }).CreateTransformation();
+        var t = T.Compile(xsl, new XsltCompilerOptions { EnableSchemaAwareness = true }).CreateTransformation();
         t.InitialContextItem = Validated(Inst, Set);
         var r = t.Transform();
         Assert.Equal("true true true false", r.Serialize(r.Output with { OmitXmlDeclaration = true }));

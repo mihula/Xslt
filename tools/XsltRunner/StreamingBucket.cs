@@ -72,7 +72,7 @@ public static class StreamingBucket
     }
 
     /// <summary>
-    /// F at 30 (A at 20), plus G and H at level 30. H (P6.2) runs with <c>XsltCompilerOptions.StreamabilityAnalysis</c> on; until the analysis is complete
+    /// F at 30 (A at 20), plus G and H at level 30. H (P6.2) runs with <c>XsltCompilerOptions.EnableStreamabilityAnalysis</c> on; until the analysis is complete
     /// (end of P6.3) an H test that fails is reported as <see cref="Status.ExpectedFail"/> (see <see cref="IsExpectedFail"/>), not as a failure.
     /// </summary>
     public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || b == Bucket.SA || (level >= Applicability.Level30 && b is Bucket.G or Bucket.H);

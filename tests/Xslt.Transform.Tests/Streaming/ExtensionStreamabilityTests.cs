@@ -150,12 +150,12 @@ public class ExtensionStreamabilityTests
             File.WriteAllText(path, "<root><rec id='1'/><rec id='2'/></root>");
             string Run(ExtensionFunctionSet? set, bool streaming, out bool streamed)
             {
-                var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, StreamabilityAnalysis = streaming, ExtensionFunctions = set, Security = SecurityPolicyBuilder.Permissive });
+                var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = streaming, EnableStreamabilityAnalysis = streaming, ExtensionFunctions = set, Security = SecurityPolicyBuilder.Permissive });
                 var t = exe.CreateTransformation();
                 t.Security = SecurityPolicyBuilder.Permissive;
                 t.Parameters[new QName("", "src")] = XsString.Of(new Uri(path).AbsoluteUri);
                 var r = t.Transform();
-                streamed = t.StreamingStats.Streamed;
+                streamed = t.StreamingStatistics.Streamed;
                 return r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }
             var mem = Run(null, false, out var s0);

@@ -52,7 +52,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope)
     {
-        if (!cc.Options.SchemaAware && (el.Attribute("type") != null || el.Attribute("validation") is { } v && (v.Value.Trim() is "strict" || v.Value.Trim() is "lax" && cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30)))
+        if (!cc.Options.EnableSchemaAwareness && (el.Attribute("type") != null || el.Attribute("validation") is { } v && (v.Value.Trim() is "strict" || v.Value.Trim() is "lax" && cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30)))
             throw new XsltStaticException("XTSE1660", "Schema validation of result documents is not supported");
         var overrides = new List<(string, Avt)>();
         foreach (var a in AvtAttributes)
@@ -143,7 +143,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         if (!run.Results.Uris.Add(abs.AbsoluteUri))
             throw new XsltDynamicException("XTDE1490", $"Two final result trees are written to the URI {abs}");
 
-        // T11: with StreamingExecution an eligible secondary result is serialized while it is produced (to the host's writer or the file).
+        // T11: with EnableStreaming an eligible secondary result is serialized while it is produced (to the host's writer or the file).
         TextWriter? streamed = null;
         var validation = run.Model.SchemaAware ? Validation.ValidationSpec.ParseAtRun(run.Model, _element) : null;   // SC9: parsed per run from the element, so the instruction carries no field for it
         var open = principal || validation is { Validates: true } ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);   // a validated result tree is never streamed

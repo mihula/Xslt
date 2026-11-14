@@ -2,7 +2,7 @@ using Xslt.Schema;
 
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package SC8 (static schema awareness). Everything here is opt-in: with <see cref="SchemaAware"/> false the processor behaves as a basic (non-schema-aware) one.</summary>
+/// <summary>Compiler options of work package SC8 (static schema awareness). Everything here is opt-in: with <see cref="EnableSchemaAwareness"/> false the processor behaves as a basic (non-schema-aware) one.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>
@@ -11,11 +11,11 @@ public sealed partial class XsltCompilerOptions
     /// <c>system-property('xsl:is-schema-aware')</c> answers "yes" only when this is true and a schema set is available
     /// (<see cref="SchemaSet"/> or a schema imported by the stylesheet).
     /// </summary>
-    public bool SchemaAware { get; set; }
+    public bool EnableSchemaAwareness { get; set; }
 
     /// <summary>
     /// Compiled schemas that are imported for every stylesheet (the equivalent of an <c>xsl:import-schema</c> in each module). Ignored unless
-    /// <see cref="SchemaAware"/> is true. An <c>xsl:import-schema</c> adds to a copy of this set; the namespaces it already defines are not imported again.
+    /// <see cref="EnableSchemaAwareness"/> is true. An <c>xsl:import-schema</c> adds to a copy of this set; the namespaces it already defines are not imported again.
     /// </summary>
     public XsdSchemaSet? SchemaSet { get; set; }
 

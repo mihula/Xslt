@@ -3,9 +3,9 @@ namespace Xslt.Transform;
 /// <summary>
 /// T9: what the streaming executor did during one transformation. The differential gate of the conformance runner
 /// (<c>XsltRunner --streaming-execution</c>) reads it to report how many tests actually ran through the streamed path.
-/// Filled by the executor of <c>Streaming/Execution</c> (T3); stays empty while <see cref="XsltCompilerOptions.StreamingExecution"/> is off.
+/// Filled by the executor of <c>Streaming/Execution</c> (T3); stays empty while <see cref="XsltCompilerOptions.EnableStreaming"/> is off.
 /// </summary>
-public sealed class XsltStreamingStats
+public sealed class XsltStreamingStatistics
 {
     /// <summary>True when at least one construct of the transformation was executed through the streaming cursor.</summary>
     public bool Streamed { get; private set; }
@@ -30,5 +30,5 @@ public sealed class XsltStreamingStats
 public sealed partial class XsltTransformation
 {
     /// <summary>T9: statistics of the streaming executor for this transformation (read-only for hosts).</summary>
-    public XsltStreamingStats StreamingStats { get; } = new();
+    public XsltStreamingStatistics StreamingStatistics { get; } = new();
 }

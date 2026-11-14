@@ -35,11 +35,11 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             if (extensions != null) options.ExtensionFunctions = extensions;
             foreach (var (name, value) in request.StaticParameters) options.StaticParameters[name] = value;
             if (request.SchemaAware) ApplySchema(options, request);
-            if (request.PackageVersionLowest) options.PackageVersionPolicy = PackageVersionPolicy.Lowest;
+            if (request.PackageVersionLowest) options.PackageVersionSelection = PackageVersionSelection.Lowest;
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
             options.AllowDynamicEvaluation = !request.DisableDynamicEvaluation;
-            options.StreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // P6.2: bucket H only
-            options.StreamingExecution = level >= Applicability.Level30 && request.StreamingExecution;   // T9: second run of the differential gate
+            options.EnableStreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // P6.2: bucket H only
+            options.EnableStreaming = level >= Applicability.Level30 && request.StreamingExecution;   // T9: second run of the differential gate
             if (request.Packages.Count > 0)
             {
                 var libraries = request.Packages;
@@ -77,7 +77,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             {
                 if (request.StreamingStatsHandler is { } sink)
                 {
-                    var st = t.StreamingStats;
+                    var st = t.StreamingStatistics;
                     sink(new StreamingRunInfo(st.Streamed, st.StreamedConstructs, st.RefusedReason, new Dictionary<string, int>(st.RefusedReasons)));
                 }
             }
@@ -91,14 +91,14 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
     }
 
     /// <summary>
-    /// SC7 seam for SC8: hands the schema level to the compiler options. <c>XsltCompilerOptions.SchemaAware</c> and <c>SchemaSet</c> are added by SC8
+    /// SC7 seam for SC8: hands the schema level to the compiler options. <c>XsltCompilerOptions.EnableSchemaAwareness</c> and <c>SchemaSet</c> are added by SC8
     /// (docs/schema-design.md, section 3 "API"); until that lands the properties do not exist and this does nothing, so <c>--schema</c> runs still work
     /// (<c>xsl:import-schema</c> then raises XTSE1650 and the tests report it). Reflection keeps this runner independent of the order the packages merge in;
     /// replace it with the two assignments once SC8 is on main.
     /// </summary>
     private static void ApplySchema(XsltCompilerOptions options, TransformRequest request)
     {
-        options.SchemaAware = true;
+        options.EnableSchemaAwareness = true;
         if (request.SchemaSet != null) options.SchemaSet = request.SchemaSet;
     }
 

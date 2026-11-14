@@ -45,7 +45,7 @@ public sealed class ExtensionContext
     public DateTimeOffset CurrentDateTime => _context.CurrentDateTime;
     /// <summary>The implicit timezone in minutes from UTC.</summary>
     public int ImplicitTimezoneMinutes => _context.ImplicitTimezoneMinutes;
-    /// <summary>The service provider of this call: the one the host set on the transformation (<c>XsltTransformation.Services</c>) when there is one, else the one of the function set, or null.</summary>
+    /// <summary>The service provider of this call: the one the host set on the transformation (<c>XsltTransformation.ServiceProvider</c>) when there is one, else the one of the function set, or null.</summary>
     public IServiceProvider? Services { get { Look(); return _host?.Services ?? _setServices; } }
     /// <summary>The provider of the function set only (EX2: singleton factories are given this one).</summary>
     internal IServiceProvider? SetServices => _setServices;

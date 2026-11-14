@@ -85,14 +85,14 @@ public static class Program
         try
         {
             var shape = Shapes.All.First(s => s.Id == m.Shape);
-            var opts = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = m.Mode is "streamed" or "exec" };
+            var opts = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive, ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = m.Mode is "streamed" or "exec" };
             var exe = new XsltCompiler(opts).Compile(new Uri("file:///streambench/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(Shapes.Stylesheet(shape))));
             GC.Collect();
             long a0 = GC.GetTotalAllocatedBytes(true);
             sampler.Start();
             var sw = Stopwatch.StartNew();
             // Both modes hand the file to the stylesheet as the URI parameter $src, which every shape reads with xsl:source-document: in memory the
-            // document is loaded as a tree, streamed (StreamingExecution) the executor reads the file through the cursor and builds no tree.
+            // document is loaded as a tree, streamed (EnableStreaming) the executor reads the file through the cursor and builds no tree.
             var t = exe.CreateTransformation();
             t.Security = SecurityPolicyBuilder.Permissive;
             t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
@@ -104,8 +104,8 @@ public static class Program
                 if (m.Mode == "streamed") m.OutputStreamed = t.TransformTo(tw).Streamed;
                 else t.Transform().Serialize(tw);
             }
-            m.Streamed = t.StreamingStats.Streamed;
-            m.Refused = t.StreamingStats.RefusedReasons.Count == 0 ? null : string.Join(",", t.StreamingStats.RefusedReasons.Keys);
+            m.Streamed = t.StreamingStatistics.Streamed;
+            m.Refused = t.StreamingStatistics.RefusedReasons.Count == 0 ? null : string.Join(",", t.StreamingStatistics.RefusedReasons.Keys);
             sw.Stop();
             m.Ms = Math.Round(sw.Elapsed.TotalMilliseconds, 1);
             m.ResultSha = hash.Final(); m.ResultBytes = hash.Length;

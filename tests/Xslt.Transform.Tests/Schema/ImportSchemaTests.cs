@@ -16,7 +16,7 @@ public class ImportSchemaTests
         <xsl:template match="/"><out>{{extra}}<xsl:value-of select="(8 cast as i:Even) instance of i:Even"/></out></xsl:template>
         """, attrs: "xmlns:i=\"urn:i\"");
 
-    // ---- SchemaAware = false keeps today's behaviour ----
+    // ---- EnableSchemaAwareness = false keeps today's behaviour ----
 
     [Fact]
     public void Basic_processor_still_rejects_import_schema() => Assert.Equal("XTSE1650", T.Code(UsesInline()));
@@ -168,7 +168,7 @@ public class ImportSchemaTests
             ["file:///test/lib.xsl"] = Sheet("""<xsl:import-schema><xs:schema targetNamespace="urn:i"><xs:simpleType name="A"><xs:restriction base="xs:string"/></xs:simpleType></xs:schema></xsl:import-schema>"""),
         };
         var o = T.Resolver(files);
-        o.SchemaAware = true;
+        o.EnableSchemaAwareness = true;
         string xsl = Sheet("""
             <xsl:import href="lib.xsl"/>
             <xsl:import-schema><xs:schema targetNamespace="urn:i"><xs:simpleType name="B"><xs:restriction base="xs:string"/></xs:simpleType></xs:schema></xsl:import-schema>
@@ -273,7 +273,7 @@ public class ImportSchemaTests
             <xsl:template match="/"><out/></xsl:template>
             """), Aware()));
 
-    // ---- default-validation under SchemaAware (SC9: only preserve and strip) ----
+    // ---- default-validation under EnableSchemaAwareness (SC9: only preserve and strip) ----
 
     [Theory]
     [InlineData("strip", null)]

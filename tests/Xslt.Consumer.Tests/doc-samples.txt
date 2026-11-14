@@ -5,7 +5,7 @@ README.md | 2 | 8ad1dc351a68760a | using Xslt.Transform;
 README.md | 3 | e511f40e0afdaadd | var total = XPathExpression.Compile("sum(/library/book/price)");
 README.md | 4 | 6d4d265b74e2f868 | var sc = StaticContext.Default.WithVariableNames("minYear");
 README.md | 5 | ba917dbe058dd5a1 | XdmSequence r = XPathExpression.Compile("(1, 2.5, 'x', //book[1])").Evaluate(doc.Root);
-docs/extension-functions-design.md | 1 | 6ff9982cde072a72 | // Build once, immutable and thread-safe afterwards.
+docs/extension-functions-design.md | 1 | 1f17f0c652df9300 | // Build once, immutable and thread-safe afterwards.
 docs/extension-functions-design.md | 2 | 4a17a7c908e472ac | [XPathNamespace("urn:acme:fn")]
 docs/extension-functions.md | 1 | c6f5ee06ee399f03 | var ext = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 2 | 9be2e35327eee787 | StaticContext context = StaticContext.CreateBuilder()
@@ -41,7 +41,7 @@ docs/extension-functions.md | 31 | dd46692600517f3e | var set = new ExtensionFun
 docs/extension-functions.md | 32 | 12c672bfeb9b5dc8 | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 33 | a51e05df109a28ea | var set = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 34 | c7f3090da5704b90 | public sealed record Rate(string Country, decimal Value);
-docs/extension-functions.md | 35 | c70be4e6fe416b6c | // once per application
+docs/extension-functions.md | 35 | 4d4efa82ebfe3756 | // once per application
 docs/features.md | 1 | f22b1ea364fab089 | var sc = StaticContext.Default.WithLanguageVersion(XPathLanguageVersion.XPath31);
 docs/features.md | 2 | 18c060d148d9da04 | // both at XPath31, evaluated with any context node
 docs/features.md | 3 | ff1a8167fceca98a | var executable = new XsltCompiler().Compile(new Uri("file:///s.xsl"), stylesheetStream);   // once
@@ -53,7 +53,7 @@ docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new Xslt
 docs/security.md | 1 | 62aa976d8d666056 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
 docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file as before
 docs/security.md | 3 | e2bb51298cbcead1 | // the policy of the transformation ...
-docs/streaming-analysis.md | 1 | 3c77fb66b65f1a65 | // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
+docs/streaming-analysis.md | 1 | 297e016fe786c0b0 | // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
 docs/streaming.md | 1 | 2fbdc25b1fc13460 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))
 docs/streaming.md | 3 | bade53d2fc2fb1cb | using (var c = StreamingCursor.FromString(xml))

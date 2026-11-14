@@ -49,7 +49,7 @@ internal sealed class ApplyTemplatesInstruction : Instruction
         }
         CheckDuplicateParams(ps);
         var instruction = new ApplyTemplatesInstruction(select, mode, ps.ToArray(), sorter);
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
         return instruction;
     }
 

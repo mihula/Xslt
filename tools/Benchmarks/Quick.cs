@@ -66,12 +66,12 @@ public static class Quick
         list.Add(new Scenario("optin-off-explicit", "optin", Cycle(() =>
         {
             var o = Base();
-            o.StreamingExecution = false;       // streaming execution
-            o.StreamabilityAnalysis = false;    // streamability analysis
+            o.EnableStreaming = false;       // streaming execution
+            o.EnableStreamabilityAnalysis = false;    // streamability analysis
             o.EnableAssertions = false;         // xsl:assert
             o.ExtensionFunctions = null;        // extension function set
             o.PackageResolver = null;           // package resolution
-            o.SchemaAware = false;              // schema awareness (SC8)
+            o.EnableSchemaAwareness = false;              // schema awareness (SC8)
             o.SchemaSet = null;
             o.SchemaResolver = null;
             return o;

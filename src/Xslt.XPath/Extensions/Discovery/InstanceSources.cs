@@ -5,7 +5,7 @@ internal static class InstanceSources
 {
     public static Func<ExtensionContext, object> FromProvider(Type type) => ec =>
         ec.GetService(type) ?? throw new XPathDynamicException(ExtensionErrorCodes.InstanceUnavailable,
-            $"No instance of {type.FullName} is available: the host must supply one through a service provider (XsltTransformation.Services or the Services of the builder) or register an instance");
+            $"No instance of {type.FullName} is available: the host must supply one through a service provider (XsltTransformation.ServiceProvider or the Services of the builder) or register an instance");
 
     public static Func<ExtensionContext, object> FromFactory(Func<IServiceProvider?, object> factory, ExtensionLifetime lifetime, Type type)
     {

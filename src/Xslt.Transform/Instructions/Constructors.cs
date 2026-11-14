@@ -40,7 +40,7 @@ internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<
         var built = new ElementInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces,
             AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
             cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Element(cc, el, built) : built;   // SC9: the validation types are not even loaded otherwise
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Element(cc, el, built) : built;   // SC9: the validation types are not even loaded otherwise
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)
@@ -65,7 +65,7 @@ internal sealed class AttributeInstruction(Avt name, Avt? ns, IReadOnlyDictionar
         if (select != null && el.Nodes().Any()) throw new XsltStaticException("XTSE0840", "xsl:attribute has both select and content");
         var built = new AttributeInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces, select,
             select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope));
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Attribute(cc, el, built) : built;
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Attribute(cc, el, built) : built;
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

@@ -40,7 +40,7 @@ internal sealed class ValueOfInstruction(XPathExpression? select, SequenceConstr
         var instruction = new ValueOfInstruction(select, select == null ? cc.Body(el, scope) : null, cc.OptionalAvt(el, "separator", scope),
             select != null && el.Attribute("separator") == null && Variables.Compat.IsBackwardsCompatible(el), // backwards compatible: only the first item
             CompileContext.YesNo(el, "disable-output-escaping", false));
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.Register(el, instruction);
         return instruction;
     }
 
@@ -122,7 +122,7 @@ internal sealed class ForEachInstruction(XPathExpression select, Sorter? sorter,
         var select = cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el);
         var sorter = Sorter.Compile(cc, el, scope);
         var instruction = new ForEachInstruction(select, sorter, cc.Body(el.Nodes().Where(n => !Sorter.IsSort(n)), scope));
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.Register(el, instruction);
         return instruction;
     }
 
@@ -171,7 +171,7 @@ internal sealed class SequenceInstruction(XPathExpression select) : Instruction
         if (el.Elements().Any(e => e.Name != XsltNs.Xsl + "fallback") || el.Nodes().OfType<XText>().Any())
             throw new XsltStaticException("XTSE0010", "xsl:sequence may only contain xsl:fallback");
         var instruction = new SequenceInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el));
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.Register(el, instruction);   // T4
         return instruction;
     }
 
@@ -201,8 +201,8 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
             throw new XsltStaticException("XTSE0260", "xsl:copy-of must be empty");
         var instruction = new CopyOfInstruction(cc.XPath(CompileContext.RequiredAttr(el, "select"), scope, el), CompileContext.YesNo(el, "copy-namespaces", true),
             cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && CompileContext.YesNo(el, "copy-accumulators", false));
-        if (cc.Options.StreamingExecution) Streaming.Execution.StreamLinks.Register(el, instruction);
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.CopyOf(cc, el, instruction) : instruction;
+        if (cc.Options.EnableStreaming) Streaming.Execution.StreamLinks.Register(el, instruction);
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.CopyOf(cc, el, instruction) : instruction;
     }
 
     /// <summary>T3: the parts the streamed executor reads (see <c>StreamPlanBuilder</c>).</summary>
@@ -258,7 +258,7 @@ internal sealed class CopyInstruction(bool copyNamespaces, QName[] attributeSets
     {
         var built = new CopyInstruction(CompileContext.YesNo(el, "copy-namespaces", true), AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
             cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Copy(cc, el, built) : built;
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Copy(cc, el, built) : built;
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

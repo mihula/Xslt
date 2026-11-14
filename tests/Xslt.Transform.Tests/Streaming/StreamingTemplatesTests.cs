@@ -22,19 +22,19 @@ public class StreamingTemplatesTests : IDisposable
         "<xsl:param name='src'/><xsl:template name='xsl:initial-template'><xsl:source-document href='{$src}' streamable='yes'><out>" +
         (call.Length > 0 ? call : $"<xsl:apply-templates select='{select}' mode='m'/>") + "</out></xsl:source-document></xsl:template>" + rules + "</xsl:stylesheet>";
 
-    private (string Out, XsltStreamingStats Stats) Run(string sheet, bool streaming)
+    private (string Out, XsltStreamingStatistics Stats) Run(string sheet, bool streaming)
     {
         var path = Path.Combine(_dir, "in.xml");
         File.WriteAllText(path, Doc);
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = SecurityPolicyBuilder.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = streaming, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
         t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(path).AbsoluteUri);
         var r = t.Transform();
-        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
+        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStatistics);
     }
 
-    private XsltStreamingStats Same(string sheet)
+    private XsltStreamingStatistics Same(string sheet)
     {
         var mem = Run(sheet, false);
         var str = Run(sheet, true);

@@ -27,7 +27,7 @@ internal sealed class ValidationSpec(ValidationKind kind, ISchemaType? type)
     /// <param name="el">The instruction element.</param>
     /// <param name="useDefault">false for xsl:source-document and xsl:stream, which validate only on an explicit request (default-validation has no effect on them).</param>
     public static ValidationSpec? Parse(CompileContext cc, XElement el, bool useDefault = true) =>
-        cc.Options.SchemaAware ? Parse(cc.SchemaSet, el, useDefault) : null;
+        cc.Options.EnableSchemaAwareness ? Parse(cc.SchemaSet, el, useDefault) : null;
 
     /// <summary>Parses at run time, for the instructions that keep no field for it (xsl:result-document): the same rules, the schema of the stylesheet model.</summary>
     public static ValidationSpec? ParseAtRun(Compilation.StylesheetModel model, XElement el) => Parse(model.SchemaSet, el, true);

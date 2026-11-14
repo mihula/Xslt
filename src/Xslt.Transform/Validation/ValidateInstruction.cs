@@ -18,7 +18,7 @@ internal sealed class ValidateInstruction(SequenceConstructor body, ValidationSp
     {
         var validation = el.Attribute("validation")?.Value.Trim();
         if (el.Attribute("type") != null && el.Attribute("validation") != null) throw new XsltStaticException("XTSE1505", "Both type and validation are specified");
-        if (!cc.Options.SchemaAware)
+        if (!cc.Options.EnableSchemaAwareness)
         {
             if (el.Attribute("type") != null || validation is null or "strict" or "#default")
                 throw new XsltStaticException("XTSE1660", "xsl:validate with validation=\"strict\" or a type attribute needs a schema-aware processor");

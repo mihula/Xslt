@@ -77,7 +77,7 @@ public class SchemaTypesInXsltTests
     public void Streamability_analysis_accepts_schema_kind_tests()
     {
         var o = Aware(TestSchema, XsltProcessorVersion.Xslt30);
-        o.StreamabilityAnalysis = true;
+        o.EnableStreamabilityAnalysis = true;
         string xsl = Sheet("""<xsl:template match="schema-element(e:person)">x</xsl:template><xsl:template match="/"><xsl:apply-templates select="//e:person"/></xsl:template>""", "3.0");
         Assert.NotNull(T.Compile(xsl, o));
     }

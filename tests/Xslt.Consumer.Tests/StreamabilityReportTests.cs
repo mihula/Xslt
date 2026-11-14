@@ -27,7 +27,7 @@ public class StreamabilityReportTests
     [Fact]
     public void ReportListsAcceptedAndRejectedConstructs()
     {
-        var report = Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true }).Streamability;
+        var report = Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true }).Streamability;
         Assert.Equal(2, report.Entries.Count(e => e.Construct.StartsWith("xsl:source-document", StringComparison.Ordinal)));
         Assert.Contains(report.Entries, e => e.Construct == "xsl:source-document href='a.xml'" && e.Verdict == StreamabilityVerdict.Accepted && e.Line == 2);
         Assert.Contains(report.Entries, e => e.Verdict == StreamabilityVerdict.Rejected && e.Line == 3);
@@ -37,7 +37,7 @@ public class StreamabilityReportTests
     [Fact]
     public void ReportSaysWhatRunsOnTheCursor_AndRequireStreamedExecutionRejectsTheRest()
     {
-        var report = Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true }).Streamability;
+        var report = Compile(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true }).Streamability;
         Assert.Contains(report.Entries, e => e.Line == 2 && e.Execution == StreamingExecutionStatus.Streamed && e.FallbackReason == null);
         var fallback = Assert.Single(report.FallbackEntries);
         Assert.Equal(3, fallback.Line);

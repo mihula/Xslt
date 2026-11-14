@@ -4,6 +4,20 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Breaking: option renames (API 3.5, 2026-11-19)
+
+Names only: no behaviour, default or signature shape changed (allocation of the benchmark scenarios is byte-identical). Hosts must rename; there are no obsolete shims. Details: [docs/api-review.md](docs/api-review.md) section 11.
+
+| Type | Old | New |
+| --- | --- | --- |
+| `XsltCompilerOptions` | `StreamingExecution` | `EnableStreaming` |
+| `XsltCompilerOptions` | `StreamabilityAnalysis` | `EnableStreamabilityAnalysis` |
+| `XsltCompilerOptions` | `SchemaAware` | `EnableSchemaAwareness` |
+| `XsltCompilerOptions` | `PackageVersionPolicy` (property) | `PackageVersionSelection` |
+| `PackageVersionPolicy` (enum) | `PackageVersionPolicy` | `PackageVersionSelection` (members `Highest`, `Lowest` unchanged) |
+| `XsltTransformation` | `StreamingStats` | `StreamingStatistics` |
+| `XsltStreamingStats` (class) | `XsltStreamingStats` | `XsltStreamingStatistics` |
+| `XsltTransformation` | `Services` | `ServiceProvider` |
 ### Trimming and AOT declarations, FIFO read guard (TRIM1 and SECTEST1-F1, 2026-11-18)
 
 - **Changed:** `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery` and `Xslt.Transform` declare `IsTrimmable` and `IsAotCompatible`; the trim and AOT analyzers report 0 warnings. The extension-function machinery was annotated, not rewritten: the typed `Function<...>(Func<...>)` overloads now also carry `[RequiresUnreferencedCode]` (they had `[RequiresDynamicCode]` only), and the internal reflection chain carries both attributes. No AOT-safe registration path exists; host extension functions are not trim-safe and not native-AOT compatible, everything else is. See `docs/extension-functions.md` (Trimming and native AOT) and `docs/packaging.md`. A trimmed publish smoke script is `samples/trim-smoke.ps1` (not part of CI); native AOT publish was not run.

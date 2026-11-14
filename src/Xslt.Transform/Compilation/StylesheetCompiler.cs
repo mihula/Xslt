@@ -27,7 +27,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
     /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
     internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations, XPath.SecurityPolicy? security = null, string? principalBase = null)
     {
-        if (cc.Options.SchemaAware) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // SC8: the schema components must be known before any expression is compiled
+        if (cc.Options.EnableSchemaAwareness) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // SC8: the schema components must be known before any expression is compiled
         foreach (var d in declarations)
         {
             var el = d.Element;
@@ -94,7 +94,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
         if (cc.SchemaSet != null) Static.SchemaImports.CheckStrictModePatterns(cc, modeTable);
-        // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.StreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
+        // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.EnableStreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
         var streamability = Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)
         {
@@ -104,11 +104,11 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             DynamicEvaluationDisabled = !cc.DynamicEvaluationAllowed,
             SchemaSet = cc.SchemaSet,
             StripInputAnnotations = cc.StripInputAnnotations,
-            SchemaAware = cc.Options.SchemaAware,
+            SchemaAware = cc.Options.EnableSchemaAwareness,
             ProcessorVersion = cc.Options.ProcessorVersion,
             ModeTable = modeTable,
             Streamability = streamability ?? Streaming.Analysis.StreamabilityMap.Empty,
-            StreamingExecution = cc.Options.StreamingExecution && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30,
+            StreamingExecution = cc.Options.EnableStreaming && cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30,
             Accumulators = Accumulators.AccumulatorDefinition.Build(cc, modeTable),
             GlobalContextItem = cc.StaticDecls.GlobalContextItem,
             UserFunctions = cc.UserFunctions,

@@ -89,10 +89,10 @@ public class ExtensionRuntimeServicesTests
             .Build();
         var provider = new CountingProvider(t => t == typeof(Counter) ? new Counter() : null);
         string body = "<xsl:value-of select=\"a:next(), a:next(), a:next()\"/>";
-        Assert.Equal("1 2 3", Out(set, body, setup: t => t.Services = provider));
+        Assert.Equal("1 2 3", Out(set, body, setup: t => t.ServiceProvider = provider));
         Assert.Equal(1, provider.Requests);   // one resolution for the whole run
         // a new transformation resolves again (per-transformation lifetime): the counter restarts
-        Assert.Equal("1 2 3", Out(set, body, setup: t => t.Services = provider));
+        Assert.Equal("1 2 3", Out(set, body, setup: t => t.ServiceProvider = provider));
         Assert.Equal(2, provider.Requests);
     }
 
@@ -102,7 +102,7 @@ public class ExtensionRuntimeServicesTests
         var set = new ExtensionFunctionSetBuilder().Function(Ns, "next", (ExtensionContext ec) => (long)++ec.GetRequiredService<Counter>().Value).Build();
         var provider = new CountingProvider(t => t == typeof(Counter) ? new Counter() : null);
         var decls = "<xsl:function name=\"a:wrapped\"><xsl:sequence select=\"a:next()\"/></xsl:function><xsl:template name=\"t\"><xsl:sequence select=\"a:next()\"/></xsl:template>";
-        Assert.Equal("1 2 3", Out(set, "<xsl:value-of select=\"a:wrapped(), (for $i in 1 to 1 return a:next()), 3\"/>", decls, t => t.Services = provider));
+        Assert.Equal("1 2 3", Out(set, "<xsl:value-of select=\"a:wrapped(), (for $i in 1 to 1 return a:next()), 3\"/>", decls, t => t.ServiceProvider = provider));
         Assert.Equal(1, provider.Requests);
     }
 
@@ -116,7 +116,7 @@ public class ExtensionRuntimeServicesTests
             .Function(Ns, "text", (ExtensionContext ec) => ec.GetService<string>() ?? "none")
             .Function(Ns, "which", (ExtensionContext ec) => ReferenceEquals(ec.Services, runProvider) ? "run" : ReferenceEquals(ec.Services, setProvider) ? "set" : "null")
             .Build();
-        Assert.Equal("41 from-set run", Out(set, "<xsl:value-of select=\"a:svc(), a:text(), a:which()\"/>", setup: t => t.Services = runProvider));
+        Assert.Equal("41 from-set run", Out(set, "<xsl:value-of select=\"a:svc(), a:text(), a:which()\"/>", setup: t => t.ServiceProvider = runProvider));
         Assert.Equal("none from-set set", Out(set, "<xsl:value-of select=\"a:svc(), a:text(), a:which()\"/>"));
     }
 
@@ -300,7 +300,7 @@ public class ExtensionRuntimeServicesTests
         {
             var t = T.Compile(sheet, options).CreateTransformation();
             t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
-            t.Services = new CountingProvider(_ => null);   // ignored without a set
+            t.ServiceProvider = new CountingProvider(_ => null);   // ignored without a set
             t.Transform();
             Assert.False(t.RunGlobalContext!.TryGetVariable(host, out _));
         }

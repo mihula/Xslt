@@ -1,7 +1,7 @@
 namespace Xslt.Transform.Streaming.Execution;
 
 /// <summary>
-/// Refusal reasons the executor reports through <c>XsltTransformation.StreamingStats.RefusedReasons</c> for run-time refusals (the static ones come from
+/// Refusal reasons the executor reports through <c>XsltTransformation.StreamingStatistics.RefusedReasons</c> for run-time refusals (the static ones come from
 /// <see cref="StreamPlanBuilder"/> as <c>reason</c> strings such as <c>analysis-rejected</c> or <c>window-body:last(</c>). All of them are decided before the
 /// first output of the construct, so a refused <c>xsl:source-document</c> simply runs in memory.
 /// </summary>

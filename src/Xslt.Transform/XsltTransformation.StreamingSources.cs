@@ -11,7 +11,7 @@ public sealed partial class XsltTransformation
     /// when the source cannot be streamed, which makes the instruction run in memory. The stream must deliver the same content as
     /// <see cref="DocumentResolver"/> would build the document from. Null (the default): without a <see cref="DocumentResolver"/> the built-in file loader
     /// is used (same security policy as the in-memory load), with one the streamed path is not used, because the host document cannot be streamed.
-    /// Only consulted when <see cref="XsltCompilerOptions.StreamingExecution"/> is on.
+    /// Only consulted when <see cref="XsltCompilerOptions.EnableStreaming"/> is on.
     /// </summary>
     public Func<string, Stream?>? StreamResolver { get; set; }
 

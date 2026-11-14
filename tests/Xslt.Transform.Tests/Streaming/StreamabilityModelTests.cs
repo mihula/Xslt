@@ -207,20 +207,20 @@ public class StreamabilityModelTests
         "<xsl:mode streamable=\"yes\"/><xsl:template match=\"/*\"><xsl:value-of select=\"string(.)\"/></xsl:template></xsl:stylesheet>";
 
     [Fact]
-    public void Option_IsOffByDefault() => Assert.False(new XsltCompilerOptions().StreamabilityAnalysis);
+    public void Option_IsOffByDefault() => Assert.False(new XsltCompilerOptions().EnableStreamabilityAnalysis);
 
     [Fact]
     public void Pass_IsEnabledOnlyForXslt30WithTheOption()
     {
         Assert.False(StreamabilityPass.IsEnabled(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 }));
-        Assert.True(StreamabilityPass.IsEnabled(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true }));
-        Assert.False(StreamabilityPass.IsEnabled(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, StreamabilityAnalysis = true }));
+        Assert.True(StreamabilityPass.IsEnabled(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true }));
+        Assert.False(StreamabilityPass.IsEnabled(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, EnableStreamabilityAnalysis = true }));
     }
 
     [Fact]
     public void Skeleton_AcceptsEverything_AtXslt30()
     {
-        var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true };
+        var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true };
         Assert.NotNull(T.Compile(StreamableSheet, options));
         // a package goes through the same hook
         var package = "<xsl:package xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" version=\"3.0\"><xsl:mode streamable=\"yes\"/>" +
@@ -231,7 +231,7 @@ public class StreamabilityModelTests
     [Fact]
     public void Option_IsIgnoredAtXslt20()
     {
-        var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, StreamabilityAnalysis = true };
+        var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, EnableStreamabilityAnalysis = true };
         Assert.NotNull(T.Compile("<xsl:stylesheet version=\"2.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:template match=\"/\"/></xsl:stylesheet>", options));
     }
 

@@ -6,7 +6,7 @@ namespace Xslt.Transform.Tests.Streaming;
 public class AccumulatorStreamabilityTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">";
-    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true };
+    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true };
 
     private static string Acc(string streamable, string initial, string rules, string asType = "xs:integer") =>
         Head + $"<xsl:accumulator name=\"a\" as=\"{asType}\" initial-value=\"{initial}\"{(streamable == "" ? "" : $" streamable=\"{streamable}\"")}>{rules}</xsl:accumulator>" +

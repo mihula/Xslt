@@ -58,7 +58,7 @@ internal sealed class LiteralResultElement : Instruction
         var sets = AttributeSetRefs.Parse(el, XsltNs.Xsl + "use-attribute-sets", scope);
         var built = new LiteralResultElement(name, ns.ToArray(), sets, attrs.ToArray(), cc.Body(el, scope),
             cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, XsltNs.Xsl + "inherit-namespaces", true));
-        return cc.Options.SchemaAware ? Validation.ValidationDecorators.Element(cc, el, built) : built;
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Element(cc, el, built) : built;
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

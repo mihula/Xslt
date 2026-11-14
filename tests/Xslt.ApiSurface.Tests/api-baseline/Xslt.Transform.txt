@@ -2,9 +2,9 @@
 Xslt.Transform.MultipleMatchPolicy | public enum Xslt.Transform.MultipleMatchPolicy : int
 Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPolicy Fail = 1
 Xslt.Transform.MultipleMatchPolicy | public const Xslt.Transform.MultipleMatchPolicy UseLast = 0
-Xslt.Transform.PackageVersionPolicy | public enum Xslt.Transform.PackageVersionPolicy : int
-Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Highest = 0
-Xslt.Transform.PackageVersionPolicy | public const Xslt.Transform.PackageVersionPolicy Lowest = 1
+Xslt.Transform.PackageVersionSelection | public enum Xslt.Transform.PackageVersionSelection : int
+Xslt.Transform.PackageVersionSelection | public const Xslt.Transform.PackageVersionSelection Highest = 0
+Xslt.Transform.PackageVersionSelection | public const Xslt.Transform.PackageVersionSelection Lowest = 1
 Xslt.Transform.StreamabilityEntry | public sealed class Xslt.Transform.StreamabilityEntry : System.IEquatable<Xslt.Transform.StreamabilityEntry>
 Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamabilityVerdict Verdict { get; init; }
 Xslt.Transform.StreamabilityEntry | public Xslt.Transform.StreamingExecutionStatus Execution { get; init; }
@@ -55,16 +55,16 @@ Xslt.Transform.XsltCompilerOptions | public System.Func<string, System.Collectio
 Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.SchemaResolver SchemaResolver { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Schema.XsdSchemaSet SchemaSet { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.MultipleMatchPolicy OnMultipleMatch { get; set; }
-Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.PackageVersionPolicy PackageVersionPolicy { get; set; }
+Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.PackageVersionSelection PackageVersionSelection { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.Transform.XsltProcessorVersion ProcessorVersion { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.ExtensionFunctionSet ExtensionFunctions { get; set; }
 Xslt.Transform.XsltCompilerOptions | public Xslt.XPath.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool AllowDynamicEvaluation { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool EnableAssertions { get; set; }
+Xslt.Transform.XsltCompilerOptions | public bool EnableSchemaAwareness { get; set; }
+Xslt.Transform.XsltCompilerOptions | public bool EnableStreamabilityAnalysis { get; set; }
+Xslt.Transform.XsltCompilerOptions | public bool EnableStreaming { get; set; }
 Xslt.Transform.XsltCompilerOptions | public bool RequireStreamedExecution { get; set; }
-Xslt.Transform.XsltCompilerOptions | public bool SchemaAware { get; set; }
-Xslt.Transform.XsltCompilerOptions | public bool StreamabilityAnalysis { get; set; }
-Xslt.Transform.XsltCompilerOptions | public bool StreamingExecution { get; set; }
 Xslt.Transform.XsltCompilerOptions | public ctor()
 Xslt.Transform.XsltCompilerOptions | public int MaxExpressionDepth { get; set; }
 Xslt.Transform.XsltDynamicException | public sealed class Xslt.Transform.XsltDynamicException : Xslt.XPath.XPathErrorException, System.Runtime.Serialization.ISerializable
@@ -91,12 +91,12 @@ Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorV
 Xslt.Transform.XsltProcessorVersion | public const Xslt.Transform.XsltProcessorVersion Xslt30 = 0
 Xslt.Transform.XsltStaticException | public sealed class Xslt.Transform.XsltStaticException : Xslt.XPath.XPathErrorException, System.Runtime.Serialization.ISerializable
 Xslt.Transform.XsltStaticException | public ctor(string errorCode, string message)
-Xslt.Transform.XsltStreamingStats | public sealed class Xslt.Transform.XsltStreamingStats
-Xslt.Transform.XsltStreamingStats | public System.Collections.Generic.IReadOnlyDictionary<string, int> RefusedReasons { get; }
-Xslt.Transform.XsltStreamingStats | public bool Streamed { get; }
-Xslt.Transform.XsltStreamingStats | public ctor()
-Xslt.Transform.XsltStreamingStats | public int StreamedConstructs { get; }
-Xslt.Transform.XsltStreamingStats | public string RefusedReason { get; }
+Xslt.Transform.XsltStreamingStatistics | public sealed class Xslt.Transform.XsltStreamingStatistics
+Xslt.Transform.XsltStreamingStatistics | public System.Collections.Generic.IReadOnlyDictionary<string, int> RefusedReasons { get; }
+Xslt.Transform.XsltStreamingStatistics | public bool Streamed { get; }
+Xslt.Transform.XsltStreamingStatistics | public ctor()
+Xslt.Transform.XsltStreamingStatistics | public int StreamedConstructs { get; }
+Xslt.Transform.XsltStreamingStatistics | public string RefusedReason { get; }
 Xslt.Transform.XsltTransformation | public sealed class Xslt.Transform.XsltTransformation
 Xslt.Transform.XsltTransformation | public System.Action<System.Uri, Xslt.Transform.XdmResult> ResultDocumentHandler { get; set; }
 Xslt.Transform.XsltTransformation | public System.Action<Xslt.XPath.Xdm.INode> MessageNodeHandler { get; set; }
@@ -111,14 +111,14 @@ Xslt.Transform.XsltTransformation | public System.Func<System.Uri, Xslt.XPath.Se
 Xslt.Transform.XsltTransformation | public System.Func<string, System.IO.Stream> StreamResolver { get; set; }
 Xslt.Transform.XsltTransformation | public System.Func<string, Xslt.XPath.Xdm.INode> DocumentResolver { get; set; }
 Xslt.Transform.XsltTransformation | public System.Func<string, Xslt.XPath.Xdm.ISequence> CollectionResolver { get; set; }
-Xslt.Transform.XsltTransformation | public System.IServiceProvider Services { get; set; }
+Xslt.Transform.XsltTransformation | public System.IServiceProvider ServiceProvider { get; set; }
 Xslt.Transform.XsltTransformation | public System.Threading.CancellationToken CancellationToken { get; set; }
 Xslt.Transform.XsltTransformation | public System.Uri BaseOutputUri { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.Transform.StreamedTransformResult TransformTo(System.IO.Stream stream)
 Xslt.Transform.XsltTransformation | public Xslt.Transform.StreamedTransformResult TransformTo(System.IO.TextWriter writer)
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform()
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XdmResult Transform(System.Threading.CancellationToken cancellationToken)
-Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltStreamingStats StreamingStats { get; }
+Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltStreamingStatistics StreamingStatistics { get; }
 Xslt.Transform.XsltTransformation | public Xslt.Transform.XsltTransformation SetParameter(string name, Xslt.XPath.Xdm.ISequence value)
 Xslt.Transform.XsltTransformation | public Xslt.XPath.SecurityPolicyBuilder Security { get; set; }
 Xslt.Transform.XsltTransformation | public Xslt.XPath.Xdm.IItem InitialContextItem { get; set; }

@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Schema;
 
 /// <summary>
-/// SC9 cost principle: a stylesheet compiled without <see cref="XsltCompilerOptions.SchemaAware"/> compiles and runs exactly as before the validation work.
+/// SC9 cost principle: a stylesheet compiled without <see cref="XsltCompilerOptions.EnableSchemaAwareness"/> compiles and runs exactly as before the validation work.
 /// The budgets are the allocated bytes of one run measured on main before SC9 (the same test file, run on that commit), so any new allocation on the
 /// default path (a wrapper sink, a decorator instruction, a field) fails here. The stylesheet uses every instruction that SC9 touched.
 /// </summary>

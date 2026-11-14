@@ -240,7 +240,7 @@ namespace Xslt.Transform.Tests.Extensions
                 .Build();
             var provider = new Provider(new AcmeFunctions(new FixedTax(0.21m)));   // in an application: your DI container's scope
             // --- end
-            string output = Run(set, "<xsl:value-of select=\"acme:vat(100)\"/>", setup: t => t.Services = provider);
+            string output = Run(set, "<xsl:value-of select=\"acme:vat(100)\"/>", setup: t => t.ServiceProvider = provider);
             Assert.Equal("21", output);
             Assert.Equal("XEXT0016", Code(set, "<xsl:value-of select=\"acme:vat(100)\"/>"));     // no provider: no instance, the engine never constructs one
         }
@@ -821,7 +821,7 @@ namespace Xslt.Transform.Tests.Extensions
             {
                 XsltTransformation t = executable.CreateTransformation();
                 t.InitialContextItem = XdmTreeBuilder.Parse(xml).Root;
-                t.Services = new Provider(rates);                    // IServiceProvider: the tenant's services
+                t.ServiceProvider = new Provider(rates);                    // IServiceProvider: the tenant's services
                 t.MessageHandler = log.Add;                          // receives ExtensionContext.Message and xsl:message
                 return t.Transform().Serialize();
             }

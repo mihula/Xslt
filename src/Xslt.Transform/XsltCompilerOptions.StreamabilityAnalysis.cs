@@ -10,5 +10,5 @@ public sealed partial class XsltCompilerOptions
     /// memory). The default is false; the option is ignored when <see cref="ProcessorVersion"/> is <see cref="XsltProcessorVersion.Xslt20"/>.
     /// A doubtful construct is accepted, never rejected.
     /// </summary>
-    public bool StreamabilityAnalysis { get; set; }
+    public bool EnableStreamabilityAnalysis { get; set; }
 }

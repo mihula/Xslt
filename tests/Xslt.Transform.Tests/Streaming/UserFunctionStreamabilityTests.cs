@@ -191,7 +191,7 @@ public class UserFunctionStreamabilityTests
     // ---- end to end: the declaration is rejected with XTSE3430
 
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:f=\"urn:f\">";
-    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true };
+    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true };
 
     private static string Fn(string category, string asParam, string select, string? asResult = null) =>
         Head + $"<xsl:function name=\"f:g\" streamability=\"{category}\"{(asResult == null ? "" : $" as=\"{asResult}\"")}><xsl:param name=\"n\"{(asParam == "" ? "" : $" as=\"{asParam}\"")}/>" +

@@ -59,7 +59,7 @@ public sealed class XsltCompiler
         ArgumentNullException.ThrowIfNull(stylesheet);
         var options = _options.Snapshot(token);
         options.ThrowIfCancelled();
-        if (options.RequireStreamedExecution) options.StreamingExecution = true;
+        if (options.RequireStreamedExecution) options.EnableStreaming = true;
         var security = options.Security?.Build() ?? XPath.SecurityPolicy.Restricted;
         StylesheetModel model;
         try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }

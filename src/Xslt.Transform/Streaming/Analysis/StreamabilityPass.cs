@@ -16,7 +16,7 @@ internal sealed record PassContext(CompileContext Cc, IReadOnlyList<Declaration>
 /// <summary>
 /// The streamability analysis (XSLT 3.0 chapter 19) as a separate pass over the validated declaration elements of one package, run by
 /// <c>StylesheetCompiler.Build</c> (once per package: <c>PackageCompiler</c> builds every package through it). It is off unless
-/// <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> is set and ignored in XSLT 2.0 mode. It changes nothing at run time: it either returns or
+/// <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> is set and ignored in XSLT 2.0 mode. It changes nothing at run time: it either returns or
 /// throws the static error XTSE3430. A doubtful construct is accepted: every analyzer call is guarded, an exception of the analyzer itself
 /// (not a violation) is swallowed, and unknown constructs yield <see cref="PostureSweep.Unknown"/>.
 /// The analyzers plug in as partial method implementations in their own files (A4 <c>StreamabilityPass.Templates.cs</c>, A5
@@ -27,15 +27,15 @@ internal static partial class StreamabilityPass
 {
     /// <summary>True when the pass applies to this compilation.</summary>
     public static bool IsEnabled(XsltCompilerOptions options) =>
-        options.StreamabilityAnalysis && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        options.EnableStreamabilityAnalysis && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
     /// <summary>True when the pass runs: for the analysis (XTSE3430) or, advisory, for streaming execution (E2: records the map, never throws).</summary>
     public static bool IsActive(XsltCompilerOptions options) =>
-        (options.StreamabilityAnalysis || options.StreamingExecution) && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
+        (options.EnableStreamabilityAnalysis || options.EnableStreaming) && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
     /// <summary>
     /// Analyses one package and returns the per-construct acceptance map (null when the pass does not run). Throws <c>XsltStaticException</c> XTSE3430
-    /// (or a neighbouring code) for the first violation only when <see cref="XsltCompilerOptions.StreamabilityAnalysis"/> is set (advisory mode records only).
+    /// (or a neighbouring code) for the first violation only when <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> is set (advisory mode records only).
     /// </summary>
     public static StreamabilityMap? Run(CompileContext cc, IReadOnlyList<Declaration>? declarations)
     {
@@ -49,7 +49,7 @@ internal static partial class StreamabilityPass
         Guard(ctx, AnalyzeAccumulators);
         Guard(ctx, AnalyzeAttributeSets);
         Guard(ctx, AnalyzeMerge);
-        if (cc.Options.StreamabilityAnalysis && !violations.IsEmpty) throw StreamabilityDiagnostics.ToException(violations.Items[0]);
+        if (cc.Options.EnableStreamabilityAnalysis && !violations.IsEmpty) throw StreamabilityDiagnostics.ToException(violations.Items[0]);
         return StreamabilityMap.Build(ctx.Log, violations.Items);
     }
 

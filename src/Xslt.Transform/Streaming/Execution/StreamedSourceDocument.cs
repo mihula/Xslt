@@ -14,7 +14,7 @@ namespace Xslt.Transform.Streaming.Execution;
 
 /// <summary>
 /// Streamed execution of one <c>xsl:source-document</c> (T3, shapes 1 and 2 of docs/streaming-execution.md). Held by the instruction when
-/// <see cref="XsltCompilerOptions.StreamingExecution"/> is on. <see cref="TryExecute"/> decides, before anything is written, whether this
+/// <see cref="XsltCompilerOptions.EnableStreaming"/> is on. <see cref="TryExecute"/> decides, before anything is written, whether this
 /// execution runs streamed: the plan must exist (analysis accepted, shapes recognised), the source must be openable as a stream and free of a DOCTYPE,
 /// and the output must be one the copies of windows are identical on. Otherwise it returns false after recording the reason, and the
 /// instruction runs in memory as always. When it runs, the body executes with an empty placeholder document as context item; the recognised
@@ -47,7 +47,7 @@ internal sealed class StreamedSourceDocument(SourceDocumentInstruction instructi
     {
         var run = ctx.Run;
         if (!run.Model.StreamingExecution) return false;
-        var stats = run.Transformation.StreamingStats;
+        var stats = run.Transformation.StreamingStatistics;
         var plan = PlanFor(run.Model, out var reason);
         if (plan == null) { stats.RecordRefused(reason); return false; }
         if (plan.UsesWindows && output is SequenceSink) { stats.RecordRefused(StreamRefusal.SequenceOutput); return false; }

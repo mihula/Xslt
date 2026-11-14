@@ -107,7 +107,7 @@ internal sealed class RunState
     }
     public Func<string, INode?>? DocumentResolver { get; set; }
 
-    /// <summary>T3: the streamed execution of the xsl:source-document body that is running (null outside one, and always null without <c>StreamingExecution</c>).</summary>
+    /// <summary>T3: the streamed execution of the xsl:source-document body that is running (null outside one, and always null without <c>EnableStreaming</c>).</summary>
     public Streaming.Execution.StreamScope? Stream { get; set; }
 
     /// <summary>S6: the model and global context of every package of the stylesheet, by <see cref="Packages.PackageHandle.Index"/>; null when there is only one package.</summary>

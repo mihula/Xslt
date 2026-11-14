@@ -22,7 +22,7 @@ public sealed partial class XsltTransformation
 
     /// <summary>
     /// T11 (docs/streaming-execution.md, section 9): receives the secondary results (<c>xsl:result-document</c>) of the run as they are produced, when
-    /// <see cref="XsltCompilerOptions.StreamingExecution"/> is on and the result's serialization parameters are eligible. Gets the absolute URI and the
+    /// <see cref="XsltCompilerOptions.EnableStreaming"/> is on and the result's serialization parameters are eligible. Gets the absolute URI and the
     /// serialization parameters; returns the writer to serialize into (disposed by the transformation when the result is complete), or null to handle
     /// the result as before (<see cref="ResultDocumentHandler"/>, or the file system for a <c>file:</c> URI). Without this property, an eligible
     /// result for a <c>file:</c> URI is still written to the file incrementally when no <see cref="ResultDocumentHandler"/> is set.
@@ -31,7 +31,7 @@ public sealed partial class XsltTransformation
 
     /// <summary>
     /// Runs the transformation and writes the principal result to <paramref name="writer"/> with the stylesheet's serialization parameters. With
-    /// <see cref="XsltCompilerOptions.StreamingExecution"/> on and an eligible output definition the result is serialized while the transformation runs
+    /// <see cref="XsltCompilerOptions.EnableStreaming"/> on and an eligible output definition the result is serialized while the transformation runs
     /// and no result tree is built (memory stays bounded for a large result); otherwise the result is built and serialized afterwards, with the same
     /// characters. A dynamic error after output has started leaves the part already written in the writer (the in-memory path writes nothing).
     /// The writer is flushed, not closed. Existing overloads are unchanged.

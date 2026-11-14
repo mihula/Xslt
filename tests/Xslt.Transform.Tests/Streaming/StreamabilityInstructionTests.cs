@@ -5,13 +5,13 @@ namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
 /// P6.2-A4: the instruction rules (19.8.3, 19.8.4), the pattern rule (19.8.10), the template rule conditions (a) to (d) (6.6.4, 19.10) and attribute sets
-/// (19.8.6), end to end: small stylesheets compiled with <c>StreamabilityAnalysis</c> on. Each rejected stylesheet names the H test family it models.
+/// (19.8.6), end to end: small stylesheets compiled with <c>EnableStreamabilityAnalysis</c> on. Each rejected stylesheet names the H test family it models.
 /// </summary>
 public class StreamabilityInstructionTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">";
 
-    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamabilityAnalysis = true };
+    private static readonly XsltCompilerOptions On = new() { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreamabilityAnalysis = true };
 
     /// <summary>A stylesheet with a streamable unnamed mode and the given declarations.</summary>
     private static string Sheet(string declarations, string modeAttributes = "") =>

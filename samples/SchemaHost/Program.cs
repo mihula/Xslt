@@ -61,7 +61,7 @@ try
 finally { File.Delete(big); }
 
 // 4. Schema-aware XSLT with the same schema set.
-var options = new XsltCompilerOptions { SchemaAware = true, SchemaSet = schemas };
+var options = new XsltCompilerOptions { EnableSchemaAwareness = true, SchemaSet = schemas };
 var executable = new XsltCompiler(options).Compile(new Uri(Path.Combine(dataDir, "typed.xsl")));
 var run = executable.CreateTransformation();
 string inputFile = Path.Combine(dataDir, "orders.xml");

@@ -11,7 +11,7 @@ namespace Xslt.Transform.Static;
 /// SC8: the schema components of a stylesheet. Runs once per compilation (per package) after the modules are flattened and before any expression is
 /// compiled: collects the <c>xsl:import-schema</c> declarations (namespace only, <c>schema-location</c>, inline <c>xs:schema</c>), applies the
 /// import precedence rule of XTSE0215, loads everything through <see cref="XsdSchemaCompiler"/> under the security policy of the compilation
-/// and merges the result with <see cref="XsltCompilerOptions.SchemaSet"/>. Does nothing unless <see cref="XsltCompilerOptions.SchemaAware"/> is true.
+/// and merges the result with <see cref="XsltCompilerOptions.SchemaSet"/>. Does nothing unless <see cref="XsltCompilerOptions.EnableSchemaAwareness"/> is true.
 /// </summary>
 internal static class SchemaImports
 {
@@ -23,7 +23,7 @@ internal static class SchemaImports
     public static void Resolve(CompileContext cc, IEnumerable<Declaration> declarations, SecurityPolicy? security, string? principalBase)
     {
         var options = cc.Options;
-        if (!options.SchemaAware) return;
+        if (!options.EnableSchemaAwareness) return;
         var host = options.SchemaSet;
         var imports = new List<(Declaration Decl, string? Key, XElement? Inline)>();
         foreach (var d in declarations)

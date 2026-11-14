@@ -9,7 +9,7 @@ namespace Xslt.Transform.Streaming.Execution;
 
 /// <summary>
 /// Links the compiled instructions the streamed executor can run to their source elements (compiled instructions do not carry their
-/// <see cref="XElement"/>). Filled only while <see cref="XsltCompilerOptions.StreamingExecution"/> is on; the plan builder reads it.
+/// <see cref="XElement"/>). Filled only while <see cref="XsltCompilerOptions.EnableStreaming"/> is on; the plan builder reads it.
 /// </summary>
 internal static class StreamLinks
 {

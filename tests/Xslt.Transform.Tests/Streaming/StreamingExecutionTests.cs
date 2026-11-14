@@ -29,20 +29,20 @@ public class StreamingExecutionTests : IDisposable
 
     private static string Sd(string content) => $"<xsl:source-document href='{{$src}}' streamable='yes'>{content}</xsl:source-document>";
 
-    private (string Out, XsltStreamingStats Stats) Run(string sheet, bool streaming, string? xml = null, Action<XsltTransformation>? setup = null)
+    private (string Out, XsltStreamingStatistics Stats) Run(string sheet, bool streaming, string? xml = null, Action<XsltTransformation>? setup = null)
     {
         var uri = WriteDoc(xml ?? Doc);
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = streaming, Security = SecurityPolicyBuilder.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = streaming, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
         t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
         setup?.Invoke(t);
         var r = t.Transform();
-        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStats);
+        return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStatistics);
     }
 
     /// <summary>Runs in memory and streamed, asserts the same output and returns the streamed stats.</summary>
-    private XsltStreamingStats Same(string sheet, string? xml = null)
+    private XsltStreamingStatistics Same(string sheet, string? xml = null)
     {
         var mem = Run(sheet, false, xml);
         var str = Run(sheet, true, xml);
@@ -182,14 +182,14 @@ public class StreamingExecutionTests : IDisposable
     {
         var sheet = Sheet(Sd("<xsl:value-of select='count(root/rec)'/>"));
         var uri = WriteDoc();
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true, Security = SecurityPolicyBuilder.Permissive });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
         t.Security = SecurityPolicyBuilder.Permissive;
         t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
         t.StreamResolver = _ => null;
         t.Transform();
-        Assert.False(t.StreamingStats.Streamed);
-        Assert.Equal("no-stream-source", t.StreamingStats.RefusedReason);
+        Assert.False(t.StreamingStatistics.Streamed);
+        Assert.Equal("no-stream-source", t.StreamingStatistics.RefusedReason);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class StreamingExecutionTests : IDisposable
     public void Xslt20_IgnoresTheOption()
     {
         var xsl = "<xsl:stylesheet version='2.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template match='/'>x</xsl:template></xsl:stylesheet>";
-        var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, StreamingExecution = true });
+        var exe = T.Compile(xsl, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt20, EnableStreaming = true });
         Assert.False(exe.Model.StreamingExecution);
     }
 
@@ -265,7 +265,7 @@ public class StreamingExecutionTests : IDisposable
     public void Plan_ListsTheRecognisedInstructions()
     {
         var sheet = Sheet(Sd("<out><xsl:for-each select='root/rec'><x/></xsl:for-each></out>"));
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true });
         var sd = exe.Model.Streamability.Entries.Keys.Single(e => e.Name.LocalName == "source-document");
         var plan = StreamPlanBuilder.Build(sd, exe.Model, out var reason);
         Assert.NotNull(plan);
@@ -279,7 +279,7 @@ public class StreamingExecutionTests : IDisposable
     {
         // preceding-sibling inside the consuming select: the analysis rejects, so the executor must not run it whatever its own shapes say
         var sheet = Sheet(Sd("<xsl:value-of select='count(root/rec[preceding-sibling::rec])'/>"));
-        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, StreamingExecution = true });
+        var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true });
         var sd = exe.Model.Streamability.Entries.Keys.Single(e => e.Name.LocalName == "source-document");
         Assert.Null(StreamPlanBuilder.Build(sd, exe.Model, out var reason));
         Assert.Equal("analysis-rejected", reason);

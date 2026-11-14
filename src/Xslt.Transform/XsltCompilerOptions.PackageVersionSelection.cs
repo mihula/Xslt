@@ -7,7 +7,7 @@ public sealed partial class XsltCompilerOptions
     /// XSLT 3.0: which of several matching versions of a used package the compiler picks. The specification leaves this to the processor
     /// (the conformance suite's <c>package_version_resolution</c> dependency); the default is the highest version.
     /// </summary>
-    public PackageVersionPolicy PackageVersionPolicy { get; set; } = PackageVersionPolicy.Highest;
+    public PackageVersionSelection PackageVersionSelection { get; set; } = PackageVersionSelection.Highest;
 
     /// <summary>
     /// XSLT 3.0: false switches <c>xsl:evaluate</c> off (a security setting; XSLT 3.0 section 10.4): evaluating the instruction is the dynamic
@@ -16,8 +16,8 @@ public sealed partial class XsltCompilerOptions
     public bool AllowDynamicEvaluation { get; set; } = true;
 }
 
-/// <summary>The version that <see cref="XsltCompilerOptions.PackageVersionPolicy"/> selects among the matching versions of a package.</summary>
-public enum PackageVersionPolicy
+/// <summary>The version that <see cref="XsltCompilerOptions.PackageVersionSelection"/> selects among the matching versions of a package.</summary>
+public enum PackageVersionSelection
 {
     /// <summary>The highest matching version.</summary>
     Highest,

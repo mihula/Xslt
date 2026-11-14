@@ -12,7 +12,7 @@ namespace Xslt.Transform;
 /// <c>xsl:source-document</c>: loads the document at <c>href</c> and evaluates its sequence constructor with the document node as the context item.
 /// This is the non-streaming implementation: <c>streamable="yes"</c> is accepted and the document is simply loaded as a tree (as with <c>doc()</c>),
 /// so the streamability rules are not enforced and the sequence constructor may use the whole tree.
-/// With <see cref="XsltCompilerOptions.StreamingExecution"/> a recognised streamable body runs on the streaming cursor instead
+/// With <see cref="XsltCompilerOptions.EnableStreaming"/> a recognised streamable body runs on the streaming cursor instead
 /// (<see cref="Streaming.Execution.StreamedSourceDocument"/>, docs/streaming-execution.md); everything else is unchanged.
 /// </summary>
 internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[]? accumulators, SequenceConstructor body) : Instruction
@@ -23,11 +23,11 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
         // Without use-accumulators no accumulator is applicable to the document.
         var accumulators = el.Attribute("use-accumulators") is { } ua ? SourceDocumentAccumulators.Parse(ua.Value, scope) : [];
         var instruction = new SourceDocumentInstruction(href, scope.Ns.BaseUri, accumulators, cc.Body(el, scope));
-        if (cc.Options.StreamingExecution) instruction.StreamedPath = new Streaming.Execution.StreamedSourceDocument(instruction, el);
-        return cc.Options.SchemaAware && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
+        if (cc.Options.EnableStreaming) instruction.StreamedPath = new Streaming.Execution.StreamedSourceDocument(instruction, el);
+        return cc.Options.EnableSchemaAwareness && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
     }
 
-    /// <summary>T3: the streamed execution of this instruction; null unless <see cref="XsltCompilerOptions.StreamingExecution"/> was on at compile time.</summary>
+    /// <summary>T3: the streamed execution of this instruction; null unless <see cref="XsltCompilerOptions.EnableStreaming"/> was on at compile time.</summary>
     internal Streaming.Execution.StreamedSourceDocument? StreamedPath { get; private set; }
     internal Avt Href => href;
     internal string BaseUri => baseUri;

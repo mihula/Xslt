@@ -1,6 +1,6 @@
 # Streamability analysis
 
-A static pass over a stylesheet that implements the streamability rules of XSLT 3.0 chapter 19 (posture and sweep) and rejects with XTSE3430 what the specification calls "declared streamable but not guaranteed-streamable". It is **optional and off by default** (`XsltCompilerOptions.StreamabilityAnalysis = false`; ignored in XSLT 2.0 mode), changes no run-time behaviour (streamable code still runs in memory unless `StreamingExecution` applies, see [streaming.md](streaming.md) for the cursor; which constructs would run on the cursor is in `XsltExecutable.Streamability`, see [streaming-execution.md](streaming-execution.md#must-stream-or-fail)) and `system-property('xsl:supports-streaming')` stays `no`. The reference part (sections 1 to 4) states the rules as implemented, with section numbers of the XSLT 3.0 Recommendation (https://www.w3.org/TR/xslt-30/): chapter 19 plus 6.6.4, 10.2.3, 15.4, 18.1 and 18.2.9. Section 5 records the measurements against the W3C sweep-and-posture tests, section 6 the history and the open questions.
+A static pass over a stylesheet that implements the streamability rules of XSLT 3.0 chapter 19 (posture and sweep) and rejects with XTSE3430 what the specification calls "declared streamable but not guaranteed-streamable". It is **optional and off by default** (`XsltCompilerOptions.EnableStreamabilityAnalysis = false`; ignored in XSLT 2.0 mode), changes no run-time behaviour (streamable code still runs in memory unless `EnableStreaming` applies, see [streaming.md](streaming.md) for the cursor; which constructs would run on the cursor is in `XsltExecutable.Streamability`, see [streaming-execution.md](streaming-execution.md#must-stream-or-fail)) and `system-property('xsl:supports-streaming')` stays `no`. The reference part (sections 1 to 4) states the rules as implemented, with section numbers of the XSLT 3.0 Recommendation (https://www.w3.org/TR/xslt-30/): chapter 19 plus 6.6.4, 10.2.3, 15.4, 18.1 and 18.2.9. Section 5 records the measurements against the W3C sweep-and-posture tests, section 6 the history and the open questions.
 
 Where the W3C streaming test bucket G contradicted the strict text, the implementation relaxed the rule; each relaxation is marked `Relaxed` or `Narrowed` in the code. Examples: `.//a/b` and `a//b` are treated as `./descendant::b` forms, the `in` of some/every is accepted, a union select of `xsl:for-each` is accepted with a consuming body, the `current-group()` rule of `xsl:source-document` is not applied over a grounded group select, and the implicit operand of `fn:error()` is deliberately not applied.
 
@@ -254,7 +254,7 @@ StylesheetCompiler.Build(cc, package, link, declarations)
 
 ```csharp
 // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
-public bool StreamabilityAnalysis { get; set; }   // default false; ignored when ProcessorVersion == Xslt20
+public bool EnableStreamabilityAnalysis { get; set; }   // default false; ignored when ProcessorVersion == Xslt20
 ```
 
 - **Plug-in points** of `StreamabilityPass` are five void partial methods (`AnalyzeTemplatesCore`, `AnalyzeFunctionsCore`, `AnalyzeAccumulatorsCore`, `AnalyzeAttributeSetsCore`, `AnalyzeMergeCore`) (one file `StreamabilityPass.<Area>.cs` each).
@@ -285,7 +285,7 @@ The analysis was built in packages P6.0 to P6.4c:
 | --- | --- |
 | P6.0 survey | Classified the streamability-error tests (bucket H) and the failing streaming tests (bucket G); found that every H test expects XTSE3430, that `xsl:stream` was not registered, and that no expression walker existed over the XPath AST. |
 | P6.0b | Cheap bucket G fixes: 24 tests that import a schema moved to bucket B by a runner classification fix; `xsl:stream` registered with the in-memory fallback; engine bugs behind the result mismatches fixed. |
-| P6.1 design | Posture/sweep data model, the pass as a separate walk over the validated declaration elements (hook: `StylesheetCompiler.Build`, once per package), option `StreamabilityAnalysis`, the conservative rule (doubtful means accepted). |
+| P6.1 design | Posture/sweep data model, the pass as a separate walk over the validated declaration elements (hook: `StylesheetCompiler.Build`, once per package), option `EnableStreamabilityAnalysis`, the conservative rule (doubtful means accepted). |
 | P6.2 (A0 to A5) | Core model and skeleton, expression walker with the static type inference of 19.1, paths and axis table, function table and call rules, template rules of streamable modes with the pattern rule, stylesheet function categories. |
 | P6.3 (C1 to C4) | `xsl:for-each-group`, `xsl:iterate`, `xsl:fork`, `xsl:map`, `xsl:try`, the `on-*` instructions, streamable accumulators, `xsl:source-document`, `xsl:merge`, `xsl:global-context-item`; false-rejection fixes against bucket G. |
 | P6.4a | Decision: the analysis stays optional and off by default; `supports-streaming` stays `no`. |

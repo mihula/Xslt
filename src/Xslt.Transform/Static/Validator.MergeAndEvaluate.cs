@@ -111,7 +111,7 @@ internal sealed partial class StylesheetValidator
         var type = el.Attribute("type");
         var validation = el.Attribute("validation");
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
-        if (cc.Options.SchemaAware && el.Name.LocalName == "source-document")
+        if (cc.Options.EnableSchemaAwareness && el.Name.LocalName == "source-document")
         {
             // SC9: xsl:source-document validates the document it reads (xsl:stream and xsl:merge-source stay without validation).
             if (type != null) { (cc.TypeAttributeUses ??= []).Add(el); return; }

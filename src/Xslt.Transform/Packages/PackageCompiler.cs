@@ -132,7 +132,7 @@ internal sealed class PackageCompiler(XsltCompilerOptions options, XPath.Securit
         foreach (var c in candidates)
         {
             if (c.Name != name || PackageVersion.Parse(c.Version ?? "1") is not { } v || !range.Matches(v)) continue;
-            if (bestVersion == null || (options.PackageVersionPolicy == PackageVersionPolicy.Lowest ? v.CompareTo(bestVersion) < 0 : v.CompareTo(bestVersion) > 0)) { best = c; bestVersion = v; }
+            if (bestVersion == null || (options.PackageVersionSelection == PackageVersionSelection.Lowest ? v.CompareTo(bestVersion) < 0 : v.CompareTo(bestVersion) > 0)) { best = c; bestVersion = v; }
         }
         return best;
     }
