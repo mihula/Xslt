@@ -7,14 +7,14 @@ unicode-90,unicode90-005,fail,assert,value,assert is false: /count = 735
 unicode-90,unicode90-006,fail,assert,value,assert is false: /count = 62719
 unicode-90,unicode90-007,fail,assert,value,assert is false: /count = 48739
 unicode-90,unicode90-008,fail,assert,value,assert is false: /count = 14715
-unicode-90,unicode90-100,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\p{IsAdlam}"": Invalid pattern '[\p{IsAdlam}]' at offset 12. Unk"
-unicode-90,unicode90-101,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\P{IsAdlam}"": Invalid pattern '(?:[\uD800-\uDBFF][\uDC00-\uDFFF"
-unicode-90,unicode90-102,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\p{IsBhaiksuki}"": Invalid pattern '[\p{IsBhaiksuki}]' at offset"
-unicode-90,unicode90-103,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\P{IsBhaiksuki}"": Invalid pattern '(?:[\uD800-\uDBFF][\uDC00-\u"
-unicode-90,unicode90-104,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\p{IsMarchen}"": Invalid pattern '[\p{IsMarchen}]' at offset 14."
-unicode-90,unicode90-105,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\P{IsMarchen}"": Invalid pattern '(?:[\uD800-\uDBFF][\uDC00-\uDF"
-unicode-90,unicode90-106,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\p{IsTangut}"": Invalid pattern '[\p{IsTangut}]' at offset 13. U"
-unicode-90,unicode90-107,fail,assert,error:FORX0002,"expected a result, got error FORX0002: FORX0002: Invalid regular expression ""\P{IsTangut}"": Invalid pattern '(?:[\uD800-\uDBFF][\uDC00-\uDFF"
+unicode-90,unicode90-100,pass,,,
+unicode-90,unicode90-101,pass,,,
+unicode-90,unicode90-102,pass,,,
+unicode-90,unicode90-103,pass,,,
+unicode-90,unicode90-104,pass,,,
+unicode-90,unicode90-105,pass,,,
+unicode-90,unicode90-106,pass,,,
+unicode-90,unicode90-107,pass,,,
 unicode-90,unicode90-C-001,fail,assert,value,assert is false: /res = 'true'
 unicode-90,unicode90-C-002,fail,assert,value,assert is false: /res = 'true'
 unicode-90,unicode90-C-003,fail,assert,value,assert is false: /res = 'true'
