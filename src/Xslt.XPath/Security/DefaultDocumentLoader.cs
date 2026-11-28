@@ -17,9 +17,9 @@ internal static class DefaultDocumentLoader
         try
         {
             using var stream = access.Open(location) ?? throw new XPathDynamicException("FODC0002", access.Redact($"Cannot retrieve the document '{absoluteUri}'"));
-            using var reader = XmlReader.Create(stream, access.ReaderSettings(), location.AbsoluteUri);
-            long? maxNodes = access.Policy.Limits.MaxNodes;   // SEC12 (F4); MaxDocumentBytes is enforced by AccessScope.Open
             budget ??= access.Budget;   // RT-05: the parse polls the budget of the evaluation (token and deadline)
+            using var reader = XmlReader.Create(PollingStream.Wrap(stream, budget), access.ReaderSettings(), location.AbsoluteUri);   // the stream is polled too: one enormous node is a single read of the reader
+            long? maxNodes = access.Policy.Limits.MaxNodes;   // SEC12 (F4); MaxDocumentBytes is enforced by AccessScope.Open
             return XdmTreeBuilder.Load(reader, location.AbsoluteUri, maxNodes == null && budget == null ? null : new XdmTreeBuilderOptions { MaxNodes = maxNodes, Budget = budget }).Root;
         }
         catch (AccessDeniedException e) { throw new XPathDynamicException("XSEC0001", access.Redact($"Access denied: {e.Message}")); }

@@ -195,7 +195,7 @@ internal static class SchemaImports
                 var buffer = new MemoryStream();
                 if (options.CompileToken.CanBeCanceled) global::Xslt.XPath.Security.LimitChecks.CopyToPolling(stream, buffer, options.CompileToken);
                 else stream.CopyTo(buffer);
-                if (TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != (ns ?? ""))   // an absent namespace attribute is the synthesized xs:import without namespace: a no-namespace schema
+                if (TargetNamespaceOf(buffer.ToArray(), options.CompileToken) is { } declared && declared != (ns ?? ""))   // an absent namespace attribute is the synthesized xs:import without namespace: a no-namespace schema
                     throw new XsltStaticException("XTSE0220", $"The schema document '{uri}' has the target namespace '{declared}', not '{ns ?? ""}' as xsl:import-schema says");
                 buffer.Position = 0;
                 compiler.Load(buffer, uri);
@@ -217,11 +217,11 @@ internal static class SchemaImports
     }
 
     /// <summary>The <c>targetNamespace</c> of the root element of a schema document ("" when absent); null when the document cannot be read (the loader reports that).</summary>
-    private static string? TargetNamespaceOf(byte[] bytes)
+    private static string? TargetNamespaceOf(byte[] bytes, CancellationToken token)
     {
         try
         {
-            using var reader = System.Xml.XmlReader.Create(new MemoryStream(bytes), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null });
+            using var reader = global::Xslt.XPath.Security.PollingXmlReader.Wrap(System.Xml.XmlReader.Create(new MemoryStream(bytes), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null }), token);   // RT-05 review: the scan for the root element polls too
             if (!reader.ReadToFollowing("schema", "http://www.w3.org/2001/XMLSchema")) return null;
             return reader.GetAttribute("targetNamespace") ?? "";
         }

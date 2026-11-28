@@ -59,7 +59,8 @@ internal static partial class XsltFunctionSet
             using var stream = access.Open(uri);
             if (stream == null) return XsBoolean.False;
             var settings = access.ReaderSettings();   // DTD policy and entity limit of the transformation (SEC2, F9)
-            using var reader = XmlReader.Create(stream, settings, uri.AbsoluteUri);
+            var budget = Holder(c).Run.Budget;   // RT-05: the scan up to the first element polls the budget of the run (a document that starts with millions of comments)
+            using var reader = global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(global::Xslt.XPath.Security.PollingStream.Wrap(stream, budget), settings, uri.AbsoluteUri), budget);
             while (reader.Read())
                 if (reader.NodeType == XmlNodeType.Element) return XsBoolean.True;
             return XsBoolean.False;

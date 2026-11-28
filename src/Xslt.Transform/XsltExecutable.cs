@@ -45,6 +45,7 @@ public sealed class XsltExecutable
         // RT-05: the token also stops the parse of the input (a null budget, and so no polling, when it cannot be cancelled)
         var budget = XPath.Security.ExecutionBudget.Create(null, null, token);
         var options = budget == null ? null : new XPath.Xdm.XdmTreeBuilderOptions { Budget = budget };
+        input = XPath.Security.PollingStream.Wrap(input, token);   // one enormous text node, comment or attribute is a single read of the reader: poll the stream as well
         var doc = baseUri == null ? XPath.Xdm.XdmTreeBuilder.Load(input, (string?)null, options) : XPath.Xdm.XdmTreeBuilder.Load(input, baseUri, options);
         return Transform(doc.Root, token);
     }
