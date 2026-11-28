@@ -182,7 +182,31 @@ internal sealed class ResultDocumentInstruction : Instruction
         NodeCopier.Copy(sink, validated, true);
     }
 
-    internal static Uri DefaultBase => new(new Uri(Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar), "result");
+    /// <summary>
+    /// The base output URI of a run without one: the current directory at the time of the call. The directory is read on every call (it can change between runs); the Uri built from it is kept
+    /// while the directory string is equal, because building it copied the path about ten times per run (PERF3: about 20 bytes per character of the directory and run, in a loop of tiny transformations
+    /// that made an allocation baseline depend on the length of the working directory of the machine that took it). A single immutable entry, replaced as a whole, so no lock is needed.
+    /// </summary>
+    internal static Uri DefaultBase
+    {
+        get
+        {
+            string directory = Directory.GetCurrentDirectory();
+            var cached = _defaultBase;
+            if (cached != null && string.Equals(cached.Directory, directory, StringComparison.Ordinal)) return cached.Base;
+            var uri = new Uri(new Uri(directory + Path.DirectorySeparatorChar), "result");
+            _defaultBase = new DefaultBaseEntry(directory, uri);
+            return uri;
+        }
+    }
+
+    private sealed class DefaultBaseEntry(string directory, Uri @base)
+    {
+        public readonly string Directory = directory;
+        public readonly Uri Base = @base;
+    }
+
+    private static volatile DefaultBaseEntry? _defaultBase;
 
     internal static Encoding EncodingOf(OutputParameters p) =>
         (p.EncodingRaw is { } name && EncodingSupport.IsSupported(name)) ? Encoding.GetEncoding(name.Trim()) : new UTF8Encoding(false);
