@@ -1,8 +1,11 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
 using Xslt.XPath;
 using Xslt.XPath.Security;
 using Xslt.Transform.Serialization;
+using Xslt.Transform.Tests.Security.Hostile;
 
 namespace Xslt.Transform.Tests.Security;
 
@@ -54,12 +57,12 @@ public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or PlatformNotSupportedException) { return false; }
     }
 
-    [Fact]
+    [LinuxFact]
     public void TheDefaultBase_IsKeyedByTheExactDirectory_NotByItsCaseFoldedForm()
     {
         // Only a case-sensitive file system can tell the two directories apart (Linux CI); on Windows the two names are one directory and the test has nothing to attack.
         string upper = Dir("Case"), lower = Path.Combine(_root, "case");
-        if (Directory.Exists(lower)) return;
+        Assert.False(Directory.Exists(lower));   // a case-sensitive file system (LinuxFact)
         Directory.CreateDirectory(lower);
         Directory.SetCurrentDirectory(upper);
         Assert.Null(DenyWrite(Scope(ResultDocumentInstruction.DefaultBase), upper, "a.xml"));
@@ -69,21 +72,20 @@ public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
         Assert.NotNull(DenyWrite(scope, upper, "a.xml"));
     }
 
-    [Fact]
+    [WindowsFact]
     public void AFileUriWithoutADrive_HasTheRootOfTheCurrentDriveOfEachRun()
     {
         // 'file:///foo/out.xml' has the local path '/foo/out.xml' on Windows: its root is the current drive plus \foo\, so it is a function of the current directory and must not be kept.
-        if (!OperatingSystem.IsWindows()) return;
         var used = DriveInfo.GetDrives().Select(d => char.ToUpperInvariant(d.Name[0])).ToHashSet();
         var free = Enumerable.Range('R', 'Z' - 'R' + 1).Select(c => (char)c).Where(c => !used.Contains(c)).Take(2).ToArray();
-        if (free.Length < 2) return;
+        Assert.True(free.Length >= 2, "two free drive letters are needed for subst");
         string x = $"{free[0]}:", y = $"{free[1]}:";
         string dx = Dir("dx"), dy = Dir("dy");
         Directory.CreateDirectory(Path.Combine(dx, "foo"));
         Directory.CreateDirectory(Path.Combine(dy, "foo"));
-        if (!Run("subst", $"{x} \"{dx}\"")) return;
+        Assert.True(Run("subst", $"{x} \"{dx}\""));
         _cleanup.Add(() => Run("subst", $"{x} /d"));
-        if (!Run("subst", $"{y} \"{dy}\"")) return;
+        Assert.True(Run("subst", $"{y} \"{dy}\""));
         _cleanup.Add(() => Run("subst", $"{y} /d"));
 
         var driveLess = new Uri("file:///foo/out.xml");
@@ -100,7 +102,7 @@ public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
     public void AKeptRootIsNotResolved_ARetargetedLinkAsCurrentDirectoryIsFollowedByTheNextRun()
     {
         string a = Dir("la"), b = Dir("lb"), link = Path.Combine(_root, "link");
-        if (!MakeLink(link, a)) return;
+        Assert.True(MakeLink(link, a), "a directory link (junction or symbolic link) could be made");
         Directory.SetCurrentDirectory(link);
         Assert.Null(DenyWrite(Scope(ResultDocumentInstruction.DefaultBase), link, "x.xml"));
         Assert.Null(DenyWrite(Scope(ResultDocumentInstruction.DefaultBase), a, "x.xml"));         // the directory behind the link, reached by its real name
@@ -163,5 +165,51 @@ public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
             }
         });
         Assert.Empty(failures);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "GetShortPathNameW")]
+    private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, uint length);
+
+    [WindowsFact]
+    public void ABaseOutputUriWithAShortName_IsNotKept_BecauseTheShortNameCanMoveToAnotherDirectory()
+    {
+        // Path.GetFullPath expands a ~ (8.3) name against the file system, so the root of such a URI is not a function of the URI: it changes when another directory takes the short name.
+        string a = Dir("LongDirectoryNameAAAA");
+        var sb = new StringBuilder(520);
+        Assert.NotEqual(0u, GetShortPathName(a, sb, 520));
+        string shortA = sb.ToString();
+        Assert.Contains('~', shortA);                                   // 8.3 names are enabled on this volume
+        var u = new Uri(Path.Combine(shortA, "out.xml"));
+        Assert.Null(DenyWrite(Scope(u), a, "x.xml"));
+        Assert.Null(DenyWrite(Scope(u), a, "x.xml"));                   // the second scope may use a kept root
+
+        Directory.Move(a, Path.Combine(_root, "moved"));
+        string b = Dir("LongDirectoryNameBBBB");
+        sb.Clear();
+        Assert.NotEqual(0u, GetShortPathName(b, sb, 520));
+        Assert.Equal(shortA, sb.ToString(), ignoreCase: true);          // B took the short name of A
+        var kept = Scope(u);                                           // built while the kept root is the one of u (a scope of another instance would replace it)
+        var fresh = Scope(new Uri(u.OriginalString));                  // the same text, a new instance: what the code computed before PERF3
+        foreach (string dir in new[] { a, b })
+            Assert.Equal(DenyWrite(fresh, dir, "x.xml") == null, DenyWrite(kept, dir, "x.xml") == null);
+    }
+
+    [Fact]
+    public void AKeptRoot_GivesEveryPolicyTheAnswerOfAFreshUri()
+    {
+        string a = Dir("pa"), b = Dir("pb");
+        SecurityPolicy[] sequence = [SecurityPolicy.Legacy, SecurityPolicy.Permissive, SecurityPolicy.Restricted, SecurityPolicy.Legacy, SecurityPolicy.Restricted, SecurityPolicy.Permissive];
+        var u = new Uri(Path.Combine(a, "out.xml"));
+        foreach (var policy in sequence)
+        {
+            _ = Scope(u);                                              // the kept root is the one of u
+            var kept = new AccessScope(policy, [], u);                 // a hit
+            var fresh = new AccessScope(policy, [], new Uri(u.OriginalString));
+            foreach (string dir in new[] { a, b })
+            {
+                var target = new Uri(Path.Combine(dir, "x.xml"));
+                Assert.Equal(fresh.DenyWrite(target) == null, kept.DenyWrite(target) == null);
+            }
+        }
     }
 }

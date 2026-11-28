@@ -77,14 +77,14 @@ internal sealed class AccessScope
     /// <summary>
     /// The writable root of the base output URI (PERF3). The answer is a function of the URI alone when its local path is fully qualified, so the last one is kept by reference: a host that
     /// reuses one <c>BaseOutputUri</c>, and the run without one (whose default base is itself kept, see <c>ResultDocumentInstruction.DefaultBase</c>), would otherwise parse the URI and copy its path
-    /// about ten times per run. A path that is only rooted (no drive letter on Windows) depends on the current drive and is never kept. One immutable entry, replaced as a whole.
+    /// about ten times per run. A path that is only rooted (no drive letter on Windows) depends on the current drive, and one with a `~` may be a short (8.3) name that Path.GetFullPath expands against the file system; neither is kept (review of PERF3). One immutable entry, replaced as a whole.
     /// </summary>
     private static string? OutputRootOf(Uri outputBase)
     {
         var cached = _lastOutputRoot;
         if (cached != null && ReferenceEquals(cached.Base, outputBase)) return cached.Directory;
         string? directory = DirectoryOf(outputBase.AbsoluteUri);
-        if (outputBase.IsFile && Path.IsPathFullyQualified(outputBase.LocalPath)) _lastOutputRoot = new OutputRootEntry(outputBase, directory);
+        if (outputBase.IsFile && Path.IsPathFullyQualified(outputBase.LocalPath) && outputBase.LocalPath.IndexOf('~') < 0) _lastOutputRoot = new OutputRootEntry(outputBase, directory);
         return directory;
     }
 
