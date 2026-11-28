@@ -4,6 +4,13 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### Sample host for schema awareness, CI pinned (2026-11-19)
+
+No library change: no public API, behaviour or default differs.
+
+- **Added:** `samples/SchemaAwareHost`, a fourth sample host built from the packed packages only: opt-in schema awareness (`EnableSchemaAwareness`) with `xsl:import-schema`, strict validation of the source, typed values and `xsl:validate` under the default `Restricted` policy, with the schema directory named in `Security.AllowedDirectories` (without it the import is refused, `XSEC0001`; without the option it is `XTSE1650`). `samples/run-samples.ps1` now builds the samples with `-warnaserror` and fails when a sample does not print its `<name> OK` line.
+- **Changed:** the CI workflow pins the .NET SDK to `10.0.404` instead of `10.0.x`; the SourceLink and XML documentation settings were re-checked and are documented in `docs/packaging.md` (no change needed: `GenerateDocumentationFile` with CS1591 as an error was already on for the four packages).
+
 ### Breaking: option renames (API 3.5, 2026-11-19)
 
 Names only: no behaviour, default or signature shape changed (allocation of the benchmark scenarios is byte-identical). Hosts must rename; there are no obsolete shims. Details: [docs/api-review.md](docs/api-review.md) section 11.

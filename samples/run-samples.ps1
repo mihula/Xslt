@@ -37,7 +37,7 @@ foreach ($name in 'XsltHost', 'XPathHost', 'SchemaHost', 'SchemaAwareHost') {
     foreach ($d in 'bin', 'obj') { $p = Join-Path $samples "$name/$d"; if (Test-Path $p) { Remove-Item -Recurse -Force $p } }
     dotnet restore $project --packages $cache -p:XsltPackagesVersion=$version --nologo -v q
     if ($LASTEXITCODE -ne 0) { $failed += "$name (restore)"; continue }
-    dotnet build $project -c $Configuration --no-restore -p:XsltPackagesVersion=$version --nologo -v q
+    dotnet build $project -c $Configuration --no-restore -p:XsltPackagesVersion=$version -warnaserror --nologo -v q
     if ($LASTEXITCODE -ne 0) { $failed += "$name (build)"; continue }
     dotnet run --project $project -c $Configuration --no-build | Tee-Object -Variable output
     if ($LASTEXITCODE -ne 0) { $failed += "$name (run, exit code $LASTEXITCODE)"; continue }

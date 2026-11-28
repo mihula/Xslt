@@ -1,7 +1,7 @@
 # CI: restore, build (Release, zero warnings), unit tests and package checks on Windows and Linux; the W3C conformance gates in a second job.
 # The package checks are one script that runs on both systems (tools/ci/check-packages.ps1, PowerShell 7 is on both runners).
 # The conformance job needs the external W3C suites next to the repository; they are cloned at the commits the committed baselines were written with
-# (the gate fails with SUITE CHANGED otherwise, see docs/testing.md). Procedure and the unverified-on-Linux list: docs/process.md, docs/packaging.md.
+# (the gate fails with SUITE CHANGED otherwise, see docs/testing.md). The .NET SDK is pinned to the SDK used for development (10.0.404, there is no global.json); raise it deliberately. Procedure and the unverified-on-Linux list: docs/process.md, docs/packaging.md.
 name: ci
 
 on:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.404'
       - run: dotnet restore Xslt.slnx
       - run: dotnet build Xslt.slnx -c Release --no-restore -warnaserror
       # Every test project of the solution, including tests/Xslt.ApiSurface.Tests (public surface against api-baseline/) and tests/Xslt.Consumer.Tests (documented samples, no friend access).
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.0.404'
       - name: Check out the W3C suites at the pinned commits (qt3tests 201a6e4, xslt30-test fddf1cf)
         shell: bash
         run: |
