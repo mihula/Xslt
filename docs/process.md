@@ -82,6 +82,8 @@ These files are where merges hurt and where state gets added around shared types
 
 Rule: **no new static side table and no new thread-static without a design note** saying why a field on the owning type (or on the per-run object) is impossible. Side tables keyed by a shared object and reserved variables were the way parallel packages avoided editing these files; the context refactor (roadmap item 3) removes the existing ones and this rule stops new ones.
 
+Design notes for statics that exist: [perf3-statics-design-note.md](perf3-statics-design-note.md) (the kept default base output URI and write root).
+
 ## 4. Review
 
 - Every merge gets a review by a reviewer with fresh context: the diff, the public API diff and the gate summary, not the package's own design conclusions.
