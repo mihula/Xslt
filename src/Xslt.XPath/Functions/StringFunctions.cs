@@ -61,23 +61,33 @@ internal static class StringFunctions
         });
         l.RegisterFn("codepoints-to-string", 1, 1, static (_, a) => CodepointsToString(a[0]));
         l.RegisterFn("string-to-codepoints", 1, 1, static (c, a) => StringToCodepoints(Conv.StringOrEmpty(a[0], "fn:string-to-codepoints"), LimitChecks.MaxSequence(c)));
-        l.RegisterFn("matches", 2, 3, static (c, a) =>
-        {
-            var rx = Rx(c, a, "fn:matches", 2);
-            string input = Conv.StringOrEmpty(a[0], "fn:matches");
-            try { return XsBoolean.Of(rx.IsMatch(input)); }
-            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
-        });
-        l.RegisterFn("replace", 3, 4, static (c, a) =>
-        {
-            try { return Replace(c, a); }
-            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
-        });
-        l.RegisterFn("tokenize", 2, 3, static (c, a) =>
-        {
-            try { return Tokenize(c, a); }
-            catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
-        });
+        l.RegisterFn("matches", 2, 3, static (c, a) => MatchesGuarded(c, a));
+        l.RegisterFn("replace", 3, 4, static (c, a) => ReplaceGuarded(c, a));
+        l.RegisterFn("tokenize", 2, 3, static (c, a) => TokenizeGuarded(c, a));
+    }
+
+    // RT-05: a regular-expression match of a budget that a token or deadline can stop runs in slices (LimitChecks.RegexTimeout); a slice that times out runs the whole function again with a longer one.
+    private static ISequence MatchesGuarded(DynamicContext c, ISequence[] a)
+    {
+        var rx = Rx(c, a, "fn:matches", 2);
+        string input = Conv.StringOrEmpty(a[0], "fn:matches");
+        try { return XsBoolean.Of(rx.IsMatch(input)); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => MatchesGuarded(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
+    }
+
+    private static ISequence ReplaceGuarded(DynamicContext c, ISequence[] a)
+    {
+        try { return Replace(c, a); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => ReplaceGuarded(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
+    }
+
+    private static ISequence TokenizeGuarded(DynamicContext c, ISequence[] a)
+    {
+        try { return Tokenize(c, a); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => TokenizeGuarded(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static string ConcatArg(ISequence s)
@@ -234,7 +244,7 @@ internal static class StringFunctions
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
+        return RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c), c.Limits?.Budget);
     }
 
     /// <summary>concat with a string length limit: the total is checked before the result is built (XSEC0002).</summary>

@@ -85,26 +85,36 @@ internal sealed class AnalyzeStringInstruction(
 
         string pattern = regex.Evaluate(ctx);
         string flagText = flags?.Evaluate(ctx) ?? "";
-        Regex rx;
-        var timeout = global::Xslt.XPath.Security.LimitChecks.RegexTimeout(ctx.Dc);   // null unless the policy sets RegexMatchTimeout
-        try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31, false, timeout) : RegexTranslator.Get(pattern, flagText, timeout); }   // S4a: 3.0 regex syntax in 3.0 mode
-        catch (XPathDynamicException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
-        catch (XPathDynamicException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
-        // Split the input into the sequence of matching and non-matching substrings.
+        // RT-05: under a budget that a token or deadline can stop (and a policy without RegexMatchTimeout) the match runs in slices, see LimitChecks.RegexTimeout; a slice that times out runs the split again.
         var parts = new List<(string Text, Match? Match)>();
         try
         {
-            if (!v30 && rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
-            int last = 0;
-            for (var m = rx.Match(input); m.Success; m = m.NextMatch())
+            for (;;)
             {
-                if (m.Index > last) parts.Add((input.Substring(last, m.Index - last), null));
-                parts.Add((m.Value, m));
-                last = m.Index + m.Length;
+                Regex rx;
+                var timeout = global::Xslt.XPath.Security.LimitChecks.RegexTimeout(ctx.Dc);   // null unless the policy sets RegexMatchTimeout or a token or deadline slices the match
+                try { rx = ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? RegexTranslator.Get(pattern, flagText, XPathLanguageVersion.XPath31, false, timeout, ctx.Dc.Limits?.Budget) : RegexTranslator.Get(pattern, flagText, timeout, ctx.Dc.Limits?.Budget); }   // S4a: 3.0 regex syntax in 3.0 mode
+                catch (XPathDynamicException e) when (e.ErrorCode == "FORX0001") { throw new XsltDynamicException("XTDE1145", e.Message); }
+                catch (XPathDynamicException e) when (e.ErrorCode == "FORX0002") { throw new XsltDynamicException("XTDE1140", e.Message); }
+                // Split the input into the sequence of matching and non-matching substrings.
+                try
+                {
+                    if (!v30 && rx.IsMatch("")) throw new XsltDynamicException("XTDE1150", $"The regular expression '{pattern}' matches a zero-length string");
+                    int last = 0;
+                    for (var m = rx.Match(input); m.Success; m = m.NextMatch())
+                    {
+                        if (m.Index > last) parts.Add((input.Substring(last, m.Index - last), null));
+                        parts.Add((m.Value, m));
+                        last = m.Index + m.Length;
+                    }
+                    if (last < input.Length) parts.Add((input.Substring(last), null));
+                    break;
+                }
+                catch (RegexMatchTimeoutException e) when (global::Xslt.XPath.Security.LimitChecks.RegexRetry(ctx.Dc, e)) { parts.Clear(); }
             }
-            if (last < input.Length) parts.Add((input.Substring(last), null));
         }
-        catch (RegexMatchTimeoutException e) { throw global::Xslt.XPath.Security.LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) { throw global::Xslt.XPath.Security.LimitChecks.RegexBudget(ctx.Dc, e); }
+        finally { ctx.Dc.Limits?.Budget?.RegexLevel = 0; }
         if (parts.Count == 0) return;
 
         var dc = ctx.Dc;

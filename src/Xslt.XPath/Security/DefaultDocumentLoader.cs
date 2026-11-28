@@ -7,7 +7,7 @@ namespace Xslt.XPath.Security;
 internal static class DefaultDocumentLoader
 {
     /// <summary>Loads the document at the absolute URI. Throws <c>XSEC0001</c> when denied and <c>FODC0002</c> when it cannot be retrieved or parsed.</summary>
-    public static INode Load(string absoluteUri, AccessScope access)
+    public static INode Load(string absoluteUri, AccessScope access, ExecutionBudget? budget = null)
     {
         if (!Uri.TryCreate(absoluteUri, UriKind.Absolute, out var uri))
             throw new XPathDynamicException("FODC0002", access.Redact($"The URI '{absoluteUri}' is not absolute and no resolver loaded it"));
@@ -19,7 +19,8 @@ internal static class DefaultDocumentLoader
             using var stream = access.Open(location) ?? throw new XPathDynamicException("FODC0002", access.Redact($"Cannot retrieve the document '{absoluteUri}'"));
             using var reader = XmlReader.Create(stream, access.ReaderSettings(), location.AbsoluteUri);
             long? maxNodes = access.Policy.Limits.MaxNodes;   // SEC12 (F4); MaxDocumentBytes is enforced by AccessScope.Open
-            return XdmTreeBuilder.Load(reader, location.AbsoluteUri, maxNodes == null ? null : new XdmTreeBuilderOptions { MaxNodes = maxNodes }).Root;
+            budget ??= access.Budget;   // RT-05: the parse polls the budget of the evaluation (token and deadline)
+            return XdmTreeBuilder.Load(reader, location.AbsoluteUri, maxNodes == null && budget == null ? null : new XdmTreeBuilderOptions { MaxNodes = maxNodes, Budget = budget }).Root;
         }
         catch (AccessDeniedException e) { throw new XPathDynamicException("XSEC0001", access.Redact($"Access denied: {e.Message}")); }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException)

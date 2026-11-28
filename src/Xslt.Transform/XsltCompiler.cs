@@ -102,7 +102,7 @@ public sealed class XsltCompiler
     public XsltExecutable Compile(TextReader stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var text = DropDeclaredEncoding(stylesheet.ReadToEnd());
+        var text = DropDeclaredEncoding(global::Xslt.XPath.Security.LimitChecks.ReadToEnd(stylesheet, token));   // RT-05: polls the token while reading
         return Compile(baseUri ?? new Uri("", UriKind.Relative), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)), token);
     }
 

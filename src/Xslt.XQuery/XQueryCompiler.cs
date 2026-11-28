@@ -99,7 +99,7 @@ public sealed class XQueryCompiler
     public XQueryExecutable Compile(TextReader query, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return Compile(query.ReadToEnd(), token);
+        return Compile(XPath.Security.LimitChecks.ReadToEnd(query, token), token);   // RT-05: polls the token while reading
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public sealed class XQueryCompiler
     {
         ArgumentNullException.ThrowIfNull(query);
         string text;
-        using (var reader = new StreamReader(query, System.Text.Encoding.UTF8, true, 1024, leaveOpen: true)) text = reader.ReadToEnd();
+        using (var reader = new StreamReader(query, System.Text.Encoding.UTF8, true, 1024, leaveOpen: true)) text = XPath.Security.LimitChecks.ReadToEnd(reader, token);
         return baseUri == null ? Compile(text, token) : WithBaseUri(baseUri).Compile(text, token);
     }
 

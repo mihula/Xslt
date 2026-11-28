@@ -80,6 +80,15 @@ internal sealed class ExecutionBudget
     /// <summary>The cancellation token of the run (default when none): the network fetcher links it into an HTTP read (SEC12, F9).</summary>
     internal CancellationToken Token => _token;
 
+    /// <summary>True when a token that can be cancelled or a wall-clock deadline is attached: the budget can stop work that has no step of its own (RT-05: a regular-expression match, see <see cref="LimitChecks.RegexTimeout"/>).</summary>
+    internal bool Interruptible => _token.CanBeCanceled || _deadline != long.MaxValue;
+
+    /// <summary>True when the token is cancelled or the deadline has passed (<see cref="Poll"/> throws in that case).</summary>
+    internal bool Stopped => _token.IsCancellationRequested || (_deadline != long.MaxValue && Environment.TickCount64 >= _deadline);
+
+    /// <summary>RT-05: how often the match slice of the regular expressions of this budget has doubled (0: the first slice); see <see cref="LimitChecks.RegexTimeout"/>. Single-threaded like the budget.</summary>
+    internal int RegexLevel;
+
     /// <summary>Milliseconds left until the wall-clock deadline, or null without one (an expired deadline gives 0).</summary>
     internal long? MillisecondsLeft => _deadline == long.MaxValue ? null : Math.Max(0, _deadline - Environment.TickCount64);
 

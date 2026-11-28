@@ -29,7 +29,7 @@ internal sealed class RegexFunctionsModule : IFunctionModule
     {
         string pattern = Conv.StringReq(a[1], fn);
         string flags = a.Length > flagsIndex ? Conv.StringReq(a[flagsIndex], fn) : "";
-        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11, LimitChecks.RegexTimeout(c));
+        return RegexTranslator.Get(pattern, flags, c.Static.LanguageVersion, c.Static.Xsd11, LimitChecks.RegexTimeout(c), c.Limits?.Budget);
     }
 
     private static ISequence Matches(DynamicContext c, ISequence[] a)
@@ -37,13 +37,15 @@ internal sealed class RegexFunctionsModule : IFunctionModule
         var rx = Rx(c, a, "fn:matches", 2);
         string input = Conv.StringOrEmpty(a[0], "fn:matches");
         try { return XsBoolean.Of(rx.IsMatch(input)); }
-        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Matches(c, a)); }   // RT-05: slice of a cancellable budget
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static ISequence Replace(DynamicContext c, ISequence[] a)
     {
         try { return ReplaceCore(c, a); }
-        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Replace(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static ISequence ReplaceCore(DynamicContext c, ISequence[] a)
@@ -120,7 +122,8 @@ internal sealed class RegexFunctionsModule : IFunctionModule
     private static ISequence Tokenize(DynamicContext c, ISequence[] a)
     {
         try { return TokenizeCore(c, a); }
-        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Tokenize(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static ISequence TokenizeCore(DynamicContext c, ISequence[] a)
@@ -155,7 +158,8 @@ internal sealed class RegexFunctionsModule : IFunctionModule
     private static ISequence AnalyzeString(DynamicContext c, ISequence[] a)
     {
         try { return AnalyzeStringCore(c, a); }
-        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => AnalyzeString(c, a)); }
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static ISequence AnalyzeStringCore(DynamicContext c, ISequence[] a)

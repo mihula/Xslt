@@ -66,7 +66,7 @@ internal static class UseWhen
         var sc = b.Build();
         for (int attempt = 0; ; attempt++)
         {
-            try { return XPathExpression.Compile(text, sc); }
+            try { return XPathExpression.Compile(text, sc, cc.Options.CompileToken); }   // RT-05
             catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && FallbackFunctions.TryRegister(e, scope, ref sc)) { }
         }
     }

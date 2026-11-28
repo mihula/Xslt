@@ -43,12 +43,12 @@ internal static class RegexTranslator
     /// the base syntax), so a <c>-</c> inside a class is only literal when first or last (<c>[a-d-b-c]</c> is an error). The 2.0 level keeps
     /// the established lenient reading of a hyphen directly before another range (<c>[a-c-1-4]</c>), which XSD 1.1 permits.
     /// </summary>
-    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false, TimeSpan? matchTimeout = null)
+    public static Regex Get(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11 = false, TimeSpan? matchTimeout = null, Security.ExecutionBudget? budget = null)
     {
         long ticks = matchTimeout is { } t && t > TimeSpan.Zero ? t.Ticks : 0;
         var key = (pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks);
         if (Cache.TryGetValue(key, out var rx)) return rx;
-        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout);
+        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout, budget);   // RT-05: the translation polls the budget
         if (Cache.Count > 512) Cache.Clear();
         Cache[key] = rx;
         return rx;
@@ -58,11 +58,11 @@ internal static class RegexTranslator
     /// As the version overload, with a match time limit (<c>SecurityLimits.RegexMatchTimeout</c>; null = none). A match that exceeds it throws
     /// <see cref="RegexMatchTimeoutException"/>, which the XPath/XSLT callers map to XSEC0006. Regexes with different limits are cached separately.
     /// </summary>
-    public static Regex Get(string pattern, string flags, XPathLanguageVersion version, bool xsd11, TimeSpan? matchTimeout) =>
-        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, xsd11 && version >= XPathLanguageVersion.XPath31, matchTimeout);
+    public static Regex Get(string pattern, string flags, XPathLanguageVersion version, bool xsd11, TimeSpan? matchTimeout, Security.ExecutionBudget? budget = null) =>
+        Get(pattern, flags, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, version >= XPathLanguageVersion.XPath30, xsd11 && version >= XPathLanguageVersion.XPath31, matchTimeout, budget);
 
     /// <summary>The 2.0 syntax with a match time limit.</summary>
-    public static Regex Get(string pattern, string flags, TimeSpan? matchTimeout) => Get(pattern, flags, false, false, false, false, matchTimeout);
+    public static Regex Get(string pattern, string flags, TimeSpan? matchTimeout, Security.ExecutionBudget? budget = null) => Get(pattern, flags, false, false, false, false, matchTimeout, budget);
 
     /// <summary>
     /// For a regex built by this class: element g is the number of the capturing group that directly encloses group g (0 = top level);
@@ -70,7 +70,7 @@ internal static class RegexTranslator
     /// </summary>
     public static int[]? GroupParents(Regex rx) => GroupParentTable.TryGetValue(rx, out var g) ? g : null;
 
-    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11, TimeSpan timeout)
+    private static Regex Build(string pattern, string flags, bool allowNonCapturingGroups, bool allowQFlag, bool strictXsd10, bool xsd11, TimeSpan timeout, Security.ExecutionBudget? budget)
     {
         bool dotAll = false, multi = false, ignoreWs = false, ci = false, literal = false;
         foreach (char f in flags)
@@ -89,7 +89,7 @@ internal static class RegexTranslator
         if (literal)
             return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant, timeout);
         if (ignoreWs) pattern = StripWhitespace(pattern);
-        var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10, xsd11);
+        var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10, xsd11, budget);
         string translated = parser.Run();
         try
         {
@@ -290,7 +290,7 @@ internal static class RegexTranslator
         }
     }
 
-    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing, bool strictXsd10, bool xsd11 = false)
+    private sealed class Parser(string p, bool dotAll, bool multi, bool ci, bool allowNonCapturing, bool strictXsd10, bool xsd11 = false, Security.ExecutionBudget? budget = null)
     {
         private int _i;
         private int _groupsOpened;
@@ -314,6 +314,25 @@ internal static class RegexTranslator
         // Nesting beyond MaxNesting (far above anything a real pattern uses) or an exhausted stack is the engine limit XSEC0002.
         private const int MaxNesting = 500;
         private int _depth;
+
+        /// <summary>
+        /// RT-05: the translated pattern is capped, because building the .NET regex from it cannot be interrupted and the translation expands: one <c>\p{L}</c> is about 7 500 characters (measured), so a pattern of
+        /// 10 000 characters (<c>\P{L}</c> repeated) became 15 million, and building the regex took 3.5 s (59 million: 6 s; the translation itself 4.7 s). The .NET constructor is also superlinear in the
+        /// length of an alternation (measured: 690 000 characters 3.0 s, 1 400 000 characters 9.0 s; compact patterns such as <c>(a{1000}){1000}</c> or <c>.{1,5000}</c> cost nothing). At 2^19 characters
+        /// the slowest case measured is about 1.5 s and about 70 category escapes fit, far above what a real pattern holds. The check is one comparison per piece, and it stops the translation itself early.
+        /// </summary>
+        internal const int MaxTranslatedLength = 1 << 19;
+
+        private static XPathDynamicException TooLong() =>
+            new("XSEC0002", $"The regular expression is too long once translated (more than {MaxTranslatedLength} characters; engine limit exceeded)");
+
+        private int _polls;
+
+        /// <summary>RT-05: every 32nd piece or class member polls the budget (a cancelled token or an expired deadline ends the translation); no budget, one null test.</summary>
+        private void Poll()
+        {
+            if (budget != null && (++_polls & 31) == 0) budget.Poll();
+        }
 
         private void Enter()
         {
@@ -342,6 +361,8 @@ internal static class RegexTranslator
         private void ParsePiece()
         {
             ParseAtom();
+            if (_sb.Length > MaxTranslatedLength) throw TooLong();
+            Poll();
             if (_i >= p.Length) return;
             char q = p[_i];
             if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; }
@@ -541,6 +562,7 @@ internal static class RegexTranslator
             bool first = true;
             while (true)
             {
+                Poll();
                 if (_i >= p.Length) throw Fail("unterminated character class");
                 char c = p[_i];
                 if (c == ']')

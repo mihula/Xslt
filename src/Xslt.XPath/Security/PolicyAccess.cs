@@ -60,7 +60,7 @@ internal static class PolicyAccess
     {
         var state = StateFor(c, policy);
         if (state.Documents != null && state.Documents.TryGetValue(abs, out var hit)) return hit;
-        var doc = DefaultDocumentLoader.Load(abs, ScopeFor(c, policy));
+        var doc = DefaultDocumentLoader.Load(abs, ScopeFor(c, policy), c.Limits?.Budget);
         (state.Documents ??= [])[abs] = doc;
         return doc;
     }

@@ -166,6 +166,7 @@ internal static class SchemaImports
                 RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // RT-09: pattern facets of the schema
             },
             Resolver = (location, ns) => Open(options, access, location, ns),
+            Cancellation = options.CompileToken,   // RT-05: reading and compiling the schema documents poll the token of the compilation
         };
         compiler.UseFullChecking();
         bool any = false;
@@ -192,7 +193,8 @@ internal static class SchemaImports
                     continue;   // otherwise: no schema document found, not an error by itself
                 }
                 var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
+                if (options.CompileToken.CanBeCanceled) global::Xslt.XPath.Security.LimitChecks.CopyToPolling(stream, buffer, options.CompileToken);
+                else stream.CopyTo(buffer);
                 if (TargetNamespaceOf(buffer.ToArray()) is { } declared && declared != (ns ?? ""))   // an absent namespace attribute is the synthesized xs:import without namespace: a no-namespace schema
                     throw new XsltStaticException("XTSE0220", $"The schema document '{uri}' has the target namespace '{declared}', not '{ns ?? ""}' as xsl:import-schema says");
                 buffer.Position = 0;
