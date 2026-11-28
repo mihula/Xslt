@@ -22,6 +22,9 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
         return access;
     }
 
+    /// <summary>RT-05: the budget of the evaluation (a run, a compilation's static expression, an XPath or XQuery entry point with a token or limit), which the parse polls; null without one.</summary>
+    private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(DynamicContext context, global::Xslt.XPath.Security.AccessScope? access) => context.Limits?.Budget ?? access?.Budget;
+
     /// <summary>The size limits that apply to the text itself: <c>MaxDocumentBytes</c> (SEC12) and, RT-11, <c>MaxStringLength</c> (a string longer than the limit already got past it).</summary>
     private static void CheckText(global::Xslt.XPath.SecurityLimits? limits, string text)
     {
@@ -44,7 +47,7 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             CheckText(limits, text);
             using var sr = new StringReader(text);
             using var reader = XmlReader.Create(sr, settings, baseUri ?? "");
-            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit, MaxNodes = limits?.MaxNodes });
+            var doc = XdmTreeBuilder.Load(reader, baseUri, new XdmTreeBuilderOptions { AllowDtd = settings.DtdProcessing != DtdProcessing.Prohibit, MaxNodes = limits?.MaxNodes, Budget = BudgetOf(context, access) });
             doc.NoDocumentUri = true;
             return doc.Root;
         }
@@ -65,7 +68,9 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
             // RT-11: the same limits as parse-xml (the wrapper element is one more node); a fragment cannot declare entities, so only the text and the node count can grow.
             var limits = AccessOf(context)?.Policy.Limits;
             CheckText(limits, text);
-            var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>", limits?.MaxNodes is { } maxNodes ? new XdmTreeBuilderOptions { MaxNodes = maxNodes + 1 } : null).Root;
+            var budget = BudgetOf(context, null);
+            long? maxNodes = limits?.MaxNodes;
+            var wrapped = XdmTreeBuilder.Parse("<w>" + text + "</w>", maxNodes == null && budget == null ? null : new XdmTreeBuilderOptions { MaxNodes = maxNodes + 1, Budget = budget }).Root;
             var b = new XdmTreeBuilder(baseUri);
             foreach (var n in wrapped.Children.First().Children) Copy(b, n);
             var fragment = b.Complete();

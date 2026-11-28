@@ -333,7 +333,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
         }
         using (stream)
         {
-            try { return (compiler.Compile(baseUri, stream), baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null); }
+            try { return (compiler.Compile(baseUri, stream, c.Limits?.Budget?.Token ?? default), baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null); }   // RT-05: cancelling the run cancels the nested compilation
             catch (XPathErrorException) { throw; }
             catch (System.Xml.XmlException e) { throw Invalid($"the stylesheet is not well-formed: {e.Message}"); }
         }

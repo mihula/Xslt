@@ -38,11 +38,14 @@ public sealed class XsltExecutable
         return Transform(stream, inputLocation, token);
     }
 
-    /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> for a document read from <paramref name="input"/>; <paramref name="baseUri"/> (default: none) is its base URI.</summary>
+    /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> for a document read from <paramref name="input"/>; <paramref name="baseUri"/> (default: none) is its base URI. <paramref name="token"/> also stops the parse of the input (<c>XSEC0004</c>, polled every 256 reads).</summary>
     public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var doc = baseUri == null ? XPath.Xdm.XdmTreeBuilder.Load(input) : XPath.Xdm.XdmTreeBuilder.Load(input, baseUri);
+        // RT-05: the token also stops the parse of the input (a null budget, and so no polling, when it cannot be cancelled)
+        var budget = XPath.Security.ExecutionBudget.Create(null, null, token);
+        var options = budget == null ? null : new XPath.Xdm.XdmTreeBuilderOptions { Budget = budget };
+        var doc = baseUri == null ? XPath.Xdm.XdmTreeBuilder.Load(input, (string?)null, options) : XPath.Xdm.XdmTreeBuilder.Load(input, baseUri, options);
         return Transform(doc.Root, token);
     }
 

@@ -6,7 +6,7 @@ Scope: default (nothing set) and `Restricted` as threat models, main at `60a20e0
 
 ## Status of the fixes
 
-SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixes of the second independent review". The repro tests are un-skipped, reduced to a few seconds and corrected (the original bodies nested a template in a template, so they never ran as written): `SecurityReview2Tests` in `Xslt.Transform.Tests/Security/Hostile` and in `Xslt.XQuery.Tests`. Fix details that differ from the suggestions: SECREV2-1 charges one row of pairs per outer item (not `na*nb` up front, so an early hit costs little); SECREV2-2 also applies when only a wall clock is set; SECREV2-3 wraps the writer only for indented output (no allocation otherwise); SECREV2-4 counts the nodes of XQuery constructors per run on the budget (a per-tree check cannot see ten million small trees). SECREV2-7 is an owner decision (undecided); following the review's recommendation the behaviour is kept and documented (security.md "An empty builder is Legacy (SECREV2-7)", the XML documentation of `SecurityPolicyBuilder`, CHANGELOG). Of the SUSPECTED items `WordSets` is capped at 1024 entries; the `EntityCache` keying and the standalone `XsdSchemaCompiler` loaders stay open.
+SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixes of the second independent review". The repro tests are un-skipped, reduced to a few seconds and corrected (the original bodies nested a template in a template, so they never ran as written): `SecurityReview2Tests` in `Xslt.Transform.Tests/Security/Hostile` and in `Xslt.XQuery.Tests`. Fix details that differ from the suggestions: SECREV2-1 charges one row of pairs per outer item (not `na*nb` up front, so an early hit costs little); SECREV2-2 also applies when only a wall clock is set; SECREV2-3 wraps the writer only for indented output (no allocation otherwise); SECREV2-4 counts the nodes of XQuery constructors per run on the budget (a per-tree check cannot see ten million small trees). SECREV2-7 is an owner decision (undecided); following the review's recommendation the behaviour is kept and documented (security.md "An empty builder is Legacy (SECREV2-7)", the XML documentation of `SecurityPolicyBuilder`, CHANGELOG). Of the SUSPECTED items `WordSets` is capped at 1024 entries; the `EntityCache` keying (fixed later, `386021f`) and the standalone `XsdSchemaCompiler` loaders (fixed later, RS-02) were open at that time.
 
 ## CONFIRMED findings
 
@@ -52,7 +52,7 @@ With a 6 GB heap and `Restricted` defaults: `json-to-xml('[' || $big || '1]')` (
 
 ## SUSPECTED (read, not run)
 - `Xslt.Schema` `SchemaCompilation.Syntax.cs: WordSets` is a process-wide dictionary that grows by every distinct attribute-list value of any schema compiled (never evicted): slow memory leak for a schema-aware multi-tenant host.
-- `UnparsedEntities.EntityCache` keyed by document object (RS-05): first run's access decides; low.
+- `UnparsedEntities.EntityCache` keyed by document object (RS-05): first run's access decides; low. **Fixed** (`386021f`: keyed by the access scope of the run, then the document; tests `EntityCacheScopeTests`, `EntityCacheKeyingTests`).
 - `XsdSchemaCompiler.Load`/`SchemaLoadOptions` still use `File.OpenRead` and an unguarded `HttpClient` for standalone `Xslt.Schema` use (RS-02 still open as read; the XSLT import path goes through `AccessScope` and was sound when run).
 
 ## Areas checked and found SOUND (run unless marked)

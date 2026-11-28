@@ -131,10 +131,13 @@ internal sealed partial class SchemaCompilation
         _diagnostics.Add(new SchemaDiagnostic("schema_reference.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("schema_reference.4", ns), null, 0, 0));
     }
 
+    /// <summary>RT-05: XSEC0004 when the compilation was cancelled (a flag read; nothing without a token).</summary>
+    private void Poll() => Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(_options.Cancellation);
+
     public SchemaCompilationResult Run()
     {
         // Definition of every component (creates the per-kind lists in dependency order).
-        foreach (var d in _allDefs.ToArray()) EnsureDefined(d);
+        foreach (var d in _allDefs.ToArray()) { Poll(); EnsureDefined(d); }
         PostDefine();
 
         var builder = new XsdSchemaSetBuilder();
@@ -149,9 +152,9 @@ internal sealed partial class SchemaCompilation
 
         var ctx = new SchemaCompilationContext(set, _simpleTypes, _complexTypes, _elementDecls, _attributeDecls,
             (code, sev, msg, c) => ReportComponent(code, sev, msg, c));
-        foreach (var t in _simpleTypes) _options.SimpleTypeCompleter?.Complete(t, ctx);
-        foreach (var t in _complexTypes) _options.ComplexTypeCompleter?.Complete(t, ctx);
-        foreach (var step in _options.CompletionSteps) step.Run(ctx);
+        foreach (var t in _simpleTypes) { Poll(); _options.SimpleTypeCompleter?.Complete(t, ctx); }
+        foreach (var t in _complexTypes) { Poll(); _options.ComplexTypeCompleter?.Complete(t, ctx); }
+        foreach (var step in _options.CompletionSteps) { Poll(); step.Run(ctx); }
         CheckValueConstraints();
         return new SchemaCompilationResult(set, _diagnostics);
     }
@@ -199,6 +202,7 @@ internal sealed partial class SchemaCompilation
         foreach (var child in root.Elements(Xs + "redefine")) ProcessInclude(doc, child, true);
         foreach (var child in root.Elements())
         {
+            Poll();
             if (child.Name.Namespace != Xs) continue;
             switch (child.Name.LocalName)
             {
@@ -317,7 +321,7 @@ internal sealed partial class SchemaCompilation
         try
         {
             using var reader = XmlReader.Create(stream, _access.ReaderSettings(), uri);
-            return XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri).Root;
+            return XDocument.Load(Xslt.XPath.Security.PollingXmlReader.Wrap(reader, _options.Cancellation), LoadOptions.SetLineInfo | LoadOptions.SetBaseUri).Root;   // RT-05
         }
         catch (XmlException e)
         {

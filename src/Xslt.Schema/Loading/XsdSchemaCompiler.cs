@@ -26,6 +26,9 @@ public sealed class XsdSchemaCompiler
     /// <summary>When false, <c>schemaLocation</c> hints of <c>xs:import</c> are ignored (the catalog and <see cref="Resolver"/> still apply to <see cref="LoadNamespace"/>); <c>include</c> and <c>redefine</c> always load.</summary>
     public bool FollowImportHints { get; set; } = true;
 
+    /// <summary>RT-05: polled while documents are read and while components are built; a cancelled token ends the load or compile with XSEC0004. Set by the XSLT compiler for <c>xsl:import-schema</c> (the token of the compilation); no public member yet.</summary>
+    internal CancellationToken Cancellation { get; set; }
+
     /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c> (NMTOKENS, IDREFS, ENTITIES, NOTATION); the default is the simple-type package.</summary>
     internal IBuiltInTypeProvider? BuiltInTypes { get; set; } = new SimpleTypesSeam();
     /// <summary>SC2 seam.</summary>
@@ -73,7 +76,7 @@ public sealed class XsdSchemaCompiler
         try
         {
             using var reader = XmlReader.Create(stream, settings, baseUri?.AbsoluteUri);
-            Load(reader);
+            Load(reader);   // polls Cancellation
         }
         catch (XmlException e) { Parse(e, baseUri?.AbsoluteUri); }
     }
@@ -83,7 +86,7 @@ public sealed class XsdSchemaCompiler
     {
         try
         {
-            var doc = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri);
+            var doc = XDocument.Load(Xslt.XPath.Security.PollingXmlReader.Wrap(reader, Cancellation), LoadOptions.SetLineInfo | LoadOptions.SetBaseUri);
             string? uri = string.IsNullOrEmpty(reader.BaseURI) ? doc.Root?.BaseUri : reader.BaseURI;
             if (doc.Root != null) _roots.Add(new(doc.Root, string.IsNullOrEmpty(uri) ? null : uri, null));
         }

@@ -20,6 +20,8 @@ public sealed class XdmTreeBuilderOptions
     public bool StandaloneRoot { get; set; }
     /// <summary>SEC12 (F4): when set, parsing stops with XSEC0002 as soon as the tree has more nodes (elements, attributes, text, comments, processing instructions) than this. Null (default): unlimited, no counting.</summary>
     public long? MaxNodes { get; set; }
+    /// <summary>RT-05: the execution budget (token and deadline) of the evaluation that parses; the reader is polled every 256 reads and a cancelled or expired budget ends the parse with XSEC0004 or XSEC0003. Null: no polling.</summary>
+    internal Xslt.XPath.Security.ExecutionBudget? Budget { get; set; }
 }
 
 /// <summary>
@@ -81,7 +83,7 @@ public sealed class XdmTreeBuilder
     {
         using var sr = new StringReader(xml);
         using var r = XmlReader.Create(sr, Settings(options));
-        return Load(r, null, options);
+        return Load(r, null, options);   // Load(XmlReader) polls options.Budget
     }
 
     /// <summary>Parses XML from a stream into a document.</summary>
@@ -101,6 +103,7 @@ public sealed class XdmTreeBuilder
     /// <summary>Builds a document from the content of the reader.</summary>
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
+        if (options?.Budget != null) reader = Xslt.XPath.Security.PollingXmlReader.Wrap(reader, options.Budget);   // RT-05; the wrapper forwards Settings, so the DTD default cap still applies
         var b = new XdmTreeBuilder(baseUri ?? (string.IsNullOrEmpty(reader.BaseURI) ? null : reader.BaseURI));
         b.ReadFrom(reader, options?.StripWhitespace ?? false, options?.MaxNodes ?? long.MaxValue);
         return b.Complete();

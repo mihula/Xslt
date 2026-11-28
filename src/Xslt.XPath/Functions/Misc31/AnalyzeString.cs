@@ -25,7 +25,8 @@ internal static class AnalyzeString
     public static ISequence Run(DynamicContext c, ISequence[] a)
     {
         try { return RunCore(c, a); }
-        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(e); }
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Run(c, a)); }   // RT-05: slice of a cancellable budget
+        catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 
     private static ISequence RunCore(DynamicContext c, ISequence[] a)
@@ -33,7 +34,7 @@ internal static class AnalyzeString
         string input = Conv.StringOrEmpty(a[0], Fn);
         string pattern = Conv.StringReq(a[1], Fn);
         string flags = a.Length > 2 ? Conv.StringReq(a[2], Fn) : "";
-        var rx = RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c));
+        var rx = RegexTranslator.Get(pattern, flags, LimitChecks.RegexTimeout(c), c.Limits?.Budget);
         if (rx.IsMatch("")) throw new XPathDynamicException("FORX0003", "The pattern matches a zero-length string");
 
         var b = new XdmTreeBuilder(null, new XdmTreeBuilderOptions { StandaloneRoot = true, MaxNodes = LimitChecks.MaxNodes(c) });

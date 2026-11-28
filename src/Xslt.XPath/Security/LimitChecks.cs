@@ -14,6 +14,33 @@ internal static class LimitChecks
         if (token.IsCancellationRequested) throw SecurityPolicyException.Cancelled("The compilation was cancelled");
     }
 
+    /// <summary>RT-05: <see cref="Stream.CopyTo(Stream)"/> in 80 KB pieces with a poll of <paramref name="token"/> after each (a stream that never ends, or ends after gigabytes, is otherwise read into memory to the end).</summary>
+    public static void CopyToPolling(Stream from, Stream to, CancellationToken token)
+    {
+        var chunk = new byte[81920];
+        int n;
+        while ((n = from.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            to.Write(chunk, 0, n);
+            ThrowIfCancelled(token);
+        }
+    }
+
+    /// <summary>RT-05: <see cref="TextReader.ReadToEnd"/>, in 8 K pieces with a poll of <paramref name="token"/> after each when it can be cancelled (a reader that never ends is otherwise read until memory runs out).</summary>
+    public static string ReadToEnd(TextReader reader, CancellationToken token)
+    {
+        if (!token.CanBeCanceled) return reader.ReadToEnd();
+        var text = new System.Text.StringBuilder();
+        var chunk = new char[8192];
+        int n;
+        while ((n = reader.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            text.Append(chunk, 0, n);
+            ThrowIfCancelled(token);
+        }
+        return text.ToString();
+    }
+
     /// <summary>The string length limit of the active policy, or null.</summary>
     public static long? MaxString(DynamicContext c) => c.Limits?.MaxStringLength;
 
@@ -24,7 +51,53 @@ internal static class LimitChecks
     public static long? MaxNodes(DynamicContext c) => c.SecurityState?.Policy.Limits.MaxNodes;
 
     /// <summary>The regex match timeout of the active policy (null when unset or not positive), clamped to what <see cref="Regex"/> accepts.</summary>
-    public static TimeSpan? RegexTimeout(DynamicContext c) => c.Limits?.RegexMatchTimeout;   // already clamped by RunLimits.For
+    public static TimeSpan? RegexTimeout(DynamicContext c)
+    {
+        var l = c.Limits;
+        if (l == null) return null;
+        var t = l.RegexMatchTimeout;   // already clamped by RunLimits.For
+        return t == null && l.Budget is { Interruptible: true } b ? Slice(b) : t;
+    }
+
+    /// <summary>The first slice (milliseconds) of a regular-expression match under a budget that a token or deadline can stop (RT-05).</summary>
+    private const int FirstRegexSliceMilliseconds = 250;
+
+    /// <summary>
+    /// RT-05: .NET interrupts a regular-expression match only through the match timeout, so under a budget that a cancellation token or a wall-clock deadline can stop, a match runs in slices:
+    /// <c>250 ms</c>, doubling each time the match times out (<see cref="RegexRetry"/>). The budget is polled between slices, so a cancelled run stops within about the time the match has
+    /// already taken; a catastrophic pattern under a policy without <c>RegexMatchTimeout</c> no longer outlives its token. A policy that sets the timeout keeps it exactly (it is the bound, a
+    /// cancellation is seen after the match), and a budget without token and deadline (or no budget) is not sliced: nothing is retried there.
+    /// </summary>
+    private static TimeSpan Slice(ExecutionBudget budget)
+    {
+        long ms = (long)FirstRegexSliceMilliseconds << Math.Min(budget.RegexLevel, 20);
+        if (budget.MillisecondsLeft is { } left && left < ms) ms = Math.Max(50, (left + 49) / 50 * 50);   // 50 ms steps: few distinct regex timeouts (the compiled regexes are cached per timeout)
+        ms = Math.Min(ms, int.MaxValue - 1);
+        return TimeSpan.FromMilliseconds(ms);
+    }
+
+    /// <summary>
+    /// For an exception filter at the catch of a regular-expression function (<c>catch (RegexMatchTimeoutException e) when (RegexRetry(c, e))</c>): true when the timeout was only a slice of
+    /// <see cref="Slice"/> (the policy sets no <c>RegexMatchTimeout</c>) and the budget is still running; the slice is doubled and the caller runs the whole function again with
+    /// <see cref="Retried{TArg, T}"/> (the functions are pure). False: the catch below reports it, <see cref="RegexBudget(DynamicContext, RegexMatchTimeoutException)"/>. Never throws (it runs in a filter).
+    /// </summary>
+    public static bool RegexRetry(DynamicContext c, RegexMatchTimeoutException e)
+    {
+        var l = c.Limits;
+        if (l?.RegexMatchTimeout != null || l?.Budget is not { Interruptible: true } b || b.Stopped) return false;
+        b.RegexLevel++;
+        return true;
+    }
+
+    /// <summary>
+    /// Runs <paramref name="again"/> (the function the filter said to retry, a static lambda: a lambda that captures the arguments of the calling function would allocate its closure on every call, retry or not)
+    /// and puts the slice back to the first one afterwards, so that the next match starts small again.
+    /// </summary>
+    public static T Retried<TArg, T>(DynamicContext c, TArg arg, Func<DynamicContext, TArg, T> again)
+    {
+        try { return again(c, arg); }
+        finally { if (c.Limits?.Budget is { } b) b.RegexLevel = 0; }
+    }
 
     /// <summary>XSEC0002 when a string of <paramref name="length"/> characters would exceed <paramref name="max"/>.</summary>
     public static void String(long length, long max)
@@ -78,6 +151,13 @@ internal static class LimitChecks
 
     /// <summary>Largest product of two integers (decimal digits of the result) a run with a string limit may compute; see <see cref="IntegerProduct"/>.</summary>
     public const long MaxProductDigits = 1_000_000;
+
+    /// <summary>As <see cref="RegexBudget(RegexMatchTimeoutException)"/>, but a budget that was cancelled or whose deadline passed reports that first (XSEC0004, XSEC0003): the timeout was a slice of it (RT-05).</summary>
+    public static SecurityPolicyException RegexBudget(DynamicContext c, RegexMatchTimeoutException e)
+    {
+        c.Limits?.Budget?.Poll();
+        return RegexBudget(e);
+    }
 
     /// <summary>The XSEC0006 error for a regex that ran out of its time budget.</summary>
     public static SecurityPolicyException RegexBudget(RegexMatchTimeoutException e) =>
