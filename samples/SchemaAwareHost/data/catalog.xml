@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<catalog xmlns="urn:example:catalog">
+  <item sku="AB-001" added="2026-03-01"><price>2.50</price><quantity>2</quantity></item>
+  <item sku="CD-002" added="2025-11-15"><price>4.00</price><quantity>3</quantity></item>
+</catalog>
