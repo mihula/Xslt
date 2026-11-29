@@ -4,6 +4,12 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### RT-05 review fixes (2026-11-19)
+
+No public API change.
+
+- **Reviewed (RT-05, independent):** the character-class atom is capped while it is read (a 300 KB class allocated 3.5 GB before XSEC0002), an input that is one enormous node is stopped through a polling stream (`Transform(Stream, token)`, `doc()`, schema documents, `stream-available`), and a budget with neither token nor deadline no longer wraps the reader. Open: the translated-length cap rejects 41 repetitions of `\w` (owner decision), a deadline without a token does not stop a module or `xsl:evaluate` parse. See `docs/security-redteam.md`, "RT-05 independent review".
+
 ### Sample host for schema awareness, CI pinned (2026-11-19)
 
 No library change: no public API, behaviour or default differs.

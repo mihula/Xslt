@@ -357,9 +357,9 @@ public sealed class Rt05ReviewTests(ITestOutputHelper output) : IDisposable
     public void StreamAvailable_OfADocumentThatStartsWithMillionsOfComments_IsStoppedByTheToken()
     {
         // stream-available reads up to the first element: millions of comments first is a long read loop of its own
-        string path = _tree.File("comments.xml", string.Concat(Enumerable.Repeat("<!--c-->", 6_000_000)) + "<r/>");
+        string path = _tree.File("comments.xml", string.Concat(Enumerable.Repeat("<!--c-->", 12_000_000)) + "<r/>");   // about 100 MB: seconds to scan, so a timer that is late under load still fires first
         var exe = new XsltCompiler(new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive }).Compile(H.Sheet($"<xsl:value-of select=\"stream-available('{H.TempTree.Uri(path)}')\"/>"), new Uri(H.TempTree.Uri(Path.Combine(_tree.Root, "main.xsl"))));
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
         var sw = Stopwatch.StartNew();
         string code = Bounded(() =>
         {
