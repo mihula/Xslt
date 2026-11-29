@@ -47,14 +47,20 @@ public sealed class RegexSliceReviewTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void ACharacterClass_IsAnAtom_ButTheCapStillHolds()
+    public void ACharacterClass_IsAnAtom_AndTheCapStopsItWhileItIsRead()
     {
-        // one class with 20 000 category escapes: 20 000 x ~7 500 chars would be 150 million characters in ONE atom
-        string pattern = "[" + string.Concat(Enumerable.Repeat(@"\p{L}", 20_000)) + "]";
+        // one class with 60 000 category escapes (a pattern of 300 KB): without a check inside the class every member is expanded first (measured: 3.5 GB allocated, 3 s, and
+        // 200 000 escapes ran out of memory); with it the translation stops at the cap after a few MB
+        string pattern = "[" + string.Concat(Enumerable.Repeat(@"\p{L}", 60_000)) + "]";
+        GC.Collect();
+        long before = GC.GetAllocatedBytesForCurrentThread();
         var sw = Stopwatch.StartNew();
-        string code = Bounded(() => { RegexTranslator.Get(pattern, ""); return "ok"; }, 60);
-        output.WriteLine($"class of 20000 escapes: {code} after {sw.ElapsedMilliseconds} ms");
+        string code;
+        try { RegexTranslator.Get(pattern, ""); code = "ok"; } catch (XPathErrorException e) { code = e.ErrorCode; }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        output.WriteLine($"class of 60000 escapes: {code} after {sw.ElapsedMilliseconds} ms, {allocated >> 20} MB");
         Assert.Equal("XSEC0002", code);
+        Assert.True(allocated < 64L << 20, $"{allocated >> 20} MB were allocated before the cap fired");
     }
 
     [Fact]
@@ -113,39 +119,3 @@ public sealed class RegexSliceReviewTests(ITestOutputHelper output)
     }
 }
 
-public sealed class RegexClassScaleProbe(ITestOutputHelper output)
-{
-    [Theory]
-    [InlineData(5_000)]
-    [InlineData(20_000)]
-    [InlineData(60_000)]
-    public void ClassOfManyEscapes_TimeAndMemoryBeforeTheCapFires(int n)
-    {
-        string pattern = "[" + string.Concat(Enumerable.Repeat(@"\p{L}", n)) + "]";
-        GC.Collect();
-        long before = GC.GetTotalAllocatedBytes(true);
-        var sw = Stopwatch.StartNew();
-        string code;
-        try { RegexTranslator.Get(pattern, ""); code = "ok"; } catch (XPathErrorException e) { code = e.ErrorCode; }
-        output.WriteLine($"{n} escapes (pattern {pattern.Length} chars): {code} after {sw.ElapsedMilliseconds} ms, allocated {(GC.GetTotalAllocatedBytes(true) - before) / (1 << 20)} MB");
-    }
-}
-
-public sealed class RegexCapProbe(ITestOutputHelper output)
-{
-    [Theory]
-    [InlineData(@"\w", 41)]
-    [InlineData(@"\w", 60)]
-    [InlineData(@"\w", 100)]
-    [InlineData(@"\W", 100)]
-    [InlineData(@"\p{L}", 100)]
-    [InlineData(@"\c", 400)]
-    public void ConstructionTime(string unit, int n)
-    {
-        string pattern = string.Concat(Enumerable.Repeat(unit, n));
-        var sw = Stopwatch.StartNew();
-        string code;
-        try { RegexTranslator.Get(pattern, ""); code = "ok"; } catch (XPathErrorException e) { code = e.ErrorCode; }
-        output.WriteLine($"{n} x {unit}: {code} after {sw.ElapsedMilliseconds} ms");
-    }
-}
