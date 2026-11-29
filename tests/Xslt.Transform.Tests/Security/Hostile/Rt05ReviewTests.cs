@@ -371,6 +371,40 @@ public sealed class Rt05ReviewTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("XSEC0004", code);
     }
 
+
+    [Fact]
+    public void Run_XslEvaluateOfAHugeExpression_IsStoppedByTheToken()
+    {
+        string expr = string.Join(",", Enumerable.Repeat("1", 3_000_000));
+        var exe = new XsltCompiler(new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive }).Compile(H.Sheet("<xsl:evaluate xpath=\"$e\"/>", "<xsl:param name=\"e\" as=\"xs:string\"/>"));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var sw = Stopwatch.StartNew();
+        string code = Bounded(() =>
+        {
+            var t = exe.CreateTransformation();
+            t.InitialContextItem = XdmTreeBuilder.Parse("<doc/>").Root;
+            t.Parameters[new QName("", "e")] = XsString.Of(expr);
+            t.Transform(cts.Token);
+        });
+        output.WriteLine($"xsl:evaluate: {code} after {sw.ElapsedMilliseconds} ms");
+        Assert.Equal("XSEC0004", code);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2.5), sw.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void Compile_AHugeAsAttribute_IsStoppedByTheToken()
+    {
+        // the sequence type of an `as` attribute is parsed as XPath: a function type with a million parameters
+        string type = "function(" + string.Join(",", Enumerable.Repeat("xs:integer", 1_000_000)) + ") as item()";
+        string sheet = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"><xsl:variable name=\"v\" as=\"{type}\" select=\"()\"/><xsl:template match=\"/\"><out/></xsl:template></xsl:stylesheet>";
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        var sw = Stopwatch.StartNew();
+        string code = Bounded(() => new XsltCompiler(new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive }).Compile(sheet, null, cts.Token));
+        output.WriteLine($"huge as: {code} after {sw.ElapsedMilliseconds} ms");
+        Assert.Equal("XSEC0004", code);
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2.5), sw.Elapsed.ToString());
+    }
+
     // ------------------------------------------------------------------------- a parse step that no 256-read poll can interrupt
 
     private sealed class Endless(string head, string unit, long limit, long cancelAfter, CancellationTokenSource cts, string tail) : Stream
