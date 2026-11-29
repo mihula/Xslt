@@ -13,7 +13,7 @@ internal static class XPathParser
     /// Throws <see cref="XPathStaticException"/> on static errors.
     /// </summary>
     internal static Expr Parse(string expression, StaticNamespaces? ns = null, bool strictQNameConstructor = false,
-        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null, CancellationToken token = default)
+        XPathLanguageVersion version = XPathLanguageVersion.XPath20, int maxDepth = ParserCore.DefaultMaxDepth, Xslt.XPath.Schema.ISchemaContext? schema = null, CancellationToken token = default, Xslt.XPath.Security.ExecutionBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(expression);
         return new ParserCore(expression, ns ?? new StaticNamespaces(), LanguageFeatureTable.For(version))
@@ -21,7 +21,7 @@ internal static class XPathParser
             StrictQNameConstructor = strictQNameConstructor,
             MaxDepth = maxDepth,
             SchemaContext = schema is { IsSchemaAware: true } ? schema : null,
-            Cancel = token,
+            Budget = budget ?? Xslt.XPath.Security.ExecutionBudget.Create(null, null, token),
         }.ParseTop();
     }
 }
@@ -87,15 +87,18 @@ internal sealed partial class ParserCore
 
     // ---------- helpers ----------
 
-    /// <summary>RT-05: cooperative cancellation while parsing; the token is read every <see cref="PollInterval"/> tokens (never when it cannot be cancelled: one field read and a branch).</summary>
-    public CancellationToken Cancel { get; init; }
+    /// <summary>
+    /// RT-05: cooperative cancellation while parsing. The budget carries the token and the wall-clock deadline (R5: a deadline without a token stops the parse too, XSEC0003; a cancel is XSEC0004) and is polled every
+    /// <see cref="PollInterval"/> tokens; null (no token, no deadline) is one field read and a branch. A token alone is turned into a budget by the entry points, so the parser holds one field for both.
+    /// </summary>
+    public Xslt.XPath.Security.ExecutionBudget? Budget { get; init; }
 
     private const int PollInterval = 256;
     private int _polls;
 
     private void Poll()
     {
-        if (Cancel.CanBeCanceled && (++_polls & (PollInterval - 1)) == 0) Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(Cancel);
+        if (Budget != null && (++_polls & (PollInterval - 1)) == 0) Budget.Poll();
     }
 
     private void Advance() { Poll(); _cur = _lex.Next(); }

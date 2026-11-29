@@ -121,15 +121,15 @@ public sealed class CompileCancellationTests : IDisposable
     [InlineData(false)]
     public void AnExpandingRegex_IsAnEngineLimit_NotAHang(bool inUseWhen)
     {
-        // 100 category escapes translate to about 750 000 characters (one \P{L} is about 7 500); building the .NET regex from 15 million took seconds.
-        string expansion = "matches('x', string-join(for $i in 1 to 100 return '\\P{L}', ''))";
+        // 5 000 category escapes are far above the cost limit of the translator (one the P{L} escape is about 7 500 characters and 1 024 surrogate blocks; RT-05 review R4: 1 000 of them are accepted); building the .NET regex from them took seconds.
+        string expansion = "matches('x', string-join(for $i in 1 to 5000 return '\\P{L}', ''))";
         string code = Bounded(() => { if (inUseWhen) Compiler().Compile(UseWhenSheet(expansion)); else H.Out(H.Sheet($"<xsl:value-of select=\"{H.AttrEscape(expansion)}\"/>")); }, 20);
         Assert.Equal("XSEC0002", code);
     }
 
     [Fact]
     public void AnExpandingRegex_InsideXslTry_IsNotCatchable() =>
-        Assert.Equal("XSEC0002", H.TryCode("<xsl:value-of select=\"matches('x', string-join(for $i in 1 to 100 return '\\P{L}', ''))\"/>"));
+        Assert.Equal("XSEC0002", H.TryCode("<xsl:value-of select=\"matches('x', string-join(for $i in 1 to 5000 return '\\P{L}', ''))\"/>"));
 
     [Fact]
     public void ARegexOfNormalSize_WithManyCategoryEscapes_StillCompiles()

@@ -54,15 +54,14 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
         {
             string systemId = baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString;
             var buffer = new MemoryStream();
-            var token = options.CompileToken;   // RT-05: reading, parsing and annotating a module poll the token of the compilation
-            if (token.CanBeCanceled) global::Xslt.XPath.Security.LimitChecks.CopyToPolling(stream, buffer, token);
-            else stream.CopyTo(buffer);
+            var budget = options.CompileBudget;   // RT-05: reading, parsing and annotating a module poll the token and the deadline of the compilation (null: neither exists, nothing is wrapped)
+            global::Xslt.XPath.Security.LimitChecks.CopyToPolling(stream, buffer, budget);
             buffer.Position = 0;
             XDocument doc;
-            using (var reader = new DepthLimitingReader(global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(buffer, settings, systemId), token), cc.MaxExpressionDepth))
+            using (var reader = new DepthLimitingReader(global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(buffer, settings, systemId), budget), cc.MaxExpressionDepth))
                 doc = XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace | LoadOptions.SetLineInfo);
             buffer.Position = 0;
-            using (var second = global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(buffer, settings, systemId), token)) WrittenPrefix.Annotate(doc, second);
+            using (var second = global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(buffer, settings, systemId), budget)) WrittenPrefix.Annotate(doc, second);
             return doc;
         }
         catch (XmlException e)

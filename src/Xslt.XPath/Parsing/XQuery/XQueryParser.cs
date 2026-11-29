@@ -11,6 +11,6 @@ internal static class XQueryParser
             LanguageFeatureTable.For(XPathLanguageVersion.XQuery31))
         {
             SchemaContext = schema is { IsSchemaAware: true } ? schema : null,
-            Cancel = token,
+            Budget = Xslt.XPath.Security.ExecutionBudget.Create(null, null, token),
         }.ParseModule();
 }

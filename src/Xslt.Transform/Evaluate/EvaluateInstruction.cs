@@ -166,7 +166,7 @@ internal sealed class EvaluateInstruction : Instruction
         {
             // Compiled outside the lock: a long or deep expression of one run does not stall the other runs of the same executable. Two runs that miss on the same key both
             // compile; the results are interchangeable (an XPathExpression is immutable) and the later one stays.
-            expression = Compile(text, baseUri, namespaces, values.Keys, ctx.Run.Budget?.Token ?? default, dropSchema);
+            expression = Compile(text, baseUri, namespaces, values.Keys, ctx.Run.Budget, dropSchema);
             lock (_cache)
             {
                 if (_cache.Count >= MaxCachedExpressions) _cache.Clear();
@@ -181,14 +181,14 @@ internal sealed class EvaluateInstruction : Instruction
         foreach (var r in result) output.Item(r);
     }
 
-    private XPathExpression Compile(string text, string? baseUri, StaticNamespaces? namespaces, IEnumerable<QName> parameterNames, CancellationToken token, bool dropSchema = false)
+    private XPathExpression Compile(string text, string? baseUri, StaticNamespaces? namespaces, IEnumerable<QName> parameterNames, global::Xslt.XPath.Security.ExecutionBudget? budget, bool dropSchema = false)
     {
         var sc = _static.WithFunctions(_library.Value).WithBaseUri(baseUri);
         if (dropSchema) sc = sc.WithSchema(null);
         if (namespaces != null) sc = sc.WithNamespaces(namespaces);
         // The reserved variables stay declared so that the functions that use them keep working; of the stylesheet's own variables only the parameters are visible.
         sc = sc.WithVariables([Runtime.CurrentHolder.VariableName, Text.RegexGroupHolder.VariableName, RunStateHolder.VariableName, .. parameterNames]);
-        try { return XPathExpression.Compile(text, sc, token); }   // RT-05: the token of the run stops the parse of a hostile expression
+        try { return XPathExpression.Compile(text, sc, budget); }   // RT-05: the budget of the run (token and deadline) stops the parse of a hostile expression
         catch (XPathStaticException e) when (e.ErrorCode is "XPST0008" or "XSEC0002") { throw new XsltDynamicException(e.ErrorCode, e.Message); }
         catch (XPathStaticException e) { throw new XsltDynamicException("XTDE3160", $"xsl:evaluate: the expression '{text}' is not valid: {e.Message}"); }
     }

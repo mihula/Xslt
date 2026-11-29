@@ -477,7 +477,7 @@ public sealed class Rt05DeadlineOnlyReviewTests(ITestOutputHelper output)
         return thread.Join(TimeSpan.FromSeconds(seconds)) ? result : "HANG";
     }
 
-    [Fact(Skip = "RT-05-R2: the module parse polls the token only; a WallClockTimeout without a token does not stop it (docs/security.md says token and deadline)")]
+    [Fact]
     public void Compile_AHugeModule_UnderADeadlineOnly()
     {
         string sheet = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\">" + string.Concat(Enumerable.Repeat("<!-- c -->", 6_000_000)) + "<xsl:template match=\"/\"><out/></xsl:template></xsl:stylesheet>";
@@ -487,7 +487,7 @@ public sealed class Rt05DeadlineOnlyReviewTests(ITestOutputHelper output)
         Assert.Equal("XSEC0003", code);
     }
 
-    [Fact(Skip = "RT-05-R2: xsl:evaluate hands only the token of the run to the XPath parser; a WallClockTimeout without a token does not stop the parse")]
+    [Fact]
     public void Run_XslEvaluateOfAHugeExpression_UnderADeadlineOnly()
     {
         string expr = string.Join(",", Enumerable.Repeat("1", 3_000_000));
@@ -520,5 +520,25 @@ public sealed class Rt05DeadlineOnlyReviewTests(ITestOutputHelper output)
         });
         output.WriteLine($"huge parse-xml, deadline 300 ms: {code} after {sw.ElapsedMilliseconds} ms");
         Assert.Equal("XSEC0003", code);
+    }
+}
+
+/// <summary>RT-05 review (R5): what the deadline reaches at compile time, and what a compilation without token and deadline does not do.</summary>
+public sealed class Rt05CompileBudgetTests
+{
+    [Fact]
+    public void ACompilationWithoutTokenOrDeadline_HasNoBudget_AndWrapsNothing()
+    {
+        // the budget of a compilation is null unless the token or the policy's WallClockTimeout can stop it, so no reader is wrapped and nothing is polled
+        Assert.Null(global::Xslt.XPath.Security.ExecutionBudget.Create(null, SecurityPolicy.Permissive.Limits.WallClockTimeout, default));
+        var reader = System.Xml.XmlReader.Create(new StringReader("<a/>"));
+        Assert.Same(reader, global::Xslt.XPath.Security.PollingXmlReader.Wrap(reader, (global::Xslt.XPath.Security.ExecutionBudget?)null));
+    }
+
+    [Fact]
+    public void TheDefaultPolicyHasADeadline_SoItsCompilationIsInterruptible()
+    {
+        // Restricted (the policy of an XsltCompiler without options) sets a WallClockTimeout, so a default compilation polls: the price is one budget and a wrapper per module
+        Assert.NotNull(global::Xslt.XPath.Security.ExecutionBudget.Create(null, SecurityPolicy.Restricted.Limits.WallClockTimeout, default));
     }
 }

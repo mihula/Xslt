@@ -72,12 +72,13 @@ public sealed class RegexCancellationTests
     [Fact]
     public void ARegexThatTranslatesToMoreThanTheCap_IsAnEngineLimit()
     {
-        string many = string.Concat(Enumerable.Repeat(@"\P{L}", 100));
+        string many = string.Concat(Enumerable.Repeat(@"\P{L}", 5_000));   // the cost rule (RT-05 review, R4) refuses it; 100 of them are fine now
         var e = Assert.Throws<XPathDynamicException>(() => RegexTranslator.Get(many, ""));
         Assert.Equal("XSEC0002", e.ErrorCode);
-        // a long pattern that translates to little is fine (a dot is about 55 characters once translated), and so are 30 category escapes
+        // a long pattern that translates to little is fine (a dot is about 55 characters once translated), and so are a hundred category escapes
         RegexTranslator.Get(string.Concat(Enumerable.Repeat(".", 5_000)), "");
-        RegexTranslator.Get(string.Concat(Enumerable.Repeat(@"\p{L}", 30)), "");
+        RegexTranslator.Get(string.Concat(Enumerable.Repeat(@"\p{L}", 100)), "");
+        RegexTranslator.Get(string.Concat(Enumerable.Repeat(@"\P{L}", 100)), "");
     }
 
     [Fact]

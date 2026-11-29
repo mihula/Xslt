@@ -8,11 +8,14 @@ public sealed partial class XsltCompilerOptions
     /// </summary>
     internal CancellationToken CompileToken { get; set; }
 
-    /// <summary>Stops the compilation (XSEC0004) when its token was cancelled; one flag read when it cannot be.</summary>
-    internal void ThrowIfCancelled()
-    {
-        if (CompileToken.IsCancellationRequested) throw XPath.SecurityPolicyException.Cancelled("The compilation was cancelled");
-    }
+    /// <summary>
+    /// RT-05 review (R5): what stops the compilation: its token and the <c>WallClockTimeout</c> of the policy (the deadline starts when <c>Compile</c> is called); null when neither exists, so a compilation without
+    /// token and deadline polls nothing and wraps no reader. Set on the snapshot by <see cref="XsltCompiler"/>; never on a host's options.
+    /// </summary>
+    internal XPath.Security.ExecutionBudget? CompileBudget { get; set; }
+
+    /// <summary>Stops the compilation (XSEC0004 cancelled, XSEC0003 deadline) when it must stop; one null test when it cannot.</summary>
+    internal void ThrowIfCancelled() => CompileBudget?.Poll();
 
     /// <summary>
     /// An independent copy of the options as they are now. <see cref="XsltCompiler.Compile(Uri, Stream)"/> compiles with a snapshot and hands the same snapshot to the executable, so

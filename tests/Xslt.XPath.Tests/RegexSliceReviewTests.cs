@@ -63,41 +63,7 @@ public sealed class RegexSliceReviewTests(ITestOutputHelper output)
         Assert.True(allocated < 64L << 20, $"{allocated >> 20} MB were allocated before the cap fired");
     }
 
-    [Fact]
-    public void ANestedClassSubtraction_IsCapped()
-    {
-        string pattern = "[" + string.Concat(Enumerable.Repeat(@"\p{L}", 200)) + "-[" + string.Concat(Enumerable.Repeat(@"\p{N}", 200)) + "]]";
-        var sw = Stopwatch.StartNew();
-        string code = Bounded(() => { RegexTranslator.Get(pattern, ""); return "ok"; }, 60);
-        output.WriteLine($"subtraction class: {code} after {sw.ElapsedMilliseconds} ms");
-        Assert.Equal("XSEC0002", code);
-    }
-
-    [Theory]
-    [InlineData(@"\i")]
-    [InlineData(@"\c")]
-    [InlineData(@"\I")]
-    [InlineData(@"\C")]
-    [InlineData(@"\w")]
-    [InlineData(@"\W")]
-    [InlineData(@"\s")]
-    [InlineData(@"\d")]
-    [InlineData(@"\p{L}")]
-    [InlineData(@"\P{L}")]
-    [InlineData(@"\p{IsBasicLatin}")]
-    [InlineData(@"[\i-[:]]")]
-    public void HowManyOfThemFit(string unit)
-    {
-        int lo = 1, hi = 2000;
-        while (lo < hi)
-        {
-            int mid = (lo + hi + 1) / 2;
-            string code = Bounded(() => { RegexTranslator.Get(string.Concat(Enumerable.Repeat(unit, mid)), ""); return "ok"; }, 60);
-            if (code == "ok") lo = mid; else hi = mid - 1;
-        }
-        output.WriteLine($"{unit}: up to {lo} repetitions");
-        Assert.True(lo >= 20, $"{unit} fits only {lo} times");
-    }
+    // RT-05 review (R4): the nested subtraction and the "how many of them fit" measurements moved to RegexCostRuleTests, which pins the counts that must build and the families that must be refused.
 
     [Fact]
     public void LongLiteralAlternation_OfRealisticSize_IsAccepted()

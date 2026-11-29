@@ -26,6 +26,42 @@ internal static class LimitChecks
         }
     }
 
+    /// <summary>RT-05 review (R5): as <see cref="CopyToPolling(Stream, Stream, CancellationToken)"/>, polling a budget (token and wall-clock deadline); the plain <c>CopyTo</c> when there is no budget.</summary>
+    public static void CopyToPolling(Stream from, Stream to, ExecutionBudget? budget)
+    {
+        if (budget is not { Interruptible: true }) { from.CopyTo(to); return; }
+        var chunk = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);   // pooled: a default-policy compilation has a deadline, so every module is copied through here
+        try
+        {
+            int n;
+            while ((n = from.Read(chunk, 0, chunk.Length)) > 0)
+            {
+                to.Write(chunk, 0, n);
+                budget.Poll();
+            }
+        }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(chunk); }
+    }
+
+    /// <summary>RT-05 review (R5): as <see cref="ReadToEnd(TextReader, CancellationToken)"/>, polling a budget (token and wall-clock deadline); the plain <c>ReadToEnd</c> when it cannot stop anything.</summary>
+    public static string ReadToEnd(TextReader reader, ExecutionBudget? budget)
+    {
+        if (budget is not { Interruptible: true }) return reader.ReadToEnd();
+        var text = new System.Text.StringBuilder();
+        var chunk = System.Buffers.ArrayPool<char>.Shared.Rent(8192);
+        try
+        {
+            int n;
+            while ((n = reader.Read(chunk, 0, 8192)) > 0)
+            {
+                text.Append(chunk, 0, n);
+                budget.Poll();
+            }
+        }
+        finally { System.Buffers.ArrayPool<char>.Shared.Return(chunk); }
+        return text.ToString();
+    }
+
     /// <summary>RT-05: <see cref="TextReader.ReadToEnd"/>, in 8 K pieces with a poll of <paramref name="token"/> after each when it can be cancelled (a reader that never ends is otherwise read until memory runs out).</summary>
     public static string ReadToEnd(TextReader reader, CancellationToken token)
     {
