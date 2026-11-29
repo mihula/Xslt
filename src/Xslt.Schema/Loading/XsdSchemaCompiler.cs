@@ -75,7 +75,7 @@ public sealed class XsdSchemaCompiler
         var settings = new SchemaAccess(Security).ReaderSettings();
         try
         {
-            using var reader = XmlReader.Create(stream, settings, baseUri?.AbsoluteUri);
+            using var reader = XmlReader.Create(Xslt.XPath.Security.PollingStream.Wrap(stream, Cancellation), settings, baseUri?.AbsoluteUri);
             Load(reader);   // polls Cancellation
         }
         catch (XmlException e) { Parse(e, baseUri?.AbsoluteUri); }

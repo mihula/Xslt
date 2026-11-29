@@ -115,3 +115,74 @@ public sealed class ParsePollingTests
         Assert.Equal("abc", LimitChecks.ReadToEnd(new StringReader("abc"), live.Token));
     }
 }
+
+/// <summary>RT-05 review: the polling wrapper must be transparent for everything the tree builder reads (DTD defaults, ID attributes, entities, CDATA, xml:space, line info), and a budget that cannot stop anything is no wrapper at all.</summary>
+public sealed class PollingReaderTransparencyTests
+{
+    private const string Dtd =
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE doc [\n<!ENTITY e \"entity &amp; text\">\n<!ATTLIST item id ID #IMPLIED kind CDATA \"dflt\">\n<!ATTLIST ref to IDREF #IMPLIED>\n]>\n"
+        + "<doc xml:space=\"preserve\" xml:lang=\"cs\"><?pi data?><!--c--><item id=\"i1\"> &e; </item><item id=\"i2\" kind=\"x\"><![CDATA[<raw & text>]]></item><ref to=\"i1\"/><ns:a xmlns:ns=\"urn:n\" ns:b=\"1\">é😀</ns:a></doc>";
+
+    private static string Dump(INode n, int depth = 0)
+    {
+        var sb = new StringBuilder();
+        sb.Append(new string(' ', depth)).Append(n.Kind).Append(' ').Append(n.HasName ? n.Name.ToString() : "").Append(" [").Append(n.StringValue).Append("]\n");
+        foreach (var a in n.Attributes) sb.Append(new string(' ', depth + 1)).Append("@").Append(a.Name).Append('=').Append(a.StringValue).Append('\n');
+        foreach (var c in n.Children) sb.Append(Dump(c, depth + 1));
+        return sb.ToString();
+    }
+
+    [Fact]
+    public void DtdDocument_SameTreeAndSameIdFunction_WithAndWithoutAPollingBudget()
+    {
+        var plain = XdmTreeBuilder.Parse(Dtd, new XdmTreeBuilderOptions { AllowDtd = true });
+        using var never = new CancellationTokenSource();
+        var budget = ExecutionBudget.Create(null, null, never.Token)!;
+        var polled = XdmTreeBuilder.Parse(Dtd, new XdmTreeBuilderOptions { AllowDtd = true, Budget = budget });
+        Assert.Equal(Dump(plain.Root), Dump(polled.Root));
+        string q = "string-join((string(id('i1')/@kind), string(id('i2')/@kind), name(id('i1')/../ref/id(@to)[1]), string(count(//@*))), ',')";
+        string a = XPathExpression.Compile(q).Evaluate(new DynamicContext { ContextItem = plain.Root })[0].StringValue;
+        string b = XPathExpression.Compile(q).Evaluate(new DynamicContext { ContextItem = polled.Root })[0].StringValue;
+        Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public void ErrorsAndLineInfo_AreTheSame_WithTheWrapper()
+    {
+        string bad = "<doc>\n  <a>\n</doc>";
+        var e1 = Assert.Throws<XmlException>(() => XdmTreeBuilder.Parse(bad));
+        using var never = new CancellationTokenSource();
+        var e2 = Assert.Throws<XmlException>(() => XdmTreeBuilder.Parse(bad, new XdmTreeBuilderOptions { Budget = ExecutionBudget.Create(null, null, never.Token)! }));
+        Assert.Equal(e1.Message, e2.Message);
+        Assert.Equal((e1.LineNumber, e1.LinePosition), (e2.LineNumber, e2.LinePosition));
+    }
+
+    [Fact]
+    public void ABudgetThatCannotStopAnything_IsNoWrapper()
+    {
+        // a policy with MaxNodes (the Restricted preset has one) has a budget without token and deadline: there is nothing to poll, so no wrapper and no delegate per load
+        var budget = ExecutionBudget.Create(new SecurityLimits { MaxNodes = 1000 })!;
+        Assert.False(budget.Interruptible);
+        using var inner = XmlReader.Create(new StringReader("<r/>"));
+        Assert.Same(inner, PollingXmlReader.Wrap(inner, budget));
+        using var s = new MemoryStream();
+        Assert.Same(s, PollingStream.Wrap(s, budget));
+        Assert.Same(s, PollingStream.Wrap(s, CancellationToken.None));
+    }
+
+    [Fact]
+    public void PollingStream_StopsTheReadWithTheToken_AndForwardsEverythingElse()
+    {
+        using var cts = new CancellationTokenSource();
+        using var inner = new MemoryStream([1, 2, 3, 4, 5]);
+        using var polled = PollingStream.Wrap(inner, cts.Token);
+        Assert.NotSame(inner, polled);
+        var buf = new byte[3];
+        Assert.Equal(3, polled.Read(buf, 0, 3));
+        Assert.Equal(new byte[] { 1, 2, 3 }, buf);
+        Assert.Equal(3, polled.Position);
+        cts.Cancel();
+        Assert.Equal("XSEC0004", Assert.Throws<SecurityPolicyException>(() => polled.Read(buf, 0, 3)).ErrorCode);
+        Assert.Equal("XSEC0004", Assert.Throws<SecurityPolicyException>(() => polled.ReadByte()).ErrorCode);
+    }
+}

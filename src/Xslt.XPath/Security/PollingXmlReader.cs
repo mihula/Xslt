@@ -19,8 +19,8 @@ internal sealed class PollingXmlReader : XmlReader, IXmlLineInfo
 
     private PollingXmlReader(XmlReader inner, Action poll) { _inner = inner; _poll = poll; }
 
-    /// <summary><paramref name="inner"/> polled through <paramref name="budget"/> (clock and token); <paramref name="inner"/> itself when the budget is null.</summary>
-    public static XmlReader Wrap(XmlReader inner, ExecutionBudget? budget) => budget == null ? inner : new PollingXmlReader(inner, budget.Poll);
+    /// <summary><paramref name="inner"/> polled through <paramref name="budget"/> (clock and token); <paramref name="inner"/> itself when the budget is null or cannot be stopped (no token, no deadline).</summary>
+    public static XmlReader Wrap(XmlReader inner, ExecutionBudget? budget) => budget is { Interruptible: true } ? new PollingXmlReader(inner, budget.Poll) : inner;   // a budget with neither token nor deadline (a policy with MaxNodes only) has nothing to poll: no wrapper, no delegate
 
     /// <summary><paramref name="inner"/> polled for <paramref name="token"/>; <paramref name="inner"/> itself when the token cannot be cancelled.</summary>
     public static XmlReader Wrap(XmlReader inner, CancellationToken token) =>

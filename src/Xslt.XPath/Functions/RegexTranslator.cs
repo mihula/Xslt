@@ -277,6 +277,8 @@ internal static class RegexTranslator
         public readonly List<string> Frags = [];              // fragments valid inside a .NET character class
         public readonly List<string> Alts = [];               // stand-alone single-code-point matchers
         public CharClass? Subtract;
+        /// <summary>RT-05 review: about how many characters the multi-character escapes added so far (<c>\p{L}</c> is about 7 500) take once translated; <c>ParseClass</c> stops at the cap (a class is one atom, so the check after each piece comes too late).</summary>
+        public long Weight;
 
         public void AddRange(int lo, int hi)
         {
@@ -495,11 +497,11 @@ internal static class RegexTranslator
                 case '\\': case '|': case '.': case '-': case '^': case '?': case '*': case '+':
                 case '{': case '}': case '(': case ')': case '[': case ']': case '$':
                     return e;
-                case 's': cls.Frags.Add(Space); return null;
+                case 's': cls.Frags.Add(Space); cls.Weight += Space.Length; return null;
                 case 'S': AddNegatedBmp(cls, Space); return null;
-                case 'i': cls.Frags.Add(NameStart); return null;
+                case 'i': cls.Frags.Add(NameStart); cls.Weight += NameStart.Length; return null;
                 case 'I': AddNegatedBmp(cls, NameStart); return null;
-                case 'c': cls.Frags.Add(NameChar); return null;
+                case 'c': cls.Frags.Add(NameChar); cls.Weight += NameChar.Length; return null;
                 case 'C': AddNegatedBmp(cls, NameChar); return null;
                 case 'd': AddProperty(cls, "Nd", false); return null;
                 case 'D': AddProperty(cls, "Nd", true); return null;
@@ -563,6 +565,7 @@ internal static class RegexTranslator
             while (true)
             {
                 Poll();
+                if (cls.Weight > MaxTranslatedLength) throw TooLong();   // RT-05 review: a class is one atom; its members were all expanded before the check of the piece
                 if (_i >= p.Length) throw Fail("unterminated character class");
                 char c = p[_i];
                 if (c == ']')
@@ -703,6 +706,7 @@ internal static class RegexTranslator
         {
             cls.Alts.Add($"[^{bmpFragment}\\uD800-\\uDFFF]");
             cls.Astral.Add((0x10000, 0x10FFFF));
+            cls.Weight += bmpFragment.Length + 16;
         }
 
         /// <summary>
@@ -721,11 +725,13 @@ internal static class RegexTranslator
                 if (bmp != null) cls.Frags.Add(bmp);
                 else if (astral.Count == 0) cls.Alts.Add("(?!)"); // matches nothing a string can contain (e.g. \p{Cs})
                 cls.Astral.AddRange(astral);
+                cls.Weight += (bmp?.Length ?? 0) + 16L * astral.Count;
             }
             else
             {
                 cls.Alts.Add(bmp == null ? @"[^\uD800-\uDFFF]" : $"[^{bmp}\\uD800-\\uDFFF]");
                 cls.Astral.AddRange(UnicodeData.ComplementAstral(astral));
+                cls.Weight += (bmp?.Length ?? 0) + 16L * astral.Count + 20;
             }
         }
     }

@@ -320,7 +320,7 @@ internal sealed partial class SchemaCompilation
     {
         try
         {
-            using var reader = XmlReader.Create(stream, _access.ReaderSettings(), uri);
+            using var reader = XmlReader.Create(Xslt.XPath.Security.PollingStream.Wrap(stream, _options.Cancellation), _access.ReaderSettings(), uri);
             return XDocument.Load(Xslt.XPath.Security.PollingXmlReader.Wrap(reader, _options.Cancellation), LoadOptions.SetLineInfo | LoadOptions.SetBaseUri).Root;   // RT-05
         }
         catch (XmlException e)
