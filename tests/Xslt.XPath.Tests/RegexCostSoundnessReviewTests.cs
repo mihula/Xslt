@@ -49,6 +49,8 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output) : ID
     [InlineData("a*b*", 100_000, "i")]
     [InlineData("[Ā-￯]", 100_000, "i")]
     [InlineData("[^a-z]", 1_000_000, "i")]
+    [InlineData("^$", 400_000, "m")]
+    [InlineData("^$", 3_000_000, "")]
     public void TheFamiliesTheFirstRuleDidNotCharge_AreRefused(string unit, int count, string flags)
     {
         var sw = Stopwatch.StartNew();

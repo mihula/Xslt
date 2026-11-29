@@ -58,7 +58,7 @@ internal static class RegexTranslator
 
     /// <summary>The translated characters held by <see cref="Cache"/>, counted beside it (design note, process.md 3: the cache is process-wide, so the bound cannot live on a per-run object).</summary>
     private static long _cachedCharacters;
-    private const long MaxCachedCharacters = 1L << 25;
+    private static long MaxCachedCharacters = 1L << 25;   // not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
 
     /// <summary>The limits of the translator (see <c>Parser.MaxCost</c>), for the tests.</summary>
     internal const long MaxCost = Parser.MaxCost, MaxClassCost = Parser.MaxClassCost;
@@ -361,7 +361,7 @@ internal static class RegexTranslator
         /// <summary>RT-05 review: the limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
         internal const long MaxClassCost = 1L << 22;
 
-        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200, LoopCost = 4;
+        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200, LoopCost = 4, MultiAnchorCost = 60, AnchorCost = 3;
 
         private static XPathDynamicException TooLong() =>
             new("XSEC0002", $"The regular expression is too complex once translated (estimated construction cost above {MaxCost}; engine limit exceeded)");
@@ -569,10 +569,12 @@ internal static class RegexTranslator
                     return;
                 case '^':
                     _i++;
+                    Charge(multi ? MultiAnchorCost : AnchorCost);   // RT-05 independent review: the multiline anchors are lookbehinds and lookaheads to the constructor, about 3.5 microseconds each (^$ 690 000 times under the m flag: 4.9 s); a plain anchor 0.3 microseconds
                     _sb.Append(multi ? @"(?:\A|(?<=\n)(?!\z))" : @"\A");
                     return;
                 case '$':
                     _i++;
+                    Charge(multi ? MultiAnchorCost : AnchorCost);
                     _sb.Append(multi ? @"(?=\n|\z)" : @"\z");
                     return;
                 case '*': case '+': case '?': case '{':
