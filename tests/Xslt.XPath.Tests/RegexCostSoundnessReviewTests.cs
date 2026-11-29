@@ -67,6 +67,15 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
         Assert.True(sw.ElapsedMilliseconds < 10_000);
     }
 
+    /// <summary>The terms that only these sizes depend on (mutants without them survived): a class atom (100), a negated case-insensitive class (200 more) and a loop node (4).</summary>
+    [Fact]
+    public void TheClassAndLoopNodeTerms_AreWhatRefuses_TheseThree()
+    {
+        Assert.Equal("XSEC0002", Outcome(Repeat("[ab]", 250_000), ""));          // 4 characters each, 1 million in all: only the class atom puts it over
+        Assert.Equal("XSEC0002", Outcome(Repeat("[^a]", 70_000), "i"));          // about 80 characters each: only the case-insensitive negated class term puts it over
+        Assert.Equal("XSEC0002", Outcome(Repeat("a+", 3_500_000), ""));          // 2 characters each, 7 million in all, no loop that can be empty: only the loop node puts it over
+    }
+
     /// <summary>The same families at a size that is plainly legitimate (a thousand pieces) still build, and quickly.</summary>
     [Theory]
     [InlineData("a{1}", 5_000, "")]
