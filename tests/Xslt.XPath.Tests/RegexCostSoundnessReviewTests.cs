@@ -10,6 +10,7 @@ namespace Xslt.XPath.Tests;
 /// an exactly counted literal (<c>a{1}</c> to <c>a{64}</c>, which .NET writes out as a string and folds into its neighbours: <c>a{64}</c> 20 000 times 4 s, 100 000 times 100 s), adjacent loops that can be empty
 /// (<c>a*b*c*</c> 34 000 times 16 s, <c>(a*)(b*)</c> 50 000 times 14 s; at the limit of the rule hours), and the case-insensitive class of a wide range (<c>[U+0100-U+FFEF]</c> 100 000 times 25 s).
 /// </summary>
+[Collection("Timing")]
 public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
 {
     private static string Outcome(string pattern, string flags, int seconds = 40)
@@ -125,6 +126,11 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
     }
 
     [Theory]
+    // NeedsEscape must keep '{' and '}' together: both emitted raw after an atom are a quantifier to .NET (a mutant without only one of them is equivalent, and survived RegexCostRuleTests and 150 000 random cases)
+    [InlineData(@"a\{3\}", "a{3}", "", true)]
+    [InlineData(@"a\{3\}", "aaa", "", false)]
+    [InlineData(@"a\{2,3\}", "a{2,3}", "", true)]
+    [InlineData(@"a\{2,3\}", "aa", "", false)]
     [InlineData("a{2}b", "aab", "", true)]
     [InlineData("a{2}b", "ab", "", false)]
     [InlineData(@"\.{3}", "...", "", true)]

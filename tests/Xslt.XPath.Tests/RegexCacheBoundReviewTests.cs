@@ -9,9 +9,9 @@ namespace Xslt.XPath.Tests;
 /// <summary>
 /// RT-05 independent review of R4: the regex cache is bounded by the characters it holds (<c>MaxCachedCharacters</c>, 32 M), beside the 512 entries. These pin the eviction, the
 /// accounting under concurrency, and the cost of a workload that does not fit (every call builds again, no more).
-/// The cache is process-wide, so the assertions leave room for other tests that use it at the same time.
+/// The cache is process-wide: these run in the "Timing" collection (no other test runs at the same time), and the assertions still leave room for what an earlier test left.
 /// </summary>
-[Collection("RegexCache")]
+[Collection("Timing")]
 public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output)
 {
     private const long Bound = 1L << 25;

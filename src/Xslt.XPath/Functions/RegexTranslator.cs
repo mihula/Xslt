@@ -354,6 +354,7 @@ internal static class RegexTranslator
         /// and for the adjacent literal nodes of one concatenation (an escaped character, a one-character class, an astral character, a non-capturing group; a run of plain characters is one node) the number of
         /// nodes times the number of literal characters they hold / 256 (quadratic: 67 000 escapes, 1.2 s; 38 000 times a word of eight letters and an escaped dot, 5.4 s). Counted quantifiers (<c>a{1000000}</c>, <c>.{1,5000}</c>), nested counted groups and group nesting cost nothing: they build in
         /// microseconds. Literal characters are translated as themselves unless they are metacharacters, so ordinary text with spaces and punctuation is one linear run (as <c>a</c> always was), not one node per character.
+        /// RT-05 independent review (RT-05-R7): three terms were missing and let patterns of 4 s to hours through: an exactly counted single-character literal (a{1} to a{64}, <see cref="MaxUnrolledCount"/>) is a literal node of n characters (.NET writes it out and folds it); the loops of one concatenation (also inside its groups) cost loops squared / 2^<see cref="LoopShift"/> (adjacent loops that can be empty are quadratic, about 1.5 ns a pair); a class atom costs <see cref="ClassCost"/>, a case-insensitive class with a range <see cref="CaseClassCost"/> plus width / 2^<see cref="CaseRangeShift"/> (negated: plus <see cref="NegatedCaseClassCost"/>).
         /// </summary>
         internal const long MaxCost = 20_000_000;
 
