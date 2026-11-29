@@ -114,7 +114,7 @@ public sealed class Rt05CompileBudgetReviewTests(ITestOutputHelper output)
     [Fact]
     public void ParallelCompilations_ThroughThePool_DoNotMixTheirText()
     {
-        const int threads = 16, rounds = 150;
+        const int threads = 6, rounds = 400;   // at most 6: the process-wide pool of large-stack workers should not grow past the 8 that LargeStackWorkersTests.SequentialRuns_ReuseWorkerThreads allows
         var failures = new System.Collections.Concurrent.ConcurrentBag<string>();
         var workers = Enumerable.Range(0, threads).Select(n => new Thread(() =>
         {
