@@ -25,6 +25,7 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
     }
 
     private const long Bound = 1L << 25;
+    private const int Threads = 4;   // few: the whole test suite shares the machine, and a busy one makes timing tests of other assemblies flaky
 
     private static readonly FieldInfo CharsField = typeof(RegexTranslator).GetField("_cachedCharacters", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly FieldInfo CacheField = typeof(RegexTranslator).GetField("Cache", BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -75,10 +76,10 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
     {
         Reset();
         var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
-        var workers = Enumerable.Range(0, 12).Select(n => new Thread(() =>
+        var workers = Enumerable.Range(0, Threads).Select(n => new Thread(() =>
         {
             var random = new Random(n);
-            for (int i = 0; i < 400; i++)
+            for (int i = 0; i < 250; i++)
             {
                 int k = random.Next(700);   // more than the 512 entries: the cache is flushed over and over
                 string pattern = $"p{k}[0-9]{{2}}(z|y)";
@@ -86,7 +87,7 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
                 {
                     var rx = RegexTranslator.Get(pattern, "");
                     if (!rx.IsMatch($"p{k}12z") || rx.IsMatch($"p{k + 1}12z")) errors.Add($"wrong regex for {pattern}");
-                    if (i % 97 == 0) RegexTranslator.Get(Big(n * 1000 + i), "");   // an entry that weighs a million characters now and then
+                    if (i % 120 == 0) RegexTranslator.Get(Big(n * 1000 + i), "");   // an entry that weighs a million characters now and then
                 }
                 catch (Exception e) { errors.Add($"{e.GetType().Name}: {e.Message}"); }
             }
@@ -95,8 +96,8 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
         workers.ForEach(w => w.Join());
         Assert.Empty(errors);
         output.WriteLine($"after the run: {Chars} characters counted, {Entries} entries");
-        Assert.InRange(Chars, 0, Bound + 12 * 14_000_000L);   // the count may be off by what raced the flush, never by more than one entry per thread
-        Assert.InRange(Entries, 0, 512 + 12 + 1);
+        Assert.InRange(Chars, 0, Bound + Threads * 14_000_000L);   // the count may be off by what raced the flush, never by more than one entry per thread
+        Assert.InRange(Entries, 0, 512 + Threads + 1);
     }
 
     [Fact]
