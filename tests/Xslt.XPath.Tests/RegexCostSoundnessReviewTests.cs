@@ -1,0 +1,140 @@
+using System.Diagnostics;
+using Xunit.Abstractions;
+using Xslt.XPath.Functions;
+
+namespace Xslt.XPath.Tests;
+
+/// <summary>
+/// RT-05 independent review of the regex cost rule (R4). The rule says that an accepted pattern builds in about a second and a half; these are the families the first version of the rule did not charge
+/// and that took seconds to hours although they were accepted (each measured by building the translated pattern, Release, .NET 10, 24-core desktop, one core):
+/// an exactly counted literal (<c>a{1}</c> to <c>a{64}</c>, which .NET writes out as a string and folds into its neighbours: <c>a{64}</c> 20 000 times 4 s, 100 000 times 100 s), adjacent loops that can be empty
+/// (<c>a*b*c*</c> 34 000 times 16 s, <c>(a*)(b*)</c> 50 000 times 14 s; at the limit of the rule hours), and the case-insensitive class of a wide range (<c>[U+0100-U+FFEF]</c> 100 000 times 25 s).
+/// </summary>
+public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
+{
+    private static string Outcome(string pattern, string flags, int seconds = 40)
+    {
+        string result = "HANG";
+        var thread = new Thread(() =>
+        {
+            try { RegexTranslator.Get(pattern, flags, true, true); result = "ok"; }
+            catch (XPathErrorException e) { result = e.ErrorCode; }
+            catch (Exception e) { result = e.GetType().Name; }
+        }, 256 * 1024 * 1024) { IsBackground = true };
+        thread.Start();
+        return thread.Join(TimeSpan.FromSeconds(seconds)) ? result : "HANG";
+    }
+
+    private static string Repeat(string unit, int count) => string.Concat(Enumerable.Repeat(unit, count));
+
+    /// <summary>Each of these was accepted and took from half a minute to hours; now it is refused by the translator, in far less than a second.</summary>
+    [Theory]
+    [InlineData("a{1}", 1_000_000, "")]
+    [InlineData("a{2}", 1_000_000, "")]
+    [InlineData("a{64}", 200_000, "")]
+    [InlineData("a{1,1}", 1_000_000, "")]
+    [InlineData(@"\.{3}", 500_000, "")]
+    [InlineData("ab{2}", 500_000, "")]
+    [InlineData("a*b*", 100_000, "")]
+    [InlineData("a?b?", 100_000, "")]
+    [InlineData("a*b+", 100_000, "")]
+    [InlineData("a*b*c*", 100_000, "")]
+    [InlineData("(a*)(b*)", 100_000, "")]
+    [InlineData("(?:a*b*)", 100_000, "")]
+    [InlineData("[ab]*[cd]*", 100_000, "")]
+    [InlineData("a{0,5}b{0,5}", 100_000, "")]
+    [InlineData("a*b*", 100_000, "i")]
+    [InlineData("[Ā-￯]", 100_000, "i")]
+    [InlineData("[^a-z]", 1_000_000, "i")]
+    public void TheFamiliesTheFirstRuleDidNotCharge_AreRefused(string unit, int count, string flags)
+    {
+        var sw = Stopwatch.StartNew();
+        string code = Outcome(Repeat(unit, count), flags);
+        output.WriteLine($"{count} x {unit} ({flags}): {code} after {sw.ElapsedMilliseconds} ms");
+        Assert.Equal("XSEC0002", code);
+        Assert.True(sw.ElapsedMilliseconds < 10_000, $"refused only after {sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>Two terms of the rule that no pin of RegexCostRuleTests depends on (a mutant without them survived there): the capturing group (30), and the case-insensitive letter (12).</summary>
+    [Fact]
+    public void TheGroupAndTheCaseLetterTerms_AreWhatRefuses_TheseTwo()
+    {
+        var sw = Stopwatch.StartNew();
+        Assert.Equal("XSEC0002", Outcome(Repeat("()", 1_000_000), ""));       // 2 characters each: only the group term (about 32 units) puts it over
+        Assert.Equal("XSEC0002", Outcome(Repeat("a", 3_000_000), "i"));       // 6 characters each, 18 million in all: only the letter term puts it over
+        output.WriteLine($"refused after {sw.ElapsedMilliseconds} ms");
+        Assert.True(sw.ElapsedMilliseconds < 10_000);
+    }
+
+    /// <summary>The same families at a size that is plainly legitimate (a thousand pieces) still build, and quickly.</summary>
+    [Theory]
+    [InlineData("a{1}", 5_000, "")]
+    [InlineData("a{64}", 1_000, "")]
+    [InlineData(@"\.{3}", 5_000, "")]
+    [InlineData("a*b*", 5_000, "")]
+    [InlineData("a*b*c*", 3_000, "")]
+    [InlineData("(a*)(b*)", 5_000, "")]
+    [InlineData("[ab]*[cd]*", 5_000, "")]
+    [InlineData("a{0,5}b{0,5}", 5_000, "")]
+    [InlineData("[Ā-￯]", 1_000, "i")]
+    [InlineData("[^a-z-[b]]", 5_000, "i")]
+    public void TheSameFamilies_AtAPlausibleSize_Build(string unit, int count, string flags)
+    {
+        var sw = Stopwatch.StartNew();
+        string code = Outcome(Repeat(unit, count), flags);
+        output.WriteLine($"{count} x {unit} ({flags}): {code} in {sw.ElapsedMilliseconds} ms");
+        Assert.Equal("ok", code);
+        Assert.True(sw.ElapsedMilliseconds < 5_000, $"{sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>Counted pieces that .NET does not write out stay free: a count above 64, a group with an exact count, a class with one, and loops that cannot be empty.</summary>
+    [Fact]
+    public void WhatIsLinear_StaysAccepted()
+    {
+        Assert.Equal("ok", Outcome(Repeat("a{65}", 3_000), ""));
+        Assert.Equal("ok", Outcome(Repeat("(?:ab){2}", 3_000), ""));
+        Assert.Equal("ok", Outcome(Repeat("[ab]{2}", 3_000), ""));
+        Assert.Equal("ok", Outcome(Repeat("a+b+", 10_000), ""));
+        Assert.Equal("ok", Outcome(Repeat("a{100}b{100}", 10_000), ""));
+        Assert.Equal("ok", Outcome("(a*)*" + Repeat("x", 100_000), ""));
+        // loops in different branches or different groups are different concatenations
+        Assert.Equal("ok", Outcome(string.Join("|", Enumerable.Range(0, 20_000).Select(i => $"w{i}a*b*c*")), ""));
+    }
+
+    /// <summary>The first sizes the rule accepts (measured on this machine at 80 to 90 percent of the refusal point) build in under a second or two; the limit here is eight seconds, for a slower or a loaded machine.</summary>
+    [Theory]
+    [InlineData("a{1}", 60_000, "")]
+    [InlineData("a{64}", 8_000, "")]
+    [InlineData(@"\.{3}", 36_000, "")]
+    [InlineData("a*b*", 11_000, "")]
+    [InlineData("a?b?", 11_000, "")]
+    [InlineData("a*b+", 11_000, "")]
+    [InlineData("a*b*c*", 7_500, "")]
+    [InlineData("(a*)(b*)", 10_000, "")]
+    [InlineData("(?:a*b*)", 10_000, "")]
+    [InlineData("[ab]*[cd]*", 11_000, "")]
+    [InlineData("a{0,5}b{0,5}", 11_000, "")]
+    [InlineData("[Ā-￯]", 4_000, "i")]
+    [InlineData("[^a-z]", 40_000, "i")]
+    public void AcceptedNearTheLimit_BuildsInBoundedTime(string unit, int count, string flags)
+    {
+        var sw = Stopwatch.StartNew();
+        string code = Outcome(Repeat(unit, count), flags);
+        output.WriteLine($"{count} x {unit} ({flags}): {code} in {sw.ElapsedMilliseconds} ms");
+        Assert.True(sw.ElapsedMilliseconds < 8_000, $"{sw.ElapsedMilliseconds} ms ({code})");
+    }
+
+    [Theory]
+    [InlineData("a{2}b", "aab", "", true)]
+    [InlineData("a{2}b", "ab", "", false)]
+    [InlineData(@"\.{3}", "...", "", true)]
+    [InlineData(@"\.{3}", "..", "", false)]
+    [InlineData("é{2}", "éé", "", true)]
+    [InlineData("a{1,1}b", "ab", "", true)]
+    [InlineData("(a*)(b*)c", "aabbc", "", true)]
+    [InlineData("[Ā-ſ]+", "ā", "i", true)]
+    [InlineData("[^a-z]", "Q", "i", false)]
+    [InlineData("[^a-z]", "1", "i", true)]
+    public void TheMatchingIsUnchanged(string pattern, string input, string flags, bool expected) =>
+        Assert.Equal(expected, RegexTranslator.Get(pattern, flags, true, true).IsMatch(input));
+}
