@@ -11,9 +11,19 @@ namespace Xslt.XPath.Tests;
 /// accounting under concurrency, and the cost of a workload that does not fit (every call builds again, no more).
 /// The cache is process-wide: these run in the "Timing" collection (no other test runs at the same time), and the assertions still leave room for what an earlier test left.
 /// </summary>
-[Collection("Timing")]
-public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output)
+[CollectionDefinition("RegexTiming", DisableParallelization = true)]
+public sealed class RegexTimingCollection;
+
+[Collection("RegexTiming")]
+public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisposable
 {
+    /// <summary>The cache and the garbage of these tests (up to a gigabyte of regexes) go before the next test class starts: StreamingMemoryTests measure the live heap.</summary>
+    public void Dispose()
+    {
+        Reset();
+        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+    }
+
     private const long Bound = 1L << 25;
 
     private static readonly FieldInfo CharsField = typeof(RegexTranslator).GetField("_cachedCharacters", BindingFlags.NonPublic | BindingFlags.Static)!;
