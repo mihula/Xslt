@@ -361,7 +361,7 @@ internal static class RegexTranslator
         /// <summary>RT-05 review: the limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
         internal const long MaxClassCost = 1L << 22;
 
-        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200;
+        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200, LoopCost = 4;
 
         private static XPathDynamicException TooLong() =>
             new("XSEC0002", $"The regular expression is too complex once translated (estimated construction cost above {MaxCost}; engine limit exceeded)");
@@ -371,8 +371,9 @@ internal static class RegexTranslator
         private int _nodes;       // literal nodes of the concatenation being read (see MaxCost)
         private long _literal;    // the literal characters those nodes hold
         private long _quadCharged;
-        private int _quantifiers;   // quantifiers read so far, in the whole pattern (a piece's share is the difference before and after it)
-        private long _loops;        // loops (quantifiers, also inside the groups) of the concatenation being read (see LoopShift)
+        private long _groupLoops;   // the loops that the group just read hands to the concatenation around it (see CountLoops)
+        private long _branchLoops;  // the loops of the branch just read
+        private long _loops;        // greedy and lazy loops that can match nothing (*, ?, {0,n}) in the concatenation being read, those of its non-alternating groups included (see LoopShift)
         private long _loopCharged;
         private bool _prevRaw;    // the previous piece of this concatenation was a plain character that the next one extends
         private enum AtomKind { Other, Raw, Node, Group }   // Group: a non-capturing group, which .NET folds into the concatenation around it
@@ -421,6 +422,7 @@ internal static class RegexTranslator
             Enter();
             ParseBranch();
             int branches = 1;
+            long firstLoops = _branchLoops;
             while (_i < p.Length && p[_i] == '|')
             {
                 _sb.Append('|');
@@ -428,6 +430,7 @@ internal static class RegexTranslator
                 Charge(BranchCost + ++branches / 100);
                 ParseBranch();
             }
+            _groupLoops = branches == 1 ? firstLoops : 0;   // the branches of an alternation are separate concatenations to the constructor: the group is one node
             _depth--;
         }
 
@@ -439,6 +442,7 @@ internal static class RegexTranslator
             _nodes = 0; _literal = 0; _quadCharged = 0; _loops = 0; _loopCharged = 0;
             _prevRaw = false;
             while (_i < p.Length && p[_i] != '|' && p[_i] != ')') ParsePiece();
+            _branchLoops = _loops;
             _nodes = outerNodes; _literal = outerLiteral; _quadCharged = outerCharged; _loops = outerLoops; _loopCharged = outerLoopCharged;
             _prevRaw = outerRaw;
         }
@@ -446,22 +450,22 @@ internal static class RegexTranslator
         private void ParsePiece()
         {
             _kind = AtomKind.Other;
-            int quantifiersBefore = _quantifiers;
+            _groupLoops = 0;
             ParseAtom();
+            long innerLoops = _groupLoops;
             var kind = _kind;
             int weight = _nodeWeight;
             ChargeText();
             Poll();
             bool quantified = false;
-            int exact = -1;   // the count of {n} and {n,n}
+            int exact = -1, min = 1;   // the count of {n} and {n,n}; the minimum of the quantifier
             if (_i < p.Length)
             {
                 char q = p[_i];
-                if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; quantified = true; }
-                else if (q == '{') { exact = ParseQuantity(); quantified = true; }
+                if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; quantified = true; min = q == '+' ? 1 : 0; }
+                else if (q == '{') { exact = ParseQuantity(out min); quantified = true; }
                 if (quantified && _i < p.Length && p[_i] == '?') { _sb.Append('?'); _i++; } // reluctant
             }
-            if (quantified) _quantifiers++;
             // RT-05 independent review: .NET writes a{n} (n up to 64) out as a string of n characters and folds it into the literal nodes around it, so an exactly counted literal is a node of n characters (a{1}, a{2}, \.{3}, a{64} repeated: 4 s per 20 000)
             bool unrolled = quantified && exact is >= 1 and <= MaxUnrolledCount && kind is AtomKind.Raw or AtomKind.Node;   // a group with an exact count is a loop (and is counted as one below)
             // the literal nodes of one concatenation: a run of plain characters is one node, and a quantified piece is a loop, not a literal
@@ -476,14 +480,15 @@ internal static class RegexTranslator
                 else if (kind is AtomKind.Node or AtomKind.Group && !quantified) CountLiteral(true, weight);
                 _prevRaw = false;
             }
-            // RT-05 independent review: the loops of one concatenation, the ones inside its groups too: adjacent loops that can be empty (a*b*, a?b?, (a*)(b*), a*b+, [ab]*[cd]*) are quadratic in the constructor
-            // (a*b*c*, 34 000 times: 16 s; (a*)(b*), 50 000 times: 14 s), about 1.5 ns a pair
-            int loops = _quantifiers - quantifiersBefore - (unrolled ? 1 : 0);
+            // RT-05 independent review: the loops that can match nothing (*, ?, {0,n}) of one concatenation, those inside its groups too (an alternation is one node: its branches are concatenations of their own): such a loop followed by anything is quadratic in the constructor (a*b*, a?b?, a*b+, a+b*, (a*)(b*), (?:a|b)*c*, [ab]*[cd]*)
+            // (a*b*c*, 34 000 times: 16 s; (a*)(b*), 50 000 times: 14 s), about 1.5 ns a pair; a+b+ and the other loops whose minimum is 1 or more are linear and not counted here
+            if (quantified) Charge(LoopCost);   // RT-05 independent review: a loop node costs the constructor about 0.35 microseconds beside its characters (a+b+ 5 million times: 3.5 s, 740 MB)
+            long loops = innerLoops + (quantified && min == 0 ? 1 : 0);
             if (loops > 0) CountLoops(loops);
         }
 
         /// <summary>Counts <paramref name="count"/> loops in the concatenation being read and charges the growth of loops squared / 2^<see cref="LoopShift"/>.</summary>
-        private void CountLoops(int count)
+        private void CountLoops(long count)
         {
             _loops += count;
             long charged = (_loops * _loops) >> LoopShift;
@@ -492,7 +497,7 @@ internal static class RegexTranslator
         }
 
         /// <summary>Reads <c>{n}</c>, <c>{n,}</c> or <c>{n,m}</c>; returns the count when the quantifier is exact ({n} or {n,n}), else -1.</summary>
-        private int ParseQuantity()
+        private int ParseQuantity(out int min)
         {
             int close = p.IndexOf('}', _i);
             if (close < 0) throw Fail("unterminated quantifier");
@@ -500,7 +505,7 @@ internal static class RegexTranslator
             int comma = body.IndexOf(',');
             string a = comma < 0 ? body : body[..comma];
             string b = comma < 0 ? body : body[(comma + 1)..];
-            if (!IsDigits(a) || !int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out int min)) throw Fail("invalid quantifier");
+            if (!IsDigits(a) || !int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out min)) throw Fail("invalid quantifier");
             int exact = comma < 0 ? min : -1;
             if (comma >= 0 && b.Length > 0)
             {

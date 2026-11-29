@@ -95,11 +95,25 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
         Assert.Equal("ok", Outcome(Repeat("a{65}", 3_000), ""));
         Assert.Equal("ok", Outcome(Repeat("(?:ab){2}", 3_000), ""));
         Assert.Equal("ok", Outcome(Repeat("[ab]{2}", 3_000), ""));
-        Assert.Equal("ok", Outcome(Repeat("a+b+", 10_000), ""));
+        // loops that cannot be empty (minimum 1 or more) are linear and are not counted: a+b+ builds in 8 ms at 12 000 times
+        Assert.Equal("ok", Outcome(Repeat("a+b+", 100_000), ""));
+        Assert.Equal("ok", Outcome(Repeat("[ab]+[cd]+", 50_000), ""));
         Assert.Equal("ok", Outcome(Repeat("a{100}b{100}", 10_000), ""));
         Assert.Equal("ok", Outcome("(a*)*" + Repeat("x", 100_000), ""));
-        // loops in different branches or different groups are different concatenations
+        // loops in different top-level branches are different concatenations
         Assert.Equal("ok", Outcome(string.Join("|", Enumerable.Range(0, 20_000).Select(i => $"w{i}a*b*c*")), ""));
+        // and so are the branches of a group: an alternation is one node to the enclosing concatenation, whatever its branches hold (30 000 branches with a loop each)
+        Assert.Equal("ok", Outcome("^(" + string.Join("|", Enumerable.Range(0, 30_000).Select(i => $"k{i}x*")) + ")$", ""));
+    }
+
+    /// <summary>The cost of the conservatism: more than about 25 000 loops that can be empty in one concatenation are refused although some families of them are linear (ab*, a*?b*?, (a|b)*, (?:ab)*(?:cd)*, which build in 10 to 130 ms at the limit). Real patterns hold a few dozen.</summary>
+    [Fact]
+    public void TheLimitOnLoopsThatCanBeEmpty_IsAbout25000_PerConcatenation()
+    {
+        Assert.Equal("ok", Outcome(Repeat("ab*", 20_000), ""));
+        Assert.Equal("XSEC0002", Outcome(Repeat("ab*", 30_000), ""));
+        Assert.Equal("ok", Outcome("(?:" + Repeat("ab*", 12_000) + ")", ""));   // counted in its own concatenation and again in the enclosing one: a group of one branch is flattened by the constructor
+        Assert.Equal("XSEC0002", Outcome("(?:" + Repeat("ab*", 30_000) + ")", ""));
     }
 
     /// <summary>The first sizes the rule accepts (measured on this machine at 80 to 90 percent of the refusal point) build in under a second or two; the limit here is eight seconds, for a slower or a loaded machine.</summary>
@@ -126,6 +140,19 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(@"a\|b", "a", "", false)]
+    [InlineData(@"a\|b", "a|b", "", true)]
+    [InlineData(@"\(a\)", "a", "", false)]
+    [InlineData(@"\(a\)", "(a)", "", true)]
+    [InlineData(@"a\*", "aa", "", false)]
+    [InlineData(@"a\+", "aa", "", false)]
+    [InlineData(@"a\?", "a", "", false)]
+    [InlineData(@"\[a\]", "[a]", "", true)]
+    [InlineData(@"\[a\]", "a", "", false)]
+    [InlineData(@"\^a", "a", "", false)]
+    [InlineData(@"\^a", "^a", "", true)]
+    [InlineData(@"a\$", "a", "", false)]
+    [InlineData(@"a\$", "a$", "", true)]
     // NeedsEscape must keep '{' and '}' together: both emitted raw after an atom are a quantifier to .NET (a mutant without only one of them is equivalent, and survived RegexCostRuleTests and 150 000 random cases)
     [InlineData(@"a\{3\}", "a{3}", "", true)]
     [InlineData(@"a\{3\}", "aaa", "", false)]
@@ -143,4 +170,41 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output)
     [InlineData("[^a-z]", "1", "i", true)]
     public void TheMatchingIsUnchanged(string pattern, string input, string flags, bool expected) =>
         Assert.Equal(expected, RegexTranslator.Get(pattern, flags, true, true).IsMatch(input));
+
+    /// <summary>
+    /// The class caps stop the translation before it allocates gigabytes. Allocation is sampled on the thread that does the work: <c>RegexCostRuleTests.NestedClassSubtractions_AddUp</c> samples
+    /// <c>GC.GetAllocatedBytesForCurrentThread()</c> on the test thread while <c>Outcome</c> works on a thread of its own, so its assertion measures nothing (mutants of the class cap and of the
+    /// enclosing-class carry survived it).
+    /// </summary>
+    [Fact]
+    public void TheClassCaps_StopTheTranslation_BeforeItAllocatesGigabytes()
+    {
+        static (string Code, long Bytes) Run(string pattern)
+        {
+            string code = "?"; long delta = 0;
+            var thread = new Thread(() =>
+            {
+                GC.Collect();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                try { RegexTranslator.Get(pattern, "", true, true); code = "ok"; }
+                catch (XPathErrorException e) { code = e.ErrorCode; }
+                delta = GC.GetAllocatedBytesForCurrentThread() - before;
+            }, 256 * 1024 * 1024);
+            thread.Start();
+            thread.Join();
+            return (code, delta);
+        }
+
+        // 400 levels of a subtraction, 60 \p{L} each: every level is far below the limit of one class, the enclosing classes have to count
+        var nested = Run(Repeat("[" + Repeat(@"\p{L}", 60) + "-", 400) + "[q]" + Repeat("]", 400));
+        output.WriteLine($"nested subtractions: {nested.Code}, {nested.Bytes >> 20} MB");
+        Assert.Equal("XSEC0002", nested.Code);
+        Assert.True(nested.Bytes < 64L << 20, $"{nested.Bytes >> 20} MB were allocated before the cap fired");
+
+        // one class of 60 000 \p{L}: refused at the cap of a class, not after 3.5 GB
+        var wide = Run("[" + Repeat(@"\p{L}", 60_000) + "]");
+        output.WriteLine($"one wide class: {wide.Code}, {wide.Bytes >> 20} MB");
+        Assert.Equal("XSEC0002", wide.Code);
+        Assert.True(wide.Bytes < 64L << 20, $"{wide.Bytes >> 20} MB were allocated before the cap fired");
+    }
 }
