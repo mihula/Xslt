@@ -57,10 +57,20 @@ public sealed class XsltCompiler
     {
         ArgumentNullException.ThrowIfNull(baseUri);
         ArgumentNullException.ThrowIfNull(stylesheet);
+        return CompileCore(baseUri, stylesheet, token, null, budgetKnown: false);
+    }
+
+    /// <summary>The budget of a compilation (RT-05 review, R5): the token and the <c>WallClockTimeout</c> of the policy; null when neither can stop it.</summary>
+    private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(XPath.SecurityPolicy security, CancellationToken token) =>
+        global::Xslt.XPath.Security.ExecutionBudget.Create(null, security.Limits.WallClockTimeout, token);
+
+    private XsltExecutable CompileCore(Uri baseUri, Stream stylesheet, CancellationToken token, global::Xslt.XPath.Security.ExecutionBudget? budget, bool budgetKnown)
+    {
         var options = _options.Snapshot(token);
+        var security = options.Security?.Build() ?? XPath.SecurityPolicy.Restricted;
+        options.CompileBudget = budgetKnown ? budget : BudgetOf(security, token);
         options.ThrowIfCancelled();
         if (options.RequireStreamedExecution) options.EnableStreaming = true;
-        var security = options.Security?.Build() ?? XPath.SecurityPolicy.Restricted;
         StylesheetModel model;
         try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }
         catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
@@ -92,7 +102,7 @@ public sealed class XsltCompiler
     public XsltExecutable Compile(string stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
-        return Compile(new StringReader(stylesheet), baseUri, token);
+        return CompileText(stylesheet, baseUri, token, BudgetOf(_options.Security?.Build() ?? XPath.SecurityPolicy.Restricted, token));   // a string needs no reader: it is not copied
     }
 
     /// <summary>
@@ -102,8 +112,15 @@ public sealed class XsltCompiler
     public XsltExecutable Compile(TextReader stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
-        var text = DropDeclaredEncoding(global::Xslt.XPath.Security.LimitChecks.ReadToEnd(stylesheet, token));   // RT-05: polls the token while reading
-        return Compile(baseUri ?? new Uri("", UriKind.Relative), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)), token);
+        // RT-05: the text is read in pieces under the token and the deadline of the policy (R5), the same budget goes on to the compilation, so the deadline covers both
+        var budget = BudgetOf(_options.Security?.Build() ?? XPath.SecurityPolicy.Restricted, token);
+        return CompileText(global::Xslt.XPath.Security.LimitChecks.ReadToEnd(stylesheet, budget), baseUri, token, budget);
+    }
+
+    private XsltExecutable CompileText(string text, Uri? baseUri, CancellationToken token, global::Xslt.XPath.Security.ExecutionBudget? budget)
+    {
+        text = DropDeclaredEncoding(text);
+        return CompileCore(baseUri ?? new Uri("", UriKind.Relative), new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)), token, budget, budgetKnown: true);
     }
 
     /// <summary>

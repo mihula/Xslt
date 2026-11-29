@@ -49,6 +49,22 @@ public sealed class XPathExpression
     }
 
     /// <summary>
+    /// RT-05 review (R5): as the token overload, polling an execution budget, which carries a token and a wall-clock deadline (<c>XSEC0004</c> / <c>XSEC0003</c>); null polls nothing.
+    /// The stylesheet compiler (with the budget of the compilation) and <c>xsl:evaluate</c> (with the budget of the run) parse through it.
+    /// </summary>
+    internal static XPathExpression Compile(string xpath, StaticContext? sc, Security.ExecutionBudget? budget)
+    {
+        ArgumentNullException.ThrowIfNull(xpath);
+        sc ??= StaticContext.Default;
+        budget?.Poll();
+        var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema, default, budget);
+        budget?.Poll();
+        var checker = new Checker(sc);
+        checker.Check(ast, sc.VariableNames);
+        return new XPathExpression(xpath, ast, sc, checker.UsesResources);
+    }
+
+    /// <summary>
     /// Statically checks an already parsed tree (an XQuery module body, function body or variable initializer) with the same checks as
     /// <c>Compile</c>: unknown functions (XPST0017), unknown types (XPST0051) and, when <paramref name="variables"/> or the static context
     /// declare their variables, undeclared variables (XPST0008).

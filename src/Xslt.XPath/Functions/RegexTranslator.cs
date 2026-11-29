@@ -49,9 +49,28 @@ internal static class RegexTranslator
         var key = (pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks);
         if (Cache.TryGetValue(key, out var rx)) return rx;
         rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout, budget);   // RT-05: the translation polls the budget
-        if (Cache.Count > 512) Cache.Clear();
+        // RT-05 review: the cache is bounded by the size of what it holds, not only by the number of entries (512 regexes of the largest accepted size would be gigabytes)
+        if (Cache.Count > 512 || Volatile.Read(ref _cachedCharacters) > MaxCachedCharacters) { Cache.Clear(); Interlocked.Exchange(ref _cachedCharacters, 0); }
         Cache[key] = rx;
+        Interlocked.Add(ref _cachedCharacters, rx.ToString().Length);
         return rx;
+    }
+
+    /// <summary>The translated characters held by <see cref="Cache"/>, counted beside it (design note, process.md 3: the cache is process-wide, so the bound cannot live on a per-run object).</summary>
+    private static long _cachedCharacters;
+    private const long MaxCachedCharacters = 1L << 25;
+
+    /// <summary>The limits of the translator (see <c>Parser.MaxCost</c>), for the tests.</summary>
+    internal const long MaxCost = Parser.MaxCost, MaxClassCost = Parser.MaxClassCost;
+
+    /// <summary>RT-05 review: the <c>q</c> flag escapes the pattern and builds it directly; every escaped character (a space, a dot, a bracket) is a node, and nodes times characters is the cost (the same term as in the translator: 57 000 times "a b" took 4.2 s) (see <c>Parser.MaxCost</c>).</summary>
+    private static void CheckLiteralCost(string pattern)
+    {
+        long escaped = 0;
+        foreach (char c in pattern)
+            if (c is '\\' or '*' or '+' or '?' or '|' or '{' or '[' or '(' or ')' or '^' or '$' or '.' or '#' or ' ' or '\t' or '\n' or '\r' or '\f') escaped++;
+        if (pattern.Length / 8 + (escaped > 0 ? (2 * escaped + 1) * pattern.Length / 256 : 0) > Parser.MaxCost)   // nodes (the escapes and the runs between them) times characters
+            throw new XPathDynamicException("XSEC0002", $"The regular expression is too complex once translated (estimated construction cost above {Parser.MaxCost}; engine limit exceeded)");
     }
 
     /// <summary>
@@ -87,7 +106,10 @@ internal static class RegexTranslator
         }
         // XPath 3.0 flag q: the pattern is a literal string; s, m and x have no effect, i still applies.
         if (literal)
+        {
+            CheckLiteralCost(pattern);
             return new Regex(Regex.Escape(pattern), ci ? RegexOptions.CultureInvariant | RegexOptions.IgnoreCase : RegexOptions.CultureInvariant, timeout);
+        }
         if (ignoreWs) pattern = StripWhitespace(pattern);
         var parser = new Parser(pattern, dotAll, multi, ci, allowNonCapturingGroups, strictXsd10, xsd11, budget);
         string translated = parser.Run();
@@ -279,9 +301,12 @@ internal static class RegexTranslator
         public CharClass? Subtract;
         /// <summary>RT-05 review: about how many characters the multi-character escapes added so far (<c>\p{L}</c> is about 7 500) take once translated; <c>ParseClass</c> stops at the cap (a class is one atom, so the check after each piece comes too late).</summary>
         public long Weight;
+        /// <summary>RT-05 review (R4): the astral blocks (1 024 code points each) the class expands; the translator spends about 0.5 ms per 1 024 of them (see <c>MaxCost</c>).</summary>
+        public long Blocks;
 
         public void AddRange(int lo, int hi)
         {
+            if (hi >= 0x10000) Blocks += ((hi - 0x10000) >> 10) - ((Math.Max(lo, 0x10000) - 0x10000) >> 10) + 1;
             if (lo <= 0xFFFF)
             {
                 int bh = Math.Min(hi, 0xFFFF);
@@ -318,15 +343,60 @@ internal static class RegexTranslator
         private int _depth;
 
         /// <summary>
-        /// RT-05: the translated pattern is capped, because building the .NET regex from it cannot be interrupted and the translation expands: one <c>\p{L}</c> is about 7 500 characters (measured), so a pattern of
-        /// 10 000 characters (<c>\P{L}</c> repeated) became 15 million, and building the regex took 3.5 s (59 million: 6 s; the translation itself 4.7 s). The .NET constructor is also superlinear in the
-        /// length of an alternation (measured: 690 000 characters 3.0 s, 1 400 000 characters 9.0 s; compact patterns such as <c>(a{1000}){1000}</c> or <c>.{1,5000}</c> cost nothing). At 2^19 characters
-        /// the slowest case measured is about 1.5 s and about 70 category escapes fit, far above what a real pattern holds. The check is one comparison per piece, and it stops the translation itself early.
+        /// RT-05 review (R4): the translation is bounded by an estimated cost, not by its length. The .NET <c>Regex</c> constructor cannot be interrupted, so the work it will do has to be bounded before it is called, and
+        /// length is a poor measure of that work: <c>\w</c> repeated 1 000 times is 13 million characters and builds in 0.25 s, while 67 000 repetitions of a single escaped character (a few hundred thousand
+        /// characters) take 1.2 s, because the constructor is quadratic in the number of adjacent literal nodes of a concatenation, and in the number of branches of an alternation. A raw length cap of 2^19
+        /// refused 41 repetitions of <c>\w</c> and still let the quadratic families through (1.7 to 6 s). The unit of the cost is one translated character, about 60 ns of translation and construction
+        /// (Release, .NET 10, one core of a 24-core desktop); <see cref="MaxCost"/> 20 million is therefore about 1.2 s (the slowest accepted pattern measured 1.5 s). The terms, each measured by building the translated pattern with <c>new Regex</c>
+        /// (the table is in docs/security.md, "Regular expressions under a token or a deadline"):
+        /// every translated character 1; every astral block (1 024 code points) that a class expands, <see cref="BlockCost"/> 8 (the translator needs about 0.5 ms for a negated escape such as <c>\S</c> or <c>\P{L}</c> whatever its length);
+        /// a capturing group <see cref="GroupCost"/> 30; an alternation branch <see cref="BranchCost"/> 50 plus its index / 100 (quadratic: 64 000 random words, 1.1 s); a case-insensitive letter <see cref="CaseLiteralCost"/> 12;
+        /// and for the adjacent literal nodes of one concatenation (an escaped character, a one-character class, an astral character, a non-capturing group; a run of plain characters is one node) the number of
+        /// nodes times the number of literal characters they hold / 256 (quadratic: 67 000 escapes, 1.2 s; 38 000 times a word of eight letters and an escaped dot, 5.4 s). Counted quantifiers (<c>a{1000000}</c>, <c>.{1,5000}</c>), nested counted groups and group nesting cost nothing: they build in
+        /// microseconds. Literal characters are translated as themselves unless they are metacharacters, so ordinary text with spaces and punctuation is one linear run (as <c>a</c> always was), not one node per character.
         /// </summary>
-        internal const int MaxTranslatedLength = 1 << 19;
+        internal const long MaxCost = 20_000_000;
+
+        /// <summary>RT-05 review: the limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
+        internal const long MaxClassCost = 1L << 22;
+
+        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32;
 
         private static XPathDynamicException TooLong() =>
-            new("XSEC0002", $"The regular expression is too long once translated (more than {MaxTranslatedLength} characters; engine limit exceeded)");
+            new("XSEC0002", $"The regular expression is too complex once translated (estimated construction cost above {MaxCost}; engine limit exceeded)");
+
+        private long _cost;
+        private int _lastLen;
+        private int _nodes;       // literal nodes of the concatenation being read (see MaxCost)
+        private long _literal;    // the literal characters those nodes hold
+        private long _quadCharged;
+        private bool _prevRaw;    // the previous piece of this concatenation was a plain character that the next one extends
+        private enum AtomKind { Other, Raw, Node }
+        private AtomKind _kind;
+        private int _nodeWeight;
+
+        private void Charge(long units)
+        {
+            if ((_cost += units) > MaxCost) throw TooLong();
+        }
+
+        /// <summary>Charges the characters translated since the last call, one unit each.</summary>
+        private void ChargeText()
+        {
+            int length = _sb.Length;
+            Charge(length - _lastLen);
+            _lastLen = length;
+        }
+
+        /// <summary>Counts a literal node of the concatenation (a new node when <paramref name="newNode"/>) of <paramref name="characters"/> characters, and charges the growth of nodes x characters / 256.</summary>
+        private void CountLiteral(bool newNode, int characters)
+        {
+            if (newNode) _nodes++;
+            _literal += characters;
+            long charged = (_nodes * _literal) >> 8;
+            Charge(charged - _quadCharged);
+            _quadCharged = charged;
+        }
 
         private int _polls;
 
@@ -346,10 +416,12 @@ internal static class RegexTranslator
         {
             Enter();
             ParseBranch();
+            int branches = 1;
             while (_i < p.Length && p[_i] == '|')
             {
                 _sb.Append('|');
                 _i++;
+                Charge(BranchCost + ++branches / 100);
                 ParseBranch();
             }
             _depth--;
@@ -357,20 +429,43 @@ internal static class RegexTranslator
 
         private void ParseBranch()
         {
+            int outerNodes = _nodes;
+            long outerLiteral = _literal, outerCharged = _quadCharged;
+            bool outerRaw = _prevRaw;
+            _nodes = 0; _literal = 0; _quadCharged = 0;
+            _prevRaw = false;
             while (_i < p.Length && p[_i] != '|' && p[_i] != ')') ParsePiece();
+            _nodes = outerNodes; _literal = outerLiteral; _quadCharged = outerCharged;
+            _prevRaw = outerRaw;
         }
 
         private void ParsePiece()
         {
+            _kind = AtomKind.Other;
             ParseAtom();
-            if (_sb.Length > MaxTranslatedLength) throw TooLong();
+            var kind = _kind;
+            int weight = _nodeWeight;
+            ChargeText();
             Poll();
-            if (_i >= p.Length) return;
-            char q = p[_i];
-            if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; }
-            else if (q == '{') ParseQuantity();
-            else return;
-            if (_i < p.Length && p[_i] == '?') { _sb.Append('?'); _i++; } // reluctant
+            bool quantified = false;
+            if (_i < p.Length)
+            {
+                char q = p[_i];
+                if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; quantified = true; }
+                else if (q == '{') { ParseQuantity(); quantified = true; }
+                if (quantified && _i < p.Length && p[_i] == '?') { _sb.Append('?'); _i++; } // reluctant
+            }
+            // the literal nodes of one concatenation: a run of plain characters is one node, and a quantified piece is a loop, not a literal
+            if (kind == AtomKind.Raw)
+            {
+                if (!quantified) { CountLiteral(!_prevRaw, 1); _prevRaw = true; }
+                else _prevRaw = false;
+            }
+            else
+            {
+                if (kind == AtomKind.Node && !quantified) CountLiteral(true, weight);
+                _prevRaw = false;
+            }
         }
 
         private void ParseQuantity()
@@ -407,23 +502,30 @@ internal static class RegexTranslator
                 {
                     _i++;
                     int number = 0;
+                    int groupStart = _sb.Length;
                     if (_i < p.Length && p[_i] == '?')
                     {
                         if (allowNonCapturing && _i + 1 < p.Length && p[_i + 1] == ':') { _sb.Append("(?:"); _i += 2; }
                         else throw Fail("unsupported (? construct (non-capturing groups are an XPath 3.0 feature)");
                     }
-                    else { number = ++_groupsOpened; _sb.Append('('); _parents.Add(_open.Count > 0 ? _open.Peek() : 0); }
+                    else { number = ++_groupsOpened; _sb.Append('('); _parents.Add(_open.Count > 0 ? _open.Peek() : 0); Charge(GroupCost); }
                     if (number > 0) _open.Push(number);
                     ParseRegExp();
                     if (_i >= p.Length || p[_i] != ')') throw Fail("unmatched '('");
                     _i++;
                     _sb.Append(')');
-                    if (number > 0) { _closed.Add(number); _open.Pop(); }
+                    if (number > 0) { _closed.Add(number); _open.Pop(); _kind = AtomKind.Other; }
+                    else { _kind = AtomKind.Node; _nodeWeight = Math.Clamp(_sb.Length - groupStart - 4, 1, MaxNodeWeight); }   // .NET folds the content of (?:...) into the concatenation around it
                     return;
                 }
                 case '[':
-                    _sb.Append(EmitClass(ParseClass()));
+                {
+                    var cls = ParseClass(0);
+                    _sb.Append(EmitClass(cls));
+                    Charge(BlockCost * cls.Blocks);
+                    if (IsSingleCharacter(cls)) { _kind = AtomKind.Node; _nodeWeight = 1; }   // .NET reduces [x] to a literal
                     return;
+                }
                 case '\\':
                     ParseEscapeOutsideClass();
                     return;
@@ -464,22 +566,42 @@ internal static class RegexTranslator
 
         private static string Hex(int c) => "\\u" + c.ToString("X4", CultureInfo.InvariantCulture);
 
-        private static string LiteralText(int cp)
+        /// <summary>
+        /// RT-05 review (R4): a literal is emitted as itself unless it is a metacharacter, a control character or half of a surrogate pair. It used to be <c>\uXXXX</c> for everything but ASCII letters and digits, and
+        /// .NET builds one node per escape and folds adjacent literal nodes in quadratic time (67 000 spaces: 1.2 s, as a plain run: 3 ms). The characters are the same ones to the engine, so matching is unchanged.
+        /// </summary>
+        private static bool NeedsEscape(char c) =>
+            c < 0x20 || c == 0x7F || (c >= 0xD800 && c <= 0xDFFF) || c is '\\' or '*' or '+' or '?' or '|' or '{' or '}' or '[' or ']' or '(' or ')' or '^' or '$' or '.' or '#';
+
+        private void AppendHex(int c) => _sb.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+
+        private void AppendLiteralChar(char c)
         {
-            if (cp > 0xFFFF)
-            {
-                string s = char.ConvertFromUtf32(cp);
-                return "(?:" + Hex(s[0]) + Hex(s[1]) + ")";
-            }
-            char c = (char)cp;
-            return c < 128 && char.IsAsciiLetterOrDigit(c) ? c.ToString() : Hex(c);
+            if (NeedsEscape(c)) AppendHex(c);
+            else _sb.Append(c);
         }
 
         private void EmitLiteral(int cp)
         {
-            string t = LiteralText(cp);
             bool cased = cp <= 0xFFFF && (char.ToUpperInvariant((char)cp) != (char)cp || char.ToLowerInvariant((char)cp) != (char)cp);
-            _sb.Append(ci && cased ? "(?i:" + t + ")" : t);
+            if (ci && cased)
+            {
+                _sb.Append("(?i:");
+                AppendLiteralChar((char)cp);
+                _sb.Append(')');
+                Charge(CaseLiteralCost);
+                _kind = AtomKind.Other;   // a group of its own: builds in linear time
+                return;
+            }
+            if (cp > 0xFFFF)
+            {
+                _sb.Append("(?:").Append(char.ConvertFromUtf32(cp)).Append(')');
+                _kind = AtomKind.Node; _nodeWeight = 2;
+                return;
+            }
+            char c = (char)cp;
+            if (NeedsEscape(c)) { AppendHex(c); _kind = AtomKind.Node; _nodeWeight = 1; }
+            else { _sb.Append(c); _kind = AtomKind.Raw; }
         }
 
         // ---------------------------------------------------------------- escapes
@@ -550,13 +672,16 @@ internal static class RegexTranslator
             var cls = new CharClass();
             int? lit = ParseEscape(cls, false);
             if (lit != null) EmitLiteral(lit.Value);
-            else _sb.Append(EmitClass(cls));
+            else { _sb.Append(EmitClass(cls)); Charge(BlockCost * cls.Blocks); }
         }
+
+        private static bool IsSingleCharacter(CharClass cls) =>
+            !cls.Negated && cls.Subtract == null && cls.Alts.Count == 0 && cls.Frags.Count == 0 && cls.Astral.Count == 0 && cls.Bmp.Count == 1 && cls.Bmp[0].Lo == cls.Bmp[0].Hi;
 
         // ---------------------------------------------------------------- character classes
 
         /// <summary>Parses <c>[...]</c> at <c>p[_i] == '['</c> including an optional <c>-[subtraction]</c>.</summary>
-        private CharClass ParseClass()
+        private CharClass ParseClass(long carried)
         {
             _i++; // [
             var cls = new CharClass();
@@ -565,7 +690,7 @@ internal static class RegexTranslator
             while (true)
             {
                 Poll();
-                if (cls.Weight > MaxTranslatedLength) throw TooLong();   // RT-05 review: a class is one atom; its members were all expanded before the check of the piece
+                if (carried + cls.Weight + BlockCost * cls.Blocks > MaxClassCost) throw TooLong();   // RT-05 review: a class is one atom; its members were all expanded before the check of the piece, and the enclosing classes of a subtraction count
                 if (_i >= p.Length) throw Fail("unterminated character class");
                 char c = p[_i];
                 if (c == ']')
@@ -583,7 +708,8 @@ internal static class RegexTranslator
                         if (first) throw Fail("a character class subtraction needs a positive group before it");
                         _i++;
                         Enter();
-                        cls.Subtract = ParseClass();
+                        cls.Subtract = ParseClass(carried + cls.Weight + BlockCost * cls.Blocks);
+                        cls.Weight += cls.Subtract.Weight; cls.Blocks += cls.Subtract.Blocks;
                         _depth--;
                         if (_i >= p.Length || p[_i] != ']') throw Fail("a character class subtraction must end the class");
                         _i++;
@@ -707,6 +833,15 @@ internal static class RegexTranslator
             cls.Alts.Add($"[^{bmpFragment}\\uD800-\\uDFFF]");
             cls.Astral.Add((0x10000, 0x10FFFF));
             cls.Weight += bmpFragment.Length + 16;
+            cls.Blocks += 1024;
+        }
+
+        /// <summary>The astral blocks (1 024 code points each) that the ranges touch.</summary>
+        private static long BlocksOf(List<(int Lo, int Hi)> astral)
+        {
+            long blocks = 0;
+            foreach (var (lo, hi) in astral) blocks += ((hi - 0x10000) >> 10) - ((lo - 0x10000) >> 10) + 1;
+            return blocks;
         }
 
         /// <summary>
@@ -726,12 +861,15 @@ internal static class RegexTranslator
                 else if (astral.Count == 0) cls.Alts.Add("(?!)"); // matches nothing a string can contain (e.g. \p{Cs})
                 cls.Astral.AddRange(astral);
                 cls.Weight += (bmp?.Length ?? 0) + 16L * astral.Count;
+                cls.Blocks += BlocksOf(astral);
             }
             else
             {
                 cls.Alts.Add(bmp == null ? @"[^\uD800-\uDFFF]" : $"[^{bmp}\\uD800-\\uDFFF]");
-                cls.Astral.AddRange(UnicodeData.ComplementAstral(astral));
+                var complement = UnicodeData.ComplementAstral(astral);
+                cls.Astral.AddRange(complement);
                 cls.Weight += (bmp?.Length ?? 0) + 16L * astral.Count + 20;
+                cls.Blocks += BlocksOf(complement);
             }
         }
     }

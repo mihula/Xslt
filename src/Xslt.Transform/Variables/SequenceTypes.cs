@@ -40,7 +40,7 @@ internal sealed class SeqType
         string t = text.Trim();
         var sc = scope.Static.WithVariables([new QName("", "v")]);
         XPathExpression matcher;
-        try { matcher = XPathExpression.Compile("$v instance of " + t, RenameVariable(sc), cc.Options.CompileToken); }   // RT-05
+        try { matcher = XPathExpression.Compile("$v instance of " + t, RenameVariable(sc), cc.Options.CompileBudget); }   // RT-05
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
         if (matcher.Ast is not InstanceOf io) throw new XsltStaticException("XTSE0020", $"'{text}' is not a valid sequence type");
         var type = io.Type;
@@ -49,10 +49,10 @@ internal sealed class SeqType
         if (type.AtomicType is { } name && !type.IsEmptySequence && !type.IsAnyItem)
         {
             string itemType = t.Length > 0 && t[^1] is '?' or '*' or '+' ? t[..^1].TrimEnd() : t;
-            itemMatcher = XPathExpression.Compile("$v instance of " + itemType, RenameVariable(sc), cc.Options.CompileToken);
+            itemMatcher = XPathExpression.Compile("$v instance of " + itemType, RenameVariable(sc), cc.Options.CompileBudget);
             if (!IsAnyAtomic(name))
             {
-                try { cast = XPathExpression.Compile("$v cast as " + itemType, RenameVariable(sc), cc.Options.CompileToken); }
+                try { cast = XPathExpression.Compile("$v cast as " + itemType, RenameVariable(sc), cc.Options.CompileBudget); }
                 catch (XPathStaticException) { cast = null; } // abstract or non-castable target: no conversion possible
             }
         }
