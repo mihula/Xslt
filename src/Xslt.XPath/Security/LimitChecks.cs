@@ -40,7 +40,7 @@ internal static class LimitChecks
                 budget.Poll();
             }
         }
-        finally { System.Buffers.ArrayPool<byte>.Shared.Return(chunk); }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(chunk, clearArray: true); }   // RT-05 independent review: cleared, so the text of one stylesheet is not what the next renter of the shared pool finds in its array
     }
 
     /// <summary>RT-05 review (R5): as <see cref="ReadToEnd(TextReader, CancellationToken)"/>, polling a budget (token and wall-clock deadline); the plain <c>ReadToEnd</c> when it cannot stop anything.</summary>
@@ -58,7 +58,7 @@ internal static class LimitChecks
                 budget.Poll();
             }
         }
-        finally { System.Buffers.ArrayPool<char>.Shared.Return(chunk); }
+        finally { System.Buffers.ArrayPool<char>.Shared.Return(chunk, clearArray: true); }
         return text.ToString();
     }
 

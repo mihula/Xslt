@@ -58,7 +58,7 @@ internal static class RegexTranslator
 
     /// <summary>The translated characters held by <see cref="Cache"/>, counted beside it (design note, process.md 3: the cache is process-wide, so the bound cannot live on a per-run object).</summary>
     private static long _cachedCharacters;
-    private const long MaxCachedCharacters = 1L << 25;
+    private static long MaxCachedCharacters = 1L << 25;   // not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
 
     /// <summary>The limits of the translator (see <c>Parser.MaxCost</c>), for the tests.</summary>
     internal const long MaxCost = Parser.MaxCost, MaxClassCost = Parser.MaxClassCost;
@@ -354,13 +354,14 @@ internal static class RegexTranslator
         /// and for the adjacent literal nodes of one concatenation (an escaped character, a one-character class, an astral character, a non-capturing group; a run of plain characters is one node) the number of
         /// nodes times the number of literal characters they hold / 256 (quadratic: 67 000 escapes, 1.2 s; 38 000 times a word of eight letters and an escaped dot, 5.4 s). Counted quantifiers (<c>a{1000000}</c>, <c>.{1,5000}</c>), nested counted groups and group nesting cost nothing: they build in
         /// microseconds. Literal characters are translated as themselves unless they are metacharacters, so ordinary text with spaces and punctuation is one linear run (as <c>a</c> always was), not one node per character.
+        /// RT-05 independent review (RT-05-R7): three terms were missing and let patterns of 4 s to hours through: an exactly counted single-character literal (a{1} to a{64}, <see cref="MaxUnrolledCount"/>) is a literal node of n characters (.NET writes it out and folds it); the loops of one concatenation (also inside its groups) cost loops squared / 2^<see cref="LoopShift"/> (adjacent loops that can be empty are quadratic, about 1.5 ns a pair); a class atom costs <see cref="ClassCost"/>, a case-insensitive class with a range <see cref="CaseClassCost"/> plus width / 2^<see cref="CaseRangeShift"/> (negated: plus <see cref="NegatedCaseClassCost"/>).
         /// </summary>
         internal const long MaxCost = 20_000_000;
 
         /// <summary>RT-05 review: the limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
         internal const long MaxClassCost = 1L << 22;
 
-        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32;
+        private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200, LoopCost = 4, MultiAnchorCost = 60, AnchorCost = 3;
 
         private static XPathDynamicException TooLong() =>
             new("XSEC0002", $"The regular expression is too complex once translated (estimated construction cost above {MaxCost}; engine limit exceeded)");
@@ -370,8 +371,12 @@ internal static class RegexTranslator
         private int _nodes;       // literal nodes of the concatenation being read (see MaxCost)
         private long _literal;    // the literal characters those nodes hold
         private long _quadCharged;
+        private long _groupLoops;   // the loops that the group just read hands to the concatenation around it (see CountLoops)
+        private long _branchLoops;  // the loops of the branch just read
+        private long _loops;        // greedy and lazy loops that can match nothing (*, ?, {0,n}) in the concatenation being read, those of its non-alternating groups included (see LoopShift)
+        private long _loopCharged;
         private bool _prevRaw;    // the previous piece of this concatenation was a plain character that the next one extends
-        private enum AtomKind { Other, Raw, Node }
+        private enum AtomKind { Other, Raw, Node, Group }   // Group: a non-capturing group, which .NET folds into the concatenation around it
         private AtomKind _kind;
         private int _nodeWeight;
 
@@ -417,6 +422,7 @@ internal static class RegexTranslator
             Enter();
             ParseBranch();
             int branches = 1;
+            long firstLoops = _branchLoops;
             while (_i < p.Length && p[_i] == '|')
             {
                 _sb.Append('|');
@@ -424,51 +430,74 @@ internal static class RegexTranslator
                 Charge(BranchCost + ++branches / 100);
                 ParseBranch();
             }
+            _groupLoops = branches == 1 ? firstLoops : 0;   // the branches of an alternation are separate concatenations to the constructor: the group is one node
             _depth--;
         }
 
         private void ParseBranch()
         {
             int outerNodes = _nodes;
-            long outerLiteral = _literal, outerCharged = _quadCharged;
+            long outerLiteral = _literal, outerCharged = _quadCharged, outerLoops = _loops, outerLoopCharged = _loopCharged;
             bool outerRaw = _prevRaw;
-            _nodes = 0; _literal = 0; _quadCharged = 0;
+            _nodes = 0; _literal = 0; _quadCharged = 0; _loops = 0; _loopCharged = 0;
             _prevRaw = false;
             while (_i < p.Length && p[_i] != '|' && p[_i] != ')') ParsePiece();
-            _nodes = outerNodes; _literal = outerLiteral; _quadCharged = outerCharged;
+            _branchLoops = _loops;
+            _nodes = outerNodes; _literal = outerLiteral; _quadCharged = outerCharged; _loops = outerLoops; _loopCharged = outerLoopCharged;
             _prevRaw = outerRaw;
         }
 
         private void ParsePiece()
         {
             _kind = AtomKind.Other;
+            _groupLoops = 0;
             ParseAtom();
+            long innerLoops = _groupLoops;
             var kind = _kind;
             int weight = _nodeWeight;
             ChargeText();
             Poll();
             bool quantified = false;
+            int exact = -1, min = 1;   // the count of {n} and {n,n}; the minimum of the quantifier
             if (_i < p.Length)
             {
                 char q = p[_i];
-                if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; quantified = true; }
-                else if (q == '{') { ParseQuantity(); quantified = true; }
+                if (q == '*' || q == '+' || q == '?') { _sb.Append(q); _i++; quantified = true; min = q == '+' ? 1 : 0; }
+                else if (q == '{') { exact = ParseQuantity(out min); quantified = true; }
                 if (quantified && _i < p.Length && p[_i] == '?') { _sb.Append('?'); _i++; } // reluctant
             }
+            // RT-05 independent review: .NET writes a{n} (n up to 64) out as a string of n characters and folds it into the literal nodes around it, so an exactly counted literal is a node of n characters (a{1}, a{2}, \.{3}, a{64} repeated: 4 s per 20 000)
+            bool unrolled = quantified && exact is >= 1 and <= MaxUnrolledCount && kind is AtomKind.Raw or AtomKind.Node;   // a group with an exact count is a loop (and is counted as one below)
             // the literal nodes of one concatenation: a run of plain characters is one node, and a quantified piece is a loop, not a literal
             if (kind == AtomKind.Raw)
             {
                 if (!quantified) { CountLiteral(!_prevRaw, 1); _prevRaw = true; }
-                else _prevRaw = false;
+                else { if (unrolled) CountLiteral(true, exact); _prevRaw = false; }
             }
             else
             {
-                if (kind == AtomKind.Node && !quantified) CountLiteral(true, weight);
+                if (kind == AtomKind.Node && unrolled) CountLiteral(true, weight * exact);
+                else if (kind is AtomKind.Node or AtomKind.Group && !quantified) CountLiteral(true, weight);
                 _prevRaw = false;
             }
+            // RT-05 independent review: the loops that can match nothing (*, ?, {0,n}) of one concatenation, those inside its groups too (an alternation is one node: its branches are concatenations of their own): such a loop followed by anything is quadratic in the constructor (a*b*, a?b?, a*b+, a+b*, (a*)(b*), (?:a|b)*c*, [ab]*[cd]*)
+            // (a*b*c*, 34 000 times: 16 s; (a*)(b*), 50 000 times: 14 s), about 1.5 ns a pair; a+b+ and the other loops whose minimum is 1 or more are linear and not counted here
+            if (quantified) Charge(LoopCost);   // RT-05 independent review: a loop node costs the constructor about 0.35 microseconds beside its characters (a+b+ 5 million times: 3.5 s, 740 MB)
+            long loops = innerLoops + (quantified && min == 0 ? 1 : 0);
+            if (loops > 0) CountLoops(loops);
         }
 
-        private void ParseQuantity()
+        /// <summary>Counts <paramref name="count"/> loops in the concatenation being read and charges the growth of loops squared / 2^<see cref="LoopShift"/>.</summary>
+        private void CountLoops(long count)
+        {
+            _loops += count;
+            long charged = (_loops * _loops) >> LoopShift;
+            Charge(charged - _loopCharged);
+            _loopCharged = charged;
+        }
+
+        /// <summary>Reads <c>{n}</c>, <c>{n,}</c> or <c>{n,m}</c>; returns the count when the quantifier is exact ({n} or {n,n}), else -1.</summary>
+        private int ParseQuantity(out int min)
         {
             int close = p.IndexOf('}', _i);
             if (close < 0) throw Fail("unterminated quantifier");
@@ -476,14 +505,17 @@ internal static class RegexTranslator
             int comma = body.IndexOf(',');
             string a = comma < 0 ? body : body[..comma];
             string b = comma < 0 ? body : body[(comma + 1)..];
-            if (!IsDigits(a) || !int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out int min)) throw Fail("invalid quantifier");
+            if (!IsDigits(a) || !int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out min)) throw Fail("invalid quantifier");
+            int exact = comma < 0 ? min : -1;
             if (comma >= 0 && b.Length > 0)
             {
                 if (!IsDigits(b) || !int.TryParse(b, NumberStyles.None, CultureInfo.InvariantCulture, out int max)) throw Fail("invalid quantifier");
                 if (max < min) throw Fail("quantifier maximum is smaller than the minimum");
+                if (max == min) exact = min;
             }
             _sb.Append('{').Append(body).Append('}');
             _i = close + 1;
+            return exact;
         }
 
         private static bool IsDigits(string s)
@@ -515,7 +547,7 @@ internal static class RegexTranslator
                     _i++;
                     _sb.Append(')');
                     if (number > 0) { _closed.Add(number); _open.Pop(); _kind = AtomKind.Other; }
-                    else { _kind = AtomKind.Node; _nodeWeight = Math.Clamp(_sb.Length - groupStart - 4, 1, MaxNodeWeight); }   // .NET folds the content of (?:...) into the concatenation around it
+                    else { _kind = AtomKind.Group; _nodeWeight = Math.Clamp(_sb.Length - groupStart - 4, 1, MaxNodeWeight); }   // .NET folds the content of (?:...) into the concatenation around it
                     return;
                 }
                 case '[':
@@ -523,6 +555,8 @@ internal static class RegexTranslator
                     var cls = ParseClass(0);
                     _sb.Append(EmitClass(cls));
                     Charge(BlockCost * cls.Blocks);
+                    Charge(ClassCost);   // RT-05 independent review: a class is a set, a lookahead or an alternation to the constructor, 6 to 24 microseconds each whatever its length ([^a-z-[b]], [^a-z] under i)
+                    if (ci && CaseFoldedWidth(cls) is var width and > 0) Charge(CaseClassCost + (cls.Negated ? NegatedCaseClassCost : 0) + (width >> CaseRangeShift));   // .NET folds the case of every code point of a range when it builds the set, about 4 ns each (U+0100-U+FFEF: 0.25 ms, 100 000 of them: 25 s)
                     if (IsSingleCharacter(cls)) { _kind = AtomKind.Node; _nodeWeight = 1; }   // .NET reduces [x] to a literal
                     return;
                 }
@@ -535,10 +569,12 @@ internal static class RegexTranslator
                     return;
                 case '^':
                     _i++;
+                    Charge(multi ? MultiAnchorCost : AnchorCost);   // RT-05 independent review: the multiline anchors are lookbehinds and lookaheads to the constructor, about 3.5 microseconds each (^$ 690 000 times under the m flag: 4.9 s); a plain anchor 0.3 microseconds
                     _sb.Append(multi ? @"(?:\A|(?<=\n)(?!\z))" : @"\A");
                     return;
                 case '$':
                     _i++;
+                    Charge(multi ? MultiAnchorCost : AnchorCost);
                     _sb.Append(multi ? @"(?=\n|\z)" : @"\z");
                     return;
                 case '*': case '+': case '?': case '{':
@@ -673,6 +709,15 @@ internal static class RegexTranslator
             int? lit = ParseEscape(cls, false);
             if (lit != null) EmitLiteral(lit.Value);
             else { _sb.Append(EmitClass(cls)); Charge(BlockCost * cls.Blocks); }
+        }
+
+        /// <summary>The BMP code points the ranges of the class and of its subtractions cover (before a negation).</summary>
+        private static long CaseFoldedWidth(CharClass? cls)
+        {
+            long width = 0;
+            for (; cls != null; cls = cls.Subtract)
+                foreach (var (lo, hi) in cls.Bmp) width += hi - lo + 1;
+            return width;
         }
 
         private static bool IsSingleCharacter(CharClass cls) =>

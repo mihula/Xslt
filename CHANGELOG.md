@@ -4,6 +4,14 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### RT-05 independent review of R4 and R5: three families the cost rule did not charge, uncleared pooled buffers (2026-11-19)
+
+No public API change. Behaviour: patterns of the families below that the R4 rule accepted (and that built for seconds to hours) are now refused with the non-catchable `XSEC0002`; matching of every accepted pattern is unchanged (a differential run of about 2.5 million random patterns and 15 million inputs against the previous translator found no difference in result or in error code).
+
+- **Fixed (RT-05-R7):** the construction cost rule now charges an exactly counted single-character literal (`a{1}` to `a{64}`: .NET writes it out and folds it into its neighbours, quadratic: `a{64}` 20 000 times 4 s), the loops that can match nothing (`*`, `?`, `{0,n}`) of one concatenation (such a loop followed by anything is quadratic: `a*b*c*` 34 000 times 16 s, `(a*)(b*)` 50 000 times 14 s; the limit admitted hours; loops with a minimum of 1 or more are linear and free, more than about 25 000 loops that can be empty in one concatenation are refused, linear ones such as `ab*` included), the case-insensitive class with a wide range (100 000 times `[U+0100-U+FFEF]` under `i`: 25 s) every class atom (6 to 24 microseconds each) and every anchor (`^$` 690 000 times under `m` took 4.9 s). Every family measured builds in 0.5 to 1.0 s at its limit now. A pattern with more than about 25 000 loops in one concatenation is refused.
+- **Fixed (RT-05-R5 follow-up):** the pooled 80 KB and 8 K copy buffers of a compilation are returned cleared (they went back to the process-wide `ArrayPool<T>.Shared` holding the stylesheet text).
+- Measured, no change: `quick --compare` under both policies: 0 regressions; under `Restricted` (default) a small stylesheet compiles with 1.3 KB (0.19 percent) more allocation than at the commit before R4/R5 (budget, polling readers), a large one +0.5 KB; `Permissive` -0.2 KB. Details in docs/security-redteam.md, RT-05-R7.
+
 ### RT-05 review, R4 and R5: regex cost rule, deadline without a token (2026-11-19)
 
 No public API change (`api-baseline` unchanged). Behaviour: a regular expression that the length cap refused now builds (the cap was wrong in both directions), and a deadline now stops a compilation that has no token.
