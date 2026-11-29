@@ -40,14 +40,14 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
     }
 
     /// <summary>About 13 million translated characters (1 000 times \w), built in a fraction of a second, different for every <paramref name="n"/>.</summary>
-    private static string Big(int n) => string.Concat(Enumerable.Repeat(@"\w", 1000)) + "x" + n;
+    private static string Big(int n) => string.Concat(Enumerable.Repeat(@"\w", 300)) + "x" + n;
 
     [Fact]
     public void Eviction_KeepsTheCharactersHeld_NearTheBound()
     {
         Reset();
         long max = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 12; i++)
         {
             var rx = RegexTranslator.Get(Big(i), "");
             long held = Chars;
@@ -55,8 +55,8 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
             output.WriteLine($"{i}: {rx.ToString().Length} characters, held {held}, entries {Entries}");
         }
         // the check comes before the insert: at most the bound plus the entry just added (about 13 M) is held
-        Assert.True(max <= Bound + 14_000_000, $"{max} characters held");
-        Assert.True(Entries < 8, "nothing was ever evicted");
+        Assert.True(max <= Bound + 5_000_000, $"{max} characters held");
+        Assert.True(Entries < 12, "nothing was ever evicted");
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
     {
         Reset();
         var first = RegexTranslator.Get("a(b|c)d", "");
-        for (int i = 0; i < 5; i++) RegexTranslator.Get(Big(100 + i), "");   // pushes the cache over the bound
+        for (int i = 0; i < 12; i++) RegexTranslator.Get(Big(100 + i), "");   // pushes the cache over the bound
         var again = RegexTranslator.Get("a(b|c)d", "");
         Assert.Matches(again, "xabdx");
         Assert.Matches(first, "xacdx");
@@ -79,7 +79,7 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
         var workers = Enumerable.Range(0, Threads).Select(n => new Thread(() =>
         {
             var random = new Random(n);
-            for (int i = 0; i < 250; i++)
+            for (int i = 0; i < 150; i++)
             {
                 int k = random.Next(700);   // more than the 512 entries: the cache is flushed over and over
                 string pattern = $"p{k}[0-9]{{2}}(z|y)";
@@ -104,7 +104,7 @@ public sealed class RegexCacheBoundReviewTests(ITestOutputHelper output) : IDisp
     public void AWorkloadThatDoesNotFit_BuildsEveryTime_AndNothingElse()
     {
         Reset();
-        var patterns = Enumerable.Range(0, 3).Select(i => Big(500 + i)).ToArray();   // three of 13 M characters: two fit, three do not
+        var patterns = Enumerable.Range(0, 10).Select(i => Big(500 + i)).ToArray();   // ten of 4 M characters: eight fit, ten do not
         var times = new List<long>();
         for (int round = 0; round < 3; round++)
             foreach (var p in patterns)

@@ -127,8 +127,8 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output) : ID
         Assert.Equal("XSEC0002", Outcome("(?:" + Repeat("ab*", 30_000) + ")", ""));
     }
 
-    /// <summary>The first sizes the rule accepts (measured on this machine at 80 to 90 percent of the refusal point) build in under a second or two; the limit here is eight seconds, for a slower or a loaded machine.</summary>
-    [Theory]
+    /// <summary>The first sizes the rule accepts (measured on this machine at 80 to 90 percent of the refusal point) build in under a second or two; the limit here is eight seconds, for a slower or a loaded machine. About 15 s of CPU: behind XSLT_SLOW_TESTS=1, like the hostile-input suite (a full solution run loads the machine, and timing tests of other assemblies flake).</summary>
+    [SlowTheory]
     [InlineData("a{1}", 60_000, "")]
     [InlineData("a{64}", 8_000, "")]
     [InlineData(@"\.{3}", 36_000, "")]
@@ -148,6 +148,22 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output) : ID
         string code = Outcome(Repeat(unit, count), flags);
         output.WriteLine($"{count} x {unit} ({flags}): {code} in {sw.ElapsedMilliseconds} ms");
         Assert.True(sw.ElapsedMilliseconds < 8_000, $"{sw.ElapsedMilliseconds} ms ({code})");
+    }
+
+    /// <summary>The default-run version: a third of the first accepted sizes, a tenth of a second each.</summary>
+    [Theory]
+    [InlineData("a{64}", 3_000, "")]
+    [InlineData("a*b*c*", 2_500, "")]
+    [InlineData("(a*)(b*)", 3_500, "")]
+    [InlineData("[0100-FFEF]", 1_300, "i")]
+    [InlineData("[^a-z]", 14_000, "i")]
+    public void AcceptedAtAThirdOfTheLimit_BuildsQuickly(string unit, int count, string flags)
+    {
+        var sw = Stopwatch.StartNew();
+        string code = Outcome(Repeat(unit, count), flags);
+        output.WriteLine($"{count} x {unit} ({flags}): {code} in {sw.ElapsedMilliseconds} ms");
+        Assert.Equal("ok", code);
+        Assert.True(sw.ElapsedMilliseconds < 5_000, $"{sw.ElapsedMilliseconds} ms");
     }
 
     [Theory]
@@ -217,5 +233,14 @@ public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output) : ID
         output.WriteLine($"one wide class: {wide.Code}, {wide.Bytes >> 20} MB");
         Assert.Equal("XSEC0002", wide.Code);
         Assert.True(wide.Bytes < 64L << 20, $"{wide.Bytes >> 20} MB were allocated before the cap fired");
+    }
+}
+
+/// <summary>A theory that runs only with <c>XSLT_SLOW_TESTS=1</c>, as the slow facts of the hostile-input suite (Transform tests) do.</summary>
+public sealed class SlowTheoryAttribute : TheoryAttribute
+{
+    public SlowTheoryAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("XSLT_SLOW_TESTS") != "1") Skip = "slow timing test: set XSLT_SLOW_TESTS=1 to run it";
     }
 }
