@@ -27,7 +27,6 @@ public class DocSamplesCoverageTests
         [("docs/extension-functions-design.md", 2)] = "design copy of the AcmeFunctions class of the user guide (ITaxService undefined); the guide's block is mirrored",
         [("docs/lim-carrier-design.md", 1)] = "design sketch of internal types (RunCarrier), not a consumer sample",
         [("docs/lim-carrier-design.md", 2)] = "design sketch of internal types (HostServices), not a consumer sample",
-        [("docs/performance-optimization-notes.md", 1)] = "generic BenchmarkDotNet advice with a placeholder engine type (Xsl2Engine), not this library's API",
         [("docs/security-task-suggestion.md", 1)] = "a proposal: XsltExecutionOptions and XsltSecurityPolicy do not exist (the implemented shape is SecurityPolicyBuilder, see docs/security.md)",
         [("docs/streaming-analysis.md", 1)] = "a one-line declaration excerpt of a source file, not a sample",
     };
