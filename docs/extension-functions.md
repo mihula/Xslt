@@ -2,7 +2,7 @@
 
 This guide is for the host application that embeds `Xslt.XPath` and `Xslt.Transform` and wants stylesheets and XPath expressions to call its own C# code as `acme:slug($s)`. The host registers well-defined functions; the stylesheet author only sees function calls and never names a .NET type, assembly or method. Nothing is callable unless the host registered it.
 
-Every code sample in this guide is compiled and run by `tests/Xslt.Transform.Tests/Extensions/DocumentationExamplesTests.cs` and the documented output is asserted there. The design rationale and the decision log are in [extension-functions-design.md](extension-functions-design.md); the security model is in [security.md](security.md#host-extension-functions-ex4).
+Every code sample in this guide is compiled and run by `tests/Xslt.Transform.Tests/Extensions/DocumentationExamplesTests.cs` and the documented output is asserted there. The design rationale is in [extension-functions-design.md](extension-functions-design.md); the security model is in [security.md](security.md#host-extension-functions-ex4).
 
 Contents: [quick start](#quick-start) · [registration styles](#registration-styles) · [namespaces](#namespaces-and-the-reserved-set) · [type mapping](#type-mapping) · [optionals and params](#optional-parameters-and-params) · [instances and services](#instances-lifetimes-and-services) · [calling from a stylesheet](#calling-from-a-stylesheet) · [determinism and use-when](#determinism-and-use-when) · [xsl:evaluate](#visibility-in-xslevaluate) · [security](#security) · [streaming](#streaming-metadata) · [performance](#performance) · [inspecting a set](#inspecting-a-set) · [troubleshooting](#troubleshooting) · [worked example](#worked-example-invoices) · [limits](#what-is-not-supported)
 
@@ -109,7 +109,7 @@ var raw = new ExtensionFunctionSetBuilder()
     .Build();
 ```
 
-`acme:count-args(1, 2, 3), acme:count-args(), acme:first(('x', 'y'))` gives `3 0 x`. The earlier `RawFunction(name, min, max, ...)` registration with a hand-written signature is not part of the public API: it needed the internal AST type `SequenceType` (see [api-review.md](api-review.md), API1-F1, resolved by removal). A function that needs the `ExtensionContext` takes it as an additional first parameter, as for every typed function.
+`acme:count-args(1, 2, 3), acme:count-args(), acme:first(('x', 'y'))` gives `3 0 x`. A function that needs the `ExtensionContext` takes it as an additional first parameter, as for every typed function.
 
 ### Attributes: `Type<T>()`
 
@@ -441,7 +441,7 @@ var set = new ExtensionFunctionSetBuilder()
 | `function-available('acme:internal'), function-available('acme:safe')` in the stylesheet | `true true` |
 | `count(function-lookup(QName('urn:acme:fn', 'internal'), 1))`, the same for `safe`, inside `xsl:evaluate` | `0 1` |
 
-Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. Since SEC10a the default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = SecurityPolicyBuilder.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
+Static code sees every registered function; only dynamic code is restricted, and in dynamic code `function-lookup` and `function-available` also see only the visible ones, so a hidden function cannot be reached by building its name at run time (a lookup result of a hidden function is the empty sequence, so calling it is `XPTY0004`). A public stylesheet function declared with `override-extension-function="no"` does not leak the host function behind it. With `XsltCompilerOptions.AllowDynamicEvaluation = false` the instruction itself is off. The default security policy is `Restricted`, under which `xsl:evaluate` is off too (`XTDE3175`); the table above assumes `Security = SecurityPolicyBuilder.Legacy` (or `Features |= SecurityFeatures.DynamicEvaluation`) on the compiler options. `fn:transform` nested runs are compiled without the host function set at all.
 
 ## Using the set from XQuery
 
@@ -473,7 +473,7 @@ The security model in one paragraph: **extension functions are trusted host code
 | `CallTimeout`, `CancellationToken` | cooperative time and cancellation limits |
 | `ExceptionDetail` | what of a host exception reaches the stylesheet |
 
-`SecurityFeatures.ExtensionFunctions` exists in the policy enum for compatibility with the original plan but has no effect: the engine does not read it. Use the absence of a function set (or a set that contains only what the stylesheet may call).
+`SecurityFeatures.ExtensionFunctions` exists in the policy enum but has no effect: the engine does not read it. Use the absence of a function set (or a set that contains only what the stylesheet may call).
 
 ### Errors from host code
 
@@ -608,7 +608,7 @@ Today the declaration only keeps the analysis from reporting `Unknown`: the stre
 
 ## Trimming and native AOT
 
-All four assemblies declare `IsTrimmable` and `IsAotCompatible` (TRIM1): a build with the trim and AOT analyzers gives 0 warnings. That is true because the one place that reflects over host types, the extension-function machinery, is annotated rather than rewritten. The registration entry points are annotated so that a consumer who publishes trimmed or AOT gets the warning at the call: the typed `Function<...>(Func<...>)` overloads carry `[RequiresDynamicCode]` (the call is bound with expression trees compiled at run time), and the overloads that take a `Delegate`, a `MethodInfo` or a `Type`, `Type<T>(...)` and `AddAssembly(...)` carry `[RequiresUnreferencedCode]` as well (host types and members are discovered and mapped by reflection, so keep them). Nothing else in the public surface needs dynamic code. XPath, XQuery and XSLT without host extension functions do not use reflection over host types. The internal chain below those entry points (`DelegatePlan.Analyze`, the `TypeMapper` mapping methods, `ExtensionDiscovery.Find`, `AddMethod`, `AddDelegate`, `RegisterType`) carries the same two attributes, so the analyzer shows every path from a public call to a reflection or `MakeGenericType` site.
+All four assemblies declare `IsTrimmable` and `IsAotCompatible`: a build with the trim and AOT analyzers gives 0 warnings. That is true because the one place that reflects over host types, the extension-function machinery, is annotated rather than rewritten. The registration entry points are annotated so that a consumer who publishes trimmed or AOT gets the warning at the call: the typed `Function<...>(Func<...>)` overloads carry `[RequiresDynamicCode]` (the call is bound with expression trees compiled at run time), and the overloads that take a `Delegate`, a `MethodInfo` or a `Type`, `Type<T>(...)` and `AddAssembly(...)` carry `[RequiresUnreferencedCode]` as well (host types and members are discovered and mapped by reflection, so keep them). Nothing else in the public surface needs dynamic code. XPath, XQuery and XSLT without host extension functions do not use reflection over host types. The internal chain below those entry points (`DelegatePlan.Analyze`, the `TypeMapper` mapping methods, `ExtensionDiscovery.Find`, `AddMethod`, `AddDelegate`, `RegisterType`) carries the same two attributes, so the analyzer shows every path from a public call to a reflection or `MakeGenericType` site.
 
 There is no AOT-safe registration path: every overload analyses the host signature with reflection and closes generic converters over the host types, and the lazily compiled expression-tree invoker is only the later stage (the reflection invoker it falls back to still needs the plan). A host that must publish trimmed uses the registration APIs only if it keeps the host types (`TrimmerRootAssembly`, `DynamicDependency` or `[DynamicallyAccessedMembers]` on its own types) and accepts the warning at the call; a native-AOT host cannot use host extension functions and runs XPath, XQuery and XSLT with the built-in function library only. What was checked: the analyzers (0 warnings), and a trimmed self-contained publish of a console application that compiles and runs a stylesheet (`samples/trim-smoke.ps1`, run once on Windows x64; it does not register extension functions). A native-AOT publish and a trimmed run that registers extension functions were not run. `AddTypeMapper` is not annotated: it only stores a generic mapper and is used by the annotated registration path.
 
@@ -778,7 +778,7 @@ and `log` holds `audit: rate 0.21 applied`. The same executable rendered concurr
 - **XQuery:** a module loaded from an XSLT run with `fn:load-xquery-module` receives no host functions (an XQuery host gets the dynamic-visible subset, see [Using the set from XQuery](#using-the-set-from-xquery)); static typing and extension instructions are not provided.
 - **Nested `fn:transform` runs** receive neither the function set nor `Services`.
 - **Source generator** for the invokers and NativeAOT: not a target (the reflection invoker is the fallback).
-- **`ExtensionArgumentException`** (a design proposal to raise `XTDE1420`) does not exist; throw `XPathDynamicException` with the code you need.
+- **A dedicated exception for argument errors:** throw `XPathDynamicException` with the code you need.
 
 ## Where things live
 

@@ -4,7 +4,7 @@ Namespace `Xslt.XPath.Xdm.Streaming`. A forward-only, pull-based cursor over XML
 
 **Public surface:** `StreamingCursor`, `StreamingOptions` (`StripWhitespace`, `SubtreeBuffering`) and the node handle `StreamNode`. The tokenizer layer (`IStreamTokenSource`, `XmlReaderTokenSource`, `NameMatcher`), the path automaton (`StreamSelect`, reached through `StreamingCursor.Select`), the window and streaming-copy types of the XSLT streaming executor are internal; the parts of this page that describe them are design notes, not API.
 
-This is **not** XSLT 3.0 streaming execution (the static analysis lives in the XSLT processor, see the end of this page). It is a building block: a cursor, a restricted path selector (`Select`), and an explicit escape hatch (`Materialize`).
+This is **not** by itself XSLT 3.0 streaming execution (that is built on top of the cursor in the XSLT processor, see "Relation to XSLT streaming" at the end of this page). It is a building block: a cursor, a restricted path selector (`Select`), and an explicit escape hatch (`Materialize`).
 
 ## Design
 
@@ -52,7 +52,7 @@ Always dispose the cursor: it returns pooled buffers and, for `Create(Stream)` /
 
 ### Element string values
 
-`StreamNode.StringValue` on an element or document throws XTSE3430, because producing the string consumes the subtree and would silently invalidate later nodes. This is deliberate and stays (a `SelectValues` helper or a dedicated exception type is a design item, see [api-review.md](api-review.md) section 9 finding 7). Ask for it explicitly:
+`StreamNode.StringValue` on an element or document throws XTSE3430, because producing the string consumes the subtree and would silently invalidate later nodes. This is deliberate. Ask for it explicitly:
 
 ```csharp
 using (var c = StreamingCursor.FromString(xml))
@@ -169,14 +169,14 @@ using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuf
 
 Without the option, `Materialize()` throws XTSE3430 ("subtree buffering is not enabled"). Memory is bounded by the largest subtree you materialize, not by the document.
 
-## Windows, streaming copy and consume-once rules (package T2, internal)
+## Windows, streaming copy and consume-once rules (internal)
 
-Internal building blocks of the streaming executor ([streaming-execution.md](streaming-execution.md)), described for contributors; not part of the public API (only the consume-once behaviour of `StreamNode` and the cursor is visible to hosts). Nothing here changes the behaviour of the calls above.
+Internal building blocks of the streaming executor ([streaming-execution.md](streaming-execution.md)), described for contributors; not part of the public API (only the consume-once behaviour of `StreamNode` and the cursor is visible to hosts).
 
 - **`MaterializeWindow(StreamWindowOptions?)`** (cursor, or on the handle): like `Materialize()` but the returned `StreamWindow.Document` also holds a *skeleton of the ancestor chain* (element names, attributes, namespace declarations, no siblings) around the element, so `ancestor::*`, `..` and `ancestor::x/@a` work in the ordinary evaluator. `Element` is the window element, `SequenceNumber` its cursor sequence number. Ancestors need `StreamingOptions.TrackAncestors` (snapshots attributes/namespaces of each element when entered, a few small allocations per element; off by default); the root element and `WithAncestors = false` need nothing. `SubtreeBuffering` is required.
 - **Size accounting and limits.** `StreamWindowStats` reports `Nodes` (elements, attributes, text, comment and PI nodes, skeleton included), `Characters` (text, comment, PI data and attribute values) and `AncestorCount`. `StreamWindowOptions.MaxNodes` / `MaxCharacters` are checked while the subtree is read (a huge subtree stops early); exceeding one raises `StreamWindowLimitException` (code `STRM0001`) and finishes the cursor (the plan builder must treat it as "run in memory instead", decided before output starts).
 - **Streaming copy.** `IStreamContentSink` (StartElement/Attribute/Namespace/EndElement/Text/Comment/ProcessingInstruction, the shape of the XSLT `IResultSink` without the dependency; Xslt.Transform adapts it). `CopyCurrentTo(sink)` / `StreamNode.CopyTo(sink)` pushes the current element subtree (root with in-scope namespaces, like `xsl:copy-of`) without building a tree; text, comment and PI are copied without moving; a document node is refused (XTSE3430). `ConsumeStringValueTo(sink)` / `ConsumeStringValueTo(StringBuilder)` do the same for the string value (one text event, none if empty).
-- **Consume once.** Element handles get `IsConsumed` after any consuming call (`Consume*`, `Materialize*`, `CopyTo`). `StreamNode.RequireCurrent()` / `StreamingCursor.RequireCurrent(node)` and the `StreamNode` overloads (`MaterializeWindow`, `CopyTo`, `ConsumeStringValue[To]`) raise XTDE3365 for a handle that was consumed, moved past, or belongs to another cursor; the cursor-level calls raise it when there is no current node (a second consume). Existing members keep their old behaviour (e.g. the `Name` of a consumed element is still readable until the cursor moves).
+- **Consume once.** Element handles get `IsConsumed` after any consuming call (`Consume*`, `Materialize*`, `CopyTo`). `StreamNode.RequireCurrent()` / `StreamingCursor.RequireCurrent(node)` and the `StreamNode` overloads (`MaterializeWindow`, `CopyTo`, `ConsumeStringValue[To]`) raise XTDE3365 for a handle that was consumed, moved past, or belongs to another cursor; the cursor-level calls raise it when there is no current node (a second consume). The `Name` of a consumed element stays readable until the cursor moves.
 - **What `StreamSelect` can drive.** `StreamSelect.CanDrive(Path, out reason)` and `CanDrive(IReadOnlyList<StreamStep>, out reason)` answer, without a cursor and through the same code as `FromPath`, whether a path is accepted: axes child, descendant, descendant-or-self, self, and attribute as the last step (`IsDrivableAxis`); at most `MaxSteps` = 63 steps; predicates only `[@a]`, `[@a='lit']` (either order) and `and` of those. Parent/ancestor/sibling/preceding/following axes, positional and general predicates and expression steps are refused with the reason. The path is always evaluated from the document node.
 
 ## Memory characteristics
@@ -210,4 +210,8 @@ The tests assert generous bounds (allocation ratio above 20x, streaming live hea
 
 ## Relation to XSLT streaming
 
-The cursor is a building block; the XSLT processor does not use it yet. Streamable stylesheet constructs (`xsl:source-document streamable="yes"`, streamable modes and accumulators, `xsl:stream`) run through the in-memory fallback. The optional static streamability analysis (posture and sweep, XSLT 3.0 chapter 19) is described in [streaming-analysis.md](streaming-analysis.md); it is off by default and `system-property('xsl:supports-streaming')` is `no`. Execution of streamable stylesheets through `StreamingCursor` with bounded memory is an open work package in [roadmap.md](roadmap.md).
+The cursor is the building block of the opt-in streaming execution of the XSLT processor (`XsltCompilerOptions.EnableStreaming`): `xsl:source-document streamable="yes"` bodies with consuming expressions, `xsl:for-each` over a striding select and `apply-templates` into streamable modes run on the cursor with memory bounded by the largest selected window, and everything else runs through the in-memory fallback with identical results. The design, the supported shapes, the fallback rule, the incremental result sink and the "must stream or fail" option are in [streaming-execution.md](streaming-execution.md). The optional static streamability analysis (posture and sweep, XSLT 3.0 chapter 19) is described in [streaming-analysis.md](streaming-analysis.md); it is off by default and `system-property('xsl:supports-streaming')` is `no`.
+
+## Known limitations and planned work
+
+The limits of the cursor itself are listed under "Honest limits". Further streaming shapes (`xsl:iterate`, `xsl:fork`, streamable accumulators, more expression forms), validation over the cursor and the decision to enable the analysis and streaming execution by default are planned work, see [roadmap.md](roadmap.md) and [streaming-execution.md](streaming-execution.md#8-known-limitations-and-planned-work).
