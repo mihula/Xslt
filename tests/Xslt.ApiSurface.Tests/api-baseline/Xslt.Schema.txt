@@ -117,6 +117,7 @@ Xslt.Schema.Validity | public const Xslt.Schema.Validity Invalid = 2
 Xslt.Schema.Validity | public const Xslt.Schema.Validity NotKnown = 0
 Xslt.Schema.Validity | public const Xslt.Schema.Validity Valid = 1
 Xslt.Schema.XsdSchemaCompiler | public sealed class Xslt.Schema.XsdSchemaCompiler
+Xslt.Schema.XsdSchemaCompiler | public System.Threading.CancellationToken Cancellation { get; set; }
 Xslt.Schema.XsdSchemaCompiler | public Xslt.Schema.SchemaCatalog Catalog { get; }
 Xslt.Schema.XsdSchemaCompiler | public Xslt.Schema.SchemaCompilationResult Compile()
 Xslt.Schema.XsdSchemaCompiler | public Xslt.Schema.SchemaResolver Resolver { get; set; }
