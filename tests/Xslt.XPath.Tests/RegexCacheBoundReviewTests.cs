@@ -7,7 +7,7 @@ using Xslt.XPath.Functions;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05 independent review of R4: the regex cache is bounded by the characters it holds (<c>MaxCachedCharacters</c>, 32 million, about a gigabyte of regexes at 30 bytes a character), beside the 512
+/// RT-05 independent review of R4: the regex cache is bounded by the characters it holds (<c>MaxCachedCharacters</c>, 8.4 million (2^23, F5), about 250 MB of regexes at 30 bytes a character), beside the 512
 /// entries. These pin the eviction, the accounting under concurrency, and the cost of a workload that does not fit (every call builds again, no more). The bound is lowered by reflection for the
 /// length of a test (400 000 characters), so that no test holds or allocates more than a few megabytes: the whole suite shares the machine, and timing tests of other assemblies flake when it is loaded.
 /// The cache is process-wide: these run in a serial collection, and the assertions still leave room for what an earlier test left in it.
@@ -31,7 +31,7 @@ public sealed class RegexCacheBoundReviewTests : IDisposable
     public RegexCacheBoundReviewTests(ITestOutputHelper output)
     {
         _output = output;
-        Assert.Equal(1L << 25, _realBound);   // the documented bound: 32 million characters
+        Assert.Equal(1L << 23, _realBound);   // the documented bound: 8.4 million characters (F5, 2026-11-20)
         BoundField.SetValue(null, Bound);
         Reset();
     }

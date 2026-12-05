@@ -58,7 +58,7 @@ internal static class RegexTranslator
 
     /// <summary>The translated characters held by <see cref="Cache"/>, counted beside it (design note, process.md 3: the cache is process-wide, so the bound cannot live on a per-run object).</summary>
     private static long _cachedCharacters;
-    private static long MaxCachedCharacters = 1L << 25;   // not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
+    private static long MaxCachedCharacters = 1L << 23;   // 8.4 million characters, about 250 MB (F5: measured, the workloads peak at under 1 million, see docs/security-redteam.md); not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
 
     /// <summary>The limits of the translator (see <c>Parser.MaxCost</c>), for the tests.</summary>
     internal const long MaxCost = Parser.MaxCost, MaxClassCost = Parser.MaxClassCost;
