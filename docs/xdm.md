@@ -1,6 +1,6 @@
 # XDM data model guide
 
-Namespaces: `Xslt.XPath.Xdm` (sequences, items, atomics, QName, and the tree types `XdmDocument`, `XdmNode`, `XdmTreeBuilder`; the tree types were in `Xslt.XPath.Xdm.Nodes` before NS1), `Xslt.XPath.Xdm.Streaming` (see [streaming.md](streaming.md)). All samples below were compiled and run; the output shown is real.
+Namespaces: `Xslt.XPath.Xdm` (sequences, items, atomics, QName, and the tree types `XdmDocument`, `XdmNode`, `XdmTreeBuilder`), `Xslt.XPath.Xdm.Streaming` (see [streaming.md](streaming.md)). All samples below were compiled and run; the output shown is real.
 
 ## Items and sequences
 
@@ -184,7 +184,7 @@ Comparison of timezone-less dates uses `DynamicContext.ImplicitTimezoneMinutes` 
 - `XdmNode`: handle onto an immutable `XdmDocument` (see below). Equality is by (document, index).
 - `StreamNode`: handle onto a streaming cursor; see [streaming.md](streaming.md).
 
-Typed values: elements, attributes, text and the document atomize to `xs:untypedAtomic`; comments and processing instructions to `xs:string`. The string value of an element or document is the concatenation of its descendant text nodes.
+Typed values: elements, attributes, text and the document atomize to `xs:untypedAtomic`; comments and processing instructions to `xs:string`. Trees built without a schema are always untyped; nodes of a tree validated by the schema layer carry a type annotation and a nilled flag, and their typed value is derived from the annotation (list types give several values, nilled elements none; see [schema-design.md](schema-design.md)). The string value of an element or document is the concatenation of its descendant text nodes.
 
 ### Parsing and building trees
 

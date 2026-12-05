@@ -1,6 +1,6 @@
 # XQuery 3.1 implementation notes
 
-Detail document behind [spec-coverage.md](spec-coverage.md): what the `Xslt.XQuery` package supports, the choices the specification leaves to the implementation, and the known deviations. The design and the task history are in [xquery-design.md](xquery-design.md); the numbers are in the generated [conformance.md](conformance.md) (section "XQuery 3.1"). "Supported" means implemented and exercised by the unit tests (`tests/Xslt.XQuery.Tests`) and the QT3 run.
+Detail document behind [spec-coverage.md](spec-coverage.md): what the `Xslt.XQuery` package supports, the choices the specification leaves to the implementation, and the known deviations. The design is in [xquery-design.md](xquery-design.md); the numbers are in the generated [conformance.md](conformance.md) (section "XQuery 3.1"). "Supported" means implemented and exercised by the unit tests (`tests/Xslt.XQuery.Tests`) and the QT3 run.
 
 ## Conformance summary
 
@@ -16,7 +16,7 @@ Measured with `Qt3Runner --xquery 31` (QT3 catalog, 31,821 test cases, baseline 
 | XQuery-only tests passing | 8,281, 99.90 % |
 | Skipped (out of scope or unsupported optional feature) | 1,484 |
 
-The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema import, static typing and XQuery 1.0-only tests are out of scope); the design counted 8,292 in-scope XQuery-only tests, the run classifies 8,289 of them into the XQuery buckets. Against that bar the measured rate is 99.90 %, and 99.97 % over everything that runs. The XPath gates are unchanged by the XQuery work (`--xpath 31` 22,049 passes, `--xpath 20` 15,212). The 1,484 skips: schema import and validation (about 1,140 with the schema environments and typed data), static typing (75), XQuery 1.0-only tests (about 130), XML 1.1, XSD 1.0, non-codepoint collation, and tests for processors that lack `fn:load-xquery-module` or serialization (`satisfied="false"`).
+The acceptance bar is 95 % of the in-scope XQuery tests (schema import, static typing and XQuery 1.0-only tests are out of scope); the measured rate is 99.90 % of the XQuery-only tests and 99.97 % over everything that runs. The baseline file is the authority for the numbers, and the XPath gates (`--xpath 20|30|31`) are independent of the XQuery front end. The skips: schema import and validation (about 1,140 with the schema environments and typed data), static typing (75), XQuery 1.0-only tests (about 130), XML 1.1, XSD 1.0, non-codepoint collation, and tests for processors that lack `fn:load-xquery-module` or serialization (`satisfied="false"`).
 
 ## API
 
@@ -58,7 +58,7 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 | Default collation | The Unicode codepoint collation and the other collations of the shared F&O library; `declare default collation` with a URI the engine does not know is XQST0038. |
 | Unicode, XML versions | XML 1.0 fifth edition character rules; XML 1.1 documents are not processed. Unicode data version is that of .NET. |
 | Decimal | `xs:decimal` is a .NET `decimal` (28 to 29 digits) with big-integer `xs:integer`; the arbitrary-precision decimal feature is not provided. |
-| Dates | The reference date for `xs:time` conversions with a place is 1970-01-01 (winter time); see the XQ9c notes in the design. |
+| Dates | The reference date for `xs:time` conversions with a place is 1970-01-01 (winter time, so `America/New_York` gives EST). |
 | Output method in `declare option` | `output:*` options are validated at compile time (XQST0108, XQST0109, XQST0110, XQST0119) and resolved at serialization time (SEPM0004, SEPM0009, SEPM0016). |
 | Implementation-specific options | `declare option` with a namespace that the engine does not know is ignored, as the specification requires. |
 
@@ -69,7 +69,7 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 - **Visibility.** `%private` variables and functions are visible only inside their module (XPST0017 / XPST0008 from outside); imported functions and variables run in the static context of the declaring module (namespaces, base URI, decimal formats, default collation).
 - **Errors.** XQST0034, 0047, 0048, 0049, 0054, 0059, 0093, 0094, 0113, XQDY0054 are raised as the specification describes.
 - **Base URI.** The static base URI of a main module is `XQueryCompiler.StaticBaseUri` (set it to the location of the query text) unless the prolog says `declare base-uri`; it is the base of `fn:doc`, `fn:static-base-uri` and relative module hints. The static base URI of a library module is its location (from the resolver, or the loaded file URI). A function item made from `fn:static-base-uri#0` or `fn:function-lookup` carries the static context of the place that created it.
-- **Documents.** `fn:doc` and `fn:collection` use `XQueryContext.DocumentResolver` / `CollectionResolver` (trusted); without one the policy applies, and without a policy the legacy behaviour of [security.md](security.md) (SEC8 and the switch for SEC10) holds.
+- **Documents.** `fn:doc` and `fn:collection` use `XQueryContext.DocumentResolver` / `CollectionResolver` (trusted); without one the policy applies, and without a policy the access rules for policy-less XPath-only and XQuery evaluation described in [security.md](security.md) apply.
 
 ## Serialization
 
@@ -81,7 +81,7 @@ The acceptance bar of the roadmap is 95 % of the in-scope XQuery tests (schema i
 
 ## Host extension functions
 
-`XQueryCompiler.ExtensionFunctions` takes an `ExtensionFunctionSet` (the same object XPath and XSLT hosts use; guide: [extension-functions.md](extension-functions.md#using-the-set-from-xquery)), so registered C# functions are callable as `acme:slug($s)`. `declare function ns:f($x) external;` binds by name and arity to the set; with no binding it is the static error XPST0017. Imported library modules inherit the set. A module loaded by `fn:load-xquery-module` inherits only the functions flagged `VisibleInDynamicEvaluation` (the `xsl:evaluate` rule); a module loaded from an XSLT run gets none. The default (no set) allocates nothing and behaves as before. Tests: `tests/Xslt.XQuery.Tests/EX6ExtensionFunctionTests.cs`.
+`XQueryCompiler.ExtensionFunctions` takes an `ExtensionFunctionSet` (the same object XPath and XSLT hosts use; guide: [extension-functions.md](extension-functions.md#using-the-set-from-xquery)), so registered C# functions are callable as `acme:slug($s)`. `declare function ns:f($x) external;` binds by name and arity to the set; with no binding it is the static error XPST0017. Imported library modules inherit the set. A module loaded by `fn:load-xquery-module` inherits only the functions flagged `VisibleInDynamicEvaluation` (the `xsl:evaluate` rule); a module loaded from an XSLT run gets none. The default (no set) allocates nothing and behaves as before. Tests: `tests/Xslt.XQuery.Tests/ExtensionFunctionTests.cs`.
 
 ## Security policy integration
 
@@ -99,8 +99,14 @@ The eight failures of the QT3 run, all kept as documented exceptions (the genera
 Further limits and deviations:
 
 - **XQuery 1.0 mode** is not implemented. 144 tests marked XQuery 1.0-only are skipped. The version strings `1.0` and `3.0` are accepted and evaluated with 3.1 semantics, so a 1.0 query that depends on a 1.0-only behaviour (for example the 1.0 rules for `xs:untypedAtomic` function conversion, or the XQuery 1.0 grammar restrictions) may behave differently.
-- **Static typing** is out of scope as decided in the design (section 1); tests needing it are skipped, not failing. **Schema import and `validate`** are skipped at the default level (XQST0009 / XQST0075 without a schema-aware context) and run only at the `--schema` level.
+- **Static typing** is out of scope (see [xquery-design.md](xquery-design.md)); tests needing it are skipped, not failing. **Schema import and `validate`** are skipped at the default level (XQST0009 / XQST0075 without a schema-aware context) and run only at the `--schema` level.
 - **Error recovery.** The global variable initialiser is evaluated lazily on first use; its error is not caught by a `try` around that use (matches the QT3 expectation).
 - **Shared-function behaviour.** `fn:json-doc` does not reject XML-invalid characters (F&O 3.1 14.7.2); `fn:format-dateTime` and `fn:format-time` with a place use the .NET time-zone database and a two-letter country code only for common zones.
 - **Stack depth.** Deep recursion of user functions is limited by the host thread stack (the QT3 runner uses a 64 MB worker stack for `fn-format-number` `numberformat121`/`122`, which recurse 5,000 levels); the execution budget (`MaxSteps`) is the portable guard.
 - **QT3 runner caveat.** `assert-eq`, `assert-deep-eq` and `assert` are evaluated by the engine itself, so an engine bug can change a verdict (see [testing.md](testing.md)).
+- **Loaded modules.** A function item created by a variable initializer of a module loaded with `fn:load-xquery-module` and returned in the `variables` map runs in the caller's context, not in the module; the entries of the `functions` map are bound to the module instance. Schema import inside loaded modules is not supported.
+- **Schema location hints.** `import schema ... at` hints are parsed but not read; the host supplies the schema ([schema-design.md](schema-design.md)).
+
+## Planned
+
+A public XQuery invocation hook for XSLT hosts (running an XQuery string inside a stylesheet) and shared node construction with XSLT are described in [xquery-design.md](xquery-design.md#6-planned).

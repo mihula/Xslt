@@ -5,8 +5,8 @@ README.md | 2 | 8ad1dc351a68760a | using Xslt.Transform;
 README.md | 3 | e511f40e0afdaadd | var total = XPathExpression.Compile("sum(/library/book/price)");
 README.md | 4 | 6d4d265b74e2f868 | var sc = StaticContext.Default.WithVariableNames("minYear");
 README.md | 5 | ba917dbe058dd5a1 | XdmSequence r = XPathExpression.Compile("(1, 2.5, 'x', //book[1])").Evaluate(doc.Root);
-docs/extension-functions-design.md | 1 | 1f17f0c652df9300 | // Build once, immutable and thread-safe afterwards.
-docs/extension-functions-design.md | 2 | 4a17a7c908e472ac | [XPathNamespace("urn:acme:fn")]
+docs/extension-functions-design.md | 1 | f0758a53134efc97 | // Built once, immutable and thread-safe afterwards.
+docs/extension-functions-design.md | 2 | babda459ab38ec02 | [XPathNamespace("urn:acme:fn")]
 docs/extension-functions.md | 1 | c6f5ee06ee399f03 | var ext = new ExtensionFunctionSetBuilder()
 docs/extension-functions.md | 2 | 9be2e35327eee787 | StaticContext context = StaticContext.CreateBuilder()
 docs/extension-functions.md | 3 | 70aca221df09a151 | var set = new ExtensionFunctionSetBuilder()
