@@ -6,6 +6,8 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ### RT-05 follow-ups (2026-11-20)
 
+- **Decided and documented (SECREV2-7, owner 2026-11-20: keep).** An empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy` (every protection off); `XsltCompilerOptions.Security = new SecurityPolicyBuilder { AllowNetwork = true }` replaces the `Restricted` default by Legacy plus that one tweak. The behaviour is unchanged and now stated in the README security section, docs/security.md, the XML doc of `SecurityPolicyBuilder`, docs/api-review.md section 8 (decision record) and docs/security-review-2.md; pinned by `CompileApiTests.AnEmptyBuilderWithOneTweak_ReplacesTheRestrictedDefault_ByLegacyPlusTheTweak`. No API change.
+
 - **Fixed (RT-05-R7 remainder):** `StreamingCursor` returns its pooled char buffers (text buffer, also the old one when it grows, and the 256-char attribute scratch) to `ArrayPool<char>.Shared` cleared (`clearArray: true`), so document text does not reach the next renter. Test: `StreamingCursorPoolTests` (red without the fix). Cost: no allocation change (the call does not allocate), time within noise (a micro measurement of create, read to the end, dispose: 1.83 microseconds per tiny document with and without; 0.57 ms against 0.63 ms for a 2000-element document, noise in either direction). `quick --compare`: 0 regressions (the quick profile has no streaming scenario; `st-tiny-transforms-300` +0.95 percent is the longer working-directory path of the worktree, see benchmarking.md).
 
 ### RT-05 independent review of R4 and R5: three families the cost rule did not charge, uncleared pooled buffers (2026-11-19)

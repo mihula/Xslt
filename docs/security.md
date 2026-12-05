@@ -115,7 +115,7 @@ The "Default" column is the value of the property on a fresh `new SecurityPolicy
 
 `SecurityPolicyBuilder` is a mutable builder; `Build()` freezes it into an immutable `SecurityPolicy` (namespace `Xslt.XPath`, formerly `Xslt.XPath.Security`) with `Dtd`, `Read`/`Write` (`UriPolicy`), `Limits`, `Features` and `Redaction`;
 
-`SecurityPolicyBuilder` (formerly `XsltSecurityOptions`, in `Xslt.XPath`, usable by XSLT, XQuery and schema loading alike) keeps the semantics of its predecessor: an empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy`, not `Restricted`. Start from `SecurityPolicyBuilder.Restricted` (equivalent to `SecurityPolicyBuilder.From(SecurityPolicy.Restricted)`) for untrusted input. Whether an empty builder should start from `Restricted` is an open owner decision (SECREV2-7); the behaviour is kept and documented, see "An empty builder is Legacy (SECREV2-7)" below.
+`SecurityPolicyBuilder` (formerly `XsltSecurityOptions`, in `Xslt.XPath`, usable by XSLT, XQuery and schema loading alike) keeps the semantics of its predecessor: an empty `new SecurityPolicyBuilder()` equals `SecurityPolicy.Legacy`, not `Restricted`. Start from `SecurityPolicyBuilder.Restricted` (equivalent to `SecurityPolicyBuilder.From(SecurityPolicy.Restricted)`) for untrusted input. **An empty builder is Legacy, by owner decision (2026-11-20, SECREV2-7): the behaviour is kept and documented.** See "An empty builder is Legacy (SECREV2-7)" below.
 `SecurityPolicyBuilder.From(policy)` / `ToBuilder()` go back (`Clone()` stays as a compatibility alias). `DtdMode` and `FileAccessMode` live in the `Xslt.XPath` assembly and, since the naming pass (api-review step 10), in the namespace `Xslt.XPath` like the rest of the policy (they were in `Xslt.Transform` before the naming pass and in `Xslt.XPath.Security` before NS1).
 Presets: `SecurityPolicy.Legacy` (the defaults before SEC10a; the migration preset), `SecurityPolicy.Permissive` (trusted input and conformance runners, `SecurityPolicyBuilder.Permissive`)
 and `SecurityPolicy.Restricted` (the secure preset: internal DTD subset, reads below the base directories, no result-document files, `xsl:evaluate` and `fn:transform` off, limits and redaction set; limits include `MaxSteps`, `WallClockTimeout`, `MaxStringLength` and `MaxSequenceLength` since S1).
@@ -378,7 +378,7 @@ Per scenario (third run, minimum-based, ON; allocated bytes of one run ON agains
 
 ## An empty builder is Legacy (SECREV2-7)
 
-**Behaviour (unchanged, by recommendation of the review; the owner has not decided otherwise).** `new SecurityPolicyBuilder()` is `Legacy`: every protection off (no limits, no redaction, `xsl:evaluate`, `fn:transform` and result-document files on). Only `XsltCompilerOptions.Security` and a `null` policy start from `Restricted`. So the obvious "configure one thing" pattern is the unsafe one:
+**Decision (owner, 2026-11-20): keep and document. Behaviour unchanged.** Pinned by `CompileApiTests.AnEmptyBuilderWithOneTweak_ReplacesTheRestrictedDefault_ByLegacyPlusTheTweak` and `Presets_EqualTheirBuiltBuilders`. `new SecurityPolicyBuilder()` is `Legacy`: every protection off (no limits, no redaction, `xsl:evaluate`, `fn:transform` and result-document files on). Only `XsltCompilerOptions.Security` and a `null` policy start from `Restricted`. So the obvious "configure one thing" pattern is the unsafe one:
 
 ```text
 // UNSAFE: replaces the Restricted default by an empty (= Legacy) builder with one tweak
@@ -389,7 +389,7 @@ var good = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Restricted
 good.Security.AllowedDirectories.Add("/data/shared");      // the default already is Restricted
 ```
 
-Rule of thumb: assigning `new SecurityPolicyBuilder(...)` to `Security` means "I take over everything"; for untrusted input always begin with `SecurityPolicyBuilder.Restricted`. The same warning is in the XML documentation of `SecurityPolicyBuilder`, in the CHANGELOG and in [security-review-2.md](security-review-2.md). A change of this default (obsoleting the constructor or starting from `Restricted`) would be a breaking change and remains an owner decision.
+Rule of thumb: assigning `new SecurityPolicyBuilder(...)` to `Security` means "I take over everything"; for untrusted input always begin with `SecurityPolicyBuilder.Restricted`. The same warning is in the XML documentation of `SecurityPolicyBuilder`, in the CHANGELOG and in [security-review-2.md](security-review-2.md). A change of this default (obsoleting the constructor or starting from `Restricted`) would be a breaking change; the owner decided on 2026-11-20 not to make it (record: [api-review.md](api-review.md) section 8).
 
 ## Edge-case catalogue and enforced limits (SECTEST1)
 

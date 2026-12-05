@@ -110,6 +110,19 @@ public class CompileApiTests
         Assert.NotEqual(SecurityPolicy.Restricted, SecurityPolicy.Legacy);
     }
 
+    /// <summary>SECREV2-7, kept and documented (owner decision 2026-11-20): assigning an empty builder with one tweak replaces the Restricted default by Legacy plus that tweak. Pinned so that a change is a conscious one.</summary>
+    [Fact]
+    public void AnEmptyBuilderWithOneTweak_ReplacesTheRestrictedDefault_ByLegacyPlusTheTweak()
+    {
+        Assert.Equal(SecurityPolicy.Restricted, new XsltCompilerOptions().Security.Build());   // the default is Restricted
+        var options = new XsltCompilerOptions { Security = new SecurityPolicyBuilder { AllowNetwork = true } };
+        var policy = options.Security.Build();
+        Assert.NotEqual(SecurityPolicy.Restricted, policy);
+        Assert.Equal(new SecurityPolicyBuilder { AllowNetwork = true }.Build(), policy);
+        Assert.Equal(SecurityPolicy.Legacy, new SecurityPolicyBuilder().Build());
+        Assert.Equal(SecurityPolicy.Legacy.Limits, policy.Limits);   // no limits, as in Legacy
+    }
+
     // ---------------------------------------------------------------- overloads
 
     private static string Run(XsltExecutable exe) { var t = exe.CreateTransformation(); t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root; var r = t.Transform(); return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters()); }
