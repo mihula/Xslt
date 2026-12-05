@@ -45,12 +45,9 @@ docs/features.md | 1 | f22b1ea364fab089 | var sc = StaticContext.Default.WithLan
 docs/features.md | 2 | 18c060d148d9da04 | // both at XPath31, evaluated with any context node
 docs/features.md | 3 | ff1a8167fceca98a | var executable = new XsltCompiler().Compile(new Uri("file:///s.xsl"), stylesheetStream);   // once
 docs/features.md | 4 | 2b0fba98536d969b | var options = new XsltCompilerOptions { AllowDynamicEvaluation = false };
-docs/lim-carrier-design.md | 1 | 0d4022a39593187f | // src/Xslt.XPath/Security/RunCarrier.cs (new, internal)
-docs/lim-carrier-design.md | 2 | c563e9045f488f66 | // src/Xslt.XPath/Evaluation/HostServices.cs (new, internal)
-docs/security-task-suggestion.md | 1 | 7b94980068d4e2af | var options = new XsltExecutionOptions
-docs/security.md | 1 | 62aa976d8d666056 | // Trusted stylesheets and documents, the behaviour of every version before SEC10a:
-docs/security.md | 2 | 2b573c4a88bf76f6 | // trusted XPath: read any local file as before
-docs/security.md | 3 | e2bb51298cbcead1 | // the policy of the transformation ...
+docs/security.md | 1 | 64d225ad0a469043 | // Trusted stylesheets and documents, every protection off:
+docs/security.md | 2 | e2bb51298cbcead1 | // the policy of the transformation ...
+docs/security.md | 3 | 52c60456df24afca | // trusted XPath: read any local file
 docs/streaming-analysis.md | 1 | 297e016fe786c0b0 | // src/Xslt.Transform/XsltCompilerOptions.StreamabilityAnalysis.cs
 docs/streaming.md | 1 | 2fbdc25b1fc13460 | using Xslt.XPath.Xdm;
 docs/streaming.md | 2 | f52f74079498ecd6 | using (var c = StreamingCursor.FromString(xml))

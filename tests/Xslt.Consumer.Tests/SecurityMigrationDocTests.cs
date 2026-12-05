@@ -52,16 +52,6 @@ public class SecurityMigrationDocTests
     }
 
     [Fact]
-    [DocSample("CHANGELOG.md", 1)]
-    public void Changelog_OptOutSnippet()
-    {
-        var options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
-        Assert.Equal("2", Run(options));
-        options = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Permissive };
-        Assert.Equal("2", Run(options));
-    }
-
-    [Fact]
     [DocSample("docs/security.md", 2)]
     public void XPathAndXQuery_DefaultAccessRules_AndTheMigrationSnippet_SEC10b()
     {

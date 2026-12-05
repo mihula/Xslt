@@ -25,9 +25,6 @@ public class DocSamplesCoverageTests
     {
         [("docs/extension-functions-design.md", 1)] = "design sketch: uses undefined host types (Slugger, NodePath, repo, Customer); the user guide has the compiled version",
         [("docs/extension-functions-design.md", 2)] = "design copy of the AcmeFunctions class of the user guide (ITaxService undefined); the guide's block is mirrored",
-        [("docs/lim-carrier-design.md", 1)] = "design sketch of internal types (RunCarrier), not a consumer sample",
-        [("docs/lim-carrier-design.md", 2)] = "design sketch of internal types (HostServices), not a consumer sample",
-        [("docs/security-task-suggestion.md", 1)] = "a proposal: XsltExecutionOptions and XsltSecurityPolicy do not exist (the implemented shape is SecurityPolicyBuilder, see docs/security.md)",
         [("docs/streaming-analysis.md", 1)] = "a one-line declaration excerpt of a source file, not a sample",
     };
 
