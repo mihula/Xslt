@@ -2,7 +2,7 @@
 
 Detail document behind [spec-coverage.md](spec-coverage.md) (which says what is available per specification): the XSLT 2.0 instruction, declaration and function inventory, XSLT 3.0 additions, implementation-defined choices, known limits, the test runner profile and the documented failures of the XSLT 2.0 conformance gate. The design is in [xslt-architecture.md](xslt-architecture.md); the measured conformance (passing, failing and not-run counts per area and test set, XSLT 2.0 gate) is the generated [xslt-status.md](xslt-status.md). The "Documented failures" section covers the XSLT 2.0 gate (`--xslt 20`) only; the failures of the XSLT 3.0 level are listed per run in `xslt-results-30/failures-summary.md` (generated, not committed).
 
-Everything in the first sections was checked against the source, not against intentions: the instruction and declaration lists against `Compilation/InstructionRegistry.cs`, the function lists against the `RegisterFn` calls in `Functions/`, the system properties against `Functions/Xslt/SystemFunctions.cs`.
+The instruction and declaration lists mirror `Compilation/InstructionRegistry.cs`, the function lists the `RegisterFn` calls in `Functions/`, and the system properties `Functions/Xslt/SystemFunctions.cs`.
 
 ## Scope
 
@@ -14,7 +14,7 @@ Registered in `InstructionRegistry` (these are what `element-available()` report
 
 `xsl:analyze-string`, `xsl:apply-imports`, `xsl:apply-templates`, `xsl:attribute`, `xsl:call-template`, `xsl:choose`, `xsl:comment`, `xsl:copy`, `xsl:copy-of`, `xsl:document`, `xsl:element`, `xsl:for-each`, `xsl:for-each-group`, `xsl:if`, `xsl:message`, `xsl:namespace`, `xsl:next-match`, `xsl:number`, `xsl:perform-sort`, `xsl:processing-instruction`, `xsl:result-document`, `xsl:sequence`, `xsl:sort`, `xsl:text`, `xsl:value-of`, `xsl:variable`.
 
-Handled by their parent instruction rather than registered: `xsl:when` and `xsl:otherwise` (in `xsl:choose`), `xsl:matching-substring` and `xsl:non-matching-substring` (in `xsl:analyze-string`), `xsl:with-param` (in `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`), `xsl:param` (templates, functions), `xsl:sort` (also in `xsl:for-each`, `xsl:apply-templates`, `xsl:for-each-group`, `xsl:perform-sort`) and `xsl:fallback`. Literal result elements and attribute value templates are of course supported (text value templates are XSLT 3.0 and are not).
+Handled by their parent instruction rather than registered: `xsl:when` and `xsl:otherwise` (in `xsl:choose`), `xsl:matching-substring` and `xsl:non-matching-substring` (in `xsl:analyze-string`), `xsl:with-param` (in `xsl:apply-templates`, `xsl:call-template`, `xsl:apply-imports`, `xsl:next-match`), `xsl:param` (templates, functions), `xsl:sort` (also in `xsl:for-each`, `xsl:apply-templates`, `xsl:for-each-group`, `xsl:perform-sort`) and `xsl:fallback`. Literal result elements and attribute value templates are supported; text value templates are an XSLT 3.0 feature (below).
 
 `xsl:fallback` is honoured in forwards-compatible mode and for extension instructions (a namespace in `extension-element-prefixes`: the fallback children, otherwise XTDE1450 at run time).
 
@@ -31,7 +31,7 @@ Handled by their parent instruction rather than registered: `xsl:when` and `xsl:
 | XSLT 2.0 | `current`, `current-group`, `current-grouping-key`, `key`, `document`, `format-number`, `format-date`, `format-time`, `format-dateTime`, `generate-id`, `system-property`, `element-available`, `function-available`, `type-available`, `unparsed-entity-uri`, `unparsed-entity-public-id`, `unparsed-text`, `unparsed-text-available`, `regex-group` |
 | XSLT-aware replacements of F&O functions | `base-uri` (honours `xml:base` per element) and `document-uri`; `doc`, `collection`, `id` and `idref` are the F&O functions, and `doc` and `collection` go through the transformation's document and collection resolvers |
 | Extra | `current-output-uri` (XSLT 3.0 function) |
-| XPath 2.0 / F&O 2.0 | all of them; 15 212 of the 15 369 in-scope QT3 tests pass, the rest are optional features (see [qt3-status.md](qt3-status.md)) |
+| XPath 2.0 / F&O 2.0 | all of them; the QT3 XPath 2.0 gate passes every test the engine can run, the rest need optional features (see [qt3-status.md](qt3-status.md)) |
 | User-defined | `xsl:function` (with `as`, overloading by arity) |
 
 `system-property()` answers (in 3.0 mode, the default) `xsl:version` = `3.0`, `xsl:xpath-version` = `3.1`, `xsl:supports-dynamic-evaluation` = `yes` (`no` when `AllowDynamicEvaluation` is off) and `xsl:supports-higher-order-functions` = `yes`; in 2.0 mode `2.0`, `2.0`, `no` and no value. In both modes: `xsl:vendor` = `Xslt.Transform`, `xsl:product-name`, `xsl:product-version`, `xsl:is-schema-aware` = `no`, `xsl:supports-serialization` = `yes`, `xsl:supports-backwards-compatibility` = `yes`, `xsl:supports-namespace-axis` = `yes`, `xsl:supports-streaming` = `no`, `xsl:xsd-version` = `1.0`; every other name gives the empty string. `function-available('exsl:node-set')` and every other extension function is false.
@@ -45,7 +45,7 @@ XSLT 2.0 leaves these to the implementation (appendix D of the specification). C
 | Ambiguous template rule match | The last matching rule in the stylesheet wins (the XSLT 3.0 default); `XsltCompilerOptions.OnMultipleMatch = Fail` raises XTRE0540 instead. The runner sets it from the test's `on-multiple-match` dependency. |
 | Collations | The codepoint collation is the default. Built in: the codepoint collation, `html-ascii-case-insensitive` and the UCA URIs (`http://www.w3.org/2013/collation/UCA?...`) mapped onto .NET culture comparison (`lang`, `strength`, `caseFirst=upper`, `caseLevel`, `numeric=yes`, `alternate`; `backwards`, `normalization`, `maxVariable` and `reorder` are accepted and ignored). `xsl:sort` without a `collation` uses `lang` and `case-order` through the same mapping. An unknown collation is XTDE1035 (sort) or FOCH0002. `default-collation` lists are honoured (XTSE0125 when none is supported). |
 | Numbering (`xsl:number`, `format-number`) | Format tokens: any Unicode decimal digit family with minimum width, `a`/`A`, `i`/`I` (decimal above 99 999), `w`/`W`/`Ww`, ordinals, the circled and parenthesized digit sequences and Greek alphabetic numbering of the suite; anything else, and numbers out of a sequence's range, use `1`. Languages: English and German complete, Italian ordinals 1 to 10, every other language (and an empty `lang`) falls back to English. Ordinals follow the "inflection" and the "CLDR" naming schemes. |
-| Decimal arithmetic | `xs:integer` is 64-bit, `xs:decimal` is `System.Decimal` (28 digits; the specification demands 18). `format-number` formats from exact digit strings, so the picture can be longer than that. |
+| Decimal arithmetic | `xs:integer` is unbounded (`long` on the fast path, `BigInteger` beyond) and `xs:decimal` is exact (`System.Decimal` up to 28 digits, `BigInteger` and scale beyond); `div` keeps 28 significant digits (the specification demands 18). `format-number` formats from exact digit strings. |
 | Dates | `format-date`, `format-time`, `format-dateTime`: default language English, default calendar AD; calendars AD and ISO (any other designator falls back to AD with a `[Calendar: AD]` prefix); the fallback language is announced with `[Language: en]`; Monday is day 1; `[W]` is the ISO week of the year, `[w]` applies the ISO rule to the month; the default for `Z`/`z` is `01:01`; fractional seconds round half to even; timezone names fall back to the numeric form; names are abbreviated to the longest conventional abbreviation that fits the width. Negative years, years above 9999 and year zero are accepted (XML Schema 1.1 semantics). |
 | Indentation | `indent="yes"` writes two spaces per level and a newline after the XML declaration and the DOCTYPE; an element with text children (mixed content) is written without added whitespace. |
 | Serialization methods | xml, xhtml, html (HTML 4.01) and text. Method detection from the first element when none is given (`html` in no namespace gives html, in the XHTML namespace xhtml). Version 1.0 principal stylesheets never auto-detect XHTML. |
@@ -58,7 +58,7 @@ XSLT 2.0 leaves these to the implementation (appendix D of the specification). C
 | `unparsed-text` | The host's resolver or `file:` URIs; UTF-8 by default with byte order mark detection; FOUT1170/FOUT1190; results are cached per transformation. |
 | Messages | The message handler receives the string value of the message (markup is not delivered); `terminate="yes"` ends the transformation with XTMM9000. |
 | `generate-id` | `d<docId>n<index>` (namespace nodes add `ns<prefix>`). |
-| Stack depth | Templates recurse on the native stack; `Transform()` runs on a worker thread with a 256 MB stack. |
+| Stack depth | Templates recurse on the native stack; `Transform()` runs on a pooled worker thread with a 256 MB stack (reserved address space; pages are committed when touched). |
 | Extension elements | None are implemented (not planned); they compile to their `xsl:fallback` children or to an instruction that raises XTDE1450 when evaluated. Calls of unknown functions outside the standard namespace in backwards-compatible mode raise XTDE1425 when evaluated (registered host functions are called normally). |
 | `use-when` | Evaluated without focus; `system-property`, `element-available`, `function-available`, `type-available` are answered from compile-time knowledge; `doc-available` and `unparsed-text-available` are false. |
 
@@ -66,17 +66,17 @@ XSLT 2.0 leaves these to the implementation (appendix D of the specification). C
 
 | Area | Limit |
 | --- | --- |
-| Schema awareness | Opt-in. With `XsltCompilerOptions.EnableSchemaAwareness` (and an optional `SchemaSet`) `xsl:import-schema`, `xsl:validate`, `validation`/`type` and typed values are implemented; with the option off (the default) `xsl:import-schema` is XTSE1650, `type` attributes and any validation other than `strip` are rejected (XTSE1660), and typed-value behaviour is that of untyped data. Streaming validation is deferred and XSD 1.1 is not supported ([roadmap](roadmap.md#schema-awareness-and-xsd-validation), [schema-design.md](schema-design.md)). Tests that need the schema level run only in the `--schema` runner level. |
-| XML 1.1 | Not supported (`undeclare-prefixes` namespace undeclarations are never written; XML 1.1 documents are not read). Bucket B. |
-| Streaming | Streamable constructs run in memory (the fallback); `xsl:mode streamable`, `xsl:source-document streamable` and `xsl:accumulator streamable` are accepted but the source tree is built. The opt-in `EnableStreaming` option runs a few constructs on the streaming cursor ([streaming-execution.md](streaming-execution.md)); the static streamability analysis is optional and off by default ([streaming-analysis.md](streaming-analysis.md)). |
+| Schema awareness | Opt-in. With `XsltCompilerOptions.EnableSchemaAwareness` (and an optional `SchemaSet`) `xsl:import-schema`, `xsl:validate`, `validation`/`type` and typed values are implemented; with the option off (the default) `xsl:import-schema` is XTSE1650, `type` attributes and any validation other than `strip` are rejected (XTSE1660), and typed-value behaviour is that of untyped data. Validation of streamed documents and XSD 1.1 are not supported ([roadmap](roadmap.md#schema-awareness-and-xsd-validation), [schema-design.md](schema-design.md)). Tests that need the schema level run only in the `--schema` runner level. |
+| XML 1.1 | Not supported (`undeclare-prefixes` namespace undeclarations are never written; XML 1.1 documents are not read). |
+| Streaming | Streamable constructs run in memory (the fallback); `xsl:mode streamable`, `xsl:source-document streamable` and `xsl:accumulator streamable` are accepted but the source tree is built. The opt-in `EnableStreaming` option runs some constructs on the streaming cursor and, through `TransformTo`, serializes the result incrementally ([streaming-execution.md](streaming-execution.md)); the static streamability analysis is optional and off by default ([streaming-analysis.md](streaming-analysis.md)). |
 | XSLT 3.0 | Everything except complete streaming execution (partial, opt-in), `xsl:import-schema` and schema-aware processing is registered (see the 3.0 additions above). Where 2.0 and 3.0 differ and 3.0 is a superset, the engine follows 3.0 by default; `XsltCompilerOptions.ProcessorVersion = Xslt20` (used by the 2.0 conformance run) applies the 2.0 rules instead (table in [xslt-architecture.md](xslt-architecture.md#xslt-20-versus-30-behaviour)). |
 | Serialization | `json` and `adaptive` methods exist for 3.0; no full HTML5 rules, no XML 1.1 output. |
 | Base URI of copies | A copied element gets a per-tree override of the original's base URI (the XDM itself keeps one base URI per document). External-entity base URIs are not tracked (resolve-uri-021). |
 | Unparsed entities | The XDM tree has no DTD data, so the declarations are re-read from the file the document was loaded from. |
 | Messages | The handler gets a string, so a test that inspects the markup of a message cannot pass. |
 | Extension functions | Only those the host registers (`XsltCompilerOptions.ExtensionFunctions`, [extension-functions.md](extension-functions.md)); no EXSLT, no `saxon:`. Without a set `function-available` is false for every extension name. `function-available` is true for registered names and arities, also in `use-when`, but a call in `use-when` is allowed only for deterministic functions that do not use the focus (otherwise `XEXT0003`); `xsl:evaluate` sees only functions marked `VisibleInDynamicEvaluation`; `fn:transform` nested runs get none. |
-| Unicode data | Character class tests (`\p{..}`, `\w`) follow the .NET Unicode version (16.0 declared in the runner's `SupportTable`), not the version a test was written for. |
-| Performance | Unmeasured (roadmap: benchmarking and optimization); `misc/unicode-90` is excluded from the baseline runs because its verdicts depend on machine load (the generated documents are 6 to 54 MB). |
+| Unicode data | Character category tests (`\p{..}`, `\w`) use static tables pinned to Unicode 9.0 ([xpath-support.md](xpath-support.md#regular-expressions)), not the version a test was written for; case mapping and normalization use the .NET runtime's data. |
+| Performance | Measured by `tools/Benchmarks` ([benchmarking.md](benchmarking.md)). The conformance set `misc/unicode-90` is excluded from the baseline runs because its verdicts depend on machine load (the generated documents are 6 to 54 MB). |
 
 ## Test runner profile
 
@@ -86,16 +86,17 @@ The runner decides whether an optional dependency of a test is met from `Support
 | --- | --- |
 | `supported_calendars_in_date_formatting_functions` | AD and ISO supported; `CB` is not, so `format-date-en-033` (requires `CB` absent) runs |
 | `default_calendar_in_date_formatting_functions` | AD |
-| `maximum_number_of_decimal_digits` | up to 28 (System.Decimal); tests that need 30, 50, 60 or 101 are not run. Two of them passed before the rule existed (`format-number-048`, `number-0807`: `format-number` works on exact digit strings); they are skipped anyway, because the catalog says they need more digits than the engine's `xs:decimal` has |
-| `unicode-version` | supported when the engine's data (16.0) is at least the requested version; the effect of newer data on the results is documented below (category Unicode data version) instead of hiding the tests |
+| `maximum_number_of_decimal_digits` | any value: `xs:decimal` is exact and unbounded, so every digit count is met |
+| `unicode-version` | supported when the engine's data (declared as 16.0, the .NET runtime's) is at least the requested version; where the pinned Unicode 9.0 category tables differ from the version a test was written for, the failure is documented below (category Unicode data version) instead of hiding the test |
 | `languages_for_numbering` | `en`, `de`, `it` |
 | `default_language_for_numbering` | `en` |
 | `default_output_encoding` | UTF-8 |
 | `default_html_version` | 4 |
 | `year_component_values` | negative year, year above 9999 and year zero are all supported |
-| `unparsed_text_encoding` | the one exception to "judged by the engine's declared limits": the engine's default is UTF-8 (with byte order mark and XML declaration detection), yet the three bucket A tests that name `iso-8859-1` all pass (`unparsed-text-17` and `-19` give the encoding explicitly, `-2001` reads files that announce theirs), so they stay in |
+| `unparsed_text_encoding` | the one exception to "judged by the engine's declared limits": the engine's default is UTF-8 (with byte order mark and XML declaration detection), yet the three bucket A tests that name `iso-8859-1` pass (`unparsed-text-17` and `-19` give the encoding explicitly, `-2001` reads files that announce theirs), so they stay in |
 | `available_documents` | never (no network) |
-| `package_version_resolution`, `enable_assertions`, `detect_accumulator_cycles`, `sweep_and_posture` | never |
+| `sweep_and_posture` | never in the default runs (`--include-sandp` runs the sweep-and-posture tests separately, see [streaming-analysis.md](streaming-analysis.md)) |
+| `package_version_resolution`, `enable_assertions` | supported at the XSLT 3.0 level; the 2.0 level has no packages and no `xsl:assert` |
 | `extension-function` | unsupported in the default run: the functions are supplied by the host and the runner registers none (the only dependent test, `misc/catalog/catalog-010`, needs Saxon's RELAX NG function). `XsltRunner --extension-fixtures` (user guide: [extension-functions.md](extension-functions.md)) registers fixture functions and satisfies the dependency per `Q{uri}name#arity` (see [testing.md](testing.md)) |
 | `backwards_compatibility`, `disabling_output_escaping`, `namespace_axis`, `dtd`, `ignore_doc_failure`, `recognize_id_as_uri_fragment`, `additional_normalization_form`, `ordinal_scheme_name`, `combinations_for_numbering`, `on-multiple-match` | supported (not listed in the profile); tests that require `backwards_compatibility` or `disabling_output_escaping` to be absent are not run |
 
@@ -113,8 +114,8 @@ In this measurement 5904 tests pass, 59 bucket A tests fail and 1481 bucket A te
 
 | Category | Failing tests | Meaning |
 | --- | --: | --- |
-| Engine bug | 0 | The engine deviates from the specification; to be fixed. |
-| Documented engine limit | 1 | A known, documented limitation of the current design (see the sections above). |
+| Engine bug | 0 | The engine deviates from the specification. |
+| Documented engine limit | 1 | A known, documented limitation (see the sections above). |
 | Needs XSLT 3.0 | 15 | The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet. |
 | XPath 3.0 syntax in assertions | 6 | The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects. |
 | Unicode data version | 30 | The expected result depends on the category data of an older Unicode version than the pinned Unicode 9.0 (a processor has one Unicode version). |
@@ -159,7 +160,7 @@ In this measurement 5904 tests pass, 59 bucket A tests fail and 1481 bucket A te
 
 | Test | Detail | Needed to run it |
 | --- | --- | --- |
-| `collection/collection-006` | env: packages are not supported | XSLT 3.0 packages (`xsl:package`), roadmap Phase 5. |
+| `collection/collection-006` | env: packages are not supported | Packages are XSLT 3.0: the test runs at the XSLT 3.0 level (`--xslt 30`). |
 
 **Quarantined (skip list)**
 

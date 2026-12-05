@@ -26,8 +26,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CATEGORIES = [
-    ("engine-bug", "Engine bug", "The engine deviates from the specification; to be fixed."),
-    ("engine-limit", "Documented engine limit", "A known, documented limitation of the current design (see the sections above)."),
+    ("engine-bug", "Engine bug", "The engine deviates from the specification."),
+    ("engine-limit", "Documented engine limit", "A known, documented limitation (see the sections above)."),
     ("needs-xslt30", "Needs XSLT 3.0", "The test is marked XSLT 2.0-compatible but uses an XSLT 3.0 or XPath 3.0 feature in the stylesheet."),
     ("xpath30-assertion", "XPath 3.0 syntax in assertions", "The result is fine as far as the runner can tell, but the assertion uses XPath 3.0 syntax that the XPath 2.0 engine used for assertions rejects."),
     ("unicode-version", "Unicode data version", "The expected result depends on the category data of an older Unicode version than the pinned Unicode 9.0 (a processor has one Unicode version)."),
@@ -68,14 +68,14 @@ def md(text):
 
 
 NEEDED = [
-    ("dependency: maximum_number_of_decimal_digits", "Arbitrary-precision `xs:decimal` (hardening, roadmap Phase 3.5)."),
+    ("dependency: maximum_number_of_decimal_digits", "More decimal digits than the 28 of `System.Decimal` (the engine's `xs:decimal`)."),
     ("dependency: available_documents", "Network access to www.w3.org, or a local mirror of the page the test names."),
     ("dependency: disabling_output_escaping (absent required)", "Optional in XSLT 2.0 (section 20.2): these tests check the recoverable error XTRE1620/XTRE1630 of a processor that does not support `disable-output-escaping`. The engine supports it (and passes the tests that need it), so they do not apply."),
     ("dependency: backwards_compatibility (absent required)", "Backwards-compatible mode (`version=\"1.0\"`) is required by XSLT 2.0 and implemented; `system-property('xsl:supports-backwards-compatibility')` answers `yes`. The test targets a processor without it, so it does not apply."),
     ("dependency: ignore_doc_failure (absent required)", "The engine recovers from an unreadable document (the `ignore_doc_failure` test passes), so the test that expects the error does not apply."),
     ("dependency: year_component_values", "The engine supports negative years and years above 9999; the test targets a processor that does not, so it does not apply."),
     ("(absent required)", "An engine configuration without that feature (the test requires its absence); the engine always has it, so the test does not apply."),
-    ("env: packages", "XSLT 3.0 packages (`xsl:package`), roadmap Phase 5."),
+    ("env: packages", "Packages are XSLT 3.0: the test runs at the XSLT 3.0 level (`--xslt 30`)."),
     ("env: environment imports a schema", "Schema awareness (out of scope)."),
     ("env: source select did not yield", "A source `select` that yields a document: the XPath 3.0 function `parse-xml`, or a special case in the runner."),
     ("env: environment expression", "A source `select` that the engine's XPath 2.0 can evaluate (this one uses XPath 3.0, for example `parse-xml`)."),

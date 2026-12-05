@@ -48,7 +48,7 @@ Xslt.XPath.Security       internal: PathGuard, ExecutionBudget and the other gua
 Xslt.XPath.Extensions     internal: discovery, mapping and invocation of extension functions
 ```
 
-Since NS1 (api-review.md section 10) the namespace of a public type is the package namespace (`Xslt.XPath`, `Xslt.XPath.Xdm`, `Xslt.Schema`, `Xslt.Transform`, `Xslt.XQuery`) and no longer follows the folder; the folders keep the internal layers. The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
+The namespace of a public type is the package namespace (`Xslt.XPath`, `Xslt.XPath.Xdm`, `Xslt.Schema`, `Xslt.Transform`, `Xslt.XQuery`) and does not follow the folder; the folders hold the internal layers. The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
 
 Public entry points for a host application: `XdmTreeBuilder` (get a document), `StaticContext` + `XPathExpression` (compile), `DynamicContext` (focus and variables), `XdmSequence` (read results), `StreamingCursor` / `StreamSelect` (large inputs).
 
@@ -80,7 +80,7 @@ XDM atomic values are polymorphic items that must be usable as `IItem` (and henc
 - The value is stored in its native .NET representation (`long`, `decimal`, `double`, `float`, `string`); `StringValue` is computed on demand.
 - Dispatch is pattern matching on the sealed type, which the JIT turns into a method-table compare.
 
-The price is one small object per non-cached number. The alternative (a union struct with an `object` field plus a payload) was not tried; if profiling in the performance work shows allocation of numbers dominating, that is the place to revisit.
+The price is one small object per non-cached number. A union struct with an `object` field plus a payload is the alternative; it is not used, and is the place to revisit if profiling shows allocation of numbers dominating.
 
 ### Struct-of-arrays node tree
 
@@ -106,9 +106,9 @@ Two exception types, both carrying a W3C error code in `ErrorCode`:
 | `XPathStaticException` | `Xslt.XPath` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
 | `XPathDynamicException` | `Xslt.XPath` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
 
-The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath`, which carries `ErrorCode`, `ErrorName` as a QName and `Location`), not from each other, so a `catch (XPathDynamicException)` still sees only dynamic errors and existing catch orders keep compiling; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
+The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath`, which carries `ErrorCode`, `ErrorName` as a QName and `Location`), not from each other, so a `catch (XPathDynamicException)` sees only dynamic errors; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
 
-The whole family (api-review 3.6): `XPathErrorException` is the root (`ErrorCode`, `ErrorName` as a QName that is never null, `Location`); leaves are `XPathStaticException`, `XPathDynamicException` (not sealed: `SecurityPolicyException`, the XSEC family that `xsl:try` and `try/catch` never catch, derives from it), `XsltStaticException` and `XsltDynamicException` (`Xslt.Transform`). XQuery reuses the XPath leaves. `ExtensionRegistrationException` (an `ArgumentException`: a bad host registration) and `SchemaCompilationException` (a list of diagnostics) are deliberately outside the family.
+The whole family: `XPathErrorException` is the root (`ErrorCode`, `ErrorName` as a QName that is never null, `Location`); leaves are `XPathStaticException`, `XPathDynamicException` (not sealed: `SecurityPolicyException`, the XSEC family that `xsl:try` and `try/catch` never catch, derives from it), `XsltStaticException` and `XsltDynamicException` (`Xslt.Transform`). XQuery reuses the XPath leaves. `ExtensionRegistrationException` (an `ArgumentException`: a bad host registration) and `SchemaCompilationException` (a list of diagnostics) are deliberately outside the family.
 
 Internally, casting and comparison use exceptions for control flow in a few places (`Atomics.TryCast` catches `XPathDynamicException`); that is acceptable for an error path but not for a hot loop.
 
@@ -120,7 +120,7 @@ Explicit `DynamicContext.Namespaces` / `DynamicContext.Functions` (the legacy pe
 
 ### Derived atomic types: type tags, not classes
 
-The derived integer types (`xs:long` ... `xs:unsignedByte`) and the derived string types (`xs:normalizedString` ... `xs:ENTITY`) reuse `XsInteger` / `XsString` with an `XsType` tag (`IAtomicValue.Type`), instead of one class per type. Code that pattern-matches `XsInteger` or `XsString` (arithmetic, comparison, string functions) accepts the derived values unchanged; subtype tests go through `Atomics.IsDerivedFrom` and casts through `CastExtra`. The `XsType` members for the string types were appended at the end of the enum (`NormalizedString` ... `Entity` stay contiguous, `Atomics.IsStringFamily` relies on the range).
+The derived integer types (`xs:long` ... `xs:unsignedByte`) and the derived string types (`xs:normalizedString` ... `xs:ENTITY`) reuse `XsInteger` / `XsString` with an `XsType` tag (`IAtomicValue.Type`), instead of one class per type. Code that pattern-matches `XsInteger` or `XsString` (arithmetic, comparison, string functions) accepts the derived values unchanged; subtype tests go through `Atomics.IsDerivedFrom` and casts through `CastExtra`. The `XsType` members of the string types (`NormalizedString` ... `Entity`) are contiguous; `Atomics.IsStringFamily` relies on the range.
 
 ### DTD attribute types
 
@@ -149,9 +149,9 @@ The derived integer types (`xs:long` ... `xs:unsignedByte`) and the derived stri
 | `XdmSequence` | Value type over immutable data; the array behind a slice must not be mutated (never exposed by the API except through `FromArray`, whose contract forbids it). `XdmSequence.Builder` is a single-owner struct. |
 | `StreamingCursor`, `StreamNode`, `StreamSelect` | Not thread-safe; single consumer. Handles are only valid on the cursor's own thread of use. |
 | `RegexTranslator` cache | Concurrent dictionary; safe. |
-| `Atomics.ImplicitTimezoneMinutes` | **Process-wide mutable static**, read when comparing `XsDate` values. Setting it from one thread affects all evaluations. Treat it as a start-up setting. (The member's comment mentions a dynamic-context override that does not exist.) |
+| Implicit timezone | `DynamicContext.ImplicitTimezoneMinutes` is per context and applied for the duration of an evaluation; the default is 0 (UTC). |
 
-Verified: `Parallel.For` over eight threads sharing one compiled `XPathExpression` and one `XdmDocument`, each with its own `DynamicContext` and a different bound variable, produced the eight expected results.
+Eight threads sharing one compiled `XPathExpression` and one `XdmDocument`, each with its own `DynamicContext` and a different bound variable, produce independent results (`StaticContextTests`).
 
 ## Type hierarchy
 
