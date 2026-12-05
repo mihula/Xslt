@@ -4,6 +4,10 @@ Preview (`0.x`): the public API is not frozen. Newest first.
 
 ## Unreleased
 
+### RT-05 follow-ups (2026-11-20)
+
+- **Fixed (RT-05-R7 remainder):** `StreamingCursor` returns its pooled char buffers (text buffer, also the old one when it grows, and the 256-char attribute scratch) to `ArrayPool<char>.Shared` cleared (`clearArray: true`), so document text does not reach the next renter. Test: `StreamingCursorPoolTests` (red without the fix). Cost: no allocation change (the call does not allocate), time within noise (a micro measurement of create, read to the end, dispose: 1.83 microseconds per tiny document with and without; 0.57 ms against 0.63 ms for a 2000-element document, noise in either direction). `quick --compare`: 0 regressions (the quick profile has no streaming scenario; `st-tiny-transforms-300` +0.95 percent is the longer working-directory path of the worktree, see benchmarking.md).
+
 ### RT-05 independent review of R4 and R5: three families the cost rule did not charge, uncleared pooled buffers (2026-11-19)
 
 No public API change. Behaviour: patterns of the families below that the R4 rule accepted (and that built for seconds to hours) are now refused with the non-catchable `XSEC0002`; matching of every accepted pattern is unchanged (a differential run of about 2.5 million random patterns and 15 million inputs against the previous translator found no difference in result or in error code).

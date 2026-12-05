@@ -798,7 +798,7 @@ public sealed class StreamingCursor : IDisposable
         if (_bufLen + extra <= _buf.Length) return;
         var nb = ArrayPool<char>.Shared.Rent(Math.Max(_buf.Length * 2, _bufLen + extra));
         Array.Copy(_buf, nb, _bufLen);
-        ArrayPool<char>.Shared.Return(_buf);
+        ArrayPool<char>.Shared.Return(_buf, clearArray: true);
         _buf = nb;
     }
 
@@ -807,8 +807,8 @@ public sealed class StreamingCursor : IDisposable
     {
         if (_buf.Length > 0)
         {
-            ArrayPool<char>.Shared.Return(_buf);
-            ArrayPool<char>.Shared.Return(_scratch);
+            ArrayPool<char>.Shared.Return(_buf, clearArray: true);
+            ArrayPool<char>.Shared.Return(_scratch, clearArray: true);
             _buf = [];
             _scratch = [];
         }
