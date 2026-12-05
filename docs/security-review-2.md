@@ -18,7 +18,7 @@ SECREV2-1 to SECREV2-6 are fixed, see [security.md](security.md), "SECREV2: fixe
 | SECREV2-4 | Medium | Fixed | `fn:analyze-string`, `json-to-xml`, `parse-json`, `string-to-codepoints` and XQuery constructors exceed `MaxNodes` / `MaxSequenceLength` (raw OOM) |
 | SECREV2-5 | Low-Medium | Fixed | `format-date`/`dateTime`/`time` width modifier pads past `MaxStringLength` |
 | SECREV2-6 | Low | Fixed | `$err:description` of caught `unparsed-text`/`json-doc` errors carries the full host path |
-| SECREV2-7 | Low (footgun) | Open (owner decision; behaviour kept, documented) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
+| SECREV2-7 | Low (footgun) | Closed by owner decision 2026-11-20 (keep the behaviour, document it: security.md, builder XML doc, README, api-review.md section 8) | `new XsltSecurityOptions()` is `Legacy`: every protection off |
 
 ### SECREV2-1 quadratic general comparison (High)
 Repro (default policy, nothing set; also XQuery under `Restricted`):

@@ -5,7 +5,7 @@ namespace Xslt.XPath;
 /// <c>xsl:result-document</c> may write. <see cref="Build"/> freezes it, <see cref="ToBuilder"/> and <see cref="From"/> go back.
 /// An empty builder is <b>not</b> secure: the property defaults of <c>new SecurityPolicyBuilder()</c> equal <see cref="SecurityPolicy.Legacy"/> (the behaviour before the policy existed). Start from
 /// <see cref="Restricted"/> (<c>SecurityPolicyBuilder.Restricted</c>) for untrusted input; <c>XsltCompilerOptions.Security</c> itself starts from <c>Restricted</c> (SEC10a); see docs/security.md.
-/// <para><b>Footgun (SECREV2-7, kept by decision):</b> <c>new XsltCompilerOptions { Security = new SecurityPolicyBuilder { AllowNetwork = true } }</c> replaces the <c>Restricted</c> default by an empty (Legacy) builder with one
+/// <para><b>Footgun (SECREV2-7, owner decision 2026-11-20: keep the behaviour and document it):</b> <c>new XsltCompilerOptions { Security = new SecurityPolicyBuilder { AllowNetwork = true } }</c> replaces the <c>Restricted</c> default by an empty (Legacy) builder with one
 /// tweak: no limits, no redaction, <c>xsl:evaluate</c>, <c>fn:transform</c> and result-document files on. Assigning a new builder means taking over every setting; begin with <see cref="Restricted"/> instead.</para>
 /// Resolvers and handlers supplied by the host are trusted.
 /// </summary>

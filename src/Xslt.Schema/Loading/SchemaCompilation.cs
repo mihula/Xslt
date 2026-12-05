@@ -136,6 +136,7 @@ internal sealed partial class SchemaCompilation
 
     public SchemaCompilationResult Run()
     {
+        Poll();
         // Definition of every component (creates the per-kind lists in dependency order).
         foreach (var d in _allDefs.ToArray()) { Poll(); EnsureDefined(d); }
         PostDefine();
@@ -166,6 +167,7 @@ internal sealed partial class SchemaCompilation
     /// <summary>Loads (or finds) one document; null when it cannot be read or is already loaded (include of a loaded document).</summary>
     private SchemaDoc? ProcessDocument(XElement root, string? uri, string? includerTns, ImportScope scope)
     {
+        Poll();   // RT-05: a cancelled token stops before another document is processed (also one that has no children to poll in)
         if (root.Name != Xs + "schema")
         {
             Report("s4s-elt-must-match.1", null, root, root.Name.LocalName);
