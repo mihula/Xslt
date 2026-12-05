@@ -1,5 +1,4 @@
 # Fingerprints of the C# blocks of the documents (generated, see DocSamplesCoverageTests). file | block | sha256 prefix | first line
-CHANGELOG.md | 1 | 28952c577dbc5f4c | var options = new XsltCompilerOptions { Security = XsltSecurityOptions.Legacy };       // the behaviour before this change
 README.md | 1 | 61946af686de984e | using Xslt.XPath;
 README.md | 2 | 8ad1dc351a68760a | using Xslt.Transform;
 README.md | 3 | e511f40e0afdaadd | var total = XPathExpression.Compile("sum(/library/book/price)");
