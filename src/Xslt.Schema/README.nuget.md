@@ -17,7 +17,7 @@ Trimming and native AOT: the package declares IsTrimmable and IsAotCompatible; h
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. The implementation targets XSD 1.0 first; XSD 1.1 is not supported and is not planned for 1.0. The schema library also backs the opt-in schema-aware processing of `Xslt.Transform`, `Xslt.XPath` and `Xslt.XQuery`. See the repository documentation (`docs/schema-design.md`, `docs/spec-coverage.md`) for the current scope and known limits.
+The implementation covers XSD 1.0; XSD 1.1 is not supported (it is planned work, `docs/xsd11-plan.md`). The schema library also backs the opt-in schema-aware processing of `Xslt.Transform`, `Xslt.XPath` and `Xslt.XQuery`. See the repository documentation (`docs/schema-design.md`, `docs/spec-coverage.md`) for the current scope and known limits.
 
 ## License
 

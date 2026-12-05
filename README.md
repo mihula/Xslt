@@ -1,18 +1,18 @@
 # Xslt
 
-A managed XSLT 3.0 / XSLT 2.0 processor for .NET 10, written from scratch in C# with no native or Java dependency: an XPath 3.1 / F&O / XDM library (`src/Xslt.XPath`), an XSD schema library (`src/Xslt.Schema`), an XQuery 3.1 compiler (`src/Xslt.XQuery`) and an XSLT compiler and transformer on top of them (`src/Xslt.Transform`). Preview (`0.x`): not published, and the public API is not frozen. Conformance is measured against the W3C QT3 and `xslt30-test` suites; security hardening, the API freeze and performance work follow in the order of the roadmap.
+A managed XSLT 3.0 / XSLT 2.0 processor for .NET 10, written from scratch in C# with no native or Java dependency: an XPath 3.1 / F&O / XDM library (`src/Xslt.XPath`), an XSD schema library (`src/Xslt.Schema`), an XQuery 3.1 compiler (`src/Xslt.XQuery`) and an XSLT compiler and transformer on top of them (`src/Xslt.Transform`). Conformance is measured against the W3C QT3 and `xslt30-test` suites; the generated reports are in [docs/conformance.md](docs/conformance.md).
 
 ## Status
 
 - **XPath and F&O** (`src/Xslt.XPath`): XPath 2.0 (strictly 2.0 by default) and XPath 3.1 with maps, arrays, function items, higher-order functions, JSON functions and serialization, selected per `StaticContext`. Measured against QT3; the generated reports are [docs/conformance.md](docs/conformance.md) (every non-passing test classified, pass rates per feature category) and [docs/qt3-status.md](docs/qt3-status.md).
-- **XSLT** (`src/Xslt.Transform`): XSLT 2.0 and XSLT 3.0 (the library default is the 3.0 processor, also for a stylesheet that says `version="2.0"`; `XsltCompilerOptions.ProcessorVersion = Xslt20` selects the strict 2.0 rules, see [docs/xslt-architecture.md](docs/xslt-architecture.md#xslt-20-versus-30-behaviour)), with streaming execution only partial and opt-in. A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. XSLT 3.0 includes modes, `xsl:iterate`, `xsl:try`, maps, accumulators, `xsl:merge`, `xsl:evaluate`, packages, text value templates and the `json` and `adaptive` serialization methods. Streamable constructs run through the in-memory fallback unless the opt-in `EnableStreaming` option applies; an optional static streamability analysis exists and is off by default. The generated XSLT 2.0 report is [docs/xslt-status.md](docs/xslt-status.md).
+- **XSLT** (`src/Xslt.Transform`): XSLT 2.0 and XSLT 3.0 (the library default is the 3.0 processor, also for a stylesheet that says `version="2.0"`; `XsltCompilerOptions.ProcessorVersion = Xslt20` selects the strict 2.0 rules, see [docs/xslt-architecture.md](docs/xslt-architecture.md)), with streaming execution only partial and opt-in. A stylesheet is compiled once into an immutable, thread-safe executable that can run many times. XSLT 3.0 includes modes, `xsl:iterate`, `xsl:try`, maps, accumulators, `xsl:merge`, `xsl:evaluate`, packages, text value templates and the `json` and `adaptive` serialization methods. Streamable constructs run through the in-memory fallback unless the opt-in `EnableStreaming` option applies; an optional static streamability analysis exists and is off by default. The generated XSLT 2.0 report is [docs/xslt-status.md](docs/xslt-status.md).
 - **XQuery 3.1** (`src/Xslt.XQuery`): prolog, modules, FLWOR, constructors, serialization and `fn:load-xquery-module`; measured against the QT3 XQuery tests (the figures are in [docs/xquery-support.md](docs/xquery-support.md) and [docs/conformance.md](docs/conformance.md)). XQuery Update, Full Text, Scripting and static typing are not supported.
 - **Schema awareness and XSD** (`src/Xslt.Schema`): an XSD 1.0 schema compiler and validator, and opt-in schema-aware processing (typed nodes, `xsl:import-schema`, `xsl:validate`, `validation` and `type` attributes); untyped processing stays the default. XSD 1.1 is not supported and is not planned for 1.0. Details: [docs/schema-design.md](docs/schema-design.md).
-- **Host extension functions**: C# functions registered by the host and callable from XPath, XSLT and XQuery; nothing is callable unless registered ([docs/extension-functions.md](docs/extension-functions.md)). The raw-function part of that guide is being redesigned and is not available through the public API today.
-- **Security**: a `SecurityPolicy` with presets, URI and path rules, resource limits and an execution budget. Since SEC10a the default policy for XSLT is the `Restricted` preset (reads below the stylesheet directory, no network, no result-document files, `xsl:evaluate` and `fn:transform` off, resource limits); trusted input opts out with `SecurityPolicyBuilder.Legacy` or `.Permissive` (migration: [docs/security.md](docs/security.md)). **Warning: an empty `new SecurityPolicyBuilder()` is `Legacy` (every protection off), not `Restricted`;** `Security = new SecurityPolicyBuilder { AllowNetwork = true }` therefore drops the default protections. Start from `SecurityPolicyBuilder.Restricted` or edit `new XsltCompilerOptions().Security` in place (kept by design, [docs/security.md](docs/security.md#an-empty-builder-is-legacy-secrev2-7)). XPath-only and XQuery hosts default, since SEC10b, to reads below the base URI directory without network and `fn:transform` off, with no limits and no budget unless a policy sets them: set `SecurityPolicy.Restricted` on their context or compiler before evaluating untrusted expressions ([docs/security.md](docs/security.md), [docs/security-redteam.md](docs/security-redteam.md)).
-- **Not supported today**: complete streaming execution (partial and opt-in through `EnableStreaming`; the default is the in-memory fallback), XML 1.1, XSD 1.1 and the static typing feature. Details: [docs/spec-coverage.md](docs/spec-coverage.md); plan: [docs/roadmap.md](docs/roadmap.md).
-- **Limits worth knowing**: `xs:decimal` division and double-to-decimal casts are limited to `System.Decimal` precision; the message handler receives the string value of `xsl:message`, not its markup; Unicode category data in regexes is pinned to Unicode 9.0. The full list is in [docs/xslt-support.md](docs/xslt-support.md#known-limits).
-- Not published to NuGet. Source-available under a commercial EULA (see [License](#license)).
+- **Host extension functions**: C# functions registered by the host and callable from XPath, XSLT and XQuery; nothing is callable unless registered ([docs/extension-functions.md](docs/extension-functions.md)).
+- **Security**: a `SecurityPolicy` with presets, URI and path rules, resource limits and an execution budget. The default policy for XSLT is the `Restricted` preset (reads below the stylesheet directory, no network, no result-document files, `xsl:evaluate` and `fn:transform` off, resource limits); trusted input opts out with `SecurityPolicyBuilder.Legacy` or `.Permissive` ([docs/security.md](docs/security.md)). **Warning: an empty `new SecurityPolicyBuilder()` is `Legacy` (every protection off), not `Restricted`;** `Security = new SecurityPolicyBuilder { AllowNetwork = true }` therefore drops the default protections. Start from `SecurityPolicyBuilder.Restricted` or edit `new XsltCompilerOptions().Security` in place (by design, see [docs/api-design.md](docs/api-design.md)). XPath-only and XQuery hosts default to reads below the base URI directory without network and `fn:transform` off, with no limits and no budget unless a policy sets them: set `SecurityPolicy.Restricted` on their context or compiler before evaluating untrusted expressions.
+- **Not supported**: complete streaming execution (partial and opt-in through `EnableStreaming`; the default is the in-memory fallback), XML 1.1, XSD 1.1 and the static typing feature. Details: [docs/spec-coverage.md](docs/spec-coverage.md); planned work: [docs/roadmap.md](docs/roadmap.md).
+- **Limits worth knowing**: `xs:decimal` division and double-to-decimal casts are limited to `System.Decimal` precision; the message handler receives the string value of `xsl:message`, not its markup; Unicode category data in regexes is pinned to Unicode 9.0. The full list is in [docs/xslt-support.md](docs/xslt-support.md).
+- Four NuGet packages in lockstep versions ([docs/packaging.md](docs/packaging.md)). Source-available under a commercial EULA (see [License](#license)).
 
 Tests: seven xunit projects (`Xslt.XPath.Tests`, `Xslt.Transform.Tests`, `Xslt.XQuery.Tests`, `Xslt.Schema.Tests`, `XsltRunner.Tests`, `Xslt.ApiSurface.Tests`, `Xslt.Consumer.Tests`) and the W3C conformance runners described in [docs/testing.md](docs/testing.md). The working procedure (gate order, baselines, review rules) is in [docs/process.md](docs/process.md).
 
@@ -25,10 +25,10 @@ dotnet build Xslt.slnx
 dotnet test Xslt.slnx
 ```
 
-Evaluate XPath against an XML string. The library is not packaged yet, so reference the project:
+Evaluate XPath against an XML string. Reference the `Xslt.XPath` package (or the project, `dotnet add reference path/to/src/Xslt.XPath/Xslt.XPath.csproj`):
 
 ```
-dotnet add reference path/to/src/Xslt.XPath/Xslt.XPath.csproj
+dotnet add package Xslt.XPath
 ```
 
 ```csharp
@@ -143,9 +143,9 @@ node Element: book
 Two exception types carry W3C error codes in `ErrorCode`, and neither derives from the other:
 
 - `XPathStaticException` (`Xslt.XPath`): raised by `XPathExpression.Compile` (XPST0003 syntax, XPST0017 unknown function, XPST0081 unknown prefix, XPST0008 undeclared variable).
-- `XPathDynamicException` (`Xslt.XPath`, formerly `XPathException` in `Xslt.XPath.Xdm`; `SecurityPolicyException` in `Xslt.XPath` is a kind of it): raised while evaluating (XPTY0004, FORG0001, FOAR0001, ...).
+- `XPathDynamicException` (`Xslt.XPath`; `SecurityPolicyException` in `Xslt.XPath` is a kind of it): raised while evaluating (XPTY0004, FORG0001, FOAR0001, ...).
 
-See [docs/architecture.md](docs/architecture.md#error-model).
+See [docs/architecture.md](docs/architecture.md).
 
 ## Feature overview
 
@@ -160,7 +160,7 @@ See [docs/architecture.md](docs/architecture.md#error-model).
 | Streaming | Pull cursor with handle validity tracking, `StreamingCursor.Select` for simple paths, bounded `Materialize()`; optional static streamability analysis |
 | XQuery, schema | XQuery 3.1 (`Xslt.XQuery`), XSD 1.0 compiler and validator, opt-in schema-aware XSLT, XPath and XQuery |
 | Extension functions | Host-registered C# functions for XPath, XSLT and XQuery, allow-listed |
-| Safety | Safe DTD and entity handling, file and network policy, limits and budget through `SecurityPolicy`; the restricted preset is the default for XSLT since SEC10a, XPath-only and XQuery have default access rules since SEC10b ([docs/security.md](docs/security.md)) |
+| Safety | Safe DTD and entity handling, file and network policy, limits and budget through `SecurityPolicy`; the restricted preset is the default for XSLT, XPath-only and XQuery have default access rules ([docs/security.md](docs/security.md)) |
 
 Per-specification matrix: [docs/spec-coverage.md](docs/spec-coverage.md).
 
@@ -193,7 +193,8 @@ Index with one line per file: [docs/README.md](docs/README.md). Start points:
 
 - [docs/features.md](docs/features.md): what you can do with the library, by feature area.
 - [docs/spec-coverage.md](docs/spec-coverage.md): what of each specification is available today.
-- [docs/roadmap.md](docs/roadmap.md): the plan (features, status, open work).
+- [docs/api-design.md](docs/api-design.md): the public API, its conventions and the freeze rules.
+- [docs/roadmap.md](docs/roadmap.md): planned and deferred work.
 - [docs/architecture.md](docs/architecture.md) and [docs/xslt-architecture.md](docs/xslt-architecture.md): how it is built.
 - [docs/testing.md](docs/testing.md): tests, runners, baselines.
 

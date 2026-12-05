@@ -17,7 +17,7 @@ Trimming and native AOT: the package declares IsTrimmable and IsAotCompatible; h
 
 ## Support level
 
-Preview (`0.x`): the public API is not frozen and may change between preview versions. Schema import and `validate` work when the host supplies a schema (`Xslt.Schema`, opt-in). Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the static typing feature. Without a policy, a query reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: set `XQueryCompiler.Security` (for example `SecurityPolicy.Restricted`) for untrusted queries (`docs/security.md`, "Default for XPath-only and XQuery hosts"). See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.
+Schema import and `validate` work when the host supplies a schema (`Xslt.Schema`, opt-in). Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the static typing feature. Without a policy, a query reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: set `XQueryCompiler.Security` (for example `SecurityPolicy.Restricted`) for untrusted queries (`docs/security.md`). See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.
 
 ## License
 
