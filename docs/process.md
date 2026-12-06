@@ -60,6 +60,7 @@ Tests and scenarios known to fail or vary under load without a code change. An e
 | `HostServicesTests.Setter_ChangesOnlyItsOwnContextAndLaterCopies` | `dotnet test` | failed in a parallel full run, passes alone; no timing in the test, cause not found | maintainers | 2026-11-30 |
 | `ExtensionFixtureTests.Security_CallTimeoutIsPerCallNotPerRun` | `dotnet test` | a single 40 ms call exceeded the 300 ms call timeout in one full run (thread starvation); passes alone | maintainers | 2026-11-30 |
 | `LargeStackWorkersTests.SequentialRuns_ReuseWorkerThreads` | `dotnet test` | failed in one full run, passes alone | maintainers | 2026-11-30 |
+| `PathAndNetworkPolicyTests.ResponseSizeAndTimeoutComeFromThePolicy` | `dotnet test` | time-boxed against the local hostile server; failed (9 s) in one parallel full run, passes alone | maintainers | 2026-11-30 |
 | `KeyTests.LookupsOnALargeDocumentAreIndexed`, `GroupingTests.GroupingAHundredThousandItemsIsLinear` | `dotnet test` | time-boxed scaling tests; failed (27 s and 36 s) in one parallel full run on a loaded machine, pass alone | maintainers | 2026-11-30 |
 | `NetworkHostileTests` (time-boxed tests against the local hostile server, for example `TrickledBody_IsCutByTheTimeout`, `HangingServer_IsCutByTheTimeout`) | `dotnet test` | wall-clock bound missed in parallel full runs (thread and socket starvation); pass alone | maintainers | 2026-11-30 |
 
