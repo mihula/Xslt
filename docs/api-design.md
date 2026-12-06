@@ -67,7 +67,7 @@ The four assemblies are one family released in lockstep. `Xslt.Transform`, `Xslt
 - An intended change regenerates the baselines and commits them with the change, reviewing the diff: `XSLT_API_UPDATE=1 dotnet test tests/Xslt.ApiSurface.Tests` (bash; PowerShell: `$env:XSLT_API_UPDATE=1`, then remove the variable). A pure rename or namespace move is checked by stripping the old names from the old baseline: the result must equal the new baseline as a multiset of lines.
 - `tests/Xslt.Consumer.Tests` compiles and runs every C# sample of the READMEs and guides against the public surface only (no friend access). A sample that stops compiling is an API break or a stale document. Doc samples are fingerprinted; after an intended edit of a block run `XSLT_SAMPLES_UPDATE=1 dotnet test tests/Xslt.Consumer.Tests -c Release` and review the diff.
 - Every public type and member has an XML documentation comment (`CS1591` is an error in the four projects), and the xml files ship in the packages.
-- Breaking changes before the first release are made in one serialised pass with nothing else in flight (see [roadmap.md](roadmap.md): the namespace pass and the optional policy unification), each with its baseline diff.
+- Changes of the public shape before the first release are made in one serialised pass with nothing else in flight (see [roadmap.md](roadmap.md): the namespace pass and the optional policy unification), each with its baseline diff.
 - Trimming and AOT: all four projects declare `IsTrimmable` and `IsAotCompatible`; registration of host extension functions is annotated `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` ([packaging.md](packaging.md)).
 
 ## 9. Decisions that shape the API

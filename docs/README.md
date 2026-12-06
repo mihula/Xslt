@@ -23,11 +23,11 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [xsd11-plan.md](xsd11-plan.md) | Plan for XSD 1.1 (planned, not started): packages, order, gates, risks |
 | [extension-functions.md](extension-functions.md) | User guide for hosts that register C# extension functions: registration styles, namespaces, type mapping, lifetimes and services, determinism and `use-when`, `xsl:evaluate` visibility, security, streaming metadata, performance, XEXT error codes, a worked example; every sample is a test |
 | [extension-functions-design.md](extension-functions-design.md) | Design of host extension functions: use cases, API, XDM to .NET mapping, security, performance, streaming, test strategy |
-| [security.md](security.md) | Security model: threat model, presets and defaults, DTD and entity limits, file and network policy, dynamic evaluation, resource limits |
-| [security-analysis.md](security-analysis.md) | Security analysis: threat model, capability matrix, the unified `SecurityPolicy` |
+| [security.md](security.md) | Security model: threat model, presets and defaults, the unified `SecurityPolicy`, DTD and entity limits, file and network policy, dynamic evaluation, resource limits, capability matrix, known limitations |
 | [benchmarking.md](benchmarking.md) | Benchmark and stress harness `tools/Benchmarks`: how to run, scenarios, baselines, gates |
 | [packaging.md](packaging.md) | NuGet packages: how to pack, metadata, version policy, what is checked, trimming and native AOT |
 | [testing.md](testing.md) | Unit tests, QT3 and XSLT runners, options, baselines, API baseline and consumer tests, how to regenerate the reports |
+| [corpus.md](corpus.md) | Stylesheet corpus: how the real-world-style cases are built and run, behaviours and authoring rules the cases confirmed, known limitations |
 | [conformance.md](conformance.md) | Generated conformance report: every non-passing test classified by cause, pass rates per feature category, unsupported optional features, defect clusters; do not edit by hand |
 | [qt3-status.md](qt3-status.md) | Generated QT3 report (XPath 2.0 gate; the XQuery 3.1 level is in conformance.md); do not edit by hand |
 | [xslt-status.md](xslt-status.md) | Generated W3C XSLT report (XSLT 2.0 gate); do not edit by hand |

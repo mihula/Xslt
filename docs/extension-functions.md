@@ -2,7 +2,7 @@
 
 This guide is for the host application that embeds `Xslt.XPath` and `Xslt.Transform` and wants stylesheets and XPath expressions to call its own C# code as `acme:slug($s)`. The host registers well-defined functions; the stylesheet author only sees function calls and never names a .NET type, assembly or method. Nothing is callable unless the host registered it.
 
-Every code sample in this guide is compiled and run by `tests/Xslt.Transform.Tests/Extensions/DocumentationExamplesTests.cs` and the documented output is asserted there. The design rationale is in [extension-functions-design.md](extension-functions-design.md); the security model is in [security.md](security.md#host-extension-functions-ex4).
+Every code sample in this guide is compiled and run by `tests/Xslt.Transform.Tests/Extensions/DocumentationExamplesTests.cs` and the documented output is asserted there. The design rationale is in [extension-functions-design.md](extension-functions-design.md); the security model is in [security.md](security.md#host-extension-functions).
 
 Contents: [quick start](#quick-start) · [registration styles](#registration-styles) · [namespaces](#namespaces-and-the-reserved-set) · [type mapping](#type-mapping) · [optionals and params](#optional-parameters-and-params) · [instances and services](#instances-lifetimes-and-services) · [calling from a stylesheet](#calling-from-a-stylesheet) · [determinism and use-when](#determinism-and-use-when) · [xsl:evaluate](#visibility-in-xslevaluate) · [security](#security) · [streaming](#streaming-metadata) · [performance](#performance) · [inspecting a set](#inspecting-a-set) · [troubleshooting](#troubleshooting) · [worked example](#worked-example-invoices) · [limits](#what-is-not-supported)
 
@@ -628,7 +628,7 @@ var set = new ExtensionFunctionSetBuilder()
 set.Warmup();                                          // compile every invoker now instead of at the first call of each function
 ```
 
-Both modes give identical results for every parameter and result shape. Measurements and method: [benchmarking.md](benchmarking.md#host-extension-functions-ex9).
+Both modes give identical results for every parameter and result shape. Measurements and method: [benchmarking.md](benchmarking.md#host-extension-functions).
 
 ## Inspecting a set
 

@@ -36,7 +36,7 @@ Cost principle for every change: the default path of an ordinary stylesheet or e
 
 ```
 Xslt.XPath.Xdm            sequences, items, QName, and the public tree types XdmDocument, XdmNode, XdmTreeBuilder (no dependencies)
-Xslt.XPath                host namespace (NS1): StaticContext, DynamicContext, XPathExpression, SecurityPolicy and its family, the error family
+Xslt.XPath                host namespace: StaticContext, DynamicContext, XPathExpression, SecurityPolicy and its family, the error family
                           (XPathErrorException, ...), ErrorLocation, StaticNamespaces and the extension-function types
 Xslt.XPath.Xdm.Nodes      internal: NodeAxes and the tree implementation (the public tree types are in Xslt.XPath.Xdm)
 Xslt.XPath.Xdm.Streaming  StreamingCursor, StreamNode, StreamAxes, StreamSelect, token sources

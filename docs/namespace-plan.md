@@ -85,11 +85,11 @@ What stays: the assembly and package names (`Xslt.XPath.dll`, `Xslt.Transform.dl
 4. **Tests and tools**: fix compile errors (CS0246 for a type that needs `Xslt.Xdm`, CS0234 for a qualified name). The test namespaces stay as they are. `tools/` (Qt3Runner, XsltRunner, XsdTestRunner, Benchmarks, StreamBench, SecurityFuzz, Shared) the same. One commit.
 5. **Reflection and string sites** (risk 4), then the full unit test run.
 6. **Samples and doc samples**: the four sample hosts (`samples/`), `tests/Xslt.Consumer.Tests` code and `doc-samples.txt`, the `GuideSamplesTests` and `SecurityMigrationDocTests` blocks; their `using` lines become `using Xslt;` and `using Xslt.Xdm;`. Rebuild the samples from the packed packages (`samples/run-samples.ps1`).
-7. **API baseline**: `XSLT_API_UPDATE=1`, equivalence script (risk 6), commit the four `api-baseline/*.txt` files (only the orchestrator commits baselines after a package, per [process.md](process.md); here it is the pass itself and the owner or orchestrator confirms).
+7. **API baseline**: `XSLT_API_UPDATE=1`, equivalence script (risk 6), commit the four `api-baseline/*.txt` files (baselines are normally refreshed by the maintainers after a package, per [process.md](process.md); here it is the pass itself and the maintainers confirm).
 8. **Documents**: the namespace statements and sample code of every document that names an old public namespace (section 5), plus [api-design.md](api-design.md) section 2 (namespaces) with the decision record in the format of [process.md](process.md) section 6. No shims.
 9. **Gates**: `dotnet build Xslt.slnx -c Release -warnaserror`, `dotnet test Xslt.slnx -c Release`, ApiSurface and Consumer tests, `quick --compare` for both policies (allocation must be byte-identical), the runner baselines are not expected to move (they list test ids, not type names); run one of each (`Qt3Runner --xpath 31`, `XsltRunner --xslt 30`, `XsdTestRunner`) with `--check-baseline` as the confirmation.
 
-Effort: **medium, about 1.5 to 2 agent-days** (the work is mechanical; the time goes into the collision check, mixed files, the doc samples and the verification). Not parallelisable.
+Effort: **medium, about 1.5 to 2 working days** (the work is mechanical; the time goes into the collision check, mixed files, the doc samples and the verification). Not parallelisable.
 
 ## 5. Files that must change
 
