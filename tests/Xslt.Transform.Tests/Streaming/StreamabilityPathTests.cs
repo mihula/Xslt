@@ -458,7 +458,7 @@ public class StreamabilityPathTests
     public void Pattern_ReferenceToAStreamingVariable_IsNotMotionless()
     {
         var env = NewEnv();
-        env.Variables[new Xslt.XPath.Xdm.QName("", "s")] = StridingConsuming;
+        env.Variables[new Xslt.Xdm.QName("", "s")] = StridingConsuming;
         Assert.Equal(Tri.No, Motionless("p[@a = $s]", env));
         Assert.Equal(Tri.Yes, Motionless("p[@a]", env));
     }

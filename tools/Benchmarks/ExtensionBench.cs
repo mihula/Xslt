@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Xslt;
 using Xslt.XPath;
 using Xslt.Transform;
 using Xslt.XPath.Xdm;
@@ -27,8 +28,8 @@ public static class ExtensionBench
             .Function("inc-int", (int v) => v + 1)
             .Function("sq", (double v) => v * v)
             .Function("not", (bool b) => !b)
-            .Function("nodes-count", (Xslt.XPath.Xdm.INode[] nodes) => (long)nodes.Length)
-            .Function("nodes-same", (Xslt.XPath.Xdm.INode[] nodes) => nodes)
+            .Function("nodes-count", (Xslt.Xdm.INode[] nodes) => (long)nodes.Length)
+            .Function("nodes-same", (Xslt.Xdm.INode[] nodes) => nodes)
             .Function("ctx", (ExtensionContext c) => c.HasContextItem ? 1L : 0L))
         .Build();
 

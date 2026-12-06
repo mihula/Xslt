@@ -13,7 +13,7 @@ public class XQueryDirectConstructorTests
 
     private static string Xml(string q) => string.Join("", Eval(q).Select(i => i is INode n ? Serialize(n) : i.StringValue));
 
-    private static string Serialize(INode n) => Xslt.XPath.Serialization31.Serializer31.Serialize(n, new Xslt.XPath.Serialization31.SerializationParameters());
+    private static string Serialize(INode n) => Xslt.XPath.Serialization31.Serializer31.Serialize(n, new Xslt.SerializationParameters());
 
     private static string ErrorOf(string q)
     {

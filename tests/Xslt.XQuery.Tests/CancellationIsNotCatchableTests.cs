@@ -35,7 +35,7 @@ public sealed class CancellationIsNotCatchableTests : IDisposable
     public void AnExpandingRegex_InsideTryCatch_IsNotCatchable()
     {
         var query = new XQueryCompiler().Compile("try { matches('x', string-join(for $i in 1 to 5000 return '\\P{L}', '')) } catch * { 'caught' }");
-        var e = Assert.Throws<XPathDynamicException>(() => query.Evaluate((Xslt.XPath.Xdm.IItem?)null));
+        var e = Assert.Throws<XPathDynamicException>(() => query.Evaluate((Xslt.Xdm.IItem?)null));
         Assert.Equal("XSEC0002", e.ErrorCode);
     }
 }

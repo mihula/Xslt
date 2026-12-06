@@ -34,7 +34,7 @@ public class Xslt30GapTests
         var t = T.Compile(xsl).CreateTransformation();
         var seen = new List<string>();
         t.ResultDocumentHandler = (uri, _) => seen.Add(uri.ToString());
-        t.InitialTemplate = new Xslt.XPath.Xdm.QName("http://www.w3.org/1999/XSL/Transform", "initial-template", "xsl");
+        t.InitialTemplate = new Xslt.Xdm.QName("http://www.w3.org/1999/XSL/Transform", "initial-template", "xsl");
         var r = t.Transform();
         Assert.Equal("<a>1</a>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
         Assert.Single(seen);
@@ -69,7 +69,7 @@ public class Xslt30GapTests
             ? [new XsltPackageSource("urn:lib", "1.0", new Uri("file:///test/lib.xsl"), () => new MemoryStream(System.Text.Encoding.UTF8.GetBytes(lib)))]
             : [];
         var t = T.Compile(main, options).CreateTransformation();
-        t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "main");
+        t.InitialTemplate = new Xslt.Xdm.QName("", "main");
         var r = t.Transform();
         Assert.Equal("110 110  11 false", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }

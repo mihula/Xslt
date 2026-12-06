@@ -20,14 +20,14 @@ public class SerializationTests
     public void PublicSerializationParameters_AreTheOneLibraryType_AndBridgeBothWays()
     {
         var r = T.Run(T.Sheet("<xsl:output indent=\"yes\" omit-xml-declaration=\"yes\"/><xsl:template match=\"/\"><a><b/></a></xsl:template>"));
-        Xslt.XPath.Serialization31.SerializationParameters p = r.Serialization;   // effective values of xsl:output, a new object per call
+        Xslt.SerializationParameters p = r.Serialization;   // effective values of xsl:output, a new object per call
         Assert.True(p.Indent);
         Assert.True(p.OmitXmlDeclaration);
         Assert.NotSame(p, r.Serialization);
         p.Indent = false;
         Assert.Equal("<a><b/></a>", r.Serialize(p));
         Assert.Equal("<a>\n  <b/>\n</a>", r.Serialize());   // the result itself is unchanged
-        Assert.Equal(Decl + "<a><b/></a>", r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = false }));
+        Assert.Equal(Decl + "<a><b/></a>", r.Serialize(new Xslt.SerializationParameters { OmitXmlDeclaration = false }));
     }
 
     // ---------------------------------------------------------------- output definitions

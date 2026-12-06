@@ -1,3 +1,4 @@
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -30,7 +31,7 @@ public sealed class ExpressionEngine : IQueryEngine
     }
 }
 
-/// <summary>Adapter onto <c>Xslt.XQuery.XQueryCompiler</c> (<c>--engine xquery</c>). Module registry (the catalog's module elements) and output-option mapping included.</summary>
+/// <summary>Adapter onto <c>Xslt.XQueryCompiler</c> (<c>--engine xquery</c>). Module registry (the catalog's module elements) and output-option mapping included.</summary>
 public sealed class XQueryEngineAdapter : IQueryEngine
 {
     public string Name => "xquery";
@@ -41,11 +42,11 @@ public sealed class XQueryEngineAdapter : IQueryEngine
         {
             // A test compiled at XPath level (see TestExecutor: tests that name no XQuery version) takes the expression path.
             if (sc.LanguageVersion != XPathLanguageVersion.XQuery31) return new ExpressionEngine().Run(text, sc, dyn, tc);
-            var compiler = new Xslt.XQuery.XQueryCompiler { StaticContext = sc };
+            var compiler = new Xslt.XQueryCompiler { StaticContext = sc };
             if (tc.Modules.Count > 0)
             {
                 // The catalog's <module> elements are the host's module registry (trusted, outside the security policy).
-                var resolver = new Xslt.XQuery.InMemoryModuleResolver();
+                var resolver = new Xslt.InMemoryModuleResolver();
                 foreach (var (uri, file, location) in tc.Modules)
                     if (File.Exists(file)) resolver.Add(uri, File.ReadAllText(file), location ?? new Uri(file).AbsoluteUri);
                 compiler.ModuleResolver = resolver;
@@ -53,7 +54,7 @@ public sealed class XQueryEngineAdapter : IQueryEngine
             var exe = compiler.Compile(text);
             var seq = exe.Evaluate(dyn);
             // Serialization is the executable's own (output declarations, parameter document, the shared serializer).
-            var serCtx = new Xslt.XQuery.XQueryContext { DocumentResolver = dyn.DocumentResolver, CollectionResolver = dyn.CollectionResolver, Security = Xslt.XPath.SecurityPolicy.Permissive };
+            var serCtx = new Xslt.XQueryContext { DocumentResolver = dyn.DocumentResolver, CollectionResolver = dyn.CollectionResolver, Security = Xslt.SecurityPolicy.Permissive };
             return new ActualResult { Sequence = seq, Serializer = r => exe.Serialize(r, (XdmMap?)null, serCtx) };
         }
         catch (XPathStaticException ex) { return new ActualResult { ErrorCode = ex.ErrorCode, ErrorMessage = ex.Message }; }

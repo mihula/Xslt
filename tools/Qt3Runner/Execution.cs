@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -92,7 +93,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
     }
 
     /// <summary>The document node of a source; at the schema level a source with <c>validation="strict|lax"</c> is the validated, annotated copy.</summary>
-    private XdmNode LoadNode(QtEnvironment env, EnvSource s, Xslt.Schema.XsdSchemaSet? schemaSet)
+    private XdmNode LoadNode(QtEnvironment env, EnvSource s, Xslt.XsdSchemaSet? schemaSet)
     {
         var root = LoadDoc(env, s).Root;
         return Schema != null && s.Validation is "strict" or "lax" ? Schema.Validate(env, s, root, schemaSet) : root;

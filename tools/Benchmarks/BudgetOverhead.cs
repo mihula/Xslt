@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using Xslt;
 using Xslt.XPath;
 using Xslt.Transform;
 using Xslt.XPath.Security;
@@ -92,7 +93,7 @@ public static class BudgetOverhead
                 }
                 t.Security = sec;
                 t.InitialContextItem = doc.Root;
-                if (c.InitialTemplate != null) t.InitialTemplate = new Xslt.XPath.Xdm.QName("", c.InitialTemplate);
+                if (c.InitialTemplate != null) t.InitialTemplate = new Xslt.Xdm.QName("", c.InitialTemplate);
                 _ = t.Transform();
             };
             var act = modes.ToDictionary(m => m, Make);

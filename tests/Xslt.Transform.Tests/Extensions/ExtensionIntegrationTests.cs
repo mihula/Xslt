@@ -213,7 +213,7 @@ public class ExtensionIntegrationTests
             for (int k = 0; k < 20; k++)
             {
                 var t = exe.CreateTransformation();
-                t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
+                t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
                 var r = t.Transform();
                 results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
             }

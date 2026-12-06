@@ -1,3 +1,4 @@
+using Xslt;
 using Xslt.XPath.Xdm;
 
 namespace XsltRunner;
@@ -74,7 +75,7 @@ public sealed class TransformRequest
     public bool SchemaAware { get; set; }
 
     /// <summary>The schemas the environment's <c>stylesheet-import</c> roles name, imported for every stylesheet (<c>XsltCompilerOptions.SchemaSet</c>); null when none.</summary>
-    public Xslt.Schema.XsdSchemaSet? SchemaSet { get; set; }
+    public Xslt.XsdSchemaSet? SchemaSet { get; set; }
 
     /// <summary>The library packages that <c>xsl:use-package</c> can find (XSLT 3.0).</summary>
     public List<PackageResource> Packages { get; } = [];

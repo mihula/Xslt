@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.Schema;
 

@@ -13,10 +13,10 @@ public class ApiSurfaceTests
 
     private static System.Reflection.Assembly Load(string name) => name switch
     {
-        "Xslt.XPath" => typeof(Xslt.XPath.XPathExpression).Assembly,
-        "Xslt.Schema" => typeof(Xslt.Schema.XsdSchemaSet).Assembly,
-        "Xslt.XQuery" => typeof(Xslt.XQuery.XQueryCompiler).Assembly,
-        "Xslt.Transform" => typeof(Xslt.Transform.XsltCompiler).Assembly,
+        "Xslt.XPath" => typeof(Xslt.XPathExpression).Assembly,
+        "Xslt.Schema" => typeof(Xslt.XsdSchemaSet).Assembly,
+        "Xslt.XQuery" => typeof(Xslt.XQueryCompiler).Assembly,
+        "Xslt.Transform" => typeof(Xslt.XsltCompiler).Assembly,
         _ => throw new ArgumentException(name),
     };
 

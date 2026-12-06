@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Xml;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 

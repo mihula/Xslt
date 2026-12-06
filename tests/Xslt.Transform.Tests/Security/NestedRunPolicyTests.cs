@@ -328,8 +328,8 @@ public sealed class NestedRunPolicyTests
     public void RedactPaths_XPathOnlyDocumentErrors()
     {
         // XPath-only host: the policy on the context governs fn:doc and its error texts.
-        var c = new Xslt.XPath.DynamicContext((IItem?)null) { Security = Redacting(true), Static = Xslt.XPath.StaticContext.CreateBuilder().LanguageVersion(Xslt.XPath.XPathLanguageVersion.XPath31).BaseUri("file:///test/q.xml").Build() };
-        var e = Assert.ThrowsAny<XPathErrorException>(() => Xslt.XPath.XPathExpression.Compile($"doc('{PrivateUri}')", c.Static).Evaluate(c));
+        var c = new Xslt.DynamicContext((IItem?)null) { Security = Redacting(true), Static = Xslt.StaticContext.CreateBuilder().LanguageVersion(Xslt.XPathLanguageVersion.XPath31).BaseUri("file:///test/q.xml").Build() };
+        var e = Assert.ThrowsAny<XPathErrorException>(() => Xslt.XPathExpression.Compile($"doc('{PrivateUri}')", c.Static).Evaluate(c));
         Assert.DoesNotContain("zz_private_sec9_dir", e.Message);
     }
 

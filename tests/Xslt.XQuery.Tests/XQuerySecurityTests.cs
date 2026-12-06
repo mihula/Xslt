@@ -114,7 +114,7 @@ public sealed class XQuerySecurityTests : IDisposable
     [Fact]
     public void DocumentResolver_StaysTrusted()
     {
-        var node = XPath.Xdm.XdmTreeBuilder.Load(new MemoryStream("<r>host</r>"u8.ToArray()), "urn:host").Root;
+        var node = XdmTreeBuilder.Load(new MemoryStream("<r>host</r>"u8.ToArray()), "urn:host").Root;
         var q = Compiler(SecurityPolicy.Legacy).Compile("string(doc('urn:x')/r)");
         var r = q.Evaluate(new XQueryContext { DocumentResolver = _ => node });
         Assert.Equal("host", r[0].StringValue);

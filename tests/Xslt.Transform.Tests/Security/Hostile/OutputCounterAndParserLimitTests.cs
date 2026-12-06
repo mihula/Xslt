@@ -99,7 +99,7 @@ public sealed class OutputCounterAndParserLimitTests
         {
             var options = new XsltCompilerOptions { EnableSchemaAwareness = true, Security = SecurityPolicyBuilder.From(policy) };
             var t = T.Compile(xsl, options, "file:///test/main.xsl").CreateTransformation();
-            t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
+            t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
             t.Security = SecurityPolicyBuilder.From(policy);
             return H.Serialize(t.Transform());
         }
@@ -129,20 +129,20 @@ public sealed class OutputCounterAndParserLimitTests
         // no timeout is set under Permissive: a harmless pattern gives the same answers as before
         Assert.Contains("false", RunSchema(PatternSheet("a+b"), SecurityPolicy.Permissive));
         Assert.Contains("true", RunSchema(PatternSheet("a+c"), SecurityPolicy.Permissive));
-        var options = new Xslt.Schema.SchemaSecurityOptions();
+        var options = new Xslt.SchemaSecurityOptions();
         Assert.Null(options.RegexMatchTimeout);
-        Assert.Null(Xslt.Schema.SchemaSecurityOptions.Permissive.RegexMatchTimeout);
+        Assert.Null(Xslt.SchemaSecurityOptions.Permissive.RegexMatchTimeout);
     }
 
     [Fact]
     public void StandaloneSchemaCompiler_HonoursTheTimeout()
     {
         const string xsd = "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:m\"><xs:simpleType name=\"t\"><xs:restriction base=\"xs:string\"><xs:pattern value=\"(a+)+b\"/></xs:restriction></xs:simpleType></xs:schema>";
-        var compiler = new Xslt.Schema.XsdSchemaCompiler { Security = new Xslt.Schema.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
+        var compiler = new Xslt.XsdSchemaCompiler { Security = new Xslt.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
         compiler.UseFullChecking();
         compiler.Add(System.Xml.Linq.XElement.Parse(xsd), null);
         var set = compiler.Compile().GetSchemaOrThrow();
-        Assert.True(set.TryGetType(new Xslt.XPath.Xdm.QName("urn:m", "t", "m"), out var type));
+        Assert.True(set.TryGetType(new Xslt.Xdm.QName("urn:m", "t", "m"), out var type));
         var ex = Assert.ThrowsAny<XPathDynamicException>(() => ((Xslt.Schema.Components.XsdSimpleType)type).TryValidate(new string('a', 60) + "c", null, out _, out _));
         Assert.Equal("XSEC0006", ex.ErrorCode);
     }
@@ -178,8 +178,8 @@ public sealed class OutputCounterAndParserLimitTests
     [Fact]
     public void Restricted_IntegerProductCap()
     {
-        var big = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 2_000_000, Xslt.XPath.Xdm.XsType.Integer);   // about 602 000 digits
-        var ok = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 1_000_000, Xslt.XPath.Xdm.XsType.Integer);    // about 301 000 digits
+        var big = new Xslt.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 2_000_000, Xslt.Xdm.XsType.Integer);   // about 602 000 digits
+        var ok = new Xslt.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 1_000_000, Xslt.Xdm.XsType.Integer);    // about 301 000 digits
         // 1.2 million digits of product: refused although below MaxStringLength (100 M), because printing such a number is a single uninterruptible step of a minute
         Assert.Equal("XSEC0002", Assert.Throws<SecurityPolicyException>(() => LimitChecks.IntegerProduct(big, big, 100_000_000)).ErrorCode);
         LimitChecks.IntegerProduct(ok, ok, 100_000_000);   // 600 000 digits: allowed

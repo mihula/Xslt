@@ -190,7 +190,7 @@ public class StreamingWindowTests
         using var c = Cur(Doc);
         Goto(c, "item", 2);
         var w = c.MaterializeWindow();
-        var r = Xslt.XPath.XPathExpression.Compile("string-join((ancestor::*/local-name(), ../@k, @id), ',')").Evaluate(w.Element);
+        var r = Xslt.XPathExpression.Compile("string-join((ancestor::*/local-name(), ../@k, @id), ',')").Evaluate(w.Element);
         Assert.Equal("r,g,v,b", string.Join("", r.Select(i => i.StringValue)));
     }
 

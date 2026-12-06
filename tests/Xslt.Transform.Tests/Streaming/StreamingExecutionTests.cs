@@ -35,7 +35,7 @@ public class StreamingExecutionTests : IDisposable
         var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = streaming, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
         t.Security = SecurityPolicyBuilder.Permissive;
-        t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
+        t.Parameters[new Xslt.Xdm.QName("", "src")] = Xslt.Xdm.XsString.Of(uri);
         setup?.Invoke(t);
         var r = t.Transform();
         return (r.Serialize(r.Output with { OmitXmlDeclaration = true }), t.StreamingStatistics);
@@ -185,7 +185,7 @@ public class StreamingExecutionTests : IDisposable
         var exe = T.Compile(sheet, new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, EnableStreaming = true, Security = SecurityPolicyBuilder.Permissive });
         var t = exe.CreateTransformation();
         t.Security = SecurityPolicyBuilder.Permissive;
-        t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(uri);
+        t.Parameters[new Xslt.Xdm.QName("", "src")] = Xslt.Xdm.XsString.Of(uri);
         t.StreamResolver = _ => null;
         t.Transform();
         Assert.False(t.StreamingStatistics.Streamed);

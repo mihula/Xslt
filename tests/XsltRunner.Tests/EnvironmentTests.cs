@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Xslt;
 using Xslt.XPath;
 using Xslt.XPath.Xdm;
 using XsltRunner;
@@ -71,7 +72,7 @@ public class EnvironmentTests : IDisposable
         TransformRequest? seen = null;
         var r = Run(set, tc, req => { seen = req; return Out("<a/>"); });
         Assert.Equal(Status.Pass, r.Status);
-        Assert.EndsWith("/_s.xml", ((Xslt.XPath.Xdm.XdmNode)seen!.InitialContextItem!).BaseUri);
+        Assert.EndsWith("/_s.xml", ((Xslt.Xdm.XdmNode)seen!.InitialContextItem!).BaseUri);
     }
 
     [Fact]

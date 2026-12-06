@@ -81,7 +81,7 @@ public sealed class CompileBudgetEntryPointTests(ITestOutputHelper output)
         // and a compile stopped by a token does the same
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        var e = Assert.Throws<Xslt.XPath.SecurityPolicyException>(() => compiler.Compile(new StringReader(H.Sheet("<out/>")), null, cts.Token));
+        var e = Assert.Throws<Xslt.SecurityPolicyException>(() => compiler.Compile(new StringReader(H.Sheet("<out/>")), null, cts.Token));
         Assert.Equal("XSEC0004", e.ErrorCode);
         Assert.StartsWith("<out", H.Out(H.Sheet("<out/>")));
     }

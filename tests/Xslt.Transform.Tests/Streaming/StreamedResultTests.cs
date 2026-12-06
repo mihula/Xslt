@@ -163,7 +163,7 @@ public class StreamedResultTests : IDisposable
     {
         var sheet = $"<xsl:stylesheet version='3.0' xmlns:xsl='{Xsl}' xmlns:f='urn:f'><xsl:function name='f:go' visibility='public'><out/></xsl:function></xsl:stylesheet>";
         var t = Prepare(sheet, true);
-        t.InitialFunction = new Xslt.XPath.Xdm.QName("urn:f", "go", "f");
+        t.InitialFunction = new Xslt.Xdm.QName("urn:f", "go", "f");
         var w = new StringWriter();
         Assert.False(t.TransformTo(w).Streamed);
         Assert.Contains("<out", w.ToString());

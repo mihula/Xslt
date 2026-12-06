@@ -1,4 +1,5 @@
 using System.Text;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -332,7 +333,7 @@ public sealed class AssertionEvaluator
             try { tree = XmlCompare.ParseFragment(m); }
             catch (System.Xml.XmlException)
             {
-                var b = new Xslt.XPath.Xdm.XdmTreeBuilder(); b.Text(m); tree = b.Complete().Root;
+                var b = new Xslt.Xdm.XdmTreeBuilder(); b.Text(m); tree = b.Complete().Root;
             }
             var o = Evaluate(a.Children[0], actual, new OutputDocument(tree, () => m));
             if (o.Verdict == Verdict.Pass) return o;

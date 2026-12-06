@@ -1,5 +1,6 @@
 using Xslt.Tools.Baseline;
 using System.Xml.Linq;
+using Xslt;
 using Xslt.XPath.Xdm;
 using XsltRunner;
 
@@ -287,7 +288,7 @@ public class RealEngineBindingTests
             Stylesheet = System.Text.Encoding.UTF8.GetBytes(xsl),
             BaseOutputUri = new Uri("file:///test/result.xml"),
         };
-        req.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
+        req.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(req);
         return new RealEngine().Run(req);
     }

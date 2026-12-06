@@ -172,7 +172,7 @@ public class ConstructionTests
     public void ApplyTemplatesWithoutSelect_AndNoContextItem_IsXPDY0002()
     {
         var t = T.Compile(T.Sheet("<xsl:template name=\"t\"><xsl:apply-templates/></xsl:template>")).CreateTransformation();
-        t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "t");
+        t.InitialTemplate = new Xslt.Xdm.QName("", "t");
         Assert.Equal("XPDY0002", Assert.Throws<XsltDynamicException>(() => t.Transform()).ErrorCode);
     }
 
@@ -219,7 +219,7 @@ public class ConstructionTests
     {
         string xsl = T.Sheet("<xsl:template name=\"t\"><xsl:copy/></xsl:template>");
         var tr = T.Compile(xsl).CreateTransformation();
-        tr.InitialTemplate = new Xslt.XPath.Xdm.QName("", "t");
+        tr.InitialTemplate = new Xslt.Xdm.QName("", "t");
         Assert.Equal("XTTE0945", Assert.Throws<XsltDynamicException>(() => tr.Transform()).ErrorCode);
     }
 
@@ -280,7 +280,7 @@ public class ConstructionTests
     public void ResultIsADocumentNodeWithTheConstructedChildren()
     {
         var r = T.Run(T.Body("<a/>text<xsl:comment>c</xsl:comment>"));
-        Assert.Equal(Xslt.XPath.Xdm.NodeKind.Document, r.Root.Kind);
+        Assert.Equal(Xslt.Xdm.NodeKind.Document, r.Root.Kind);
         Assert.Equal(3, r.Root.Children.Count());
         Assert.True(r.Root.Equals(r.Items[0])); // not Assert.Equal: a node is a sequence of itself, which a collection comparer never finishes
     }
@@ -293,7 +293,7 @@ public class ConstructionTests
         Parallel.For(0, 16, i =>
         {
             var t = exe.CreateTransformation();
-            t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
+            t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse($"<doc n='{i}'/>").Root;
             var r = t.Transform();
             results[i] = r.Serialize(r.Output with { OmitXmlDeclaration = true });
         });

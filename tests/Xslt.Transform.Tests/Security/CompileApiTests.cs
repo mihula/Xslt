@@ -40,7 +40,7 @@ public class CompileApiTests
         var settable = typeof(XsltCompilerOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.SetMethod is { IsPublic: true }).ToList();
         Assert.True(settable.Count >= 14);
         foreach (var p in settable) p.SetValue(o, NonDefault(p, p.GetValue(fresh)!));
-        o.StaticParameters[new Xslt.XPath.Xdm.QName("", "p")] = Xslt.XPath.Xdm.XsString.Of("v");
+        o.StaticParameters[new Xslt.Xdm.QName("", "p")] = Xslt.Xdm.XsString.Of("v");
 
         var copy = o.Snapshot();
         Assert.NotSame(o, copy);
@@ -125,7 +125,7 @@ public class CompileApiTests
 
     // ---------------------------------------------------------------- overloads
 
-    private static string Run(XsltExecutable exe) { var t = exe.CreateTransformation(); t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root; var r = t.Transform(); return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters()); }
+    private static string Run(XsltExecutable exe) { var t = exe.CreateTransformation(); t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<doc/>").Root; var r = t.Transform(); return r.Serialize(new Xslt.SerializationParameters()); }
 
     [Fact]
     public void StringAndTextReaderOverloads_CompileText()

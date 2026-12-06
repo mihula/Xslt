@@ -132,7 +132,7 @@ public static class Program
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
         if (o.StreamingExecution && o.Level < Applicability.Level30) { Console.Error.WriteLine("--streaming-execution applies to --xslt 30 only"); return 2; }
-        if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.XPathLanguageVersion.XPath31;
+        if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level, extensions);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}{(o.Schema ? " (schema)" : "")}; {sets.Count} test-sets");
         var schemas = o.Schema ? new SchemaEnvironments() : null;

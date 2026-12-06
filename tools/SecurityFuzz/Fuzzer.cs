@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Xslt;
 using Xslt.Transform;
 using Xslt.XPath.Xdm;
 using Xslt.XQuery;

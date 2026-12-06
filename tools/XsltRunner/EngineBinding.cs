@@ -1,3 +1,4 @@
+using Xslt;
 using Xslt.Transform;
 using Xslt.XPath;
 
@@ -12,12 +13,12 @@ public static class EngineBinding
     /// <param name="stub">The stub engine instead of the real one.</param>
     /// <param name="level">The run level: 20 (XSLT 2.0 processor mode, the default) or 30 (XSLT 3.0 processor mode).</param>
     /// <param name="extensions">With <c>--extension-fixtures</c>: the host extension functions the engine is compiled with; null (the default) registers none.</param>
-    public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20, Xslt.XPath.ExtensionFunctionSet? extensions = null) =>
+    public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20, Xslt.ExtensionFunctionSet? extensions = null) =>
         stub ? new StubEngine() : new RealEngine(level, extensions);
 }
 
 /// <summary>Adapter from <see cref="TransformRequest"/> onto the <c>Xslt.Transform</c> public API, mapping its exceptions to the runner's error model.</summary>
-public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.ExtensionFunctionSet? extensions = null) : IXsltEngine
+public sealed class RealEngine(int level = Applicability.Level20, Xslt.ExtensionFunctionSet? extensions = null) : IXsltEngine
 {
     public string Name => "Xslt.Transform";
 

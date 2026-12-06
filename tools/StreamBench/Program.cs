@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Xslt;
 using Xslt.XPath;
 using Xslt.Transform;
 
@@ -95,7 +96,7 @@ public static class Program
             // document is loaded as a tree, streamed (EnableStreaming) the executor reads the file through the cursor and builds no tree.
             var t = exe.CreateTransformation();
             t.Security = SecurityPolicyBuilder.Permissive;
-            t.Parameters[new Xslt.XPath.Xdm.QName("", "src")] = Xslt.XPath.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
+            t.Parameters[new Xslt.Xdm.QName("", "src")] = Xslt.Xdm.XsString.Of(new Uri(Path.GetFullPath(o["file"])).AbsoluteUri);
             // memory: Transform() builds the result tree, then it is serialized; exec: streamed input, the result tree is still built (T3 alone);
             // streamed: streamed input and the result serialized while it is produced (T11, TransformTo), no result tree.
             using var hash = new HashStream();

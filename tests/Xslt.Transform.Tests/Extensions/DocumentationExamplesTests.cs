@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using SequenceType = Xslt.XPath.Ast.SequenceType;
+using Xslt;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;

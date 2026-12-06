@@ -1,4 +1,5 @@
 using System.Text;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 using static Benchmarks.Data;

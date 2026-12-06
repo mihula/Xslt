@@ -70,7 +70,7 @@ public sealed class SchemaLevelTests : IDisposable
         var schemas = new SchemaEnvironments();
         var set = schemas.For(Env(_dir, "<schema uri='urn:t' file='t.xsd'/>"));
         Assert.NotNull(set);
-        Assert.True(set!.TryGetElement(new Xslt.XPath.Xdm.QName("urn:t", "n"), out _));
+        Assert.True(set!.TryGetElement(new Xslt.Xdm.QName("urn:t", "n"), out _));
         Assert.Null(schemas.For(Env(_dir, "<source role='.' file='d.xml'/>")));
 
         Write("bad.xsd", "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema'><xs:element name='a' type='xs:nonsense'/></xs:schema>");

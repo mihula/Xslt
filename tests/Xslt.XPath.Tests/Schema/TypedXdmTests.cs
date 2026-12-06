@@ -520,7 +520,7 @@ public class UntypedBehaviourTests
     [Fact]
     public void Parser_with_a_schema_produces_the_schema_node_tests()
     {
-        var ast = Xslt.XPath.Parsing.XPathParser.Parse("schema-element(t:person)", new Xslt.XPath.StaticNamespaces().Add("t", Ns), version: XPathLanguageVersion.XPath31, schema: Instance);
+        var ast = Xslt.XPath.Parsing.XPathParser.Parse("schema-element(t:person)", new Xslt.StaticNamespaces().Add("t", Ns), version: XPathLanguageVersion.XPath31, schema: Instance);
         var step = Assert.IsType<Xslt.XPath.Ast.Path>(ast).Steps[0].AxisStep!.Value;
         Assert.Equal(Xslt.XPath.Ast.NodeTestKind.SchemaElement, step.Test.Kind);
         Assert.Equal(Q("person").Local, step.Test.Name.Local);

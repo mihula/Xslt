@@ -135,7 +135,7 @@ public sealed class SchemaLevelTests : IDisposable
         Assert.Equal(2, SchemaEnvironments.SchemaFiles(roles, forStylesheet: false).Count);
         var schemas = new SchemaEnvironments();
         Assert.NotNull(schemas.ForStylesheet(roles));
-        Assert.True(schemas.ForSources(roles)!.TryGetElement(new Xslt.XPath.Xdm.QName("urn:t", "n"), out _));
+        Assert.True(schemas.ForSources(roles)!.TryGetElement(new Xslt.Xdm.QName("urn:t", "n"), out _));
         // a source-reference schema is not imported by the stylesheet
         Assert.Null(schemas.ForStylesheet(set.Environments["src-only"]));
         Assert.NotNull(schemas.ForSources(set.Environments["src-only"]));

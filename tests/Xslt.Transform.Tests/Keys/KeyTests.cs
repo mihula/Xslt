@@ -61,7 +61,7 @@ public class KeyTests
         Assert.Equal("one|ONE", T.Out(
             T.Sheet("<xsl:key name='k' match='p' use='@id'/><xsl:template match=\"/\"><xsl:value-of select=\"key('k', '1')\"/>|<xsl:for-each select=\"doc('urn:other')\"><xsl:value-of select=\"key('k', '1')\"/></xsl:for-each></xsl:template>"),
             "<d><p id='1'>one</p></d>",
-            t => t.DocumentResolver = _ => Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<d><p id='1'>ONE</p></d>").Root));
+            t => t.DocumentResolver = _ => Xslt.Xdm.XdmTreeBuilder.Parse("<d><p id='1'>ONE</p></d>").Root));
 
     [Fact]
     public void KeyInTemplateMatchPattern() =>

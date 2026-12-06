@@ -301,7 +301,7 @@ public class StreamabilityInstructionTests
     [Fact]
     public void MatchType_OfPatterns()
     {
-        UType Of(string p) => PatternAnalyzer.MatchType(Xslt.XPath.Parsing.XPathParser.Parse(p, null, false, Xslt.XPath.XPathLanguageVersion.XPath31));
+        UType Of(string p) => PatternAnalyzer.MatchType(Xslt.XPath.Parsing.XPathParser.Parse(p, null, false, Xslt.XPathLanguageVersion.XPath31));
         Assert.Equal(UType.Element, Of("item"));
         Assert.Equal(UType.Attribute, Of("@id"));
         Assert.Equal(UType.Text, Of("a/text()"));

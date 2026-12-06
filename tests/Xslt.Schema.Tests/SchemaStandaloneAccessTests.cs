@@ -116,7 +116,7 @@ public sealed class SchemaStandaloneAccessTests : IDisposable
         c.Load(new Uri(main));
         var r = c.Compile();
         Assert.Contains(r.Errors, e => e.Code == "XSEC0001");
-        Assert.False(r.Schemas.TryGetElement(new Xslt.XPath.Xdm.QName("urn:t", "stolen"), out _));
+        Assert.False(r.Schemas.TryGetElement(new Xslt.Xdm.QName("urn:t", "stolen"), out _));
     }
 
     [Fact]

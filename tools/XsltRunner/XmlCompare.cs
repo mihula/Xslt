@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath.Xdm.Nodes;
 

@@ -14,7 +14,7 @@ public class JsonSerializeTests
     private static XdmSequence Run(string xpath, string? xml = null, XPathLanguageVersion v = XPathLanguageVersion.XPath31, IItem? p = null)
     {
         var doc = xml == null ? null : XdmTreeBuilder.Parse(xml).Root;
-        var ctx = new DynamicContext(doc) { Security = Xslt.XPath.SecurityPolicy.Permissive };   // json-doc reads temp files outside the default roots
+        var ctx = new DynamicContext(doc) { Security = Xslt.SecurityPolicy.Permissive };   // json-doc reads temp files outside the default roots
         if (doc != null) ctx.SetVariable(new QName("", "d"), doc);
         if (p != null) ctx.SetVariable(new QName("", "p"), p);
         return XPathExpression.Compile(xpath, StaticContext.Default.WithLanguageVersion(v)).Evaluate(ctx);

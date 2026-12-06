@@ -152,7 +152,7 @@ public sealed class OutputTests : IDisposable
     public void ExplicitParameters_IgnoreTheDeclarations()
     {
         var q = new XQueryCompiler().Compile(Prolog + "declare option output:method 'json'; <a/>");
-        var p = new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true };
+        var p = new Xslt.SerializationParameters { OmitXmlDeclaration = true };
         Assert.Equal("<a/>", q.Serialize(q.Evaluate((IItem?)null), p));
     }
 

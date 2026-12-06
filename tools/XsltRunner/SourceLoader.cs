@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using Xslt;
 using Xslt.XPath.Xdm;
 
 namespace XsltRunner;

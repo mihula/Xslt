@@ -560,7 +560,7 @@ public class TypeDerivationTests
     [Fact]
     public void Union_base_accepts_member_derived_types()
     {
-        var u = new XsdSimpleType { Name = new Xslt.XPath.Xdm.QName("", "U"), Variety = SimpleTypeVariety.Union, Derivation = DerivationMethod.Union, BaseType = Builtin("anySimpleType") };
+        var u = new XsdSimpleType { Name = new Xslt.Xdm.QName("", "U"), Variety = SimpleTypeVariety.Union, Derivation = DerivationMethod.Union, BaseType = Builtin("anySimpleType") };
         var narrowInt = Restrict("NI", Int);
         u.Members.Add(Int); u.Members.Add(Str);
         Assert.True(TypeDerivation.IsValidlyDerivedSimple(narrowInt, u));
@@ -595,7 +595,7 @@ public class DerivationBuilderTests
         var b = Type("B", Seq(E("a")));
         b.AttributeUses.Add(Attr("p"));
         b.AttributeUses.Add(Attr("q", required: true));
-        var group = new XsdAttributeGroup { Name = new Xslt.XPath.Xdm.QName("", "G") };
+        var group = new XsdAttributeGroup { Name = new Xslt.Xdm.QName("", "G") };
         group.AttributeUses.Add(Attr("g1"));
 
         var ext = DerivationBuilders.ResolveAttributes([Attr("own")], [group], null, b, DerivationMethod.Extension);
@@ -614,7 +614,7 @@ public class DerivationBuilderTests
     {
         var b = Type("B", Seq(E("a")));
         b.AttributeWildcard = Wild(NamespaceConstraintVariety.Enumeration, ProcessContents.Lax, "urn:a");
-        var g = new XsdAttributeGroup { Name = new Xslt.XPath.Xdm.QName("", "G"), AttributeWildcard = Wild(NamespaceConstraintVariety.Enumeration, ProcessContents.Strict, "urn:a", "urn:b") };
+        var g = new XsdAttributeGroup { Name = new Xslt.Xdm.QName("", "G"), AttributeWildcard = Wild(NamespaceConstraintVariety.Enumeration, ProcessContents.Strict, "urn:a", "urn:b") };
         var own = Wild(NamespaceConstraintVariety.Enumeration, ProcessContents.Skip, "urn:b", "urn:a", "urn:c");
 
         // restriction: own ∩ group, base ignored

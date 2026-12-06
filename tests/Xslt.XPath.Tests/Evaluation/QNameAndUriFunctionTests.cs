@@ -118,8 +118,8 @@ public class QNameAndUriFunctionTests
     [Fact]
     public void StaticBaseUriFeedsResolveUri()
     {
-        var sc = Xslt.XPath.StaticContext.CreateBuilder().BaseUri("http://base/dir/doc.xml").Build();
-        var r = Xslt.XPath.XPathExpression.Compile("(resolve-uri('x'), static-base-uri())", sc).Evaluate(new Xslt.XPath.DynamicContext());
+        var sc = Xslt.StaticContext.CreateBuilder().BaseUri("http://base/dir/doc.xml").Build();
+        var r = Xslt.XPathExpression.Compile("(resolve-uri('x'), static-base-uri())", sc).Evaluate(new Xslt.DynamicContext());
         Assert.Equal("http://base/dir/x http://base/dir/doc.xml", X.Str(r));
     }
 
@@ -159,11 +159,11 @@ public class QNameAndUriFunctionTests
     public void DocUsesResolverAndReportsFailures()
     {
         var doc = X.Parse("<z/>");
-        var sc = Xslt.XPath.StaticContext.Default;
-        var dyn = new Xslt.XPath.DynamicContext { DocumentResolver = u => u == "http://x/y.xml" ? doc : null };
-        Assert.Equal("z", X.Str(Xslt.XPath.XPathExpression.Compile("name(doc('http://x/y.xml')/*)", sc).Evaluate(dyn)));
-        Assert.Equal("true", X.Str(Xslt.XPath.XPathExpression.Compile("doc-available('http://x/y.xml')", sc).Evaluate(dyn)));
-        Assert.Equal("false", X.Str(Xslt.XPath.XPathExpression.Compile("doc-available('http://x/none.xml')", sc).Evaluate(dyn)));
+        var sc = Xslt.StaticContext.Default;
+        var dyn = new Xslt.DynamicContext { DocumentResolver = u => u == "http://x/y.xml" ? doc : null };
+        Assert.Equal("z", X.Str(Xslt.XPathExpression.Compile("name(doc('http://x/y.xml')/*)", sc).Evaluate(dyn)));
+        Assert.Equal("true", X.Str(Xslt.XPathExpression.Compile("doc-available('http://x/y.xml')", sc).Evaluate(dyn)));
+        Assert.Equal("false", X.Str(Xslt.XPathExpression.Compile("doc-available('http://x/none.xml')", sc).Evaluate(dyn)));
         Assert.Equal("XSEC0001", X.Code("doc('http://nonexistent.invalid/none.xml')"));   // The default access rules keep the network off
         Assert.Equal("FODC0005", X.Code("doc(':/')"));
         Assert.Equal("0", X.S("count(doc(()))"));
@@ -177,9 +177,9 @@ public class QNameAndUriFunctionTests
         try
         {
             File.WriteAllText(Path.Combine(dir, "a.xml"), "<top><k/></top>");
-            var sc = Xslt.XPath.StaticContext.CreateBuilder().BaseUri(new Uri(Path.Combine(dir, "base.xml")).AbsoluteUri).Build();
-            var r = Xslt.XPath.XPathExpression.Compile("(name(doc('a.xml')/*), doc('a.xml') is doc('a.xml'), exists(document-uri(doc('a.xml'))))", sc)
-                .Evaluate(new Xslt.XPath.DynamicContext());
+            var sc = Xslt.StaticContext.CreateBuilder().BaseUri(new Uri(Path.Combine(dir, "base.xml")).AbsoluteUri).Build();
+            var r = Xslt.XPathExpression.Compile("(name(doc('a.xml')/*), doc('a.xml') is doc('a.xml'), exists(document-uri(doc('a.xml'))))", sc)
+                .Evaluate(new Xslt.DynamicContext());
             Assert.Equal("top true true", X.Str(r));
         }
         finally { Directory.Delete(dir, true); }

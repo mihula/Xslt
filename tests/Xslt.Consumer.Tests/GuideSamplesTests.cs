@@ -354,7 +354,7 @@ public class GuideSamplesTests
                     if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order") && c.GetAttribute("id") == "o1")
                     {
                         XdmDocument frag = c.Current.Materialize();
-                        var r = Xslt.XPath.XPathExpression
+                        var r = Xslt.XPathExpression
                             .Compile("order/total * 2, order/note/preceding-sibling::total/string()").Evaluate(frag.Root);
                         Console.WriteLine(string.Join(", ", r.Select(i => i.StringValue)));
                         break;

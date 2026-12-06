@@ -36,7 +36,7 @@ public class SchemaImportTests
     {
         try { Run(query, compiler); return "no error"; }
         catch (XPathDynamicException e) { return e.ErrorCode; }
-        catch (Xslt.XPath.XPathStaticException e) { return e.ErrorCode; }
+        catch (Xslt.XPathStaticException e) { return e.ErrorCode; }
     }
 
     [Fact]

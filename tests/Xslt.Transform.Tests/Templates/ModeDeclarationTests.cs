@@ -63,8 +63,8 @@ public class ModeDeclarationTests
     {
         var exe = T.Compile(T.Sheet("<xsl:mode name='m' on-no-match='shallow-copy'/>"), V30);
         var t = exe.CreateTransformation();
-        t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
-        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<a>x</a>").Root;
+        t.InitialMode = new Xslt.Xdm.QName("", "m");
+        t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<a>x</a>").Root;
         var r = t.Transform();
         Assert.Equal("<a>x</a>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }
@@ -152,9 +152,9 @@ public class ModeDeclarationTests
     {
         var exe = T.Compile(T.Sheet("<xsl:mode name='m' visibility='private'/><xsl:template match='/' mode='m'>x</xsl:template>"), V30);
         var t = exe.CreateTransformation();
-        t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
-        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<a/>").Root;
-        var ex = Assert.ThrowsAny<Xslt.XPath.XPathErrorException>(() => t.Transform());
+        t.InitialMode = new Xslt.Xdm.QName("", "m");
+        t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<a/>").Root;
+        var ex = Assert.ThrowsAny<Xslt.XPathErrorException>(() => t.Transform());
         Assert.Equal("XTDE0045", ex.ErrorCode);
     }
 
@@ -184,8 +184,8 @@ public class ModeDeclarationTests
         // The / template is in mode m too, so start the run in m.
         var exe = T.Compile(xsl, V30);
         var t = exe.CreateTransformation();
-        t.InitialMode = new Xslt.XPath.Xdm.QName("", "m");
-        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse(Doc).Root;
+        t.InitialMode = new Xslt.Xdm.QName("", "m");
+        t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse(Doc).Root;
         var r = t.Transform();
         Assert.Equal("<out>X</out>", r.Serialize(r.Output with { OmitXmlDeclaration = true }));
     }

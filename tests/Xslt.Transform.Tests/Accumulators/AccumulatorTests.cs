@@ -98,7 +98,7 @@ public class AccumulatorTests
     [Fact]
     public void StartedAtANamedTemplate_AllAccumulatorsApplyToTheSourceTree() =>
         Assert.Equal("<r>1</r>", T.Out(Sheet(FigNr + "<xsl:template name=\"main\"><r><xsl:value-of select=\"(//fig)[last()]/accumulator-after('figNr')\"/></r></xsl:template>"), Figures,
-            t => t.InitialTemplate = new Xslt.XPath.Xdm.QName("", "main"), V30));
+            t => t.InitialTemplate = new Xslt.Xdm.QName("", "main"), V30));
 
     [Fact]
     public void ModeUsingNoAccumulators_DoesNotMakeThemApplicable() =>

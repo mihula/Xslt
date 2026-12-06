@@ -1,4 +1,5 @@
 using System.Text;
+using Xslt;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
 
@@ -13,8 +14,8 @@ internal static class RunnerHooks
         dyn.UnparsedTextResolver = new FileTextResolver(env);
         dyn.XmlParser = new XmlHook();
         // The conformance suites test the functions, not the default policy: they name Permissive (any local file, dynamic code on, no limits) explicitly.
-        dyn.Security = Xslt.XPath.SecurityPolicy.Permissive;
-        Xslt.Transform.XsltFnTransform.Register(Xslt.XPath.SecurityPolicy.Permissive);
+        dyn.Security = Xslt.SecurityPolicy.Permissive;
+        Xslt.XsltFnTransform.Register(Xslt.SecurityPolicy.Permissive);
     }
 
     /// <summary>

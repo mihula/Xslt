@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Xslt;
 using Xslt.XPath.Xdm;
 
 namespace XsltRunner;

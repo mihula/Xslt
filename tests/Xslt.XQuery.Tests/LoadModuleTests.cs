@@ -276,10 +276,10 @@ public sealed class XsltHookTests : IDisposable
     private static string Transform(string xsl, Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null)
     {
         var t = new XsltCompiler(options ?? new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy }).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl))).CreateTransformation();
-        t.InitialContextItem = Xslt.XPath.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
+        t.InitialContextItem = Xslt.Xdm.XdmTreeBuilder.Parse("<doc/>").Root;
         setup?.Invoke(t);
         var r = t.Transform();
-        return r.Serialize(new Xslt.XPath.Serialization31.SerializationParameters { OmitXmlDeclaration = true });
+        return r.Serialize(new Xslt.SerializationParameters { OmitXmlDeclaration = true });
     }
 
     private static string? Code(string xsl, Action<XsltTransformation>? setup = null)

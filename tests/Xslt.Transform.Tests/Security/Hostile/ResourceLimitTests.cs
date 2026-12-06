@@ -117,7 +117,7 @@ public sealed class ResourceLimitTests
         string xml = "<r>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<i a='{i}'><c/></i>")) + "</r>";
         string sheet = H.Sheet("<xsl:apply-templates mode=\"id\"/>", "<xsl:template match=\"*\" mode=\"id\"><xsl:copy><xsl:apply-templates select=\"@*|node()\" mode=\"id\"/></xsl:copy></xsl:template><xsl:template match=\"@*\" mode=\"id\"/>");
         var exe = T.Compile(sheet);   // compile and parse once: only the run is measured
-        var doc = Xslt.XPath.Xdm.XdmTreeBuilder.Parse(xml);
+        var doc = Xslt.Xdm.XdmTreeBuilder.Parse(xml);
         var offPolicy = SecurityPolicy.Permissive;
         var onPolicy = SecurityPolicy.Permissive with { Limits = new SecurityLimits { MaxSteps = long.MaxValue / 4 } };
         (double Ms, long Bytes) Run(SecurityPolicy policy)

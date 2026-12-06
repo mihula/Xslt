@@ -1,3 +1,4 @@
+using Xslt;
 using Xslt.Transform;
 using System.Globalization;
 using System.Text;
@@ -740,7 +741,7 @@ namespace Xslt.Consumer.Tests
                 .Namespace("urn:acme:fn", ns => ns.Function("slug", (string s) => s.Trim().ToLowerInvariant().Replace(' ', '-')))
                 .Build();
             // --- guide: "Using the set from XQuery"
-            var compiler = new Xslt.XQuery.XQueryCompiler { ExtensionFunctions = set };
+            var compiler = new Xslt.XQueryCompiler { ExtensionFunctions = set };
             var exe = compiler.Compile("declare namespace acme = 'urn:acme:fn'; acme:slug('Hello World')");
             var result = exe.Evaluate((IItem?)null);   // hello-world
             // --- end

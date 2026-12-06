@@ -3,6 +3,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Xslt.Tools.Baseline;
+using Xslt;
 using Xslt.Schema;
 
 namespace XsdTestRunner;

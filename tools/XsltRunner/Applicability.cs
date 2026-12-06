@@ -207,7 +207,7 @@ public sealed class SupportTable
     /// <c>extension-function</c> dependency is decided by a value rule: satisfied exactly when the set registers <c>Q{uri}name#arity</c>.
     /// Without it (the default, and every baseline run) the dependency is unsupported whatever its value.
     /// </summary>
-    public static SupportTable ForXsltTransform(int level, Xslt.XPath.ExtensionFunctionSet? extensions, bool schema = false)
+    public static SupportTable ForXsltTransform(int level, Xslt.ExtensionFunctionSet? extensions, bool schema = false)
     {
         var t = new SupportTable { Level = level, Schema = schema };
 

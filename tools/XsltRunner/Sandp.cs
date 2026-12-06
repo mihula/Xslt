@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Xslt;
 using Xslt.Transform.Streaming.Analysis;
 
 namespace XsltRunner;

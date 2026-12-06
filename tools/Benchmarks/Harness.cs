@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Xslt;
 using Xslt.XPath;
 using Xslt.Transform;
 using Xslt.XPath.Xdm;
@@ -169,7 +170,7 @@ public static class Data
                 SharedBudgetProperty.SetValue(t, counter);
             }
             if (doc != null) t.InitialContextItem = doc.Root;
-            if (initialTemplate != null) t.InitialTemplate = new Xslt.XPath.Xdm.QName("", initialTemplate);
+            if (initialTemplate != null) t.InitialTemplate = new Xslt.Xdm.QName("", initialTemplate);
             try
             {
                 var r = t.Transform();
