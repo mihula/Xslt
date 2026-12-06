@@ -1,7 +1,7 @@
 {
-  "Generated": "2026-11-16",
+  "Generated": "2026-11-21",
   "SuiteCommit": "201a6e466940cdfc727f4babfedcde5332b9f578",
-  "Count": 30329,
+  "Count": 30331,
   "Passing": [
     "app-Demos/RexParser",
     "app-Demos/currencysvg",
@@ -1214,6 +1214,8 @@
     "app-UseCaseR31/UseCaseR31-022",
     "app-UseCaseR31/UseCaseR31-023",
     "app-UseCaseR31/UseCaseR31-025",
+    "app-UseCaseR31/UseCaseR31-026",
+    "app-UseCaseR31/UseCaseR31-027",
     "app-UseCaseR31/UseCaseR31-028",
     "app-UseCaseR31/UseCaseR31-029",
     "app-UseCaseR31/UseCaseR31-030",
