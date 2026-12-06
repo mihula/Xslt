@@ -5,8 +5,8 @@ A managed XSLT 2.0 / XSLT 3.0 processor for .NET 10 with no native or Java depen
 ## Quick example
 
 ```csharp
-using Xslt.Transform;
-using Xslt.XPath.Xdm;
+using Xslt;
+using Xslt.Xdm;
 
 XdmDocument doc = XdmTreeBuilder.Parse("<library><book><title>Trees</title><price>7.25</price></book></library>");
 
@@ -36,7 +36,7 @@ Errors carry the W3C code (`XsltStaticException`, `XsltDynamicException`).
 Register C# functions and call them from a stylesheet as `acme:slug(...)`. Nothing is callable unless the host registered it; without a set the processor is unchanged.
 
 ```csharp
-using Xslt.XPath;
+using Xslt;
 
 var functions = new ExtensionFunctionSetBuilder()
     .Namespace("urn:acme:fn", ns => ns
@@ -62,6 +62,10 @@ Trimming and native AOT: registering host extension functions reflects over your
 | `Xslt.Transform` (this package) | XSLT 2.0 / 3.0 processor | `Xslt.XPath`, `Xslt.Schema` |
 
 `Xslt.Schema` is a dependency because the compiler options expose its schema types. `Xslt.XQuery` is not a dependency; add it only if you want `XQueryEngine.Install()` to enable `fn:load-xquery-module` in stylesheets.
+
+## Namespaces
+
+All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. This package provides the XSLT compiler and transformation (`XsltCompiler`, `XsltCompilerOptions`, `XsltExecutable`, `XsltTransformation`, `XdmResult`) in `Xslt`.
 
 ## Support level
 

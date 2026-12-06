@@ -13,7 +13,7 @@ Xslt.Transform  -> Xslt.XPath, Xslt.Schema
 
 `Xslt.Transform` does not depend on `Xslt.XQuery`; `XQueryEngine.Install()` is the host opt-in for `fn:load-xquery-module`.
 
-Which types a package provides: `Xslt.XPath` the XPath, data model, security policy and extension function types; `Xslt.Schema` the schema loader and validator; `Xslt.XQuery` the XQuery compiler; `Xslt.Transform` the XSLT compiler and transformation. The tables in the package READMEs (`src/<id>/README.nuget.md`) list the packages and what they contain; the namespaces are in [api-design.md](api-design.md).
+Which types a package provides: `Xslt.XPath` the XPath, data model, security policy and extension function types; `Xslt.Schema` the schema loader and validator; `Xslt.XQuery` the XQuery compiler; `Xslt.Transform` the XSLT compiler and transformation. The tables in the package READMEs (`src/<id>/README.nuget.md`) list the packages and what they contain; all public types are in the namespaces `Xslt` and `Xslt.Xdm` whichever package provides them ([api-design.md](api-design.md) section 2), so a "type not found" error for a type of `Xslt` can mean that the package providing it is not referenced.
 
 ## Pack
 

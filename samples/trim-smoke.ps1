@@ -12,7 +12,7 @@ $rid = [System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier
 <ItemGroup><ProjectReference Include="$repo/src/Xslt.XQuery/Xslt.XQuery.csproj" /><ProjectReference Include="$repo/src/Xslt.Transform/Xslt.Transform.csproj" /></ItemGroup></Project>
 "@ | Set-Content (Join-Path $work 'smoke.csproj')
 @'
-using Xslt.Transform;
+using Xslt;
 var exe = new XsltCompiler().Compile("<xsl:stylesheet version='3.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'><xsl:template match='/'><r><xsl:value-of select=\"upper-case('ok') || string(1+2)\"/></r></xsl:template></xsl:stylesheet>");
 Console.WriteLine(exe.Transform(new Uri(args[0])).Serialize());
 '@ | Set-Content (Join-Path $work 'Program.cs')

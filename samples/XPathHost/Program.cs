@@ -2,9 +2,8 @@
 //
 // The same C# function (acme:slug) is registered once and used from an XPath expression and from an XQuery. A policy with a step limit stops a runaway expression
 // (XSEC0003) and a cancelled token stops another one (XSEC0004). The program exits with a non-zero code when anything differs from what is stated here.
-using Xslt.XPath;
-using Xslt.XPath.Xdm;
-using Xslt.XQuery;
+using Xslt;
+using Xslt.Xdm;
 
 const string Ns = "urn:acme:fn";
 

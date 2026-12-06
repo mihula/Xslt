@@ -4,6 +4,8 @@
 
 First release. Four packages in lockstep versions: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`. This entry lists what the product contains and the behaviours and defaults a host should know; the detail is in the documents linked from [docs/README.md](docs/README.md). Planned work is in [docs/roadmap.md](docs/roadmap.md).
 
+Public API: all public types of the four packages are in two namespaces, `Xslt` (compile, run, configure, serialize, security, errors; 90 types) and `Xslt.Xdm` (the data model and the streaming cursor; 44 types).
+
 ### Xslt.XPath
 
 - XPath 2.0 (the default level of a `StaticContext`) and XPath 3.1 (maps, arrays, function items, higher-order functions, lookup, `let`, `!`, `||`, `=>`, `switch`), an XPath 1.0 compatibility mode, selected per `StaticContext` ([docs/xpath-support.md](docs/xpath-support.md)).

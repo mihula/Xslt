@@ -6,9 +6,8 @@
 //  3. the host names that one directory in Security.AllowedDirectories (every other rule of the Restricted preset stays): the schema is loaded, the values are typed;
 //  4. the same executable run on a document that breaks the schema: the strict validation of the source fails (XTTE1510), nothing is output.
 // The program exits with a non-zero code when any run does something else.
-using Xslt.Transform;
-using Xslt.XPath;
-using Xslt.XPath.Xdm;
+using Xslt;
+using Xslt.Xdm;
 
 string baseDir = AppContext.BaseDirectory;
 string stylesheet = Path.Combine(baseDir, "data", "report.xsl");

@@ -1,6 +1,6 @@
 # Public API design
 
-What is public in the four packages, why, the conventions the API follows, and the rules that keep it stable. Packaging is in [packaging.md](packaging.md), the planned namespace consolidation in [namespace-plan.md](namespace-plan.md), open API work in [roadmap.md](roadmap.md).
+What is public in the four packages, why, the conventions the API follows, and the rules that keep it stable. Packaging is in [packaging.md](packaging.md), the namespace layout in [namespace-plan.md](namespace-plan.md), open API work in [roadmap.md](roadmap.md).
 
 ## 1. Principles
 
@@ -12,14 +12,23 @@ What is public in the four packages, why, the conventions the API follows, and t
 
 ## 2. Packages and namespaces
 
-| Package (assembly) | Public namespaces | Role |
-| --- | --- | --- |
-| `Xslt.XPath` | `Xslt.XPath` (evaluation, security policy, extension functions, error family), `Xslt.XPath.Xdm` (data model, `XdmTreeBuilder`, atomic `Xs*` types), `Xslt.XPath.Xdm.Streaming` (streaming cursor), `Xslt.XPath.Serialization31` (`SerializationParameters`) | XPath 2.0 / 3.1, F&O, XDM, security policy, host extension functions |
-| `Xslt.Schema` | `Xslt.Schema` | XSD 1.0 loader, `XsdSchemaSet`, validator |
-| `Xslt.XQuery` | `Xslt.XQuery` | XQuery 3.1 compiler, executable, module resolvers |
-| `Xslt.Transform` | `Xslt.Transform` | XSLT compiler, executable, transformation, result |
+The public API is in two namespaces. The namespace names what a host does with a type, not which package or which internal layer it lives in; a namespace spans the packages.
 
-One entry namespace per package: an XPath or XQuery host imports `Xslt.XPath` and `Xslt.XPath.Xdm` (plus `Xslt.XQuery`), an XSLT host `Xslt.Transform` and `Xslt.XPath.Xdm`, a schema host `Xslt.Schema`. The namespace of a public type does not follow its folder; internal types keep the namespaces of their folders. A second consolidation into two namespaces (`Xslt` and `Xslt.Xdm`) is planned, see [namespace-plan.md](namespace-plan.md).
+| Namespace | Contents | Public types |
+| --- | --- | ---: |
+| `Xslt` | everything a host calls or configures: compilers and executables (`XsltCompiler`, `XQueryCompiler`, `XsdSchemaCompiler`, `XPathExpression`), options, transformation and result, static and dynamic contexts, security policy and builder, limits, features, extension function builders, the error family, `SerializationParameters`, schema loading and validation | 90 |
+| `Xslt.Xdm` | the data model a host reads and builds: `INode`, `IItem`, `ISequence`, `XdmSequence`, `XdmMap`, `XdmArray`, `XdmTreeBuilder`, `XdmDocument`, `XdmNode`, `QName`, the atomic `Xs*` types, and the streaming cursor types (`StreamingCursor`, `StreamingOptions`, `StreamNode`) | 44 |
+
+| Package (assembly) | Provides |
+| --- | --- |
+| `Xslt.XPath` | XPath 2.0 / 3.1, F&O, the whole of `Xslt.Xdm`, the security policy, host extension functions, the error family, `SerializationParameters` |
+| `Xslt.Schema` | XSD 1.0 loader, `XsdSchemaSet`, validator |
+| `Xslt.XQuery` | XQuery 3.1 compiler, executable, module resolvers |
+| `Xslt.Transform` | XSLT compiler, executable, transformation, result |
+
+`using Xslt;` is enough for a host that compiles, runs and serializes (`XsltCompiler`, `XsltExecutable.Transform(Uri | Stream)`, `XdmResult.Serialize()`, policy, errors, schema loading, XQuery, XPath evaluation). A host that reads or builds nodes and typed values adds `using Xslt.Xdm;` (`XdmTreeBuilder.Load`, `INode`, the items of an `XdmSequence`, the streaming cursor). A host needs one or two `using` lines in every case.
+
+The namespace of a public type does not follow its folder or its assembly name. The assembly and package names, the folders and all internal namespaces (`Xslt.XPath.Functions`, `Xslt.Transform.Static`, `Xslt.Schema.ContentModels`, ...) are not public API. A compile error "type not found" for a type of `Xslt` can mean that the package providing it is not referenced: the table above and [packaging.md](packaging.md) say which package provides what. See [namespace-plan.md](namespace-plan.md) for the layout rule.
 
 ## 3. Entry points by task
 
@@ -44,7 +53,7 @@ One entry namespace per package: an XPath or XQuery host imports `Xslt.XPath` an
 - **Base URIs.** Where a base URI is taken, a `Uri` overload exists next to the `string` one.
 - **Transform entry points.** `XsltExecutable.Transform(Uri | Stream | IItem, token)` parses the input (DTD prohibited), sets the initial context item and runs. `XsltTransformation` is the general form (initial mode, template, function, parameters, handlers, resolvers). `XdmResult.Serialize()` applies the stylesheet's `xsl:output`; `Serialize(SerializationParameters)` overrides it; `XdmResult.Items` is the real result (the items of a sequence result, otherwise the document node); `Document` is the result tree.
 - **Sequences.** Entry points return `XdmSequence` and accept `ISequence`. `XdmSequence` offers `FirstOrDefault()`, `Single()`, `SingleString()` and `ToStringValue(separator)`.
-- **Serialization.** One public `SerializationParameters` class (`Xslt.XPath.Serialization31`, defaults of `fn:serialize`: `OmitXmlDeclaration` is true). Everything set on an object counts as specified, so the output method is not chosen from the shape of the result tree when a host passes one; `version`, `html-version` and `item-separator` count as specified only when set. `r.Serialize()` follows `xsl:output`.
+- **Serialization.** One public `SerializationParameters` class (namespace `Xslt`, defaults of `fn:serialize`: `OmitXmlDeclaration` is true). Everything set on an object counts as specified, so the output method is not chosen from the shape of the result tree when a host passes one; `version`, `html-version` and `item-separator` count as specified only when set. `r.Serialize()` follows `xsl:output`.
 - **Cancellation.** Compile and run entry points take a `CancellationToken`; a cancel ends with `SecurityPolicyException` `XSEC0004` and an exhausted time or step budget (wall-clock timeout) with `XSEC0003`, neither catchable by `xsl:try`. `XsdSchemaCompiler.Cancellation` is a property (one setting per compiler instance); `XsdValidator` and the streaming token source are not polled.
 - **Value semantics of policies.** `SecurityPolicy`, `UriPolicy` and the other policy records have value equality; lists are compared element by element, in order.
 - **Error model.** `XPathErrorException` is the root. `SecurityPolicyException` derives from `XPathDynamicException`. `SchemaCompilationException` (a list of diagnostics; `ErrorCode` is the code of the first error diagnostic or `schema-compilation-failed`) and `ExtensionRegistrationException` (an `ArgumentException`: a bad registration by the host) are outside the family on purpose. Hosts catch `XPathErrorException` to catch every processing error and branch on `ErrorCode`.
@@ -67,7 +76,7 @@ The four assemblies are one family released in lockstep. `Xslt.Transform`, `Xslt
 - An intended change regenerates the baselines and commits them with the change, reviewing the diff: `XSLT_API_UPDATE=1 dotnet test tests/Xslt.ApiSurface.Tests` (bash; PowerShell: `$env:XSLT_API_UPDATE=1`, then remove the variable). A pure rename or namespace move is checked by stripping the old names from the old baseline: the result must equal the new baseline as a multiset of lines.
 - `tests/Xslt.Consumer.Tests` compiles and runs every C# sample of the READMEs and guides against the public surface only (no friend access). A sample that stops compiling is an API break or a stale document. Doc samples are fingerprinted; after an intended edit of a block run `XSLT_SAMPLES_UPDATE=1 dotnet test tests/Xslt.Consumer.Tests -c Release` and review the diff.
 - Every public type and member has an XML documentation comment (`CS1591` is an error in the four projects), and the xml files ship in the packages.
-- Changes of the public shape before the first release are made in one serialised pass with nothing else in flight (see [roadmap.md](roadmap.md): the namespace pass and the optional policy unification), each with its baseline diff.
+- Changes of the public shape before the first release are made in one serialised pass with nothing else in flight (see [roadmap.md](roadmap.md): the optional policy unification), each with its baseline diff.
 - Trimming and AOT: all four projects declare `IsTrimmable` and `IsAotCompatible`; registration of host extension functions is annotated `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` ([packaging.md](packaging.md)).
 
 ## 9. Decisions that shape the API

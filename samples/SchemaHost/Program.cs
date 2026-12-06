@@ -7,10 +7,8 @@
 // The program exits with a non-zero code when anything differs from what is stated here.
 using System.Globalization;
 using System.Text;
-using Xslt.Schema;
-using Xslt.Transform;
-using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Streaming;
+using Xslt;
+using Xslt.Xdm;
 
 string baseDir = AppContext.BaseDirectory;
 string dataDir = Path.Combine(baseDir, "data");

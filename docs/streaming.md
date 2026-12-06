@@ -1,6 +1,6 @@
 # Streaming cursor
 
-Namespace `Xslt.XPath.Xdm.Streaming`. A forward-only, pull-based cursor over XML that never builds a tree, for documents too big to materialize. The authoritative design notes are the header comment of `Xdm/Streaming/StreamingCursor.cs`; this page summarizes them and adds usage and measurements.
+Namespace `Xslt.Xdm`. A forward-only, pull-based cursor over XML that never builds a tree, for documents too big to materialize. The authoritative design notes are the header comment of `Xdm/Streaming/StreamingCursor.cs`; this page summarizes them and adds usage and measurements.
 
 **Public surface:** `StreamingCursor`, `StreamingOptions` (`StripWhitespace`, `SubtreeBuffering`) and the node handle `StreamNode`. The tokenizer layer (`IStreamTokenSource`, `XmlReaderTokenSource`, `NameMatcher`), the path automaton (`StreamSelect`, reached through `StreamingCursor.Select`), the window and streaming-copy types of the XSLT streaming executor are internal; the parts of this page that describe them are design notes, not API.
 
@@ -19,8 +19,7 @@ This is **not** by itself XSLT 3.0 streaming execution (that is built on top of 
 ## Raw cursor API
 
 ```csharp
-using Xslt.XPath.Xdm;
-using Xslt.XPath.Xdm.Streaming;
+using Xslt.Xdm;
 
 const string xml = """
     <orders>
@@ -154,7 +153,7 @@ using (var c = StreamingCursor.FromString(xml, new StreamingOptions { SubtreeBuf
         if (c.CurrentKind == NodeKind.Element && c.MatchesName("", "order") && c.GetAttribute("id") == "o1")
         {
             XdmDocument frag = c.Current.Materialize();
-            var r = Xslt.XPath.XPathExpression
+            var r = Xslt.XPathExpression
                 .Compile("order/total * 2, order/note/preceding-sibling::total/string()").Evaluate(frag.Root);
             Console.WriteLine(string.Join(", ", r.Select(i => i.StringValue)));
             break;

@@ -1,6 +1,6 @@
 # XDM data model guide
 
-Namespaces: `Xslt.XPath.Xdm` (sequences, items, atomics, QName, and the tree types `XdmDocument`, `XdmNode`, `XdmTreeBuilder`), `Xslt.XPath.Xdm.Streaming` (see [streaming.md](streaming.md)). All samples below were compiled and run; the output shown is real.
+Namespace: `Xslt.Xdm` (sequences, items, atomics, QName, the tree types `XdmDocument`, `XdmNode`, `XdmTreeBuilder`, and the streaming cursor, see [streaming.md](streaming.md)). All samples below were compiled and run; the output shown is real.
 
 ## Items and sequences
 

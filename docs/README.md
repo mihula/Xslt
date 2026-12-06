@@ -1,6 +1,6 @@
 # Documentation index
 
-Start with [spec-coverage.md](spec-coverage.md): what of each specification is available. Planned work is in [roadmap.md](roadmap.md), the only plan document (the namespace plan [namespace-plan.md](namespace-plan.md) and the XSD 1.1 plan [xsd11-plan.md](xsd11-plan.md) are its detailed task briefs).
+Start with [spec-coverage.md](spec-coverage.md): what of each specification is available. Planned work is in [roadmap.md](roadmap.md), the only plan document (the XSD 1.1 plan [xsd11-plan.md](xsd11-plan.md) is its detailed task brief).
 
 | Document | Content |
 | --- | --- |
@@ -8,7 +8,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [features.md](features.md) | What the library can do, by feature area, with verified examples and where to check each claim |
 | [api-design.md](api-design.md) | Public API: packages and namespaces, entry points by task, conventions, what is internal and why, freeze rules and the API baseline test, decision records, known limitations of the API |
 | [roadmap.md](roadmap.md) | Planned and deferred work: before the first release, API, security, language coverage, performance, packaging, and what is not planned |
-| [namespace-plan.md](namespace-plan.md) | Plan (NS2) for consolidating the public types of the four packages into two namespaces: target layout, risks, order of work, files that change |
+| [namespace-plan.md](namespace-plan.md) | The two public namespaces (`Xslt`, `Xslt.Xdm`): what lives where, the rule of thumb, how the layout is guarded |
 | [architecture.md](architecture.md) | XPath / XDM assembly: pipeline, layering, design decisions, language versions and function modules, error model, thread safety |
 | [xslt-architecture.md](xslt-architecture.md) | XSLT processor: compile once and run many, template rules, result sinks, static analysis, serialization, 2.0 versus 3.0 behaviour |
 | [xdm.md](xdm.md) | Data model API guide with examples (sequences, atomics, nodes) |

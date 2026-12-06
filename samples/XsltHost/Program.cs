@@ -3,9 +3,8 @@
 // The processor's default security policy is Restricted: files are readable only below the directory of the stylesheet and of the initial document, there is no
 // network, no xsl:evaluate and no fn:transform. The stylesheet reads a price list from a sibling directory, so the first run is refused (XSEC0001) and the second
 // run, where the host names that one directory, works. The program exits with a non-zero code when either run does something else.
-using Xslt.Transform;
-using Xslt.XPath;
-using Xslt.XPath.Xdm;
+using Xslt;
+using Xslt.Xdm;
 
 string baseDir = AppContext.BaseDirectory;
 string stylesheet = Path.Combine(baseDir, "data", "report.xsl");

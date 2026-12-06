@@ -114,7 +114,7 @@ Detail: [xquery-support.md](xquery-support.md). The QT3 run `--xquery 31` passes
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Pull cursor, `StreamSelect` path selector, bounded `Materialize()` | supported | Library component in `Xslt.XPath.Xdm.Streaming`; [streaming.md](streaming.md). |
+| Pull cursor, `StreamSelect` path selector, bounded `Materialize()` | supported | Library component in `Xslt.Xdm`; [streaming.md](streaming.md). |
 | XSLT streaming semantics (fallback in memory) | supported | See the XSLT 3.0 table. |
 | Static streamability analysis | partial | Optional, off by default. |
 | Streamed execution of stylesheets | partial | Opt-in and partial; see the XSLT 3.0 table and [streaming-execution.md](streaming-execution.md). |

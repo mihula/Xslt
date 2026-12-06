@@ -35,20 +35,22 @@ Cost principle for every change: the default path of an ordinary stylesheet or e
 ## Layering and namespaces
 
 ```
-Xslt.XPath.Xdm            sequences, items, QName, and the public tree types XdmDocument, XdmNode, XdmTreeBuilder (no dependencies)
-Xslt.XPath                host namespace: StaticContext, DynamicContext, XPathExpression, SecurityPolicy and its family, the error family
-                          (XPathErrorException, ...), ErrorLocation, StaticNamespaces and the extension-function types
-Xslt.XPath.Xdm.Nodes      internal: NodeAxes and the tree implementation (the public tree types are in Xslt.XPath.Xdm)
-Xslt.XPath.Xdm.Streaming  StreamingCursor, StreamNode, StreamAxes, StreamSelect, token sources
+Xslt.Xdm                  public: sequences, items, QName, the tree types XdmDocument, XdmNode, XdmTreeBuilder, the atomic Xs* types, the streaming cursor types
+Xslt                      public: StaticContext, DynamicContext, XPathExpression, SecurityPolicy and its family, the error family
+                          (XPathErrorException, ...), ErrorLocation, StaticNamespaces, the extension-function types, and the XSLT, XQuery and
+                          schema entry types of the other three assemblies
+Xslt.XPath.Xdm            internal: Seq, Atomics and the other data-model machinery
+Xslt.XPath.Xdm.Nodes      internal: NodeAxes and the tree implementation
+Xslt.XPath.Xdm.Streaming  internal: StreamAxes, StreamSelect, token sources
 Xslt.XPath.Ast            Expr records, Axis, NodeTest
 Xslt.XPath.Parsing        internal: lexer, parser
 Xslt.XPath.Functions      FunctionLibrary and the fn:/xs: implementations
-Xslt.XPath.Evaluation     internal: XPathEvaluator and the evaluation machinery (the public types are in Xslt.XPath)
+Xslt.XPath.Evaluation     internal: XPathEvaluator and the evaluation machinery
 Xslt.XPath.Security       internal: PathGuard, ExecutionBudget and the other guards
 Xslt.XPath.Extensions     internal: discovery, mapping and invocation of extension functions
 ```
 
-The namespace of a public type is the package namespace (`Xslt.XPath`, `Xslt.XPath.Xdm`, `Xslt.Schema`, `Xslt.Transform`, `Xslt.XQuery`) and does not follow the folder; the folders hold the internal layers. The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
+The public types are in two namespaces, `Xslt` and `Xslt.Xdm`, whichever assembly and folder they live in ([api-design.md](api-design.md) section 2); every other namespace in the listing and in the other assemblies is internal and follows the folders. The layering is conventional rather than enforced by separate assemblies, and it is not perfectly acyclic: the data model reaches into `Ast` for `BinaryOp` and `Axis` (`Atomics.Arithmetic`, `NodeAxes.Select`, `StreamSelect`), and `Xdm.Atomics` is also where the arithmetic and comparison semantics live. The test assembly sees internals through `InternalsVisibleTo`.
 
 Public entry points for a host application: `XdmTreeBuilder` (get a document), `StaticContext` + `XPathExpression` (compile), `DynamicContext` (focus and variables), `XdmSequence` (read results), `StreamingCursor` / `StreamSelect` (large inputs).
 
@@ -106,7 +108,7 @@ Two exception types, both carrying a W3C error code in `ErrorCode`:
 | `XPathStaticException` | `Xslt.XPath` | `XPathParser.Parse`, `XPathExpression.Compile` | XPST0003 (syntax, with `Position`), XPST0017, XPST0081, XPST0010, XPST0008 (undeclared variable) |
 | `XPathDynamicException` | `Xslt.XPath` | evaluation, casting, functions, streaming | XPTY0004, FORG0001, FOAR0001, FORX0002, XPDY0002, XTSE3430, XTDE3365 |
 
-The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt.XPath`, which carries `ErrorCode`, `ErrorName` as a QName and `Location`), not from each other, so a `catch (XPathDynamicException)` sees only dynamic errors; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
+The two types are siblings: both derive from the abstract `XPathErrorException` (namespace `Xslt`, which carries `ErrorCode`, `ErrorName` as a QName and `Location`), not from each other, so a `catch (XPathDynamicException)` sees only dynamic errors; catch `XPathErrorException` to handle both. The message always begins with the code. Codes follow the XPath 2.0 / F&O / XSLT 2.0 specifications so a conformance runner can compare them with a test's expected code. Unknown atomic type names in `cast`, `castable`, `instance of` and `treat as` are XPST0051 / XPST0080 at `XPathExpression.Compile`; XPST0008 for an undeclared variable is a compile-time error only when the static context declares its variables (otherwise the host may still bind it, and it is raised at evaluation); see [xpath-support.md](xpath-support.md#known-gaps-and-deviations).
 
 The whole family: `XPathErrorException` is the root (`ErrorCode`, `ErrorName` as a QName that is never null, `Location`); leaves are `XPathStaticException`, `XPathDynamicException` (not sealed: `SecurityPolicyException`, the XSEC family that `xsl:try` and `try/catch` never catch, derives from it), `XsltStaticException` and `XsltDynamicException` (`Xslt.Transform`). XQuery reuses the XPath leaves. `ExtensionRegistrationException` (an `ArgumentException`: a bad host registration) and `SchemaCompilationException` (a list of diagnostics) are deliberately outside the family.
 

@@ -15,6 +15,10 @@ A managed XQuery 3.1 compiler and evaluator for .NET 10, written from scratch in
 
 Trimming and native AOT: the package declares IsTrimmable and IsAotCompatible; host extension function registration in Xslt.XPath is the one part that is not trim-safe (see docs/packaging.md).
 
+## Namespaces
+
+All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. This package provides the XQuery compiler and executable (`XQueryCompiler`, `XQueryExecutable`, `XQueryContext`, module resolvers) in `Xslt`.
+
 ## Support level
 
 Schema import and `validate` work when the host supplies a schema (`Xslt.Schema`, opt-in). Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the static typing feature. Without a policy, a query reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: set `XQueryCompiler.Security` (for example `SecurityPolicy.Restricted`) for untrusted queries (`docs/security.md`). See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.

@@ -32,8 +32,8 @@ dotnet add package Xslt.XPath
 ```
 
 ```csharp
-using Xslt.XPath;
-using Xslt.XPath.Xdm;
+using Xslt;
+using Xslt.Xdm;
 
 const string xml = """
     <library>
@@ -62,7 +62,7 @@ Trees
 ### Run a stylesheet
 
 ```csharp
-using Xslt.Transform;
+using Xslt;
 
 const string xsl = """
     <xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
@@ -146,6 +146,10 @@ Two exception types carry W3C error codes in `ErrorCode`, and neither derives fr
 - `XPathDynamicException` (`Xslt.XPath`; `SecurityPolicyException` in `Xslt.XPath` is a kind of it): raised while evaluating (XPTY0004, FORG0001, FOAR0001, ...).
 
 See [docs/architecture.md](docs/architecture.md).
+
+### Namespaces
+
+All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. The package that provides a type is listed in [docs/api-design.md](docs/api-design.md) section 2.
 
 ## Feature overview
 

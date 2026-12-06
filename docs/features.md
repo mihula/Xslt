@@ -111,7 +111,7 @@ On the orders document above this prints `{"total":22,"count":3}`. Dynamic error
 
 ### 2.6 Serialization
 
-Methods `xml`, `xhtml`, `html` (4.01), `text`, `json` and `adaptive`, with indentation, `cdata-section-elements`, DOCTYPE, `item-separator`, Unicode normalization and character maps, plus parameter documents (`output:serialization-parameters`) for `fn:serialize` and `xsl:result-document`. `XdmResult.Serialize()` (to a string or a `TextWriter`) applies the stylesheet's `xsl:output`; `Serialize(Xslt.XPath.Serialization31.SerializationParameters)` overrides it (the one serialization parameter type of the library; start from `XdmResult.Serialization` or `new SerializationParameters { ... }`), and `XdmResult.Document` gives the result tree without serializing. Encoding is a label plus a representability check, because the result is a .NET string. HTML5 output is only partial (DOCTYPE and version check); XML 1.1 output is not supported. Detail: [xslt-architecture.md](xslt-architecture.md#output-and-serialization), [spec-coverage.md](spec-coverage.md#serialization-31).
+Methods `xml`, `xhtml`, `html` (4.01), `text`, `json` and `adaptive`, with indentation, `cdata-section-elements`, DOCTYPE, `item-separator`, Unicode normalization and character maps, plus parameter documents (`output:serialization-parameters`) for `fn:serialize` and `xsl:result-document`. `XdmResult.Serialize()` (to a string or a `TextWriter`) applies the stylesheet's `xsl:output`; `Serialize(Xslt.SerializationParameters)` overrides it (the one serialization parameter type of the library; start from `XdmResult.Serialization` or `new SerializationParameters { ... }`), and `XdmResult.Document` gives the result tree without serializing. Encoding is a label plus a representability check, because the result is a .NET string. HTML5 output is only partial (DOCTYPE and version check); XML 1.1 output is not supported. Detail: [xslt-architecture.md](xslt-architecture.md#output-and-serialization), [spec-coverage.md](spec-coverage.md#serialization-31).
 
 ### 2.7 Security
 
@@ -124,13 +124,13 @@ options.Security.Dtd = DtdMode.Prohibit;
 // doc('x.xml') in a stylesheet compiled with these options fails with XSEC0001
 ```
 
-`DtdMode` and `FileAccessMode` are in the namespace `Xslt.XPath`.
+`DtdMode` and `FileAccessMode` are in the namespace `Xslt`.
 
 Threat model, presets, limits and defaults: [security.md](security.md).
 
 ### 2.8 Streaming
 
-- **Cursor** (`Xslt.XPath.Xdm.Streaming`, a library component): a pull tokenizer over a stream with handle validity tracking, `StreamingCursor.Select` for simple paths, bounded `Materialize()` of one subtree and streaming copy to a sink. See [streaming.md](streaming.md).
+- **Cursor** (`Xslt.Xdm`, a library component): a pull tokenizer over a stream with handle validity tracking, `StreamingCursor.Select` for simple paths, bounded `Materialize()` of one subtree and streaming copy to a sink. See [streaming.md](streaming.md).
 - **Analysis**: static streamability analysis (posture and sweep, XTSE3430), opt-in with `XsltCompilerOptions.EnableStreamabilityAnalysis`, off by default. The per-construct verdicts are on `XsltExecutable.Streamability` (a `StreamabilityReport`; with `EnableStreaming` alone they are recorded without raising XTSE3430). Each entry also says whether the construct runs on the streaming cursor or in memory and why (`Execution`, `FallbackReason`); `XsltCompilerOptions.RequireStreamedExecution` rejects a stylesheet with a streamable construct that would run in memory (`XSTR0001`), see [streaming-execution.md](streaming-execution.md#must-stream-or-fail). See [streaming-analysis.md](streaming-analysis.md).
 - **Execution**: opt-in and partial. With `XsltCompilerOptions.EnableStreaming = true`, `xsl:source-document` with a consuming body and `xsl:for-each` over a striding select run on the cursor, with an in-memory fallback per construct; `XsltTransformation.StreamingStatistics` reports what was streamed or refused. Template rules of streamable modes, `xsl:iterate`, `xsl:fork` and streamable accumulators still run in memory, and the result tree is held in memory. Without the option all streamable constructs run in memory (which the specification permits) and `system-property('xsl:supports-streaming')` is `no`. See [streaming-execution.md](streaming-execution.md).
 

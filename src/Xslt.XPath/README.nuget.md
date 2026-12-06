@@ -16,8 +16,8 @@ XQuery is in the separate `Xslt.XQuery` package; this package evaluates XPath on
 ## Quick example
 
 ```csharp
-using Xslt.XPath;
-using Xslt.XPath.Xdm;
+using Xslt;
+using Xslt.Xdm;
 
 const string xml = """
     <library>
@@ -41,7 +41,7 @@ A compiled `XPathExpression` is immutable and thread-safe.
 Register your own C# functions and call them from XPath (and XSLT) as `acme:slug($s)`. Nothing is callable unless you register it; the set is immutable and thread-safe.
 
 ```csharp
-using Xslt.XPath;
+using Xslt;
 
 var functions = new ExtensionFunctionSetBuilder()
     .Namespace("urn:acme:fn", ns => ns
@@ -60,6 +60,10 @@ Console.WriteLine(result[0].StringValue);   // hello-world
 Typed mapping between XDM and .NET, optional and variadic arguments, instance lifetimes and services, `use-when`, `xsl:evaluate` visibility, trusted reads, cancellation and error codes are described in `docs/extension-functions.md` of the repository.
 
 Trimming and native AOT: registering host extension functions reflects over your types, so those calls carry `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` and are not trim-safe or AOT-compatible (keep the host types when trimming; there is no AOT-safe registration). The rest of the package is trim and AOT analyzer clean. See `docs/packaging.md`.
+
+## Namespaces
+
+All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. This package provides XPath evaluation (`XPathExpression`, `StaticContext`, `DynamicContext`), the whole of `Xslt.Xdm`, the security policy, host extension functions, the error family and `SerializationParameters`.
 
 ## Support level
 

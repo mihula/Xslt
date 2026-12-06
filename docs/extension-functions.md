@@ -243,7 +243,7 @@ Arguments are converted by the XPath function conversion rules against the decla
 | `xs:integer` | `long`, `int`, `short`, `byte`, `sbyte`, `uint`, `ushort` | a value that does not fit the .NET type is `FORG0001` (argument) or an error on the result. `ulong` and `BigInteger` are rejected (`XEXT0010`); use `long`, or `decimal` for larger values |
 | `xs:decimal`, `xs:double`, `xs:float` | `decimal`, `double`, `float` | numeric promotion applies (an integer argument is accepted for `double`); a `double` is not accepted for a `decimal` parameter |
 | `xs:anyURI` | `Uri` (also `string` with `[XPathType("xs:anyURI")]`) | |
-| `xs:QName` | `QName` (`Xslt.XPath.Xdm`) | the value is expanded; no namespace bindings are needed |
+| `xs:QName` | `QName` (`Xslt.Xdm`) | the value is expanded; no namespace bindings are needed |
 | `xs:dateTime`, `xs:date`, `xs:time` | `DateTimeOffset`, `DateOnly`, `TimeOnly` | `DateTimeOffset` requires a timezone (the value is converted); a `DateOnly` keeps no timezone: the zone of an `xs:date` is dropped. Use `XsDateTime`, `XsDate`, `XsTime` for the XDM values themselves |
 | `xs:dayTimeDuration`, `xs:yearMonthDuration`, `xs:duration` | `TimeSpan` for `xs:dayTimeDuration`; `XsDayTimeDuration`, `XsYearMonthDuration`, `XsDuration` | there is no faithful .NET type for months |
 | `xs:base64Binary`, `xs:hexBinary` | `byte[]`, `ReadOnlyMemory<byte>` | base64 by default; `[XPathType("xs:hexBinary")]` selects hex |
