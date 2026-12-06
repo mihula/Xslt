@@ -20,7 +20,7 @@ internal static class ValidationDecorators
         ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedElement(inner, spec) : cc.Options.EnableSchemaAwareness && cc.SchemaSet != null ? new StrippedElement(inner) : inner;
 
     public static Instruction Attribute(CompileContext cc, XElement el, Instruction inner) =>
-        ValidationSpec.Parse(cc, el) is { } spec && spec.Validates ? new ValidatedAttribute(inner, spec) : inner;   // preserve on xsl:attribute is strip
+        ValidationSpec.Parse(cc, el) is { } spec && spec.Validates ? new ValidatedAttributeInstruction(inner, spec) : inner;   // preserve on xsl:attribute is strip
 
     public static Instruction Copy(CompileContext cc, XElement el, Instruction inner) =>
         ValidationSpec.Parse(cc, el) is { } spec ? new ValidatedCopy(inner, spec) : inner;
@@ -78,7 +78,7 @@ internal sealed class ValidatedElement(Instruction inner, ValidationSpec spec) :
 }
 
 /// <summary>xsl:attribute with strict, lax or type: the attribute is assessed on its own and carries the annotation.</summary>
-internal sealed class ValidatedAttribute(Instruction inner, ValidationSpec spec) : Instruction
+internal sealed class ValidatedAttributeInstruction(Instruction inner, ValidationSpec spec) : Instruction
 {
     public override void Execute(ExecContext ctx, IResultSink output)
     {
