@@ -4,7 +4,7 @@ using Xslt.Transform.Streaming.Analysis;
 namespace XsltRunner;
 
 /// <summary>
-/// P6.4b: the W3C sweep-and-posture tests (<c>tests/sandp/*</c>, feature <c>sweep_and_posture</c>, commented out in catalog.xml; bucket S, level 30,
+/// the W3C sweep-and-posture tests (<c>tests/sandp/*</c>, feature <c>sweep_and_posture</c>, commented out in catalog.xml; bucket S, level 30,
 /// switched on by <c>--include-sandp</c>). A test asserts the posture and sweep of one or more XPath expressions in a given context posture; all parts
 /// must agree. The suite checkout is not edited: the sets are found by scanning <c>tests/sandp</c>. Failures are <see cref="Status.ExpectedFail"/>
 /// (the analysis is measured here, like bucket H), passes are passes.

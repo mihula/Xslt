@@ -9,8 +9,8 @@ using Xunit;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// P6.2-A3: the function call rules of XSLT 3.0 19.8.8.11 to 19.8.8.15 and 19.8.9 (docs/streaming-analysis.md 1.3, 1.5), called on the analyzer with
-/// given operand values (the operand walkers of A1/A2 are separate). Served H tests: sf-avg-90x, sf-boolean-901, sf-count-901, sf-current-901 to 905,
+/// the function call rules of XSLT 3.0 19.8.8.11 to 19.8.8.15 and 19.8.9 (docs/streaming-analysis.md 1.3, 1.5), called on the analyzer with
+/// given operand values (the operand walkers are separate). Served H tests: sf-avg-90x, sf-boolean-901, sf-count-901, sf-current-901 to 905,
 /// sf-empty-901, sf-exists-901, sf-filter-001, sf-innermost-901, sf-max-90x, sf-min-90x, sf-not-901, sf-reverse-901, sf-sum-90x, sx-fcall-026.
 /// </summary>
 public class FunctionCallRulesTests
@@ -322,7 +322,7 @@ public class FunctionCallRulesTests
             Assert.Equal(SC, a.ApplyFunctionCall(call, [], Striding, NewEnv()));
         using (a.EnterScope(call, Striding, site: new CallSiteContext(SC, GroupBodyDirect: false)))
             Assert.Equal(PostureSweep.NotStreamable, a.ApplyFunctionCall(call, [], Striding, NewEnv()));
-        Assert.Equal(PostureSweep.Unknown, a.ApplyFunctionCall(call, [], Striding, NewEnv())); // no site information: A4 has not supplied it
+        Assert.Equal(PostureSweep.Unknown, a.ApplyFunctionCall(call, [], Striding, NewEnv())); // no site information supplied
     }
 
     [Fact]
@@ -360,7 +360,7 @@ public class FunctionCallRulesTests
         Assert.Equal(PostureSweep.NotStreamable, AfterWith(seq, Striding, SC));                                   // name not motionless
         Assert.Equal(GM, AfterWith(seq, Focus.Grounded, GM));                                                      // grounded context
         Assert.Equal(GM, AfterWith(seq, Focus.Striding(UType.Attribute), GM));                                     // context cannot have children
-        Assert.Equal(PostureSweep.Unknown, AfterWith(null, Striding, GM));                                         // no instruction position from A4
+        Assert.Equal(PostureSweep.Unknown, AfterWith(null, Striding, GM));                                         // no instruction position
         Assert.Equal(PostureSweep.NotStreamable, AfterWith(seq with { Rule = AccumulatorRulePhase.Start }, Striding, GM));
         Assert.Equal(GM, AfterWith(seq with { Rule = AccumulatorRulePhase.End }, Striding, GM));
         Assert.Equal(PostureSweep.NotStreamable, AfterWith(seq with { InSequenceConstructor = false }, Striding, GM));

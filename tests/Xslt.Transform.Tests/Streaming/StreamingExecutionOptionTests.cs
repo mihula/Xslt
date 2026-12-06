@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>E2-T1: the EnableStreaming option, the advisory mode of the analysis and the per-construct acceptance map.</summary>
+/// <summary>The EnableStreaming option, the advisory mode of the analysis and the per-construct acceptance map.</summary>
 public class StreamingExecutionOptionTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">";

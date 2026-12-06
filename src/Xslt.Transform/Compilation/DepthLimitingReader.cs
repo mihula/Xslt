@@ -3,7 +3,7 @@ using System.Xml;
 namespace Xslt.Transform.Compilation;
 
 /// <summary>
-/// SEC3: forwards to an inner reader and stops with XSEC0002 when an element is nested deeper than the limit. Checking while the tree is built
+/// Forwards to an inner reader and stops with XSEC0002 when an element is nested deeper than the limit. Checking while the tree is built
 /// matters: building a very deep tree is itself slow (minutes at 100 000 levels) and the compiler recurses over the result.
 /// </summary>
 internal sealed class DepthLimitingReader(XmlReader inner, int limit) : XmlReader, IXmlLineInfo

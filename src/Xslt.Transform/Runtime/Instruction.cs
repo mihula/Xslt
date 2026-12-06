@@ -62,7 +62,7 @@ internal sealed class SequenceConstructor(Instruction[] items, bool declaresVari
     /// <summary>Evaluates into a temporary tree (a document node), the value of a variable without select.</summary>
     public XdmDocument BuildTree(ExecContext ctx, bool preserve = false)
     {
-        // SC9: a schema-aware stylesheet keeps type annotations in its temporary trees (the implicit document node of a variable preserves them; xsl:document strips unless asked otherwise).
+        // A schema-aware stylesheet keeps type annotations in its temporary trees (the implicit document node of a variable preserves them; xsl:document strips unless asked otherwise).
         bool aware = ctx.Run.Model.SchemaAware;
         var sink = aware ? AnnotationFactory.NewTree(BaseUri, false) : ctx.Run.NewTree(BaseUri);
         ctx.Run.TemporaryDepth++;

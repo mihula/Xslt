@@ -6,8 +6,8 @@ using XP = Xslt.XPath.Functions.Formatting;
 namespace Xslt.Transform.Formatting;
 
 /// <summary>
-/// Work package S4a: in XSLT 3.0 mode format-number, format-date/-time/-dateTime and xsl:number delegate to the single implementation of
-/// number pictures, date pictures and numbering in <c>Xslt.XPath.Functions.Formatting</c> (X7). The XSLT 2.0 path keeps the classes of this
+/// in XSLT 3.0 mode format-number, format-date/-time/-dateTime and xsl:number delegate to the single implementation of
+/// number pictures, date pictures and numbering in <c>Xslt.XPath.Functions.Formatting</c>. The XSLT 2.0 path keeps the classes of this
 /// directory unchanged. What stays XSLT's: the named decimal formats come from the stylesheet's <c>xsl:decimal-format</c> declarations
 /// (XTDE1280 for an unknown name), and the error codes are the ones XSLT 3.0 specifies.
 /// </summary>

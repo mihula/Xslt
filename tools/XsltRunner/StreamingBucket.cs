@@ -25,7 +25,7 @@ public static class StreamingBucket
     }
 
     /// <summary>
-    /// The schema level (SC7): a test that needs XSD 1.1 only is SC; a schema-dependent test (class typed, import or aware, or a stylesheet that
+    /// The schema level: a test that needs XSD 1.1 only is SC; a schema-dependent test (class typed, import or aware, or a stylesheet that
     /// imports a schema) is SA when it is otherwise runnable, SB when it also needs streaming (the engine does not stream: not run); everything else keeps
     /// the bucket of the plain level. <c>schema_aware</c> itself is not an exclusion here (<see cref="Applicability.ExcludedFor"/>).
     /// </summary>
@@ -40,7 +40,7 @@ public static class StreamingBucket
     }
 
     /// <summary>
-    /// P6.0b: a streaming test whose stylesheet contains xsl:import-schema needs schema awareness although its dependencies do not say so
+    /// a streaming test whose stylesheet contains xsl:import-schema needs schema awareness although its dependencies do not say so
     /// (the test sets declare only <c>streaming</c>); the engine answers XTSE1650, so it belongs to bucket B, not G.
     /// </summary>
     private static bool ImportsSchema(TestSet set, TestCase tc)
@@ -72,15 +72,15 @@ public static class StreamingBucket
     }
 
     /// <summary>
-    /// F at 30 (A at 20), plus G and H at level 30. H (P6.2) runs with <c>XsltCompilerOptions.EnableStreamabilityAnalysis</c> on; until the analysis is complete
-    /// (end of P6.3) an H test that fails is reported as <see cref="Status.ExpectedFail"/> (see <see cref="IsExpectedFail"/>), not as a failure.
+    /// F at 30 (A at 20), plus G and H at level 30. H runs with <c>XsltCompilerOptions.EnableStreamabilityAnalysis</c> on; while the analysis is incomplete
+    /// an H test that fails is reported as <see cref="Status.ExpectedFail"/> (see <see cref="IsExpectedFail"/>), not as a failure.
     /// </summary>
     public static bool IsRunnable(Bucket b, int level) => b == Applicability.RunnableBucket(level) || b == Bucket.SA || (level >= Applicability.Level30 && b is Bucket.G or Bucket.H);
 
     /// <summary>
-    /// True for the results of an H test that the analysis does not yet get right (fail, crash, timeout): the analysis lands in steps (P6.2, P6.3), so
-    /// these are "expected to fail until P6" and must neither count as failures nor as baseline regressions. An H test that passes is a pass.
-    /// When P6.4 declares the analysis complete this switch is removed (then H failures are plain failures).
+    /// True for the results of an H test that the analysis does not yet get right (fail, crash, timeout), so
+    /// these are "expected to fail while the analysis is incomplete" and must neither count as failures nor as baseline regressions. An H test that passes is a pass.
+    /// When the analysis is complete this switch is removed (then H failures are plain failures).
     /// </summary>
     public static bool IsExpectedFail(Bucket b, Status s) => b == Bucket.H && s is Status.Fail or Status.Crash or Status.Timeout;
 }

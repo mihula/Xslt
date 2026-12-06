@@ -4,7 +4,7 @@ using static Xslt.XPath.Tests.Schema.TestSchema;
 
 namespace Xslt.XPath.Tests.Schema;
 
-/// <summary>Typed values, atomization, fn:data and fn:nilled over trees annotated with the programmatic test schema (SC6).</summary>
+/// <summary>Typed values, atomization, fn:data and fn:nilled over trees annotated with the programmatic test schema.</summary>
 public class TypedAtomizationTests
 {
     private static readonly XdmNode Doc = TypedDocument();
@@ -86,7 +86,7 @@ public class TypedAtomizationTests
     }
 }
 
-/// <summary><c>instance of</c>, <c>treat as</c>, node kind tests with annotations and the schema kind tests (SC6).</summary>
+/// <summary><c>instance of</c>, <c>treat as</c>, node kind tests with annotations and the schema kind tests.</summary>
 public class SchemaSequenceTypeTests
 {
     private static readonly XdmNode Doc = TypedDocument();
@@ -255,7 +255,7 @@ public class SchemaSequenceTypeTests
     }
 }
 
-/// <summary><c>cast</c>, <c>castable</c> and constructor functions for user-defined atomic, list and union types (SC6).</summary>
+/// <summary><c>cast</c>, <c>castable</c> and constructor functions for user-defined atomic, list and union types.</summary>
 public class SchemaCastTests
 {
     private static string S(string xpath) => Str(Eval(xpath, null));
@@ -368,7 +368,7 @@ public class SchemaCastTests
 
 /// <summary>
 /// A label (<see cref="XsAnnotated"/>) must never change what an operator or function computes: every expression is evaluated twice, with the
-/// labelled value and with the plain value of the same type, and must give the same result or the same error (SC6, "XsAnnotated leakage").
+/// labelled value and with the plain value of the same type, and must give the same result or the same error ("XsAnnotated leakage").
 /// </summary>
 public class AnnotatedValueLeakTests
 {
@@ -494,7 +494,7 @@ public class AnnotatedValueLeakTests
     }
 }
 
-/// <summary>Opt-in: without a schema context every behaviour is the one from before SC6.</summary>
+/// <summary>Opt-in: without a schema context every behaviour is the one of untyped processing.</summary>
 public class UntypedBehaviourTests
 {
     private static string S(string xpath, INode? ctx = null) => Str(Eval(xpath, ctx, Untyped));

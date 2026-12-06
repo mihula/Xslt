@@ -432,7 +432,7 @@ public class GrammarAndFunctionItemTests
         var sc = Sc(XPathLanguageVersion.XPath31).WithFunctions(lib);
         Assert.Equal("true", X.Str(XPathExpression.Compile("abs#1 instance of function(xs:double?) as xs:double?", sc).Evaluate((IItem?)null)));
         Assert.Equal("false", X.Str(XPathExpression.Compile("abs#1 instance of function(xs:string) as xs:double?", sc).Evaluate((IItem?)null)));
-        // since X4 every built-in has its F&O signature (concat is function(xs:anyAtomicType?, xs:anyAtomicType?) as xs:string)
+        // every built-in has its F&O signature (concat is function(xs:anyAtomicType?, xs:anyAtomicType?) as xs:string)
         Assert.Equal("true", X.Str(XPathExpression.Compile("concat#2 instance of function(xs:string, xs:string) as xs:string", sc).Evaluate((IItem?)null)));
         Assert.Equal("false", X.Str(XPathExpression.Compile("concat#2 instance of function(xs:string, xs:string) as xs:integer", sc).Evaluate((IItem?)null)));
     }

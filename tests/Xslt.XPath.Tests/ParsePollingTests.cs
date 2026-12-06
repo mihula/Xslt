@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05: the XML parse polls the budget or token of the evaluation. The tests cancel from inside the work (an endless stream, a counting loop), so they do not depend on timing:
+/// The XML parse polls the budget or token of the evaluation. The tests cancel from inside the work (an endless stream, a counting loop), so they do not depend on timing:
 /// without the poll the endless parse never returns.
 /// </summary>
 public sealed class ParsePollingTests
@@ -96,7 +96,7 @@ public sealed class ParsePollingTests
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Parse, MaxCharactersFromEntities = 1234 };
         using var inner = XmlReader.Create(new StringReader("<r/>"), settings);
         using var wrapped = PollingXmlReader.Wrap(inner, cts.Token);
-        Assert.Equal(1234, wrapped.Settings!.MaxCharactersFromEntities);   // XdmTreeBuilder reads the entity cap from it (RT-06)
+        Assert.Equal(1234, wrapped.Settings!.MaxCharactersFromEntities);   // XdmTreeBuilder reads the entity cap from it
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class ParsePollingTests
     }
 }
 
-/// <summary>RT-05 review: the polling wrapper must be transparent for everything the tree builder reads (DTD defaults, ID attributes, entities, CDATA, xml:space, line info), and a budget that cannot stop anything is no wrapper at all.</summary>
+/// <summary>The polling wrapper must be transparent for everything the tree builder reads (DTD defaults, ID attributes, entities, CDATA, xml:space, line info), and a budget that cannot stop anything is no wrapper at all.</summary>
 public sealed class PollingReaderTransparencyTests
 {
     private const string Dtd =

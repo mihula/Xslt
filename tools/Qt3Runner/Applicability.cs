@@ -32,30 +32,30 @@ public sealed class SupportTable
             // XQuery 3.1 sits on the XPath 3.1 core: XP31 and XQ31 are both ours (XQuery-only tests carry XQ-only spec alternatives).
             SpecVersions["XP"] = value == XPathLanguageVersion.XQuery31 ? 31 : (int)value;
             if (value == XPathLanguageVersion.XQuery31) SpecVersions["XQ"] = 31; else SpecVersions.Remove("XQ");
-            // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on (work package X1).
+            // Function items (inline functions, named function references, dynamic calls) exist from XPath 3.0 on.
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("higherOrderFunctions");
             else Supported["feature"].Remove("higherOrderFunctions");
-            // Formatting functions (X7) and collation fallback (X8/X9) exist from 3.0 on; level 20 keeps its frozen table.
+            // Formatting functions and collation fallback exist from 3.0 on; level 20 keeps its frozen table.
             bool v3 = value >= XPathLanguageVersion.XPath30;
             Supported["language"] = v3 ? ["en", "de", "it"] : ["en"];
             Supported["default-language"] = v3 ? ["en"] : [];
             Supported["format-integer-sequence"] = v3 ? ["١", "①", "⑴", "⒈", "Α", "α", "一"] : [];
             foreach (var f in new[] { "simple-uca-fallback", "advanced-uca-fallback", "olson-timezone", "non_empty_sequence_collection" })
                 if (v3) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
-            // fn:serialize and the serialization methods exist from 3.0 on (work package X6, plan step 4.4).
+            // fn:serialize and the serialization methods exist from 3.0 on.
             if (value >= XPathLanguageVersion.XPath30) Supported["feature"].Add("serialization");
             else Supported["feature"].Remove("serialization");
             // fn:transform (the XSLT engine behind a hook, S8d) exists at 3.1.
             if (value >= XPathLanguageVersion.XPath31) { Supported["feature"].Add("fn-transform-XSLT"); Supported["feature"].Add("fn-transform-XSLT30"); } else { Supported["feature"].Remove("fn-transform-XSLT"); Supported["feature"].Remove("fn-transform-XSLT30"); }
             // XSD 1.1 (xs:error, xs:dateTimeStamp, +INF, year 0000) is what the 3.1 engine implements; levels 20 and 30 stay on XSD 1.0.
             Supported["xsd-version"] = value >= XPathLanguageVersion.XPath31 ? ["1.1"] : ["1.0"];
-            // XQuery level: library modules and fn:load-xquery-module are in scope (they fail until packages XQ6/XQ8 land).
+            // XQuery level: library modules and fn:load-xquery-module are in scope.
             foreach (var f in new[] { "moduleImport", "fn-load-xquery-module" })
                 if (value == XPathLanguageVersion.XQuery31) Supported["feature"].Add(f); else Supported["feature"].Remove(f);
         }
     }
 
-    /// <summary>The optional features of the schema level (SC7, <c>--schema</c>): the engine has a schema loader, a validator and typed XDM. <c>staticTyping</c> stays unsupported.</summary>
+    /// <summary>The optional features of the schema level (<c>--schema</c>): the engine has a schema loader, a validator and typed XDM. <c>staticTyping</c> stays unsupported.</summary>
     public static readonly string[] SchemaFeatures = ["schemaImport", "schemaValidation", "typedData", "schema-location-hint"];
 
     private bool _schemaLevel;
@@ -156,7 +156,7 @@ public sealed class SupportTable
 
 public enum Xp10Mode { Off, Tagged, All }
 
-/// <summary>One work package's test sets (names or globs with <c>*</c>) that are skipped until the package lands.</summary>
+/// <summary>Test sets (names or globs with <c>*</c>) that are skipped because the feature is not supported.</summary>
 public sealed class UnsupportedSets(string package, string description, params string[] sets)
 {
     private readonly Regex[] _patterns = sets.Select(Program.Glob).ToArray();

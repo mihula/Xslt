@@ -4,7 +4,7 @@ namespace Xslt.Transform.Functions;
 
 /// <summary>
 /// Text resources for the XPath library's <c>fn:json-doc</c> inside a transformation: the same policy-checked, per-run cached read as <c>unparsed-text</c>
-/// (the transformation's <c>UnparsedTextResolver</c> when set, else the access policy), so that json-doc cannot bypass the file and network policy (SEC2, F1).
+/// (the transformation's <c>UnparsedTextResolver</c> when set, else the access policy), so that json-doc cannot bypass the file and network policy.
 /// </summary>
 internal sealed class PolicyTextResolver : IUnparsedTextResolver
 {

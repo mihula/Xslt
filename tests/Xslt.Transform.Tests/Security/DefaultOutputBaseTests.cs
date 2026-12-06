@@ -6,7 +6,7 @@ using Xslt.Transform.Serialization;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// PERF3: the default base output URI (the current directory) and the writable root derived from a base output URI are kept between runs. These tests pin that the keep does not change
+/// The default base output URI (the current directory) and the writable root derived from a base output URI are kept between runs. These tests pin that the keep does not change
 /// what is writable: the root of a run without <c>BaseOutputUri</c> is the current directory at the start of that run, it follows a change of the directory between two runs, an explicit
 /// <c>BaseOutputUri</c> is the root whatever the current directory is (also when the same <see cref="Uri"/> instance is reused), and a mode that denies files stays denied. The allocation
 /// test pins the reason for the change: the cost of the default base used to grow by about 20 bytes per character of the current directory and run.
@@ -105,7 +105,7 @@ public sealed class DefaultOutputBaseTests : IDisposable
     [Fact]
     public void TheDefaultBase_CostsTheSameWhateverTheLengthOfTheCurrentDirectory()
     {
-        // Before PERF3 one scope with the default base copied the directory about ten times: 20 bytes per character. Now it is the one string of Directory.GetCurrentDirectory (2 bytes per character).
+        // A scope with the default base holds the one string of Directory.GetCurrentDirectory (2 bytes per character).
         string shortDir = _a;
         string longDir = Path.Combine(_root, new string('l', 60), new string('m', 60));
         Directory.CreateDirectory(longDir);

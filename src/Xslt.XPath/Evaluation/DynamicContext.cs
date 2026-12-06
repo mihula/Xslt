@@ -31,7 +31,7 @@ public sealed class DynamicContext
     /// <summary>The URI of the Unicode codepoint collation.</summary>
     public const string CodepointCollation = "http://www.w3.org/2005/xpath-functions/collation/codepoint";
 
-    // PERF2: a context is copied for every template application, so its fields are kept small: "now" as ticks plus offset in minutes (0 ticks: not fixed yet) instead of a
+    // a context is copied for every template application, so its fields are kept small: "now" as ticks plus offset in minutes (0 ticks: not fixed yet) instead of a
     // DateTimeOffset?, the implicit timezone as an int with a sentinel instead of an int?, and the invoking function's name as a reference (set only while a function item runs).
     private long _nowTicks;
     private short _nowOffsetMinutes;
@@ -112,7 +112,7 @@ public sealed class DynamicContext
     }
 
     /// <summary>
-    /// The host services this context and its copies share (LIM4a to LIM4c): the hooks and resolvers, the security state and the limits. One immutable object per lineage, replaced (never written) by a setter;
+    /// The host services this context and its copies share: the hooks and resolvers, the security state and the limits. One immutable object per lineage, replaced (never written) by a setter;
     /// null means nothing is set. <see cref="_limited"/> mirrors <c>Limits != null</c> so that the tick and limit sites on the default path are one byte test.
     /// </summary>
     private HostServices? _host;
@@ -160,7 +160,7 @@ public sealed class DynamicContext
 
     /// <summary>
     /// Host hook for <c>fn:load-xquery-module</c>: the explicit loader of this context, else <see cref="XQueryHookRegistry.Default"/>, else one that raises FOQM0006.
-    /// Held in the host-services holder (LIM4b), so contexts of hosts without an XQuery engine do not grow and a copy writes nothing.
+    /// Held in the host-services holder, so contexts of hosts without an XQuery engine do not grow and a copy writes nothing.
     /// </summary>
     internal IXQueryModuleLoader XQueryLoader
     {
@@ -178,7 +178,7 @@ public sealed class DynamicContext
     /// </summary>
     public Xslt.XPath.SecurityPolicy? Security
     {
-        get => _host?.Security is { Implicit: false } state ? state.Policy : null;   // the default state of an entry point (SEC10b) is not a host policy
+        get => _host?.Security is { Implicit: false } state ? state.Policy : null;   // the default state of an entry point is not a host policy
         set
         {
             if (value == null) { if (_host?.Security != null) Host = _host.WithSecurity(null, null); }
@@ -195,7 +195,7 @@ public sealed class DynamicContext
         AttachSecurity(new Xslt.XPath.Security.RootedSecurityState(policy, rootBaseUri, inherited, isDefault));
 
     /// <summary>
-    /// SEC10b, for a context an entry point owns (a copy it made): gives it a fresh execution budget when it has none and either <paramref name="token"/> can be cancelled or its policy sets a step, time or
+    /// For a context an entry point owns (a copy it made): gives it a fresh execution budget when it has none and either <paramref name="token"/> can be cancelled or its policy sets a step, time or
     /// depth limit. A context that already has a budget (it belongs to a run) keeps it.
     /// </summary>
     internal void AttachBudget(CancellationToken token)
@@ -227,7 +227,7 @@ public sealed class DynamicContext
     }
 
     /// <summary>
-    /// SEC10b, for the entry points (<c>XPathExpression.Evaluate</c>, <c>XPathEvaluator.Evaluate</c>, <c>XQueryExecutable.Evaluate</c>): this context itself when it already has a security state and, when
+    /// For the entry points (<c>XPathExpression.Evaluate</c>, <c>XPathEvaluator.Evaluate</c>, <c>XQueryExecutable.Evaluate</c>): this context itself when it already has a security state and, when
     /// <paramref name="token"/> can be cancelled or the policy sets a step, time or depth limit, a budget; otherwise a copy that has them. The copy carries the default state (the access rules of
     /// <see cref="Xslt.XPath.SecurityPolicy.Legacy"/>, one document cache for the whole evaluation, no host policy visible) when there was none, and a fresh budget of the policy's limits
     /// (with <paramref name="token"/>) when there was none. Nothing is allocated for a context that needs neither (the caller checks <paramref name="needsState"/> first).
@@ -254,7 +254,7 @@ public sealed class DynamicContext
     }
 
     /// <summary>
-    /// SEC9: counts one evaluation step against the execution budget of the XSLT run this context belongs to (<c>XSEC0003</c>/<c>XSEC0004</c> when exhausted or cancelled).
+    /// Counts one evaluation step against the execution budget of the XSLT run this context belongs to (<c>XSEC0003</c>/<c>XSEC0004</c> when exhausted or cancelled).
     /// Costs one flag test when no limit is set.
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -263,7 +263,7 @@ public sealed class DynamicContext
         if (_limited) TickBudgetSlow();
     }
 
-    /// <summary>As <see cref="TickBudget"/>, and also polls the clock and the token at once (RT-08): for function calls, where one step can take seconds.</summary>
+    /// <summary>As <see cref="TickBudget"/>, and also polls the clock and the token at once: for function calls, where one step can take seconds.</summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal void TickBudgetPoll()
     {
@@ -376,7 +376,7 @@ public sealed class DynamicContext
 
     /// <summary>
     /// Replaces the current variable chain by a dictionary over the same bindings (the nearest binding of a name wins, as in a walk) when the chain is long, so that
-    /// lookups of the global variables of a large stylesheet cost one hash lookup instead of a walk over every global (docs/solution-review.md, B2). Contexts copied
+    /// lookups of the global variables of a large stylesheet cost one hash lookup instead of a walk over every global. Contexts copied
     /// from this one afterwards share the index; bindings added later sit above it. Call it once, when the bindings are complete.
     /// </summary>
     internal void IndexVariables()
@@ -394,7 +394,7 @@ public sealed class DynamicContext
     }
 
     /// <summary>
-    /// PERF2: makes this context, a copy of <paramref name="origin"/> that the caller is finished with, ready to be handed out again: the variable chain and the focus are reset
+    /// Makes this context, a copy of <paramref name="origin"/> that the caller is finished with, ready to be handed out again: the variable chain and the focus are reset
     /// and true is returned when everything else is still as in the origin (static context, function library, namespaces, host services, date and time, no dynamic invocation
     /// running). False means somebody changed the context and it must not be reused.
     /// </summary>
@@ -430,7 +430,7 @@ public sealed class DynamicContext
     /// Variable resolution fallback of XQuery: consulted when a variable is not in the local scope (global and external variables of a query
     /// module, which function bodies see although they run in a fresh local scope). Returns null when the name is not a global variable.
     /// </summary>
-    /// <remarks>Held in the host-services holder (LIM4b), so that contexts of the XPath and XSLT paths, which never set it, do not grow and a copy writes nothing.</remarks>
+    /// <remarks>Held in the host-services holder, so that contexts of the XPath and XSLT paths, which never set it, do not grow and a copy writes nothing.</remarks>
     public Func<QName, DynamicContext, ISequence?>? GlobalVariables
     {
         get => _host?.GlobalVariables;

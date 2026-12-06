@@ -87,8 +87,8 @@ internal sealed class FinalResultSink : TreeSink, IFinalResultSink
 }
 
 /// <summary>
-/// SC11b: <see cref="FinalResultSink"/> of a schema-aware stylesheet: the final result tree keeps the type annotations that validation delivers
-/// (deviation 5 of SC9), so a host that reads <see cref="XdmResult"/> sees typed nodes. Created only when the compilation is schema-aware.
+/// <see cref="FinalResultSink"/> of a schema-aware stylesheet: the final result tree keeps the type annotations that validation delivers
+/// so a host that reads <see cref="XdmResult"/> sees typed nodes. Created only when the compilation is schema-aware.
 /// </summary>
 internal sealed class AnnotatingFinalResultSink : AnnotatingTreeSink, IFinalResultSink
 {

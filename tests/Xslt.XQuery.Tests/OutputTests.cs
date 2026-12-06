@@ -135,7 +135,7 @@ public sealed class OutputTests : IDisposable
         Assert.Equal("SEPM0017", Code(() => Ser("<a/>", Map("map { 'method': 'nonsense' }"))));
 
     [Fact]
-    public void ParameterMap_UnknownName_IsIgnored() =>   // option parameter conventions (SC11c, QT3 serialize-xml-107)
+    public void ParameterMap_UnknownName_IsIgnored() =>   // option parameter conventions (QT3 serialize-xml-107)
         Assert.Equal("no error", Code(() => Ser("<a/>", Map("map { 'nonsense': 1 }"))));
 
     [Fact]

@@ -153,7 +153,7 @@ public class LoadingTests
     [Fact]
     public void Import_AfterOtherDeclarations_IsXTSE0200()
     {
-        // XSLT 2.0 rule; XSLT 3.0 mode lets xsl:import appear anywhere (S1, W3C tests static-021 and use-when-0137).
+        // XSLT 2.0 rule; XSLT 3.0 mode lets xsl:import appear anywhere (W3C tests static-021 and use-when-0137).
         var options = T.Resolver(Files);
         options.ProcessorVersion = XsltProcessorVersion.Xslt20;
         Assert.Equal("XTSE0200", T.Code(T.Sheet("<xsl:variable name=\"x\" select=\"1\"/><xsl:import href=\"imp.xsl\"/>"), options: options));

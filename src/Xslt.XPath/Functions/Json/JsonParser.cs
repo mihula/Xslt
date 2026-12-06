@@ -97,7 +97,7 @@ internal sealed class JsonParser
     private readonly DynamicContext _ctx;
     private int _i;
 
-    // SECREV2-4: the number of JSON values (each becomes an item or an element) is bounded by MaxNodes and a container's members by MaxSequenceLength; long.MaxValue without a policy.
+    // the number of JSON values (each becomes an item or an element) is bounded by MaxNodes and a container's members by MaxSequenceLength; long.MaxValue without a policy.
     private readonly long _maxValues, _maxMembers;
     private long _values;
 
@@ -129,7 +129,7 @@ internal sealed class JsonParser
     {
         if (depth > 2000) throw Error("nesting too deep");
         if (++_values > _maxValues) throw SecurityPolicyException.LimitExceeded($"The JSON text has more than {_maxValues} values (MaxNodes)");
-        StackGuard.Check();   // SEC13 (SEC11-F5): 2000 levels do not fit a small thread stack; XSEC0002 instead of a stack overflow
+        StackGuard.Check();   // 2000 levels do not fit a small thread stack; XSEC0002 instead of a stack overflow
         if (_i >= _s.Length) throw Error("unexpected end of input");
         char c = _s[_i];
         switch (c)

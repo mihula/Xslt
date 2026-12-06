@@ -13,7 +13,7 @@ internal abstract class FixupSink : IResultSink
 
     private readonly List<(string Prefix, string Uri)> _bindings = [];
     private readonly Stack<int> _marks = new();
-    // inherit-namespaces="no" (S8b): bindings below _floor belong to ancestors whose namespaces the current element does not inherit.
+    // inherit-namespaces="no": bindings below _floor belong to ancestors whose namespaces the current element does not inherit.
     private int _floor;
     private readonly Stack<int> _floors = new();
     private readonly Stack<bool> _childNoInherit = new();

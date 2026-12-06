@@ -28,9 +28,9 @@ public sealed class CliOptions
     /// <summary>Engine behind the level: <c>expression</c> (XPathExpression; the default at the XPath levels) or <c>xquery</c> (Xslt.XQuery adapter; the default at the XQuery level, where prolog-bearing queries need it).</summary>
     public string? Engine { get; set; }
     private bool _outGiven;
-    /// <summary>Run test sets of work packages that have not landed too (raw state at levels 30 and 31).</summary>
+    /// <summary>Run the test sets of unsupported features too (raw state at levels 30 and 31).</summary>
     public bool IncludeUnlanded { get; set; }
-    /// <summary>SC7: the schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, schema dependencies are applicable. Off by default.</summary>
+    /// <summary>The schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, schema dependencies are applicable. Off by default.</summary>
     public bool Schema { get; set; }
 
     public static CliOptions Parse(string[] args)
@@ -129,7 +129,7 @@ public static class Program
         var skipList = LoadSkipList(o.SkipList);
 
         IQueryEngine engine = (o.Engine ?? (support.XQueryLevel ? "xquery" : "expression")) == "xquery" ? new XQueryEngineAdapter() : new ExpressionEngine();
-        var schemas = o.Schema ? new SchemaEnvironments() : null;   // SC7
+        var schemas = o.Schema ? new SchemaEnvironments() : null;
         var executor = new TestExecutor(catalog, support, o.TimeoutMs, engine) { Schema = schemas };
         TestResult Tag(TestSet s, TestCase c, TestResult r)
         {

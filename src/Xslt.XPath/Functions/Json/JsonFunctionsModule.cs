@@ -2,7 +2,7 @@
 namespace Xslt.XPath.Functions.Json;
 
 /// <summary>
-/// Work package X6: <c>fn:parse-json</c>, <c>fn:json-doc</c>, <c>fn:json-to-xml</c>, <c>fn:xml-to-json</c> and <c>fn:serialize</c>, all since XPath 3.1
+/// <c>fn:parse-json</c>, <c>fn:json-doc</c>, <c>fn:json-to-xml</c>, <c>fn:xml-to-json</c> and <c>fn:serialize</c>, all since XPath 3.1
 /// (the 2.0 library does not know them and reports XPST0017). <c>fn:serialize</c> goes through <c>DynamicContext.Serializer</c> and falls back to the
 /// standalone <see cref="Serialization31.Serializer31"/> when the host installs none.
 /// </summary>

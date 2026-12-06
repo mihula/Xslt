@@ -35,7 +35,7 @@ internal sealed class EvaluateInstruction : Instruction
     private readonly WithParam[] _params;
     private readonly SeqType? _type;
     private readonly StaticContext _static;
-    private readonly Avt? _schemaAware;   // SC11b: schema-aware given as an attribute value template (null: a constant, folded into _static)
+    private readonly Avt? _schemaAware;   // Schema-aware given as an attribute value template (null: a constant, folded into _static)
     private readonly string _staticBaseUri;
     private readonly Lazy<FunctionLibrary> _library;
     /// <summary>
@@ -61,7 +61,7 @@ internal sealed class EvaluateInstruction : Instruction
         _namespaceContext = cc.OptionalXPath(el, "namespace-context", scope);
         _type = VariableValue.CompileType(cc, el, scope);
         _static = scope.Static;
-        // SC8: the dynamic expression sees the in-scope schema components only with schema-aware="yes" (default no); otherwise it has the built-in types.
+        // The dynamic expression sees the in-scope schema components only with schema-aware="yes" (default no); otherwise it has the built-in types.
         if (el.Attribute("schema-aware") is { } sa && sa.Value.Contains('{')) _schemaAware = cc.OptionalAvt(el, "schema-aware", scope);
         else if (cc.SchemaSet != null && !CompileContext.YesNo(el, "schema-aware", false)) _static = _static.WithSchema(null);
         _staticBaseUri = scope.Ns.BaseUri;
@@ -86,7 +86,7 @@ internal sealed class EvaluateInstruction : Instruction
                 var name = new QName(FunctionLibrary.FnNamespace, local);
                 if (full.TryGet(name, arity, out var fn)) lib.Register(name, arity, fn);
             }
-        if (hostFunctions != null) Functions.User.ExtensionFunctionBinding.RegisterVisible(hostFunctions, lib, userFunctions);   // EX4: only functions flagged visible
+        if (hostFunctions != null) Functions.User.ExtensionFunctionBinding.RegisterVisible(hostFunctions, lib, userFunctions);   // Only functions flagged visible
         foreach (var ((name, arity), slot) in userFunctions)
         {
             if (slot.Winner is not { IsPublic: true } || slot.HostWins) continue;   // a private function is not visible to dynamic code; a slot that defers to a host function is not the function in the library
@@ -188,7 +188,7 @@ internal sealed class EvaluateInstruction : Instruction
         if (namespaces != null) sc = sc.WithNamespaces(namespaces);
         // The reserved variables stay declared so that the functions that use them keep working; of the stylesheet's own variables only the parameters are visible.
         sc = sc.WithVariables([Runtime.CurrentHolder.VariableName, Text.RegexGroupHolder.VariableName, RunStateHolder.VariableName, .. parameterNames]);
-        try { return XPathExpression.Compile(text, sc, budget); }   // RT-05: the budget of the run (token and deadline) stops the parse of a hostile expression
+        try { return XPathExpression.Compile(text, sc, budget); }   // The budget of the run (token and deadline) stops the parse of a hostile expression
         catch (XPathStaticException e) when (e.ErrorCode is "XPST0008" or "XSEC0002") { throw new XsltDynamicException(e.ErrorCode, e.Message); }
         catch (XPathStaticException e) { throw new XsltDynamicException("XTDE3160", $"xsl:evaluate: the expression '{text}' is not valid: {e.Message}"); }
     }

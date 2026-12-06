@@ -221,7 +221,7 @@ internal sealed class CopyOfInstruction(XPathExpression select, bool copyNamespa
     {
         {
             if (item is INode { Kind: NodeKind.Document } && output is StringSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30)
-                output.Item(item);   // XSLT 3.0 simple content: a document node is one item, atomized, not replaced by its children (S8c)
+                output.Item(item);   // XSLT 3.0 simple content: a document node is one item, atomized, not replaced by its children
             else if (item is INode { Kind: NodeKind.Document } doc && output is SequenceSink)
             {
                 // Into a sequence a copied document node stays a document node (into a tree its children are simply added).

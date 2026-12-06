@@ -197,7 +197,7 @@ public class ComponentModelTests
         var age = new XsdSimpleType { Name = new QName("urn:t", "age"), BaseType = integer, PrimitiveType = XsType.Integer };
         Assert.True(age.IsDerivedFrom(dec));
         Assert.False(dec.IsDerivedFrom(age));
-        Assert.False(age.TryValidate("5", null, out _, out var error));   // validation arrives with SC2
+        Assert.False(age.TryValidate("5", null, out _, out var error));
         Assert.NotNull(error);
     }
 

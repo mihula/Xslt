@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Schema;
 
-/// <summary>SC11c: the XQuery 3.1 <c>validate</c> expression (section 3.24) over <see cref="XsdValidator"/>.</summary>
+/// <summary>The XQuery 3.1 <c>validate</c> expression (section 3.24) over <see cref="XsdValidator"/>.</summary>
 internal static class XQueryValidation
 {
     public static INode Validate(XsdSchemaSet schemas, INode node, string mode, ISchemaType? type)

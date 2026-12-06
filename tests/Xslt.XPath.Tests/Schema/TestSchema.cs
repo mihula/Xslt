@@ -4,8 +4,8 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests.Schema;
 
 /// <summary>
-/// A programmatic <see cref="ISchemaContext"/> that does not depend on Xslt.Schema (SC2 to SC4): the SC6 test double. Its simple types behave
-/// like SC2's: the validator returns <see cref="XsAnnotated"/> values for user-defined atomic types and plain values for built-in ones.
+/// A programmatic <see cref="ISchemaContext"/> that does not depend on Xslt.Schema: a test double. Its simple types behave
+/// like those of Xslt.Schema: the validator returns <see cref="XsAnnotated"/> values for user-defined atomic types and plain values for built-in ones.
 /// </summary>
 internal sealed class TestType : ISchemaType
 {

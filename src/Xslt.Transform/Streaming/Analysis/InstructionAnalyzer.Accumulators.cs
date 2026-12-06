@@ -4,7 +4,7 @@ using Xslt.XPath.Ast;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C2: the select or body of an xsl:accumulator-rule of a streamable accumulator (19.8.9 sweep rule of accumulator-after: the phase of the enclosing rule).
+// the select or body of an xsl:accumulator-rule of a streamable accumulator (19.8.9 sweep rule of accumulator-after: the phase of the enclosing rule).
 internal sealed partial class InstructionAnalyzer
 {
     /// <summary>The phase of the xsl:accumulator-rule being analysed (None outside one); read by the accumulator-after call site facts.</summary>

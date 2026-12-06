@@ -73,7 +73,7 @@ public sealed record UriPolicy
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
     /// <summary>Allow a redirect to another host (it must pass the host allow-list as well). Default false: same host only.</summary>
     public bool FollowCrossHostRedirects { get; init; }
-    /// <summary>Writing only: replace an existing file. Default true (the behaviour before SEC7); <see cref="SecurityPolicy.Restricted"/> sets false (an existing file is never overwritten).</summary>
+    /// <summary>Writing only: replace an existing file. Default true; <see cref="SecurityPolicy.Restricted"/> sets false (an existing file is never overwritten).</summary>
     public bool Overwrite { get; init; } = true;
     /// <summary>Optional extra rule evaluated last; returning false denies. It can only narrow the other rules.</summary>
     public Func<Uri, bool>? Custom { get; init; }
@@ -124,27 +124,27 @@ public sealed record SecurityLimits
     public int? MaxRecursionDepth { get; init; }
     /// <summary>Nodes per document and run (enforced for loaded documents, constructed trees and parsed text; exceeding it is XSEC0002).</summary>
     public long? MaxNodes { get; init; }
-    /// <summary>Characters of output per run (enforced by SEC5).</summary>
+    /// <summary>Characters of output per run.</summary>
     public long? MaxOutputCharacters { get; init; }
-    /// <summary>Length of a string (enforced by SEC5).</summary>
+    /// <summary>Length of a string.</summary>
     public long? MaxStringLength { get; init; }
-    /// <summary>Length of a sequence (enforced by SEC5).</summary>
+    /// <summary>Length of a sequence.</summary>
     public long? MaxSequenceLength { get; init; }
     /// <summary>Bytes of one input document (enforced when a resource is opened and for XML text given to <c>fn:parse-xml</c>; exceeding it is XSEC0002).</summary>
     public long? MaxDocumentBytes { get; init; }
-    /// <summary>Regular expression match timeout (enforced by SEC5).</summary>
+    /// <summary>Regular expression match timeout.</summary>
     public TimeSpan? RegexMatchTimeout { get; init; }
-    /// <summary>Evaluation steps (enforced since SEC6).</summary>
+    /// <summary>Evaluation steps.</summary>
     public long? MaxSteps { get; init; }
-    /// <summary>Wall-clock time of a run (enforced since SEC6).</summary>
+    /// <summary>Wall-clock time of a run.</summary>
     public TimeSpan? WallClockTimeout { get; init; }
-    /// <summary>Number of <c>xsl:message</c> outputs (and extension-function messages) per run; exceeding it is XSEC0002 (enforced since SEC9).</summary>
+    /// <summary>Number of <c>xsl:message</c> outputs (and extension-function messages) per run; exceeding it is XSEC0002.</summary>
     public long? MaxMessages { get; init; }
-    /// <summary>Total characters of message text per run; exceeding it is XSEC0002 (enforced since SEC9).</summary>
+    /// <summary>Total characters of message text per run; exceeding it is XSEC0002.</summary>
     public long? MaxMessageCharacters { get; init; }
-    /// <summary>Nesting depth of <c>fn:transform</c> runs inside one another; exceeding it is XSEC0002 (enforced since SEC9). Each nested run is a thread with a large stack, so a stylesheet that transforms itself must be bounded.</summary>
+    /// <summary>Nesting depth of <c>fn:transform</c> runs inside one another; exceeding it is XSEC0002. Each nested run is a thread with a large stack, so a stylesheet that transforms itself must be bounded.</summary>
     public int? MaxNestedTransforms { get; init; }
-    /// <summary>Number of stylesheet modules one compilation may load (the principal module plus every <c>xsl:include</c> and <c>xsl:import</c>, each occurrence counted, so a module included twice counts twice); exceeding it is XSEC0002 (SECTEST1-F4). A module that two others both include is legal and its declarations are repeated, so an include "diamond" of depth n loads 2^n modules; this limit bounds it. <see cref="SecurityPolicy.Restricted"/> sets 1 000; <see cref="SecurityPolicy.Legacy"/> and <see cref="SecurityPolicy.Permissive"/> leave it unset.</summary>
+    /// <summary>Number of stylesheet modules one compilation may load (the principal module plus every <c>xsl:include</c> and <c>xsl:import</c>, each occurrence counted, so a module included twice counts twice); exceeding it is XSEC0002. A module that two others both include is legal and its declarations are repeated, so an include "diamond" of depth n loads 2^n modules; this limit bounds it. <see cref="SecurityPolicy.Restricted"/> sets 1 000; <see cref="SecurityPolicy.Legacy"/> and <see cref="SecurityPolicy.Permissive"/> leave it unset.</summary>
     public int? MaxModuleCount { get; init; }
 
     /// <summary>
@@ -159,14 +159,14 @@ public sealed record SecurityLimits
 /// <summary>What error messages may reveal.</summary>
 public sealed record SecurityRedaction
 {
-    /// <summary>Replace absolute host paths in error messages, warnings and <c>xsl:message</c> text that leave the engine (enforced since SEC9, see docs/security.md).</summary>
+    /// <summary>Replace absolute host paths in error messages, warnings and <c>xsl:message</c> text that leave the engine (see docs/security.md).</summary>
     public bool RedactPaths { get; init; }
 }
 
 /// <summary>
 /// Immutable security policy shared by XPath, XQuery and XSLT: DTD handling, what the built-in loaders may read and write, resource limits,
 /// feature switches and message redaction. Build one with <c>SecurityPolicyBuilder.Build()</c> or take a preset: <see cref="Restricted"/> (secure),
-/// <see cref="Permissive"/> (trusted input, conformance runners) and <see cref="Legacy"/> (the behaviour before the policy existed). See docs/security.md.
+/// <see cref="Permissive"/> (trusted input, conformance runners) and <see cref="Legacy"/> (the unrestricted behaviour of a host without a policy). See docs/security.md.
 /// </summary>
 public sealed record SecurityPolicy
 {
@@ -205,10 +205,10 @@ public sealed record SecurityPolicy
         };
     }
 
-    /// <summary>The behaviour before the policy existed (the defaults of <c>new SecurityPolicyBuilder()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
+    /// <summary>The unrestricted behaviour of a host without a policy (the defaults of <c>new SecurityPolicyBuilder()</c>): internal DTD subset, files below the base directories for reading and writing, no network, no limits except the 1 000 000 entity characters, dynamic evaluation on.</summary>
     public static SecurityPolicy Legacy { get; } = new();
 
-    /// <summary>Secure preset for untrusted stylesheets and documents: internal DTD subset, reads below the base directories without network, no result-document files, <c>xsl:evaluate</c> and <c>fn:transform</c> off, limits set (enforced progressively by SEC5 to SEC10), paths redacted.</summary>
+    /// <summary>Secure preset for untrusted stylesheets and documents: internal DTD subset, reads below the base directories without network, no result-document files, <c>xsl:evaluate</c> and <c>fn:transform</c> off, limits set, paths redacted.</summary>
     public static SecurityPolicy Restricted { get; } = new()
     {
         Dtd = DtdMode.InternalSubset,
@@ -218,7 +218,7 @@ public sealed record SecurityPolicy
         {
             MaxEntityCharacters = 1_000_000, MaxExpressionDepth = 500, MaxRecursionDepth = 2000, MaxNodes = 10_000_000,
             MaxOutputCharacters = 100_000_000, RegexMatchTimeout = TimeSpan.FromSeconds(2),
-            MaxSteps = 100_000_000, WallClockTimeout = TimeSpan.FromMinutes(5), MaxStringLength = 100_000_000, MaxSequenceLength = 10_000_000,   // S1 (brief 3, step 5)
+            MaxSteps = 100_000_000, WallClockTimeout = TimeSpan.FromMinutes(5), MaxStringLength = 100_000_000, MaxSequenceLength = 10_000_000,
             MaxMessages = 10_000, MaxMessageCharacters = 10_000_000, MaxNestedTransforms = 8, MaxModuleCount = 1000,
         },
         Features = SecurityFeatures.None,

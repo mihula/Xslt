@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// A4: template rules of streamable modes (6.6.4, 19.10, docs/streaming-analysis.md 1.9) and attribute sets (19.8.6).
+// template rules of streamable modes (6.6.4, 19.10, docs/streaming-analysis.md 1.9) and attribute sets (19.8.6).
 internal static partial class StreamabilityPass
 {
     static partial void AnalyzeTemplatesCore(PassContext ctx) => new TemplateRuleAnalyzer(ctx).AnalyzeTemplates();
@@ -33,7 +33,7 @@ internal sealed class TemplateRuleAnalyzer
     {
         _ctx = ctx;
         _modes = ModeDeclarations.Build(ctx.Cc);
-        UserFunctionClassifier.Install(ctx.Cc, ctx.Expressions);   // A5: stylesheet function call rules (the pass runs the templates before the functions)
+        UserFunctionClassifier.Install(ctx.Cc, ctx.Expressions);   // stylesheet function call rules (the pass runs the templates before the functions)
         _instructions = new InstructionAnalyzer(ctx, ResolveMode, IsStreamableMode, AttributeSetStreamable, FindNamedTemplate);
     }
 

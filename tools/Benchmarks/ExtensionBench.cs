@@ -9,7 +9,7 @@ using static Benchmarks.Data;
 namespace Benchmarks;
 
 /// <summary>
-/// Host extension functions (package EX9): the scenarios of the full profile (group <c>ext</c>), the single opt-in quick scenario and the opt-in <c>ext</c> command
+/// Host extension functions: the scenarios of the full profile (group <c>ext</c>), the single opt-in quick scenario and the opt-in <c>ext</c> command
 /// (per-call time and allocation against built-in functions, warm-up effect, start-up cost of N functions, compiled versus reflection invoker, concurrency scaling).
 /// </summary>
 public static class ExtensionBench

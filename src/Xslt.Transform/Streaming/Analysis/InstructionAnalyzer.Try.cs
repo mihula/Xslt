@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C1: xsl:try / xsl:catch (19.8.4, docs/streaming-analysis.md 1.6): select/content transmission, the catch children one choice group.
+// xsl:try / xsl:catch (19.8.4, docs/streaming-analysis.md 1.6): select/content transmission, the catch children one choice group.
 internal sealed partial class InstructionAnalyzer
 {
     private static readonly string[] ErrVariables = ["code", "description", "value", "module", "line-number", "column-number", "additional"];

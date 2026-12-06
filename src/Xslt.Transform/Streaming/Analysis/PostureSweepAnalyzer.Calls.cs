@@ -4,9 +4,9 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Streaming.Analysis;
 
 /// <summary>
-/// A3: function calls and references (XSLT 3.0 19.8.8.11 to 19.8.8.15, 19.8.9): built-in functions through <see cref="FunctionStreamabilityTable"/>
+/// function calls and references (XSLT 3.0 19.8.8.11 to 19.8.8.15, 19.8.9): built-in functions through <see cref="FunctionStreamabilityTable"/>
 /// plus the special rules (current, last, position, root, outermost, fold-left, for-each, for-each-pair, current-group, accumulator-before/after),
-/// constructor functions, extension functions (Unknown), stylesheet functions (the "unclassified" call rule; A5 plugs the declared categories in
+/// constructor functions, extension functions (Unknown), stylesheet functions (the "unclassified" call rule; the declared categories are plugged in
 /// through <see cref="ClassifiedCall"/> and the declared types through <see cref="FindStylesheetFunction"/>), dynamic and partial calls, named references.
 /// The operand values come from <see cref="Walk"/>; the rules themselves are in the <c>Apply*</c> methods so they can be tested with given operand values.
 /// </summary>
@@ -14,10 +14,10 @@ internal sealed partial class PostureSweepAnalyzer
 {
     private readonly Stack<OutermostScope> _scopes = new();
 
-    /// <summary>A5: the declared parameter and result types of a stylesheet function (null: not known or not a stylesheet function).</summary>
+    /// <summary>the declared parameter and result types of a stylesheet function (null: not known or not a stylesheet function).</summary>
     public Func<QName, int, UserFunctionInfo?>? FindStylesheetFunction { get; set; }
 
-    /// <summary>A5: the call rule of a declared-streamable stylesheet function (19.8.5), or null to fall back to the unclassified rule.</summary>
+    /// <summary>the call rule of a declared-streamable stylesheet function (19.8.5), or null to fall back to the unclassified rule.</summary>
     public Func<FunctionCall, Focus, Env, IReadOnlyList<PostureSweep>, PostureSweep?>? ClassifiedCall { get; set; }
 
     /// <summary>
@@ -269,7 +269,7 @@ internal sealed partial class PostureSweepAnalyzer
     }
 
     /// <summary>
-    /// A call of a host extension function (EX5). Anything not declared <see cref="Xslt.XPath.ExtensionStreamability.Motionless"/> is Unknown (accepted by
+    /// A call of a host extension function. Anything not declared <see cref="Xslt.XPath.ExtensionStreamability.Motionless"/> is Unknown (accepted by
     /// the analysis, never executed streamed). A motionless function absorbs every argument (the call conversion atomizes) and gives a grounded, motionless
     /// result; one that reads the focus (declares an ExtensionContext) is only classified over a grounded focus.
     /// </summary>

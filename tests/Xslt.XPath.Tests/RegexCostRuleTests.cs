@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05 review (R4): the translated regex is bounded by an estimated construction cost (<see cref="RegexTranslator.MaxCost"/>), not by its length. These are the regression pins of that rule:
+/// The translated regex is bounded by an estimated construction cost (<see cref="RegexTranslator.MaxCost"/>), not by its length. These are the regression pins of that rule:
 /// the patterns that built before the length cap (and many more) still build, literal text is a linear run, and the families on which the .NET constructor is superlinear are refused
 /// (non-catchable XSEC0002) long before they cost seconds. The numbers behind the weights are in docs/security.md, "Regular expressions under a token or a deadline".
 /// </summary>

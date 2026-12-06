@@ -1,7 +1,7 @@
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// The part of the limits of a run that the evaluator reads while it works, held flat so that a check site is one flag test and one load (LIM4a): the execution budget it ticks
+/// The part of the limits of a run that the evaluator reads while it works, held flat so that a check site is one flag test and one load: the execution budget it ticks
 /// and the limits on sequence length, string length and regular-expression match time. Immutable; null (not an empty object) when none of the four is set.
 /// </summary>
 internal sealed class RunLimits

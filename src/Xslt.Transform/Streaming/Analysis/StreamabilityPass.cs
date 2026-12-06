@@ -19,8 +19,8 @@ internal sealed record PassContext(CompileContext Cc, IReadOnlyList<Declaration>
 /// <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> is set and ignored in XSLT 2.0 mode. It changes nothing at run time: it either returns or
 /// throws the static error XTSE3430. A doubtful construct is accepted: every analyzer call is guarded, an exception of the analyzer itself
 /// (not a violation) is swallowed, and unknown constructs yield <see cref="PostureSweep.Unknown"/>.
-/// The analyzers plug in as partial method implementations in their own files (A4 <c>StreamabilityPass.Templates.cs</c>, A5
-/// <c>StreamabilityPass.Functions.cs</c>, C2 <c>StreamabilityPass.Accumulators.cs</c>, C3 <c>StreamabilityPass.Merge.cs</c>); a partial method without an
+/// The analyzers plug in as partial method implementations in their own files (<c>StreamabilityPass.Templates.cs</c>,
+/// <c>StreamabilityPass.Functions.cs</c>, <c>StreamabilityPass.Accumulators.cs</c>, <c>StreamabilityPass.Merge.cs</c>); a partial method without an
 /// implementation is removed by the compiler, so with none present the pass analyses nothing and accepts everything.
 /// </summary>
 internal static partial class StreamabilityPass
@@ -29,7 +29,7 @@ internal static partial class StreamabilityPass
     public static bool IsEnabled(XsltCompilerOptions options) =>
         options.EnableStreamabilityAnalysis && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
-    /// <summary>True when the pass runs: for the analysis (XTSE3430) or, advisory, for streaming execution (E2: records the map, never throws).</summary>
+    /// <summary>True when the pass runs: for the analysis (XTSE3430) or, advisory, for streaming execution (records the map, never throws).</summary>
     public static bool IsActive(XsltCompilerOptions options) =>
         (options.EnableStreamabilityAnalysis || options.EnableStreaming) && options.ProcessorVersion == XsltProcessorVersion.Xslt30;
 
@@ -42,7 +42,7 @@ internal static partial class StreamabilityPass
         if (declarations == null || !IsActive(cc.Options)) return null;
         var violations = new ViolationList();
         var analyzer = new PostureSweepAnalyzer();
-        UserFunctionClassifier.Install(cc, analyzer);   // A5: declared signatures and call rules of stylesheet functions
+        UserFunctionClassifier.Install(cc, analyzer);   // declared signatures and call rules of stylesheet functions
         var ctx = new PassContext(cc, declarations, violations, analyzer);
         Guard(ctx, AnalyzeTemplates);
         Guard(ctx, AnalyzeFunctions);
@@ -62,19 +62,19 @@ internal static partial class StreamabilityPass
 
     // Plug-in points. Each is a void partial method: its implementation lives in the file of the package that owns it.
 
-    /// <summary>A4: template rules of streamable modes (pattern rule, body posture and sweep, parameters); C1: instructions that need their own rules.</summary>
+    /// <summary>template rules of streamable modes (pattern rule, body posture and sweep, parameters); C1: instructions that need their own rules.</summary>
     static partial void AnalyzeTemplatesCore(PassContext ctx);
 
-    /// <summary>A5: stylesheet functions with a streamability category (su-*).</summary>
+    /// <summary>stylesheet functions with a streamability category (su-*).</summary>
     static partial void AnalyzeFunctionsCore(PassContext ctx);
 
-    /// <summary>C2: streamable accumulators.</summary>
+    /// <summary>streamable accumulators.</summary>
     static partial void AnalyzeAccumulatorsCore(PassContext ctx);
 
-    /// <summary>A4: attribute sets with streamable="yes" (19.8.6).</summary>
+    /// <summary>attribute sets with streamable="yes" (19.8.6).</summary>
     static partial void AnalyzeAttributeSetsCore(PassContext ctx);
 
-    /// <summary>C3: xsl:source-document streamable, xsl:merge-source streamable, xsl:stream.</summary>
+    /// <summary>xsl:source-document streamable, xsl:merge-source streamable, xsl:stream.</summary>
     static partial void AnalyzeMergeCore(PassContext ctx);
 
     private static void AnalyzeTemplates(PassContext ctx) => AnalyzeTemplatesCore(ctx);

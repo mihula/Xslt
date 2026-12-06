@@ -7,7 +7,7 @@ namespace Xslt.Transform;
 /// <param name="Open">Opens the package source. It is called once for every <c>xsl:use-package</c> that uses the package, because every use is compiled on its own (so that two users can override it differently).</param>
 public sealed record XsltPackageSource(string Name, string? Version, Uri BaseUri, Func<Stream> Open);
 
-/// <summary>Compiler options of work package S6 (packages).</summary>
+/// <summary>Compiler options for packages.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

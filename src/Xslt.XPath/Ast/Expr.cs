@@ -77,8 +77,8 @@ internal sealed record SequenceType(QName? AtomicType, NodeTestKind? KindTest, c
     FunctionTypeSpec? Function = null, MapTypeSpec? Map = null, ArrayTypeSpec? Array = null);
 
 /// <summary>
-/// The item type <c>function(*)</c> (<see cref="Params"/> null) or <c>function(P1, ..., Pn) as R</c> (XPath 3.0). Maps and arrays (3.1) are
-/// function items too, so <c>function(*)</c> matches them; their own item types belong to the type model of work package X2.
+/// The item type <c>function(*)</c> (<see cref="Params"/> null) or <c>function(..., Pn) as R</c> (XPath 3.0). Maps and arrays (3.1) are
+/// function items too, so <c>function(*)</c> matches them; their own item types belong to the type model.
 /// </summary>
 internal sealed record FunctionTypeSpec(SequenceType[]? Params, SequenceType? Return);
 

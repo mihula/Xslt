@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>P6.3-C3: xsl:merge and xsl:merge-source (19.8.4, 15.4), and the current-group rule of xsl:source-document, end to end.</summary>
+/// <summary>xsl:merge and xsl:merge-source (19.8.4, 15.4), and the current-group rule of xsl:source-document, end to end.</summary>
 public class StreamabilityMergeTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">";
@@ -75,7 +75,7 @@ public class StreamabilityMergeTests
 
     [Fact]
     public void SourceDocumentInsideGroupOverGroundedSelect_UsingCurrentGroup_IsAccepted() =>
-        // P6.4c (si-group-051, 062): the group of a grounded select (copy-of()) holds no streamed node.
+        // (si-group-051, 062): the group of a grounded select (copy-of()) holds no streamed node.
         Accepts(GroupWithSourceDocument("Order/copy-of()"));
 
     [Fact]

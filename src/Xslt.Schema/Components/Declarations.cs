@@ -114,7 +114,7 @@ internal sealed class XsdWildcard : XsdTerm
 /// <summary>Category of an identity constraint (XSD Part 1, 3.11).</summary>
 internal enum IdentityConstraintCategory { Unique, Key, KeyRef }
 
-/// <summary>An identity constraint: selector and field XPaths in the restricted XSD subset, kept as text (matcher: SC5b).</summary>
+/// <summary>An identity constraint: selector and field XPaths in the restricted XSD subset, kept as text.</summary>
 internal sealed class XsdIdentityConstraint : SchemaComponent
 {
     public QName Name { get; set; }

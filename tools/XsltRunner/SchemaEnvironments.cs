@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace XsltRunner;
 
 /// <summary>
-/// The schema level (<c>--schema</c>, SC7): turns the <c>schema</c> elements of an environment into <see cref="XsdSchemaSet"/>s through the real loader
+/// The schema level (<c>--schema</c>): turns the <c>schema</c> elements of an environment into <see cref="XsdSchemaSet"/>s through the real loader
 /// (<see cref="XsdSchemaCompiler"/> with the permissive security options of the runner) and validates the sources declared with
 /// <c>validation="strict|lax"</c> through <see cref="XsdValidator"/>. Roles of the XSLT catalog: <c>stylesheet-import</c> (what the stylesheet imports;
 /// <see cref="ForStylesheet"/>), <c>source-reference</c> (what validates the source documents), <c>secondary</c> (reached through another schema document,
@@ -34,7 +34,7 @@ public sealed class SchemaEnvironments
         return set ?? throw new EnvError(error!);
     }
 
-    /// <summary>Loads and compiles the schema documents with the loader of SC3 (full checking, permissive security: the suite is trusted input).</summary>
+    /// <summary>Loads and compiles the schema documents with the schema loader (full checking, permissive security: the suite is trusted input).</summary>
     public static (XsdSchemaSet? Set, string? Error) Compile(IReadOnlyList<string> files)
     {
         try

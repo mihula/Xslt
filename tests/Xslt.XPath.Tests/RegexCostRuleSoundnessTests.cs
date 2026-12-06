@@ -5,13 +5,13 @@ using Xslt.XPath.Functions;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05 independent review of the regex cost rule (R4). The rule says that an accepted pattern builds in about a second and a half; these are the families the first version of the rule did not charge
+/// The regex cost rule says that an accepted pattern builds in about a second and a half; these are the families that are charged
 /// and that took seconds to hours although they were accepted (each measured by building the translated pattern, Release, .NET 10, 24-core desktop, one core):
 /// an exactly counted literal (<c>a{1}</c> to <c>a{64}</c>, which .NET writes out as a string and folds into its neighbours: <c>a{64}</c> 20 000 times 4 s, 100 000 times 100 s), adjacent loops that can be empty
 /// (<c>a*b*c*</c> 34 000 times 16 s, <c>(a*)(b*)</c> 50 000 times 14 s; at the limit of the rule hours), and the case-insensitive class of a wide range (<c>[U+0100-U+FFEF]</c> 100 000 times 25 s).
 /// </summary>
 [Collection("RegexTiming")]
-public sealed class RegexCostSoundnessReviewTests(ITestOutputHelper output) : IDisposable
+public sealed class RegexCostRuleSoundnessTests(ITestOutputHelper output) : IDisposable
 {
     public void Dispose() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }   // the garbage of these tests (gigabytes) is gone before StreamingMemoryTests measure the live heap
 

@@ -3,7 +3,7 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C1: xsl:fork (19.8.4, docs/streaming-analysis.md 1.6).
+// xsl:fork (19.8.4, docs/streaming-analysis.md 1.6).
 internal sealed partial class InstructionAnalyzer
 {
     private InstructionResult Fork(XElement e, in Focus focus, Scope scope)

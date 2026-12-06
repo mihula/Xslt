@@ -40,7 +40,7 @@ internal static class Probe
 }
 
 /// <summary>
-/// SECTEST1: hostile paths that depend on the operating system. Layout: <c>site/</c> (the only readable root, via the stylesheet base), <c>secret/</c> and the look-alike
+/// Hostile paths that depend on the operating system. Layout: <c>site/</c> (the only readable root, via the stylesheet base), <c>secret/</c> and the look-alike
 /// siblings <c>site-evil/</c>, <c>site2/</c>. Windows-runnable tests were run on Windows; the Linux-only ones (<see cref="LinuxFactAttribute"/>) and symlink tests on Linux are
 /// unverified (docs/process.md section 8). Nothing the policy refuses may leak, whatever the spelling; refusals are <c>XSEC0001</c>, a path that does not exist is <c>FODC0002</c>.
 /// </summary>
@@ -293,7 +293,7 @@ public sealed class PlatformHostilePathTests : IDisposable
         Assert.Equal("ERR:XSEC0001", Doc(Abs(Path.Combine(_tree.Root.ToUpperInvariant(), "SITE-EVIL", "secret.xml"))));
     }
 
-    // ================================================================ SECTEST1-F1: only a regular file is read
+    // ================================================================ only a regular file is read
 
     [Fact]
     public void FileKinds_TellRegularFileFromDirectoryAndMissing_OnEveryPlatform()

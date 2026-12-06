@@ -21,12 +21,12 @@ internal sealed class SeqType
     private readonly XPathExpression? _cast;
     private readonly SequenceType _type;
     private readonly bool _compat;
-    private bool _v30;   // XSLT 3.0 mode: the coercion rules of XPath 3.1 apply to function types and arrays (S4, Maps/SeqTypeCoercion.cs)
+    private bool _v30;   // XSLT 3.0 mode: the coercion rules of XPath 3.1 apply to function types and arrays (Maps/SeqTypeCoercion.cs)
 
     /// <summary>The declared type as written.</summary>
     public string Text => _text;
 
-    /// <summary>The parsed XPath sequence type (S4: the signature of a stylesheet function item).</summary>
+    /// <summary>The parsed XPath sequence type (The signature of a stylesheet function item).</summary>
     internal SequenceType Parsed => _type;
 
     private SeqType(string text, XPathExpression matcher, XPathExpression? itemMatcher, XPathExpression? cast, SequenceType type, bool compat)
@@ -40,7 +40,7 @@ internal sealed class SeqType
         string t = text.Trim();
         var sc = scope.Static.WithVariables([new QName("", "v")]);
         XPathExpression matcher;
-        try { matcher = XPathExpression.Compile("$v instance of " + t, RenameVariable(sc), cc.Options.CompileBudget); }   // RT-05
+        try { matcher = XPathExpression.Compile("$v instance of " + t, RenameVariable(sc), cc.Options.CompileBudget); }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
         if (matcher.Ast is not InstanceOf io) throw new XsltStaticException("XTSE0020", $"'{text}' is not a valid sequence type");
         var type = io.Type;
@@ -105,7 +105,7 @@ internal sealed class SeqType
             if (item is not (IAtomicValue or INode)) throw new XsltDynamicException(errorCode, $"{what} contains an item that cannot be atomized");
             if (Atomics.IsTyped(item))
             {
-                // SC8: a node of a schema-annotated tree: its typed values (several for a list type, none when nilled) keep their type labels.
+                // A node of a schema-annotated tree: its typed values (several for a list type, none when nilled) keep their type labels.
                 var typed = Atomics.AtomizeToSequenceTyped(Seq.Of(item));
                 for (int k = 0; k < typed.Count; k++) b.Add(ConvertItem((IAtomicValue)typed[k], errorCode, what));
                 continue;
@@ -129,7 +129,7 @@ internal sealed class SeqType
         if (a is XsUntypedAtomic) return CastOrFail(a, errorCode, what);
         if (xs)
         {
-            var u = XsAnnotated.Unwrap(a);   // SC11b: a labelled value is promoted like its underlying value
+            var u = XsAnnotated.Unwrap(a);   // A labelled value is promoted like its underlying value
             bool numericSource = u is XsInteger or XsDecimal or XsFloat;
             if (numericSource && (target.Local == "double" || (target.Local == "float" && u is not XsFloat))) return CastOrFail(u, errorCode, what);
             if (u is XsAnyUri && target.Local == "string") return CastOrFail(u, errorCode, what);

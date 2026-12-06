@@ -6,16 +6,16 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// SEC9: <c>Features.FnTransform</c> / <c>DynamicEvaluation</c>, nested runs (fn:transform, xsl:evaluate) share the budget, depth limit and policy of the caller and can only narrow it,
+/// <c>Features.FnTransform</c> / <c>DynamicEvaluation</c>, nested runs (fn:transform, xsl:evaluate) share the budget, depth limit and policy of the caller and can only narrow it,
 /// <c>RedactPaths</c>, message caps, the output limit of result documents, and the budget tick of the XPath evaluator.
 /// </summary>
 [Collection("Serial recursion")]
-public sealed class Sec9Tests
+public sealed class NestedRunPolicyTests
 {
     private static string Sheet(string body) =>
         $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{T.XslNs}\" xmlns:f=\"urn:f\" exclude-result-prefixes=\"f\"><xsl:template match=\"/\">{body}</xsl:template></xsl:stylesheet>";
 
-    // The library default is Restricted since SEC10a (nested runs and xsl:evaluate off); these tests exercise the features themselves, so they compile under Legacy unless they say otherwise.
+    // The library default is Restricted (nested runs and xsl:evaluate off); these tests exercise the features themselves, so they compile under Legacy unless they say otherwise.
     private static XsltCompilerOptions Legacy => new() { Security = SecurityPolicyBuilder.Legacy };
     private static XsltExecutable Compile(string xsl, XsltCompilerOptions? options = null) => T.Compile(xsl, options ?? Legacy);
     private static XdmResult Run(string xsl, string xml = "<doc/>", Action<XsltTransformation>? setup = null, XsltCompilerOptions? options = null) => T.Run(xsl, xml, setup, options ?? Legacy);

@@ -4,7 +4,7 @@ using Xunit;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// P6.2-A4: the instruction rules (19.8.3, 19.8.4), the pattern rule (19.8.10), the template rule conditions (a) to (d) (6.6.4, 19.10) and attribute sets
+/// the instruction rules (19.8.3, 19.8.4), the pattern rule (19.8.10), the template rule conditions (a) to (d) (6.6.4, 19.10) and attribute sets
 /// (19.8.6), end to end: small stylesheets compiled with <c>EnableStreamabilityAnalysis</c> on. Each rejected stylesheet names the H test family it models.
 /// </summary>
 public class StreamabilityInstructionTests

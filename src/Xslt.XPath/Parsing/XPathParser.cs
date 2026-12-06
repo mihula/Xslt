@@ -47,7 +47,7 @@ internal sealed partial class ParserCore
     /// <summary>The syntax switches of the language level; read from the caller's static context, never from ambient state.</summary>
     public LanguageFeatures Features { get; }
 
-    /// <summary>Maximum nesting depth of the recursive-descent entry points (SEC3); exceeding it raises XSEC0002 instead of overflowing the stack.</summary>
+    /// <summary>Maximum nesting depth of the recursive-descent entry points; exceeding it raises XSEC0002 instead of overflowing the stack.</summary>
     public int MaxDepth { get; init; } = DefaultMaxDepth;
 
     /// <summary>Default nesting limit of the parser (expression levels, not characters).</summary>
@@ -88,7 +88,7 @@ internal sealed partial class ParserCore
     // ---------- helpers ----------
 
     /// <summary>
-    /// RT-05: cooperative cancellation while parsing. The budget carries the token and the wall-clock deadline (R5: a deadline without a token stops the parse too, XSEC0003; a cancel is XSEC0004) and is polled every
+    /// cooperative cancellation while parsing. The budget carries the token and the wall-clock deadline (a deadline without a token stops the parse too, XSEC0003; a cancel is XSEC0004) and is polled every
     /// <see cref="PollInterval"/> tokens; null (no token, no deadline) is one field read and a branch. A token alone is turned into a budget by the entry points, so the parser holds one field for both.
     /// </summary>
     public Xslt.XPath.Security.ExecutionBudget? Budget { get; init; }
@@ -196,7 +196,7 @@ internal sealed partial class ParserCore
 
     private Expr ParseExprSingleCore()
     {
-        // XQuery extension point (package XQ0): FLWOR, typeswitch, try/catch, ... Never taken at the XPath levels (flag off).
+        // XQuery extension point: FLWOR, typeswitch, try/catch, ... Never taken at the XPath levels (flag off).
         if (Has(LanguageFeatures.XQueryExpressions) && TryParseXQueryExprSingle(out var xq)) return xq;
         if (_cur.Kind == TokenKind.Name)
         {

@@ -5,7 +5,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// The Restricted-versus-Permissive matrix: one test per capability row of docs/security-analysis.md section 2 (row 30, caller-supplied base URIs, was added after the solution review), asserting the documented behaviour of the shipped presets
+/// The Restricted-versus-Permissive matrix: one test per capability row of the "Capability matrix" of docs/security.md, asserting the documented behaviour of the shipped presets
 /// (and of Legacy/no policy where the document says it differs). <see cref="EveryRowOfTheDocumentIsCovered"/> reads the document and fails when a row has no test.
 /// </summary>
 public sealed class CapabilityMatrixTests : IDisposable
@@ -71,7 +71,7 @@ public sealed class CapabilityMatrixTests : IDisposable
         }
         Assert.Equal("XSEC0001", Eval(Restricted, Out("out.xml")));
         Assert.Equal("out", Eval(Permissive, Out("out.xml")));
-        // SEC10b: with no policy and no resolver an XPath-only host gets the default access rules (below the base directory, no network).
+        // With no policy and no resolver an XPath-only host gets the default access rules (below the base directory, no network).
         Assert.Equal("XSEC0001", Eval(null, Out("out.xml")));
     }
 
@@ -277,9 +277,9 @@ public sealed class CapabilityMatrixTests : IDisposable
     [Fact]
     public void Row20_SequenceAndRange_RestrictedSetsTheS1Limits_RangeBoundIsAlways()
     {
-        Assert.Equal("XSEC0002", Val("count(1 to 1000000000000)", Restricted));   // S1: the sequence limit comes first (the range bound XPDY0130 still holds below it)
+        Assert.Equal("XSEC0002", Val("count(1 to 1000000000000)", Restricted));   // The sequence limit comes first (the range bound XPDY0130 still holds below it)
         Assert.Equal("XPDY0130", Val("count(1 to 1000000000000)", Permissive));
-        Assert.Equal(10_000_000, Restricted.Limits.MaxSequenceLength);   // S1
+        Assert.Equal(10_000_000, Restricted.Limits.MaxSequenceLength);
         Assert.Equal(100_000_000, Restricted.Limits.MaxStringLength);
         Assert.Equal("XSEC0002", Val("count(1 to 1000000)", H.Limited(l => l with { MaxSequenceLength = 1000 })));
         Assert.Equal("1000000", Val("count(1 to 1000000)", Permissive));
@@ -310,7 +310,7 @@ public sealed class CapabilityMatrixTests : IDisposable
     }
 
     [Fact]
-    public void F4_MaxNodes_IsEnforced()
+    public void MaxNodes_IsEnforced()
     {
         _tree.File("site/many.xml", "<r>" + H.Rep("<e/>", 5000) + "</r>");
         var policy = H.Limited(l => l with { MaxNodes = 1000 });
@@ -322,7 +322,7 @@ public sealed class CapabilityMatrixTests : IDisposable
     public void Row23_Loops_RestrictedHasAStepBudget_PermissiveIsOptIn()
     {
         const string loop = "<xsl:for-each select=\"1 to 100000\"><xsl:for-each select=\"1 to 100000\"><xsl:if test=\"false()\"><x/></xsl:if></xsl:for-each></xsl:for-each>";
-        Assert.Equal(100_000_000, Restricted.Limits.MaxSteps);   // S1
+        Assert.Equal(100_000_000, Restricted.Limits.MaxSteps);
         Assert.Equal(TimeSpan.FromMinutes(5), Restricted.Limits.WallClockTimeout);
         Assert.Null(Permissive.Limits.MaxSteps);
         Assert.Equal("XSEC0003", Run(loop, H.Limited(l => l with { MaxSteps = 10_000 })));
@@ -403,7 +403,7 @@ public sealed class CapabilityMatrixTests : IDisposable
     public void Row30_CallerSuppliedBaseUri_NeverCreatesARoot()
     {
         // The read that is refused directly (row 3) is refused inside fn:transform whatever base URI the stylesheet gives the nested run, in every policy that confines reads:
-        // Restricted with fn:transform on and the Legacy policy (the library default is Restricted since SEC10a: fn:transform is off there, see DefaultPolicyTests). Permissive reads any file either way. One test per carrier of a URI: CallerSuppliedBaseUriTests.
+        // Restricted with fn:transform on and the Legacy policy (the library default is Restricted: fn:transform is off there, see DefaultPolicyTests). Permissive reads any file either way. One test per carrier of a URI: CallerSuppliedBaseUriTests.
         string read = $"<xsl:value-of select=\"unparsed-text('{Out("out.txt")}')\"/>";
         string inner = $"<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"{H.Xsl}\"><xsl:output method=\"text\"/><xsl:template match=\"/\">{read}</xsl:template></xsl:stylesheet>";
         string Nested(string options) =>

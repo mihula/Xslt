@@ -8,7 +8,7 @@ namespace Xslt.Transform.Functions.Defined;
 /// <summary><c>current-merge-group()</c> and <c>current-merge-key()</c> (XSLT 3.0 section 15.5), registered for XSLT 3.0 stylesheets only.</summary>
 internal static partial class XsltFunctionSet
 {
-    internal static void RegisterS5b(FunctionLibrary l)
+    internal static void RegisterMergeAndEvaluate(FunctionLibrary l)
     {
         l.RegisterFn("current-merge-group", 0, 1, static (c, a) => CurrentMergeGroup(c, a));
         l.RegisterFn("current-merge-key", 0, 0, static (c, _) => State(c, "XTDE3510", "current-merge-key").Key);

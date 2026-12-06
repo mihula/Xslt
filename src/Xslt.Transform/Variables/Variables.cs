@@ -218,13 +218,13 @@ internal sealed class GlobalVariable(VarDef def, bool isParam, bool required, in
     public SeqType? Type { get; } = def.Type;
     public int Precedence { get; } = precedence;
 
-    /// <summary>S6: the package that contains the declaration (null: the stylesheet has one package).</summary>
+    /// <summary>The package that contains the declaration (null: the stylesheet has one package).</summary>
     public Packages.PackageHandle? Owner { get; set; }
 
-    /// <summary>S6: the component that this declaration overrides (<c>$xsl:original</c> in its select refers to the value of that one).</summary>
+    /// <summary>The component that this declaration overrides (<c>$xsl:original</c> in its select refers to the value of that one).</summary>
     public GlobalVariable? Original { get; set; }
 
-    /// <summary>S6: an abstract variable that no using package overrode; using its value is the dynamic error XTDE3052.</summary>
+    /// <summary>An abstract variable that no using package overrode; using its value is the dynamic error XTDE3052.</summary>
     public bool IsAbstract { get; set; }
 
     /// <summary>The value of a static variable or parameter (XSLT 3.0), computed when the stylesheet was loaded; null for an ordinary global.</summary>

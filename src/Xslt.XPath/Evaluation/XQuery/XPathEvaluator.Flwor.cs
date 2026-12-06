@@ -55,10 +55,10 @@ internal static partial class XPathEvaluator
         {
             if (i == _segmentEnd)
             {
-                c.TickBudget();   // R1: one step per tuple of the tuple stream
+                c.TickBudget();   // one step per tuple of the tuple stream
                 if (_collect != null) _collect.Add(c.Scope);
                 else AddAll(ref _result, Eval(f.Return, c));
-                if (_maxSeq != long.MaxValue && (_collect?.Count ?? _result.Count) > _maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(_collect?.Count ?? _result.Count, _maxSeq);   // SEC5
+                if (_maxSeq != long.MaxValue && (_collect?.Count ?? _result.Count) > _maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(_collect?.Count ?? _result.Count, _maxSeq);
                 return;
             }
             var saved = c.Scope;
@@ -79,7 +79,7 @@ internal static partial class XPathEvaluator
                     }
                     for (int k = 0; k < n; k++)
                     {
-                        c.TickBudget();   // R1: one step per iteration of a for clause (also when the rest of the tuple is filtered out)
+                        c.TickBudget();   // one step per iteration of a for clause (also when the rest of the tuple is filtered out)
                         var item = seq[k];
                         CheckType(item, fc.Type, c);
                         var s = new VarScope(fc.Var, item, saved);
@@ -138,7 +138,7 @@ internal static partial class XPathEvaluator
             int s = 0;
             while (s < n)
             {
-                c.TickBudget();   // R1: one step per candidate window start
+                c.TickBudget();   // one step per candidate window start
                 var startScope = BindCondition(baseScope, w.Start, items, s);
                 c.Scope = startScope;
                 if (!Atomics.EffectiveBooleanValue(Eval(w.Start.When, c))) { s++; continue; }
@@ -148,7 +148,7 @@ internal static partial class XPathEvaluator
                 {
                     for (int j = s; j < n; j++)
                     {
-                        c.TickBudget();   // R1
+                        c.TickBudget();
                         var es = BindCondition(startScope, end, items, j);
                         c.Scope = es;
                         if (Atomics.EffectiveBooleanValue(Eval(end.When, c))) { e = j; endScope = es; break; }

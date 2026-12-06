@@ -7,9 +7,9 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05 independent review: regex slicing must not change results, and the translated-length cap must hold for every construct that expands (a character class is one atom).
+/// Regex slicing must not change results, and the translated-length cap must hold for every construct that expands (a character class is one atom).
 /// </summary>
-public sealed class RegexSliceReviewTests(ITestOutputHelper output)
+public sealed class RegexSlicingTests(ITestOutputHelper output)
 {
     private static string Eval(string xpath, CancellationToken token = default)
     {
@@ -63,7 +63,7 @@ public sealed class RegexSliceReviewTests(ITestOutputHelper output)
         Assert.True(allocated < 64L << 20, $"{allocated >> 20} MB were allocated before the cap fired");
     }
 
-    // RT-05 review (R4): the nested subtraction and the "how many of them fit" measurements moved to RegexCostRuleTests, which pins the counts that must build and the families that must be refused.
+    // The nested subtraction and the "how many of them fit" measurements moved to RegexCostRuleTests, which pins the counts that must build and the families that must be refused.
 
     [Fact]
     public void LongLiteralAlternation_OfRealisticSize_IsAccepted()

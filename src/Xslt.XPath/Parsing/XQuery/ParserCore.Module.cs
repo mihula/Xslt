@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Parsing;
 
-// Package XQ1: modules and the prolog. The prolog grammar (XQuery 3.1 section 4):
+// modules and the prolog. The prolog grammar (XQuery 3.1 section 4):
 //   Module       ::= VersionDecl? (LibraryModule | MainModule)
 //   Prolog       ::= ((DefaultNamespaceDecl | Setter | NamespaceDecl | Import) ";")* ((ContextItemDecl | AnnotatedDecl | OptionDecl) ";")*
 // Namespace declarations bind prefixes in the parse-time StaticNamespaces (they precede every variable and function declaration, so
@@ -40,7 +40,7 @@ internal sealed partial class ParserCore
         set => Prolog.Settings = value;
     }
 
-    /// <summary>The prolog settings seen so far (boundary-space for direct constructors is applied from here at parse time by package XQ5).</summary>
+    /// <summary>The prolog settings seen so far (boundary-space for direct constructors is applied from here at parse time).</summary>
     internal XQueryStaticSettings Settings => _settings;
 
     private HashSet<string> _declaredPrefixes => Prolog.DeclaredPrefixes;

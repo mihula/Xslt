@@ -2,7 +2,7 @@ using Xslt.Tools.Baseline;
 
 namespace XsltRunner.Tests;
 
-/// <summary>GH1: the baseline gate shared by Qt3Runner, XsltRunner and XsdTestRunner (tools/Shared/BaselineGate.cs).</summary>
+/// <summary>The baseline gate shared by Qt3Runner, XsltRunner and XsdTestRunner (tools/Shared/BaselineGate.cs).</summary>
 public class BaselineGateTests : IDisposable
 {
     private readonly string _dir = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "gh1-" + Guid.NewGuid().ToString("N"))).FullName;

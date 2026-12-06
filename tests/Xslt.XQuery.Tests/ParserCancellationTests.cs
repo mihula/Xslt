@@ -7,7 +7,7 @@ using Xslt.XQuery;
 namespace Xslt.XQuery.Tests;
 
 /// <summary>
-/// RT-05 follow-up: a cancellation token also stops the parsers while they run (XPath, XQuery; the XPath expressions of a stylesheet reach the same parser) and the
+/// A cancellation token also stops the parsers while they run (XPath, XQuery; the XPath expressions of a stylesheet reach the same parser) and the
 /// import chain of an XQuery query between two modules. Before, the token was looked at before and after parsing only. The tests cancel from inside the work
 /// (a schema lookup of the parser, a module resolver), so they do not depend on timing: they count the work done after the cancel.
 /// </summary>

@@ -131,7 +131,7 @@ internal sealed partial class SchemaCompilation
         _diagnostics.Add(new SchemaDiagnostic("schema_reference.4", SchemaDiagnosticSeverity.Error, SchemaErrors.Format("schema_reference.4", ns), null, 0, 0));
     }
 
-    /// <summary>RT-05: XSEC0004 when the compilation was cancelled (a flag read; nothing without a token).</summary>
+    /// <summary>XSEC0004 when the compilation was cancelled (a flag read; nothing without a token).</summary>
     private void Poll() => Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(_options.Cancellation);
 
     public SchemaCompilationResult Run()
@@ -167,7 +167,7 @@ internal sealed partial class SchemaCompilation
     /// <summary>Loads (or finds) one document; null when it cannot be read or is already loaded (include of a loaded document).</summary>
     private SchemaDoc? ProcessDocument(XElement root, string? uri, string? includerTns, ImportScope scope)
     {
-        Poll();   // RT-05: a cancelled token stops before another document is processed (also one that has no children to poll in)
+        Poll();   // A cancelled token stops before another document is processed (also one that has no children to poll in)
         if (root.Name != Xs + "schema")
         {
             Report("s4s-elt-must-match.1", null, root, root.Name.LocalName);
@@ -323,7 +323,7 @@ internal sealed partial class SchemaCompilation
         try
         {
             using var reader = XmlReader.Create(Xslt.XPath.Security.PollingStream.Wrap(stream, _options.Cancellation), _access.ReaderSettings(), uri);
-            return XDocument.Load(Xslt.XPath.Security.PollingXmlReader.Wrap(reader, _options.Cancellation), LoadOptions.SetLineInfo | LoadOptions.SetBaseUri).Root;   // RT-05
+            return XDocument.Load(Xslt.XPath.Security.PollingXmlReader.Wrap(reader, _options.Cancellation), LoadOptions.SetLineInfo | LoadOptions.SetBaseUri).Root;
         }
         catch (XmlException e)
         {

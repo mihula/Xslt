@@ -8,7 +8,7 @@ using Xslt.XPath;
 namespace Xslt.XQuery;
 
 /// <summary>
-/// A library module compiled on its own (package XQ8, <see cref="XQueryCompiler.CompileLibrary"/>): the compile step of <c>fn:load-xquery-module</c>. Immutable and reusable;
+/// A library module compiled on its own (<see cref="XQueryCompiler.CompileLibrary"/>): the compile step of <c>fn:load-xquery-module</c>. Immutable and reusable;
 /// every <see cref="Load(DynamicContext, IItem, IReadOnlyDictionary{QName, ISequence})"/> creates an independent instance with its own variable values.
 /// </summary>
 public sealed class XQueryLibrary
@@ -38,7 +38,7 @@ public sealed class XQueryLibrary
         Load(context, contextItem, variables, null, null);
 
     /// <summary>
-    /// True when module code running in <paramref name="c"/> must be put under the roots of the load: the context has no state, or only the state of an XSLT run (since LIM4a every copy of a run
+    /// True when module code running in <paramref name="c"/> must be put under the roots of the load: the context has no state, or only the state of an XSLT run (every copy of a run
     /// sees it, and that state derives the roots of a read from the static base URI, which the module's author controls). A state a host set, or a rooted one, is kept.
     /// </summary>
     private static bool NeedsRoots(DynamicContext c) => c.SecurityState is null or { XsltRun: true } or { Implicit: true };

@@ -15,12 +15,12 @@ public sealed partial class XsltCompilerOptions
 
     /// <summary>
     /// Security policy (DTD handling, file and network access, limits, features); see docs/security.md. The executable keeps a copy as the default of its transformations.
-    /// The default is the <see cref="SecurityPolicy.Restricted"/> preset (SEC10a): a host that sets nothing gets the secure behaviour. Trusted input:
+    /// The default is the <see cref="SecurityPolicy.Restricted"/> preset: a host that sets nothing gets the secure behaviour. Trusted input:
     /// assign <see cref="SecurityPolicyBuilder.Permissive"/> or <see cref="SecurityPolicyBuilder.Legacy"/>. Null means <see cref="SecurityPolicy.Restricted"/> too.
     /// </summary>
     public SecurityPolicyBuilder Security { get; set; } = SecurityPolicyBuilder.Restricted;
 
-    /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables (WP-B8).</summary>
+    /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables.</summary>
     public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
 
     /// <summary>How ambiguous template rule matches are handled (default: recover by using the last matching rule). This is the XSLT 2.0 processor-wide recovery choice and it is combined with the per-mode <c>on-multiple-match</c> of XSLT 3.0 by "either says fail": <see cref="MultipleMatchPolicy.UseLast"/> leaves the decision to the modes (a mode that declares <c>on-multiple-match="fail"</c> still raises XTRE0540), <see cref="MultipleMatchPolicy.Fail"/> makes every mode fail whatever it declares.</summary>
@@ -60,7 +60,7 @@ public sealed class XsltCompiler
         return CompileCore(baseUri, stylesheet, token, null, budgetKnown: false);
     }
 
-    /// <summary>The budget of a compilation (RT-05 review, R5): the token and the <c>WallClockTimeout</c> of the policy; null when neither can stop it.</summary>
+    /// <summary>The budget of a compilation: the token and the <c>WallClockTimeout</c> of the policy; null when neither can stop it.</summary>
     private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(XPath.SecurityPolicy security, CancellationToken token) =>
         global::Xslt.XPath.Security.ExecutionBudget.Create(null, security.Limits.WallClockTimeout, token);
 
@@ -75,8 +75,8 @@ public sealed class XsltCompiler
         try { model = new StylesheetCompiler(options, security).Compile(baseUri, stylesheet); }
         catch (XPathErrorException e) when (security.Redaction.RedactPaths && RedactCompileError(e.Message, security, baseUri) != e.Message)
         {
-            // SEC9: the error leaves the compiler without absolute host paths.
-            string text = RedactCompileError(e.Message, security, baseUri);   // RT-12: the directory of the stylesheet is a root, whatever its spelling
+            // The error leaves the compiler without absolute host paths.
+            string text = RedactCompileError(e.Message, security, baseUri);   // The directory of the stylesheet is a root, whatever its spelling
             var redacted = new XPathDynamicException(e.ErrorCode, text.StartsWith(e.ErrorCode + ": ", StringComparison.Ordinal) ? text[(e.ErrorCode.Length + 2)..] : text) { Value = e.Value };
             if (e.ExplicitErrorName is { } en) redacted.ErrorName = en;
             throw e is XsltDynamicException ? XsltDynamicException.FromXPath(redacted) : XsltStaticException.FromXPath(redacted);
@@ -112,7 +112,7 @@ public sealed class XsltCompiler
     public XsltExecutable Compile(TextReader stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
-        // RT-05: the text is read in pieces under the token and the deadline of the policy (R5), the same budget goes on to the compilation, so the deadline covers both
+        // The text is read in pieces under the token and the deadline of the policy, the same budget goes on to the compilation, so the deadline covers both
         var budget = BudgetOf(_options.Security?.Build() ?? XPath.SecurityPolicy.Restricted, token);
         return CompileText(global::Xslt.XPath.Security.LimitChecks.ReadToEnd(stylesheet, budget), baseUri, token, budget);
     }

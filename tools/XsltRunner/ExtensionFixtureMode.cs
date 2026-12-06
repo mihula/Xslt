@@ -1,7 +1,7 @@
 namespace XsltRunner;
 
 /// <summary>
-/// EX7: the runner-owned mini conformance catalog of host extension functions (<c>tools/XsltRunner/extension-catalog</c>), in the W3C catalog
+/// The runner-owned mini conformance catalog of host extension functions (<c>tools/XsltRunner/extension-catalog</c>), in the W3C catalog
 /// format, run only with <c>--extension-fixtures</c>. Every test needs an <c>extension-function</c> dependency that
 /// <see cref="ExtensionFunctionFixtures"/> satisfies, so without the flag the dependency rule skips them, like the one vendor test of the suite.
 /// </summary>

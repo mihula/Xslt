@@ -28,7 +28,7 @@ internal sealed class ModeInfo
     /// <summary>The declared visibility, or null when none was declared (a mode that was declared <c>private</c> cannot be the initial mode).</summary>
     public string? Visibility { get; init; }
     public bool Streamable { get; init; }
-    /// <summary>The accumulators the mode applies to its nodes (registration only until work package S5a); <c>#all</c> is <see cref="UseAllAccumulators"/>.</summary>
+    /// <summary>The accumulators the mode applies to its nodes (registration only until); <c>#all</c> is <see cref="UseAllAccumulators"/>.</summary>
     public IReadOnlyList<QName> UseAccumulators { get; init; } = [];
     public bool UseAllAccumulators { get; init; }
     /// <summary>True when an <c>xsl:mode</c> declaration names this mode (it exists even without template rules).</summary>
@@ -46,7 +46,7 @@ internal sealed class ModeTable(Dictionary<QName, ModeInfo> modes)
 
     public IReadOnlyCollection<QName> Names => modes.Keys;
 
-    /// <summary>S6: this table plus the modes that a package acquired from a used package (a mode declared here keeps its own declaration).</summary>
+    /// <summary>This table plus the modes that a package acquired from a used package (a mode declared here keeps its own declaration).</summary>
     public ModeTable WithInherited(IReadOnlyDictionary<QName, ModeInfo> inherited)
     {
         if (inherited.Count == 0) return this;

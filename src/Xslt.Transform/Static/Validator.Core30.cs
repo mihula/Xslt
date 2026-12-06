@@ -3,8 +3,8 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Static;
 
-// Work package S1: its static checks that depend only on the element itself. Called for every XSLT element after the shared checks
-// (StylesheetValidator.ExtraChecks); empty until the package fills it; see docs/xslt3-plan.md, decision 4.
+// The static checks of the core XSLT 3.0 features that depend only on the element itself. Called for every XSLT element after the shared checks
+// (StylesheetValidator.ExtraChecks).
 internal sealed partial class StylesheetValidator
 {
     private void CheckS1(XElement el, ElementSpec spec)

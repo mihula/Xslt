@@ -1,4 +1,4 @@
-# TRIM1: trimmed self-contained publish of a console app that references the four projects, then a run. Not part of CI.
+# trimmed self-contained publish of a console app that references the four projects, then a run. Not part of CI.
 # Checks that the trim analyzers/ILLink report nothing for the XSLT path and that the trimmed app still compiles and runs a stylesheet.
 # Needs the ILLink and runtime packs for the host RID (restored from the NuGet cache or feed). Usage: pwsh samples/trim-smoke.ps1
 $ErrorActionPreference = 'Stop'

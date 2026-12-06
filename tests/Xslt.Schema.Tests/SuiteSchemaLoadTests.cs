@@ -34,11 +34,11 @@ public class SuiteSchemaLoadTests
         ["qt3tests/prod/SchemaImport/qischema042.xsd"] = ("src-resolve", "restricts hats:hatsize, which only a second schema document defines"),
     };
 
-    /// <summary>Extra findings of the SC2/SC4 checks (<c>UseFullChecking</c>) on top of <see cref="ExpectedFailures"/>; they belong to those packages, not to the loader.</summary>
+    /// <summary>Extra findings of the simple-type and content-model checks (<c>UseFullChecking</c>) on top of <see cref="ExpectedFailures"/>; they belong to those checks, not to the loader.</summary>
     internal static readonly Dictionary<string, (string Codes, string Reason)> FullExtra = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["xslt30-test/tests/attr/validation/gedSchema.xsd"] = ("cos-particle-restrict", "SC4: particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
-        ["xslt30-test/tests/attr/validation/validation-0004.xsd"] = ("cos-particle-restrict", "SC4: particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
+        ["xslt30-test/tests/attr/validation/gedSchema.xsd"] = ("cos-particle-restrict", "particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
+        ["xslt30-test/tests/attr/validation/validation-0004.xsd"] = ("cos-particle-restrict", "particle restriction (MapAndSum) rejects a restriction that Saxon accepts"),
         ["qt3tests/fn/data/mixedcontent.xsd"] = ("derivation-ok-restriction.5.2", "restricts a mixed type to element-only content, which XSD 1.0 forbids (processors differ)"),
         ["qt3tests/prod/SchemaImport/hats.xsd"] = ("cos-nonambig", "array3 inside an unbounded choice with maxOccurs 4 violates UPA in XSD 1.0 (processors differ)"),
     };

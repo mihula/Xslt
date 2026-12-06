@@ -3,7 +3,7 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C3: xsl:merge (19.8.4, docs/streaming-analysis.md 1.6) and the guarantee of a streamable xsl:merge-source (15.4, 1.9).
+// xsl:merge (19.8.4, docs/streaming-analysis.md 1.6) and the guarantee of a streamable xsl:merge-source (15.4, 1.9).
 internal sealed partial class InstructionAnalyzer
 {
     private readonly HashSet<XElement> _merges = [];

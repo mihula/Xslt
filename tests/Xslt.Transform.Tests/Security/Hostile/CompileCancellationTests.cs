@@ -6,7 +6,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// RT-05: parsing and compiling honour the cancellation token and the wall-clock deadline: the stylesheet and schema text that is read, the XML that is parsed (stylesheet modules,
+/// Parsing and compiling honour the cancellation token and the wall-clock deadline: the stylesheet and schema text that is read, the XML that is parsed (stylesheet modules,
 /// schema documents, <c>doc()</c>, <c>fn:parse-xml</c>, the source of <c>Transform(Stream, ..., token)</c>), the XPath that is parsed and the regular expressions of static
 /// and run-time expressions. Each test would hang, run out of memory or run to the end without the change; the cancel ends in <c>XSEC0004</c> (<c>XSEC0003</c> for the deadline),
 /// which <c>xsl:try</c> cannot catch.
@@ -121,7 +121,7 @@ public sealed class CompileCancellationTests : IDisposable
     [InlineData(false)]
     public void AnExpandingRegex_IsAnEngineLimit_NotAHang(bool inUseWhen)
     {
-        // 5 000 category escapes are far above the cost limit of the translator (one the P{L} escape is about 7 500 characters and 1 024 surrogate blocks; RT-05 review R4: 1 000 of them are accepted); building the .NET regex from them took seconds.
+        // 5 000 category escapes are far above the cost limit of the translator (one the P{L} escape is about 7 500 characters and 1 024 surrogate blocks; 1 000 of them are accepted); building the .NET regex from them took seconds.
         string expansion = "matches('x', string-join(for $i in 1 to 5000 return '\\P{L}', ''))";
         string code = Bounded(() => { if (inUseWhen) Compiler().Compile(UseWhenSheet(expansion)); else H.Out(H.Sheet($"<xsl:value-of select=\"{H.AttrEscape(expansion)}\"/>")); }, 20);
         Assert.Equal("XSEC0002", code);

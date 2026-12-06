@@ -3,7 +3,7 @@ namespace Xslt.Schema;
 public static partial class SchemaErrors
 {
     /// <summary>
-    /// Codes raised by the schema loader (SC3). Kept in this file (a method, not a field: static initialisation order across partial files is
+    /// Codes raised by the schema loader. Kept in this file (a method, not a field: static initialisation order across partial files is
     /// undefined) so that the other schema tasks can add their own entries without touching the same lines. The <c>s4s-*</c> ids are the ones
     /// Xerces uses for violations of the schema for schemas (the XSD Recommendation defines no ids for them); the other ids are the constraint
     /// names of XSD 1.0 Part 1 and 2 (the second edition numbering as far as it could be checked).

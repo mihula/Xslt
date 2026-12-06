@@ -58,20 +58,20 @@ internal static class FunctionModules
         new Core20FunctionsModule(),
     ];
 
-    /// <summary>Modules of the later work packages (X3 to X8). Empty stubs until a package fills them.</summary>
+    /// <summary>The XPath 3.1 function modules.</summary>
     public static IReadOnlyList<IFunctionModule> Additional { get; } =
     [
-        new FunctionItemFunctionsModule(),   // X1: fn:function-name, fn:function-arity, fn:function-lookup
-        new NumericConstructorModule(),      // X2: xs:numeric($arg)
-        new MapFunctionsModule(),            // X3
-        new ArrayFunctionsModule(),          // X3
-        new HigherOrderFunctionsModule(),    // X4
-        new FunctionSignaturesModule(),      // X4
-        new MathFunctionsModule(),           // X5
-        new Misc31FunctionsModule(),         // X5
-        new JsonFunctionsModule(),           // X6
-        new FormattingFunctionsModule(),     // X7
-        new RegexFunctionsModule(),          // X8
+        new FunctionItemFunctionsModule(),
+        new NumericConstructorModule(),
+        new MapFunctionsModule(),
+        new ArrayFunctionsModule(),
+        new HigherOrderFunctionsModule(),
+        new FunctionSignaturesModule(),
+        new MathFunctionsModule(),
+        new Misc31FunctionsModule(),
+        new JsonFunctionsModule(),
+        new FormattingFunctionsModule(),
+        new RegexFunctionsModule(),
     ];
 
     /// <summary>Every module: <see cref="Core20"/> followed by <see cref="Additional"/>.</summary>

@@ -1,10 +1,10 @@
 namespace Xslt.Transform.Static;
 
-// Work package S5b: its XSLT 3.0 element and attribute rows (b.E(..., since30: true) for a new element, a leading '^' on an attribute
-// that is new on an existing element). See docs/xslt3-plan.md, decision 4.
+// The XSLT 3.0 element and attribute rows of merge and evaluate (b.E(..., since30: true) for a new element, a leading '^' on an attribute
+// that is new on an existing element).
 internal static partial class XsltSchema
 {
-    private static void RegisterS5b(Builder b)
+    private static void RegisterMergeAndEvaluate(Builder b)
     {
         // xsl:merge: its children (merge-source+, merge-action, fallback*) and theirs are checked by StylesheetValidator.CheckS5b (ContentModel.Any).
         b.AddAttributes("number", "^start-at");   // xsl:number 3.0

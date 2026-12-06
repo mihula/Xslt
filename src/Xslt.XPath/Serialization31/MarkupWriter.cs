@@ -52,7 +52,7 @@ internal sealed class MarkupWriter
     private readonly Func<int, bool>? _canEncode;
     private readonly StringBuilder _sb = new();
 
-    private readonly long _max;   // SECREV2-3: the longest text this writer may produce (long.MaxValue: no limit)
+    private readonly long _max;   // the longest text this writer may produce (long.MaxValue: no limit)
 
     public MarkupWriter(SerializationParameters p, long? maxLength = null)
     {
@@ -339,7 +339,7 @@ internal sealed class MarkupWriter
     private void Newline(int depth)
     {
         _sb.Append('\n').Append(' ', 2 * depth);
-        if (_sb.Length > _max) TooLong();   // SECREV2-3: indentation is quadratic in the depth of a tree and counted nowhere else
+        if (_sb.Length > _max) TooLong();   // indentation is quadratic in the depth of a tree and counted nowhere else
     }
 
     private void TooLong() => throw SecurityPolicyException.LimitExceeded($"The serialized text exceeds the limit of {_max} characters (MaxStringLength)");

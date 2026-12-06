@@ -3,7 +3,7 @@ using Xslt.XPath;
 
 namespace Xslt.Schema.Tests;
 
-/// <summary>RT-05: the schema loader polls a cancellation token while it reads a document and while it builds the components (the XSLT compiler hands over the token of its compilation; a host that calls <c>XsdSchemaCompiler</c> directly sets the public <c>Cancellation</c>).</summary>
+/// <summary>The schema loader polls a cancellation token while it reads a document and while it builds the components (the XSLT compiler hands over the token of its compilation; a host that calls <c>XsdSchemaCompiler</c> directly sets the public <c>Cancellation</c>).</summary>
 public sealed class LoaderCancellationTests
 {
     /// <summary>An endless schema document that cancels <c>cts</c> once <c>cancelAfter</c> bytes were read.</summary>

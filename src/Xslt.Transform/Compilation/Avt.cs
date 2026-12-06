@@ -134,7 +134,7 @@ internal static class Util
     public static string FirstAtomized(ISequence seq)
     {
         if (seq.Count == 0) return "";
-        if (Atomics.IsTyped(seq[0])) return Atomics.Atomize(Seq.Of(seq[0])) is { Length: > 0 } typed ? typed[0].StringValue : "";   // SC8: a list-typed or nilled node of a schema-annotated tree
+        if (Atomics.IsTyped(seq[0])) return Atomics.Atomize(Seq.Of(seq[0])) is { Length: > 0 } typed ? typed[0].StringValue : "";   // A list-typed or nilled node of a schema-annotated tree
         return Atomics.AtomizeItem(seq[0]).StringValue;
     }
 
@@ -171,7 +171,7 @@ internal static class Util
                 continue;
             }
             FlushText();
-            if (Atomics.IsTyped(item)) { foreach (var a in Atomics.Atomize(Seq.Of(item))) Emit(a.StringValue); continue; }   // SC8: typed values of a schema-annotated node (a list type gives several, a nilled element none)
+            if (Atomics.IsTyped(item)) { foreach (var a in Atomics.Atomize(Seq.Of(item))) Emit(a.StringValue); continue; }   // Typed values of a schema-annotated node (a list type gives several, a nilled element none)
             Emit(Atomics.AtomizeItem(item).StringValue);
         }
         FlushText();

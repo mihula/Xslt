@@ -13,7 +13,7 @@ internal static partial class XsltFunctionSet
     /// temporary tree is already a node, so a sequence of nodes is returned as it is; any other argument becomes a document node holding its
     /// string value as one text node, as EXSLT specifies for a value that is not a node-set.
     /// </summary>
-    internal static void RegisterS8e(FunctionLibrary l) =>
+    internal static void RegisterExslt(FunctionLibrary l) =>
         l.Register(new QName(ExsltCommonNamespace, "node-set"), 1, 1, static (_, a) => ExsltNodeSet(a[0]));
 
     /// <summary>XSLT 3.0 static expressions (use-when, static variables): fn:available-system-properties needs no running transformation.</summary>

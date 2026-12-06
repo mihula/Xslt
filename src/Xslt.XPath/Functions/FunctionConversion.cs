@@ -51,7 +51,7 @@ internal static class Conv
         XsDecimal d => d.ToDouble(),
         XsFloat f => f.Value,
         XsDouble d => d.Value,
-        XsBigInteger b => (double)b.Value,   // SEC12 (F7): an integer beyond 64 bits (xs:unsignedLong, parsed literals) converts like in Atomics
+        XsBigInteger b => (double)b.Value,   // an integer beyond 64 bits (xs:unsignedLong, parsed literals) converts like in Atomics
         _ => throw new InvalidOperationException(),
     };
 

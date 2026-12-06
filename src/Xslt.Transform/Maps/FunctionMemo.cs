@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Maps;
 
 /// <summary>
-/// Work package S4: <c>xsl:function cache="yes"</c> and <c>new-each-time="no"</c> (XSLT 3.0 section 10.3.4): the function returns the stored result
+/// <c>xsl:function cache="yes"</c> and <c>new-each-time="no"</c> (XSLT 3.0 section 10.3.4): the function returns the stored result
 /// for arguments it has seen before in the same transformation. Atomic arguments are equal when type and string value are; nodes when they are
 /// the same node; any other item by identity. The table belongs to the transformation (<see cref="RunState"/>), not to the stylesheet.
 /// </summary>

@@ -4,7 +4,7 @@ using Xslt.XPath.Security;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>
-/// The host services of one context lineage (LIM4a to LIM4c): the <c>fn:transform</c> hook, the security state (policy and caches), the resource limits, the XQuery loader and global variables, the two resolvers and the other hooks.
+/// The host services of one context lineage: the <c>fn:transform</c> hook, the security state (policy and caches), the resource limits, the XQuery loader and global variables, the two resolvers and the other hooks.
 /// A <see cref="DynamicContext"/> holds at most one (<c>null</c>: nothing set, no allocation) and every copy of the context shares it.
 /// <b>Immutable by construction</b>: all slots are init-only and every change is <c>with</c>, which allocates a new holder for the context that changed; an existing holder is never written,
 /// so contexts on different threads may share one (the caches in the state and the budget are mutable and shared exactly as before). Compared by reference only.
@@ -23,34 +23,34 @@ internal sealed record HostServices
     /// <summary>The limits the evaluator reads and the budget it ticks; null when none of them is set (the flag <c>DynamicContext._limited</c> mirrors this slot).</summary>
     public RunLimits? Limits { get; private init; }
 
-    /// <summary>LIM4b: the loader of <c>fn:load-xquery-module</c> that was set on this lineage explicitly; null: the registry default (see <c>DynamicContext.XQueryLoader</c>).</summary>
+    /// <summary>The loader of <c>fn:load-xquery-module</c> that was set on this lineage explicitly; null: the registry default (see <c>DynamicContext.XQueryLoader</c>).</summary>
     public IXQueryModuleLoader? XQueryLoader { get; init; }
 
-    /// <summary>LIM4b: the variable resolution fallback of XQuery (global and external variables of a query module); null for XPath and XSLT.</summary>
+    /// <summary>The variable resolution fallback of XQuery (global and external variables of a query module); null for XPath and XSLT.</summary>
     public Func<Xdm.QName, DynamicContext, Xdm.ISequence?>? GlobalVariables { get; init; }
 
-    /// <summary>LIM4c: the resolver of <c>fn:doc</c> and friends; null: documents are loaded from the file system (see <c>DynamicContext.DocumentResolver</c>).</summary>
+    /// <summary>The resolver of <c>fn:doc</c> and friends; null: documents are loaded from the file system (see <c>DynamicContext.DocumentResolver</c>).</summary>
     public Func<string, Xdm.INode?>? DocumentResolver { get; init; }
 
-    /// <summary>LIM4c: the resolver of <c>fn:collection</c>; null: no collections.</summary>
+    /// <summary>The resolver of <c>fn:collection</c>; null: no collections.</summary>
     public Func<string?, Xdm.ISequence?>? CollectionResolver { get; init; }
 
-    /// <summary>LIM4c: the host hook for <c>fn:serialize</c>; null: the default.</summary>
+    /// <summary>The host hook for <c>fn:serialize</c>; null: the default.</summary>
     public ISerializerHook? Serializer { get; init; }
 
-    /// <summary>LIM4c: the host hook for <c>fn:unparsed-text</c> and friends; null: the default.</summary>
+    /// <summary>The host hook for <c>fn:unparsed-text</c> and friends; null: the default.</summary>
     public IUnparsedTextResolver? UnparsedText { get; init; }
 
-    /// <summary>LIM4c: the host hook for <c>fn:environment-variable</c>; null: the default.</summary>
+    /// <summary>The host hook for <c>fn:environment-variable</c>; null: the default.</summary>
     public IEnvironmentProvider? Environment { get; init; }
 
-    /// <summary>LIM4c: the host hook for <c>fn:parse-xml</c>; null: the registry default.</summary>
+    /// <summary>The host hook for <c>fn:parse-xml</c>; null: the registry default.</summary>
     public IXmlParserHook? XmlParser { get; init; }
 
-    /// <summary>LIM4c: the resolver of named function references; null: the default.</summary>
+    /// <summary>The resolver of named function references; null: the default.</summary>
     public IFunctionItemResolver? FunctionItems { get; init; }
 
-    /// <summary>LIM4c: receives <c>fn:trace</c> output; null: discard.</summary>
+    /// <summary>Receives <c>fn:trace</c> output; null: discard.</summary>
     public Action<string, Xdm.ISequence>? TraceHandler { get; init; }
 
     /// <summary><see cref="Security"/> and <see cref="Limits"/> change together (invariant I4): the limits of a policy are only meaningful with its state.</summary>

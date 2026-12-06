@@ -27,22 +27,22 @@ public sealed class XsdSchemaCompiler
     public bool FollowImportHints { get; set; } = true;
 
     /// <summary>
-    /// A token that stops loading and compiling (RT-05). It is polled while a schema document is read (<see cref="Load(Uri)"/>, <see cref="Load(Stream, Uri?)"/>, <see cref="Load(XmlReader)"/>, and the
+    /// A token that stops loading and compiling. It is polled while a schema document is read (<see cref="Load(Uri)"/>, <see cref="Load(Stream, Uri?)"/>, <see cref="Load(XmlReader)"/>, and the
     /// documents that <c>import</c>, <c>include</c> and <c>redefine</c> pull in), before every schema document is processed and while <see cref="Compile"/> builds and checks the components; a cancelled token ends the
     /// call with a <c>SecurityPolicyException</c> with the code XSEC0004 (an exception, not a diagnostic: the result would be incomplete). The default (<c>default</c>, which cannot be cancelled) adds nothing:
     /// the readers are not wrapped and no delegate is allocated. Set it before the first <c>Load</c>; it applies to every later call on this instance. It is not part of <see cref="Security"/> (a policy
-    /// is copied and compared, a token is neither) and not read by <c>XsdValidator</c>, which does not poll (docs/security-redteam.md, "Still open"). Not polled: a <see cref="Resolver"/> stream that blocks inside its own
+    /// is copied and compared, a token is neither) and not read by <c>XsdValidator</c>, which does not poll (see docs/security.md, "Known limitations"). Not polled: a <see cref="Resolver"/> stream that blocks inside its own
     /// <c>Read</c> (trusted host code) and the host-configured <see cref="Catalog"/> files. The XSLT compiler sets it from the token of its compilation for <c>xsl:import-schema</c>.
     /// </summary>
     public CancellationToken Cancellation { get; set; }
 
-    /// <summary>SC2 seam: built-in types missing from <c>BuiltInSchemaContext</c> (NMTOKENS, IDREFS, ENTITIES, NOTATION); the default is the simple-type package.</summary>
+    /// <summary>Simple-type seam: built-in types missing from <c>BuiltInSchemaContext</c> (NMTOKENS, IDREFS, ENTITIES, NOTATION); the default is the simple-type package.</summary>
     internal IBuiltInTypeProvider? BuiltInTypes { get; set; } = new SimpleTypesSeam();
-    /// <summary>SC2 seam.</summary>
+    /// <summary>Simple-type seam.</summary>
     internal ISimpleTypeCompleter? SimpleTypeCompleter { get; set; }
-    /// <summary>SC4 seam.</summary>
+    /// <summary>Content-model seam.</summary>
     internal IComplexTypeCompleter? ComplexTypeCompleter { get; set; }
-    /// <summary>Installs the simple-type package (SC2: built-ins, facet checks, validators) and the content-model package (SC4: effective content, UPA, derivation checks) behind the seams.</summary>
+    /// <summary>Installs the simple-type package (built-ins, facet checks, validators) and the content-model package (effective content, UPA, derivation checks) behind the seams.</summary>
     public XsdSchemaCompiler UseFullChecking()
     {
         var simple = new SimpleTypesSeam();
@@ -55,7 +55,7 @@ public sealed class XsdSchemaCompiler
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
-    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, RS-02: a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
     public void Load(Uri location)
     {
         Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(Cancellation);

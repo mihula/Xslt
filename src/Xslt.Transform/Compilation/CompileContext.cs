@@ -35,7 +35,7 @@ internal sealed class CompileContext
 
     /// <summary>
     /// The names every expression sees as declared: the reserved holder variables and the global variables (except the one under declaration). One set is shared by
-    /// all scopes until a global is added or the declaration changes (SEC13: a copy per scope was part of the quadratic cost of a long variable chain).
+    /// all scopes until a global is added or the declaration changes (a copy per scope was part of the quadratic cost of a long variable chain).
     /// </summary>
     public IReadOnlySet<QName> StaticVariableBase()
     {
@@ -46,7 +46,7 @@ internal sealed class CompileContext
         _staticVariableBaseOwn = GlobalUnderDeclaration;
         return _staticVariableBase = set;
     }
-    /// <summary>XSLT 3.0 static parameters and variables declared so far (S1): evaluated while the modules load.</summary>
+    /// <summary>XSLT 3.0 static parameters and variables declared so far: evaluated while the modules load.</summary>
     public Static.StaticDeclarations StaticDecls { get; } = new();
 
     // Builders filled by declaration handlers.
@@ -56,7 +56,7 @@ internal sealed class CompileContext
     public List<GlobalVariable> Globals { get; } = [];
     public Dictionary<QName, List<AttributeSetPart>> AttributeSets { get; } = [];
     public List<SpaceRule> SpaceRules { get; } = [];
-    /// <summary>xsl:output and xsl:character-map declarations (WP-B6), merged into output definitions when the model is built.</summary>
+    /// <summary>xsl:output and xsl:character-map declarations, merged into output definitions when the model is built.</summary>
     public OutputCollector Outputs { get; } = new();
     /// <summary>Every attribute set referenced by use-attribute-sets, checked against the declarations when the model is built (XTSE0710).</summary>
     public List<QName> AttributeSetUses { get; } = [];
@@ -66,7 +66,7 @@ internal sealed class CompileContext
     public Static.NamespaceAliasTable Aliases { get; } = new();
     /// <summary>The xsl:decimal-format declarations (resolved when the model is built).</summary>
     public Formatting.DecimalFormats DecimalFormats { get; } = new();
-    /// <summary>Every xsl:key declaration (WP-B3); grouped into key sets when the model is built.</summary>
+    /// <summary>Every xsl:key declaration; grouped into key sets when the model is built.</summary>
     public List<Keys.KeyDefinition> Keys { get; } = [];
     /// <summary>The stylesheet functions by name and arity (registered in pass 1 so that every expression can call them).</summary>
     public Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; } = [];
@@ -76,16 +76,16 @@ internal sealed class CompileContext
     /// <summary>False when <c>xsl:evaluate</c> is off, by <see cref="XsltCompilerOptions.AllowDynamicEvaluation"/> or by the security policy.</summary>
     public bool DynamicEvaluationAllowed { get; }
 
-    /// <summary>The nesting limit of expressions and stylesheet elements: <see cref="XsltCompilerOptions.MaxExpressionDepth"/>, narrowed by the policy limit (SEC9; a nested stylesheet cannot lift its caller's limit).</summary>
+    /// <summary>The nesting limit of expressions and stylesheet elements: <see cref="XsltCompilerOptions.MaxExpressionDepth"/>, narrowed by the policy limit (a nested stylesheet cannot lift its caller's limit).</summary>
     public int MaxExpressionDepth { get; }
 
-    /// <summary>SC8: the schema components in scope for every expression (the host's <see cref="XsltCompilerOptions.SchemaSet"/> plus the <c>xsl:import-schema</c> declarations); null unless schema awareness is on.</summary>
-    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; set; }   // an Xslt.Schema.XsdSchemaSet; typed as the XPath interface so that reading it does not load Xslt.Schema (SC9)
+    /// <summary>The schema components in scope for every expression (the host's <see cref="XsltCompilerOptions.SchemaSet"/> plus the <c>xsl:import-schema</c> declarations); null unless schema awareness is on.</summary>
+    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; set; }   // an Xslt.Schema.XsdSchemaSet; typed as the XPath interface so that reading it does not load Xslt.Schema
 
-    /// <summary>SC8: a module of a schema-aware compilation says <c>input-type-annotations="strip"</c>.</summary>
+    /// <summary>A module of a schema-aware compilation says <c>input-type-annotations="strip"</c>.</summary>
     public bool StripInputAnnotations { get; set; }
 
-    /// <summary>SC8: the instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
+    /// <summary>The instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
     public List<XElement>? TypeAttributeUses { get; set; }
 
     public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.SecurityPolicy? policy = null)
@@ -97,7 +97,7 @@ internal sealed class CompileContext
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);
         if (options.ProcessorVersion == XsltProcessorVersion.Xslt30) Formatting.FormattingAdapter.Register30(Functions, DecimalFormats);   // S4a
-        if (options.ActiveExtensionFunctions is { } ext) global::Xslt.Transform.Functions.User.ExtensionFunctionBinding.Bind(ext, Functions, StaticFunctions);   // EX3: host extension functions
+        if (options.ActiveExtensionFunctions is { } ext) global::Xslt.Transform.Functions.User.ExtensionFunctionBinding.Bind(ext, Functions, StaticFunctions);   // Host extension functions
     }
 
     public Scope RootScopeFor(XElement el)
@@ -123,7 +123,7 @@ internal sealed class CompileContext
             // has no wildcard seam, so each unknown name found by the static check is registered and the expression is compiled again.
             for (int attempt = 0; ; attempt++)
             {
-                try { return XPathExpression.Compile(text, sc, Options.CompileBudget); }   // RT-05: the parser polls the token and the deadline of the compilation
+                try { return XPathExpression.Compile(text, sc, Options.CompileBudget); }   // The parser polls the token and the deadline of the compilation
                 catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && Static.FallbackFunctions.TryRegister(e, scope, ref sc)) { }
             }
         }
@@ -202,7 +202,7 @@ internal sealed class CompileContext
                 }
             }
         }
-        list = Populated.ConditionalContent.Group(list); // S3: xsl:on-empty / xsl:on-non-empty need the whole constructor
+        list = Populated.ConditionalContent.Group(list); // Xsl:on-empty / xsl:on-non-empty need the whole constructor
         string baseUri = initialBaseUri;
         return list.Count == 0 && baseUri.Length == 0 ? SequenceConstructor.Empty : new SequenceConstructor(list.ToArray(), declaresVariables) { BaseUri = baseUri.Length == 0 ? null : baseUri };
     }

@@ -7,7 +7,7 @@ using Xslt.Transform.Evaluate;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// The expression cache of <c>xsl:evaluate</c> (solution review, finding A8): it lives as long as the compiled stylesheet and its keys come from the input (expression text, base URI),
+/// The expression cache of <c>xsl:evaluate</c> : it lives as long as the compiled stylesheet and its keys come from the input (expression text, base URI),
 /// so it is bounded (<see cref="EvaluateInstruction.MaxCachedExpressions"/>, emptied when full) and nothing is compiled under its lock.
 /// </summary>
 public sealed class EvaluateCacheTests

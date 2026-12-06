@@ -313,7 +313,7 @@ internal static class QNameUriFunctions
     }
 
     /// <summary>
-    /// Loads a document: a host <c>DocumentResolver</c> first (trusted); then, under the policy of the context (<see cref="Security.PolicyAccess"/>; without one the default access rules of SEC10b),
+    /// Loads a document: a host <c>DocumentResolver</c> first (trusted); then, under the policy of the context (<see cref="Security.PolicyAccess"/>; without one the default access rules),
     /// through the access rules (XSEC0001 when denied, FODC0002 when missing), cached per run.
     /// </summary>
     private static INode? LoadDocument(DynamicContext c, string uri, string fn)

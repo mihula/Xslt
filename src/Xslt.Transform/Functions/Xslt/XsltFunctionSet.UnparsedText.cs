@@ -8,7 +8,7 @@ namespace Xslt.Transform.Functions.Defined;
 /// <summary>S8d: XSLT 3.0 functions that complete the unparsed-text family and stream availability.</summary>
 internal static partial class XsltFunctionSet
 {
-    internal static void RegisterS8d(FunctionLibrary l)
+    internal static void RegisterUnparsedTextLines(FunctionLibrary l)
     {
         l.RegisterFn("unparsed-text-lines", 1, 2, static (c, a) =>
         {
@@ -58,8 +58,8 @@ internal static partial class XsltFunctionSet
             var access = Holder(c).Run.Access;
             using var stream = access.Open(uri);
             if (stream == null) return XsBoolean.False;
-            var settings = access.ReaderSettings();   // DTD policy and entity limit of the transformation (SEC2, F9)
-            var budget = Holder(c).Run.Budget;   // RT-05: the scan up to the first element polls the budget of the run (a document that starts with millions of comments)
+            var settings = access.ReaderSettings();   // DTD policy and entity limit of the transformation
+            var budget = Holder(c).Run.Budget;   // The scan up to the first element polls the budget of the run (a document that starts with millions of comments)
             using var reader = global::Xslt.XPath.Security.PollingXmlReader.Wrap(XmlReader.Create(global::Xslt.XPath.Security.PollingStream.Wrap(stream, budget), settings, uri.AbsoluteUri), budget);
             while (reader.Read())
                 if (reader.NodeType == XmlNodeType.Element) return XsBoolean.True;

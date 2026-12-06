@@ -7,8 +7,8 @@ using Xslt.XPath.Serialization31;
 
 namespace Xslt.Consumer.Tests;
 
-/// <summary>SEC10a: the migration snippets of docs/security.md and CHANGELOG.md, compiled and run through the public API only.</summary>
-public class SecurityMigrationDocTests
+/// <summary>The security snippets of docs/security.md and CHANGELOG.md, compiled and run through the public API only.</summary>
+public class SecurityDocSnippetTests
 {
     private const string Evaluate = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"><xsl:template match=\"/\"><xsl:evaluate xpath=\"'1+1'\"/></xsl:template></xsl:stylesheet>";
 
@@ -23,7 +23,7 @@ public class SecurityMigrationDocTests
 
     [Fact]
     [DocSample("docs/security.md", 1)]
-    public void Migration_OptOutPresets_AndEditingTheDefault()
+    public void OptOutPresets_AndEditingTheDefault()
     {
         // --- guide: "Opting out"
         var legacy = new XsltCompilerOptions { Security = SecurityPolicyBuilder.Legacy };
@@ -53,12 +53,12 @@ public class SecurityMigrationDocTests
 
     [Fact]
     [DocSample("docs/security.md", 2)]
-    public void XPathAndXQuery_DefaultAccessRules_AndTheMigrationSnippet_SEC10b()
+    public void XPathAndXQuery_DefaultAccessRules_AndTheOptOutSnippet()
     {
         var item = XdmTreeBuilder.Parse("<doc/>").Root;
         var expression = XPathExpression.Compile("count(1 to 10)");
         var cancellationToken = CancellationToken.None;
-        // --- guide: "Migration" (SEC10b)
+        // --- guide: opt-out presets
         // trusted XPath: read any local file as before
         var ctx = new DynamicContext(item) { Security = SecurityPolicy.Permissive };
         // fn:transform for hosts that evaluate XPath/XQuery without a policy (conformance runners, applications that use only the XPath package)

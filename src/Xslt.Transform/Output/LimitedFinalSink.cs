@@ -5,12 +5,12 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Output;
 
 /// <summary>
-/// SEC5: a final result sink that enforces <c>SecurityLimits.MaxOutputCharacters</c>. It counts the characters of the text, attribute values,
+/// A final result sink that enforces <c>SecurityLimits.MaxOutputCharacters</c>. It counts the characters of the text, attribute values,
 /// comments and processing instruction data that reach the result, plus an approximation of the markup (an element counts twice its local name and 5 for
 /// the tags, an attribute its name and value and 4, a namespace its prefix and URI and 8), so that empty elements cannot be used to bypass the limit, and throws XSEC0002 as soon as the limit
 /// is passed, before the event is forwarded. It is only created when the policy sets the limit (<see cref="FinalSinks.Limit"/>), so the default
-/// path has no wrapper and no counter. R2: the count is per run (one <see cref="OutputCounter"/> shared by the principal result and every <c>xsl:result-document</c>);
-/// a nested <c>fn:transform</c> run has its own. RT-10: when a character map is in effect, the characters it replaces count at their replacement length
+/// path has no wrapper and no counter. The count is per run (one <see cref="OutputCounter"/> shared by the principal result and every <c>xsl:result-document</c>);
+/// a nested <c>fn:transform</c> run has its own. When a character map is in effect, the characters it replaces count at their replacement length
 /// (an upper bound: the map applies to text and attribute values), so a map cannot multiply the output past the limit.
 /// </summary>
 internal sealed class LimitedFinalSink(IFinalResultSink inner, OutputCounter counter, IReadOnlyDictionary<int, string>? map = null) : IFinalResultSink
@@ -25,7 +25,7 @@ internal sealed class LimitedFinalSink(IFinalResultSink inner, OutputCounter cou
 
     private void Count(long n) => counter.Add(n);
 
-    /// <summary>The length of <paramref name="value"/> after the character map (RT-10); its plain length without one.</summary>
+    /// <summary>The length of <paramref name="value"/> after the character map; its plain length without one.</summary>
     private long Mapped(string value)
     {
         if (_map == null) return value.Length;
@@ -58,7 +58,7 @@ internal sealed class LimitedFinalSink(IFinalResultSink inner, OutputCounter cou
     }
 }
 
-/// <summary>R2: the output character counter of one run, shared by every final result of the run (<c>MaxOutputCharacters</c> is a limit per run, not per result document).</summary>
+/// <summary>The output character counter of one run, shared by every final result of the run (<c>MaxOutputCharacters</c> is a limit per run, not per result document).</summary>
 internal sealed class OutputCounter(long max)
 {
     private long _count;
@@ -74,7 +74,7 @@ internal sealed class OutputCounter(long max)
 }
 
 /// <summary>
-/// SECREV2-3: a writer that throws XSEC0002 once more than <c>max</c> characters have been written to it. <see cref="LimitedFinalSink"/> counts the tree, which is blind to what the serializer
+/// A writer that throws XSEC0002 once more than <c>max</c> characters have been written to it. <see cref="LimitedFinalSink"/> counts the tree, which is blind to what the serializer
 /// adds (indentation is quadratic in the depth of a tree, entity escapes multiply a character); this counts the text that is produced. Only created for a result of a run with <c>MaxOutputCharacters</c>.
 /// </summary>
 internal sealed class LimitedTextWriter(TextWriter inner, long max) : TextWriter

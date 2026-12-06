@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Signatures;
 
 /// <summary>
-/// Work package X4: the full built-in function signature table (XPath and XQuery Functions and Operators 3.1) registered with
+/// the full built-in function signature table (XPath and XQuery Functions and Operators 3.1) registered with
 /// <see cref="FunctionLibrary.RegisterSignature"/>, so that <c>f#n</c>, <c>fn:function-lookup</c> and <c>instance of function(...)</c> see
 /// real parameter and result types for every library function. The table also covers the <c>xs:</c> constructor functions.
 /// A signature for a function the library does not (yet) contain is harmless: signatures are only consulted for existing functions.

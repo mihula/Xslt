@@ -6,7 +6,7 @@ namespace Xslt.XPath.Evaluation;
 
 internal static partial class XPathEvaluator
 {
-    /// <summary>XQ4: extension expressions, ordered/unordered, validate and string constructors.</summary>
+    /// <summary>Extension expressions, ordered/unordered, validate and string constructors.</summary>
     private static ISequence EvalXQueryMisc(XQueryExpr e, DynamicContext c) => e switch
     {
         // No pragma is recognised, so an extension expression is its body; ordering modes do not change the result of this engine.
@@ -17,7 +17,7 @@ internal static partial class XPathEvaluator
         _ => throw NotImplementedXQuery(e),
     };
 
-    /// <summary><c>validate</c> (SC11c): the operand must be exactly one document or element node (XQTY0030); the validated copy is the result.</summary>
+    /// <summary><c>validate</c>: the operand must be exactly one document or element node (XQTY0030); the validated copy is the result.</summary>
     private static ISequence EvalValidate(ValidateExpr v, DynamicContext c)
     {
         if (c.Schema is not Xslt.XPath.Schema.ISchemaNodeValidator validator) throw new XPathDynamicException("XQST0075", "The Schema Validation Feature is not supported");

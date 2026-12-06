@@ -9,7 +9,7 @@ using Path = Xslt.XPath.Ast.Path;
 namespace Xslt.Transform.Patterns;
 
 /// <summary>
-/// Work package S2: the XSLT 3.0 pattern grammar (only used in XSLT 3.0 mode; XSLT 2.0 patterns are compiled by the code in Pattern.cs).
+/// the XSLT 3.0 pattern grammar (only used in XSLT 3.0 mode; XSLT 2.0 patterns are compiled by the code in Pattern.cs).
 /// The patterns of 3.0 that the step-chain matcher cannot do (predicate patterns <c>.[...]</c>, <c>$var</c>, any <c>doc()</c> or <c>root()</c> call,
 /// <c>except</c> and <c>intersect</c>, parenthesized unions, the <c>self</c> and <c>descendant</c> axes, ...) are matched by their definition (XSLT 3.0
 /// section 5.5.2): the node matches if it is in the result of evaluating the pattern as an expression with some ancestor-or-self as context item.

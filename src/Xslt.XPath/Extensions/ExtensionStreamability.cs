@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath;
 
 /// <summary>
-/// The streamability a host declares for an extension function (work package EX5). It only informs the streamability analysis of the XSLT
+/// The streamability a host declares for an extension function. It only informs the streamability analysis of the XSLT
 /// compiler, which itself is off by default; it never changes what a function computes.
 /// </summary>
 public enum ExtensionStreamability

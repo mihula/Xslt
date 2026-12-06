@@ -5,7 +5,7 @@ using Range = Xslt.XPath.Ast.Range;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// A1: the expression rules of 19.8.8 other than paths (A2) and calls (A3): literals, variables, the context item, comma, range, arithmetic,
+// the expression rules of 19.8.8 other than paths and calls: literals, variables, the context item, comma, range, arithmetic,
 // comparisons, and/or, union/intersect/except, if/for/let/quantified, cast/castable/instance of/treat, inline functions, map and array
 // constructors, lookups (docs/streaming-analysis.md, 1.3). Unsupported constructs (switch) are Unknown.
 internal sealed partial class PostureSweepAnalyzer

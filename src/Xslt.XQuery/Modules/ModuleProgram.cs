@@ -9,7 +9,7 @@ namespace Xslt.XQuery;
 internal sealed record ParsedModule(string Raw, string Source, ModuleAst Ast, StaticNamespaces Namespaces);
 
 /// <summary>
-/// The modules of one compiled query (package XQ6): the main module and every library module it imports, directly or not. Built in phases: load (parse,
+/// The modules of one compiled query: the main module and every library module it imports, directly or not. Built in phases: load (parse,
 /// resolve imports through the <see cref="IModuleResolver"/>, graph with cycles allowed), link (function libraries and variable tables, visibility), check
 /// (static analysis of every declaration and body). Immutable afterwards.
 /// </summary>
@@ -22,7 +22,7 @@ internal sealed class ModuleProgram
     private readonly IModuleResolver? _resolver;
     private readonly ConcurrentDictionary<string, ParsedModule> _cache;
     private readonly Dictionary<string, QueryModule> _byKey = [];
-    private CancellationToken _token;   // RT-05: polled between the modules of the import chain and handed to their parser
+    private CancellationToken _token;   // Polled between the modules of the import chain and handed to their parser
 
     /// <summary>Most modules a chain of imports may nest (each loads the next while the first is still being loaded): a deeper chain is XSEC0002, not a stack overflow.</summary>
     private const int MaxImportDepth = 500;
@@ -43,7 +43,7 @@ internal sealed class ModuleProgram
     private QueryModule Build(string source, ModuleAst ast, StaticNamespaces ns, string? location, string? selfKey)
     {
         Main = QueryModule.Prepare(source, ast, _host, ns, location);
-        if (selfKey != null) _byKey[selfKey] = Main;   // a library compiled on its own (XQ8): its own import of itself, or a cycle back to it, finds this module instead of loading a copy
+        if (selfKey != null) _byKey[selfKey] = Main;   // a library compiled on its own: its own import of itself, or a cycle back to it, finds this module instead of loading a copy
         Modules.Add(Main);
         LoadImports(Main, 0);
         if (ast.Version == "1.0") CheckNoCycles();   // XQuery 3.0 allows circular imports; 1.0 does not (XQST0093)
@@ -65,7 +65,7 @@ internal sealed class ModuleProgram
             throw new XPathStaticException("XSEC0002", $"The chain of module imports is nested too deeply (limit {MaxImportDepth}); depth limit exceeded");
         foreach (var imp in module.Ast.Declarations.OfType<ModuleImport>())
         {
-            XPath.Security.LimitChecks.ThrowIfCancelled(_token);   // RT-05: a long import chain is cancellable between modules
+            XPath.Security.LimitChecks.ThrowIfCancelled(_token);   // A long import chain is cancellable between modules
             var sources = ResolveImport(imp, module);
             foreach (var src in sources)
             {

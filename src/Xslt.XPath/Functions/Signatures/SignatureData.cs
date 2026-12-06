@@ -3,7 +3,7 @@ namespace Xslt.XPath.Functions.Signatures;
 /// <summary>
 /// The XPath and XQuery Functions and Operators 3.1 function signatures, one line per function in the notation of
 /// <see cref="SignatureParser"/> (<c>name: P1, P2, [Optional] -&gt; Result</c>; the default prefix is <c>fn</c>). The table lists every
-/// signature of the specification, also of functions that other work packages implement: a signature without a function is never used.
+/// signature of the specification, also of functions that have no implementation: a signature without a function is never used.
 /// </summary>
 internal static class SignatureData
 {

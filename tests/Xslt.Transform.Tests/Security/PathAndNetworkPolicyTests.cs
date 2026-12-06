@@ -6,14 +6,14 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
-/// <summary>SEC7: path canonicalisation, symbolic link and junction resolution, write rules, and the network policy (allow-list, redirects, private addresses).</summary>
-public sealed class Sec7Tests : IDisposable
+/// <summary>Path canonicalisation, symbolic link and junction resolution, write rules, and the network policy (allow-list, redirects, private addresses).</summary>
+public sealed class PathAndNetworkPolicyTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xslt-sec7-" + Guid.NewGuid().ToString("N"));
     private readonly string _site, _secret;
     private readonly List<IDisposable> _servers = [];
 
-    public Sec7Tests()
+    public PathAndNetworkPolicyTests()
     {
         _site = Path.Combine(_root, "site");
         _secret = Path.Combine(_root, "secret");
@@ -174,7 +174,7 @@ public sealed class Sec7Tests : IDisposable
         Assert.Null(ResultDocument("a/b/c.xml"));
         Assert.True(File.Exists(Path.Combine(_site, "a", "b", "c.xml")));
         File.WriteAllText(Path.Combine(_site, "a", "old.xml"), "old");
-        Assert.Null(ResultDocument("a/old.xml"));   // the behaviour before SEC7
+        Assert.Null(ResultDocument("a/old.xml"));   // an existing file is overwritten
         Assert.Contains("<out", File.ReadAllText(Path.Combine(_site, "a", "old.xml")));
     }
 

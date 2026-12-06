@@ -16,7 +16,7 @@ internal delegate Instruction InstructionFactory(CompileContext cc, XElement ele
 internal delegate void DeclarationHandler(CompileContext cc, Declaration declaration, Scope scope);
 
 /// <summary>
-/// The one place where XSLT elements are mapped to their compilers. Work packages register their instructions and declarations
+/// The one place where XSLT elements are mapped to their compilers. Each feature area registers their instructions and declarations
 /// by adding lines to the Register method of their own partial file (InstructionRegistry.Core30.cs, .Modes.cs and so on), so that no two packages edit
 /// the same lines; nothing else in the compiler needs to change. Instructions and declarations that exist only in XSLT 3.0 are
 /// declared in the version-tagged <see cref="Static.XsltSchema"/>; in XSLT 2.0 mode the registry treats them as unknown.
@@ -52,9 +52,9 @@ internal static partial class InstructionRegistry
         Instruction("value-of", ValueOfInstruction.Compile);
         Instruction("variable", VariableInstruction.Compile);
         Instruction("analyze-string", Text.AnalyzeStringInstruction.Compile);
-        Instruction("for-each-group", ForEachGroupInstruction.Compile);   // WP-B3
-        Instruction("perform-sort", PerformSortInstruction.Compile);      // WP-B3
-        Instruction("sort", SortInstruction.Compile);                     // WP-B3 (misplaced xsl:sort: static error)
+        Instruction("for-each-group", ForEachGroupInstruction.Compile);
+        Instruction("perform-sort", PerformSortInstruction.Compile);
+        Instruction("sort", SortInstruction.Compile);                     // (misplaced xsl:sort: static error)
 
         // ---- top-level declarations (append only) ----
         Declaration("attribute-set", AttributeSet.CompileDeclaration);
@@ -68,10 +68,10 @@ internal static partial class InstructionRegistry
         Declaration("strip-space", SourceWhitespaceRules.CompileDeclaration);
         Declaration("template", TemplateDeclaration.Compile);
         Declaration("variable", GlobalVariable.CompileDeclaration);
-        Declaration("key", KeyDefinition.Compile);                        // WP-B3
+        Declaration("key", KeyDefinition.Compile);
 
         // ---- XSLT 3.0 packages: one call per package, each in its own partial file ----
-        RegisterS1(); RegisterS2(); RegisterS3(); RegisterS4(); RegisterS5a(); RegisterS5b(); RegisterS6(); RegisterS7(); RegisterSC8(); RegisterSC9();
+        RegisterCore30(); RegisterModes(); RegisterControlFlow(); RegisterMapsAndArrays(); RegisterAccumulators(); RegisterMergeAndEvaluate(); RegisterPackages(); RegisterSerialization(); RegisterSC8(); RegisterSC9();
     }
 
     // Indexer assignment, not Add: a later package that registers an existing name replaces it instead of failing the type initializer.
@@ -81,7 +81,7 @@ internal static partial class InstructionRegistry
 
     /// <summary>True if an XSLT instruction with this local name is implemented (what <c>element-available()</c> reports).</summary>
     public static bool HasInstruction(string local, XsltProcessorVersion mode) =>
-        (Instructions.ContainsKey(local) || (mode == XsltProcessorVersion.Xslt30 && Declarations.ContainsKey(local))) && Exists(local, mode);   // 3.0: element-available is true for declarations such as xsl:key (S4)
+        (Instructions.ContainsKey(local) || (mode == XsltProcessorVersion.Xslt30 && Declarations.ContainsKey(local))) && Exists(local, mode);   // 3.0: element-available is true for declarations such as xsl:key
 
     /// <summary>False if the schema says the element is newer than the processor mode (an XSLT 3.0 element in XSLT 2.0 mode is unknown).</summary>
     private static bool Exists(string local, XsltProcessorVersion mode) => !Static.XsltSchema.TryGet(local, out var spec) || Static.XsltSchema.Known(spec.Since, mode);

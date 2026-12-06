@@ -70,11 +70,11 @@ public sealed class SchemaSecurityOptions
     public IList<string> AllowedDirectories { get; } = [];
     /// <summary>True to allow loading schema documents over the network; default false.</summary>
     public bool AllowNetwork { get; set; }
-    /// <summary>RS-02: host allow-list for network reads (exact names or <c>*.example.org</c>); with <see cref="AllowNetwork"/> and no host nothing is read from the network. Private, loopback and link-local addresses are refused whatever the list says.</summary>
+    /// <summary>Host allow-list for network reads (exact names or <c>*.example.org</c>); with <see cref="AllowNetwork"/> and no host nothing is read from the network. Private, loopback and link-local addresses are refused whatever the list says.</summary>
     public IList<string> AllowedHosts { get; } = [];
-    /// <summary>RS-02: remove absolute host paths from the messages of access denials and unreadable locations (default true; <see cref="Permissive"/> sets false).</summary>
+    /// <summary>Remove absolute host paths from the messages of access denials and unreadable locations (default true; <see cref="Permissive"/> sets false).</summary>
     public bool RedactPaths { get; set; } = true;
-    /// <summary>RT-09: match time limit of the <c>pattern</c> facets of the compiled schema (null, the default: none). A match that exceeds it raises XSEC0006 from the validation. The host copies <c>SecurityLimits.RegexMatchTimeout</c> here.</summary>
+    /// <summary>Match time limit of the <c>pattern</c> facets of the compiled schema (null, the default: none). A match that exceeds it raises XSEC0006 from the validation. The host copies <c>SecurityLimits.RegexMatchTimeout</c> here.</summary>
     public TimeSpan? RegexMatchTimeout { get; set; }
 
     /// <summary>Any local file is readable, DOCTYPE internal subsets are processed, the network stays off (trusted input, conformance testing).</summary>
@@ -169,7 +169,7 @@ public sealed class SchemaCatalog
 }
 
 /// <summary>
-/// Reads schema documents under a <see cref="SchemaSecurityOptions"/> policy. RS-02: the decisions and the reads are those of <see cref="AccessScope"/> (the mechanism of
+/// Reads schema documents under a <see cref="SchemaSecurityOptions"/> policy: the decisions and the reads are those of <see cref="AccessScope"/> (the mechanism of
 /// <c>xsl:import-schema</c>): links and junctions resolved, the file re-checked after open, the network only through the guarded fetcher with a host allow-list.
 /// </summary>
 internal sealed class SchemaAccess(SchemaSecurityOptions options)

@@ -3,7 +3,7 @@ using Path = Xslt.XPath.Ast.Path;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// A2: Path, Filter, SimpleMap, axis steps and predicates (XSLT 3.0 19.8.8.7 to 19.8.8.10; docs/streaming-analysis.md 1.4).
+// Path, Filter, SimpleMap, axis steps and predicates (XSLT 3.0 19.8.8.7 to 19.8.8.10; docs/streaming-analysis.md 1.4).
 // A violation is reported where its rule fails (sx-Path, sx-AxisStep, sx-Filter); a result that is only a consequence of an operand that already
 // failed is returned without a second report. Anything undecidable (an Unknown operand, an unknown type) is Unknown.
 internal sealed partial class PostureSweepAnalyzer
@@ -87,7 +87,7 @@ internal sealed partial class PostureSweepAnalyzer
 
         if (p.Start != null)
         {
-            // The context item expression is the context posture, motionless (the same as the rule of A1; kept here so that a path starting with "." does not depend on it).
+            // The context item expression is the context posture, motionless (the same as the rule for the other expressions; kept here so that a path starting with "." does not depend on it).
             var start = p.Start is ContextItem ? PostureSweep.Of(focus.Posture, Sweep.Motionless) : Walk(p.Start, focus, env);
             if (start.IsUnknown) return PostureSweep.Unknown;
             if (start.IsViolation) return PostureSweep.NotStreamable;
@@ -187,7 +187,7 @@ internal sealed partial class PostureSweepAnalyzer
     {
         // A leading "." is the context item itself: .//a/b is treated like self::node()//a/b (the suite's streamable-037/039 and the streaming tests use .//a/b
         // as guaranteed-streamable, although the note in 19.8.8.8 calls it "not a scanning expression").
-        // A5: a path that starts at the streaming parameter of a declared-streamable function ($n//x in a deep-descent function, W3C function-5016)
+        // a path that starts at the streaming parameter of a declared-streamable function ($n//x in a deep-descent function, W3C function-5016)
         // is a scanning expression too: its steps are what the pattern rule looks at.
         if (p.Start != null && p.Start is not ContextItem && !(p.Start is VarRef sv && env.Variables.ContainsKey(sv.Name))) return Tri.No;
         if (p.Rooted && !rootDropped) return Tri.No;

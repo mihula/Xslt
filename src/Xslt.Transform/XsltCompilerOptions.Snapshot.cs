@@ -4,12 +4,12 @@ public sealed partial class XsltCompilerOptions
 {
     /// <summary>
     /// The cancellation token of the compilation these options belong to (set on the snapshot by <see cref="XsltCompiler"/>; never on a host's options). Polled between modules and declarations
-    /// and attached to the budget of static expressions, so that a compilation can be stopped (XSEC0004, RT-05).
+    /// and attached to the budget of static expressions, so that a compilation can be stopped (XSEC0004).
     /// </summary>
     internal CancellationToken CompileToken { get; set; }
 
     /// <summary>
-    /// RT-05 review (R5): what stops the compilation: its token and the <c>WallClockTimeout</c> of the policy (the deadline starts when <c>Compile</c> is called); null when neither exists, so a compilation without
+    /// What stops the compilation: its token and the <c>WallClockTimeout</c> of the policy (the deadline starts when <c>Compile</c> is called); null when neither exists, so a compilation without
     /// token and deadline polls nothing and wraps no reader. Set on the snapshot by <see cref="XsltCompiler"/>; never on a host's options.
     /// </summary>
     internal XPath.Security.ExecutionBudget? CompileBudget { get; set; }

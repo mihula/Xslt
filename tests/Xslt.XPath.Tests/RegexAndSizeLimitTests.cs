@@ -4,8 +4,8 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests;
 
-/// <summary>SEC5: regex budget (XSEC0006) and string / sequence limits (XSEC0002) in the XPath functions; no policy or Permissive changes nothing.</summary>
-public class Sec5LimitTests
+/// <summary>Regex budget (XSEC0006) and string / sequence limits (XSEC0002) in the XPath functions; no policy or Permissive changes nothing.</summary>
+public class RegexAndSizeLimitTests
 {
     private static readonly SecurityPolicy Timeout = SecurityPolicy.Permissive with { Limits = new SecurityLimits { RegexMatchTimeout = TimeSpan.FromMilliseconds(150) } };
     private static SecurityPolicy WithLimits(SecurityLimits l) => SecurityPolicy.Permissive with { Limits = l };
@@ -117,7 +117,7 @@ public class Sec5LimitTests
     }
 
     [Fact]
-    public void F5Reproducer_IsRejectedQuickly()
+    public void HugeRangeJoinedIntoAString_IsRejectedQuickly()
     {
         var p = WithLimits(new SecurityLimits { MaxSequenceLength = 1_000_000, MaxStringLength = 1_000_000 });
         var sw = Stopwatch.StartNew();

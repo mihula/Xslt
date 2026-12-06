@@ -30,7 +30,7 @@ internal readonly struct IdentityResult(IdentityIdKind kind, IReadOnlyList<Ident
 }
 
 /// <summary>
-/// The hook the validator core (SC5a) calls for identity constraints and ID/IDREF/ENTITY bookkeeping, as events in document order. One instance tracks one document or
+/// The hook the validator core calls for identity constraints and ID/IDREF/ENTITY bookkeeping, as events in document order. One instance tracks one document or
 /// validated subtree; <see cref="EndDocument"/> resets it. Calls per element: <see cref="StartElement"/>, then <see cref="Attribute"/> for every attribute (xsi:* and xmlns
 /// excluded), then the children, then <see cref="EndElement"/>.
 /// </summary>

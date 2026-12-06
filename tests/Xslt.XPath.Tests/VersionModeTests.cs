@@ -6,7 +6,7 @@ namespace Xslt.XPath.Tests;
 
 /// <summary>
 /// Language version modes (docs/architecture.md, "Language versions and function modules"): XPath 2.0 stays strictly 2.0. One negative test per
-/// syntax and function row the later work packages add; each new 3.x feature extends this file.
+/// syntax and function row of XPath 3.x; each new 3.x feature extends this file.
 /// </summary>
 public class VersionModeTests
 {

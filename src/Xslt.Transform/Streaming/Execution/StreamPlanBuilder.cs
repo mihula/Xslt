@@ -17,7 +17,7 @@ namespace Xslt.Transform.Streaming.Execution;
 /// Recognises, on the compiled instructions of one <c>xsl:source-document</c>, the two shapes of docs/streaming-execution.md that the
 /// executor runs: grounded-consuming <c>value-of</c>/<c>copy-of</c> over a path the cursor can drive (shape 1) and <c>for-each</c> over a
 /// striding path whose body runs per window (shape 2). The builder is deliberately stricter than the analysis: whatever it does not
-/// list is refused with a reason, and a refused instruction runs in memory exactly as before.
+/// list is refused with a reason, and a refused instruction runs in memory.
 /// </summary>
 internal static class StreamPlanBuilder
 {

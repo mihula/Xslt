@@ -6,14 +6,14 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// The security state of one evaluation (SEC8): the policy plus the caches of the documents and texts the built-in loaders read under it. It is held by the <see cref="HostServices"/> of
+/// The security state of one evaluation: the policy plus the caches of the documents and texts the built-in loaders read under it. It is held by the <see cref="HostServices"/> of
 /// the context (no field of its own, so contexts without a policy do not grow) and is shared by all copies of the context, so the caches are per run: a new state, and with it an empty cache,
 /// starts whenever a host sets <see cref="DynamicContext.Security"/> and for every XSLT run. Nothing is static, so nothing leaks between runs or tenants.
 /// The execution budget and the limits the evaluator reads are not here: they are the <see cref="RunLimits"/> of the same holder.
 /// </summary>
 internal class SecurityState(SecurityPolicy policy, bool xsltRun = false, bool isDefault = false)
 {
-    /// <summary>SEC10b: true for the state an entry point attaches when the host set no policy (<see cref="SecurityPolicy.Legacy"/> access rules, one document cache per evaluation). It is not a host policy: <see cref="DynamicContext.Security"/> stays null, so the feature switches (<c>fn:transform</c>, <c>fn:load-xquery-module</c>) see no policy.</summary>
+    /// <summary>True for the state an entry point attaches when the host set no policy (<see cref="SecurityPolicy.Legacy"/> access rules, one document cache per evaluation). It is not a host policy: <see cref="DynamicContext.Security"/> stays null, so the feature switches (<c>fn:transform</c>, <c>fn:load-xquery-module</c>) see no policy.</summary>
     public bool Implicit { get; } = isDefault;
     /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
     public bool XsltRun { get; } = xsltRun;
@@ -41,7 +41,7 @@ internal sealed class RootedSecurityState(SecurityPolicy policy, string? rootBas
 internal static class PolicyAccess
 {
     /// <summary>
-    /// The policy in force: the context's, else <see cref="SecurityPolicy.Legacy"/> (SEC10b): a context without a policy reads local files only below the directory of the static base URI, no network,
+    /// The policy in force: the context's, else <see cref="SecurityPolicy.Legacy"/> a context without a policy reads local files only below the directory of the static base URI, no network,
     /// XSEC0001 otherwise. There is no unpoliced path any more. Limits and features of a host policy do not apply to such a context (<see cref="DynamicContext.Security"/> stays null).
     /// </summary>
     public static SecurityPolicy Effective(DynamicContext c) => c.SecurityState?.Policy ?? SecurityPolicy.Legacy;

@@ -4,11 +4,11 @@ namespace XsltRunner;
 /// The buckets of the XSLT 2.0 plan. A is what a plain XSLT 2.0 engine can run; B needs an excluded optional feature; C allows only XSLT 3.0+;
 /// D allows only XSLT 1.0; E has contradictory spec dependencies.
 /// At level 30 (<c>--xslt 30</c>) the buckets are: F = XSLT 3.0, non-streaming, runnable (the old A plus the 3.0 tests); G = needs streaming
-/// (Phase 6); B = needs schema awareness, XML 1.1, XSD 1.1 or XQuery (stays out); D = the spec dependency excludes XSLT 3.0; E = contradictory.
+/// (the streamability analysis); B = needs schema awareness, XML 1.1, XSD 1.1 or XQuery (stays out); D = the spec dependency excludes XSLT 3.0; E = contradictory.
 /// C is not used at level 30. A and F are the runnable bucket of their level.
 /// </summary>
-/// <remarks>S (P6.4b) = a sweep-and-posture test of tests/sandp (<c>--include-sandp</c>, level 30, not part of the catalog). H (S9a) = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
-/// <remarks>The schema level (SC7, <c>--schema</c>) adds SA = schema-dependent test that is applicable and run (<c>schema_aware</c>, a schema environment or a validated source, or a stylesheet with <c>xsl:import-schema</c>), SB = schema-dependent and needs streaming (not run), SC = needs XSD 1.1 (not run). The default levels never produce them.</remarks>
+/// <remarks>S = a sweep-and-posture test of tests/sandp (<c>--include-sandp</c>, level 30, not part of the catalog). H = streaming test that expects a streamability-analysis error ("G-analysis"); G tests run in memory at level 30.</remarks>
+/// <remarks>The schema level (<c>--schema</c>) adds SA = schema-dependent test that is applicable and run (<c>schema_aware</c>, a schema environment or a validated source, or a stylesheet with <c>xsl:import-schema</c>), SB = schema-dependent and needs streaming (not run), SC = needs XSD 1.1 (not run). The default levels never produce them.</remarks>
 public enum Bucket { A, B, C, D, E, F, G, H, S, SA, SB, SC }
 
 public static class Applicability
@@ -37,9 +37,8 @@ public static class Applicability
     };
 
     /// <summary>
-    /// Features that exclude a test at level 30: schema awareness, XML 1.1, XSD 1.1 and XQuery stay out of scope, streaming is Phase 6.
-    /// <c>higher_order_functions</c>, <c>dynamic_evaluation</c>, <c>XPath_3.1</c> and <c>HTML5</c> are no longer excluded (HTML5 was listed in
-    /// <see cref="SupportTable.Unsupported"/> until S7 made it work).
+    /// Features that exclude a test at level 30: schema awareness, XML 1.1, XSD 1.1 and XQuery stay out of scope, streaming is handled by its own bucket.
+    /// <c>higher_order_functions</c>, <c>dynamic_evaluation</c>, <c>XPath_3.1</c> and <c>HTML5</c> are not excluded.
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFeatures30 = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -49,7 +48,7 @@ public static class Applicability
     private static readonly IReadOnlySet<string> ExcludedFeaturesSchema = ExcludedFeatures.Where(f => f != "schema_aware").ToHashSet(StringComparer.Ordinal);
     private static readonly IReadOnlySet<string> ExcludedFeatures30Schema = ExcludedFeatures30.Where(f => f != "schema_aware").ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>The features excluded at <paramref name="level"/>. At the schema level (<paramref name="schema"/>, SC7) <c>schema_aware</c> is no longer excluded: the engine has a schema loader, validator and typed XDM.</summary>
+    /// <summary>The features excluded at <paramref name="level"/>. At the schema level (<paramref name="schema"/>) <c>schema_aware</c> is no longer excluded: the engine has a schema loader, validator and typed XDM.</summary>
     public static IReadOnlySet<string> ExcludedFor(int level, bool schema = false) =>
         level >= Level30 ? (schema ? ExcludedFeatures30Schema : ExcludedFeatures30) : (schema ? ExcludedFeaturesSchema : ExcludedFeatures);
 
@@ -141,7 +140,7 @@ public sealed class SupportTable
     /// <summary>The run level this table describes (<see cref="Applicability.Level20"/> or <see cref="Applicability.Level30"/>).</summary>
     public int Level { get; init; } = Applicability.Level20;
 
-    /// <summary>SC7 (<c>--schema</c>): the engine is schema-aware, so <c>schema_aware</c> is supported (and a test that requires its absence is not applicable). Off by default.</summary>
+    /// <summary>The engine is schema-aware, so <c>schema_aware</c> is supported (and a test that requires its absence is not applicable). Off by default.</summary>
     public bool Schema { get; init; }
 
     /// <summary>Dependency names ("feature" values or element names such as "unicode-version") the engine lacks, whatever the value.</summary>
@@ -155,7 +154,7 @@ public sealed class SupportTable
     public Dictionary<string, Func<string?, bool>> ValueRules { get; } = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Dependency names that the engine can be configured to satisfy or not (S9b): the runner sets the engine option for the test, so a test
+    /// Dependency names that the engine can be configured to satisfy or not: the runner sets the engine option for the test, so a test
     /// that requires the capability and one that requires its absence both run (<c>enable_assertions</c>, <c>dynamic_evaluation</c> at level 30).
     /// </summary>
     public HashSet<string> Configurable { get; } = new(StringComparer.Ordinal);
@@ -177,23 +176,23 @@ public sealed class SupportTable
     public static SupportTable ForXsltTransform() => ForXsltTransform(Applicability.Level20);
 
     /// <summary>
-    /// What the engine lacks and who will supply it. A work package that implements one of these deletes its line (and only its line) in the
-    /// commit that claims the capability; <see cref="ForXsltTransform(int)"/> adds the entries that apply at the run level to
+    /// What the engine lacks and why. An entry is deleted (and only its line) in the
+    /// commit that implements the capability; <see cref="ForXsltTransform(int)"/> adds the entries that apply at the run level to
     /// <see cref="Unsupported"/>. <paramref name="Level30Only"/> entries are listed only at level 30 (where the feature is not excluded wholesale).
     /// </summary>
     /// <param name="Name">The dependency name (feature or element name).</param>
-    /// <param name="Owner">The work package that implements it, or the reason it stays out.</param>
+    /// <param name="Owner">The reason the feature is not supported.</param>
     public readonly record struct UnsupportedEntry(string Name, string Owner, bool Level30Only = false, bool Level20Only = false);
 
     public static readonly IReadOnlyList<UnsupportedEntry> UnsupportedEntries =
     [
         // Environment: no network, no packages, no assertions (xsl:assert is XSLT 3.0), no accumulators.
         new("available_documents", "never: the runner has no network"),
-        // S6 (packages): at level 30 the compiler picks the highest matching version (see the value rule); at level 20 there are no packages.
-        new("package_version_resolution", "S6: packages exist at level 30 only", Level20Only: true),
-        // xsl:assert exists from XSLT 3.0 on (S1): enabled at level 30, there is no xsl:assert to enable at level 20.
-        new("enable_assertions", "S1 (xsl:assert), XSLT 3.0 only", Level20Only: true),
-        // EX7: the engine has host extension functions (XsltCompilerOptions.ExtensionFunctions), but a W3C test names a vendor function
+        // at level 30 the compiler picks the highest matching version (see the value rule); at level 20 there are no packages.
+        new("package_version_resolution", "packages exist at level 30 only", Level20Only: true),
+        // xsl:assert exists from XSLT 3.0 on: enabled at level 30, there is no xsl:assert to enable at level 20.
+        new("enable_assertions", "xsl:assert, XSLT 3.0 only", Level20Only: true),
+        // The engine has host extension functions (XsltCompilerOptions.ExtensionFunctions), but a W3C test names a vendor function
         // (Q{uri}name#arity) that the host must supply, and the runner registers none by default. The one suite test that needs one
         // (misc/catalog/catalog-010) needs Saxon's RELAX NG schema-report function, which the fixtures do not provide. With --extension-fixtures the
         // runner registers ExtensionFunctionFixtures and a value rule (ForXsltTransform(level, extensions)) satisfies the dependency per Q{uri}name#arity.
@@ -245,7 +244,7 @@ public sealed class SupportTable
         foreach (var e in UnsupportedEntries)
             if ((!e.Level30Only || level >= Applicability.Level30) && (!e.Level20Only || level < Applicability.Level30)) t.Unsupported.Add(e.Name);
 
-        // Fixture mode (EX7): the value rule decides alone (a name with a rule is not looked up in Unsupported); an absent value is not satisfied.
+        // Fixture mode: the value rule decides alone (a name with a rule is not looked up in Unsupported); an absent value is not satisfied.
         if (extensions != null)
         {
             var keys = ExtensionFunctionFixtures.DependencyKeys(extensions);

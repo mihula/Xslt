@@ -20,42 +20,42 @@ internal sealed class StylesheetModel
     public OutputParameters Output { get; }
     /// <summary>The merged output definitions (unnamed, named, character maps) for xsl:result-document.</summary>
     public OutputDefinitions Outputs { get; init; } = OutputDefinitions.Empty;
-    /// <summary>The declared keys by name (WP-B3).</summary>
+    /// <summary>The declared keys by name.</summary>
     public IReadOnlyDictionary<QName, Keys.KeySet> Keys { get; init; } = new Dictionary<QName, Keys.KeySet>();
     /// <summary>Two matching rules of equal precedence and priority are XTRE0540 (otherwise the later one wins).</summary>
     public bool FailOnMultipleMatch { get; init; }
     /// <summary>S9b: xsl:evaluate is switched off (<see cref="XsltCompilerOptions.AllowDynamicEvaluation"/>): evaluating it is XTDE3175 and the system property says "no".</summary>
     public bool DynamicEvaluationDisabled { get; init; }
-    /// <summary>SC8: the schema components of a schema-aware compilation (the host's set plus the imported schemas); null for a basic compilation. <c>system-property('xsl:is-schema-aware')</c> is "yes" exactly when it is not null.</summary>
-    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; init; }   // an Xslt.Schema.XsdSchemaSet, typed as the XPath interface so that reading it does not load Xslt.Schema (SC9)
-    /// <summary>SC8: <c>input-type-annotations="strip"</c> was specified by a module of a schema-aware compilation: the type annotations of source documents are removed.</summary>
+    /// <summary>The schema components of a schema-aware compilation (the host's set plus the imported schemas); null for a basic compilation. <c>system-property('xsl:is-schema-aware')</c> is "yes" exactly when it is not null.</summary>
+    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; init; }   // an Xslt.Schema.XsdSchemaSet, typed as the XPath interface so that reading it does not load Xslt.Schema
+    /// <summary><c>input-type-annotations="strip"</c> was specified by a module of a schema-aware compilation: the type annotations of source documents are removed.</summary>
     public bool StripInputAnnotations { get => (_flags & 1) != 0; init => _flags = (byte)(value ? _flags | 1 : _flags & ~1); }
-    // StripInputAnnotations and SchemaAware share one byte: a second bool field would grow every compiled model (the default path allocates exactly as before SC9).
+    // StripInputAnnotations and SchemaAware share one byte: a second bool field would grow every compiled model.
     private byte _flags;
-    /// <summary>SC9: the compilation was schema-aware (<see cref="XsltCompilerOptions.EnableSchemaAwareness"/>): constructed trees keep type annotations and the validation attributes are honoured, even when no schema was imported (built-in types only).</summary>
+    /// <summary>The compilation was schema-aware (<see cref="XsltCompilerOptions.EnableSchemaAwareness"/>): constructed trees keep type annotations and the validation attributes are honoured, even when no schema was imported (built-in types only).</summary>
     public bool SchemaAware { get => (_flags & 2) != 0; init => _flags = (byte)(value ? _flags | 2 : _flags & ~2); }
     /// <summary>The version whose rules apply where XSLT 2.0 and 3.0 differ at run time (initial template invocation).</summary>
     public XsltProcessorVersion ProcessorVersion { get; init; }
     /// <summary>The effective <c>xsl:mode</c> declarations (XSLT 3.0): on-no-match, on-multiple-match, typed, ... per mode.</summary>
     public Modes.ModeTable ModeTable { get; init; } = Modes.ModeTable.Empty;
-    /// <summary>E2: per-construct streamability acceptance of this package (empty unless <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> or <see cref="XsltCompilerOptions.EnableStreaming"/> is set at XSLT 3.0).</summary>
+    /// <summary>per-construct streamability acceptance of this package (empty unless <see cref="XsltCompilerOptions.EnableStreamabilityAnalysis"/> or <see cref="XsltCompilerOptions.EnableStreaming"/> is set at XSLT 3.0).</summary>
     public Streaming.Analysis.StreamabilityMap Streamability { get; init; } = Streaming.Analysis.StreamabilityMap.Empty;
     /// <summary>T3: <see cref="XsltCompilerOptions.EnableStreaming"/> was on when this package was compiled at XSLT 3.0.</summary>
     public bool StreamingExecution { get; init; }
-    /// <summary>XSLT 3.0 <c>xsl:global-context-item</c> (S1): the required type of the initial context item and whether one is required; null when not declared.</summary>
+    /// <summary>XSLT 3.0 <c>xsl:global-context-item</c>: the required type of the initial context item and whether one is required; null when not declared.</summary>
     public Static.ContextItemDeclaration? GlobalContextItem { get; init; }
-    /// <summary>The XSLT 3.0 accumulators by name (S5a).</summary>
+    /// <summary>The XSLT 3.0 accumulators by name.</summary>
     public Xslt.Transform.Accumulators.AccumulatorSet Accumulators { get; init; } = Xslt.Transform.Accumulators.AccumulatorSet.Empty;
-    /// <summary>The stylesheet functions by name and arity (S1: the initial function is looked up here).</summary>
+    /// <summary>The stylesheet functions by name and arity (The initial function is looked up here).</summary>
     public IReadOnlyDictionary<(QName Name, int Arity), Functions.User.FunctionSlot> UserFunctions { get; init; } = new Dictionary<(QName, int), Functions.User.FunctionSlot>();
 
-    /// <summary>S6: the (implicit or explicit) package that the stylesheet is: its visibilities decide which components can be entered from outside; null in XSLT 2.0 mode.</summary>
+    /// <summary>The (implicit or explicit) package that the stylesheet is: its visibilities decide which components can be entered from outside; null in XSLT 2.0 mode.</summary>
     public Packages.PackageInfo? Package { get; init; }
-    /// <summary>S6: identifies this package at run time (null when the stylesheet has a single package).</summary>
+    /// <summary>Identifies this package at run time (null when the stylesheet has a single package).</summary>
     public Packages.PackageHandle? Handle { get; init; }
-    /// <summary>S6: the packages used directly or indirectly, every package after the packages it uses; empty when the stylesheet has a single package.</summary>
+    /// <summary>The packages used directly or indirectly, every package after the packages it uses; empty when the stylesheet has a single package.</summary>
     public IReadOnlyList<StylesheetModel> UsedPackages { get; init; } = [];
-    /// <summary>S6: the global variables that this package acquired from a used package: their values are those of the declaring package.</summary>
+    /// <summary>The global variables that this package acquired from a used package: their values are those of the declaring package.</summary>
     public IReadOnlyList<(QName Name, Packages.PackageHandle From)> ImportedVariables { get; init; } = [];
 
     public StylesheetModel(

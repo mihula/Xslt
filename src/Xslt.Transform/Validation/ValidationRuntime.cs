@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Validation;
 
 /// <summary>
-/// SC9: run-time validation of constructed nodes (XSLT 3.0 section 24.4): shape checks, budget tick, delivery of validated nodes with their
+/// Run-time validation of constructed nodes (XSLT 3.0 section 24.4): shape checks, budget tick, delivery of validated nodes with their
 /// annotations to a sink. The validator itself is reached through <see cref="SchemaBridge"/> only, so nothing here loads <c>Xslt.Schema</c>
 /// before a validating instruction runs.
 /// </summary>

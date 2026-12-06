@@ -28,10 +28,10 @@ internal sealed class AccessScope
 
     public SecurityPolicy Policy { get; }
 
-    /// <summary>SEC12 (F9): the execution budget of the run this scope belongs to (set by the run; null without a limit). The network fetcher links its token and deadline into an HTTP read.</summary>
+    /// <summary>The execution budget of the run this scope belongs to (set by the run; null without a limit). The network fetcher links its token and deadline into an HTTP read.</summary>
     public ExecutionBudget? Budget { get; set; }
 
-    /// <summary>SEC9: <paramref name="text"/> with the absolute host paths removed when the policy sets <c>RedactPaths</c>; the text itself otherwise (no work on the default path).</summary>
+    /// <summary><paramref name="text"/> with the absolute host paths removed when the policy sets <c>RedactPaths</c>; the text itself otherwise (no work on the default path).</summary>
     public string Redact(string text) =>
         Policy.Redaction.RedactPaths ? PathRedactor.Redact(text, _readRoots.Concat(_writeRoots)) : text;
 
@@ -75,9 +75,9 @@ internal sealed class AccessScope
     public AccessScope Under(SecurityPolicy policy) => ReferenceEquals(policy, Policy) ? this : new AccessScope(this, policy);
 
     /// <summary>
-    /// The writable root of the base output URI (PERF3). The answer is a function of the URI alone when its local path is fully qualified, so the last one is kept by reference: a host that
+    /// The writable root of the base output URI. The answer is a function of the URI alone when its local path is fully qualified, so the last one is kept by reference: a host that
     /// reuses one <c>BaseOutputUri</c>, and the run without one (whose default base is itself kept, see <c>ResultDocumentInstruction.DefaultBase</c>), would otherwise parse the URI and copy its path
-    /// about ten times per run. A path that is only rooted (no drive letter on Windows) depends on the current drive, and one with a `~` may be a short (8.3) name that Path.GetFullPath expands against the file system; neither is kept (review of PERF3). One immutable entry, replaced as a whole.
+    /// about ten times per run. A path that is only rooted (no drive letter on Windows) depends on the current drive, and one with a `~` may be a short (8.3) name that Path.GetFullPath expands against the file system; neither is kept. One immutable entry, replaced as a whole.
     /// </summary>
     private static string? OutputRootOf(Uri outputBase)
     {
@@ -205,7 +205,7 @@ internal sealed class AccessScope
     public Stream? Open(Uri uri)
     {
         var stream = OpenCore(uri);
-        // SEC12 (F4): MaxDocumentBytes; every stream the scope hands out is seekable (file or buffered network body), so the size is known before any parsing
+        // MaxDocumentBytes; every stream the scope hands out is seekable (file or buffered network body), so the size is known before any parsing
         if (stream != null && Policy.Limits.MaxDocumentBytes is { } max && stream.CanSeek && stream.Length > max)
         {
             stream.Dispose();
@@ -222,7 +222,7 @@ internal sealed class AccessScope
             if (real == null) return File.Exists(uri.LocalPath) ? File.OpenRead(uri.LocalPath) : null;   // unrestricted: as before
             var kind = FileKinds.Classify(real);
             if (kind == FileKind.Missing) return null;
-            // SECTEST1-F1: a FIFO (or other special file) below the root passes the root check and opening it blocks until a writer appears
+            // a FIFO (or other special file) below the root passes the root check and opening it blocks until a writer appears
             if (kind == FileKind.Special) throw new AccessDeniedException($"'{uri}' is not a regular file");
             var stream = new FileStream(real, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (!Unchanged(uri.LocalPath, real)) { stream.Dispose(); throw new AccessDeniedException($"'{uri}' changed while it was being opened"); }

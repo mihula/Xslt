@@ -14,7 +14,7 @@ public sealed class XQueryModuleSource(string text, string? location)
 }
 
 /// <summary>
-/// Finds the modules of an <c>import module</c> declaration (package XQ6). The resolver a host sets on <see cref="XQueryCompiler.ModuleResolver"/> is trusted:
+/// Finds the modules of an <c>import module</c> declaration. The resolver a host sets on <see cref="XQueryCompiler.ModuleResolver"/> is trusted:
 /// it is not subject to the security policy (like <c>DocumentResolver</c>), and it decides what the location hints mean.
 /// </summary>
 public interface IModuleResolver

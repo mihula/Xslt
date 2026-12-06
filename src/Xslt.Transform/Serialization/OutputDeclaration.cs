@@ -25,7 +25,7 @@ internal sealed class OutputCollector
         "indent", "media-type", "normalization-form", "omit-xml-declaration", "standalone", "undeclare-prefixes", "version",
     ];
 
-    /// <summary>The single-valued attributes that exist only in XSLT 3.0 mode (S7).</summary>
+    /// <summary>The single-valued attributes that exist only in XSLT 3.0 mode.</summary>
     internal static readonly string[] SingleValued30 = ["html-version", "item-separator", "json-node-output-method", "allow-duplicate-names", "build-tree", "parameter-document"];
 
     private static IEnumerable<string> Names(bool v30) => v30 ? SingleValued.Concat(SingleValued30) : SingleValued;

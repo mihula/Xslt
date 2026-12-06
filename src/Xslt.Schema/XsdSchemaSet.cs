@@ -8,7 +8,7 @@ namespace Xslt.Schema;
 /// The compiled components of a set of schema documents: global types, element and attribute declarations, groups, attribute groups,
 /// notations and identity constraints. Read-only once built (see <see cref="XsdSchemaSetBuilder"/>), so it can be shared between threads like a
 /// compiled stylesheet. It is the <see cref="ISchemaContext"/> handed to the XPath static context; names that are not found fall back to
-/// the built-in types. The loader (SC3) and the component compilers (SC2, SC4) fill it through the builder.
+/// the built-in types. The loader and the component compilers fill it through the builder.
 /// </summary>
 public sealed class XsdSchemaSet : ISchemaContext, ISchemaNodeValidator
 {
@@ -34,7 +34,7 @@ public sealed class XsdSchemaSet : ISchemaContext, ISchemaNodeValidator
 
     /// <summary>
     /// A set with the components of <paramref name="first"/> and, for names it does not define, those of <paramref name="second"/>
-    /// (SC8: the schemas of a host-supplied set plus the ones <c>xsl:import-schema</c> adds). The components are shared, not copied; a component of
+    /// (the schemas of a host-supplied set plus the ones <c>xsl:import-schema</c> adds). The components are shared, not copied; a component of
     /// <paramref name="second"/> that refers to one of <paramref name="first"/> was resolved when <paramref name="second"/> was compiled.
     /// </summary>
     public static XsdSchemaSet Merge(XsdSchemaSet first, XsdSchemaSet second)

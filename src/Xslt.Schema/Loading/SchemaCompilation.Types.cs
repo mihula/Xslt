@@ -153,7 +153,7 @@ internal sealed partial class SchemaCompilation
         Dictionary<string, string>? shared = null;
         var seen = new HashSet<string>();
         List<string>? patterns = null;
-        fs.PatternTimeout = _options.Security.RegexMatchTimeout;   // RT-09
+        fs.PatternTimeout = _options.Security.RegexMatchTimeout;
         foreach (var f in r.Elements())
         {
             if (f.Name.Namespace != Xs) continue;

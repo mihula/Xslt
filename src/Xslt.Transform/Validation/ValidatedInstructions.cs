@@ -10,8 +10,8 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Validation;
 
 /// <summary>
-/// SC9: wraps the instruction compilers' results. Only a schema-aware compilation whose instruction has an effective validation other than strip gets a
-/// decorator; every other instruction is returned as it is, so the default path compiles and runs exactly as before.
+/// Wraps the instruction compilers' results. Only a schema-aware compilation whose instruction has an effective validation other than strip gets a
+/// decorator; every other instruction is returned as it is, so the default path compiles and runs unchanged.
 /// </summary>
 internal static class ValidationDecorators
 {

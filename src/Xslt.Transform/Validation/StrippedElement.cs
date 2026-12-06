@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Validation;
 
 /// <summary>
-/// SC11a: an element constructor (xsl:element, literal result element) whose effective validation is strip, in a schema-aware compilation. The new element
+/// An element constructor (xsl:element, literal result element) whose effective validation is strip, in a schema-aware compilation. The new element
 /// is xs:untyped and so is everything its content constructs (XSLT 3.0 section 5.7.1: the nodes of the content are copied with the validation of the
 /// constructing instruction), so an <c>xsl:attribute type=</c> or a typed child created inside it loses its annotation. Never created for a
 /// stylesheet without schemas.

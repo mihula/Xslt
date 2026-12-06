@@ -53,7 +53,7 @@ internal sealed class NumberInstruction : Instruction
         _ordinal = cc.OptionalAvt(el, "ordinal", scope);
         _groupingSeparator = cc.OptionalAvt(el, "grouping-separator", scope);
         _groupingSize = cc.OptionalAvt(el, "grouping-size", scope);
-        // XSLT 3.0 (S5b): start-at, a list of integers added to the place markers (the schema accepts the attribute only in 3.0 mode).
+        // XSLT 3.0: start-at, a list of integers added to the place markers (the schema accepts the attribute only in 3.0 mode).
         _startAt = cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 ? cc.OptionalAvt(el, "start-at", scope) : null;   // a 3.0 stylesheet in 2.0 mode (forwards-compatible) ignores it
         if (_startAt is { IsConstant: true } constant && ParseStartAt(constant.Constant) == null)
             throw new XsltStaticException("XTSE0020", $"Invalid start-at '{constant.Constant}' on xsl:number");
@@ -350,7 +350,7 @@ internal sealed class NumberInstruction : Instruction
     {
         if (node is XdmNode xn && xn.Kind != NodeKind.Attribute)
         {
-            // FINDING SECTEST1-F2: the sibling scan below made level="any" without count cubic (4000 siblings: 204 s). Tree nodes are stored in document order, so the previous node is the previous index, skipping attributes.
+            // The sibling scan below made level="any" without count cubic (4000 siblings: 204 s). Tree nodes are stored in document order, so the previous node is the previous index, skipping attributes.
             var doc = xn.Document;
             for (int j = xn.Index - 1; j >= 0; j--)
             {

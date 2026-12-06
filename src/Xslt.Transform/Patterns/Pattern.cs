@@ -218,7 +218,7 @@ internal sealed partial class Pattern
         bool named(QName q) => !string.IsNullOrEmpty(q.Local);
         // element(N, T) / attribute(N, T): priority 0.25 (element(*, T): 0); document-node(element(...)) has the priority of the inner test.
         var test = st.Test.Kind == NodeTestKind.Document && st.Test.ContentTest is { } inner ? inner : st.Test;
-        if (test.Kind is NodeTestKind.SchemaElement or NodeTestKind.SchemaAttribute) return 0.25;   // SC8: schema-element(E) and schema-attribute(A) (XSLT 2.0 section 6.4)
+        if (test.Kind is NodeTestKind.SchemaElement or NodeTestKind.SchemaAttribute) return 0.25;   // Schema-element(E) and schema-attribute(A) (XSLT 2.0 section 6.4)
         if (test.Kind is NodeTestKind.Element or NodeTestKind.Attribute && test.TypeName != null)
             return named(test.Name) ? 0.25 : 0;
         return test.Kind switch
@@ -259,7 +259,7 @@ internal sealed partial class Pattern
                 return (Bit(NodeKind.Element), !string.IsNullOrEmpty(t.Name.Local) ? t.Name : null);
             case NodeTestKind.Attribute:
                 return (Bit(NodeKind.Attribute), !string.IsNullOrEmpty(t.Name.Local) ? t.Name : null);
-            case NodeTestKind.SchemaElement: return (Bit(NodeKind.Element), null);     // SC8: substitution group members have other names
+            case NodeTestKind.SchemaElement: return (Bit(NodeKind.Element), null);     // Substitution group members have other names
             case NodeTestKind.SchemaAttribute: return (Bit(NodeKind.Attribute), null);
             default: return (AllKinds, null);
         }

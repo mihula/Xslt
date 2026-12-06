@@ -4,7 +4,7 @@ using Xslt.XPath.Ast;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C2: xsl:accumulator streamable="yes" (18.2.9, 19.10, docs/streaming-analysis.md 1.9).
+// xsl:accumulator streamable="yes" (18.2.9, 19.10, docs/streaming-analysis.md 1.9).
 internal static partial class StreamabilityPass
 {
     static partial void AnalyzeAccumulatorsCore(PassContext ctx) => new AccumulatorAnalyzer(ctx).Analyze();

@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Validation;
 
 /// <summary>
-/// SC9: the only place of the XSLT engine that calls the schema validator (<c>Xslt.Schema</c>). Every method is <c>NoInlining</c> and takes only
+/// The only place of the XSLT engine that calls the schema validator (<c>Xslt.Schema</c>). Every method is <c>NoInlining</c> and takes only
 /// XPath/XDM types, so a stylesheet that does not validate never loads the assembly. Maps the validator's <c>cvc-*</c> ids to XSLT type errors:
 /// XTTE1510 (strict, invalid), XTTE1512 (strict, no matching top-level declaration), XTTE1515 (lax, invalid), XTTE1540 (<c>type</c>, invalid),
 /// XTTE1545 (attribute type derived from xs:QName/xs:NOTATION), XTTE1555 (document-level ID/IDREF and identity constraints).

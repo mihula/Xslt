@@ -4,7 +4,7 @@ using Xslt.XPath.Ast;
 
 namespace Xslt.XPath.Parsing;
 
-// Direct constructors (package XQ5): XQuery 3.1 section 3.9.1 and the lexical states of A.2.2/A.2.3.
+// Direct constructors: XQuery 3.1 section 3.9.1 and the lexical states of A.2.2/A.2.3.
 // The parser takes over from the token lexer at a '<' that starts a constructor, scans tags, attributes and content character by
 // character, calls ParseExpr after re-seeding the lexer on every '{', and re-seeds the lexer after the construct. Nothing here is
 // reachable unless the language level has the XQuery lexical states; the XPath and XSLT levels never allocate or call any of it.

@@ -1,6 +1,6 @@
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package SEC3 (depth limits; the full policy type comes with SEC4).</summary>
+/// <summary>Compiler options for the nesting depth limits.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

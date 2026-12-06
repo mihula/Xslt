@@ -54,7 +54,7 @@ public static class Probes
 
     internal static XsltTransformation Prepare(string xsl, string xml, SecurityPolicy? policy, bool analyze = false)
     {
-        policy ??= SecurityPolicy.Legacy;   // SEC10a: the library default is Restricted; "no policy" here has always meant the old default
+        policy ??= SecurityPolicy.Legacy;   // The library default is Restricted; "no policy" here has always meant the old default
         var o = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30, Security = SecurityPolicyBuilder.From(policy), EnableStreamabilityAnalysis = analyze };
         var exe = new XsltCompiler(o).Compile(new Uri("file:///test/main.xsl"), new MemoryStream(Encoding.UTF8.GetBytes(xsl)));
         var t = exe.CreateTransformation();
@@ -111,7 +111,7 @@ public static class Probes
         XP("xpath-chain-union", depthOrOk, n => "a" + Rep(" | a", n));
         XP("xpath-chain-dynamic-call", depthOrOk, n => "abs#1" + Rep("(1)", n));
 
-        // ---- RT-13: long left-associative chains that pass the parser's chain budget (so every later recursive pass must cope). Run at 1000 and at 3900 links.
+        // ---- long left-associative chains that pass the parser's chain budget (so every later recursive pass must cope). Run at 1000 and at 3900 links.
         // Each family: XPath main expression, XQuery main expression, XQuery prolog variable initializer, XSLT select/attribute value template/global variable.
         foreach (int links in new[] { 1000, 3900 })
         {
@@ -236,7 +236,7 @@ public static class Probes
             Sheet("<xsl:evaluate xpath=\"'" + Rep("(", n) + "1" + Rep(")", n) + "'\"/>"), "<doc/>", p)));
         // Self test of the runner: this probe overflows the stack on purpose (the child process dies, the parent reports CRASH).
         Add("selftest-crash", "selftest", ["ok"], (n, p) => Classify(() => _ = Overflow(0)), 1);
-        // SEC13 fixed SEC11-F1, F2, F3 and F5: only the self test crashes on purpose. The Known mechanism stays for the next finding.
+        // Only the self test crashes on purpose. The Known mechanism stays for the next finding.
         var known = new Dictionary<string, string> { ["selftest-crash"] = "SELFTEST" };
         // regex-in-run and deep-array-in-run: the same bombs as value-*/regex-nested-groups, but inside an XSLT run (big stack); the array one needs 1 000 000 levels to say anything
         Add("xsl-regex-nested-groups", "parser", depthOrOk, (n, p) => Classify(() => RunXslt(
@@ -246,7 +246,7 @@ public static class Probes
         Add("xsl-deep-array-in-run-1m", "recursion", depthOrOk, (n, p) => Classify(() => RunXslt(
             Sheet($"<xsl:variable name=\"a\" select=\"fold-left(1 to {n}, [], function($a, $i) {{ [$a] }})\"/><xsl:value-of select=\"deep-equal($a, $a), string-length(serialize($a, map{{'method':'json'}})), count(data($a))\"/>"), "<doc/>", p)), 1_000_000);
         string[] slow = ["xml-result-tree-recursion", "xsl-variable-chain", "xsl-global-variable-chain", "xsl-deep-array-in-run-1m", "xsl-regex-nested-groups-3m", "value-map-to-string"];
-        // RT-13: ~270 probes; the quick (default test) run keeps a representative subset at 3900 links, the slow run all of them.
+        // ~270 probes; the quick (default test) run keeps a representative subset at 3900 links, the slow run all of them.
         var rt13Quick = new System.Text.RegularExpressions.Regex(
             "^rt13-(((xpath|xquery|xquery-prolog|xsl-select|xsl-global|xsl-avt)-(plus|plus-err|or|concat|union|simple-map|dynamic-call|path|predicate)-3900)"
             + "|xsl-analysis-[a-z-]+-3900|xsl-pattern-[a-z]+-3900|xsl-usewhen-3900|xsl-streamable-[a-z]+-3900|xsl-test-sort-key-3900|xsl-evaluate-plus-3900"

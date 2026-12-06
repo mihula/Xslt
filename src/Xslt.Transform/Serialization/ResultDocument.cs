@@ -27,7 +27,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         "indent", "media-type", "normalization-form", "omit-xml-declaration", "standalone", "undeclare-prefixes",
     ];
 
-    /// <summary>XSLT 3.0 attribute value templates (S7): the names are the keys of the output parameters.</summary>
+    /// <summary>XSLT 3.0 attribute value templates: the names are the keys of the output parameters.</summary>
     private static readonly (string Attribute, string Key)[] Avt30Attributes =
     [
         ("html-version", "html-version"), ("item-separator", "item-separator"), ("json-node-output-method", "json-node-output-method"),
@@ -80,7 +80,7 @@ internal sealed class ResultDocumentInstruction : Instruction
     public override void Execute(ExecContext ctx, IResultSink output)
     {
         // XSLT 3.0 also allows it where simple content is built (xsl:attribute, xsl:value-of, xsl:comment, ...): its result is not part of that value.
-        output = NodeCopier.Unwrap(output);   // SC9: a validation=preserve wrapper does not change the output state
+        output = NodeCopier.Unwrap(output);   // A validation=preserve wrapper does not change the output state
         bool simpleContent = output is StringSink or Instructions.MessageInstruction.LenientSink && ctx.Run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30;
         if (output is not IFinalResultSink && output is not BufferingSink { FinalOutputState: true } && output is not SequenceSink { FinalOutputState: true } && !simpleContent) // a try or conditional-content buffer keeps the state of the sink it stands for
             throw new XsltDynamicException("XTDE1480", "xsl:result-document is evaluated in temporary output state");
@@ -145,12 +145,12 @@ internal sealed class ResultDocumentInstruction : Instruction
 
         // T11: with EnableStreaming an eligible secondary result is serialized while it is produced (to the host's writer or the file).
         TextWriter? streamed = null;
-        var validation = run.Model.SchemaAware ? Validation.ValidationSpec.ParseAtRun(run.Model, _element) : null;   // SC9: parsed per run from the element, so the instruction carries no field for it
+        var validation = run.Model.SchemaAware ? Validation.ValidationSpec.ParseAtRun(run.Model, _element) : null;   // Parsed per run from the element, so the instruction carries no field for it
         var open = principal || validation is { Validates: true } ? null : run.Transformation.StreamingResultDocumentOpener(run, abs, p, _v30);   // a validated result tree is never streamed
         IFinalResultSink sink = open != null
             ? new GuardedFinalSink(new StreamingResultSink(() => streamed = open(), p), p.ItemSeparator)
             : FinalSinks.Create(p, abs.AbsoluteUri, _v30, run.Model.SchemaAware);
-        sink = FinalSinks.Limit(sink, run.OutputLimit, p.CharacterMap);   // SEC9, R2: the result documents and the principal result share the per-run counter (no wrapper without the limit)
+        sink = FinalSinks.Limit(sink, run.OutputLimit, p.CharacterMap);   // The result documents and the principal result share the per-run counter (no wrapper without the limit)
         string? outerUri = run.ResultUri;
         int outerTemporary = run.TemporaryDepth;
         run.ResultUri = abs.AbsoluteUri;
@@ -168,7 +168,7 @@ internal sealed class ResultDocumentInstruction : Instruction
         }
     }
 
-    /// <summary>SC9: strict, lax or type on xsl:result-document: the result tree is built, validated as a document node (XSLT 3.0 24.4.2) and the validated tree (defaults inserted) is what is serialized.</summary>
+    /// <summary>Strict, lax or type on xsl:result-document: the result tree is built, validated as a document node (XSLT 3.0 24.4.2) and the validated tree (defaults inserted) is what is serialized.</summary>
     private void ExecuteValidated(ExecContext ctx, IResultSink sink, Validation.ValidationSpec validation, bool itemSeparator)
     {
         var buffer = new BufferingSink { FinalOutputState = true };
@@ -184,7 +184,7 @@ internal sealed class ResultDocumentInstruction : Instruction
 
     /// <summary>
     /// The base output URI of a run without one: the current directory at the time of the call. The directory is read on every call (it can change between runs); the Uri built from it is kept
-    /// while the directory string is equal, because building it copied the path about ten times per run (PERF3: about 20 bytes per character of the directory and run, in a loop of tiny transformations
+    /// while the directory string is equal, because building it copied the path about ten times per run (about 20 bytes per character of the directory and run, in a loop of tiny transformations
     /// that made an allocation baseline depend on the length of the working directory of the machine that took it). A single immutable entry, replaced as a whole, so no lock is needed.
     /// </summary>
     internal static Uri DefaultBase

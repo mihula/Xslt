@@ -26,16 +26,16 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
     /// <summary>The declared result type (<c>as</c> on xsl:template), or null.</summary>
     public SeqType? ResultType { get; init; }
 
-    /// <summary>XSLT 3.0 packages (S6): the named template is public or final, so it may be the initial template; set when the package's visibilities are resolved.</summary>
+    /// <summary>XSLT 3.0 packages: the named template is public or final, so it may be the initial template; set when the package's visibilities are resolved.</summary>
     public bool IsPublic { get; set; } = true;
 
-    /// <summary>S6: the package that contains the declaration; its model and global variables are in force while the body runs (null: the stylesheet has one package).</summary>
+    /// <summary>The package that contains the declaration; its model and global variables are in force while the body runs (null: the stylesheet has one package).</summary>
     public Packages.PackageHandle? Owner { get; set; }
 
-    /// <summary>S6: an abstract template that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
+    /// <summary>An abstract template that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
     public bool IsAbstract { get; set; }
 
-    /// <summary>XSLT 3.0 <c>xsl:context-item</c> (S1): the required type of the context item and whether one is required; null when absent.</summary>
+    /// <summary>XSLT 3.0 <c>xsl:context-item</c>: the required type of the context item and whether one is required; null when absent.</summary>
     public Static.ContextItemDeclaration? ContextItem { get; init; }
 
     /// <summary>Runs the body with the given focus. Parameters not passed take their defaults; a missing required parameter is XTDE0700.</summary>
@@ -53,7 +53,7 @@ internal sealed class TemplateRule(QName? name, ParamDeclaration[] parameters, S
         var groups = ContextItem is { Use: Static.ContextItemUse.Absent } ? Grouping.DynamicState.For(run) : null;
         var (savedGroup, savedKey) = groups == null ? default : (groups.CurrentGroup, groups.CurrentGroupingKey);
         if (groups != null) { groups.CurrentGroup = null; groups.CurrentGroupingKey = null; }
-        run.Budget?.Enter();   // SEC12: MaxRecursionDepth (XSEC0002); left in the finally below
+        run.Budget?.Enter();   // MaxRecursionDepth (XSEC0002); left in the finally below
         try
         {
             ParamBinding.Bind(ctx, Params, passed);

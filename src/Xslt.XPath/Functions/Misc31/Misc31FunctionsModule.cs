@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Misc31;
 
 /// <summary>
-/// Work package X5: 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
+/// 3.0/3.1 additions to existing functions and the small new ones. Every entry carries its minimum version, so
 /// XPath 2.0 mode never sees them. fn:random-number-generator is in RandomNumberGenerator.cs.
 /// </summary>
 internal sealed class Misc31FunctionsModule : IFunctionModule
@@ -52,7 +52,7 @@ internal sealed class Misc31FunctionsModule : IFunctionModule
 
         // ---- optional features this engine does not offer. The functions exist (function-lookup finds them) and report the standard
         // "not supported" errors, as F&O 3.1 prescribes for processors without the feature.
-        // XQ8: the loader is a hook (Xslt.XQuery installs one); the default raises FOQM0006.
+        // the loader is a hook (Xslt.XQuery installs one); the default raises FOQM0006.
         r.RegisterFn("load-xquery-module", 1, 2, static (c, a) =>
             a[0].Count == 1 && (a.Length == 1 || (a[1].Count == 1 && a[1][0] is XdmMap))
                 ? c.XQueryLoader.LoadModule(a[0][0].StringValue, a.Length > 1 ? (XdmMap)a[1][0] : null, c)

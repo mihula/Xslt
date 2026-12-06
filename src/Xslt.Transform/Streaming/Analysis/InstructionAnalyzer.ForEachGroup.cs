@@ -4,7 +4,7 @@ using Xslt.XPath.Ast;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C1: xsl:for-each-group (19.8.4, docs/streaming-analysis.md 1.6) and the call-site facts that current-group() needs.
+// xsl:for-each-group (19.8.4, docs/streaming-analysis.md 1.6) and the call-site facts that current-group() needs.
 internal sealed partial class InstructionAnalyzer
 {
     /// <summary>The posture and sweep of the select of the innermost enclosing xsl:for-each-group (grounded motionless when that select is grounded), or null when there is none or it is not known.</summary>

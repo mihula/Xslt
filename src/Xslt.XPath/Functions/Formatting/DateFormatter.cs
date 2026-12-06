@@ -31,7 +31,7 @@ internal static class DateFormatter
     public static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces) =>
         Format(value, picture, language, calendar, place, namespaces, null);
 
-    /// <summary>SECREV2-5: as above; a width modifier or a result longer than <paramref name="maxLength"/> (<c>MaxStringLength</c>) is XSEC0002, before the padding is allocated.</summary>
+    /// <summary>As above; a width modifier or a result longer than <paramref name="maxLength"/> (<c>MaxStringLength</c>) is XSEC0002, before the padding is allocated.</summary>
     internal static string Format(IAtomicValue value, string picture, string? language, string? calendar, string? place, StaticNamespaces? namespaces, long? maxLength)
     {
         var f = value switch
@@ -148,7 +148,7 @@ internal static class DateFormatter
         string pres = comma < 0 ? rest : rest[..comma];
         int? minW = null, maxW = null;
         if (comma >= 0) (minW, maxW) = ParseWidth(rest[(comma + 1)..]);
-        if (maxLength is { } limit && minW is { } wanted && wanted > limit) Security.LimitChecks.String(wanted, limit);   // SECREV2-5
+        if (maxLength is { } limit && minW is { } wanted && wanted > limit) Security.LimitChecks.String(wanted, limit);
 
         // Split the first and second presentation modifiers.
         string first = pres;

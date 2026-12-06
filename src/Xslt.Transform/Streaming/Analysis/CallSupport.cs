@@ -4,12 +4,12 @@ using Range = Xslt.XPath.Ast.Range;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-/// <summary>What a stylesheet function looks like to a call site: the declared types, used for the type-determined operand usages (19.3). Supplied by A5 through <see cref="PostureSweepAnalyzer.FindStylesheetFunction"/>.</summary>
+/// <summary>What a stylesheet function looks like to a call site: the declared types, used for the type-determined operand usages (19.3). Supplied by the function classifier through <see cref="PostureSweepAnalyzer.FindStylesheetFunction"/>.</summary>
 /// <param name="ParameterTypes">The declared parameter types; null entries mean no <c>as</c> attribute (item()*).</param>
 /// <param name="ResultType">The declared result type; null when there is no <c>as</c> attribute.</param>
 internal sealed record UserFunctionInfo(SequenceType?[] ParameterTypes, SequenceType? ResultType);
 
-/// <summary>Where the call being analysed sits, for the rules that depend on more than the call (current-group, accumulator-after); supplied by the instruction analyzer (A4).</summary>
+/// <summary>Where the call being analysed sits, for the rules that depend on more than the call (current-group, accumulator-after); supplied by the instruction analyzer.</summary>
 /// <param name="Select">The posture and sweep of the select expression of the innermost enclosing xsl:for-each-group, or null when there is none or it is not known.</param>
 /// <param name="GroupBodyDirect">No construct between the call and the body of that xsl:for-each-group is a higher-order operand and the focus-setting container of the call is the instruction.</param>
 /// <param name="AccumulatorAfter">The input of the sweep rule of accumulator-after, or null when not known.</param>
@@ -120,7 +120,7 @@ internal static class CallSupport
             NodeTestKind.Comment => UType.Comment,
             NodeTestKind.PI => UType.ProcessingInstruction,
             NodeTestKind.Document => UType.Document,
-            NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // SC8: the schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
+            NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // The schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
             NodeTestKind.Attribute or NodeTestKind.SchemaAttribute => UType.Attribute,
             NodeTestKind.NamespaceNode => UType.Namespace,
             _ => UType.Node,
@@ -129,7 +129,7 @@ internal static class CallSupport
 
     /// <summary>
     /// A best-effort static type of an expression (19.1), used only to decide whether an absorbed operand can have children. It errs towards
-    /// the smaller type, which makes the analysis accept more (an absorbed attribute or text node is an inspection). A1's inference may replace it.
+    /// the smaller type, which makes the analysis accept more (an absorbed attribute or text node is an inspection). A full type inference may replace it.
     /// </summary>
     public static UType EstimateType(Expr e, UType contextType) => Guarded(e) switch
     {
@@ -177,7 +177,7 @@ internal static class CallSupport
             NodeTestKind.Comment => UType.Comment,
             NodeTestKind.PI => UType.ProcessingInstruction,
             NodeTestKind.Document => UType.Document,
-            NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // SC8: the schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
+            NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // The schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
             NodeTestKind.Attribute or NodeTestKind.SchemaAttribute => UType.Attribute,
             NodeTestKind.NamespaceNode => UType.Namespace,
             _ => UType.Node,

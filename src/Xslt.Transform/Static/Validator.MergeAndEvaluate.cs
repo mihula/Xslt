@@ -4,8 +4,8 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Static;
 
-// Work package S5b: its static checks that depend only on the element itself (xsl:merge and its parts, xsl:evaluate, xsl:source-document).
-// Called for every XSLT element after the shared checks (StylesheetValidator.ExtraChecks); see docs/xslt3-plan.md, decision 4.
+// The static checks of merge and evaluate that depend only on the element itself (xsl:merge and its parts, xsl:evaluate, xsl:source-document).
+// Called for every XSLT element after the shared checks (StylesheetValidator.ExtraChecks).
 internal sealed partial class StylesheetValidator
 {
     private void CheckS5b(XElement el, ElementSpec spec)
@@ -113,7 +113,7 @@ internal sealed partial class StylesheetValidator
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (cc.Options.EnableSchemaAwareness && el.Name.LocalName == "source-document")
         {
-            // SC9: xsl:source-document validates the document it reads (xsl:stream and xsl:merge-source stay without validation).
+            // xsl:source-document validates the document it reads (xsl:stream and xsl:merge-source stay without validation).
             if (type != null) { (cc.TypeAttributeUses ??= []).Add(el); return; }
             if (validation != null && validation.Value.Trim() is not ("strict" or "lax" or "preserve" or "strip")) throw Err("XTSE0020", $"The value '{validation.Value}' is not a valid validation value");
             return;

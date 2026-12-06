@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm.Nodes;
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>
-/// Early exit for questions about the first node of a path (performance track item 3, docs/solution-review.md B3): <c>exists(P)</c>, <c>empty(P)</c>,
+/// Early exit for questions about the first node of a path: <c>exists(P)</c>, <c>empty(P)</c>,
 /// <c>head(P)</c> and <c>(P)[1]</c> over a path of predicate-free axis steps stop at the first match instead of building the whole node sequence
 /// (<c>exists(//item)</c> over a million elements allocated 54 MB). Only shapes whose result is independent of evaluation order are taken; everything
 /// else, and every error case (a context item that is not a node, a root that is not a document), falls through to the general evaluator.

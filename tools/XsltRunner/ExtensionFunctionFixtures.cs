@@ -3,7 +3,7 @@ using Xslt.XPath;
 namespace XsltRunner;
 
 /// <summary>
-/// EX7: the host extension functions of the runner's fixture mode (<c>--extension-fixtures</c>) and of the extension-function integration tests
+/// The host extension functions of the runner's fixture mode (<c>--extension-fixtures</c>) and of the extension-function integration tests
 /// (the file is linked into <c>tests/Xslt.Transform.Tests</c>). One namespace, <see cref="Namespace"/>, built through attribute discovery of
 /// <see cref="Functions"/> (the static methods carry <c>[XPathFunction]</c>) plus two typed delegates. The set is immutable and shared.
 /// The runner owns this namespace: it is not one of the vendor namespaces the W3C suite names (the only suite test that needs an extension

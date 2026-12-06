@@ -27,7 +27,7 @@ internal sealed record OutputParameters
     public bool? UndeclarePrefixesRaw { get; init; }
     public bool? ByteOrderMarkRaw { get; init; }
     public string? NormalizationFormRaw { get; init; }
-    // XSLT 3.0 parameters (S7); they stay null in XSLT 2.0 mode.
+    // XSLT 3.0 parameters; they stay null in XSLT 2.0 mode.
     /// <summary>The item-separator; the text <c>#absent</c> means "explicitly absent".</summary>
     public string? ItemSeparatorRaw { get; init; }
     public string? JsonNodeOutputMethodRaw { get; init; }

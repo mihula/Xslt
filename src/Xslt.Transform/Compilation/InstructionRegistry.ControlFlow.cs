@@ -1,10 +1,10 @@
 namespace Xslt.Transform.Compilation;
 
-// Work package S3: control flow (xsl:iterate, xsl:try, conditional content construction, xsl:fork). xsl:message 3.0 is the existing
-// registration in InstructionRegistry.cs (Instructions/Message.cs). See docs/xslt3-plan.md, decision 4.
+// Registers the instructions of control flow (xsl:iterate, xsl:try, conditional content construction, xsl:fork). xsl:message 3.0 is the existing
+// registration in InstructionRegistry.cs (Instructions/Message.cs).
 internal static partial class InstructionRegistry
 {
-    private static void RegisterS3()
+    private static void RegisterControlFlow()
     {
         Instruction("iterate", Iterate.IterateInstruction.Compile);
         Instruction("next-iteration", Iterate.NextIterationInstruction.Compile);

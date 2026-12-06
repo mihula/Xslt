@@ -3,7 +3,7 @@ using Xunit;
 
 namespace XsltRunner.Tests;
 
-/// <summary>P6.2-A0: bucket H runs at level 30 and its failures are "expected fail until P6", not failures or regressions.</summary>
+/// <summary>bucket H runs at level 30 and its failures are "expected fail" (streaming), not failures or regressions.</summary>
 public class StreamingBucketTests
 {
     [Fact]

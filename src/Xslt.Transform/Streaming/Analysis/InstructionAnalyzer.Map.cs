@@ -3,7 +3,7 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C1: xsl:map and xsl:map-entry (19.8.4, docs/streaming-analysis.md 1.6).
+// xsl:map and xsl:map-entry (19.8.4, docs/streaming-analysis.md 1.6).
 internal sealed partial class InstructionAnalyzer
 {
     /// <summary>xsl:map-entry: key absorption, select navigation, content navigation.</summary>

@@ -2,7 +2,7 @@ namespace Xslt.Schema;
 
 public static partial class SchemaErrors
 {
-    /// <summary>Instance validity ids raised by the validator (SC5a). A method, not a field, for the same reason as <c>LoadingEntries</c>.</summary>
+    /// <summary>Instance validity ids raised by the validator. A method, not a field, for the same reason as <c>LoadingEntries</c>.</summary>
     private static SchemaErrorInfo[] ValidationEntries()
     {
         const SchemaErrorFamily F = SchemaErrorFamily.InstanceValidity;

@@ -1,10 +1,10 @@
 namespace Xslt.Transform.Static;
 
-// Work package S7: its XSLT 3.0 element and attribute rows (b.E(..., since30: true) for a new element, a leading '^' on an attribute
-// that is new on an existing element). See docs/xslt3-plan.md, decision 4.
+// The XSLT 3.0 element and attribute rows of serialization (b.E(..., since30: true) for a new element, a leading '^' on an attribute
+// that is new on an existing element).
 internal static partial class XsltSchema
 {
-    private static void RegisterS7(Builder b)
+    private static void RegisterSerialization(Builder b)
     {
         // xsl:output 3.0 (build-tree and item-separator are tagged in the core row; html-version and suppress-indentation stay untagged there, see the comment).
         b.A("output", "^json-node-output-method ^allow-duplicate-names:yn ^parameter-document");

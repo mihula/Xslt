@@ -8,7 +8,7 @@ namespace Xslt.Transform.Tests.Extensions;
 /// <summary>
 /// Integration of host extension functions across XPath, XSLT 2.0 and 3.0, modules and packages, <c>xsl:evaluate</c> visibility,
 /// the streaming fallback, concurrency and security, driven by the runner's <see cref="ExtensionFunctionFixtures"/> (the same functions the runner's
-/// fixture mode and its mini catalog use). The unit-level behaviour of each feature is in the EX0..EX5 test classes next to this one.
+/// fixture mode and its mini catalog use). The unit-level behaviour of each feature is in the other extension test classes next to this one.
 /// </summary>
 public class ExtensionFixtureTests
 {
@@ -167,7 +167,7 @@ public class ExtensionFixtureTests
         Assert.Equal("ABC", Out("<xsl:evaluate xpath=\"'Q{" + Fx + "}upper(&quot;abc&quot;)'\"/>"));
     }
 
-    // ---------------------------------------------------------------- streaming fallback (EX5 end to end)
+    // ---------------------------------------------------------------- streaming fallback (end to end)
 
     private static (string Out, XsltStreamingStatistics Stats) RunStreamed(string sheet, bool streaming, bool analysis = false)
     {

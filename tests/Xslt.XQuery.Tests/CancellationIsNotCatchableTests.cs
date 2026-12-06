@@ -2,12 +2,12 @@ using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
-/// <summary>RT-05 review: a cancelled parse or regex match is an XSEC error that <c>try/catch *</c> cannot catch (as for the XSLT <c>xsl:try</c>), and an XQuery run honours the token in a regex slice.</summary>
-public sealed class Rt05ReviewTests : IDisposable
+/// <summary>A cancelled parse or regex match is an XSEC error that <c>try/catch *</c> cannot catch (as for the XSLT <c>xsl:try</c>), and an XQuery run honours the token in a regex slice.</summary>
+public sealed class CancellationIsNotCatchableTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xq-rt05-" + Guid.NewGuid().ToString("N"));
 
-    public Rt05ReviewTests() => Directory.CreateDirectory(_root);
+    public CancellationIsNotCatchableTests() => Directory.CreateDirectory(_root);
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
 

@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Extensions;
 
 /// <summary>
-/// EX4: what the host of one run (an XSLT transformation) makes available to the extension functions called in it: the cancellation token and budget,
+/// What the host of one run (an XSLT transformation) makes available to the extension functions called in it: the cancellation token and budget,
 /// the per-transformation service provider with its lifetime cache, the policy scope and the message sink. It travels in the dynamic context as a
 /// reserved variable (set only when an extension function set is active, so a run without one allocates and binds nothing) and is read by
 /// <see cref="ExtensionContext"/> and by the call wrapper of the XSLT integration. A run is single-threaded.
@@ -42,7 +42,7 @@ internal sealed class ExtensionRunHost : ISequence
 
     private Dictionary<object, object>? _instances;
 
-    /// <summary>EX2: the per-transformation instance of a host factory registration (the host's factory creates it, once per run).</summary>
+    /// <summary>The per-transformation instance of a host factory registration (the host's factory creates it, once per run).</summary>
     public object GetOrCreate(object key, Func<object> create)
     {
         if (_instances != null && _instances.TryGetValue(key, out var known)) return known;
@@ -57,7 +57,7 @@ internal sealed class ExtensionRunHost : ISequence
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
-/// <summary>EX4: per-call state bound for the duration of one extension call (the call timeout token, the trust flag of the function).</summary>
+/// <summary>Per-call state bound for the duration of one extension call (the call timeout token, the trust flag of the function).</summary>
 internal sealed class ExtensionCallState(CancellationToken token, bool trusted) : ISequence
 {
     void ISequence.Seal() { }

@@ -14,25 +14,25 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     public QName Name { get; } = name;
     public int Precedence { get; } = precedence;
 
-    /// <summary>P6.2-A5: the declared parameter names, types (null: no <c>as</c>) and result type, for the streamability analysis.</summary>
+    /// <summary>the declared parameter names, types (null: no <c>as</c>) and result type, for the streamability analysis.</summary>
     public QName[] ParameterNames { get; } = parameterNames;
     public SeqType?[] ParameterTypes { get; } = parameterTypes;
     public SeqType? ResultType { get; } = resultType;
 
-    /// <summary>P6.2-A5: the <c>streamability</c> attribute as written (trimmed); "unclassified" when absent.</summary>
+    /// <summary>the <c>streamability</c> attribute as written (trimmed); "unclassified" when absent.</summary>
     public string Streamability { get; init; } = "unclassified";
 
-    /// <summary>P6.2-A5: the <c>xsl:function</c> element (the streamability pass analyses its body).</summary>
+    /// <summary>the <c>xsl:function</c> element (the streamability pass analyses its body).</summary>
     public XElement? Element { get; init; }
     public SequenceConstructor Body { get; set; } = SequenceConstructor.Empty;
 
-    /// <summary>XSLT 3.0 (S1, declaration side): the function is <c>public</c> or <c>final</c> and so may be the initial function of a transformation.</summary>
+    /// <summary>XSLT 3.0 (declaration side): the function is <c>public</c> or <c>final</c> and so may be the initial function of a transformation.</summary>
     public bool IsPublic { get; set; }
 
-    /// <summary>S6: the package that contains the declaration (null: the stylesheet has one package).</summary>
+    /// <summary>The package that contains the declaration (null: the stylesheet has one package).</summary>
     public Packages.PackageHandle? Owner { get; set; }
 
-    /// <summary>S6: an abstract function that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
+    /// <summary>An abstract function that no using package overrode; calling it is the dynamic error XTDE3052.</summary>
     public bool IsAbstract { get; set; }
 
     /// <summary>S9b: the declaration has visibility="abstract" (whether or not a using package overrode it).</summary>
@@ -46,7 +46,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
     public ISequence Call(RunState run, ISequence[] args, string argumentError = "XTTE0790") =>
         Memoize ? Maps.FunctionMemo.Call(this, run, args, () => Invoke(run, args, argumentError)) : Invoke(run, args, argumentError);
 
-    /// <summary>XSLT 3.0 (S4): cache="yes" or new-each-time="no": equal arguments give the same result within one transformation.</summary>
+    /// <summary>XSLT 3.0: cache="yes" or new-each-time="no": equal arguments give the same result within one transformation.</summary>
     public bool Memoize { get; init; }
 
     private ISequence Invoke(RunState run, ISequence[] args, string argumentError)
@@ -62,7 +62,7 @@ internal sealed class UserFunction(QName name, QName[] parameterNames, SeqType?[
             var t = ParameterTypes[i];
             dc.SetVariable(ParameterNames[i], t == null ? args[i] : t.Convert(args[i], argumentError == "XTTE0790" && run.Model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? "XPTY0004" : argumentError, $"Argument {i + 1} of {Name}()"));
         }
-        run.Budget?.Enter();   // SEC12: MaxRecursionDepth; after the parameter conversions (which can throw), right before the try that leaves again
+        run.Budget?.Enter();   // MaxRecursionDepth; after the parameter conversions (which can throw), right before the try that leaves again
         var holder = run.Current;
         var savedCurrent = holder.Value;
         var savedTunnel = run.Tunnel;
@@ -87,7 +87,7 @@ internal sealed class FunctionSlot
     /// <summary>S9b: the function that the current winner replaced through <c>xsl:override</c> (what a dynamic <c>function-lookup</c> in the overridden package finds).</summary>
     public UserFunction? Overridden { get; set; }
 
-    /// <summary>EX3: every declaration said <c>override-extension-function="no"</c> and a host function has this name and arity, so the host function is what a call finds.</summary>
+    /// <summary>Every declaration said <c>override-extension-function="no"</c> and a host function has this name and arity, so the host function is what a call finds.</summary>
     public bool HostWins { get; set; }
 }
 
@@ -128,16 +128,16 @@ internal static partial class UserFunctions
             return;
         }
         var slot = new FunctionSlot();
-        // EX3: override-extension-function="no" (or override="no"): a host extension function of the same name and arity wins and the declaration is not callable.
+        // Override-extension-function="no" (or override="no"): a host extension function of the same name and arity wins and the declaration is not callable.
         if (!overrideLibrary && cc.Options.ActiveExtensionFunctions is { } ext && ext.Contains(name, ps.Length)) slot.HostWins = true;
         cc.UserFunctions[key] = slot;
         RegisterSlot(cc, name, ps.Length, slot);
     }
 
-    /// <summary>Makes the function that <paramref name="slot"/> holds callable from the expressions of <paramref name="cc"/> (S6 also does this for the functions that a package acquires from a used package).</summary>
+    /// <summary>Makes the function that <paramref name="slot"/> holds callable from the expressions of <paramref name="cc"/> (packages also do this for the functions that a package acquires from a used package).</summary>
     internal static void RegisterSlot(CompileContext cc, QName name, int arity, FunctionSlot slot)
     {
-        if (slot.HostWins) return;   // EX3: the host function keeps the name
+        if (slot.HostWins) return;   // The host function keeps the name
         cc.Functions.Register(name, arity, (dc, args) =>
         {
             var fn = slot.Winner!;
@@ -168,7 +168,7 @@ internal static partial class UserFunctions
             bodyScope = bodyScope.WithVariable(names[i]);
         }
         var resultType = VariableValue.CompileType(cc, el, bodyScope);
-        bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // S1: the declaration side; S6 gives it its package meaning
+        bool isPublic = el.Attribute("visibility")?.Value.Trim() is "public" or "final";   // The declaration side; package visibility is resolved elsewhere
         var function = new UserFunction(name, names, types, resultType, d.Precedence) { IsPublic = isPublic, DeclaredAbstract = el.Attribute("visibility")?.Value.Trim() == "abstract", Memoize = Maps.FunctionMemo.IsRequested(cc, el), Element = el, Streamability = el.Attribute("streamability")?.Value.Trim() is { Length: > 0 } sa ? sa : "unclassified" };
         function.Body = cc.Body(el.Nodes().Skip(paramElements.Length), bodyScope);
 

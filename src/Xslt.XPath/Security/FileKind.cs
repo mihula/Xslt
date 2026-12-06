@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Xslt.XPath.Security;
 
-/// <summary>What a path names, for <see cref="AccessScope"/>: a read opens a regular file only (SECTEST1-F1: a FIFO below an allowed root blocked the open forever).</summary>
+/// <summary>What a path names, for <see cref="AccessScope"/>: a read opens a regular file only (a FIFO below an allowed root would block the open forever).</summary>
 internal enum FileKind
 {
     /// <summary>No file (missing, or a directory).</summary>

@@ -21,7 +21,7 @@ public sealed record SchemaErrorInfo(string Code, SchemaErrorFamily Family, stri
 /// <summary>
 /// The error code catalogue of the schema package, as <c>XQueryErrors</c> is planned for XQuery: one static table, codes asserted by tests (never messages).
 /// XSD ids are asserted only in the unit tests of this package; the conformance suites assert the XSLT and XPath codes. The table is seeded with the codes the
-/// existing engine already raises for schema constructs and the XSD ids the design names; the implementing tasks (SC2 to SC9) add the rest from the specifications.
+/// existing engine already raises for schema constructs and the XSD ids the design names; the implementing tasks add the rest from the specifications.
 /// </summary>
 public static partial class SchemaErrors
 {
@@ -66,7 +66,7 @@ public static partial class SchemaErrors
         new("XSEC0001", SchemaErrorFamily.Security, "Xslt.Transform security options", "Loading the schema document '{0}' is denied by the security options"),
     ];
 
-    // Tables of the implementing packages are appended here (SC2: simple types; SC3: loader, in Loading/LoadingErrors.cs). The first definition of a code wins.
+    // Tables of the implementing packages are appended here (simple types; loader, in Loading/LoadingErrors.cs). The first definition of a code wins.
     private static readonly SchemaErrorInfo[] AllEntries = IndexAll();
 
     private static readonly Dictionary<string, SchemaErrorInfo> ByCode = AllEntries.ToDictionary(e => e.Code, StringComparer.Ordinal);

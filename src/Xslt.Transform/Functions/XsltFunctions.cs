@@ -14,7 +14,7 @@ internal static class XsltFunctions
 {
     public static FunctionLibrary CreateLibrary(XsltProcessorVersion version = XsltProcessorVersion.Xslt20)
     {
-        // XSLT 3.0 starts from the 3.1 library, so signatures registered on it later (stylesheet functions as function items, S4) are shared by every static context.
+        // XSLT 3.0 starts from the 3.1 library, so signatures registered on it later (stylesheet functions as function items) are shared by every static context.
         var library = (version == XsltProcessorVersion.Xslt30 ? FunctionLibrary.Default31 : FunctionLibrary.Default).Clone();
         Register(library);
         if (version == XsltProcessorVersion.Xslt30) Register30(library);
@@ -37,24 +37,24 @@ internal static class XsltFunctions
         return library;
     }
 
-    /// <summary>The functions that exist only in an XSLT 3.0 processor; one line per work package.</summary>
+    /// <summary>The functions that exist only in an XSLT 3.0 processor; one line per feature area.</summary>
     private static void Register30(FunctionLibrary l)
     {
-        Defined.XsltFunctionSet.RegisterS1(l);
-        Defined.XsltFunctionSet.RegisterS5a(l);
-        Defined.XsltFunctionSet.RegisterS5b(l);   // current-merge-group, current-merge-key
-        Defined.XsltFunctionSet.RegisterS8d(l);   // unparsed-text-lines, stream-available, 2-argument unparsed-entity-*
-        Maps.CopyFunctions.Register(l);   // S4: copy-of, snapshot
-        Defined.XsltFunctionSet.RegisterS8e(l);   // exsl:node-set
+        Defined.XsltFunctionSet.RegisterCore30(l);
+        Defined.XsltFunctionSet.RegisterAccumulators(l);
+        Defined.XsltFunctionSet.RegisterMergeAndEvaluate(l);   // current-merge-group, current-merge-key
+        Defined.XsltFunctionSet.RegisterUnparsedTextLines(l);   // unparsed-text-lines, stream-available, 2-argument unparsed-entity-*
+        Maps.CopyFunctions.Register(l);   // Copy-of, snapshot
+        Defined.XsltFunctionSet.RegisterExslt(l);   // exsl:node-set
     }
 
     private static void Register(FunctionLibrary l)
     {
         l.RegisterFn("current", 0, 0, static (c, _) => Current(c));
         Defined.XsltFunctionSet.Register(l);
-        Grouping.GroupFunctions.Register(l);   // WP-B3
-        Keys.KeyFunction.Register(l);          // WP-B3
-        Serialization.OutputFunctions.Register(l);   // WP-B6: current-output-uri()
+        Grouping.GroupFunctions.Register(l);
+        Keys.KeyFunction.Register(l);
+        Serialization.OutputFunctions.Register(l);   // current-output-uri()
     }
 
     /// <summary>fn:current(): the item that was the context item at the start of the innermost instruction that sets the focus.</summary>

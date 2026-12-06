@@ -96,7 +96,7 @@ internal static class SourceStripper
         if (node.Kind == NodeKind.Text && IsWhitespace(node.StringValue) && node.Parent is { Kind: NodeKind.Element } owner
             && Stripped(owner, rules))
             return null;
-        // SC9: the annotations of a validated source survive the removal of whitespace (the copy keeps them when the source has any).
+        // The annotations of a validated source survive the removal of whitespace (the copy keeps them when the source has any).
         bool annotated = doc.HasTypeAnnotations;
         var tree = annotated ? AnnotationFactory.NewTree(doc.BaseUri, false) : new TreeSink(doc.BaseUri);
         NodeCopier.Copy(new StripFilter(tree, rules), doc.Root, true, annotated);
@@ -112,7 +112,7 @@ internal static class SourceStripper
         return copy.GetNode(node.Index - removedBefore);
     }
 
-    /// <summary>The rules say strip (and no xml:space="preserve"), or the element has a schema type with element-only content (its whitespace text is never significant, whatever xsl:preserve-space says: SC11b).</summary>
+    /// <summary>The rules say strip (and no xml:space="preserve"), or the element has a schema type with element-only content (its whitespace text is never significant, whatever xsl:preserve-space says).</summary>
     private static bool Stripped(INode owner, SourceWhitespaceRules rules)
     {
         var type = (owner as XdmNode)?.TypeAnnotation;

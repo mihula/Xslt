@@ -12,7 +12,7 @@ internal static class RunnerHooks
         dyn.EnvironmentProvider = new ProcessEnvironment();
         dyn.UnparsedTextResolver = new FileTextResolver(env);
         dyn.XmlParser = new XmlHook();
-        // SEC10b: the conformance suites test the functions, not the default policy: they name Permissive (any local file, dynamic code on, no limits) explicitly.
+        // The conformance suites test the functions, not the default policy: they name Permissive (any local file, dynamic code on, no limits) explicitly.
         dyn.Security = Xslt.XPath.SecurityPolicy.Permissive;
         Xslt.Transform.XsltFnTransform.Register(Xslt.XPath.SecurityPolicy.Permissive);
     }

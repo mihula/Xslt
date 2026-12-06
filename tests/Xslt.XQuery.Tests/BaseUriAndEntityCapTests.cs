@@ -3,15 +3,15 @@ using Xslt.XPath;
 namespace Xslt.XQuery.Tests;
 
 /// <summary>
-/// Regression tests for the red-team findings of docs/security-redteam.md that concern XQuery: RT-03 (a base URI declared in the query text, <c>declare base-uri</c> of the
-/// main module or of an imported module, only resolves URIs; the readable roots come from the host) and RT-06 (DTD attribute defaults count against the entity cap).
+/// Hostile input to the XQuery engine: a base URI declared in the query text, <c>declare base-uri</c> of the
+/// main module or of an imported module, only resolves URIs; the readable roots come from the host; and DTD attribute defaults count against the entity cap.
 /// </summary>
-public sealed class RedTeamRegressionTests : IDisposable
+public sealed class BaseUriAndEntityCapTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "rtq-" + Guid.NewGuid().ToString("N"));
     private readonly string _site, _outside;
 
-    public RedTeamRegressionTests()
+    public BaseUriAndEntityCapTests()
     {
         _site = Path.Combine(_root, "site");
         _outside = Path.Combine(_root, "outside");
@@ -52,10 +52,10 @@ public sealed class RedTeamRegressionTests : IDisposable
         [SecurityPolicy.Permissive, "permissive", false],
     ];
 
-    // ================================================================ RT-03: declare base-uri
+    // ================================================================ declare base-uri
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_DeclareBaseUri_DoesNotMoveTheReadRoot(SecurityPolicy policy, string name, bool denied)
+    public void DeclareBaseUri_DoesNotMoveTheReadRoot(SecurityPolicy policy, string name, bool denied)
     {
         string prolog = $"declare base-uri \"{OutsideDir}\"; ";
         Assert.Equal(denied ? "XSEC0001" : "TOP-SECRET-XML", Run(Compiler(policy), prolog + "string(doc('secret.xml'))"));
@@ -70,7 +70,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_APolicyOnTheRunContext_IsBoundToTheHostBaseToo(SecurityPolicy policy, string name, bool denied)
+    public void APolicyOnTheRunContext_IsBoundToTheHostBaseToo(SecurityPolicy policy, string name, bool denied)
     {
         string query = $"declare base-uri \"{OutsideDir}\"; string(doc('secret.xml'))";
         Assert.Equal(denied ? "XSEC0001" : "TOP-SECRET-XML", Run(Compiler(null), query, new XQueryContext { Security = policy }));
@@ -83,7 +83,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Fact]
-    public void RT03_WithoutAHostBaseUri_ADeclaredBaseGivesNoRoot()
+    public void WithoutAHostBaseUri_ADeclaredBaseGivesNoRoot()
     {
         var c = new XQueryCompiler { Security = SecurityPolicy.Restricted };
         Assert.Equal("XSEC0001", Run(c, $"declare base-uri \"{OutsideDir}\"; string(doc('secret.xml'))"));
@@ -91,7 +91,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_ADeclaredBaseBelowTheRoot_StillResolvesAndReads(SecurityPolicy policy, string name, bool denied)
+    public void ADeclaredBaseBelowTheRoot_StillResolvesAndReads(SecurityPolicy policy, string name, bool denied)
     {
         Assert.Equal("sub", Run(Compiler(policy), $"declare base-uri \"{SiteDir}sub/\"; string(doc('b.xml'))"));
         Assert.Equal("sub sub text", Run(Compiler(policy), "declare base-uri \"sub/\"; string(doc('b.xml')), unparsed-text('b.txt')"));
@@ -101,7 +101,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_ModulesCannotBeImportedFromOutsideTheRoot(SecurityPolicy policy, string name, bool denied)
+    public void ModulesCannotBeImportedFromOutsideTheRoot(SecurityPolicy policy, string name, bool denied)
     {
         string viaBase = $"declare base-uri \"{OutsideDir}\"; import module namespace e = 'urn:e' at 'evil.xqm'; e:f()";
         string viaDots = "import module namespace e = 'urn:e' at '../outside/evil.xqm'; e:f()";
@@ -111,7 +111,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_AModuleBelowTheRoot_CannotMoveTheRootEither(SecurityPolicy policy, string name, bool denied)
+    public void AModuleBelowTheRoot_CannotMoveTheRootEither(SecurityPolicy policy, string name, bool denied)
     {
         // its own declare base-uri
         Assert.Equal(denied ? "XSEC0001" : "TOP-SECRET-XML", Run(Compiler(policy), "import module namespace m = 'urn:m' at 'rebase.xqm'; m:f()"));
@@ -125,7 +125,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT03_LoadXQueryModule_LocationHintsStayBelowTheRoot(SecurityPolicy policy, string name, bool denied)
+    public void LoadXQueryModule_LocationHintsStayBelowTheRoot(SecurityPolicy policy, string name, bool denied)
     {
         var withFeature = policy with { Features = policy.Features | SecurityFeatures.LoadXQueryModule };
         string call = "load-xquery-module('urn:e', map { 'location-hints': 'evil.xqm' })?functions?(QName('urn:e', 'f'))?0()";
@@ -137,7 +137,7 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
     [Fact]
-    public void RT03_FileModuleResolver_SetByTheHost_ReadsOnlyBelowTheBaseTheHostNames()
+    public void FileModuleResolver_SetByTheHost_ReadsOnlyBelowTheBaseTheHostNames()
     {
         string viaBase = $"declare base-uri \"{OutsideDir}\"; import module namespace e = 'urn:e' at 'evil.xqm'; e:f()";
         string siteBase = new Uri(Path.Combine(_site, "q.xq")).AbsoluteUri;
@@ -152,10 +152,10 @@ public sealed class RedTeamRegressionTests : IDisposable
     }
 
 
-    // ================================================================ RT-06: DTD attribute defaults
+    // ================================================================ DTD attribute defaults
 
     [Theory, MemberData(nameof(Presets))]
-    public void RT06_Doc_AttributeDefaultsAboveTheEntityCap_AreRefused_AndCatchable(SecurityPolicy policy, string name, bool denied)
+    public void Doc_AttributeDefaultsAboveTheEntityCap_AreRefused_AndCatchable(SecurityPolicy policy, string name, bool denied)
     {
         // 14 KB of input, 4 000 000 characters of attribute values
         File.WriteAllText(Path.Combine(_site, "attdef.xml"), $"<!DOCTYPE r [<!ATTLIST a x CDATA \"{new string('D', 2000)}\">]><r>{string.Concat(Enumerable.Repeat("<a/>", 2000))}</r>");

@@ -3,8 +3,8 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Evaluation;
 
-// XQuery evaluator extension (package XQ0). EvalXQuery dispatches to one stub per area; each package replaces only its own stub file:
-//   XPathEvaluator.Flwor.cs XQ2, XPathEvaluator.Typeswitch.cs / TryCatch.cs / Misc.cs XQ4, XPathEvaluator.Constructors.cs XQ3 and XQ5.
+// XQuery evaluator extension. EvalXQuery dispatches to one file per area:
+//   XPathEvaluator.Flwor.cs (FLWOR), XPathEvaluator.Typeswitch.cs / TryCatch.cs / Misc.cs (typeswitch, try/catch, other forms), XPathEvaluator.Computed.cs / Constructors.cs (constructors).
 internal static partial class XPathEvaluator
 {
     internal static ISequence EvalXQuery(XQueryExpr e, DynamicContext c) => e switch

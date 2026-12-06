@@ -14,7 +14,7 @@ internal readonly record struct InstructionResult(PostureSweep Value, UType Type
 }
 
 /// <summary>
-/// A4: the streamability rules of the instructions (XSLT 3.0 19.8.3, 19.8.4; docs/streaming-analysis.md 1.6). The instruction tree is not compiled into
+/// the streamability rules of the instructions (XSLT 3.0 19.8.3, 19.8.4; docs/streaming-analysis.md 1.6). The instruction tree is not compiled into
 /// a walkable form, so the analyser walks the stylesheet elements directly: a sequence constructor is the general rules over its children (usage
 /// transmission), every instruction follows the general rules with the operand roles of the table in 1.6, and its XPath operands are analysed by the
 /// expression walker (<see cref="PostureSweepAnalyzer"/>) in the focus of the instruction. Instructions whose rules belong to later packages

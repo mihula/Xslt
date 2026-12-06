@@ -56,7 +56,7 @@ public sealed partial class XsltTransformation
     public IList<ISequence> InitialFunctionArguments { get; } = new List<ISequence>();
     /// <summary>Non-tunnel parameters passed to the initial template or to the initial apply-templates.</summary>
     public IDictionary<QName, ISequence> TemplateParameters { get; } = new Dictionary<QName, ISequence>();
-    /// <summary>Tunnel parameters supplied at the initial boundary; visible to tunnel parameters of the initial template rules (consumed once tunnel parameters exist, WP-B2).</summary>
+    /// <summary>Tunnel parameters supplied at the initial boundary; visible to tunnel parameters of the initial template rules (consumed once tunnel parameters exist).</summary>
     public IDictionary<QName, ISequence> TunnelParameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Values of global parameters, by name.</summary>
     public IDictionary<QName, ISequence> Parameters { get; } = new Dictionary<QName, ISequence>();
@@ -76,9 +76,9 @@ public sealed partial class XsltTransformation
     public Func<Uri, TextReader>? UnparsedTextResolver { get; set; }
     /// <summary>Resolves <c>collection()</c>: receives the collection URI (null for the default collection), returns null when unknown.</summary>
     public Func<string?, ISequence?>? CollectionResolver { get; set; }
-    /// <summary>The base output URI against which relative <c>xsl:result-document/@href</c> values are resolved (WP-B6).</summary>
+    /// <summary>The base output URI against which relative <c>xsl:result-document/@href</c> values are resolved.</summary>
     public Uri? BaseOutputUri { get; set; }
-    /// <summary>Receives secondary results of <c>xsl:result-document</c> (not implemented yet, WP-B6).</summary>
+    /// <summary>Receives secondary results of <c>xsl:result-document</c> (not implemented yet).</summary>
     public Action<Uri, XdmResult>? ResultDocumentHandler { get; set; }
     /// <summary>Receives the text of every <c>xsl:message</c>.</summary>
     public Action<string>? MessageHandler { get; set; }
@@ -107,7 +107,7 @@ public sealed partial class XsltTransformation
     /// </summary>
     public CancellationToken CancellationToken { get; set; }
 
-    /// <summary>The budget shared with an enclosing run (for nested runs, SEC9); null: the run creates its own from the policy limits and <see cref="CancellationToken"/>.</summary>
+    /// <summary>The budget shared with an enclosing run (for nested runs); null: the run creates its own from the policy limits and <see cref="CancellationToken"/>.</summary>
     internal XPath.Security.ExecutionBudget? SharedBudget { get; set; }
 
     // Templates recurse on the native stack: run on a pooled thread with a large stack so that deep (but legitimate) recursion works.
@@ -123,7 +123,7 @@ public sealed partial class XsltTransformation
     }
 
     /// <summary>
-    /// The access scope of the running or last run (used to hide its directories in error texts, SEC9). Before a nested run (<see cref="NestingDepth"/> above 0) starts it holds
+    /// The access scope of the running or last run (used to hide its directories in error texts). Before a nested run (<see cref="NestingDepth"/> above 0) starts it holds
     /// the scope of the caller, set by <see cref="InheritAccess"/>: the run then gets the roots of that scope and adds none of its own.
     /// </summary>
     private AccessScope? _access;
@@ -134,14 +134,14 @@ public sealed partial class XsltTransformation
     /// </summary>
     internal void InheritAccess(AccessScope caller) => _access = caller;
 
-    /// <summary>Nesting depth of this run inside <c>fn:transform</c> runs (0 for a top-level run; SEC9, <c>SecurityLimits.MaxNestedTransforms</c>).</summary>
+    /// <summary>Nesting depth of this run inside <c>fn:transform</c> runs (0 for a top-level run; <c>SecurityLimits.MaxNestedTransforms</c>).</summary>
     internal int NestingDepth { get; set; }
 
     private XsltDynamicException RedactedDynamic(XPathErrorException e) => XsltDynamicException.FromXPath(Redacted(e));
 
     private XsltStaticException RedactedStatic(XPathErrorException e) => XsltStaticException.FromXPath(Redacted(e));
 
-    /// <summary>SEC9: with <c>RedactPaths</c> an error that leaves the run carries no absolute host path (the error itself is returned when the policy does not ask).</summary>
+    /// <summary>With <c>RedactPaths</c> an error that leaves the run carries no absolute host path (the error itself is returned when the policy does not ask).</summary>
     private XPathErrorException Redacted(XPathErrorException e)
     {
         if (!Policy.Redaction.RedactPaths) return e;
@@ -164,16 +164,16 @@ public sealed partial class XsltTransformation
         run.Access = NestingDepth > 0
             ? (_access != null ? new AccessScope(_access, policy) : new AccessScope(policy, []))
             : new AccessScope(policy, [_executable.BaseUri, (InitialContextItem as XdmNode)?.BaseUri], BaseOutputUri ?? ResultDocumentInstruction.DefaultBase);
-        run.Access.Budget = run.Budget;   // SEC12 (F9)
+        run.Access.Budget = run.Budget;
         _access = run.Access;
 
-        var extensionHost = CreateExtensionHost(run);   // EX4: null without an active extension function set
+        var extensionHost = CreateExtensionHost(run);   // Null without an active extension function set
         var rules = model.Whitespace;
         IItem? contextNode = InitialContextItem;
-        if (model.StripInputAnnotations && contextNode is XdmNode { Document.HasTypeAnnotations: true } annotated)   // SC8: input-type-annotations="strip"
+        if (model.StripInputAnnotations && contextNode is XdmNode { Document.HasTypeAnnotations: true } annotated)   // Input-type-annotations="strip"
             contextNode = annotated.Document.WithoutAnnotations().GetNode(annotated.Index);
         if (rules != null && contextNode is XdmNode xn) contextNode = SourceStripper.Strip(xn, rules);
-        // xsl:global-context-item (S1): a required item that is missing is XTDE3086, one of the wrong type XTTE0590; use="absent" drops the supplied item.
+        // xsl:global-context-item: a required item that is missing is XTDE3086, one of the wrong type XTTE0590; use="absent" drops the supplied item.
         if (model.GlobalContextItem is { } globalContext) contextNode = globalContext.Apply(contextNode, "the stylesheet", "XTDE3086");
 
         // Document resolution: the user resolver (trusted) with the policy-checked built-in loader as fallback (so the XPath library never
@@ -183,7 +183,7 @@ public sealed partial class XsltTransformation
         var cache = new Dictionary<(string, object?), INode?>();
         run.DocumentResolver = uri =>
         {
-            // S6: the xsl:strip-space declarations are those of the package whose code calls doc() or document().
+            // The xsl:strip-space declarations are those of the package whose code calls doc() or document().
             var active = run.Model.Whitespace;
             if (cache.TryGetValue((uri, active), out var cached)) return cached;
             var n = user?.Invoke(uri) ?? global::Xslt.XPath.Security.DefaultDocumentLoader.Load(uri, access);
@@ -196,7 +196,7 @@ public sealed partial class XsltTransformation
             cache[(uri, active)] = n;
             return n;
         };
-        // The documents of a collection are stripped by the declarations of the package that calls collection() (S6).
+        // The documents of a collection are stripped by the declarations of the package that calls collection().
         var strippedCollections = new Dictionary<(object, object), INode>();
         Func<string?, ISequence?>? CollectionFor(Whitespace.SourceWhitespaceRules? packageRules)
         {
@@ -224,14 +224,14 @@ public sealed partial class XsltTransformation
         DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
         {
             var c = new DynamicContext(item);
-            // LIM4a: one holder for the run; every copy shares it (R3=B). LIM4b: with the loader of the XQuery engine (XQ8; null, one static read, unless the host installed the engine). LIM4c: and the resolvers; still one allocation.
+            // One holder for the run; every copy shares it. With the loader of the XQuery engine (null, one static read, unless the host installed the engine). And the resolvers; still one allocation.
             c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access),
                 run.DocumentResolver, CollectionFor(packageRules), Functions.PolicyTextResolver.Instance);
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
             c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
             c.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
-            c.SetVariable(Grouping.DynamicState.VariableName, dynamicState);   // WP-B3: current group, key indexes
+            c.SetVariable(Grouping.DynamicState.VariableName, dynamicState);   // current group, key indexes
             c.SetVariable(RunHolder.VariableName, new RunHolder(run));
             if (extensionHost != null) c.SetVariable(XPath.Extensions.ExtensionRunHost.VariableName, extensionHost);
             return c;
@@ -241,7 +241,7 @@ public sealed partial class XsltTransformation
         run.GlobalContext = gc;
         RunGlobalContext = gc;
 
-        // XSLT 3.0 packages (S6): the used packages have their own models and global variables (and no global context item); the top-level package is the last.
+        // XSLT 3.0 packages: the used packages have their own models and global variables (and no global context item); the top-level package is the last.
         var packageModels = model.UsedPackages;
         if (packageModels.Count > 0)
         {
@@ -261,7 +261,7 @@ public sealed partial class XsltTransformation
             }
         }
         else InitializeGlobals(run, model, gc, contextNode);
-        // B2: the bindings of the global contexts are complete; with many globals a lookup is one hash probe instead of a walk (no effect below 24 bindings).
+        // the bindings of the global contexts are complete; with many globals a lookup is one hash probe instead of a walk (no effect below 24 bindings).
         if (run.PackageRuntimes != null) foreach (var pr in run.PackageRuntimes) pr.GlobalContext.IndexVariables();
         else gc.IndexVariables();
 
@@ -270,8 +270,8 @@ public sealed partial class XsltTransformation
 
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
         if (RawResult) output = output with { BuildTreeRaw = false };
-        var sink = FinalSinks.Limit(CreatePrincipalSink(model, output), run.OutputLimit, output.CharacterMap);   // SEC5
-        // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (S6; the unnamed mode when it declares none).
+        var sink = FinalSinks.Limit(CreatePrincipalSink(model, output), run.OutputLimit, output.CharacterMap);
+        // The initial mode: #unnamed is the unnamed mode, #default (and no initial mode at all) the default-mode of the package (the unnamed mode when it declares none).
         QName mode = InitialMode is { } im && !(im.Namespace.Length == 0 && im.Local == "#default") ? ModeNames.Normalize(im) : model.Package?.TopDefaultMode ?? ModeNames.Default;
         // No initial template, no initial match selection and no context item: run the default initial template xsl:initial-template (XSLT 3.0 2.3).
         QName? initialTemplate = InitialTemplate;
@@ -328,7 +328,7 @@ public sealed partial class XsltTransformation
         return sink.Complete(output);
     }
 
-    /// <summary>The call-function entry point (S1): calls the public stylesheet function and wraps its result like a sequence constructor result.</summary>
+    /// <summary>The call-function entry point: calls the public stylesheet function and wraps its result like a sequence constructor result.</summary>
     private XdmResult CallInitialFunction(RunState run, StylesheetModel model, QName name)
     {
         var args = InitialFunctionArguments.ToArray();
@@ -337,7 +337,7 @@ public sealed partial class XsltTransformation
         _principalFallback = "initial-function";
         var result = function.Call(run, args, "XPTY0004");
         var output = model.ProcessorVersion == XsltProcessorVersion.Xslt30 ? ParameterDocuments.Apply(model.Output, run) : model.Output;
-        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30, model.SchemaAware), run.OutputLimit, output.CharacterMap);   // SEC5
+        var sink = FinalSinks.Limit(FinalSinks.Create(output, null, model.ProcessorVersion == XsltProcessorVersion.Xslt30, model.SchemaAware), run.OutputLimit, output.CharacterMap);
         foreach (var item in result) sink.Item(item);
         var wrapped = sink.Complete(output);
         wrapped.ResultSequence = result;
@@ -366,7 +366,7 @@ public sealed partial class XsltTransformation
     private static ISequence EvaluateGlobal(RunState run, GlobalVariable g, IItem? contextNode)
     {
         using var inPackage = run.EnterPackage(g.Owner);
-        // Only the top-level package has a global context item (S6).
+        // Only the top-level package has a global context item.
         if (run.PackageRuntimes != null && g.Owner != null && g.Owner.Index != run.PackageRuntimes.Length - 1) contextNode = null;
         var holder = run.Current;
         var saved = holder.Value;

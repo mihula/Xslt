@@ -47,10 +47,10 @@ public sealed class ExtensionContext
     public int ImplicitTimezoneMinutes => _context.ImplicitTimezoneMinutes;
     /// <summary>The service provider of this call: the one the host set on the transformation (<c>XsltTransformation.ServiceProvider</c>) when there is one, else the one of the function set, or null.</summary>
     public IServiceProvider? Services { get { Look(); return _host?.Services ?? _setServices; } }
-    /// <summary>The provider of the function set only (EX2: singleton factories are given this one).</summary>
+    /// <summary>The provider of the function set only (singleton factories are given this one).</summary>
     internal IServiceProvider? SetServices => _setServices;
 
-    /// <summary>EX2: an instance kept for the rest of the run under <paramref name="key"/>; null when there is no run (no host object).</summary>
+    /// <summary>An instance kept for the rest of the run under <paramref name="key"/>; null when there is no run (no host object).</summary>
     internal object? PerTransformation(object key, Func<object> create)
     {
         Look();

@@ -1,6 +1,6 @@
 namespace Xslt.XPath.Security;
 
-/// <summary>SEC7: canonicalisation of local paths and symbolic link / junction resolution, used by <see cref="AccessScope"/> before a prefix test.</summary>
+/// <summary>Canonicalisation of local paths and symbolic link / junction resolution, used by <see cref="AccessScope"/> before a prefix test.</summary>
 internal static class PathGuard
 {
     public static readonly StringComparison Comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;

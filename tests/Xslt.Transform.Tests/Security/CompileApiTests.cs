@@ -6,7 +6,7 @@ using Xslt.Schema;
 
 namespace Xslt.Transform.Tests.Security;
 
-/// <summary>API step 10c: the options snapshot, the compile overload set and the compile-time cancellation token (RT-05).</summary>
+/// <summary>The options snapshot, the compile overload set and the compile-time cancellation token.</summary>
 public class CompileApiTests
 {
     private static readonly string Sheet = T.Body("<out/>");
@@ -106,11 +106,11 @@ public class CompileApiTests
     {
         Assert.Equal(SecurityPolicy.Restricted, SecurityPolicyBuilder.Restricted.Build());
         Assert.Equal(SecurityPolicy.Permissive, SecurityPolicyBuilder.Permissive.Build());
-        Assert.Equal(SecurityPolicy.Legacy, new SecurityPolicyBuilder().Build());   // an empty builder is Legacy, not Restricted (SECREV2-7)
+        Assert.Equal(SecurityPolicy.Legacy, new SecurityPolicyBuilder().Build());   // an empty builder is Legacy, not Restricted
         Assert.NotEqual(SecurityPolicy.Restricted, SecurityPolicy.Legacy);
     }
 
-    /// <summary>SECREV2-7, kept and documented (owner decision 2026-11-20): assigning an empty builder with one tweak replaces the Restricted default by Legacy plus that tweak. Pinned so that a change is a conscious one.</summary>
+    /// <summary>Documented behaviour: assigning an empty builder with one tweak replaces the Restricted default by Legacy plus that tweak. Pinned so that a change is a conscious one.</summary>
     [Fact]
     public void AnEmptyBuilderWithOneTweak_ReplacesTheRestrictedDefault_ByLegacyPlusTheTweak()
     {
@@ -160,7 +160,7 @@ public class CompileApiTests
         Assert.Equal("<out/>", Run(new XsltCompiler(T.Resolver(files)).Compile(new Uri("file:///test/r.xsl"))));
     }
 
-    // ---------------------------------------------------------------- cancellation (RT-05)
+    // ---------------------------------------------------------------- cancellation
 
     private static string? Code(Action a)
     {

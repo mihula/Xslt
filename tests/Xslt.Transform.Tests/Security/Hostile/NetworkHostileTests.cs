@@ -226,7 +226,7 @@ public sealed class NetworkHostileTests : IDisposable
     }
 
     [Fact]
-    public void F9_CancellationToken_AbortsARunBlockedOnTheNetwork()
+    public void CancellationToken_AbortsARunBlockedOnTheNetwork()
     {
         var s = Serve();
         using var cts = new CancellationTokenSource();

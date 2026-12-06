@@ -99,7 +99,7 @@ public sealed class ExtensionFunctionSet
     private bool _dynamicSubsetBuilt;
 
     /// <summary>
-    /// EX6: the part of the set that dynamically evaluated code may call (the functions flagged <c>VisibleInDynamicEvaluation</c>), as <c>xsl:evaluate</c> sees it. Null when no function is
+    /// The part of the set that dynamically evaluated code may call (the functions flagged <c>VisibleInDynamicEvaluation</c>), as <c>xsl:evaluate</c> sees it. Null when no function is
     /// visible, this set when all are. Built once; used by <c>fn:load-xquery-module</c> to decide what a loaded module inherits.
     /// </summary>
     internal ExtensionFunctionSet? DynamicSubset()

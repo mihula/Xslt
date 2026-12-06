@@ -6,15 +6,15 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Serialization31;
 
 /// <summary>
-/// A small standalone serializer for <c>fn:serialize</c> (work package X6): methods xml, xhtml, html, text, json and adaptive over XDM sequences,
-/// maps and arrays. It does not depend on <c>Xslt.Transform</c>; the XSLT serializer keeps its own code until S7 unifies the two.
+/// A small standalone serializer for <c>fn:serialize</c>: methods xml, xhtml, html, text, json and adaptive over XDM sequences,
+/// maps and arrays. It does not depend on <c>Xslt.Transform</c>; the XSLT serializer keeps its own code.
 /// </summary>
 internal static class Serializer31
 {
     /// <summary>Serializes <paramref name="items"/> as text.</summary>
     public static string Serialize(ISequence items, SerializationParameters p) => Serialize(items, p, null);
 
-    /// <summary>SECREV2-3: as above; the xml, xhtml, html and text methods stop at <paramref name="maxLength"/> characters (XSEC0002), counting indentation, and every result is checked against it.</summary>
+    /// <summary>As above; the xml, xhtml, html and text methods stop at <paramref name="maxLength"/> characters (XSEC0002), counting indentation, and every result is checked against it.</summary>
     internal static string Serialize(ISequence items, SerializationParameters p, long? maxLength)
     {
         string r;

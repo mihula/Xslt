@@ -1,7 +1,7 @@
 
 namespace Xslt.XPath.Security;
 
-/// <summary>SEC9: the building blocks of <see cref="SecurityPolicy.NarrowedBy"/>: every setting of the result allows no more than either input.</summary>
+/// <summary>The building blocks of <see cref="SecurityPolicy.NarrowedBy"/>: every setting of the result allows no more than either input.</summary>
 internal static class PolicyNarrowing
 {
     public static UriPolicy Narrow(UriPolicy a, UriPolicy b)

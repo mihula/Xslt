@@ -16,7 +16,7 @@ internal sealed partial class SchemaCompilation
     {
         lock (WordSets)
         {
-            // SECREV2 (suspected): a cache keyed by text that schemas supply must not grow without bound in a long-lived host; the entries are cheap to rebuild.
+            // A cache keyed by text that schemas supply must not grow without bound in a long-lived host; the entries are cheap to rebuild.
             if (!WordSets.TryGetValue(s, out var set))
             {
                 if (WordSets.Count >= MaxWordSets) WordSets.Clear();

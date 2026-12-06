@@ -3,8 +3,8 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Static;
 
-// Work package S9a: the streaming-related static rules that do not need a streamability analysis (they are plain syntactic constraints on
-// the declarations). The streamability analysis itself (XTSE3430 and friends) is not implemented: the engine runs streamable code in memory.
+// The streaming-related static rules that do not need a streamability analysis (they are plain syntactic constraints on
+// the declarations). The streamability analysis (XTSE3430 and friends) is in Streaming/Analysis and runs only when enabled.
 internal sealed partial class StylesheetValidator
 {
     private void CheckS9a(XElement el, ElementSpec spec)

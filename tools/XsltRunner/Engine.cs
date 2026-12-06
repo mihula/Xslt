@@ -25,7 +25,7 @@ public interface IXsltEngine
 /// <param name="Items">The items the invocation delivered, when it delivers a sequence rather than a tree (the initial function); null otherwise.</param>
 public sealed record OutputDocument(INode? Tree, Func<string>? Serializer, ISequence? Items = null);
 
-/// <summary>Everything one transformation needs, in the shape of the public API contract of the plan (WP-A0).</summary>
+/// <summary>Everything one transformation needs, in the shape of the public API contract of the plan.</summary>
 public sealed class TransformRequest
 {
     /// <summary>Base URI of the principal stylesheet module (a file: URI).</summary>
@@ -49,7 +49,7 @@ public sealed class TransformRequest
     /// <summary>The test requires enable_assertions to be absent (satisfied="false"): xsl:assert is not evaluated.</summary>
     public bool DisableAssertions { get; set; }
 
-    /// <summary>Phase 6: run the engine's streamability analysis (XsltCompilerOptions.EnableStreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
+    /// <summary>Runs the engine's streamability analysis (XsltCompilerOptions.EnableStreamabilityAnalysis); set for bucket H tests only (the test expects a streamability error).</summary>
     public bool StreamabilityAnalysis { get; set; }
 
     /// <summary>T9: run with <c>XsltCompilerOptions.EnableStreaming</c> (the second run of the differential gate).</summary>
@@ -70,10 +70,10 @@ public sealed class TransformRequest
     /// <summary>The test requires ambiguous template rule matches to raise XTRE0540 (dependency on-multiple-match="error"); otherwise the engine recovers.</summary>
     public bool FailOnMultipleMatch { get; set; }
 
-    /// <summary>SC7 (<c>--schema</c>): the stylesheet is compiled schema-aware (<c>XsltCompilerOptions.EnableSchemaAwareness</c>). False (the default) leaves the engine untouched.</summary>
+    /// <summary>The stylesheet is compiled schema-aware (<c>XsltCompilerOptions.EnableSchemaAwareness</c>). False (the default) leaves the engine untouched.</summary>
     public bool SchemaAware { get; set; }
 
-    /// <summary>SC7 (<c>--schema</c>): the schemas the environment's <c>stylesheet-import</c> roles name, imported for every stylesheet (<c>XsltCompilerOptions.SchemaSet</c>); null when none.</summary>
+    /// <summary>The schemas the environment's <c>stylesheet-import</c> roles name, imported for every stylesheet (<c>XsltCompilerOptions.SchemaSet</c>); null when none.</summary>
     public Xslt.Schema.XsdSchemaSet? SchemaSet { get; set; }
 
     /// <summary>The library packages that <c>xsl:use-package</c> can find (XSLT 3.0).</summary>

@@ -4,8 +4,8 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
-/// <summary>SEC5: regex budget (XSEC0006), string / sequence limits and the output character limit (XSEC0002) in XSLT; Permissive and no policy change nothing.</summary>
-public sealed class Sec5Tests
+/// <summary>Regex budget (XSEC0006), string / sequence limits and the output character limit (XSEC0002) in XSLT; Permissive and no policy change nothing.</summary>
+public sealed class RegexAndStringLimitTests
 {
     private static string Run(string body, SecurityLimits? limits = null, SecurityPolicy? policy = null)
     {

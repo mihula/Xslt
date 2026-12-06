@@ -6,14 +6,14 @@ using Xslt.XPath;
 namespace Xslt.Transform.Maps;
 
 /// <summary>
-/// Work package S4: the XSLT 3.0 side of <c>as</c> conversion (XSLT 3.0 section 5.4.3, XPath 3.1 section 3.1.5.2) for the types the 2.0 function
+/// the XSLT 3.0 side of <c>as</c> conversion (XSLT 3.0 section 5.4.3, XPath 3.1 section 3.1.5.2) for the types the 2.0 function
 /// conversion rules do not know. <see cref="Variables.SeqType"/> calls it in XSLT 3.0 mode only; the 2.0 path is untouched.
 /// </summary>
 internal static class SeqTypeCoercion
 {
     /// <summary>
     /// Function coercion: every item must be a function item, which is wrapped to the expected signature when it does not already match.
-    /// A coercion failure is XPTY0004 (the XSLT-specific XTTE0780/XTTE0790 no longer exist in 3.0); a value that is not a function item at all
+    /// A coercion failure is XPTY0004 (3.0 has no XSLT-specific XTTE0780/XTTE0790); a value that is not a function item at all
     /// is reported with <paramref name="errorCode"/>.
     /// </summary>
     public static ISequence CoerceFunctions(SequenceType type, ISequence value, string errorCode, string what)

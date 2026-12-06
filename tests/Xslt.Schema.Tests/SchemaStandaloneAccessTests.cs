@@ -7,7 +7,7 @@ using System.Text;
 namespace Xslt.Schema.Tests;
 
 /// <summary>
-/// RS-02 (docs/security-redteam.md): the standalone loaders of <c>Xslt.Schema</c> read through the same <c>AccessScope</c> as <c>xsl:import-schema</c>:
+/// The standalone loaders of <c>Xslt.Schema</c> read through the same <c>AccessScope</c> as <c>xsl:import-schema</c>:
 /// links resolved, network only through the guarded fetcher with a host allow-list, root documents checked, errors redacted.
 /// </summary>
 public sealed class SchemaStandaloneAccessTests : IDisposable

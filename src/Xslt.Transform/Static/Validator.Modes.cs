@@ -4,8 +4,8 @@ using Xslt.Transform.Modes;
 
 namespace Xslt.Transform.Static;
 
-// Work package S2: its static checks that depend only on the element itself. Called for every XSLT element after the shared checks
-// (StylesheetValidator.ExtraChecks); see docs/xslt3-plan.md, decision 4.
+// The static checks of modes that depend only on the element itself. Called for every XSLT element after the shared checks
+// (StylesheetValidator.ExtraChecks).
 internal sealed partial class StylesheetValidator
 {
     private static readonly string[] OnNoMatchValues = ["text-only-copy", "shallow-copy", "deep-copy", "shallow-skip", "deep-skip", "fail"];

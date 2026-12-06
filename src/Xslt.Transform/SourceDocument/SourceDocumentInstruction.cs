@@ -24,7 +24,7 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
         var accumulators = el.Attribute("use-accumulators") is { } ua ? SourceDocumentAccumulators.Parse(ua.Value, scope) : [];
         var instruction = new SourceDocumentInstruction(href, scope.Ns.BaseUri, accumulators, cc.Body(el, scope));
         if (cc.Options.EnableStreaming) instruction.StreamedPath = new Streaming.Execution.StreamedSourceDocument(instruction, el);
-        return cc.Options.EnableSchemaAwareness && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;   // SC9
+        return cc.Options.EnableSchemaAwareness && el.Name.LocalName == "source-document" ? Validation.ValidationDecorators.SourceDocument(cc, el, instruction) : instruction;
     }
 
     /// <summary>T3: the streamed execution of this instruction; null unless <see cref="XsltCompilerOptions.EnableStreaming"/> was on at compile time.</summary>
@@ -36,7 +36,7 @@ internal sealed class SourceDocumentInstruction(Avt href, string baseUri, QName[
 
     public override void Execute(ExecContext ctx, IResultSink output) => Execute(ctx, output, null);
 
-    /// <summary>Runs the instruction; <paramref name="validation"/> (SC9, xsl:source-document with strict, lax or type) validates the document node that is read.</summary>
+    /// <summary>Runs the instruction; <paramref name="validation"/> (xsl:source-document with strict, lax or type) validates the document node that is read.</summary>
     internal void Execute(ExecContext ctx, IResultSink output, Validation.ValidationSpec? validation)
     {
         string uri = href.Evaluate(ctx).Trim();

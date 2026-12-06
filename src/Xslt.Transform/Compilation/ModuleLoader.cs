@@ -16,12 +16,12 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
     private readonly Static.StylesheetValidator _validator = new(cc);
     private int _nextPrecedence;
     private int _nextOrder;
-    /// <summary>S6: greater than zero while an imported module (or a module it includes) is being flattened; xsl:use-package is not allowed there (XTSE3008).</summary>
+    /// <summary>Greater than zero while an imported module (or a module it includes) is being flattened; xsl:use-package is not allowed there (XTSE3008).</summary>
     private int _importDepth;
 
     public List<Declaration> Declarations { get; } = [];
 
-    /// <summary>S6: the root element of the principal module (xsl:stylesheet, xsl:transform or xsl:package), after validation and use-when.</summary>
+    /// <summary>The root element of the principal module (xsl:stylesheet, xsl:transform or xsl:package), after validation and use-when.</summary>
     public XElement? PrincipalRoot { get; private set; }
 
     public void Load(Uri baseUri, Stream stream)
@@ -46,7 +46,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
 
     private XDocument Parse(Uri baseUri, Stream stream)
     {
-        // SECTEST1-F4: every module occurrence is parsed (a module reached twice has its declarations twice), so an include diamond is exponential; the count bounds it.
+        // Every module occurrence is parsed (a module reached twice has its declarations twice), so an include diamond is exponential; the count bounds it.
         if (security.Limits.MaxModuleCount is { } maxModules && ++_moduleCount > maxModules)
             throw new XsltStaticException("XSEC0002", $"The stylesheet loads more than {maxModules} modules through xsl:include and xsl:import (module count limit exceeded)");
         var settings = _access.ReaderSettings();
@@ -54,7 +54,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
         {
             string systemId = baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : baseUri.OriginalString;
             var buffer = new MemoryStream();
-            var budget = options.CompileBudget;   // RT-05: reading, parsing and annotating a module poll the token and the deadline of the compilation (null: neither exists, nothing is wrapped)
+            var budget = options.CompileBudget;   // Reading, parsing and annotating a module poll the token and the deadline of the compilation (null: neither exists, nothing is wrapped)
             global::Xslt.XPath.Security.LimitChecks.CopyToPolling(stream, buffer, budget);
             buffer.Position = 0;
             XDocument doc;
@@ -162,7 +162,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
         return current;
     }
 
-    // ---- XSLT 3.0 (S1): static variables and use-when see the declarations in document order, across xsl:include and xsl:import ----
+    // ---- XSLT 3.0: static variables and use-when see the declarations in document order, across xsl:include and xsl:import ----
 
     private sealed record Preloaded(XDocument Doc, XElement Root, Uri Target, string? Fragment, string Key);
 
@@ -174,7 +174,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
         options.ProcessorVersion != XsltProcessorVersion.Xslt30 ? null : directive => Preload(directive, moduleUri, path);
 
     /// <summary>
-    /// SECTEST1-F3: a chain of xsl:include / xsl:import files that is nested deeper than the stack allows ends in the static error XSEC0002 instead of a process-killing stack overflow
+    /// A chain of xsl:include / xsl:import files that is nested deeper than the stack allows ends in the static error XSEC0002 instead of a process-killing stack overflow
     /// (the chain is walked recursively in three places). The check is a stack-pointer comparison per module.
     /// </summary>
     private static void GuardModuleDepth(List<string> path)
@@ -203,7 +203,7 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
 
     private void LoadModule(XDocument doc, Uri moduleUri, List<string> path, string? fragment = null, XElement? preloadedRoot = null)
     {
-        cc.Options.ThrowIfCancelled();   // RT-05: a compilation can be stopped between modules
+        cc.Options.ThrowIfCancelled();   // A compilation can be stopped between modules
         GuardModuleDepth(path);
         var root = preloadedRoot ?? StylesheetElement(doc, fragment == null ? null : FindById(doc, fragment, moduleUri), Hook(moduleUri, path), allowPackage: path.Count == 1);
         PrincipalRoot ??= root;
@@ -290,11 +290,11 @@ internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy secur
         var root = embedded ?? doc.Root ?? throw new XsltStaticException("XTSE0010", "The stylesheet has no document element");
         StripStylesheetWhitespace(root);
         if (root.Name == XsltNs.Xsl + "stylesheet" || root.Name == XsltNs.Xsl + "transform"
-            || (root.Name == XsltNs.Xsl + "package" && options.ProcessorVersion == XsltProcessorVersion.Xslt30))   // S6: an explicit package
+            || (root.Name == XsltNs.Xsl + "package" && options.ProcessorVersion == XsltProcessorVersion.Xslt30))   // An explicit package
         {
             if (root.Name == XsltNs.Xsl + "package" && !allowPackage)
                 throw new XsltStaticException("XTSE0165", "An xsl:package cannot be included or imported as a stylesheet module");
-            if (root.Attribute("version") == null && !(options.ProcessorVersion == XsltProcessorVersion.Xslt30 && root.Attribute("_version") != null))   // a shadow attribute can supply it (S1)
+            if (root.Attribute("version") == null && !(options.ProcessorVersion == XsltProcessorVersion.Xslt30 && root.Attribute("_version") != null))   // a shadow attribute can supply it
                 throw new XsltStaticException("XTSE0010", $"xsl:{root.Name.LocalName} requires the attribute 'version'");
             _validator.ProcessModule(root, onReference);
             return root;

@@ -13,7 +13,7 @@ public sealed class XPathExpression
 {
     private XPathExpression(string source, Expr ast, StaticContext sc, bool usesResources) { Source = source; Ast = ast; StaticContext = sc; _usesResources = usesResources; }
 
-    /// <summary>SEC10b: true when the expression names a function that reads a resource (<c>fn:doc</c>, <c>fn:unparsed-text*</c>, <c>fn:json-doc</c>, ...) or can look one up by name: only then does an evaluation get a state of its own.</summary>
+    /// <summary>True when the expression names a function that reads a resource (<c>fn:doc</c>, <c>fn:unparsed-text*</c>, <c>fn:json-doc</c>, ...) or can look one up by name: only then does an evaluation get a state of its own.</summary>
     private readonly bool _usesResources;
 
     /// <summary>The XPath text this expression was compiled from.</summary>
@@ -33,7 +33,7 @@ public sealed class XPathExpression
     public static XPathExpression Compile(string xpath, StaticContext? sc = null) => Compile(xpath, sc, CancellationToken.None);
 
     /// <summary>
-    /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="SecurityPolicyException"/>
+    /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token: a cancelled <paramref name="token"/> stops the compilation with <see cref="SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
     /// </summary>
     public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token)
@@ -49,7 +49,7 @@ public sealed class XPathExpression
     }
 
     /// <summary>
-    /// RT-05 review (R5): as the token overload, polling an execution budget, which carries a token and a wall-clock deadline (<c>XSEC0004</c> / <c>XSEC0003</c>); null polls nothing.
+    /// As the token overload, polling an execution budget, which carries a token and a wall-clock deadline (<c>XSEC0004</c> / <c>XSEC0003</c>); null polls nothing.
     /// The stylesheet compiler (with the budget of the compilation) and <c>xsl:evaluate</c> (with the budget of the run) parse through it.
     /// </summary>
     internal static XPathExpression Compile(string xpath, StaticContext? sc, Security.ExecutionBudget? budget)
@@ -82,7 +82,7 @@ public sealed class XPathExpression
     public XdmSequence Evaluate(DynamicContext ctx) => Evaluate(ctx, CancellationToken.None);
 
     /// <summary>
-    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget (SEC10b): <paramref name="token"/> cancels the evaluation (<c>XSEC0004</c>), and a policy on the context that sets
+    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget <paramref name="token"/> cancels the evaluation (<c>XSEC0004</c>), and a policy on the context that sets
     /// <c>MaxSteps</c>, <c>WallClockTimeout</c> or <c>MaxRecursionDepth</c> bounds it (<c>XSEC0003</c>); a context that already has a budget (it belongs to a run) keeps it. Each call gets its own budget.
     /// An expression that reads resources (<c>fn:doc</c> and the like) runs under the context's policy, or without one under the default access rules (files below the directory of the static base URI, no network),
     /// with one document cache for the evaluation. The context itself is not changed.
@@ -127,7 +127,7 @@ public sealed class XPathExpression
         // vars == null: variable check disabled. Extending creates a new set.
         public void Check(Expr e, IReadOnlySet<QName>? vars)
         {
-            // RT-13: a residual deep tree ends in XSEC0002, not a stack overflow; a long left-deep chain (1+1+1+... within the parser's chain budget) is walked iteratively.
+            // a residual deep tree ends in XSEC0002, not a stack overflow; a long left-deep chain (1+1+1+... within the parser's chain budget) is walked iteratively.
             Xdm.StackGuard.CheckExpression();
             if (SpineNext(e) != null && SpineLength(e) > SpineRecursionLimit) { CheckSpine(e, vars); return; }
             switch (e)
@@ -293,7 +293,7 @@ public sealed class XPathExpression
 
         private void CheckOptionalType(SequenceType? t) { if (t != null) CheckItemType(t); }
 
-        /// <summary>XQuery expression forms (XQ9a): the same static checks as the XPath forms (undeclared variables, unknown functions and types), with the XQuery scoping rules.</summary>
+        /// <summary>XQuery expression forms: the same static checks as the XPath forms (undeclared variables, unknown functions and types), with the XQuery scoping rules.</summary>
         private void CheckXQuery(XQueryExpr e, IReadOnlySet<QName>? vars)
         {
             switch (e)
@@ -389,7 +389,7 @@ public sealed class XPathExpression
             if (t.AtomicType is { } name && !AtomicTypes.IsKnownItemType(name, sc.LanguageVersion >= XPathLanguageVersion.XPath31)
                 && !(AtomicTypes.TryResolveSchemaType(name, sc.Schema, out var userType) && AtomicTypes.IsAtomicOrUnionType(userType)))   // an atomic or union type of the in-scope schema
                 throw new XPathStaticException("XPST0051", $"Unknown atomic type {name}");
-            // SC11c: a union type that restricts another union or has a list type among its members is not a usable item type.
+            // a union type that restricts another union or has a list type among its members is not a usable item type.
             if (t.AtomicType is { } un && sc.LanguageVersion == XPathLanguageVersion.XQuery31 && sc.Schema.IsSchemaAware && AtomicTypes.TryResolveSchemaType(un, sc.Schema, out var union) && AtomicTypes.IsUnsupportedUnion(union))
                 throw new XPathStaticException("XPST0051", $"The union type {un} restricts another union type or has a list type among its members");
             if (t.KindNodeTest is { } nodeTest) CheckNodeTestType(nodeTest);
@@ -411,7 +411,7 @@ public sealed class XPathExpression
         {
             if (!sc.Schema.IsSchemaAware)
             {
-                // XQuery (XQ9a): without an imported schema only the built-in types are in scope; any other type name is XPST0008.
+                // XQuery: without an imported schema only the built-in types are in scope; any other type name is XPST0008.
                 if (sc.LanguageVersion == XPathLanguageVersion.XQuery31)
                 {
                     if (test.TypeName is { } builtin && !IsBuiltInSchemaType(builtin))

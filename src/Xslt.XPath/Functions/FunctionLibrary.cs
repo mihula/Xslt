@@ -30,7 +30,7 @@ internal sealed class FunctionLibrary
     /// <summary>The XPath 2.0 core functions and xs: constructors, byte for byte the pre-3.x table. Treat as read-only.</summary>
     public static FunctionLibrary Default20 => Lib20.Value;
 
-    /// <summary>The XPath 3.1 library: the 2.0 table plus the modules of the later work packages. Treat as read-only.</summary>
+    /// <summary>The XPath 3.1 library: the 2.0 table plus the XPath 3.1 modules. Treat as read-only.</summary>
     public static FunctionLibrary Default31 => Lib31.Value;
 
     /// <summary>Shared library with the XPath 2.0 core functions and xs: constructors (same as <see cref="Default20"/>). Treat as read-only.</summary>
@@ -97,7 +97,7 @@ internal sealed class FunctionLibrary
 
     /// <summary>
     /// Declares the parameter and result types of a registered function so that a function item made from it (<c>f#n</c>, <c>function-lookup</c>)
-    /// answers type tests and coerces its arguments (work package X4 registers the F&amp;O signature table here).
+    /// answers type tests and coerces its arguments (the F&amp;O signature table is registered here).
     /// </summary>
     internal FunctionLibrary RegisterSignature(QName name, int arity, FunctionSignature signature)
     {

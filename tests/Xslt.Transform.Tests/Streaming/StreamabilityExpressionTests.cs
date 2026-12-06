@@ -9,9 +9,9 @@ using Xunit;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// P6.2-A1: the expression rules of XSLT 3.0 19.8.8 (all but paths and calls) and the 19.1 static type inference. The expressions are parsed
+/// the expression rules of XSLT 3.0 19.8.8 (all but paths and calls) and the 19.1 static type inference. The expressions are parsed
 /// and handed to the analyser directly, so the streamed operands are the context item (its posture is the chosen focus) and variables standing
-/// for streaming parameters, which keeps these tests independent of the path (A2) and call (A3) rules. The H tests each rule serves are named
+/// for streaming parameters, which keeps these tests independent of the path and call rules. The H tests each rule serves are named
 /// in the comments (the full tests also need the later steps).
 /// </summary>
 public class StreamabilityExpressionTests
@@ -283,7 +283,7 @@ public class StreamabilityExpressionTests
     [Fact]
     public void Intersect_AndExcept_FollowTheUnionRule()
     {
-        Accepts("$s intersect $s", StridingMotionless);   // relaxed in P6.3-C1 (si-group-055)
+        Accepts("$s intersect $s", StridingMotionless);   // accepted (si-group-055)
         Accepts("$s except $g", StridingMotionless);
         Rejects("$cl intersect $s", "sx-IntersectExpr");
         Rejects("$s except $cl", "sx-ExceptExpr");
@@ -394,7 +394,7 @@ public class StreamabilityExpressionTests
     [Fact]
     public void Quantified_StreamedInExpression_IsFreeranging()
     {
-        // Relaxed in P6.2-A4 (streamable-100..102 are streamable in practice): a streamed `in` of some/every is accepted, not reported.
+        // A streamed `in` of some/every is accepted, not reported.
         Assert.True(RunV("some $x in $s satisfies 1").Result.IsUnknown);
         Assert.True(RunV("every $a in 1 to 2, $b in $cr satisfies 1").Violations.IsEmpty);
     }

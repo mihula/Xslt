@@ -6,9 +6,9 @@ using Range = Xslt.XPath.Ast.Range;
 namespace Xslt.Transform.Streaming.Analysis;
 
 /// <summary>
-/// Syntactic helpers of the path rules (A2): traversal of the AST (it has no visitor), the focus-dependent function list, and a deliberately small
+/// Syntactic helpers of the path rules: traversal of the AST (it has no visitor), the focus-dependent function list, and a deliberately small
 /// static type inference (<see cref="TypeOf"/>) covering what the path, step and filter rules need. <see cref="UType.Any"/> means "not known":
-/// callers treat it as undecidable (accepted), never as a violation. A1's full inference (19.1) may replace <see cref="TypeOf"/>.
+/// callers treat it as undecidable (accepted), never as a violation. A full inference (19.1) may replace <see cref="TypeOf"/>.
 /// </summary>
 internal static class PathExprInfo
 {

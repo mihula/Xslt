@@ -1,6 +1,6 @@
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package S9b.</summary>
+/// <summary>Compiler options for package version selection.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Output;
 
 /// <summary>
-/// SC9, <c>validation="preserve"</c>: the nodes that the content of the instruction copies implicitly (items of a sequence constructor) keep their type
+/// The nodes that the content of the instruction copies implicitly (items of a sequence constructor) keep their type
 /// annotations. Only the direct content of the instruction is affected (<paramref name="contentDepth"/> open elements below the wrapper: 1 inside an
 /// element the instruction creates, 0 for a document node): items pushed inside an element that a nested instruction starts through this wrapper go
 /// to <paramref name="inner"/> as they are, which strips them (the default of the nested instruction; a nested <c>preserve</c> has a wrapper of its own).

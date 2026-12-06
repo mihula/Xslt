@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm.Streaming;
 
 namespace Xslt.XPath.Tests.Streaming;
 
-/// <summary>RT-05-R7: the pooled char buffers of a <see cref="StreamingCursor"/> hold document text; they go back to the shared pool cleared.</summary>
+/// <summary>The pooled char buffers of a <see cref="StreamingCursor"/> hold document text; they go back to the shared pool cleared.</summary>
 public class StreamingCursorPoolTests
 {
     private static bool PoolHolds(string marker, params int[] sizes)

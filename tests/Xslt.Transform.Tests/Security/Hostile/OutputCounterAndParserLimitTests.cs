@@ -4,22 +4,22 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// Regression tests of brief steps 4d and 4e and red-team findings RT-09 to RT-12 (docs/security-decision-brief.md section 5, docs/security-redteam.md):
-/// R2 (one output counter per run), RT-10 (character map), RT-11, RT-09, RT-12, S3, S5. Each has a Permissive (unchanged) counterpart.
+/// Regression tests of the output counter, the character map, schema pattern facets, redaction and parse-xml-fragment:
+/// one output counter per run, character map, parse-xml-fragment, pattern facets, redaction of directories with spaces. Each has a Permissive (unchanged) counterpart.
 /// </summary>
 [Collection("Timing")]
-public sealed class RedTeamStep4Tests
+public sealed class OutputCounterAndParserLimitTests
 {
     private static SecurityPolicy WithOutputLimit(long max) => H.Limited(l => l with { MaxOutputCharacters = max });
 
-    // ================================================================ R2: one counter per run
+    // ================================================================ one counter per run
 
     private static string TwoDocuments(int each) =>
         H.Sheet($"<xsl:result-document href=\"a.xml\"><a><xsl:value-of select=\"string-join((1 to {each}) ! 'x')\"/></a></xsl:result-document>"
               + $"<xsl:result-document href=\"b.xml\"><b><xsl:value-of select=\"string-join((1 to {each}) ! 'x')\"/></b></xsl:result-document><p/>");
 
     [Fact]
-    public void R2_TwoResultDocuments_ShareOneCounter()
+    public void TwoResultDocuments_ShareOneCounter()
     {
         var got = new List<string>();
         void Setup(XsltTransformation t) => t.ResultDocumentHandler = (uri, _) => got.Add(uri.AbsoluteUri);
@@ -32,7 +32,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void R2_ResultDocumentAndPrincipalResult_ShareOneCounter()
+    public void ResultDocumentAndPrincipalResult_ShareOneCounter()
     {
         string xsl = H.Sheet("<xsl:result-document href=\"a.xml\"><a><xsl:value-of select=\"string-join((1 to 600) ! 'x')\"/></a></xsl:result-document><p><xsl:value-of select=\"string-join((1 to 600) ! 'y')\"/></p>");
         void Setup(XsltTransformation t) => t.ResultDocumentHandler = (_, _) => { };
@@ -41,14 +41,14 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void R2_Permissive_NoCounter_Unchanged()
+    public void Permissive_NoCounter_Unchanged()
     {
         var got = new List<string>();
         Assert.Equal("ok", H.Code(TwoDocuments(20_000), SecurityPolicy.Permissive, setup: t => t.ResultDocumentHandler = (uri, _) => got.Add(uri.AbsoluteUri)));
         Assert.Equal(2, got.Count);
     }
 
-    // ================================================================ RT-10: character map
+    // ================================================================ character map
 
     private const string MapDecl = "<xsl:character-map name=\"m\"><xsl:output-character character=\"x\" string=\"{0}\"/></xsl:character-map><xsl:output use-character-maps=\"m\"/>";
 
@@ -56,7 +56,7 @@ public sealed class RedTeamStep4Tests
         H.Sheet($"<out><xsl:value-of select=\"string-join((1 to {count}) ! 'x')\"/></out>", string.Format(MapDecl, replacement));
 
     [Fact]
-    public void RT10_CharacterMap_CannotMultiplyPastTheLimit()
+    public void CharacterMap_CannotMultiplyPastTheLimit()
     {
         string big = H.Rep("A", 1000);
         Assert.Equal("XSEC0002", H.Code(MapSheet(big), WithOutputLimit(5000)));
@@ -66,13 +66,13 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT10_CharacterMap_WithinTheLimit_Works()
+    public void CharacterMap_WithinTheLimit_Works()
     {
         Assert.Contains(H.Rep("AB", 100) + "</out>", H.Out(MapSheet("AB", 100), WithOutputLimit(5000)));
     }
 
     [Fact]
-    public void RT10_CharacterMap_NonBmpKeyIsCountedOnce()
+    public void CharacterMap_NonBmpKeyIsCountedOnce()
     {
         string xsl = H.Sheet("<out><xsl:value-of select=\"string-join((1 to 100) ! '&#x1F600;')\"/></out>", "<xsl:character-map name=\"m\"><xsl:output-character character=\"&#x1F600;\" string=\"" + H.Rep("A", 100) + "\"/></xsl:character-map><xsl:output use-character-maps=\"m\"/>");
         Assert.Equal("XSEC0002", H.Code(xsl, WithOutputLimit(5000)));
@@ -80,13 +80,13 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT10_Permissive_Unchanged()
+    public void CharacterMap_Permissive_Unchanged()
     {
         string text = H.Out(MapSheet(H.Rep("A", 1000)), SecurityPolicy.Permissive);
         Assert.True(text.Length > 900_000);
     }
 
-    // ================================================================ RT-09: schema pattern facets
+    // ================================================================ schema pattern facets
 
     private static string PatternSheet(string pattern) =>
         "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"" + H.Xsl + "\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:m=\"urn:m\" exclude-result-prefixes=\"m xs\">"
@@ -107,7 +107,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT09_PatternFacet_HonoursTheRegexTimeout()
+    public void PatternFacet_HonoursTheRegexTimeout()
     {
         var policy = H.Limited(l => l with { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) });
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -116,7 +116,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT09_PatternFacet_FastPatternUnderTimeout_Works()
+    public void PatternFacet_FastPatternUnderTimeout_Works()
     {
         var policy = H.Limited(l => l with { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) });
         Assert.Contains("false", RunSchema(PatternSheet("a+b"), policy));
@@ -124,7 +124,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT09_Permissive_PatternFacetUnchanged()
+    public void Permissive_PatternFacetUnchanged()
     {
         // no timeout is set under Permissive: a harmless pattern gives the same answers as before
         Assert.Contains("false", RunSchema(PatternSheet("a+b"), SecurityPolicy.Permissive));
@@ -135,7 +135,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT09_StandaloneSchemaCompiler_HonoursTheTimeout()
+    public void StandaloneSchemaCompiler_HonoursTheTimeout()
     {
         const string xsd = "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" targetNamespace=\"urn:m\"><xs:simpleType name=\"t\"><xs:restriction base=\"xs:string\"><xs:pattern value=\"(a+)+b\"/></xs:restriction></xs:simpleType></xs:schema>";
         var compiler = new Xslt.Schema.XsdSchemaCompiler { Security = new Xslt.Schema.SchemaSecurityOptions { RegexMatchTimeout = TimeSpan.FromMilliseconds(200) } };
@@ -150,7 +150,7 @@ public sealed class RedTeamStep4Tests
     // ================================================================ S1: the values of Restricted
 
     [Fact]
-    public void S1_RestrictedValues()
+    public void RestrictedValues()
     {
         var l = SecurityPolicy.Restricted.Limits;
         Assert.Equal(100_000_000, l.MaxSteps);
@@ -165,7 +165,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void S1_Restricted_StopsTheRunawayShapes()
+    public void Restricted_StopsTheRunawayShapes()
     {
         // a range above the sequence limit, a string above the string limit and a step loop are all refused by the preset alone
         Assert.Equal("XSEC0002", H.Code(H.Sheet("<xsl:value-of select=\"count(1 to 20000000)\"/>"), SecurityPolicy.Restricted));
@@ -176,7 +176,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void S1_Restricted_IntegerProductCap()
+    public void Restricted_IntegerProductCap()
     {
         var big = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 2_000_000, Xslt.XPath.Xdm.XsType.Integer);   // about 602 000 digits
         var ok = new Xslt.XPath.Xdm.XsBigInteger(System.Numerics.BigInteger.One << 1_000_000, Xslt.XPath.Xdm.XsType.Integer);    // about 301 000 digits
@@ -190,7 +190,7 @@ public sealed class RedTeamStep4Tests
     // ================================================================ S3: entity-cap errors stay catchable; the retry loop ends in the budget
 
     [Fact]
-    public void S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003()
+    public void RetryingAHostileDocument_InsideTry_EndsInXSEC0003()
     {
         using var tree = new H.TempTree();
         var sb = new System.Text.StringBuilder("<?xml version=\"1.0\"?><!DOCTYPE lolz [<!ENTITY lol \"lollollollollollollollollollol\">");
@@ -212,7 +212,7 @@ public sealed class RedTeamStep4Tests
     // ================================================================ S5: dynamic code sees public and final functions only
 
     [Fact]
-    public void S5_EvaluateUnderRestrictedWithDynamic_SeesPublicAndFinalNotPrivate()
+    public void EvaluateUnderRestrictedWithDynamic_SeesPublicAndFinalNotPrivate()
     {
         string fn(string visibility) => $"<xsl:function name=\"f:sq\" {visibility}><xsl:param name=\"x\"/><xsl:sequence select=\"$x * $x\"/></xsl:function>";
         string body = "<out><xsl:evaluate xpath=\"'f:sq(5)'\"/></out>";
@@ -225,7 +225,7 @@ public sealed class RedTeamStep4Tests
         Assert.Contains("25", H.Out(H.Sheet(body, fn("visibility=\"public\"")), SecurityPolicy.Permissive));
     }
 
-    // ================================================================ RT-12: redaction of directories with spaces
+    // ================================================================ redaction of directories with spaces
 
     [Theory]
     [InlineData(@"C:\data\my site dir", @"cannot retrieve 'file:///C:/data/my site dir/nested dir/none.txt'")]
@@ -233,7 +233,7 @@ public sealed class RedTeamStep4Tests
     [InlineData(@"C:\data\my site dir", @"cannot retrieve 'C:\data\my site dir\nested dir\none.txt'")]
     [InlineData(@"C:\data\my site dir\", @"cannot retrieve 'C:/data/my site dir/nested dir/none.txt'")]
     [InlineData(@"C:\DATA\My Site Dir", @"cannot retrieve 'file:///c:/data/my site dir/nested dir/none.txt'")]
-    public void RT12_RedactorHidesRootsInEverySpelling(string root, string text)
+    public void RedactorHidesRootsInEverySpelling(string root, string text)
     {
         if (!OperatingSystem.IsWindows()) return;   // drive paths are Windows paths
         string redacted = PathRedactor.Redact(text, [root]);
@@ -243,14 +243,14 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT12_RedactorWithoutRoots_IsAsBefore()
+    public void RedactorWithoutRoots_IsAsBefore()
     {
         Assert.Equal("a [redacted]/x.xml b", PathRedactor.Redact("a file:///C:/dir/x.xml b"));
         Assert.Equal("nothing here", PathRedactor.Redact("nothing here"));
     }
 
     [Fact]
-    public void RT12_ErrorsInADirectoryWithSpaces_NameNoHostPath()
+    public void ErrorsInADirectoryWithSpaces_NameNoHostPath()
     {
         using var tree = new H.TempTree();
         tree.File("my site dir/nested dir/keep.txt", "x");
@@ -274,12 +274,12 @@ public sealed class RedTeamStep4Tests
         catch (XPathErrorException e) { return e.ErrorCode + ": " + e.Message; }
     }
 
-    // ================================================================ RT-11: parse-xml-fragment
+    // ================================================================ parse-xml-fragment
 
     private const string Fragment = "count(parse-xml-fragment(string-join((1 to 5000) ! '&lt;a/&gt;'))//*)";
 
     [Fact]
-    public void RT11_ParseXmlFragment_HonoursMaxNodes()
+    public void ParseXmlFragment_HonoursMaxNodes()
     {
         string xsl = H.Sheet($"<xsl:value-of select=\"{Fragment}\"/>");
         var small = H.Limited(l => l with { MaxNodes = 100 });
@@ -290,7 +290,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT11_ParseXmlFragment_HonoursMaxStringLength()
+    public void ParseXmlFragment_HonoursMaxStringLength()
     {
         string xsl = H.Sheet("<xsl:value-of select=\"count(parse-xml-fragment(string-join((1 to 5) ! '&lt;a&gt;text&lt;/a&gt;'))//*)\"/>");
         Assert.Equal("XSEC0002", H.Code(xsl, H.Limited(l => l with { MaxStringLength = 20 })));
@@ -298,7 +298,7 @@ public sealed class RedTeamStep4Tests
     }
 
     [Fact]
-    public void RT11_Permissive_Unchanged()
+    public void ParseXmlFragment_Permissive_Unchanged()
     {
         string xsl = H.Sheet($"<xsl:value-of select=\"{Fragment}\"/>");
         Assert.EndsWith("5000", H.Out(xsl, SecurityPolicy.Permissive));

@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Maps;
 
 /// <summary>
-/// Work package S4: how maps, arrays and other function items behave where XSLT turns a sequence into content. Arrays are flattened (their
+/// how maps, arrays and other function items behave where XSLT turns a sequence into content. Arrays are flattened (their
 /// members take their place); a map or any other function item cannot be added to a tree (XTDE0450) and has no atomized value (FOTY0013).
 /// None of these items can arise in XSLT 2.0 mode, so the 2.0 paths through the sinks are unchanged.
 /// </summary>

@@ -9,7 +9,7 @@ namespace Xslt.Transform.Compilation;
 /// <summary>
 /// A text node under <c>expand-text="yes"</c> (XSLT 3.0 section 5.7.2): literal text with <c>{expression}</c> parts. Every expression is
 /// evaluated like <c>xsl:value-of</c> with a single space as separator; <c>{{</c> and <c>}}</c> stand for the brackets, an empty
-/// expression (also one made of comments only) is the empty string. Work package S1.
+/// expression (also one made of comments only) is the empty string.
 /// </summary>
 internal sealed class TextValueTemplate(object[] parts, bool disableEscaping) : Instruction
 {

@@ -13,10 +13,10 @@ internal sealed class AttributeSetPart(QName[] uses, Instruction[] attributes, i
     public Instruction[] Attributes { get; } = attributes;
     public int Precedence { get; } = precedence;
 
-    /// <summary>S6: the package that contains the declaration (null: the stylesheet has one package).</summary>
+    /// <summary>The package that contains the declaration (null: the stylesheet has one package).</summary>
     public Packages.PackageHandle? Owner { get; set; }
 
-    /// <summary>S6: part of an abstract attribute set that no using package overrode; applying it is the dynamic error XTDE3052.</summary>
+    /// <summary>Part of an abstract attribute set that no using package overrode; applying it is the dynamic error XTDE3052.</summary>
     public bool IsAbstract { get; set; }
 }
 

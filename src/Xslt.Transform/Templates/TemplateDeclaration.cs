@@ -35,7 +35,7 @@ internal static class TemplateDeclaration
 
         // Leading xsl:param children are the template's parameters; each default may refer to the earlier ones.
         var children = el.Nodes().ToList();
-        var contextItem = Static.ContextItemDeclaration.CompileLeading(cc, el, scope, children, name != null, match != null);   // S1
+        var contextItem = Static.ContextItemDeclaration.CompileLeading(cc, el, scope, children, name != null, match != null);
         var parameters = new List<ParamDeclaration>();
         int idx = 0;
         var bodyScope = scope;

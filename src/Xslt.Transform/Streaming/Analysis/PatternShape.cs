@@ -7,7 +7,7 @@ namespace Xslt.Transform.Streaming.Analysis;
 internal enum Tri { No, Yes, Unknown }
 
 /// <summary>
-/// The shape rules of patterns (XSLT 3.0 19.8.10, docs/streaming-analysis.md 1.8), exposed for the template rule (A4) and shared with the
+/// The shape rules of patterns (XSLT 3.0 19.8.10, docs/streaming-analysis.md 1.8), exposed for the template rule and shared with the
 /// scanning expression test of paths (19.8.8.8: a scanning expression is a relative path that is, syntactically, a motionless pattern).
 /// A pattern is motionless iff it contains no rooted path (a path rooted at a function call or variable; a leading <c>/</c> or <c>//</c> is fine), every
 /// top-level predicate is non-positional and motionless when assessed with context posture striding, and no variable reference is bound to a

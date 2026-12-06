@@ -41,7 +41,7 @@ internal sealed class FacetSet
     public int? FractionDigits { get; set; }
     /// <summary>Names of the facets declared <c>fixed="true"</c> (their value cannot be changed by further restriction).</summary>
     public HashSet<string> Fixed { get; } = [];
-    /// <summary>RT-09: the match time limit the schema loader sets for the <see cref="Patterns"/> (null: none).</summary>
+    /// <summary>The match time limit the schema loader sets for the <see cref="Patterns"/> (null: none).</summary>
     internal TimeSpan? PatternTimeout { get; set; }
 
     public bool IsEmpty => Length is null && MinLength is null && MaxLength is null && Patterns.Count == 0 && Enumeration.Count == 0
@@ -54,7 +54,7 @@ internal sealed record EnumerationValue(string Lexical, IReadOnlyDictionary<stri
 
 /// <summary>
 /// A simple type definition (XSD Part 2, 4.1): atomic restriction, list or union. Data only: the value space and the validation of lexical forms
-/// are implemented by the simple-type package (SC2), which sets <see cref="Validator"/>.
+/// are implemented by the simple-type package, which sets <see cref="Validator"/>.
 /// </summary>
 internal sealed class XsdSimpleType : SchemaComponent, ISchemaType
 {

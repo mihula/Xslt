@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Xslt30Gaps;
 
-/// <summary>Gaps outside streaming (see the work package notes in the commit messages).</summary>
+/// <summary>Behaviour of XSLT 3.0 features outside streaming.</summary>
 public class Xslt30GapTests
 {
     private const string Xsl = "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"";

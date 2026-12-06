@@ -8,7 +8,7 @@ internal static class ArrayFunctions
 {
     private static XPathDynamicException OutOfBounds(string fn, string msg) => new("FOAY0001", $"{fn}: {msg}");
 
-    /// <summary>RT-07: an array that grows past <c>MaxSequenceLength</c> members is <c>XSEC0002</c>; one flag test and a null test when no limit is set.</summary>
+    /// <summary>An array that grows past <c>MaxSequenceLength</c> members is <c>XSEC0002</c>; one flag test and a null test when no limit is set.</summary>
     private static void CheckSize(DynamicContext c, long size)
     {
         if (c.Limits?.MaxSequenceLength is { } max) Xslt.XPath.Security.LimitChecks.Sequence(size, max);
@@ -64,7 +64,7 @@ internal static class ArrayFunctions
             foreach (var item in a[0])
             {
                 all.AddRange((item as XdmArray ?? throw TypeErr("array:join", "the argument must be a sequence of arrays")).Members);
-                CheckSize(c, all.Count);   // RT-07: the result is checked while it grows, not after
+                CheckSize(c, all.Count);   // the result is checked while it grows, not after
             }
             return XdmArray.Of(all);
         }, Since);

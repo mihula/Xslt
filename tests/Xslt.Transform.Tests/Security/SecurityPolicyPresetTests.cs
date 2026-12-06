@@ -3,8 +3,8 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
-/// <summary>SEC4: the immutable SecurityPolicy, its presets, the builder round trip, the XSEC error family.</summary>
-public sealed class Sec4Tests
+/// <summary>The immutable SecurityPolicy, its presets, the builder round trip, the XSEC error family.</summary>
+public sealed class SecurityPolicyPresetTests
 {
     [Fact]
     public void Restricted_IsSecure()

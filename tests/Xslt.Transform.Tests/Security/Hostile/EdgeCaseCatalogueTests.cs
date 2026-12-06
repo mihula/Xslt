@@ -3,8 +3,8 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// SECTEST1 edge-case catalogue: pathological regexes, huge <c>xsl:number</c> values, deep and wide include/import chains, very large sorts. Every case states its limit and the
-/// error code; the table is in docs/security.md ("Edge-case catalogue"). Unbounded behaviour is kept as a skipped test tagged <c>FINDING</c> with a minimal repro.
+/// Edge-case catalogue: pathological regexes, huge <c>xsl:number</c> values, deep and wide include/import chains, very large sorts. Every case states its limit and the
+/// error code; the table is in docs/security.md ("Edge-case catalogue"). Unbounded behaviour is kept as a skipped test with a minimal repro.
 /// All cases run under the <c>Restricted</c> preset (the default) unless the test says otherwise.
 /// </summary>
 public sealed class EdgeCaseCatalogueTests
@@ -73,7 +73,7 @@ public sealed class EdgeCaseCatalogueTests
     [Fact]
     public void Number_LevelAny_WithoutCount_OnFourThousandSiblings_IsFast()
     {
-        // FINDING SECTEST1-F2 (fixed): the walk to the previous node rescanned the siblings, so this took 204 s (cubic) before the fix, 2 s after.
+        // Guards against cubic time of the walk to the previous node (it must not rescan the siblings).
         string xml = "<d>" + H.Rep("<e/>", 4000) + "</d>";
         string r = H.TimeBoxed(TimeSpan.FromSeconds(30), () => H.Out(H.Sheet("<xsl:for-each select=\"//e\"><xsl:number level=\"any\"/>,</xsl:for-each>"), SecurityPolicy.Restricted, xml), "level=any");
         Assert.StartsWith("1,2,3,", r);
@@ -83,7 +83,7 @@ public sealed class EdgeCaseCatalogueTests
     [Fact]
     public void Number_LevelAny_DefaultCountWalk_AgreesWithTheCachedStructuralPath()
     {
-        // F2 changed the walk used when the count pattern is not structural (here `[true()]`); it must give what the running-count path (plain patterns) gives, over nesting, text, comments, attributes and from
+        // The walk used when the count pattern is not structural (here `[true()]`); it must give what the running-count path (plain patterns) gives, over nesting, text, comments, attributes and from
         string xml = "<d><e><e/><x/>text<!--c--><e a=\"1\"><e/></e></e><y><e/>t2<e b=\"2\"/></y><e/>tail</d>";
         string Numbers(string select, string attrs) => H.Out(H.Sheet($"<xsl:for-each select=\"{select}\"><xsl:number level=\"any\" {attrs}/>,</xsl:for-each>"), SecurityPolicy.Restricted, xml);
         foreach (var (plain, wrapped) in new[] { ("e", "e[true()]"), ("*", "*[true()]"), ("text()", "text()[true()]"), ("e|text()", "e[true()]|text()[true()]"), ("node()", "node()[true()]") })
@@ -136,7 +136,7 @@ public sealed class EdgeCaseCatalogueTests
     [InlineData("import")]
     public void Chain_TooDeepForTheStack_IsXSEC0002_NotAStackOverflow(string kind)
     {
-        // FINDING SECTEST1-F3 (fixed): the process died with a stack overflow at a few thousand levels (about 1500 on a 1.5 MB stack). A small stack makes the guard fire at a few hundred.
+        // Deep nesting must end in the depth guard, never in a stack overflow. A small stack makes the guard fire at a few hundred.
         Assert.Equal("XSEC0002", RunChain(kind, 1500, stackKb: 256));
     }
 

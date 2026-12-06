@@ -18,9 +18,9 @@ public sealed class XdmTreeBuilderOptions
     /// Exactly one top-level node must be added before <see cref="XdmTreeBuilder.Complete"/>. Default false (document-rooted).
     /// </summary>
     public bool StandaloneRoot { get; set; }
-    /// <summary>SEC12 (F4): when set, parsing stops with XSEC0002 as soon as the tree has more nodes (elements, attributes, text, comments, processing instructions) than this. Null (default): unlimited, no counting.</summary>
+    /// <summary>When set, parsing stops with XSEC0002 as soon as the tree has more nodes (elements, attributes, text, comments, processing instructions) than this. Null (default): unlimited, no counting.</summary>
     public long? MaxNodes { get; set; }
-    /// <summary>RT-05: the execution budget (token and deadline) of the evaluation that parses; the reader is polled every 256 reads and a cancelled or expired budget ends the parse with XSEC0004 or XSEC0003. Null: no polling.</summary>
+    /// <summary>The execution budget (token and deadline) of the evaluation that parses; the reader is polled every 256 reads and a cancelled or expired budget ends the parse with XSEC0004 or XSEC0003. Null: no polling.</summary>
     internal Xslt.XPath.Security.ExecutionBudget? Budget { get; set; }
 }
 
@@ -35,7 +35,7 @@ public sealed class XdmTreeBuilder
     private char[] _text = new char[256];
     private char[] _misc = new char[64];
     private int _textLen, _miscLen, _count;
-    private readonly long _maxNodes;   // SECREV2-4: checked where the node arrays grow (so at most twice over) and at Complete; long.MaxValue: unlimited
+    private readonly long _maxNodes;   // checked where the node arrays grow (so at most twice over) and at Complete; long.MaxValue: unlimited
     private readonly List<QName> _names = [];
     private readonly Dictionary<(string, string, string), int> _nameMap = [];
     private readonly Dictionary<int, (int, int)> _nsDecls = [];
@@ -103,7 +103,7 @@ public sealed class XdmTreeBuilder
     /// <summary>Builds a document from the content of the reader.</summary>
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
-        if (options?.Budget != null) reader = Xslt.XPath.Security.PollingXmlReader.Wrap(reader, options.Budget);   // RT-05; the wrapper forwards Settings, so the DTD default cap still applies
+        if (options?.Budget != null) reader = Xslt.XPath.Security.PollingXmlReader.Wrap(reader, options.Budget);   // the wrapper forwards Settings, so the DTD default cap still applies
         var b = new XdmTreeBuilder(baseUri ?? (string.IsNullOrEmpty(reader.BaseURI) ? null : reader.BaseURI));
         b.ReadFrom(reader, options?.StripWhitespace ?? false, options?.MaxNodes ?? long.MaxValue);
         return b.Complete();
@@ -155,7 +155,7 @@ public sealed class XdmTreeBuilder
 
     private void ReadFrom(XmlReader reader, bool strip, long maxNodes = long.MaxValue)
     {
-        // RT-06: attribute values that come from <!ATTLIST> defaults are charged against the entity cap of the reader (MaxCharactersFromEntities): they multiply like
+        // attribute values that come from <!ATTLIST> defaults are charged against the entity cap of the reader (MaxCharactersFromEntities): they multiply like
         // entity references (one declaration, a copy per element) and the reader does not count them. Only a document with a DOCTYPE pays for the test.
         bool hasDtd = false;
         long defaultBudget = long.MaxValue;

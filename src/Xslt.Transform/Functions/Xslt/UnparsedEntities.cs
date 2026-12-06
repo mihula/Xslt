@@ -24,7 +24,7 @@ internal static partial class XsltFunctionSet
     /// </summary>
     private static readonly ConditionalWeakTable<AccessScope, ConditionalWeakTable<XdmDocument, Dictionary<string, UnparsedEntity>>> EntityCache = new();
 
-    /// <summary>The DOCTYPE precedes the root element: only this many characters of the document are scanned for declarations (SEC2, F12).</summary>
+    /// <summary>The DOCTYPE precedes the root element: only this many characters of the document are scanned for declarations.</summary>
     private const int MaxDeclarationScanCharacters = 4 * 1024 * 1024;
 
     private static readonly TimeSpan DeclarationScanTimeout = TimeSpan.FromSeconds(5);
@@ -98,7 +98,7 @@ internal static partial class XsltFunctionSet
         if (documentUri == null || !Uri.TryCreate(documentUri, UriKind.Absolute, out var docUri) || !docUri.IsFile) return result;
         try
         {
-            // The document is re-read through the access policy like every other built-in load (SEC2, F12): a denied file has no unparsed entities.
+            // The document is re-read through the access policy like every other built-in load: a denied file has no unparsed entities.
             string text = ReadDeclarations(docUri, access);
             var m = DoctypeRegex.Match(text);
             if (!m.Success) return result;

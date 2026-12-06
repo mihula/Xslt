@@ -4,11 +4,11 @@ using Xunit.Abstractions;
 namespace Xslt.XPath.Tests.Evaluation;
 
 /// <summary>
-/// Zero-cost gate of schema awareness (docs/schema-design.md, "Zero-cost gate"): evaluating on untyped documents allocates exactly what it
-/// allocated before the typed-XDM work (SC6). The expected values were measured on the tree before SC6 (main at 4e536a3) with
+/// Zero-cost gate of schema awareness (docs/schema-design.md, "Zero-cost gate"): evaluating on untyped documents allocates the fixed byte counts below, which were
+/// measured with
 /// <see cref="GC.GetAllocatedBytesForCurrentThread"/> (thread-local and deterministic: minimum over repeated runs after a warm-up) and are
 /// compared with a tolerance of 0.5 % (the allocation of a string or array can differ by an alignment step between runtime builds).
-/// PERF2: a context copy is 96 bytes (was 144: "now" and the implicit timezone packed, the invoking function's name a reference), so every value without the path changes is 96 bytes lower again; the two predicate values also lost the sorting of the //i step. LIM4c: every expected value is 128 bytes lower than the SC6 measurement, because each of the two contexts of an evaluation lost 64 bytes (208 to 144, the hooks and resolvers live in the shared holder).
+/// A context copy is 96 bytes (the time and the implicit timezone are packed, the invoking function name is a reference; the hooks and resolvers live in the shared holder).
 /// If one fails after a deliberate engine change on the default path, re-measure with the output of the failing test and justify it.
 /// </summary>
 public class UntypedAllocationTests(ITestOutputHelper output)
@@ -87,9 +87,9 @@ public class UntypedAllocationTests(ITestOutputHelper output)
         Assert.Equal(reference, actual);
     }
 
-    // Measured on the tree before SC6 (see the class remarks).
-    private const long GeneralComparison = 4240;   // PERF2: //i[@id = ..] is evaluated as descendant::i[..] (was 7760)
-    private const long NumericPredicate = 4120;   // PERF2: as above (was 7640)
+    // Measured with the method described in the class remarks.
+    private const long GeneralComparison = 4240;   // //i[@id = ..] is evaluated as descendant::i[..]
+    private const long NumericPredicate = 4120;   // as above
     private const long Sum = 2528;
     private const long Data = 2096;
     private const long StringJoin = 3952;

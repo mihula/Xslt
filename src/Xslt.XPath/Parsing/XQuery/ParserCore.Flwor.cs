@@ -50,7 +50,7 @@ internal sealed partial class ParserCore
         return true;
     }
 
-    /// <summary>XQuery quantified expression with optional <c>as SequenceType</c> per binding (XQ9a). Untyped bindings produce the plain
+    /// <summary>XQuery quantified expression with optional <c>as SequenceType</c> per binding. Untyped bindings produce the plain
     /// <see cref="Quantified"/> node; typed ones are rewritten to a FLWOR (type checked per bound item, XPTY0004) wrapped in a quantification.</summary>
     private bool TryParseQuantifiedXQuery(out Expr expr)
     {

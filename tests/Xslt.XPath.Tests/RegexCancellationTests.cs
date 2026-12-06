@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// RT-05 for the XPath library alone (no stylesheet): a regular-expression match under a cancellation token or deadline runs in slices, so the token ends a catastrophic
+/// For the XPath library alone (no stylesheet): a regular-expression match under a cancellation token or deadline runs in slices, so the token ends a catastrophic
 /// match; a policy's own <c>RegexMatchTimeout</c> stays the bound; a pattern whose translation explodes is an engine limit (<c>XSEC0002</c>).
 /// </summary>
 public sealed class RegexCancellationTests
@@ -72,7 +72,7 @@ public sealed class RegexCancellationTests
     [Fact]
     public void ARegexThatTranslatesToMoreThanTheCap_IsAnEngineLimit()
     {
-        string many = string.Concat(Enumerable.Repeat(@"\P{L}", 5_000));   // the cost rule (RT-05 review, R4) refuses it; 100 of them are fine now
+        string many = string.Concat(Enumerable.Repeat(@"\P{L}", 5_000));   // the cost rule refuses it; 100 of them are fine
         var e = Assert.Throws<XPathDynamicException>(() => RegexTranslator.Get(many, ""));
         Assert.Equal("XSEC0002", e.ErrorCode);
         // a long pattern that translates to little is fine (a dot is about 55 characters once translated), and so are a hundred category escapes

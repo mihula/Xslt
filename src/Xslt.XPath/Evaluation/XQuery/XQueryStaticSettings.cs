@@ -1,10 +1,10 @@
 namespace Xslt.XPath.Evaluation;
 
 /// <summary>
-/// The XQuery static-context settings that come from prolog declarations (package XQ1) and that the evaluator of later packages reads from
+/// The XQuery static-context settings that come from prolog declarations and that the evaluator of later packages reads from
 /// <see cref="StaticContext.XQuery"/>: constructors read the construction mode and the copy-namespaces modes, <c>order by</c> the empty order,
 /// <c>unordered</c> the ordering mode. The parser tracks the same record while it reads the prolog (<c>ParserCore.Settings</c>) because the
-/// boundary-space declaration is applied at parse time to direct constructors (package XQ5).
+/// boundary-space declaration is applied at parse time to direct constructors.
 /// </summary>
 internal sealed record XQueryStaticSettings(
     bool BoundarySpacePreserve = false,

@@ -21,18 +21,18 @@ public sealed class ExtensionFunctionOptions
     /// <summary>The function has no side effects and depends only on its arguments, so the engine may call it any number of times, in any order, at compile time. Default false.</summary>
     public ExtensionFunctionOptions Deterministic(bool value = true) { IsDeterministic = value; return this; }
 
-    /// <summary>The function can be called from dynamically evaluated code (<c>xsl:evaluate</c>, <c>fn:transform</c>). Default false. The XSLT integration reads it (package EX3/EX4).</summary>
+    /// <summary>The function can be called from dynamically evaluated code (<c>xsl:evaluate</c>, <c>fn:transform</c>). Default false. The XSLT integration reads it.</summary>
     public ExtensionFunctionOptions VisibleInDynamicEvaluation(bool value = true) { IsVisibleInDynamicEvaluation = value; return this; }
 
     /// <summary>
     /// The function is trusted by the host to read resources through <see cref="ExtensionContext.ResolveReadAccess"/> and <see cref="ExtensionContext.OpenRead"/>,
-    /// which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false (EX4).
+    /// which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false.
     /// </summary>
     public ExtensionFunctionOptions Trusted(bool value = true) { IsTrusted = value; return this; }
 
     /// <summary>
     /// A time limit for one call, delivered cooperatively through <see cref="ExtensionContext.CancellationToken"/> (linked with the run's token). Synchronous host
-    /// code that ignores the token cannot be interrupted; a function that throws <see cref="OperationCanceledException"/> because of it fails with XSEC0003. Default none (EX4).
+    /// code that ignores the token cannot be interrupted; a function that throws <see cref="OperationCanceledException"/> because of it fails with XSEC0003. Default none.
     /// </summary>
     public ExtensionFunctionOptions CallTimeout(TimeSpan timeout)
     {
@@ -95,9 +95,9 @@ public sealed class ExtensionFunctionDescriptor
     public bool Deterministic { get; }
     /// <summary>True when <c>xsl:evaluate</c> (dynamically evaluated expressions) may call the function.</summary>
     public bool VisibleInDynamicEvaluation { get; }
-    /// <summary>The function may read through <see cref="ExtensionContext.ResolveReadAccess"/> (EX4).</summary>
+    /// <summary>The function may read through <see cref="ExtensionContext.ResolveReadAccess"/>.</summary>
     public bool Trusted { get; }
-    /// <summary>The per-call time limit, or null (EX4).</summary>
+    /// <summary>The per-call time limit, or null.</summary>
     public TimeSpan? CallTimeout { get; }
     /// <summary>A call is allowed in <c>use-when</c> (availability checks are always possible).</summary>
     public bool AvailableInUseWhen { get; }

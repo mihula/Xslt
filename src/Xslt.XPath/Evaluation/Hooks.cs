@@ -6,7 +6,7 @@ namespace Xslt.XPath;
 // implementation that raises the error the function would raise without the capability. Xslt.XPath never depends on
 // Xslt.Transform: the host (the XSLT engine, a test runner) installs implementations.
 
-/// <summary>Serializes an XDM sequence to text for <c>fn:serialize</c> (work package X6).</summary>
+/// <summary>Serializes an XDM sequence to text for <c>fn:serialize</c>.</summary>
 internal interface ISerializerHook
 {
     /// <param name="items">The sequence to serialize.</param>
@@ -48,7 +48,7 @@ internal interface IXmlParserHook
 
 /// <summary>
 /// Resolves a named function reference (<c>f#n</c>, <c>fn:function-lookup</c>) to a user or host function: XSLT <c>xsl:function</c>,
-/// stylesheet-visible host functions. Returns a function item (a type introduced by work package X1) or null when there is none,
+/// stylesheet-visible host functions. Returns a function item (a type introduced by) or null when there is none,
 /// in which case the caller raises XPST0017 / returns the empty sequence.
 /// </summary>
 internal interface IFunctionItemResolver
@@ -78,7 +78,7 @@ internal static class XmlParserHookRegistry
 }
 
 /// <summary>
-/// Loads an XQuery library module for <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2, work package XQ8). <c>Xslt.XQuery</c> implements it (<c>XQueryModuleHost</c>);
+/// Loads an XQuery library module for <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2). <c>Xslt.XQuery</c> implements it (<c>XQueryModuleHost</c>);
 /// without an installed engine the default raises FOQM0006.
 /// </summary>
 internal interface IXQueryModuleLoader

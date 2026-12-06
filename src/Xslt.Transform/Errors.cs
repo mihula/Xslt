@@ -33,7 +33,7 @@ public sealed class XsltDynamicException : XPathErrorException
 }
 
 /// <summary>
-/// RT-13: the compile-time counterpart of <see cref="RecursionGuard"/>. A recursive pass over an expression tree (pattern analysis, streamability analysis, static typing) calls <see cref="Check"/>
+/// The compile-time counterpart of <see cref="RecursionGuard"/>. A recursive pass over an expression tree (pattern analysis, streamability analysis, static typing) calls <see cref="Check"/>
 /// once per node: a tree deeper than the stack allows (a left-deep chain such as <c>1+1+1+...</c> that the parser's chain budget lets through) ends in the static error XSEC0002 instead of a process-killing stack overflow.
 /// The check is a stack-pointer comparison.
 /// </summary>

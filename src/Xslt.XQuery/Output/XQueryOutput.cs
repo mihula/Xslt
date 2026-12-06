@@ -8,7 +8,7 @@ using Xslt.XPath;
 namespace Xslt.XQuery;
 
 /// <summary>
-/// Query-output serialization (package XQ7): turns the <c>declare option output:*</c> declarations of a main module, the optional
+/// Query-output serialization: turns the <c>declare option output:*</c> declarations of a main module, the optional
 /// <c>output:parameter-document</c> and the parameters a host supplies into <see cref="SerializationParameters"/>, and serializes a result sequence with the
 /// shared <see cref="Serializer31"/> (the serializer of <c>fn:serialize</c>). Nothing here runs unless the host serializes: <see cref="XQueryExecutable.Evaluate(DynamicContext)"/> is unchanged.
 /// </summary>

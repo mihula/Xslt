@@ -10,7 +10,7 @@ internal enum ContextItemUse { Required, Optional, Absent }
 
 /// <summary>
 /// <c>xsl:context-item</c> (the first child of <c>xsl:template</c>) and <c>xsl:global-context-item</c> (a declaration): the required type of
-/// the context item (an item type, no occurrence indicator) and whether one must be supplied. Work package S1.
+/// the context item (an item type, no occurrence indicator) and whether one must be supplied.
 /// </summary>
 internal sealed class ContextItemDeclaration(SeqType? type, ContextItemUse use)
 {

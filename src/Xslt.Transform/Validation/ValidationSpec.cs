@@ -5,14 +5,14 @@ using Xslt.XPath.Schema;
 
 namespace Xslt.Transform.Validation;
 
-/// <summary>The effective <c>validation</c> of an instruction (SC9).</summary>
+/// <summary>The effective <c>validation</c> of an instruction.</summary>
 internal enum ValidationKind { Strip, Preserve, Lax, Strict }
 
 /// <summary>
-/// SC9: what an instruction does with the type annotations of the nodes it constructs: the effective <c>[xsl:]validation</c> (the default comes from
+/// What an instruction does with the type annotations of the nodes it constructs: the effective <c>[xsl:]validation</c> (the default comes from
 /// <c>[xsl:]default-validation</c> of the innermost element that has one in the same module) or the <c>[xsl:]type</c> to validate against.
 /// Parsed once at compile time and only for a schema-aware compilation; <c>Parse</c> returns null for strip, so an instruction without
-/// validation is compiled exactly as before. This type refers to no <c>Xslt.Schema</c> type (the validator is reached through <see cref="SchemaBridge"/>).
+/// validation is compiled unchanged. This type refers to no <c>Xslt.Schema</c> type (the validator is reached through <see cref="SchemaBridge"/>).
 /// </summary>
 internal sealed class ValidationSpec(ValidationKind kind, ISchemaType? type)
 {

@@ -20,7 +20,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
 {
     private readonly IQueryEngine _engine = engine ?? new ExpressionEngine();
 
-    /// <summary>SC7 (<c>--schema</c>): builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour: such tests are skipped.</summary>
+    /// <summary>Builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour: such tests are skipped.</summary>
     public SchemaEnvironments? Schema { get; init; }
 
     private readonly ConcurrentDictionary<string, Lazy<XdmDocument>> _docs = new(StringComparer.OrdinalIgnoreCase);
@@ -102,7 +102,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
     {
         var env = ResolveEnv(set, tc);
         var schemaSet = env != null && Schema != null ? Schema.For(env) : null;
-        // SC11c: a test of the schema classes without an environment schema still runs in a schema-aware context (built-in types only): validate expressions,
+        // A test of the schema classes without an environment schema still runs in a schema-aware context (built-in types only): validate expressions,
         // import schema of a built-in namespace, xsi:type.
         if (schemaSet == null && Schema != null && (SchemaClasses.Of(catalog, set, tc) is "import" or "validate" or "typed" || SchemaEnvironments.UsesSchemaSyntax(tc.Test))) schemaSet = Schema.Implicit(tc.Test);
 
@@ -208,7 +208,7 @@ public sealed class TestExecutor(Catalog catalog, SupportTable support, int time
             var previous = dyn.DocumentResolver;
             dyn.DocumentResolver = abs => previous?.Invoke(abs) ?? (byFile.TryGetValue(abs, out var d) ? d : null);
         }
-        // SEC10b: with the default access rules the built-in loader denies the network (XSEC0001), but the suite expects "cannot be retrieved" (FODC0002, doc-available false) for a remote URI no environment
+        // With the default access rules the built-in loader denies the network (XSEC0001), but the suite expects "cannot be retrieved" (FODC0002, doc-available false) for a remote URI no environment
         // source provides. The host resolver is trusted and asked first, so the runner answers that way itself.
         var sourceResolver = dyn.DocumentResolver;
         dyn.DocumentResolver = abs => sourceResolver?.Invoke(abs)

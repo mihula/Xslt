@@ -4,9 +4,9 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// SEC10a: a host that configures nothing gets the <c>Restricted</c> preset for XSLT (<c>XsltCompilerOptions.Security</c> defaults to <c>SecurityPolicyBuilder.Restricted</c>),
+/// A host that configures nothing gets the <c>Restricted</c> preset for XSLT (<c>XsltCompilerOptions.Security</c> defaults to <c>SecurityPolicyBuilder.Restricted</c>),
 /// and the documented opt-outs (<c>Legacy</c>, <c>Permissive</c>) restore the old behaviour. Every test compiles with <c>new XsltCompilerOptions()</c> (no security setting) unless it
-/// says otherwise. XPath-only and XQuery hosts are not part of this step (SEC10b); the policy-less fallback of <c>fn:transform</c> for them stays <c>Legacy</c> (docs/security.md).
+/// says otherwise. XPath-only and XQuery hosts are covered by their own tests; the policy-less fallback of <c>fn:transform</c> for them stays <c>Legacy</c> (docs/security.md).
 /// </summary>
 public sealed class DefaultPolicyTests : IDisposable
 {
@@ -187,7 +187,7 @@ public sealed class DefaultPolicyTests : IDisposable
         Assert.Equal("XSEC0001", Run($"<xsl:value-of select=\"doc('{SecretXml}')\"/>", With(SecurityPolicyBuilder.Permissive), t => t.Security = null!));
     }
 
-    // ---------------------------------------------------------------- the benchmark scenarios Restricted refuses (docs/security-decision-brief.md section 9)
+    // ---------------------------------------------------------------- the benchmark scenarios Restricted refuses
 
     [Fact]
     public void Default_RecursionBeyondTheDepthLimitIsRefused_Legacy_AllowsIt()

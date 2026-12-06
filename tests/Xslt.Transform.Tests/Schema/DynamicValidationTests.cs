@@ -6,7 +6,7 @@ using static Xslt.Transform.Tests.Schema.SchemaTestKit;
 namespace Xslt.Transform.Tests.Schema;
 
 /// <summary>
-/// SC9 end to end with the real loader and validator: <c>validation</c>/<c>type</c> on every constructing instruction, <c>xsl:validate</c>,
+/// Validation end to end with the real loader and validator: <c>validation</c>/<c>type</c> on every constructing instruction, <c>xsl:validate</c>,
 /// <c>default-validation</c>, the annotation copy rules (strip, preserve, lax, strict) and the type errors XTTE1510..1555. The assertions read
 /// the annotations back with <c>instance of element(*, T)</c>, so they check what a following instruction would see.
 /// </summary>

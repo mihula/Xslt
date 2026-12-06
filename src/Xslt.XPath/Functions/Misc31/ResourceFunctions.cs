@@ -35,7 +35,7 @@ internal static class ResourceFunctions
         string href = Conv.StringReq(a[0], fn);
         string? enc = a.Length > 1 ? Conv.StringReq(a[1], fn) : null;
         string abs = Absolute(c, href, fn);
-        // SEC8: without a host resolver, a policy on the context decides what the built-in reader may open.
+        // without a host resolver, a policy on the context decides what the built-in reader may open.
         if (ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText)) return Xslt.XPath.Security.PolicyAccess.ReadText(c, abs, enc, fn, true);
         return c.UnparsedTextResolver.Retrieve(abs, enc, c);
     }

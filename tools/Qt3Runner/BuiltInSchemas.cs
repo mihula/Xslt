@@ -3,7 +3,7 @@ using System.Xml.Linq;
 namespace Qt3Runner;
 
 /// <summary>
-/// SC11c: schemas that the QT3 catalog names only by namespace URI ("either the test driver or the product under test is expected to recognize this URI",
+/// Schemas that the QT3 catalog names only by namespace URI ("either the test driver or the product under test is expected to recognize this URI",
 /// bug 28997): the schema of the XML representation of JSON of XPath Functions 3.1 section 17.1 (<c>fn:json-to-xml</c> with <c>validate</c>,
 /// <c>fn:xml-to-json</c>). Used only by the <c>--schema</c> level.
 /// </summary>

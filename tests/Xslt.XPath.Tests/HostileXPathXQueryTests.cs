@@ -7,7 +7,7 @@ using Xslt.XQuery;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// SEC11: hostile input to XPath-only and XQuery hosts under the Restricted preset: module imports, doc() and friends, error redaction, limits and non-catchability.
+/// Hostile input to XPath-only and XQuery hosts under the Restricted preset: module imports, doc() and friends, error redaction, limits and non-catchability.
 /// (The XSLT-side suite is in Xslt.Transform.Tests/Security/Hostile; depth bombs run in a child process there.)
 /// </summary>
 public sealed class HostileXPathXQueryTests : IDisposable
@@ -58,7 +58,7 @@ public sealed class HostileXPathXQueryTests : IDisposable
         catch (XPathErrorException e) { return "ERR:" + e.ErrorCode; }
     }
 
-    // ---------------------------------------------------------------- XQuery module imports (XQ6) under Restricted
+    // ---------------------------------------------------------------- XQuery module imports under Restricted
 
     [Fact]
     public void Import_BelowTheBase_Works() =>
@@ -188,7 +188,7 @@ public sealed class HostileXPathXQueryTests : IDisposable
     [Fact]
     public void ARunDoesNotShareItsDocumentCache_WithAnotherPolicyRun()
     {
-        // F2: the process-wide cache is gone. A document read under one policy is not served to a run under a stricter one.
+        // There is no process-wide document cache: a document read under one policy is not served to a run under a stricter one.
         Assert.Equal("secret", XP($"string(doc('{OutUri("secret.xml")}')/r)", SecurityPolicy.Permissive));
         Assert.Equal("ERR:XSEC0001", XP($"string(doc('{OutUri("secret.xml")}')/r)", Restricted));
         Assert.Equal("ERR:XSEC0001", XQ($"string(doc('{OutUri("secret.xml")}')/r)", Restricted));
@@ -242,14 +242,14 @@ public sealed class HostileXPathXQueryTests : IDisposable
     // ---------------------------------------------------------------- known vulnerabilities found by the fuzz harness (skipped until fixed)
 
     [Fact]
-    public void F7_HugeIntegerArgument_IsAnXPathError()
+    public void HugeIntegerArgument_IsAnXPathError()
     {
         string r = XP("substring('12345', 1000000000000000000000000000000000000000)", Restricted);
         Assert.True(r.StartsWith("ERR:") || r == "", r);   // an XPath error or a value; never a raw .NET exception (which XP would not catch)
     }
 
     [Fact]
-    public void F8_DurationDividedByAHugeInteger_IsAnXPathError()
+    public void DurationDividedByAHugeInteger_IsAnXPathError()
     {
         string r = XP("xs:dayTimeDuration('P1D') div 100000000000000000000000000000000000000000000000000", Restricted);
         Assert.True(r.StartsWith("ERR:") || r != "", r);

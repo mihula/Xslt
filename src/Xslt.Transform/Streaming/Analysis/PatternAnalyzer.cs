@@ -4,7 +4,7 @@ using Path = Xslt.XPath.Ast.Path;
 namespace Xslt.Transform.Streaming.Analysis;
 
 /// <summary>
-/// Patterns as operands of the instruction rules (A4): the rule of XSLT 3.0 19.8.10 (a pattern has posture grounded and sweep motionless when it is a
+/// Patterns as operands of the instruction rules: the rule of XSLT 3.0 19.8.10 (a pattern has posture grounded and sweep motionless when it is a
 /// motionless pattern, roaming and free-ranging otherwise; <see cref="PatternShape"/> decides) and the match type of a template rule pattern (19.2:
 /// the context item type of a template rule is the static type of the nodes its pattern can match).
 /// </summary>

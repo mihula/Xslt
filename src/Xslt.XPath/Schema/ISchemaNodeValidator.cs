@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Schema;
 
 /// <summary>
-/// Optional capability of an <see cref="ISchemaContext"/> (SC11c): validates a document or element node and returns an annotated copy; the XQuery
+/// Optional capability of an <see cref="ISchemaContext"/>: validates a document or element node and returns an annotated copy; the XQuery
 /// <c>validate</c> expression calls it. Implemented by the schema package; a context without it makes the expression XQST0075.
 /// </summary>
 internal interface ISchemaNodeValidator

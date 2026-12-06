@@ -2,8 +2,8 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests;
 
-/// <summary>SEC13: the value and regex depth guards leave normal depths alone (the bombs themselves run in a child process, see NestingBombTests).</summary>
-public sealed class Sec13DepthGuardTests
+/// <summary>The value and regex depth guards leave normal depths alone (the bombs themselves run in a child process, see NestingBombTests).</summary>
+public sealed class DepthGuardNormalDepthTests
 {
     private static string Eval(string xpath) => Xslt.XPath.Tests.Evaluation.X.Str(XPathExpression.Compile(xpath, Xslt.XPath.Tests.Functions31.F31.Sc(XPathLanguageVersion.XPath31)).Evaluate(new DynamicContext((IItem?)null)));
 

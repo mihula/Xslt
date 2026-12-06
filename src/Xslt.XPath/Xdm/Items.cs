@@ -168,7 +168,7 @@ public interface INode : IItem
     int CompareDocumentOrder(INode other);
     /// <summary>True when both are the same node (node identity, the <c>is</c> operator).</summary>
     bool IsSameNode(INode other);
-    /// <summary>Typed value as xs:untypedAtomic (Phase 1: no schema types).</summary>
+    /// <summary>Typed value as xs:untypedAtomic (no schema types).</summary>
     IAtomicValue TypedValue { get; }
 }
 

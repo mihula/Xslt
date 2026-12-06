@@ -3,7 +3,7 @@ using Xslt.XQuery;
 namespace XsltRunner;
 
 /// <summary>
-/// XQ8: <c>--xquery</c> installs the XQuery engine (<c>XQueryEngine.Install</c>), so <c>fn:load-xquery-module</c> loads real modules instead of raising FOQM0006. The modules
+/// <c>--xquery</c> installs the XQuery engine (<c>XQueryEngine.Install</c>), so <c>fn:load-xquery-module</c> loads real modules instead of raising FOQM0006. The modules
 /// are the environment <c>resource</c> entries of the running test, matched by module namespace. Never part of a baseline run: without the flag nothing is installed.
 /// </summary>
 internal static class XQueryMode

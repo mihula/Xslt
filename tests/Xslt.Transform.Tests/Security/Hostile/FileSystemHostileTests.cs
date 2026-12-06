@@ -279,7 +279,7 @@ public sealed class FileSystemHostileTests : IDisposable
             Denied(Uri("x.xml:evil"), policy, "alternate data stream");
             Denied(Uri("x.xml::$DATA"), policy, "default data stream");
             Denied(Uri("NUL"), policy, "NUL device");
-            // Observation (SEC11-O2): CON, PRN, AUX, COM1, LPT1 are accepted and written as ordinary files (.NET uses extended-length paths, so no device is opened); only NUL is refused.
+            // Observation: CON, PRN, AUX, COM1, LPT1 are accepted and written as ordinary files (.NET uses extended-length paths, so no device is opened); only NUL is refused.
         }
     }
 

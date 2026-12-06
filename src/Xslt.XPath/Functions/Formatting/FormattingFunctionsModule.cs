@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.Formatting;
 
 /// <summary>
-/// Work package X7: fn:format-integer, fn:format-number, fn:format-date/-dateTime/-time and fn:parse-ietf-date (XPath 3.0/3.1, never
+/// fn:format-integer, fn:format-number, fn:format-date/-dateTime/-time and fn:parse-ietf-date (XPath 3.0/3.1, never
 /// registered for 2.0). This directory is the single implementation of the formatting logic; the XSLT side adapts to it later.
 /// Named decimal formats need a stylesheet, which a plain XPath context lacks: a name is FODF1280 here.
 /// </summary>

@@ -63,20 +63,20 @@ internal sealed class LazyValue(Func<ISequence> compute, string name) : ISequenc
 /// <summary>State of one transformation run (single-threaded).</summary>
 internal sealed class RunState
 {
-    /// <summary>The model of the package whose code is running (S6: it changes while a component of a used package runs, see <see cref="EnterPackage"/>).</summary>
+    /// <summary>The model of the package whose code is running (It changes while a component of a used package runs, see <see cref="EnterPackage"/>).</summary>
     public required StylesheetModel Model { get; set; }
     public required XsltTransformation Transformation { get; init; }
     public CurrentHolder Current { get; } = new();
-    /// <summary>The step, deadline and cancellation budget of the run (SEC6); null when nothing is limited. Tick sites: <c>run.Budget?.Tick()</c>.</summary>
+    /// <summary>The step, deadline and cancellation budget of the run; null when nothing is limited. Tick sites: <c>run.Budget?.Tick()</c>.</summary>
     public global::Xslt.XPath.Security.ExecutionBudget? Budget;
     /// <summary>The security policy bound to this run's base directories.</summary>
     public global::Xslt.XPath.Security.AccessScope Access { get; set; } = null!;
     /// <summary>The current captured substrings (regex-group()), set by xsl:matching-substring.</summary>
     public Text.RegexGroupHolder RegexGroups { get; } = new();
-    /// <summary>Final result trees written so far (xsl:result-document bookkeeping, WP-B6).</summary>
+    /// <summary>Final result trees written so far (xsl:result-document bookkeeping).</summary>
     public Serialization.ResultDocumentState Results { get; } = new();
     /// <summary>
-    /// fn:current-output-uri (S7): the URI of the final result tree being written by the xsl:result-document body that is executing (null: the base output URI).
+    /// fn:current-output-uri: the URI of the final result tree being written by the xsl:result-document body that is executing (null: the base output URI).
     /// While a sequence constructor is evaluated into a temporary tree or sequence (<see cref="TemporaryDepth"/> above zero) the function returns the empty sequence.
     /// </summary>
     public string? ResultUri { get; set; }
@@ -84,7 +84,7 @@ internal sealed class RunState
     /// <summary>Context for evaluating global variables and the base of every template body: global bindings, no local focus.</summary>
     public DynamicContext GlobalContext { get; set; } = new();
 
-    // PERF2: the copy of the global context that every template application needs (focus and parameters are its own) is recycled when the application ends, instead of one object
+    // The copy of the global context that every template application needs (focus and parameters are its own) is recycled when the application ends, instead of one object
     // per application. Single-threaded like the run; the free list belongs to one global context (a package switch empties it).
     private Stack<DynamicContext>? _freeFocus;
     private DynamicContext? _freeFocusOwner;
@@ -110,7 +110,7 @@ internal sealed class RunState
     /// <summary>T3: the streamed execution of the xsl:source-document body that is running (null outside one, and always null without <c>EnableStreaming</c>).</summary>
     public Streaming.Execution.StreamScope? Stream { get; set; }
 
-    /// <summary>S6: the model and global context of every package of the stylesheet, by <see cref="Packages.PackageHandle.Index"/>; null when there is only one package.</summary>
+    /// <summary>The model and global context of every package of the stylesheet, by <see cref="Packages.PackageHandle.Index"/>; null when there is only one package.</summary>
     public Packages.PackageRuntime[]? PackageRuntimes { get; set; }
 
     /// <summary>
@@ -133,19 +133,19 @@ internal sealed class RunState
     /// <summary>The tunnel parameters in effect for the template being executed (dynamically scoped, see <c>ParamBinding</c>); null when empty.</summary>
     public Dictionary<QName, ISequence>? Tunnel { get; set; }
 
-    /// <summary>The frozen security policy of this run (SEC9: message caps, path redaction, the <c>xsl:evaluate</c> switch). Null only before the run starts.</summary>
+    /// <summary>The frozen security policy of this run (message caps, path redaction, the <c>xsl:evaluate</c> switch). Null only before the run starts.</summary>
     public global::Xslt.XPath.SecurityPolicy? Policy { get; set; }
 
     private long _messages, _messageChars;
 
     private Output.OutputCounter? _outputLimit;
-    /// <summary>R2: the output character counter of this run, shared by the principal result and every result document; null (nothing counted) without <c>MaxOutputCharacters</c>.</summary>
+    /// <summary>The output character counter of this run, shared by the principal result and every result document; null (nothing counted) without <c>MaxOutputCharacters</c>.</summary>
     public Output.OutputCounter? OutputLimit => _outputLimit ??= Policy?.Limits.MaxOutputCharacters is { } max ? new Output.OutputCounter(max) : null;
 
-    /// <summary>True when constructed trees are counted: a run with <c>MaxNodes</c>, <c>MaxStringLength</c> or a budget (RT-07).</summary>
+    /// <summary>True when constructed trees are counted: a run with <c>MaxNodes</c>, <c>MaxStringLength</c> or a budget.</summary>
     private bool TreeLimitsActive => Policy?.Limits is { } l && (l.MaxNodes != null || l.MaxStringLength != null || Budget != null);
 
-    /// <summary>A sink for a tree built by this run: a plain <see cref="Output.TreeSink"/>, or a counting one when limits are active (RT-07; the schema-aware sinks are not counted yet).</summary>
+    /// <summary>A sink for a tree built by this run: a plain <see cref="Output.TreeSink"/>, or a counting one when limits are active (the schema-aware sinks are not counted yet).</summary>
     public Output.TreeSink NewTree(string? baseUri = null, bool standaloneRoot = false) =>
         TreeLimitsActive ? new Output.LimitedTreeSink(baseUri, standaloneRoot, Policy!.Limits.MaxNodes ?? long.MaxValue, Policy.Limits.MaxStringLength ?? long.MaxValue, Budget) : new Output.TreeSink(baseUri, standaloneRoot);
 
@@ -163,14 +163,14 @@ internal sealed class RunState
     public bool DynamicEvaluationDisabled =>
         Model.DynamicEvaluationDisabled || (Policy != null && !Policy.Features.HasFlag(global::Xslt.XPath.SecurityFeatures.DynamicEvaluation));
 
-    /// <summary>Redacts the host paths in a text that leaves the engine when the policy asks (SEC9); the text itself otherwise.</summary>
+    /// <summary>Redacts the host paths in a text that leaves the engine when the policy asks; the text itself otherwise.</summary>
     public string Redact(string text) => Policy is { Redaction.RedactPaths: true } ? Access.Redact(text) : text;
 
     public void Message(string text, INode? content = null)
     {
         if (Policy is { } p)
         {
-            // SEC9: opt-in caps on what a run may send to the host's message sink (F13).
+            // Opt-in caps on what a run may send to the host's message sink.
             var limits = p.Limits;
             if (limits.MaxMessages is { } maxMessages && ++_messages > maxMessages)
                 throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The run produced more than {maxMessages} messages (MaxMessages)");

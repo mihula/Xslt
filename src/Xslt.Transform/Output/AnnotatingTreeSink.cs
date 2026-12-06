@@ -4,9 +4,9 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Output;
 
 /// <summary>
-/// SC9: a <see cref="TreeSink"/> that keeps the schema type annotations it is told about (<see cref="IResultSink.ElementType"/>,
+/// A <see cref="TreeSink"/> that keeps the schema type annotations it is told about (<see cref="IResultSink.ElementType"/>,
 /// <see cref="IResultSink.TypedAttribute"/>). Created only by a schema-aware stylesheet, so <see cref="TreeSink"/> and <see cref="FixupSink"/>
-/// carry no extra field for it and the default path allocates exactly as before.
+/// carry no extra field for it and the default path allocates as without schema awareness.
 /// </summary>
 internal class AnnotatingTreeSink : TreeSink, IResultSink
 {
@@ -38,7 +38,7 @@ internal class AnnotatingTreeSink : TreeSink, IResultSink
         MarkIdKind(type, attribute: true);
     }
 
-    /// <summary>SC11b: the is-id / is-idrefs property follows from the annotation (a copy through events loses the marks the validator set).</summary>
+    /// <summary>The is-id / is-idrefs property follows from the annotation (a copy through events loses the marks the validator set).</summary>
     private void MarkIdKind(ISchemaType? type, bool attribute)
     {
         if (type?.SimpleContentType is { } sc) type = sc;

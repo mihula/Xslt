@@ -5,13 +5,13 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Tests;
 
-/// <summary>SEC8: fn:doc, doc-available, unparsed-text, json-doc in XPath-only use go through the policy of the context; per-run cache; no policy keeps the old behaviour.</summary>
-public sealed class Sec8AccessTests : IDisposable
+/// <summary>Fn:doc, doc-available, unparsed-text, json-doc in XPath-only use go through the policy of the context; per-run cache; no policy keeps the old behaviour.</summary>
+public sealed class XPathOnlyAccessPolicyTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sec8-" + Guid.NewGuid().ToString("N"));
     private readonly string _inside, _outside;
 
-    public Sec8AccessTests()
+    public XPathOnlyAccessPolicyTests()
     {
         _inside = Path.Combine(_root, "inside");
         _outside = Path.Combine(_root, "outside");
@@ -158,9 +158,9 @@ public sealed class Sec8AccessTests : IDisposable
     }
 
     [Fact]
-    public void NoPolicyAndNoResolver_UsesTheDefaultAccessRules_SEC10b()
+    public void NoPolicyAndNoResolver_UsesTheDefaultAccessRules()
     {
-        // SEC10b: a context without a policy reads below the directory of the static base URI only (the Legacy access rules), no unpoliced path.
+        // A context without a policy reads below the directory of the static base URI only (the Legacy access rules), no unpoliced path.
         Assert.Equal("XSEC0001", Code($"doc('{OutsideUri("secret.xml")}')", null));
         Assert.Equal("XSEC0001", Code($"json-doc('{OutsideUri("secret.json")}')", null));
         Assert.Equal("XSEC0001", Code($"unparsed-text('{OutsideUri("secret.txt")}')", null));
@@ -171,7 +171,7 @@ public sealed class Sec8AccessTests : IDisposable
     }
 
     [Fact]
-    public void NoPolicy_DocumentIdentityHoldsAcrossCopies_AndTheContextIsNotChanged_SEC10b()
+    public void NoPolicy_DocumentIdentityHoldsAcrossCopies_AndTheContextIsNotChanged()
     {
         var ctx = Context(null);
         var r = Run("count(distinct-values((for $i in 1 to 3 return doc('a.xml')) ! generate-id(.)))", ctx);
@@ -181,7 +181,7 @@ public sealed class Sec8AccessTests : IDisposable
     }
 
     [Fact]
-    public void CancelledToken_StopsAnXPathEvaluation_Xsec0004_SEC10b()
+    public void CancelledToken_StopsAnXPathEvaluation_Xsec0004()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -192,7 +192,7 @@ public sealed class Sec8AccessTests : IDisposable
     }
 
     [Fact]
-    public void PolicyWithMaxSteps_BoundsAnXPathOnlyEvaluation_Xsec0003_SEC10b()
+    public void PolicyWithMaxSteps_BoundsAnXPathOnlyEvaluation_Xsec0003()
     {
         var ctx = Context(SecurityPolicy.Legacy with { Limits = new SecurityLimits { MaxSteps = 1000 } });
         var e = XPathExpression.Compile("sum(for $i in 1 to 100000 return $i * 2)", ctx.Static);

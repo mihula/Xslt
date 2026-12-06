@@ -23,7 +23,7 @@ internal sealed record FunctionSignature(SequenceType[] ParamTypes, SequenceType
 }
 
 /// <summary>
-/// A function item (XPath 3.0): a named function reference, an inline function, a partial application, a host function, and (X2) maps and
+/// A function item (XPath 3.0): a named function reference, an inline function, a partial application, a host function, and maps and
 /// arrays. A function item is a single XDM item. <c>Call</c> applies the coercion rules to arguments and result; <see cref="Invoke"/> is
 /// the raw body and receives arguments that already have the declared types.
 /// </summary>
@@ -137,7 +137,7 @@ internal sealed class InlineFunctionItem : XdmFunctionItem
 
     public override ISequence Invoke(ReadOnlySpan<ISequence> args, DynamicContext ctx)
     {
-        // R1: with a budget, every call of an inline function (a dynamic call or a call made by a higher-order function) is one step, polls the clock,
+        // with a budget, every call of an inline function (a dynamic call or a call made by a higher-order function) is one step, polls the clock,
         // and counts towards MaxRecursionDepth; the default path is one flag test.
         var budget = ctx.Limits?.Budget;
         if (budget != null) { budget.TickAndPoll(); budget.Enter(); }

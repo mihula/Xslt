@@ -41,14 +41,14 @@ internal static partial class XPathEvaluator
         var ctx = new DynamicContext(contextNode) { Namespaces = ns };
         if (vars != null)
             foreach (var kv in vars) ctx.SetVariable(kv.Key, kv.Value);
-        return Evaluate(expr, ctx.ForEntryPoint(true, CancellationToken.None));   // SEC10b: default access rules, one document cache for the call (the expression was not checked, so it is not known to need none)
+        return Evaluate(expr, ctx.ForEntryPoint(true, CancellationToken.None));   // default access rules, one document cache for the call (the expression was not checked, so it is not known to need none)
     }
 
     // ------------------------------------------------------------------ dispatcher
 
     internal static ISequence Eval(Expr e, DynamicContext c)
     {
-        // SEC3: nesting that the parser limit does not bound (long operator chains, recursive inline functions) ends in XSEC0002, not a stack overflow.
+        // nesting that the parser limit does not bound (long operator chains, recursive inline functions) ends in XSEC0002, not a stack overflow.
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw TooDeep();
         switch (e)
         {
@@ -124,7 +124,7 @@ internal static partial class XPathEvaluator
         if (items.Length == 0) return Seq.Empty;
         if (items.Length == 1) return Eval(items[0], c);
         var b = new Seq.Builder();
-        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
+        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // read once, outside the loop
         for (int i = 0; i < items.Length; i++)
         {
             AddAll(ref b, Eval(items[i], c));
@@ -138,10 +138,10 @@ internal static partial class XPathEvaluator
         if (!c.Functions.TryGet(f.Name, f.Args.Length, out var fn)
             && !SchemaCasting.TryGetConstructor(f.Name, f.Args.Length, c.Schema, c.Static.LanguageVersion, out fn))   // the constructor function of a user-defined type (schema-aware contexts only)
             throw new XPathDynamicException("XPST0017", $"Unknown function {f.Name}#{f.Args.Length}");
-        c.TickBudgetPoll();   // SEC9: an XSLT run with a budget counts function calls made by XPath (one flag test otherwise); RT-08: and polls the clock, a call can be one expensive step
+        c.TickBudgetPoll();   // an XSLT run with a budget counts function calls made by XPath (one flag test otherwise), and polls the clock, a call can be one expensive step
         int n = f.Args.Length;
         if (n == 0) return fn(c, NoArgs);
-        if (n == 1 && f.Args[0] is Path && TryFirstNodeCall(f, c, out var early)) return early;   // B3: exists/empty/head of a path stop at the first node
+        if (n == 1 && f.Args[0] is Path && TryFirstNodeCall(f, c, out var early)) return early;   // exists/empty/head of a path stop at the first node
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(f.Args[i], c);
         if (c.XPath10Compatibility) XPath10Compat.ConvertArguments(f.Name, args);
@@ -180,7 +180,7 @@ internal static partial class XPathEvaluator
         if (f.Arity != n) throw new XPathDynamicException("XPTY0004", $"A function of arity {f.Arity} was called with {n} arguments");
         var args = new ISequence[n];
         for (int i = 0; i < n; i++) args[i] = Eval(dc.Args[i], c);
-        if (f is not InlineFunctionItem) c.TickBudgetPoll();   // R1: one step per dynamic call (an inline function item counts its own, with the recursion depth)
+        if (f is not InlineFunctionItem) c.TickBudgetPoll();   // one step per dynamic call (an inline function item counts its own, with the recursion depth)
         return f.Call(args, c);
     }
 
@@ -248,7 +248,7 @@ internal static partial class XPathEvaluator
         if (from > to) return Seq.Empty;
         if (from == to) return XsInteger.Of(from);
         long count = to - from + 1;
-        if (c.Limits?.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // SEC5: the policy limit comes first (XSEC0002)
+        if (c.Limits?.MaxSequenceLength is { } maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(count <= 0 ? long.MaxValue : count, maxSeq);   // the policy limit comes first (XSEC0002)
         if (count > int.MaxValue || count <= 0) throw new XPathDynamicException("XPDY0130", "Range exceeds the implementation limit on sequence length");
         return new RangeSequence(from, (int)count);
     }
@@ -372,7 +372,7 @@ internal static partial class XPathEvaluator
                     var r = AtomizeOpt(rs);
                     if (l == null || r == null) return Seq.Empty;
                     if (op == BinaryOp.Mul && (l is XsBigInteger || r is XsBigInteger) && c.Limits?.MaxStringLength is { } maxDigits)
-                        Xslt.XPath.Security.LimitChecks.IntegerProduct(l, r, maxDigits);   // RT-08: refuse a huge product before computing it
+                        Xslt.XPath.Security.LimitChecks.IntegerProduct(l, r, maxDigits);   // refuse a huge product before computing it
                     return Atomics.Arithmetic(op, l, r);
                 }
         }
@@ -458,7 +458,7 @@ internal static partial class XPathEvaluator
     {
         if (idx == f.Bindings.Length)
         {
-            c.TickBudget();   // SEC9: one step per iteration of a for expression
+            c.TickBudget();   // one step per iteration of a for expression
             AddAll(ref b, Eval(f.Return, c));
             if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
             return;
@@ -488,7 +488,7 @@ internal static partial class XPathEvaluator
             {
                 c.Scope = saved;
                 if (!en.MoveNext()) break;
-                c.TickBudget();   // R1: one step per iteration of a quantified expression
+                c.TickBudget();   // one step per iteration of a quantified expression
                 c.Scope = new VarScope(bind.Var, en.Current, saved);
                 bool r = EvalQuantified(q, idx + 1, c);
                 if (q.Every ? !r : r) { c.Scope = saved; return !q.Every; }
@@ -500,7 +500,7 @@ internal static partial class XPathEvaluator
         int n = seq.Count;
         for (int i = 0; i < n; i++)
         {
-            c.TickBudget();   // R1: one step per iteration of a quantified expression
+            c.TickBudget();   // one step per iteration of a quantified expression
             c.Scope = new VarScope(bind.Var, seq[i], saved);
             bool r = EvalQuantified(q, idx + 1, c);
             if (q.Every ? !r : r) { c.Scope = saved; return !q.Every; }
@@ -544,7 +544,7 @@ internal static partial class XPathEvaluator
         for (int i = 0; i < size; i++)
         {
             var item = items[i];
-            c.TickBudget();   // R1: one step per item a predicate is tested on
+            c.TickBudget();   // one step per item a predicate is tested on
             c.ContextItem = item; c.Position = i + 1; c.Size = size;
             var r = Eval(pred, c);
             bool keep;
@@ -562,12 +562,12 @@ internal static partial class XPathEvaluator
         if (n == 0) return Seq.Empty;
         var item = c.ContextItem; int pos = c.Position, size = c.Size;
         var b = new Seq.Builder();
-        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // SEC5: read once, outside the loop
+        long maxSeq = c.Limits?.MaxSequenceLength ?? long.MaxValue;   // read once, outside the loop
         try
         {
             for (int i = 0; i < n; i++)
             {
-                c.TickBudget();   // R1: one step per item of the left operand of '!'
+                c.TickBudget();   // one step per item of the left operand of '!'
                 c.ContextItem = left[i]; c.Position = i + 1; c.Size = n;
                 AddAll(ref b, Eval(m.Right, c));
                 if (b.Count > maxSeq) Xslt.XPath.Security.LimitChecks.Sequence(b.Count, maxSeq);
@@ -579,7 +579,7 @@ internal static partial class XPathEvaluator
 
     private static ISequence EvalFilter(Filter f, DynamicContext c)
     {
-        if (f.Predicates.Length == 1 && f.Primary is Path && TryFirstFilter(f, c, out var first)) return first;   // B3: (path)[1]
+        if (f.Predicates.Length == 1 && f.Primary is Path && TryFirstFilter(f, c, out var first)) return first;   // (path)[1]
         var seq = Eval(f.Primary, c);
         int n = seq.Count;
         if (n == 0) return seq;
@@ -625,7 +625,7 @@ internal static partial class XPathEvaluator
         for (int i = 0; i < steps.Length; i++)
         {
             var step = steps[i];
-            c.TickBudget();   // SEC9: one step per path step
+            c.TickBudget();   // one step per path step
             if (step.AxisStep is { } ax)
             {
                 // '//name' (descendant-or-self::node()/child::name without predicates) == descendant::name
@@ -854,7 +854,7 @@ internal static partial class XPathEvaluator
             if (sv.Count == 0) return ca.AllowEmpty;
             if (sv.Count > 1) return false;
             try { AtomicTypes.CastToStamp(Atomics.AtomizeItem(sv[0]), c); return true; }
-            catch (XPathDynamicException e) when (e is not SecurityPolicyException) { return false; }   // RT-09: a policy limit is not "cannot be cast"
+            catch (XPathDynamicException e) when (e is not SecurityPolicyException) { return false; }   // a policy limit is not "cannot be cast"
         }
         if (c.Static.LanguageVersion >= XPathLanguageVersion.XPath30 && AtomicTypes.TryResolveList(ca.Target, out var listItem))
         {
@@ -918,7 +918,7 @@ internal static partial class XPathEvaluator
             return new XsQName(new QName(c.Namespaces?.DefaultElementNamespace ?? "", s));
         }
         if (c.Limits is { } lim && a is XsString or XsUntypedAtomic && (target == XsType.Decimal || Atomics.IsIntegerFamily(target)))
-            Security.LimitChecks.NumberLexical(a.StringValue.Length, lim.MaxStringLength);   // SECREV2-2: policy only
+            Security.LimitChecks.NumberLexical(a.StringValue.Length, lim.MaxStringLength);   // policy only
         return Atomics.Cast(a, target);
     }
 

@@ -8,11 +8,11 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// RT-05 independent review of R4/R5 (the compile budget and the pooled copy buffers): the deadline reaches every compile entry point, a stopped compilation leaves nothing behind that
+/// The compile budget and the pooled copy buffers): the deadline reaches every compile entry point, a stopped compilation leaves nothing behind that
 /// breaks the next one, the pooled buffers do not carry the text of one compilation into the next renter, and parallel compilations through the pool do not mix.
 /// </summary>
 [Collection("Timing")]
-public sealed class Rt05CompileBudgetReviewTests(ITestOutputHelper output)
+public sealed class CompileBudgetEntryPointTests(ITestOutputHelper output)
 {
     private static SecurityPolicyBuilder Deadline(int ms)
     {

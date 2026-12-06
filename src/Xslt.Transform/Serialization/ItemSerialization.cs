@@ -6,7 +6,7 @@ using Ser31 = Xslt.XPath.Serialization31;
 namespace Xslt.Transform.Serialization;
 
 /// <summary>
-/// Serialization of a result that is a sequence of items (XSLT 3.0, work package S7): the json and adaptive methods go through the shared
+/// Serialization of a result that is a sequence of items (XSLT 3.0): the json and adaptive methods go through the shared
 /// <see cref="Ser31.Serializer31"/> (the serializer of <c>fn:serialize</c>); the markup and text methods replay the items into the event serializer.
 /// </summary>
 internal static class ItemSerialization

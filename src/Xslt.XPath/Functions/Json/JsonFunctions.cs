@@ -36,7 +36,7 @@ internal static partial class JsonFunctions
         try
         {
             if (!ReferenceEquals(c.UnparsedTextResolver, DefaultHooks.UnparsedText)) text = c.UnparsedTextResolver.RetrieveJson(uri, c);   // host resolver (the XSLT run installs the policy-checked one)
-            else text = Xslt.XPath.Security.PolicyAccess.ReadText(c, uri, null, fn, false);   // SEC8/SEC10b: always through the policy (the context's, else the default access rules)
+            else text = Xslt.XPath.Security.PolicyAccess.ReadText(c, uri, null, fn, false);   // always through the policy (the context's, else the default access rules)
         }
         catch (XPathDynamicException e) when (e.ErrorCode == "FOUT1190") { throw new XPathDynamicException("FOUT1200", e.Message); }   // the resource cannot be decoded
         return ToXdm(JsonParser.Parse(text, o, c), o);
@@ -86,7 +86,7 @@ internal static partial class JsonFunctions
         var options = a.Length > 1 ? a[1] : Seq.Empty;
         var o = JsonOptions.Read(options, fn, XmlDuplicates);
         bool validate = options.Count == 1 && options[0] is XdmMap om && om.TryGet(XsString.Of("validate"), out var vv) && ValidateRequested(vv, fn);
-        // SC11c: validation needs a schema-aware context that holds the schema for the functions namespace and can validate nodes.
+        // validation needs a schema-aware context that holds the schema for the functions namespace and can validate nodes.
         var validator = validate ? c.Schema as Schema.ISchemaNodeValidator : null;
         if (validate && (validator == null || !c.Schema.TryGetElement(new QName(Fn, "map"), out _)))
             throw new XPathDynamicException("FOJS0004", $"{fn}: schema validation is not supported");
@@ -97,7 +97,7 @@ internal static partial class JsonFunctions
         if (text == null) return Seq.Empty;
         if (text.Length > 0 && text[0] == '﻿') text = text[1..];   // a leading byte order mark is accepted
         var tree = JsonParser.Parse(text, o, c);
-        var b = new XdmTreeBuilder(c.Static.BaseUri, LimitChecks.MaxNodes(c) is { } maxNodes ? new XdmTreeBuilderOptions { MaxNodes = maxNodes } : null);   // SECREV2-4
+        var b = new XdmTreeBuilder(c.Static.BaseUri, LimitChecks.MaxNodes(c) is { } maxNodes ? new XdmTreeBuilderOptions { MaxNodes = maxNodes } : null);
         WriteXml(b, tree, null, o, root: true);
         var doc = b.Complete().Root;
         if (validator == null) return doc;
@@ -337,7 +337,7 @@ internal static partial class JsonFunctions
         var hook = c.Serializer;
         if (ReferenceEquals(hook, DefaultHooks.Serializer)) hook = StandaloneSerializerHook.Instance;
         string text = hook.Serialize(a[0], parameters, c);
-        if (LimitChecks.MaxString(c) is { } max) LimitChecks.String(text.Length, max);   // SECREV2-3: a host serializer is held to the string limit too
+        if (LimitChecks.MaxString(c) is { } max) LimitChecks.String(text.Length, max);   // a host serializer is held to the string limit too
         return XsString.Of(text);
     }
 }

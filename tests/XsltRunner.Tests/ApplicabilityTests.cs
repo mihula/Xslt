@@ -138,7 +138,7 @@ public class ApplicabilityTests
     [Fact]
     public void PackageVersionResolution_Level30UsesTheHighestMatchingVersion()
     {
-        // S6: at level 30 the compiler picks the highest version that matches xsl:use-package; at level 20 there are no packages. S9b: the lowest version is selectable per test.
+        // At level 30 the compiler picks the highest version that matches xsl:use-package; at level 20 there are no packages. S9b: the lowest version is selectable per test.
         var t30 = SupportTable.ForXsltTransform(Applicability.Level30);
         Assert.True(t30.IsSupported(new Dependency("package_version_resolution", "highest_version")));
         Assert.True(t30.IsSupported(new Dependency("package_version_resolution", "unspecified")));

@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Tests.Evaluation;
 
 /// <summary>
-/// LIM4a (docs/lim-carrier-design.md 3.3 and 3.6): the setters of the host-service properties of <see cref="DynamicContext"/> change their own context and the copies made from it afterwards,
+/// The setters of the host-service properties of <see cref="DynamicContext"/> change their own context and the copies made from it afterwards,
 /// never an existing copy and never the context it was copied from (invariant I1). Written against main first; they must not move when the properties are held by one immutable holder.
 /// </summary>
 public sealed class HostServicesTests
@@ -162,7 +162,7 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void CopyOfAContextWithLoaderAndGlobals_AllocatesAsMuchAsACopyOfAPlainContext_LIM4b()
+    public void CopyOfAContextWithLoaderAndGlobals_AllocatesAsMuchAsACopyOfAPlainContext()
     {
         long plain = BytesPerCopy(new DynamicContext((IItem?)null));
         var withBoth = new DynamicContext((IItem?)null) { XQueryLoader = Hook<IXQueryModuleLoader>(), GlobalVariables = (_, _) => null };
@@ -173,7 +173,7 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void NoSideTableKeyedByDynamicContext_Remains_LIM4b()
+    public void NoSideTableKeyedByDynamicContext_Remains()
     {
         // invariant I7: the loader and the global-variable hook live in the holder, there is no ConditionalWeakTable keyed by the context any more
         var tables = typeof(DynamicContext).GetFields(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
@@ -208,9 +208,9 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void AllHooksAndResolversLiveInTheHolder_NoHookFieldOnTheContext_LIM4c()
+    public void AllHooksAndResolversLiveInTheHolder_NoHookFieldOnTheContext()
     {
-        // LIM4c: the context holds one reference to the holder; no hook, resolver, delegate or table field of its own (instance or static)
+        // The context holds one reference to the holder; no hook, resolver, delegate or table field of its own (instance or static)
         var fields = typeof(DynamicContext).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).ToList();
         var offenders = fields.Where(f => (f.FieldType.IsInterface && f.FieldType != typeof(IItem)) || typeof(Delegate).IsAssignableFrom(f.FieldType)
             || f.FieldType.Name.StartsWith("ConditionalWeakTable", StringComparison.Ordinal) || f.FieldType.Name.StartsWith("Dictionary", StringComparison.Ordinal)).Select(f => f.Name).ToList();
@@ -224,7 +224,7 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void CopyOfAContextWithEveryHookAndResolverSet_AllocatesAsMuchAsACopyOfAPlainContext_LIM4c()
+    public void CopyOfAContextWithEveryHookAndResolverSet_AllocatesAsMuchAsACopyOfAPlainContext()
     {
         long plain = BytesPerCopy(new DynamicContext((IItem?)null));
         var full = new DynamicContext((IItem?)null)
@@ -239,7 +239,7 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void SettingAHookToItsCurrentValue_AllocatesNoHolder_AndNullOnAFreshContextKeepsHostNull_LIM4c()
+    public void SettingAHookToItsCurrentValue_AllocatesNoHolder_AndNullOnAFreshContextKeepsHostNull()
     {
         var c = new DynamicContext((IItem?)null);
         c.DocumentResolver = null; c.CollectionResolver = null; c.TraceHandler = null;
@@ -256,7 +256,7 @@ public sealed class HostServicesTests
     }
 
     [Fact]
-    public void ResolversAndHooks_SurviveASecurityChange_LIM4c()
+    public void ResolversAndHooks_SurviveASecurityChange()
     {
         Func<string, INode?> docs = _ => null;
         var c = new DynamicContext((IItem?)null) { DocumentResolver = docs, Serializer = Hook<ISerializerHook>() };

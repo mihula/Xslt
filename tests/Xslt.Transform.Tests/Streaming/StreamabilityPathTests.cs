@@ -9,9 +9,9 @@ using NodeTestKind = Xslt.XPath.Ast.NodeTestKind;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// P6.2-A2: the path rules of the streamability analysis (XSLT 3.0 19.8.8.8 to 19.8.8.10): the axis table, axis steps and their predicates, paths with
+/// the path rules of the streamability analysis (XSLT 3.0 19.8.8.8 to 19.8.8.10): the axis table, axis steps and their predicates, paths with
 /// the leading / and // rewrites and scanning expressions, filters, simple maps, and the pattern shape rule. The analyzer is called directly on parsed
-/// XPath with a chosen focus. Predicates are paths here (their literals, comparisons and calls belong to the rules of A1 and A3).
+/// XPath with a chosen focus. Predicates are paths here (their literals, comparisons and calls belong to the expression and call rules).
 /// </summary>
 public class StreamabilityPathTests
 {
@@ -275,7 +275,7 @@ public class StreamabilityPathTests
         Assert.Equal(new PostureSweep(P(posture), Sweep.Consuming), Walk(xpath, Elem));
 
     [Theory]
-    [InlineData(".//a/b")]               // relaxed (P6.2-A4): a leading "." is the context item, as in self::node()//a/b
+    [InlineData(".//a/b")]               // a leading "." is the context item, as in self::node()//a/b
     [InlineData("a[1]//b")]              // a//b is a/descendant::b when b has no positional predicate
     [InlineData("//a")]
     public void Path_RelaxedForTheSuite_IsCrawling(string xpath)
@@ -311,7 +311,7 @@ public class StreamabilityPathTests
     [Fact]
     public void Path_ExpressionStep_IsAssessedInTheFocusOfThePrefix()
     {
-        // a/(b | c): the union rule (A1) in the focus of `a`; accepted
+        // a/(b | c): the union rule in the focus of `a`; accepted
         var r = Walk("a/(b | c)", Elem);
         Assert.False(r.IsViolation);
         // a/following::b is still the axis rule
@@ -481,7 +481,7 @@ public class StreamabilityPathTests
         Assert.Equal(Tri.No, Motionless("p[following::b]", env));
         Assert.True(env.Violations.IsEmpty);
     }
-    // P6.4b: the expanded name of a namespace node has no namespace, so a name test in a namespace never selects on the namespace axis.
+    // The expanded name of a namespace node has no namespace, so a name test in a namespace never selects on the namespace axis.
     [Theory]
     [InlineData("namespace::Q{http://example.com}foo")]
     [InlineData("namespace::Q{http://example.com}*")]

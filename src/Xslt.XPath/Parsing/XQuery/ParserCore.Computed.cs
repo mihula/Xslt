@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Parsing;
 
-// Computed constructors (package XQ3): element, attribute, document, text, comment, processing-instruction and namespace constructors.
+// Computed constructors: element, attribute, document, text, comment, processing-instruction and namespace constructors.
 internal sealed partial class ParserCore
 {
     private static ComputedKind? ComputedKeyword(ReadOnlySpan<char> kw) => kw switch

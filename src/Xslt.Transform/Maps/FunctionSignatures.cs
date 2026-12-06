@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Maps;
 
 /// <summary>
-/// Work package S4: a stylesheet function seen as a function item (<c>f#2</c>, <c>function-lookup</c>) carries the signature of its
+/// a stylesheet function seen as a function item (<c>f#2</c>, <c>function-lookup</c>) carries the signature of its
 /// declaration, so <c>instance of function(xs:long) as element(e)</c> and the coercion of the arguments of a dynamic call work.
 /// </summary>
 internal static class FunctionSignatures

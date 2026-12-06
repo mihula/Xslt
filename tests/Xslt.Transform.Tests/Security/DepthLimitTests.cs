@@ -4,7 +4,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// SEC3 (finding F3): nesting depth limits. Hostile nesting must end in XSEC0002, never in a process-killing stack overflow.
+/// Nesting depth limits. Hostile nesting must end in XSEC0002, never in a process-killing stack overflow.
 /// These tests assert only the post-fix behaviour: before the fix they would have crashed the test host.
 /// </summary>
 public class DepthLimitTests

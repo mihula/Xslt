@@ -23,7 +23,7 @@ internal sealed class DocumentInstruction(SequenceConstructor body) : Instructio
         return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Document(cc, el, built) : built;
     }
 
-    /// <summary>SC9: the sequence constructor (the validating decorator builds the document itself).</summary>
+    /// <summary>The sequence constructor (the validating decorator builds the document itself).</summary>
     internal SequenceConstructor Body => body;
 
     public override void Execute(ExecContext ctx, IResultSink output) => output.Item(body.BuildTree(ctx).Root);

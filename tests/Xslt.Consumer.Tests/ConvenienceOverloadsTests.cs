@@ -7,7 +7,7 @@ using Xslt.XQuery;
 
 namespace Xslt.Consumer.Tests;
 
-/// <summary>Convenience members added for the sample-host findings (docs/api-review.md section 9), checked through the public surface only.</summary>
+/// <summary>Convenience members of the public surface, checked through the public surface only.</summary>
 public class ConvenienceOverloadsTests
 {
     private const string Sheet = """
@@ -67,7 +67,7 @@ public class ConvenienceOverloadsTests
         Assert.True(r.IsValid);
     }
 
-    // ---- finding 3: transform a file / stream / node directly
+    // ---- transform a file / stream / node directly
 
     [Fact]
     public void Transform_FromFile_ReadsTheDocumentAndUsesItsBaseUri()
@@ -114,7 +114,7 @@ public class ConvenienceOverloadsTests
         catch (XPathErrorException e) { Assert.Equal("XSEC0004", e.ErrorCode); }
     }
 
-    // ---- finding 5: Evaluate with policy and token
+    // ---- Evaluate with policy and token
 
     [Fact]
     public void XPath_Evaluate_WithPolicy_AppliesTheStepBudget()
@@ -155,7 +155,7 @@ public class ConvenienceOverloadsTests
         Assert.Equal("XSEC0004", e2.ErrorCode);
     }
 
-    // ---- finding 6: XdmSequence value access
+    // ---- XdmSequence value access
 
     [Fact]
     public void XdmSequence_ValueAccess()
@@ -178,7 +178,7 @@ public class ConvenienceOverloadsTests
         Assert.Equal("a,b,c", three.ToStringValue(","));
     }
 
-    // ---- finding 8: IsAssessedValid
+    // ---- IsAssessedValid
 
     [Fact]
     public void ValidationResult_IsAssessedValid_IsFalseWhenNothingWasAssessed()

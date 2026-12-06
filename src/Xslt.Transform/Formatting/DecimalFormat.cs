@@ -10,7 +10,7 @@ namespace Xslt.Transform.Formatting;
 /// <summary>The symbols of one decimal format (XSLT 2.0 section 16.4.1). Characters are Unicode code points.</summary>
 internal sealed record DecimalFormat(
     int DecimalSeparator, int GroupingSeparator, string Infinity, int MinusSign, string NaN,
-    int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 'e')   // ExponentSeparator: XSLT 3.0 only (S4a)
+    int Percent, int PerMille, int ZeroDigit, int Digit, int PatternSeparator, int ExponentSeparator = 'e')   // ExponentSeparator: XSLT 3.0 only
 {
     public static readonly DecimalFormat Default = new('.', ',', "Infinity", '-', "NaN", '%', 0x2030, '0', '#', ';');
 
@@ -33,7 +33,7 @@ internal sealed class DecimalFormats
     private static readonly QName UnnamedKey = new("urn:xslt-transform:internal", "unnamed-decimal-format");
 
     private readonly List<Declared> _declared = [];
-    private bool _v30;   // XSLT 3.0 mode: exponent-separator exists and takes part in the distinctness check (S4a)
+    private bool _v30;   // XSLT 3.0 mode: exponent-separator exists and takes part in the distinctness check
     private Dictionary<QName, DecimalFormat> _resolved = new() { [UnnamedKey] = DecimalFormat.Default };
 
     // ---------------------------------------------------------------- declaration

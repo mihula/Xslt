@@ -1,10 +1,9 @@
 namespace Xslt.Transform.Compilation;
 
-// Work package S4: maps, arrays and function items in XSLT (xsl:map, xsl:map-entry), the sequence-type adapter and the formatting adapter.
-// See docs/xslt3-plan.md, decision 4.
+// Registers the instructions of maps, arrays and function items in XSLT (xsl:map, xsl:map-entry), the sequence-type adapter and the formatting adapter.
 internal static partial class InstructionRegistry
 {
-    private static void RegisterS4()
+    private static void RegisterMapsAndArrays()
     {
         Instruction("map", Maps.MapInstruction.Compile);
         Instruction("map-entry", Maps.MapEntryInstruction.Compile);

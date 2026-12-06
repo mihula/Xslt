@@ -60,7 +60,7 @@ internal static partial class XsltFunctionSet
             "vendor-url" => "https://example.org/xslt-transform",
             "product-name" => "Xslt.Transform",
             "product-version" => "0.1",
-            "is-schema-aware" => schemaAware ? "yes" : "no",   // SC8: yes only for a schema-aware compilation that has a schema set
+            "is-schema-aware" => schemaAware ? "yes" : "no",   // Yes only for a schema-aware compilation that has a schema set
             "supports-serialization" => "yes",
             "supports-backwards-compatibility" => "yes",
             "supports-namespace-axis" => "yes",
@@ -80,8 +80,8 @@ internal static partial class XsltFunctionSet
             if (XsltProperty(n, mode, library).Length > 0) yield return new QName(XsltNs.Uri, n, "xsl");
     }
 
-    /// <summary>XSLT 3.0 functions of the S1 package, registered only for a processor in XSLT 3.0 mode.</summary>
-    internal static void RegisterS1(FunctionLibrary l)
+    /// <summary>XSLT 3.0 functions, registered only for a processor in XSLT 3.0 mode.</summary>
+    internal static void RegisterCore30(FunctionLibrary l)
     {
         l.RegisterFn("available-system-properties", 0, 0, static (c, _) =>
             new ArraySequence(AvailableSystemProperties(Holder(c).Run.Model.ProcessorVersion, c.Functions).Select(q => (IItem)XsQName.Of(q)).ToArray()));
@@ -150,8 +150,8 @@ internal static partial class XsltFunctionSet
     {
         string lexical = StringArg(arg, "type-available") ?? throw TypeError("type-available", "the argument must be a string");
         var name = ResolveName(c, lexical, "") ?? throw new XPathDynamicException("XTDE1428", $"type-available: '{lexical}' is not a valid QName with a declared prefix");
-        if (Holder(c).Run.Model.SchemaSet != null && c.Schema is { IsSchemaAware: true } schema) return XsBoolean.Of(schema.TryGetType(name, out _));   // SC8: every in-scope schema type, user-defined or built-in (an interface call: the default path does not load Xslt.Schema)
-        if (Holder(c).Run.Model.SchemaAware && name.Namespace == FunctionLibrary.XsNamespace)   // SC11b: a schema-aware processor without an imported schema still has every built-in type
+        if (Holder(c).Run.Model.SchemaSet != null && c.Schema is { IsSchemaAware: true } schema) return XsBoolean.Of(schema.TryGetType(name, out _));   // Every in-scope schema type, user-defined or built-in (an interface call: the default path does not load Xslt.Schema)
+        if (Holder(c).Run.Model.SchemaAware && name.Namespace == FunctionLibrary.XsNamespace)   // A schema-aware processor without an imported schema still has every built-in type
             return XsBoolean.Of(Xslt.XPath.Schema.BuiltInSchemaContext.Instance.TryGetType(name, out _) || name.Local is "NOTATION" or "NMTOKENS" or "IDREFS" or "ENTITIES");
         return XsBoolean.Of(name.Namespace == FunctionLibrary.XsNamespace && BasicTypes.Contains(name.Local));
     }

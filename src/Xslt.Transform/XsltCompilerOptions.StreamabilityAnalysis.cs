@@ -1,6 +1,6 @@
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of Phase 6 (streaming).</summary>
+/// <summary>Compiler options of the streamability analysis.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

@@ -2,7 +2,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>P6.3-C2: streamable accumulators (XSLT 3.0 18.2.9, 19.10): motionless match, grounded and motionless initial-value and rule bodies, the accumulator-after phase rules.</summary>
+/// <summary>Streamable accumulators (XSLT 3.0 18.2.9, 19.10): motionless match, grounded and motionless initial-value and rule bodies, the accumulator-after phase rules.</summary>
 public class AccumulatorStreamabilityTests
 {
     private const string Head = "<xsl:stylesheet version=\"3.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">";

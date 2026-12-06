@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// SECTEST1 stress statement: one compiled <c>XsltExecutable</c> shared by many threads, each with its own <c>XsltTransformation</c> (the documented model, architecture.md "Thread-safety rules"),
+/// Stress statement: one compiled <c>XsltExecutable</c> shared by many threads, each with its own <c>XsltTransformation</c> (the documented model, architecture.md "Thread-safety rules"),
 /// run repeatedly under the <c>Restricted</c> preset. Results must equal the single-thread result and the managed heap must not grow with the number of runs: the static caches (regex, number formats,
 /// schema word sets) are bounded and nothing is rooted by a finished run. Every run has its own regex (the parameter is part of the pattern) and one of 50 picture strings, the way a hostile or sloppy stylesheet would fill a cache.
 /// </summary>

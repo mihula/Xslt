@@ -5,7 +5,7 @@ using Xslt.XPath;
 namespace Xslt.XQuery;
 
 /// <summary>
-/// The XQuery engine's implementation of <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2, package XQ8): reads the options, finds the library module through an
+/// The XQuery engine's implementation of <c>fn:load-xquery-module</c> (F&amp;O 3.1 section 14.7.2): reads the options, finds the library module through an
 /// <see cref="IModuleResolver"/>, compiles it with <see cref="XQueryCompiler.CompileLibrary"/> and instantiates it with <see cref="XQueryLibrary.Load(DynamicContext, IItem, IReadOnlyDictionary{QName, ISequence})"/>.
 /// <para>Security: the function is dynamic code and is governed by <see cref="SecurityFeatures.LoadXQueryModule"/> (off in <see cref="SecurityPolicy.Restricted"/>; XSEC0005, not catchable).
 /// The policy in force is the policy of the calling context narrowed by the policy of this host (the XSLT run's policy); a module found without a host resolver is read only through that
@@ -35,7 +35,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
     /// <param name="resolver">Finds the modules (trusted, outside the policy).</param>
     /// <param name="security">The policy of the host's run, or null.</param>
     /// <param name="budget">The execution budget of the host's run, or null.</param>
-    /// <param name="hostFunctions">EX6: the host extension functions a loaded module inherits (already restricted to those visible to dynamic code); null: none.</param>
+    /// <param name="hostFunctions">The host extension functions a loaded module inherits (already restricted to those visible to dynamic code); null: none.</param>
     /// <param name="scope">The access scope of the host's run (an XSLT run, or the run a module was loaded in); null: the roots of the calling context.</param>
     internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, XPath.ExtensionFunctionSet? hostFunctions, AccessScope? scope = null)
     {
@@ -76,7 +76,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
         var source = sources[0];
 
         var compiler = new XQueryCompiler { ModuleResolver = _resolver, Security = policy, ExtensionFunctions = _hostFunctions, HostScope = scope };
-        if (context.Static.Schema.IsSchemaAware) compiler.StaticContext = compiler.StaticContext.WithSchema(context.Static.Schema);   // the loaded module sees the schema of the caller (SC11c)
+        if (context.Static.Schema.IsSchemaAware) compiler.StaticContext = compiler.StaticContext.WithSchema(context.Static.Schema);   // the loaded module sees the schema of the caller
         XQueryLibrary library;
         try { library = compiler.CompileLibrary(source.Text, source.Location); }
         catch (XPathStaticException e) when (SecurityErrorCodes.IsSecurityCode(e.ErrorCode)) { throw new SecurityPolicyException(e.ErrorCode, e.Message); }

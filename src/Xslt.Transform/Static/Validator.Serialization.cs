@@ -2,8 +2,8 @@ using System.Xml.Linq;
 
 namespace Xslt.Transform.Static;
 
-// Work package S7: its static checks that depend only on the element itself. Called for every XSLT element after the shared checks
-// (StylesheetValidator.ExtraChecks); empty until the package fills it; see docs/xslt3-plan.md, decision 4.
+// The static checks of serialization that depend only on the element itself. Called for every XSLT element after the shared checks
+// (StylesheetValidator.ExtraChecks).
 internal sealed partial class StylesheetValidator
 {
     private void CheckS7(XElement el, ElementSpec spec)

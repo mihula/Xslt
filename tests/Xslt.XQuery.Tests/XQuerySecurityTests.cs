@@ -6,7 +6,7 @@ using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
-/// <summary>SEC8: the XQuery compiler and run contexts accept the security policy; XSEC errors are not catchable by try/catch.</summary>
+/// <summary>The XQuery compiler and run contexts accept the security policy; XSEC errors are not catchable by try/catch.</summary>
 public sealed class XQuerySecurityTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "sec8q-" + Guid.NewGuid().ToString("N"));
@@ -104,7 +104,7 @@ public sealed class XQuerySecurityTests : IDisposable
     }
 
     [Fact]
-    public void WithoutPolicy_TheDefaultAccessRulesApply_SEC10b()
+    public void WithoutPolicy_TheDefaultAccessRulesApply()
     {
         // no policy: files below the directory of the base URI only (Legacy access rules), never an unpoliced read
         Assert.Equal("XSEC0001", Code(() => Run(Compiler(null).Compile($"string(doc('{SecretUri}')/r)"))));
@@ -123,14 +123,14 @@ public sealed class XQuerySecurityTests : IDisposable
     private const string Loop = "sum(for $i in 1 to 50000000 return $i * 2)";
 
     [Fact]
-    public void PolicyWithMaxSteps_EndsAnInfiniteQuery_Xsec0003_SEC10b()
+    public void PolicyWithMaxSteps_EndsAnInfiniteQuery_Xsec0003()
     {
         var policy = SecurityPolicy.Legacy with { Limits = new SecurityLimits { MaxSteps = 10_000 } };
         Assert.Equal("XSEC0003", Code(() => Run(Compiler(policy).Compile(Loop))));
     }
 
     [Fact]
-    public void CancelledToken_EndsAQuery_Xsec0004_SEC10b()
+    public void CancelledToken_EndsAQuery_Xsec0004()
     {
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -141,6 +141,6 @@ public sealed class XQuerySecurityTests : IDisposable
     }
 
     [Fact]
-    public void WithoutPolicy_DocumentIdentityHoldsInsideOneRun_SEC10b() =>
+    public void WithoutPolicy_DocumentIdentityHoldsInsideOneRun() =>
         Assert.Equal("true", Run(Compiler(null).Compile("string(doc('a.xml') is doc('a.xml'))")));
 }

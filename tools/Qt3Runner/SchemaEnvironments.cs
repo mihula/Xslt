@@ -5,7 +5,7 @@ using Xslt.Schema;
 namespace Qt3Runner;
 
 /// <summary>
-/// The schema level (<c>--schema</c>, SC7): turns the <c>schema</c> elements of an environment into an <see cref="XsdSchemaSet"/> through the real loader
+/// The schema level (<c>--schema</c>): turns the <c>schema</c> elements of an environment into an <see cref="XsdSchemaSet"/> through the real loader
 /// (<see cref="XsdSchemaCompiler"/> with the permissive security options of the runner) and validates the sources declared with
 /// <c>validation="strict|lax"</c> through <see cref="XsdValidator"/>. Sets and validated trees are cached (the same schema file list or the same source
 /// document with the same mode is built once per run). Without <c>--schema</c> no instance of this class exists and the runner behaves exactly as before.
@@ -26,13 +26,13 @@ public sealed class SchemaEnvironments
     public XsdSchemaSet? For(QtEnvironment env)
     {
         var files = SchemaFiles(env);
-        bool json = env.Schemas.Any(s => s.File == null && s.Uri == BuiltInSchemas.FunctionsNamespace);   // named by URI only: the driver supplies it (SC11c)
+        bool json = env.Schemas.Any(s => s.File == null && s.Uri == BuiltInSchemas.FunctionsNamespace);   // named by URI only: the driver supplies it
         if (files.Count == 0 && !json) return null;
         var (set, error) = _sets.GetOrAdd(string.Join('|', files) + (json ? "|json" : ""), _ => new Lazy<(XsdSchemaSet?, string?)>(() => Compile(files, json))).Value;
         return set ?? throw new EnvError(error!);
     }
 
-    /// <summary>The schema set of a test without an environment schema that needs schema machinery: an empty set (built-in types only), which makes the context schema aware (SC11c).</summary>
+    /// <summary>The schema set of a test without an environment schema that needs schema machinery: an empty set (built-in types only), which makes the context schema aware.</summary>
     public static XsdSchemaSet Empty => XsdSchemaSet.Empty;
 
     private readonly Lazy<XsdSchemaSet?> _json = new(() => Compile([], functionsJsonSchema: true).Set);
@@ -47,7 +47,7 @@ public sealed class SchemaEnvironments
 
     private static readonly System.Text.RegularExpressions.Regex ValidateSyntax = new(@"\bvalidate\s*(\{|lax\b|strict\b|type\b)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>Loads and compiles the schema documents with the loader of SC3 (full checking, permissive security: the suite is trusted input).</summary>
+    /// <summary>Loads and compiles the schema documents with the schema loader (full checking, permissive security: the suite is trusted input).</summary>
     public static (XsdSchemaSet? Set, string? Error) Compile(IReadOnlyList<string> files, bool functionsJsonSchema = false)
     {
         try

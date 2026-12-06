@@ -3,7 +3,7 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Functions.Defined;
 
-/// <summary>Work package S5b: loading a document by URI for xsl:merge-source and xsl:source-document (the same path as <c>fn:doc</c>, so strip-space and document identity apply).</summary>
+/// <summary>loading a document by URI for xsl:merge-source and xsl:source-document (the same path as <c>fn:doc</c>, so strip-space and document identity apply).</summary>
 internal static partial class XsltFunctionSet
 {
     /// <summary>Resolves <paramref name="uri"/> against <paramref name="baseUri"/> and splits off the fragment identifier (an ID of the document: shorthand pointer).</summary>

@@ -155,7 +155,7 @@ internal static class XPath10Compat
         for (int j = 0; j < nb; j++) bAtoms[j] = Atomics.AtomizeItem(b[j]);
         for (int i = 0; i < na; i++)
         {
-            budget?.Tick(nb);   // SECREV2-1 (limits only)
+            budget?.Tick(nb);
             var x = Atomics.AtomizeItem(a[i]);
             for (int j = 0; j < nb; j++)
                 if (Pair(vop, x, bAtoms[j], collation)) return true;

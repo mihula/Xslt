@@ -2,14 +2,14 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Ast;
 
-// XQuery 3.1 AST (package XQ0): data only. Every node derives from XQueryExpr, which XPathEvaluator.Eval routes to EvalXQuery.
+// XQuery 3.1 AST: data only. Every node derives from XQueryExpr, which XPathEvaluator.Eval routes to EvalXQuery.
 // Parsing and evaluation of each node belong to the packages named on the partial-class stubs in Parsing/XQuery and Evaluation/XQuery.
 // XQuery nodes only exist in trees parsed at XPathLanguageVersion.XQuery31; the XPath levels and Xslt.Transform never see them.
 
 /// <summary>Base of all XQuery-only expression nodes.</summary>
 internal abstract record XQueryExpr : Expr;
 
-// ---------------------------------------------------------------- FLWOR (XQ2)
+// ---------------------------------------------------------------- FLWOR
 
 internal abstract record FlworClause;
 
@@ -34,7 +34,7 @@ internal sealed record WindowClause(bool Sliding, QName Var, SequenceType? Type,
 /// <summary>XQuery FLWOR: in XQuery mode every clause sequence parses to this node (the XPath <c>For</c>/<c>Let</c> nodes stay for the XPath dialect).</summary>
 internal sealed record Flwor(FlworClause[] Clauses, Expr Return) : XQueryExpr;
 
-// ---------------------------------------------------------------- other expression forms (XQ4)
+// ---------------------------------------------------------------- other expression forms
 
 /// <summary>A <c>case $v as T1 | T2 return e</c> clause of a <see cref="Typeswitch"/> (Var null when no variable is bound).</summary>
 internal readonly record struct TypeswitchCase(QName? Var, SequenceType[] Types, Expr Return);
@@ -56,7 +56,7 @@ internal sealed record OrderedExpr(bool Ordered, Expr Body) : XQueryExpr;
 /// <summary><c>validate [lax|strict|type T] { e }</c>: always raises XQST0075 (no schema awareness).</summary>
 internal sealed record ValidateExpr(string Mode, QName? TypeName, Expr Body) : XQueryExpr;
 
-// ---------------------------------------------------------------- constructors (XQ3 runtime, XQ5 direct)
+// ---------------------------------------------------------------- constructors
 
 /// <summary>An attribute of a direct element constructor: a name and content parts (literal text parts are <see cref="Literal"/> of xs:string, enclosed expressions any <see cref="Expr"/>).</summary>
 internal sealed record DirAttribute(QName Name, Expr[] Parts);
@@ -80,7 +80,7 @@ internal sealed record ComputedConstructor(ComputedKind Kind, QName? Name, Expr?
 /// <summary>String constructor <c>``[ text `{ expr }` text ]``</c> (the parser may desugar it to concatenation).</summary>
 internal sealed record StringConstructor(Expr[] Parts) : XQueryExpr;
 
-// ---------------------------------------------------------------- modules and prolog (XQ1, XQ6)
+// ---------------------------------------------------------------- modules and prolog
 
 internal abstract record Declaration;
 

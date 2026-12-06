@@ -6,7 +6,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions;
 
 /// <summary>
-/// Work package X8: the XPath 3.0/3.1 regex functions. <c>matches</c>, <c>replace</c> and <c>tokenize</c> are registered again for
+/// the XPath 3.0/3.1 regex functions. <c>matches</c>, <c>replace</c> and <c>tokenize</c> are registered again for
 /// versions 3.0 and later (shadowing the 2.0 entries in <c>StringFunctions</c>, which stay untouched) so that they use the 3.x
 /// regular expression syntax (non-capturing groups, the <c>q</c> flag); <c>fn:analyze-string</c> is new in 3.0.
 /// </summary>
@@ -37,7 +37,7 @@ internal sealed class RegexFunctionsModule : IFunctionModule
         var rx = Rx(c, a, "fn:matches", 2);
         string input = Conv.StringOrEmpty(a[0], "fn:matches");
         try { return XsBoolean.Of(rx.IsMatch(input)); }
-        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Matches(c, a)); }   // RT-05: slice of a cancellable budget
+        catch (RegexMatchTimeoutException e) when (LimitChecks.RegexRetry(c, e)) { return LimitChecks.Retried(c, a, static (c, a) => Matches(c, a)); }   // slice of a cancellable budget
         catch (RegexMatchTimeoutException e) { throw LimitChecks.RegexBudget(c, e); }
     }
 

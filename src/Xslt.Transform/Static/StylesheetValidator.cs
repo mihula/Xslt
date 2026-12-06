@@ -59,7 +59,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (root.Attribute("input-type-annotations") is { } ita && ita.Value.Trim() is "strip" or "preserve")
         {
             _inputTypeAnnotations.Add(ita.Value.Trim());
-            if (ita.Value.Trim() == "strip" && cc.Options.EnableSchemaAwareness) cc.StripInputAnnotations = true;   // SC8
+            if (ita.Value.Trim() == "strip" && cc.Options.EnableSchemaAwareness) cc.StripInputAnnotations = true;
             if (_inputTypeAnnotations.Count > 1)
                 throw Err("XTSE0265", "One module specifies input-type-annotations=\"strip\" and another \"preserve\"");
         }
@@ -169,7 +169,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
                 {
                     if (info.Kind is AttrKind.YesNo or AttrKind.Enum && !(info.Avt && a.Value.Contains('{')) && !info.Values!.Contains(a.Value.Trim())
                         && !(info.Kind == AttrKind.YesNo && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
-                        && !(name == "standalone" && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))  // S7: standalone takes the 3.0 boolean spellings too
+                        && !(name == "standalone" && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion)))  // Standalone takes the 3.0 boolean spellings too
                         throw Err("XTSE0020", $"The value '{a.Value}' of the attribute {name} on xsl:{el.Name.LocalName} is not allowed");
                     // XSLT 3.0 spellings of a boolean are normalised to yes/no here, so that every reader of the attribute (output parameters, sort, ...) sees one form.
                     if ((info.Kind == AttrKind.YesNo || name == "standalone") && XsltSchema.IsBoolean30(a.Value, cc.Options.ProcessorVersion))
@@ -193,7 +193,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             foreach (var r in spec.Required)
                 if (el.Attribute(r) == null)
                 {
-                    // Schema-aware features this processor lacks (XTSE1660) are reported before a missing attribute (S8e).
+                    // Schema-aware features this processor lacks (XTSE1660) are reported before a missing attribute.
                     if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30 && el.Name.Namespace == XsltNs.Xsl && (el.Attribute("type") != null || el.Attribute("validation") != null)) CheckValidationAttributes(el);
                     throw Err("XTSE0010", $"xsl:{el.Name.LocalName} requires the attribute '{r}'");
                 }
@@ -225,7 +225,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
         if (type != null && validation != null) throw Err("XTSE1505", "Both type and validation are specified");
         if (type != null)
         {
-            // SC8/SC9: a schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530) and validates against it at run time.
+            // A schema-aware compilation checks the type name once the schemas are known (XTSE1520, XTSE1530) and validates against it at run time.
             if (cc.Options.EnableSchemaAwareness) { (cc.TypeAttributeUses ??= []).Add(el); return; }
             throw Err("XTSE1660", "A basic XSLT processor does not support the type attribute");
         }
@@ -456,7 +456,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
     {
         var all = nodes as IList<XNode> ?? nodes.ToList();
         // XSLT 3.0: an XSLT element that is not allowed among the instructions is a content error of this sequence constructor,
-        // reported before the attributes and content of its preceding siblings are examined (S8c).
+        // reported before the attributes and content of its preceding siblings are examined.
         if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30)
             foreach (var n in all)
                 if (n is XElement { Name.Namespace: var ns } x && ns == XsltNs.Xsl) CheckInstructionAllowed(x);
@@ -615,7 +615,7 @@ internal sealed partial class StylesheetValidator(CompileContext cc)
             }
             case "import-schema":
                 if (!cc.Options.EnableSchemaAwareness) throw Err("XTSE1650", "xsl:import-schema is not supported: this processor is not schema-aware");
-                break;   // SC8: the declaration is processed as a whole by SchemaImports once the modules are loaded
+                break;   // The declaration is processed as a whole by SchemaImports once the modules are loaded
         }
     }
 

@@ -66,7 +66,7 @@ internal static class StringFunctions
         l.RegisterFn("tokenize", 2, 3, static (c, a) => TokenizeGuarded(c, a));
     }
 
-    // RT-05: a regular-expression match of a budget that a token or deadline can stop runs in slices (LimitChecks.RegexTimeout); a slice that times out runs the whole function again with a longer one.
+    // a regular-expression match of a budget that a token or deadline can stop runs in slices (LimitChecks.RegexTimeout); a slice that times out runs the whole function again with a longer one.
     private static ISequence MatchesGuarded(DynamicContext c, ISequence[] a)
     {
         var rx = Rx(c, a, "fn:matches", 2);
@@ -228,7 +228,7 @@ internal static class StringFunctions
         var b = new Seq.Builder();
         if (maxSequence is { } max)
         {
-            // SECREV2-4: the result may not be longer than MaxSequenceLength; stops (XSEC0002) at the first item past it, so the work and the memory are bounded by the limit.
+            // the result may not be longer than MaxSequenceLength; stops (XSEC0002) at the first item past it, so the work and the memory are bounded by the limit.
             long n = 0;
             foreach (var r in s.EnumerateRunes()) { if (++n > max) LimitChecks.Sequence(n, max); b.Add(XsInteger.Of(r.Value)); }
             return b.ToSequence();

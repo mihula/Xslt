@@ -85,7 +85,7 @@ internal sealed class AnalyzeStringInstruction(
 
         string pattern = regex.Evaluate(ctx);
         string flagText = flags?.Evaluate(ctx) ?? "";
-        // RT-05: under a budget that a token or deadline can stop (and a policy without RegexMatchTimeout) the match runs in slices, see LimitChecks.RegexTimeout; a slice that times out runs the split again.
+        // Under a budget that a token or deadline can stop (and a policy without RegexMatchTimeout) the match runs in slices, see LimitChecks.RegexTimeout; a slice that times out runs the split again.
         var parts = new List<(string Text, Match? Match)>();
         try
         {

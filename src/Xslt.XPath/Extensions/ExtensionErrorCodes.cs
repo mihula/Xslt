@@ -12,7 +12,7 @@ public static class ExtensionErrorCodes
     public const string HostFailure = "XEXT0001";
     /// <summary>Run time: the result of the host code cannot be converted to the declared type (null for a mandatory result, unmapped value).</summary>
     public const string ResultNotConvertible = "XEXT0002";
-    /// <summary>Denied by policy (not allow-listed, dynamic evaluation, <c>use-when</c>); raised by the XSLT integration.</summary>
+    /// <summary>Denied: a function that is not usable at compile time (not deterministic, uses the focus, or switched off) called in <c>use-when</c> or a static expression, or a read through <c>ExtensionContext.ResolveReadAccess</c> by a function not registered as trusted, outside a transformation, or with a relative URI and no absolute static base URI; raised by the XSLT integration and the extension context.</summary>
     public const string Denied = "XEXT0003";
     /// <summary>Registration: a .NET type in a signature cannot be mapped to an XDM type (or an XDM type name is unknown).</summary>
     public const string UnsupportedType = "XEXT0010";

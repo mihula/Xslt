@@ -11,7 +11,7 @@ internal sealed class AttributeResolution
 }
 
 /// <summary>
-/// Helpers for the loader (SC3) to compute the <em>effective</em> content of a derived complex type, the way the checks in <see cref="ComplexTypeChecker"/> expect it:
+/// Helpers for the loader to compute the <em>effective</em> content of a derived complex type, the way the checks in <see cref="ComplexTypeChecker"/> expect it:
 /// <see cref="XsdComplexType.Particle"/>, <see cref="XsdComplexType.AttributeUses"/> and <see cref="XsdComplexType.AttributeWildcard"/> hold the complete values
 /// of the component (including what is inherited from the base type), not just the explicit part of the schema document.
 /// </summary>

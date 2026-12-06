@@ -25,7 +25,7 @@ internal sealed class AccumulatorState
         /// <summary>The accumulators applicable to the tree; null when all of them are.</summary>
         public HashSet<QName>? Applicable;
         /// <summary>The computed tables; a null value marks a table that is being computed.</summary>
-        public readonly Dictionary<object, Table?> Tables = new(ReferenceEqualityComparer.Instance);   // S6: by definition, two packages may declare accumulators of the same name
+        public readonly Dictionary<object, Table?> Tables = new(ReferenceEqualityComparer.Instance);   // By definition, two packages may declare accumulators of the same name
         /// <summary>For a copy made with copy-accumulators="yes": the tree it was copied from and, per node of the copy, the node number of its original (-1 for none).</summary>
         public XdmDocument? OriginDoc;
         public int[]? Origin;
@@ -135,7 +135,7 @@ internal sealed class AccumulatorState
             throw new XsltDynamicException("XTDE3362", $"The accumulator '{def.Name}' is not applicable to the tree that contains the context node");
         if (data.Origin != null && data.Origin[x.Index] >= 0) return Get(def, data.OriginDoc!.GetNode(data.Origin[x.Index]), after);
         var table = TableFor(def, x.Document, data);
-        // P6.0b: a table that is still being built (an end-phase rule asking for the value before its own node) answers for the nodes already
+        // A table that is still being built (an end-phase rule asking for the value before its own node) answers for the nodes already
         // reached; asking for one that is not yet computed is a real cycle (evaluate-046).
         return (after ? table.After[x.Index] : table.Before[x.Index])
             ?? throw new XsltDynamicException("XTDE3400", $"Circular reference: the accumulator '{def.Name}' depends on its own value");

@@ -66,7 +66,7 @@ internal sealed class KeyIndexes
     public KeyIndex Get(RunState run, KeySet set, INode root)
     {
         object id = TreeId(root);
-        if (!_byTree.TryGetValue(id, out var perTree)) _byTree[id] = perTree = new(ReferenceEqualityComparer.Instance);   // S6: two packages may declare keys of the same name, so the index belongs to the key set
+        if (!_byTree.TryGetValue(id, out var perTree)) _byTree[id] = perTree = new(ReferenceEqualityComparer.Instance);   // Two packages may declare keys of the same name, so the index belongs to the key set
         if (perTree.TryGetValue(set, out var index))
             return index ?? throw new XsltDynamicException("XTDE0640", $"Circular reference: the key '{set.Name}' is used in its own definition");
         perTree[set] = null;   // marks "being built"

@@ -4,7 +4,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// <c>UnparsedEntities.EntityCache</c> (RS-05, fixed in 386021f: keyed by access scope, then document). More key dimensions than <see cref="EntityCacheScopeTests"/>
+/// <c>UnparsedEntities.EntityCache</c> (keyed by access scope, then document). More key dimensions than <see cref="EntityCacheScopeTests"/>
 /// (policy only): one document tree used by stylesheets in different directories, a reused transformation whose policy changes between runs, a copied document,
 /// a nested <c>fn:transform</c> run, and the DTD mode. A cached answer must never cross any of them.
 /// </summary>

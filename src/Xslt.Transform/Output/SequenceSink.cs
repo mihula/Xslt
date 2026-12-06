@@ -14,7 +14,7 @@ internal class SequenceSink(string? baseUri = null) : IResultSink
     private int _depth;
     private readonly string? _baseUri = baseUri;
 
-    /// <summary>The trees this sink builds: a plain <see cref="TreeSink"/>; <see cref="LimitedSequenceSink"/> counts nodes and characters (RT-07).</summary>
+    /// <summary>The trees this sink builds: a plain <see cref="TreeSink"/>; <see cref="LimitedSequenceSink"/> counts nodes and characters.</summary>
     protected virtual TreeSink NewTree(string? baseUri, bool standaloneRoot) => new TreeSink(baseUri, standaloneRoot);
 
     /// <summary>S9b: the sink collects the result of a template with an <c>as</c> attribute that runs in final output state, where xsl:result-document is allowed (XSLT 3.0 section 24.2).</summary>
@@ -58,7 +58,7 @@ internal class SequenceSink(string? baseUri = null) : IResultSink
         _depth++;
     }
 
-    /// <summary>SC9: the sink keeps schema type annotations of the nodes it builds (a schema-aware stylesheet only).</summary>
+    /// <summary>The sink keeps schema type annotations of the nodes it builds (a schema-aware stylesheet only).</summary>
     public bool Annotated { get; set; }
 
     void IResultSink.ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => (_tree as IResultSink)?.ElementType(type, nilled);

@@ -40,9 +40,9 @@ internal static class UseWhen
             // (not of an xml:base) and the directories of the policy; in the stylesheet of a nested run, below the roots of its caller. The scope is built on the first read.
             var policy = cc.Options.Security?.Build() ?? global::Xslt.XPath.SecurityPolicy.Restricted;
             dc.SetRootedSecurity(policy, el.Document?.BaseUri is { Length: > 0 } module ? module : null, Functions.NestedCompilation.ScopeOf(cc.Options, policy));
-            // XQ8: with the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
+            // With the XQuery engine installed, fn:load-xquery-module in a static expression runs under the compiler's policy (nothing is built without an engine).
             if (XQueryHookRegistry.RunFactory != null && XQueryHookRegistry.ForRun(policy, null) is { } xqueryLoader) dc.XQueryLoader = xqueryLoader;
-            dc.AttachBudget(cc.Options.CompileToken);   // RT-05: a cancelled compilation also stops a static expression that is still running
+            dc.AttachBudget(cc.Options.CompileToken);   // A cancelled compilation also stops a static expression that is still running
             return expression.Evaluate(dc);
         }
         catch (XPathStaticException e) { throw XsltStaticException.FromXPath(e); }
@@ -60,13 +60,13 @@ internal static class UseWhen
         b.DefaultElementNamespace(scope.Ns.XPathDefaultNamespace);
         b.BaseUri(baseUri.Length > 0 ? baseUri : (scope.Ns.BaseUri.Length > 0 ? scope.Ns.BaseUri : null));
         b.XPath10Compatibility(scope.Backwards);
-        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) b.LanguageVersion(XPathLanguageVersion.XPath31);   // S4: maps and arrays in use-when and static variables
+        if (cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30) b.LanguageVersion(XPathLanguageVersion.XPath31);   // Maps and arrays in use-when and static variables
         foreach (var (name, _) in StaticVariables(cc)) b.AddVariable(name);
         StaticFunctions.AddTo(b, cc, scope);
         var sc = b.Build();
         for (int attempt = 0; ; attempt++)
         {
-            try { return XPathExpression.Compile(text, sc, cc.Options.CompileBudget); }   // RT-05
+            try { return XPathExpression.Compile(text, sc, cc.Options.CompileBudget); }
             catch (XPathStaticException e) when (scope.Backwards && attempt < 64 && FallbackFunctions.TryRegister(e, scope, ref sc)) { }
         }
     }
@@ -109,11 +109,11 @@ internal static class StaticFunctions
         b.AddFunction(new QName(FunctionLibrary.FnNamespace, "type-available"), 1, 1, (c, a) =>
         {
             var name = ResolveLexical(Arg(a[0]), scope, false, "XTDE1428", defaultNamespaceApplies: true);
-            return XsBoolean.Of(HostSchema(cc) is { } schema ? schema.TryGetType(name, out _) : IsKnownType(name));   // SC8: imported schemas are in scope once resolved
+            return XsBoolean.Of(HostSchema(cc) is { } schema ? schema.TryGetType(name, out _) : IsKnownType(name));   // Imported schemas are in scope once resolved
         });
     }
 
-    /// <summary>The schema components visible to <c>type-available</c> in <c>use-when</c> (SC8): the resolved set, else the host's; null for a basic compilation. Typed as the interface so that the default path does not load Xslt.Schema.</summary>
+    /// <summary>The schema components visible to <c>type-available</c> in <c>use-when</c>: the resolved set, else the host's; null for a basic compilation. Typed as the interface so that the default path does not load Xslt.Schema.</summary>
     private static Xslt.XPath.Schema.ISchemaContext? HostSchema(CompileContext cc) => cc.SchemaSet ?? (cc.Options.EnableSchemaAwareness ? Validation.SchemaBridge.HostSet(cc.Options) : null);
 
     private static string Arg(ISequence s)

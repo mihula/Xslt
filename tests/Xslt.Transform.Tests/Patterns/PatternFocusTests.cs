@@ -4,7 +4,7 @@ using Xslt.XPath.Parsing;
 
 namespace Xslt.Transform.Tests.Patterns;
 
-/// <summary>E1: <c>Pattern.UsesFocus</c> finds position()/last() inside every AST node kind, including the XPath 3.x ones.</summary>
+/// <summary><c>Pattern.UsesFocus</c> finds position()/last() inside every AST node kind, including the XPath 3.x ones.</summary>
 public class PatternFocusTests
 {
     private static bool Uses(string xpath) => Pattern.UsesFocus(XPathParser.Parse(xpath, null, false, XPathLanguageVersion.XPath31));

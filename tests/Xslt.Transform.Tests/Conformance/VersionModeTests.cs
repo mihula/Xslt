@@ -3,9 +3,9 @@ using Xslt.Transform.Static;
 namespace Xslt.Transform.Tests.Conformance;
 
 /// <summary>
-/// The processor mode decides which XSLT elements and attributes exist (docs/xslt3-plan.md, decision 1): in XSLT 2.0 mode an
+/// The processor mode decides which XSLT elements and attributes exist: in XSLT 2.0 mode an
 /// XSLT 3.0-only element is XTSE0010 and an XSLT 3.0-only attribute XTSE0090; nothing 3.0 may start to be accepted there.
-/// XPath 3.x syntax in 2.0 mode (<c>||</c>, <c>!</c>, maps) is a later step: it needs the XPath language level of work package X0.
+/// XPath 3.x syntax in 2.0 mode (<c>||</c>, <c>!</c>, maps) is not rejected in 2.0 mode: the XPath parser has no 2.0-only language level.
 /// </summary>
 public class VersionModeTests
 {

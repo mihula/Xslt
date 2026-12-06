@@ -4,7 +4,7 @@ using System.Net.Sockets;
 
 namespace Xslt.XPath.Security;
 
-/// <summary>SEC7: HTTP(S) reads under a <see cref="UriPolicy"/>: manual redirects with every hop checked again, private/loopback/link-local/metadata addresses blocked on the connected address, per-read timeout and size cap. No proxy, no automatic redirects.</summary>
+/// <summary>HTTP(S) reads under a <see cref="UriPolicy"/>: manual redirects with every hop checked again, private/loopback/link-local/metadata addresses blocked on the connected address, per-read timeout and size cap. No proxy, no automatic redirects.</summary>
 internal static class NetworkFetcher
 {
     private const int MaxNetworkBytes = 50 * 1024 * 1024;   // buffer cap of the shared clients; the policy's MaxBytes can only lower the effective limit
@@ -69,7 +69,7 @@ internal static class NetworkFetcher
     {
         var rules = scope.Policy.Read;
         var client = (rules.DenyPrivateAddresses ? Guarded : Open).Value;
-        var budget = scope.Budget;   // SEC12 (F9): null without a limit, then the read is bounded by the policy timeout only
+        var budget = scope.Budget;   // null without a limit, then the read is bounded by the policy timeout only
         using var cts = budget != null && budget.Token.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(budget.Token) : new CancellationTokenSource();
         long ms = (long)Math.Min(rules.Timeout.TotalMilliseconds, budget?.MillisecondsLeft ?? long.MaxValue);
         cts.CancelAfter(TimeSpan.FromMilliseconds(Math.Min(ms, int.MaxValue - 1)));

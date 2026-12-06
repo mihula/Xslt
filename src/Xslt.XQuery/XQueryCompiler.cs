@@ -8,8 +8,8 @@ using Xslt.XPath;
 namespace Xslt.XQuery;
 
 /// <summary>
-/// Compiles XQuery 3.1 main modules (package XQ1): the optional prolog (version, namespaces, defaults, setters, decimal formats, options,
-/// variables, functions, context item declaration) and the query body. Library modules and module imports are package XQ6.
+/// Compiles XQuery 3.1 main modules: the optional prolog (version, namespaces, defaults, setters, decimal formats, options,
+/// variables, functions, context item declaration) and the query body. Library modules and module imports are compiled by the module classes.
 /// Static errors surface as <see cref="XPathStaticException"/> (XPST, XQST codes).
 /// </summary>
 public sealed class XQueryCompiler
@@ -23,7 +23,7 @@ public sealed class XQueryCompiler
     /// <summary>
     /// The static base URI (a shortcut for the same property of <see cref="StaticContext"/>); a <c>declare base-uri</c> overrides it for URI resolution.
     /// Under a <see cref="Security"/> policy with base-relative file access its directory is the readable root of the query and of the modules it imports: that root is taken from this
-    /// value as the host set it, never from a base URI declared in the query text (RT-03).
+    /// value as the host set it, never from a base URI declared in the query text.
     /// </summary>
     public string? StaticBaseUri
     {
@@ -41,14 +41,14 @@ public sealed class XQueryCompiler
     }
 
     /// <summary>
-    /// The security policy the compiled queries run under (SEC8), or null for none (today's behaviour: no restriction on <c>fn:doc</c> and friends, see docs/security.md). It governs
+    /// The security policy the compiled queries run under, or null for none (today's behaviour: no restriction on <c>fn:doc</c> and friends, see docs/security.md). It governs
     /// <c>fn:doc</c>, <c>fn:doc-available</c>, <c>fn:unparsed-text*</c> and <c>fn:json-doc</c> when no resolver answers, and the evaluation limits. A policy on the
     /// <see cref="XQueryContext"/> or <see cref="DynamicContext"/> given to a run takes precedence. A host <see cref="XQueryContext.DocumentResolver"/> stays trusted.
     /// </summary>
     public XPath.SecurityPolicy? Security { get; set; }
 
     /// <summary>
-    /// The host extension functions the compiled queries can call (EX6), or null for none (the default: nothing is registered, nothing is allocated). Same semantics as
+    /// The host extension functions the compiled queries can call, or null for none (the default: nothing is registered, nothing is allocated). Same semantics as
     /// <c>XsltCompilerOptions.ExtensionFunctions</c> and <c>StaticContext.WithExtensionFunctions</c>: the set is the allow-list (a function that is not registered is XPST0017), and a prolog
     /// <c>declare function ns:f($x) external;</c> binds by name and arity to a function of the set (XPST0017 when there is none). Imported library modules see the same set. A module
     /// loaded by <c>fn:load-xquery-module</c> sees only the functions flagged <c>VisibleInDynamicEvaluation</c>, as <c>xsl:evaluate</c> does.
@@ -78,7 +78,7 @@ public sealed class XQueryCompiler
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParsedModule> _moduleCache = new();
 
     /// <summary>
-    /// Finds the library modules of <c>import module</c> declarations (package XQ6). A host resolver is trusted (it is not checked against <see cref="Security"/>).
+    /// Finds the library modules of <c>import module</c> declarations. A host resolver is trusted (it is not checked against <see cref="Security"/>).
     /// Null (the default): with a <see cref="Security"/> policy the location hints are read as files through the policy (<see cref="FileModuleResolver"/>);
     /// without a policy no module can be located and every import is XQST0059. The parsed library modules are cached by location for the lifetime of the compiler
     /// (<see cref="ClearModuleCache"/> drops them); setting the resolver also drops them.
@@ -99,7 +99,7 @@ public sealed class XQueryCompiler
     public XQueryExecutable Compile(TextReader query, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        return Compile(XPath.Security.LimitChecks.ReadToEnd(query, token), token);   // RT-05: polls the token while reading
+        return Compile(XPath.Security.LimitChecks.ReadToEnd(query, token), token);   // polls the token while reading
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class XQueryCompiler
         new() { StaticContext = StaticContext.WithBaseUri(baseUri), Security = Security, ExtensionFunctions = ExtensionFunctions, _moduleResolver = _moduleResolver, HostScope = HostScope };
 
     /// <summary>
-    /// As <see cref="Compile(string)"/>, with a cancellation token (RT-05): a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.SecurityPolicyException"/>
+    /// As <see cref="Compile(string)"/>, with a cancellation token: a cancelled <paramref name="token"/> stops the compilation with <see cref="XPath.SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties
     /// are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
     /// </summary>
@@ -151,7 +151,7 @@ public sealed class XQueryCompiler
     }
 
     /// <summary>
-    /// Compiles <paramref name="text"/> as a library module on its own (package XQ8; the compile step of <c>fn:load-xquery-module</c>). The module's imports are resolved as for
+    /// Compiles <paramref name="text"/> as a library module on its own (the compile step of <c>fn:load-xquery-module</c>). The module's imports are resolved as for
     /// <c>Compile</c> (<see cref="ModuleResolver"/>, else <see cref="Security"/>). <paramref name="location"/> is the absolute URI the text came from: the base URI of the
     /// module and the origin of its relative location hints. Throws <see cref="XPathStaticException"/> for static errors, XPST0003 when the text is a main module.
     /// </summary>
@@ -195,14 +195,14 @@ public sealed class XQueryExecutable
     /// <summary>
     /// Puts the run under its policy (the context's, else the compiler's) with the roots of the host: the built-in readers of <c>fn:doc</c>, <c>fn:unparsed-text*</c> and
     /// <c>fn:json-doc</c> and the default module loader read below <see cref="RootBaseUri"/> and the directories of the policy, never below a base URI the query declares.
-    /// A new state per run, so the document cache is per run (SEC8).
+    /// A new state per run, so the document cache is per run.
     /// </summary>
     private void Secure(DynamicContext c, CancellationToken token = default)
     {
         if (c.SecurityState is not XPath.Security.RootedSecurityState)
         {
             if ((c.Security ?? Security) is { } policy) c.SetRootedSecurity(policy, RootBaseUri, HostScope);
-            else c.SetRootedSecurity(XPath.SecurityPolicy.Legacy, RootBaseUri, HostScope, isDefault: true);   // SEC10b: the default access rules, never an unpoliced read
+            else c.SetRootedSecurity(XPath.SecurityPolicy.Legacy, RootBaseUri, HostScope, isDefault: true);   // the default access rules, never an unpoliced read
         }
         c.AttachBudget(token);
     }
@@ -227,7 +227,7 @@ public sealed class XQueryExecutable
     public XdmSequence Evaluate(DynamicContext context) => Evaluate(context, CancellationToken.None);
 
     /// <summary>
-    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget (SEC10b): <paramref name="token"/> cancels the run (<c>XSEC0004</c>), and a policy (the context's or the compiler's) that sets
+    /// As <see cref="Evaluate(DynamicContext)"/>, with an execution budget: <paramref name="token"/> cancels the run (<c>XSEC0004</c>), and a policy (the context's or the compiler's) that sets
     /// <c>MaxSteps</c>, <c>WallClockTimeout</c> or <c>MaxRecursionDepth</c> bounds it (<c>XSEC0003</c>). Each call gets its own budget; a context that already has one (a query run inside an XSLT run) keeps it.
     /// </summary>
     public XdmSequence Evaluate(DynamicContext context, CancellationToken token)
@@ -271,7 +271,7 @@ public sealed class XQueryExecutable
         return XPathEvaluator.EvaluateToXdm(m.Ast.Body!, root);
     }
 
-    // ------------------------------------------------------------------ query-output serialization (XQ7)
+    // ------------------------------------------------------------------ query-output serialization
 
     /// <summary>
     /// The serialization parameters of this query: Serialization 3.1 defaults (the XML declaration is written unless omitted), then <c>output:parameter-document</c>, then

@@ -89,8 +89,8 @@ internal static partial class XsltSchema
         var d = new Dictionary<string, ElementSpec>();
         var b = new Builder(d);
         RegisterCore(b);
-        // One call per work package, each in its own partial file (XsltSchema.Core30.cs ...): packages add rows there, never here.
-        RegisterS1(b); RegisterS2(b); RegisterS3(b); RegisterS4(b); RegisterS5a(b); RegisterS5b(b); RegisterS6(b); RegisterS7(b);
+        // One call per feature area, each in its own partial file (XsltSchema.Core30.cs ...): feature areas add rows there, never here.
+        RegisterCore30(b); RegisterModes(b); RegisterControlFlow(b); RegisterMapsAndArrays(b); RegisterAccumulators(b); RegisterMergeAndEvaluate(b); RegisterPackages(b); RegisterSerialization(b);
         return d;
     }
 
@@ -169,7 +169,7 @@ internal static partial class XsltSchema
         b.E("key", "name!:qname match! use collation ^composite:yn", ContentModel.SequenceConstructor, declaration: true);
         b.E("decimal-format", "name:qname decimal-separator:char grouping-separator:char infinity minus-sign:char NaN percent:char per-mille:char zero-digit:char digit:char pattern-separator:char", ContentModel.Empty, declaration: true);
         // html-version is an XSLT 3.0 attribute but stays untagged: the W3C tests output-0724 to output-0726 carry spec XSLT20+ and use it (and suppress-indentation), and the
-        // A20 gate must not regress. S7 (xsl:output 3.0) decides; build-tree and item-separator are the 3.0-only attributes tagged now.
+        // The 3.0-only attributes build-tree and item-separator are tagged here; xsl:output 3.0 handling decides the rest.
         b.E("output", "name:qname method byte-order-mark:yn cdata-section-elements doctype-public doctype-system encoding escape-uri-attributes:yn include-content-type:yn indent:yn media-type normalization-form omit-xml-declaration:yn standalone:yes|no|omit undeclare-prefixes:yn use-character-maps version html-version suppress-indentation ^build-tree:yn ^item-separator", ContentModel.Empty, declaration: true);
         b.E("character-map", "name!:qname use-character-maps", ContentModel.OutputCharacters, declaration: true);
         b.E("output-character", "character! string!", ContentModel.Empty);

@@ -308,7 +308,7 @@ public sealed class CallerSuppliedBaseUriTests : IDisposable
     [Theory, MemberData(nameof(Policies))]
     public void XPathOnly_FnTransform_StylesheetBaseUri(string policy)
     {
-        if (Policy(policy) is not { } p) return;   // XPath without a policy has no access rules (the documented gap until SEC10)
+        if (Policy(policy) is not { } p) return;   // XPath without a policy has no access rules (see "XPath-only and XQuery use" in docs/security.md)
         _ = new XsltCompiler();   // installs the fn:transform hook
         string Eval(string options, string inner)
         {

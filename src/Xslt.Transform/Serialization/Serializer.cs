@@ -32,7 +32,7 @@ internal sealed class Serializer
     /// <summary>The namespaces whose prefixes HTML5 and XHTML5 serialization normalizes away (XHTML, SVG, MathML).</summary>
     private static bool IsNormalizedNs(string ns) => ns is XhtmlNs or SvgNs or MathMlNs;
 
-    /// <summary>The elements with an empty content model in HTML 5 / XHTML 5 (S7).</summary>
+    /// <summary>The elements with an empty content model in HTML 5 / XHTML 5.</summary>
     private static readonly HashSet<string> Html5Void = new(StringComparer.OrdinalIgnoreCase)
     {
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",

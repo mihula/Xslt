@@ -4,8 +4,8 @@ using Xslt.Transform.Modes;
 
 namespace Xslt.Transform.Static;
 
-// Work package S5a: its static checks that depend only on the element itself (xsl:accumulator, xsl:accumulator-rule, copy-accumulators).
-// Called for every XSLT element after the shared checks (StylesheetValidator.ExtraChecks); see docs/xslt3-plan.md, decision 4.
+// The static checks of accumulators that depend only on the element itself (xsl:accumulator, xsl:accumulator-rule, copy-accumulators).
+// Called for every XSLT element after the shared checks (StylesheetValidator.ExtraChecks).
 internal sealed partial class StylesheetValidator
 {
     private void CheckS5a(XElement el, ElementSpec spec)

@@ -12,7 +12,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
-        // XSLT 3.0 (S6): the stylesheet is a package (implicit or explicit) that may use other packages, each compiled on its own.
+        // XSLT 3.0: the stylesheet is a package (implicit or explicit) that may use other packages, each compiled on its own.
         if (options.ProcessorVersion == XsltProcessorVersion.Xslt30)
             return new Packages.PackageCompiler(options, security).CompilePrincipal(baseUri, stylesheet);
         var cc = new CompileContext(options, security);
@@ -27,7 +27,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
     /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
     internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations, XPath.SecurityPolicy? security = null, string? principalBase = null)
     {
-        if (cc.Options.EnableSchemaAwareness) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // SC8: the schema components must be known before any expression is compiled
+        if (cc.Options.EnableSchemaAwareness) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // The schema components must be known before any expression is compiled
         foreach (var d in declarations)
         {
             var el = d.Element;
@@ -47,10 +47,10 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             if (d.Element.Name == XsltNs.Xsl + "namespace-alias") InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element));
         cc.Aliases.Resolve();
         foreach (var d in all)
-            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") { cc.Options.ThrowIfCancelled(); InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element)); }   // RT-05: and between declarations
+            if (d.Element.Name != XsltNs.Xsl + "namespace-alias") { cc.Options.ThrowIfCancelled(); InstructionRegistry.CompileDeclaration(cc, d, cc.RootScopeFor(d.Element)); }   // And between declarations
     }
 
-    /// <summary>Builds the immutable model from what the declaration handlers registered. <paramref name="link"/> (S6) carries what a package acquired from the packages it uses.</summary>
+    /// <summary>Builds the immutable model from what the declaration handlers registered. <paramref name="link"/> carries what a package acquired from the packages it uses.</summary>
     internal static StylesheetModel Build(CompileContext cc, Packages.PackageInfo? package, Packages.PackageLink? link = null, IReadOnlyList<Declaration>? declarations = null)
     {
         // Mode tables: the rules of a mode plus the #all rules, best first.
@@ -67,7 +67,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
             foreach (var p in site.ParameterNames)
                 if (!site.Lenient && !target.Params.Any(d => d.Name == p && !d.Tunnel))
                     throw new XsltStaticException("XTSE0680", $"The template '{site.Name}' has no parameter ${p}");
-            // A required parameter must be supplied by every xsl:call-template (tunnel parameters arrive implicitly: WP-B2 must exempt them here).
+            // A required parameter must be supplied by every xsl:call-template (tunnel parameters arrive implicitly).
             foreach (var d in target.Params)
                 if (d.Required && !d.Tunnel && !site.ParameterNames.Contains(d.Name))
                     throw new XsltStaticException("XTSE0690", $"The call of template '{site.Name}' does not supply the required parameter ${d.Name}");
@@ -94,7 +94,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
         var modeTable = Modes.ModeDeclarations.Build(cc);
         if (link != null) modeTable = modeTable.WithInherited(link.InheritedModes);
         if (cc.SchemaSet != null) Static.SchemaImports.CheckStrictModePatterns(cc, modeTable);
-        // Phase 6: the streamability analysis of this package (a no-op unless XsltCompilerOptions.EnableStreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
+        // The streamability analysis of this package (a no-op unless XsltCompilerOptions.EnableStreamabilityAnalysis is set at XSLT 3.0); throws XTSE3430.
         var streamability = Streaming.Analysis.StreamabilityPass.Run(cc, declarations);
         return new StylesheetModel(modes, allRules, named, globals.ToArray(), sets, SourceWhitespaceRules.Create(cc.SpaceRules, cc.Options.ProcessorVersion == XsltProcessorVersion.Xslt30), principalOutput)
         {
@@ -136,8 +136,8 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
                 return;
             }
             state[n] = 1;
-            if (!sets.TryGetValue(n, out var set)) { state[n] = 2; return; }   // S6: a set that an acquired attribute set uses may be hidden in this package
-            // S6: the parts of another package are not followed (an override can close a cycle through them: that is found at run time).
+            if (!sets.TryGetValue(n, out var set)) { state[n] = 2; return; }   // A set that an acquired attribute set uses may be hidden in this package
+            // The parts of another package are not followed (an override can close a cycle through them: that is found at run time).
             foreach (var part in set.Parts) if (part.Owner == null || part.Owner == package) foreach (var u in part.Uses) Visit(u);
             state[n] = 2;
         }

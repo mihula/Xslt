@@ -111,7 +111,7 @@ public class SchemaAwareLongTailTests
             """));
 
     [Fact]
-    public void The_final_result_tree_keeps_its_annotations()   // SC9 deviation 5
+    public void The_final_result_tree_keeps_its_annotations()
     {
         var xsl = Sheet("""<xsl:template match="/"><xsl:copy-of select="/v:doc/v:dec" validation="preserve"/></xsl:template>""", "3.0", "xmlns:v=\"urn:b\"");
         foreach (var version in new[] { XsltProcessorVersion.Xslt20, XsltProcessorVersion.Xslt30 })

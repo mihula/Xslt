@@ -32,7 +32,7 @@ internal sealed record Conversion(Shape Shape, Type ClrType, MethodInfo? Helper,
 internal sealed class DelegatePlan
 {
     public required Delegate Target { get; init; }
-    /// <summary>EX2: for an instance method not bound to an object, the host-supplied instance at call time; <see cref="Target"/> is then an open instance delegate whose first parameter is the instance.</summary>
+    /// <summary>For an instance method not bound to an object, the host-supplied instance at call time; <see cref="Target"/> is then an open instance delegate whose first parameter is the instance.</summary>
     public Func<ExtensionContext, object>? InstanceSource { get; init; }
     /// <summary>The adapter must create an <see cref="ExtensionContext"/>: the method asks for it or the instance is resolved through it.</summary>
     public bool NeedsContext => UsesContext || InstanceSource != null;
@@ -68,7 +68,7 @@ internal sealed class DelegatePlan
         Analyze(d, displayName, mappers, returnsOverride, null);
 
     /// <summary>
-    /// Analyzes a method (EX2). A static method needs no <paramref name="target"/>; an instance method is bound to <paramref name="target"/>, or, with a
+    /// Analyzes a method. A static method needs no <paramref name="target"/>; an instance method is bound to <paramref name="target"/>, or, with a
     /// <paramref name="source"/>, to the instance the host supplies at call time. Generic, ref/out and unmappable methods are rejected.
     /// </summary>
     [RequiresDynamicCode("Maps host types by reflection and closes generic converters over them at run time.")]

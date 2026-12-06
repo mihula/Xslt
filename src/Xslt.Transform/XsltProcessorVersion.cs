@@ -1,7 +1,7 @@
 namespace Xslt.Transform;
 
 /// <summary>
-/// The XSLT version whose rules the processor follows (the "processor mode" of docs/xslt3-plan.md, decision 1). This enum is the
+/// The XSLT version whose rules the processor follows. This enum is the
 /// plan's <c>XsltLanguageVersion</c>; the name <c>XsltProcessorVersion</c> and the property <see cref="XsltCompilerOptions.ProcessorVersion"/>
 /// predate the plan and are kept so that the public API stays one coherent surface. It decides (1) which XSLT elements and attributes
 /// exist (the version-tagged <c>XsltSchema</c>), (2) where XSLT 2.0 and 3.0 behaviour differs, and (3) later the XPath language level.
@@ -19,7 +19,7 @@ public enum XsltProcessorVersion
     /// <summary>
     /// Strict XSLT 2.0 (the mode of the XSLT 2.0 conformance run): an XSLT 3.0-only element is XTSE0010, a 3.0-only attribute
     /// XTSE0090, <c>element-available</c> says no for 3.0 elements, and the behaviour switches that 3.0 changed follow 2.0.
-    /// XPath 3.x syntax is still parsed in this mode until work package X0 gives the XPath parser a language level.
+    /// XPath 3.x syntax is still parsed in this mode because the XPath parser has no 2.0-only language level.
     /// </summary>
     Xslt20,
 }

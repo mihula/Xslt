@@ -52,17 +52,17 @@ Tests and scenarios known to fail or vary under load without a code change. An e
 | `regex-syntax` | XsltRunner / Qt3Runner | load-dependent failure | maintainers | 2026-11-30 |
 | `app-Demos` `currencysvg`, `raytracer` | XsltRunner | timeout under load | maintainers | 2026-11-30 |
 | `StreamingMemoryTests` | `dotnet test` | live-heap measurement (`GC.GetTotalMemory`) counts other test classes running at once; the class is in the serial `Timing` collection | maintainers | 2026-11-30 |
-| `ResourceLimitTests.F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent` | `dotnet test` | timing ratio of two minima; it asserts allocation (within 10 percent, deterministic) and a loose time bound (minimum of 25 alternating runs each, 35 percent margin) | maintainers | 2026-11-30 |
-| `SecurityReview2Tests.SECREV2_1_*` (time-boxed) | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
-| `MemoryBombTests` `R1` tests | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
-| `RedTeamStep4Tests` (for example `S3_RetryingAHostileDocument_InsideTry_EndsInXSEC0003`) | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
+| `ResourceLimitTests.SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent` | `dotnet test` | timing ratio of two minima; it asserts allocation (within 10 percent, deterministic) and a loose time bound (minimum of 25 alternating runs each, 35 percent margin) | maintainers | 2026-11-30 |
+| `AmplificationLimitTests.QuadraticGeneralComparison_*` (time-boxed) | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
+| `MemoryBombTests` `Loops_InAnXsltRun_EndInXsec0003` and `StepsOfAnExistingStylesheet_StayWithinAGenerousBudget` | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
+| `OutputCounterAndParserLimitTests` (for example `RetryingAHostileDocument_InsideTry_EndsInXSEC0003`) | `dotnet test` | wall-clock bound missed under load | maintainers | 2026-11-30 |
 | `SortingTests.SortsAHundredThousandItemsQuickly` | `dotnet test` | 24 s against a 20 s bound in a full parallel run | maintainers | 2026-11-30 |
 | `HostServicesTests.Setter_ChangesOnlyItsOwnContextAndLaterCopies` | `dotnet test` | failed in a parallel full run, passes alone; no timing in the test, cause not found | maintainers | 2026-11-30 |
 | `ExtensionFixtureTests.Security_CallTimeoutIsPerCallNotPerRun` | `dotnet test` | a single 40 ms call exceeded the 300 ms call timeout in one full run (thread starvation); passes alone | maintainers | 2026-11-30 |
 | `LargeStackWorkersTests.SequentialRuns_ReuseWorkerThreads` | `dotnet test` | failed in one full run, passes alone | maintainers | 2026-11-30 |
 | `NetworkHostileTests` (time-boxed tests against the local hostile server, for example `TrickledBody_IsCutByTheTimeout`, `HangingServer_IsCutByTheTimeout`) | `dotnet test` | wall-clock bound missed in parallel full runs (thread and socket starvation); pass alone | maintainers | 2026-11-30 |
 
-Cause of most `dotnet test` entries: xUnit runs the test classes of one assembly in parallel, so a time-boxed or whole-process-measuring test competes with every core's worth of other tests. A collection declared with `DisableParallelization` runs alone after the parallel ones; `[Collection("Timing")]` (declared once per test assembly) is that collection and is used by `StreamingMemoryTests` and, in Xslt.Transform.Tests, `SortingTests`, `RedTeamStep4Tests`, `SecurityReview2Tests` and `MemoryBombTests`. A new time-boxed test goes into it. `ExtensionFixtureTests` and `HostServicesTests` are not in it (the first is a large class; moving it serializes about a hundred tests).
+Cause of most `dotnet test` entries: xUnit runs the test classes of one assembly in parallel, so a time-boxed or whole-process-measuring test competes with every core's worth of other tests. A collection declared with `DisableParallelization` runs alone after the parallel ones; `[Collection("Timing")]` (declared once per test assembly) is that collection and is used by `StreamingMemoryTests` and, in Xslt.Transform.Tests, `SortingTests`, `OutputCounterAndParserLimitTests`, `AmplificationLimitTests` and `MemoryBombTests`. A new time-boxed test goes into it. `ExtensionFixtureTests` and `HostServicesTests` are not in it (the first is a large class; moving it serializes about a hundred tests).
 
 Benchmark timings are never a flake excuse for allocation: allocations are deterministic, only time varies (the first scenario of a process is unstable by up to 30 percent; the profiles run a warm-up).
 
@@ -106,7 +106,7 @@ Known limitations of the Linux support (not verified by a run; the assertions of
 - The W3C suites on a case-sensitive file system: a catalog entry whose case differs from the file name works on Windows only.
 - Line endings: the baselines record the suite commit, not the bytes; local clones may be CRLF, Linux checkouts are LF; the readers normalise `\r\n`; no `.gitattributes` exists.
 - Conformance per-test timeouts on 2 to 4 vCPU hosted runners: the Windows conformance gate may need `--timeout-ms` or `--parallel` set for the runner size.
-- `Sec7Tests.TraversalAliasesAreDenied` and the `file://server/share` and `file:////server/share` expectations of `Sec7Tests` and `FileSystemHostileTests` on Linux.
+- `PathAndNetworkPolicyTests.TraversalAliasesAreDenied` and the `file://server/share` and `file:////server/share` expectations of `PathAndNetworkPolicyTests` and `FileSystemHostileTests` on Linux.
 - `Process` use by the tests (`dotnet` for the hostile child process; the junction helper is Windows-only and falls back to symlinks).
 
 `PathRedactor` redacts a bare POSIX absolute path after a marker word (`file`, `path`, `cannot open`, ...) and the paths an exception names; root replacement uses the platform's path comparison (case-sensitive off Windows). See [security.md](security.md) (`RedactPaths`). The string tests run on every platform.

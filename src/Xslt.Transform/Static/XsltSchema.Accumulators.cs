@@ -1,10 +1,10 @@
 namespace Xslt.Transform.Static;
 
-// Work package S5a: its XSLT 3.0 element and attribute rows (b.E(..., since30: true) for a new element, a leading '^' on an attribute
-// that is new on an existing element). See docs/xslt3-plan.md, decision 4.
+// The XSLT 3.0 element and attribute rows of accumulators (b.E(..., since30: true) for a new element, a leading '^' on an attribute
+// that is new on an existing element).
 internal static partial class XsltSchema
 {
-    private static void RegisterS5a(Builder b)
+    private static void RegisterAccumulators(Builder b)
     {
         // The children of xsl:accumulator are checked by StylesheetValidator.CheckS5a (ContentModel.Any: no generic check).
         b.E("accumulator", "name!:qname initial-value! as streamable:yn", ContentModel.Any, declaration: true, since30: true);

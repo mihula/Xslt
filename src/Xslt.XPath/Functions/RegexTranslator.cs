@@ -48,8 +48,8 @@ internal static class RegexTranslator
         long ticks = matchTimeout is { } t && t > TimeSpan.Zero ? t.Ticks : 0;
         var key = (pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks);
         if (Cache.TryGetValue(key, out var rx)) return rx;
-        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout, budget);   // RT-05: the translation polls the budget
-        // RT-05 review: the cache is bounded by the size of what it holds, not only by the number of entries (512 regexes of the largest accepted size would be gigabytes)
+        rx = Build(pattern, flags, allowNonCapturingGroups, allowQFlag, strictXsd10, xsd11, ticks > 0 ? new TimeSpan(ticks) : Regex.InfiniteMatchTimeout, budget);   // the translation polls the budget
+        // the cache is bounded by the size of what it holds, not only by the number of entries (512 regexes of the largest accepted size would be gigabytes)
         if (Cache.Count > 512 || Volatile.Read(ref _cachedCharacters) > MaxCachedCharacters) { Cache.Clear(); Interlocked.Exchange(ref _cachedCharacters, 0); }
         Cache[key] = rx;
         Interlocked.Add(ref _cachedCharacters, rx.ToString().Length);
@@ -58,12 +58,12 @@ internal static class RegexTranslator
 
     /// <summary>The translated characters held by <see cref="Cache"/>, counted beside it (design note, process.md 3: the cache is process-wide, so the bound cannot live on a per-run object).</summary>
     private static long _cachedCharacters;
-    private static long MaxCachedCharacters = 1L << 23;   // 8.4 million characters, about 250 MB (F5: measured, the workloads peak at under 1 million, see docs/security-redteam.md); not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
+    private static long MaxCachedCharacters = 1L << 23;   // 8.4 million characters, about 250 MB (measured: the workloads peak at under 1 million); not const: RegexCacheBoundReviewTests lower it by reflection, so that the eviction is tested with kilobytes, not with a gigabyte of regexes
 
     /// <summary>The limits of the translator (see <c>Parser.MaxCost</c>), for the tests.</summary>
     internal const long MaxCost = Parser.MaxCost, MaxClassCost = Parser.MaxClassCost;
 
-    /// <summary>RT-05 review: the <c>q</c> flag escapes the pattern and builds it directly; every escaped character (a space, a dot, a bracket) is a node, and nodes times characters is the cost (the same term as in the translator: 57 000 times "a b" took 4.2 s) (see <c>Parser.MaxCost</c>).</summary>
+    /// <summary>the <c>q</c> flag escapes the pattern and builds it directly; every escaped character (a space, a dot, a bracket) is a node, and nodes times characters is the cost (the same term as in the translator: 57 000 times "a b" took 4.2 s) (see <c>Parser.MaxCost</c>).</summary>
     private static void CheckLiteralCost(string pattern)
     {
         long escaped = 0;
@@ -299,9 +299,9 @@ internal static class RegexTranslator
         public readonly List<string> Frags = [];              // fragments valid inside a .NET character class
         public readonly List<string> Alts = [];               // stand-alone single-code-point matchers
         public CharClass? Subtract;
-        /// <summary>RT-05 review: about how many characters the multi-character escapes added so far (<c>\p{L}</c> is about 7 500) take once translated; <c>ParseClass</c> stops at the cap (a class is one atom, so the check after each piece comes too late).</summary>
+        /// <summary>about how many characters the multi-character escapes added so far (<c>\p{L}</c> is about 7 500) take once translated; <c>ParseClass</c> stops at the cap (a class is one atom, so the check after each piece comes too late).</summary>
         public long Weight;
-        /// <summary>RT-05 review (R4): the astral blocks (1 024 code points each) the class expands; the translator spends about 0.5 ms per 1 024 of them (see <c>MaxCost</c>).</summary>
+        /// <summary>the astral blocks (1 024 code points each) the class expands; the translator spends about 0.5 ms per 1 024 of them (see <c>MaxCost</c>).</summary>
         public long Blocks;
 
         public void AddRange(int lo, int hi)
@@ -337,13 +337,13 @@ internal static class RegexTranslator
             return _sb.ToString();
         }
 
-        // SEC13 (SEC11-F2): the grammar recurses once per group (and per class subtraction); a hostile pattern of 100 000 or 3 000 000 groups overflowed the stack.
+        // the grammar recurses once per group (and per class subtraction); a hostile pattern of 100 000 or 3 000 000 groups overflowed the stack.
         // Nesting beyond MaxNesting (far above anything a real pattern uses) or an exhausted stack is the engine limit XSEC0002.
         private const int MaxNesting = 500;
         private int _depth;
 
         /// <summary>
-        /// RT-05 review (R4): the translation is bounded by an estimated cost, not by its length. The .NET <c>Regex</c> constructor cannot be interrupted, so the work it will do has to be bounded before it is called, and
+        /// the translation is bounded by an estimated cost, not by its length. The .NET <c>Regex</c> constructor cannot be interrupted, so the work it will do has to be bounded before it is called, and
         /// length is a poor measure of that work: <c>\w</c> repeated 1 000 times is 13 million characters and builds in 0.25 s, while 67 000 repetitions of a single escaped character (a few hundred thousand
         /// characters) take 1.2 s, because the constructor is quadratic in the number of adjacent literal nodes of a concatenation, and in the number of branches of an alternation. A raw length cap of 2^19
         /// refused 41 repetitions of <c>\w</c> and still let the quadratic families through (1.7 to 6 s). The unit of the cost is one translated character, about 60 ns of translation and construction
@@ -354,11 +354,11 @@ internal static class RegexTranslator
         /// and for the adjacent literal nodes of one concatenation (an escaped character, a one-character class, an astral character, a non-capturing group; a run of plain characters is one node) the number of
         /// nodes times the number of literal characters they hold / 256 (quadratic: 67 000 escapes, 1.2 s; 38 000 times a word of eight letters and an escaped dot, 5.4 s). Counted quantifiers (<c>a{1000000}</c>, <c>.{1,5000}</c>), nested counted groups and group nesting cost nothing: they build in
         /// microseconds. Literal characters are translated as themselves unless they are metacharacters, so ordinary text with spaces and punctuation is one linear run (as <c>a</c> always was), not one node per character.
-        /// RT-05 independent review (RT-05-R7): three terms were missing and let patterns of 4 s to hours through: an exactly counted single-character literal (a{1} to a{64}, <see cref="MaxUnrolledCount"/>) is a literal node of n characters (.NET writes it out and folds it); the loops of one concatenation (also inside its groups) cost loops squared / 2^<see cref="LoopShift"/> (adjacent loops that can be empty are quadratic, about 1.5 ns a pair); a class atom costs <see cref="ClassCost"/>, a case-insensitive class with a range <see cref="CaseClassCost"/> plus width / 2^<see cref="CaseRangeShift"/> (negated: plus <see cref="NegatedCaseClassCost"/>).
+        /// three terms were missing and let patterns of 4 s to hours through: an exactly counted single-character literal (a{1} to a{64}, <see cref="MaxUnrolledCount"/>) is a literal node of n characters (.NET writes it out and folds it); the loops of one concatenation (also inside its groups) cost loops squared / 2^<see cref="LoopShift"/> (adjacent loops that can be empty are quadratic, about 1.5 ns a pair); a class atom costs <see cref="ClassCost"/>, a case-insensitive class with a range <see cref="CaseClassCost"/> plus width / 2^<see cref="CaseRangeShift"/> (negated: plus <see cref="NegatedCaseClassCost"/>).
         /// </summary>
         internal const long MaxCost = 20_000_000;
 
-        /// <summary>RT-05 review: the limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
+        /// <summary>The limit of one character class (and its subtractions together), in the same unit. A class is read member by member before anything is emitted, so this is what bounds the memory a hostile class takes (60 000 <c>\p{L}</c>: 3.5 GB before the first check); about 460 <c>\p{L}</c> fit.</summary>
         internal const long MaxClassCost = 1L << 22;
 
         private const int BlockCost = 8, GroupCost = 30, BranchCost = 50, CaseLiteralCost = 12, MaxNodeWeight = 32, MaxUnrolledCount = 64, LoopShift = 5, CaseRangeShift = 4, ClassCost = 100, CaseClassCost = 40, NegatedCaseClassCost = 200, LoopCost = 4, MultiAnchorCost = 60, AnchorCost = 3;
@@ -405,7 +405,7 @@ internal static class RegexTranslator
 
         private int _polls;
 
-        /// <summary>RT-05: every 32nd piece or class member polls the budget (a cancelled token or an expired deadline ends the translation); no budget, one null test.</summary>
+        /// <summary>Every 32nd piece or class member polls the budget (a cancelled token or an expired deadline ends the translation); no budget, one null test.</summary>
         private void Poll()
         {
             if (budget != null && (++_polls & 31) == 0) budget.Poll();
@@ -466,7 +466,7 @@ internal static class RegexTranslator
                 else if (q == '{') { exact = ParseQuantity(out min); quantified = true; }
                 if (quantified && _i < p.Length && p[_i] == '?') { _sb.Append('?'); _i++; } // reluctant
             }
-            // RT-05 independent review: .NET writes a{n} (n up to 64) out as a string of n characters and folds it into the literal nodes around it, so an exactly counted literal is a node of n characters (a{1}, a{2}, \.{3}, a{64} repeated: 4 s per 20 000)
+            // .NET writes a{n} (n up to 64) out as a string of n characters and folds it into the literal nodes around it, so an exactly counted literal is a node of n characters (a{1}, a{2}, \.{3}, a{64} repeated: 4 s per 20 000)
             bool unrolled = quantified && exact is >= 1 and <= MaxUnrolledCount && kind is AtomKind.Raw or AtomKind.Node;   // a group with an exact count is a loop (and is counted as one below)
             // the literal nodes of one concatenation: a run of plain characters is one node, and a quantified piece is a loop, not a literal
             if (kind == AtomKind.Raw)
@@ -480,9 +480,9 @@ internal static class RegexTranslator
                 else if (kind is AtomKind.Node or AtomKind.Group && !quantified) CountLiteral(true, weight);
                 _prevRaw = false;
             }
-            // RT-05 independent review: the loops that can match nothing (*, ?, {0,n}) of one concatenation, those inside its groups too (an alternation is one node: its branches are concatenations of their own): such a loop followed by anything is quadratic in the constructor (a*b*, a?b?, a*b+, a+b*, (a*)(b*), (?:a|b)*c*, [ab]*[cd]*)
+            // the loops that can match nothing (*, ?, {0,n}) of one concatenation, those inside its groups too (an alternation is one node: its branches are concatenations of their own): such a loop followed by anything is quadratic in the constructor (a*b*, a?b?, a*b+, a+b*, (a*)(b*), (?:a|b)*c*, [ab]*[cd]*)
             // (a*b*c*, 34 000 times: 16 s; (a*)(b*), 50 000 times: 14 s), about 1.5 ns a pair; a+b+ and the other loops whose minimum is 1 or more are linear and not counted here
-            if (quantified) Charge(LoopCost);   // RT-05 independent review: a loop node costs the constructor about 0.35 microseconds beside its characters (a+b+ 5 million times: 3.5 s, 740 MB)
+            if (quantified) Charge(LoopCost);   // a loop node costs the constructor about 0.35 microseconds beside its characters (a+b+ 5 million times: 3.5 s, 740 MB)
             long loops = innerLoops + (quantified && min == 0 ? 1 : 0);
             if (loops > 0) CountLoops(loops);
         }
@@ -555,7 +555,7 @@ internal static class RegexTranslator
                     var cls = ParseClass(0);
                     _sb.Append(EmitClass(cls));
                     Charge(BlockCost * cls.Blocks);
-                    Charge(ClassCost);   // RT-05 independent review: a class is a set, a lookahead or an alternation to the constructor, 6 to 24 microseconds each whatever its length ([^a-z-[b]], [^a-z] under i)
+                    Charge(ClassCost);   // a class is a set, a lookahead or an alternation to the constructor, 6 to 24 microseconds each whatever its length ([^a-z-[b]], [^a-z] under i)
                     if (ci && CaseFoldedWidth(cls) is var width and > 0) Charge(CaseClassCost + (cls.Negated ? NegatedCaseClassCost : 0) + (width >> CaseRangeShift));   // .NET folds the case of every code point of a range when it builds the set, about 4 ns each (U+0100-U+FFEF: 0.25 ms, 100 000 of them: 25 s)
                     if (IsSingleCharacter(cls)) { _kind = AtomKind.Node; _nodeWeight = 1; }   // .NET reduces [x] to a literal
                     return;
@@ -569,7 +569,7 @@ internal static class RegexTranslator
                     return;
                 case '^':
                     _i++;
-                    Charge(multi ? MultiAnchorCost : AnchorCost);   // RT-05 independent review: the multiline anchors are lookbehinds and lookaheads to the constructor, about 3.5 microseconds each (^$ 690 000 times under the m flag: 4.9 s); a plain anchor 0.3 microseconds
+                    Charge(multi ? MultiAnchorCost : AnchorCost);   // the multiline anchors are lookbehinds and lookaheads to the constructor, about 3.5 microseconds each (^$ 690 000 times under the m flag: 4.9 s); a plain anchor 0.3 microseconds
                     _sb.Append(multi ? @"(?:\A|(?<=\n)(?!\z))" : @"\A");
                     return;
                 case '$':
@@ -603,7 +603,7 @@ internal static class RegexTranslator
         private static string Hex(int c) => "\\u" + c.ToString("X4", CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// RT-05 review (R4): a literal is emitted as itself unless it is a metacharacter, a control character or half of a surrogate pair. It used to be <c>\uXXXX</c> for everything but ASCII letters and digits, and
+        /// a literal is emitted as itself unless it is a metacharacter, a control character or half of a surrogate pair. It used to be <c>\uXXXX</c> for everything but ASCII letters and digits, and
         /// .NET builds one node per escape and folds adjacent literal nodes in quadratic time (67 000 spaces: 1.2 s, as a plain run: 3 ms). The characters are the same ones to the engine, so matching is unchanged.
         /// </summary>
         private static bool NeedsEscape(char c) =>
@@ -735,7 +735,7 @@ internal static class RegexTranslator
             while (true)
             {
                 Poll();
-                if (carried + cls.Weight + BlockCost * cls.Blocks > MaxClassCost) throw TooLong();   // RT-05 review: a class is one atom; its members were all expanded before the check of the piece, and the enclosing classes of a subtraction count
+                if (carried + cls.Weight + BlockCost * cls.Blocks > MaxClassCost) throw TooLong();   // a class is one atom; its members were all expanded before the check of the piece, and the enclosing classes of a subtraction count
                 if (_i >= p.Length) throw Fail("unterminated character class");
                 char c = p[_i];
                 if (c == ']')

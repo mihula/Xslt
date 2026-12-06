@@ -3,13 +3,13 @@ using Xslt.XPath;
 
 namespace Xslt.Transform.Tests.Security;
 
-/// <summary>SEC2 regression tests (docs/security-analysis.md F1, F6, F9, F12): bypasses of the access policy found by the security analysis.</summary>
-public sealed class Sec2Tests : IDisposable
+/// <summary>Regression tests for bypasses of the access policy: json-doc, parse-xml, unparsed entities and the options that fn:transform inherits.</summary>
+public sealed class AccessPolicyBypassTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xslt-sec2-" + Guid.NewGuid().ToString("N"));
     private readonly string _site, _secret;
 
-    public Sec2Tests()
+    public AccessPolicyBypassTests()
     {
         _site = Path.Combine(_root, "site");
         _secret = Path.Combine(_root, "secret");
@@ -41,7 +41,7 @@ public sealed class Sec2Tests : IDisposable
         catch (XPathErrorException e) { return e.ErrorCode; }
     }
 
-    // ---------------------------------------------------------------- F1: json-doc
+    // ---------------------------------------------------------------- json-doc
 
     [Fact]
     public void JsonDocBelowTheStylesheetDirectoryWorks() =>
@@ -69,7 +69,7 @@ public sealed class Sec2Tests : IDisposable
     public void JsonDocMissingFileIsStillFout1170() =>
         Assert.Equal("FOUT1170", Code("<xsl:value-of select=\"json-doc('nothing.json')\"/>"));
 
-    // ---------------------------------------------------------------- F9: parse-xml
+    // ---------------------------------------------------------------- parse-xml
 
     private const string Dtd = "&lt;!DOCTYPE d [&lt;!ENTITY e &quot;abcdefghij&quot;>]>&lt;d>&amp;e;&amp;e;&amp;e;&lt;/d>";
 
@@ -84,7 +84,7 @@ public sealed class Sec2Tests : IDisposable
     public void ParseXmlHonoursTheEntityExpansionLimit() =>
         Assert.Equal("FODC0006", Code($"<xsl:value-of select=\"parse-xml('{Dtd}')\"/>", setup: t => t.Security.MaxCharactersFromEntities = 15));
 
-    // ---------------------------------------------------------------- F12: unparsed entities
+    // ---------------------------------------------------------------- unparsed entities
 
     [Fact]
     public void UnparsedEntitiesAreNotReadWhenFileAccessIsDenied()
@@ -101,7 +101,7 @@ public sealed class Sec2Tests : IDisposable
         Assert.Equal("", Out("<xsl:value-of select=\"unparsed-entity-uri('pic')\"/>", setup: t => Setup(t, FileAccessMode.Deny)));
     }
 
-    // ---------------------------------------------------------------- F6: fn:transform inherits the options
+    // ---------------------------------------------------------------- fn:transform inherits the options
 
     private const string InnerEvaluate =
         "'&lt;xsl:stylesheet version=&quot;3.0&quot; xmlns:xsl=&quot;http://www.w3.org/1999/XSL/Transform&quot;>&lt;xsl:template match=&quot;/&quot;>&lt;r>&lt;xsl:evaluate xpath=&quot;&apos;&apos;1+1&apos;&apos;&quot;/>&lt;/r>&lt;/xsl:template>&lt;/xsl:stylesheet>'";

@@ -3,7 +3,7 @@ using System.Reflection;
 namespace Xslt.ApiSurface.Tests;
 
 /// <summary>
-/// The data model is closed (docs/api-review.md, decision Q3): <c>ISequence</c> carries an <c>internal</c> abstract member, <c>ItemBase</c> has a
+/// The data model is closed (docs/api-design.md, "The data model is closed"): <c>ISequence</c> carries an <c>internal</c> abstract member, <c>ItemBase</c> has a
 /// <c>private protected</c> constructor and <c>XdmFunctionItem</c> an internal abstract member, so nothing outside the library can implement or derive the item types.
 /// A consumer cannot be written in this project without a compile error, so the shape is pinned by reflection.
 /// </summary>

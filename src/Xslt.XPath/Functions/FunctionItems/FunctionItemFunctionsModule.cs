@@ -3,7 +3,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XPath.Functions.FunctionItems;
 
 /// <summary>
-/// Work package X1: functions on function items that need nothing but the library and the function item hierarchy
+/// functions on function items that need nothing but the library and the function item hierarchy
 /// (<c>fn:function-name</c>, <c>fn:function-arity</c>, <c>fn:function-lookup</c>), XPath 3.0 and later.
 /// </summary>
 internal sealed class FunctionItemFunctionsModule : IFunctionModule

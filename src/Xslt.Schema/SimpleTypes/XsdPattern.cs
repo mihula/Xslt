@@ -16,7 +16,7 @@ internal static class XsdPattern
     /// <summary>Compiles <paramref name="pattern"/>; false with a message when it is not a valid XSD 1.0 regular expression.</summary>
     public static bool TryCompile(string pattern, out Regex? regex, out string? error) => TryCompile(pattern, null, out regex, out error);
 
-    /// <summary>As above, with a match time limit (RT-09: <c>SchemaSecurityOptions.RegexMatchTimeout</c>); <see cref="IsMatch"/> then raises XSEC0006 for a match that exceeds it.</summary>
+    /// <summary>As above, with a match time limit (<c>SchemaSecurityOptions.RegexMatchTimeout</c>); <see cref="IsMatch"/> then raises XSEC0006 for a match that exceeds it.</summary>
     internal static bool TryCompile(string pattern, TimeSpan? matchTimeout, out Regex? regex, out string? error)
     {
         regex = null;
@@ -35,7 +35,7 @@ internal static class XsdPattern
     public static bool IsMatch(Regex compiled, string lexical)
     {
         try { return compiled.IsMatch(lexical); }
-        catch (RegexMatchTimeoutException e) { throw Xslt.XPath.Security.LimitChecks.RegexBudget(e); }   // RT-09
+        catch (RegexMatchTimeoutException e) { throw Xslt.XPath.Security.LimitChecks.RegexBudget(e); }
     }
 
     /// <summary>Rewrites the XSD pattern into the F&amp;O dialect: literal anchors are escaped and F&amp;O-only constructs are rejected.</summary>

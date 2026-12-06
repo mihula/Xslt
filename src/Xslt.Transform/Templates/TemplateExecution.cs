@@ -30,7 +30,7 @@ internal static class TemplateExecution
                 if (item is not INode && !v30)
                     throw new XsltDynamicException("XTTE0520", "xsl:apply-templates selected an item that is not a node");
                 holder.Value = item;
-                if (info.TypedStrict && item is INode typedNode && !(run.Model.SchemaSet != null && (Atomics.IsTyped(typedNode) || typedNode.Kind is not (NodeKind.Element or NodeKind.Attribute))))   // SC8: with schemas an annotated element or attribute is typed
+                if (info.TypedStrict && item is INode typedNode && !(run.Model.SchemaSet != null && (Atomics.IsTyped(typedNode) || typedNode.Kind is not (NodeKind.Element or NodeKind.Attribute))))   // With schemas an annotated element or attribute is typed
                     throw new XsltDynamicException("XTTE3100", "The mode is typed=\"strict\" but the node has no type annotation (this processor is not schema-aware)");
                 if (typedCheck && item is INode checkedNode) CheckTypedMode(run, info, checkedNode);
                 var entry = Select(run, rules.Candidates(item), item, null, int.MinValue, int.MaxValue, failOnMultiple, info.WarnOnMultipleMatch);
@@ -41,7 +41,7 @@ internal static class TemplateExecution
         finally { holder.Value = saved; }
     }
 
-    /// <summary>SC11a: <c>typed="no"</c> rejects an annotated element or attribute (XTTE3110); <c>typed="lax"</c> of a schema-aware stylesheet rejects an unannotated one (XTTE3100).</summary>
+    /// <summary><c>typed="no"</c> rejects an annotated element or attribute (XTTE3110); <c>typed="lax"</c> of a schema-aware stylesheet rejects an unannotated one (XTTE3100).</summary>
     private static void CheckTypedMode(RunState run, Modes.ModeInfo info, INode node)
     {
         bool typed = Atomics.IsTyped(node);

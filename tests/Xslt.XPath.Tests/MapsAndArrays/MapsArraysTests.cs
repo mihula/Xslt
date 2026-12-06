@@ -152,7 +152,7 @@ public class MapsArraysTests
     public void PredeclaredPrefixesFromXPath31()
     {
         Assert.Equal("XPST0081", Code("map:foo()", XPathLanguageVersion.XPath20));
-        Assert.Equal("XPST0017", Code("map:foo()"));       // the prefix is bound, the function is not (map:* belongs to X3)
+        Assert.Equal("XPST0017", Code("map:foo()"));       // the prefix is bound, the function is not
         Assert.Equal("XPST0017", Code("array:foo()"));
     }
 }

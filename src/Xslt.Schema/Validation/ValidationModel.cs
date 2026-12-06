@@ -144,7 +144,7 @@ internal sealed class ValidatedElementEnd
 
 /// <summary>
 /// Receives the assessed content stream of a <see cref="SchemaValidator"/>: the input events with annotations, defaulted attributes and inserted default
-/// text. <see cref="XdmTreeSink"/> builds an annotated tree from it; the XSLT layer wraps it behind an <c>IResultSink</c> (SC9) or a streaming cursor (SC10).
+/// text. <see cref="XdmTreeSink"/> builds an annotated tree from it; the XSLT layer wraps it behind an <c>IResultSink</c> or a streaming cursor.
 /// <see cref="StartElement"/> carries everything that must be set while the element is open (annotation, nilled, attributes with their annotations);
 /// text, comments and processing instructions are passed through unchanged, in order.
 /// </summary>

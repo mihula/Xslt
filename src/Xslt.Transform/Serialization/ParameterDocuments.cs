@@ -5,7 +5,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Serialization;
 
 /// <summary>
-/// The <c>parameter-document</c> attribute of <c>xsl:output</c> and <c>xsl:result-document</c> (XSLT 3.0, work package S7): an
+/// The <c>parameter-document</c> attribute of <c>xsl:output</c> and <c>xsl:result-document</c> (XSLT 3.0): an
 /// <c>output:serialization-parameters</c> document whose values are the defaults for the serialization parameters; a parameter that is
 /// also given on the instruction or declaration itself keeps the value of the attribute.
 /// </summary>

@@ -10,7 +10,7 @@ namespace Xslt.Transform.Instructions;
 /// <summary>
 /// <c>xsl:assert</c> (XSLT 3.0 section 22.1): when assertions are enabled (<see cref="XsltCompilerOptions.EnableAssertions"/>) and the
 /// <c>test</c> expression is false, the dynamic error XTMM9001 (or the QName given by <c>error-code</c>) is raised with the message built from
-/// <c>select</c> and the content. Disabled, the instruction compiles to nothing. Work package S1.
+/// <c>select</c> and the content. Disabled, the instruction compiles to nothing.
 /// </summary>
 internal sealed class AssertInstruction(XPathExpression test, XPathExpression? select, SequenceConstructor body, Avt? errorCode, Scope scope, XElement el) : Instruction
 {

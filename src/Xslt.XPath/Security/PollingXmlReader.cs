@@ -3,7 +3,7 @@ using System.Xml;
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// RT-05: forwards to an inner reader and, every <see cref="Interval"/> reads, polls an execution budget or a cancellation token, so that parsing a huge or hostile document
+/// forwards to an inner reader and, every <see cref="Interval"/> reads, polls an execution budget or a cancellation token, so that parsing a huge or hostile document
 /// ends with <c>XSEC0004</c> (cancelled) or <c>XSEC0003</c> (deadline) instead of running to the end. A parse has no tick of its own: the reader is the one place every XML
 /// consumer (document loader, <c>fn:parse-xml</c>, the stylesheet and schema loaders) passes through. <see cref="Wrap(XmlReader, ExecutionBudget?)"/> returns the reader itself
 /// when there is nothing to poll, so a default-path load neither allocates nor reads one more flag.

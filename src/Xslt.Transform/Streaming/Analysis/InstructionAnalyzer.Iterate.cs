@@ -3,7 +3,7 @@ using Xslt.Transform.Compilation;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-// C1: xsl:iterate, xsl:on-completion, xsl:next-iteration, xsl:break (19.8.4, docs/streaming-analysis.md 1.6).
+// xsl:iterate, xsl:on-completion, xsl:next-iteration, xsl:break (19.8.4, docs/streaming-analysis.md 1.6).
 internal sealed partial class InstructionAnalyzer
 {
     private readonly Stack<XElement> _iterates = new();

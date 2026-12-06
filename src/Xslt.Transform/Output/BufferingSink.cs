@@ -4,7 +4,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Output;
 
 /// <summary>
-/// Records the events pushed to it so that they can be replayed into another sink or thrown away (work package S3): the output of the
+/// Records the events pushed to it so that they can be replayed into another sink or thrown away: the output of the
 /// body of <c>xsl:try</c> is held here and only reaches the real sink when the body succeeds, and the content of a sequence constructor that
 /// holds <c>xsl:on-empty</c> / <c>xsl:on-non-empty</c> is held here until it is known whether anything was produced. Events are replayed exactly as
 /// they came (not as built nodes), so namespaces and text merging behave as if the instructions had written to the real sink.
@@ -34,7 +34,7 @@ internal sealed class BufferingSink : IResultSink
     public void Attribute(QName name, string value) { _events.Add(new(Op.Attr, name, value, "", null)); if (_depth == 0) _significant = true; }
     public void Namespace(string prefix, string uri) { _events.Add(new(Op.Ns, default, prefix, uri, null)); if (_depth == 0) _significant = true; }
     public void NoInheritNamespaces() => _events.Add(new(Op.NoInherit, default, "", "", null));
-    // SC9: schema type annotations travel through the buffer in the Item slot (no field added to the event record).
+    // Schema type annotations travel through the buffer in the Item slot (no field added to the event record).
     public void ElementType(Xslt.XPath.Schema.ISchemaType type, bool nilled) => _events.Add(new(Op.ElType, default, "", "", new AnnotationCarrier(type, nilled)));
     public void TypedAttribute(QName name, string value, Xslt.XPath.Schema.ISchemaType type) { _events.Add(new(Op.TypedAttr, name, value, "", new AnnotationCarrier(type, false))); if (_depth == 0) _significant = true; }
     public void EndElement() { _events.Add(new(Op.End, default, "", "", null)); _depth--; }
@@ -50,7 +50,7 @@ internal sealed class BufferingSink : IResultSink
         if (_depth > 0 && item is XdmFunctionItem)
             foreach (var x in Maps.ItemRules.Flatten(item)) if (x is XdmFunctionItem) throw Maps.ItemRules.NotInTree(x);
         _events.Add(new(Op.Item, default, "", "", item));
-        // In complex content an atomic value becomes a text node, so a zero-length string is as empty as a zero-length text node (S8c).
+        // In complex content an atomic value becomes a text node, so a zero-length string is as empty as a zero-length text node.
         if (_depth == 0 && !ConditionalContent.IsEmptyForOnEmpty(item) && !(item is IAtomicValue && item.StringValue.Length == 0)) _significant = true;
     }
 
@@ -78,7 +78,7 @@ internal sealed class BufferingSink : IResultSink
     }
 }
 
-/// <summary>SC9: carries a type annotation through <see cref="BufferingSink"/> in the item slot of its event record.</summary>
+/// <summary>Carries a type annotation through <see cref="BufferingSink"/> in the item slot of its event record.</summary>
 internal sealed class AnnotationCarrier(Xslt.XPath.Schema.ISchemaType type, bool nilled) : ItemBase
 {
     public Xslt.XPath.Schema.ISchemaType Type { get; } = type;

@@ -7,11 +7,11 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// LIM4a (docs/lim-carrier-design.md 2.4 and 3.6): what the security state, the budget and the limits of an XSLT run look like from the global context and from its copies.
-/// Tests 1 to 10 pin behaviour that must not move (they were written against main first); the R3=B clause (copies of a run see its policy) is the one intended change.
+/// What the security state, the budget and the limits of an XSLT run look like from the global context and from its copies.
+/// Copies of a run see its policy, budget and limits.
 /// </summary>
 [Collection("Serial recursion")]
-public sealed class Lim4aRunTests : IDisposable
+public sealed class RunSecurityStateTests : IDisposable
 {
     private const string Plain = "<xsl:template match=\"/\"><r/></xsl:template>";
     private readonly H.TempTree _tree = new();
@@ -33,7 +33,7 @@ public sealed class Lim4aRunTests : IDisposable
 
     private static DynamicContext Copy(DynamicContext c) => c.WithFocus(null, 1, 1);
 
-    // ---- 1, rewritten by R3=B (on main it asserted that the copies of a run without limits see no policy: RunWithoutLimits_RootSeesPolicy_CopiesDoNot, green on main, removed here)
+    // ---- 1: a run without limits
     [Fact]
     public void RunWithoutLimits_RootSeesPolicy_CopiesSeeItToo()
     {
@@ -112,7 +112,7 @@ public sealed class Lim4aRunTests : IDisposable
         Assert.Same(copy.SecurityState, Copy(copy).SecurityState);
         Assert.NotSame(root.SecurityState, copy.SecurityState);
         Assert.Same(policy, root.Security);
-        Assert.Same(policy, Copy(root).Security);   // R3=B: a sibling made from the run still sees the run's policy
+        Assert.Same(policy, Copy(root).Security);   // a sibling made from the run still sees the run's policy
     }
 
     // ---- 6
@@ -192,7 +192,7 @@ public sealed class Lim4aRunTests : IDisposable
         Assert.Equal("XSEC0003", OuterRun("100000000", 20_000).Code);
     }
 
-    // ---- 9 (the R3 pin of the brief)
+    // ---- 9
     [Fact]
     public void LegacyRun_CannotLeaveItsRoots_ThroughDoc_DocAvailable_JsonDoc()
     {
@@ -225,7 +225,7 @@ public sealed class Lim4aRunTests : IDisposable
         Assert.Equal("XSEC0003", T.Code(main, setup: t => t.Security = SecurityPolicyBuilder.From(policy), options: options));
     }
 
-    // ---- 11 (red on main: 240.8 against 208.0 bytes per copy; green after LIM4a)
+    // ---- 11: allocation per context copy
     private static long BytesPerCopy(DynamicContext c)
     {
         for (int i = 0; i < 1000; i++) Copy(c);   // warm up

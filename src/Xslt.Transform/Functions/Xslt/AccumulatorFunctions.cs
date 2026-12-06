@@ -8,7 +8,7 @@ namespace Xslt.Transform.Functions.Defined;
 /// <summary><c>accumulator-before()</c> and <c>accumulator-after()</c> (XSLT 3.0 section 18.2.4), registered for XSLT 3.0 stylesheets only.</summary>
 internal static partial class XsltFunctionSet
 {
-    internal static void RegisterS5a(FunctionLibrary l)
+    internal static void RegisterAccumulators(FunctionLibrary l)
     {
         l.RegisterFn("accumulator-before", 1, 1, static (c, a) => AccumulatorValue(c, a[0], false));
         l.RegisterFn("accumulator-after", 1, 1, static (c, a) => AccumulatorValue(c, a[0], true));

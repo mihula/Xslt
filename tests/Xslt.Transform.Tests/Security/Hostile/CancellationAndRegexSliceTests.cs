@@ -7,11 +7,11 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// RT-05 independent review (adversarial): chunk-boundary inputs for the piecewise readers, results of sliced regex matches against the default path, side effects of a retried match,
+/// Adversarial tests: chunk-boundary inputs for the piecewise readers, results of sliced regex matches against the default path, side effects of a retried match,
 /// caches after a cancelled parse, and a single parse step that no 256-read poll can interrupt.
 /// </summary>
 [Collection("Timing")]
-public sealed class Rt05ReviewTests(ITestOutputHelper output) : IDisposable
+public sealed class CancellationAndRegexSliceTests(ITestOutputHelper output) : IDisposable
 {
     private readonly H.TempTree _tree = new();
     public void Dispose() => _tree.Dispose();
@@ -453,9 +453,9 @@ public sealed class Rt05ReviewTests(ITestOutputHelper output) : IDisposable
     }
 }
 
-/// <summary>RT-05 review: the wall-clock deadline without any token (the commit says "the token and the deadline").</summary>
+/// <summary>The wall-clock deadline without any token.</summary>
 [Collection("Timing")]
-public sealed class Rt05DeadlineOnlyReviewTests(ITestOutputHelper output)
+public sealed class DeadlineOnlyCancellationTests(ITestOutputHelper output)
 {
     private static SecurityPolicyBuilder Deadline(int ms)
     {
@@ -523,8 +523,8 @@ public sealed class Rt05DeadlineOnlyReviewTests(ITestOutputHelper output)
     }
 }
 
-/// <summary>RT-05 review (R5): what the deadline reaches at compile time, and what a compilation without token and deadline does not do.</summary>
-public sealed class Rt05CompileBudgetTests
+/// <summary>What the deadline reaches at compile time, and what a compilation without token and deadline does not do.</summary>
+public sealed class CompileBudgetReachTests
 {
     [Fact]
     public void ACompilationWithoutTokenOrDeadline_HasNoBudget_AndWrapsNothing()

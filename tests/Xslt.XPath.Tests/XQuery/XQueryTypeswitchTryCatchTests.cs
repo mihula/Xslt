@@ -99,7 +99,7 @@ public class XQueryTypeswitchTryCatchTests
 
     [Theory]
     [InlineData("(# a:b #) { 1 }", "XPST0081")]
-    [InlineData("declare namespace p = 'urn:p'; (# p:x #) { 1 }", "XPST0003")] // prolog is XQ1
+    [InlineData("declare namespace p = 'urn:p'; (# p:x #) { 1 }", "XPST0003")]
     public void PragmaErrors(string q, string code) => Assert.Equal(code, ErrorOf(q));
 
     [Theory]

@@ -41,7 +41,7 @@ public sealed class ActualResult
     public string? ErrorMessage { get; init; }
     /// <summary>Serialization parameters the query itself declares (<c>declare option output:*</c>); null = Serialization 3.1 defaults.</summary>
     public Xslt.XPath.Serialization31.SerializationParameters? SerializationParameters { get; init; }
-    /// <summary>The engine's own query-output serializer (XQ7: the query's output declarations and parameter document); null for engines without one.</summary>
+    /// <summary>The engine's own query-output serializer (the query's output declarations and parameter document); null for engines without one.</summary>
     public Func<XdmSequence, string>? Serializer { get; init; }
     public bool IsError => ErrorCode != null;
 }

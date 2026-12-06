@@ -11,7 +11,7 @@ public static class EngineBinding
 {
     /// <param name="stub">The stub engine instead of the real one.</param>
     /// <param name="level">The run level: 20 (XSLT 2.0 processor mode, the default) or 30 (XSLT 3.0 processor mode).</param>
-    /// <param name="extensions">EX7 (<c>--extension-fixtures</c>): the host extension functions the engine is compiled with; null (the default) registers none.</param>
+    /// <param name="extensions">With <c>--extension-fixtures</c>: the host extension functions the engine is compiled with; null (the default) registers none.</param>
     public static IXsltEngine Create(bool stub = false, int level = Applicability.Level20, Xslt.XPath.ExtensionFunctionSet? extensions = null) =>
         stub ? new StubEngine() : new RealEngine(level, extensions);
 }
@@ -38,7 +38,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
             if (request.PackageVersionLowest) options.PackageVersionSelection = PackageVersionSelection.Lowest;
             options.EnableAssertions = level >= Applicability.Level30 && !request.DisableAssertions;
             options.AllowDynamicEvaluation = !request.DisableDynamicEvaluation;
-            options.EnableStreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // P6.2: bucket H only
+            options.EnableStreamabilityAnalysis = level >= Applicability.Level30 && request.StreamabilityAnalysis;   // bucket H only
             options.EnableStreaming = level >= Applicability.Level30 && request.StreamingExecution;   // T9: second run of the differential gate
             if (request.Packages.Count > 0)
             {
@@ -90,12 +90,7 @@ public sealed class RealEngine(int level = Applicability.Level20, Xslt.XPath.Ext
         }
     }
 
-    /// <summary>
-    /// SC7 seam for SC8: hands the schema level to the compiler options. <c>XsltCompilerOptions.EnableSchemaAwareness</c> and <c>SchemaSet</c> are added by SC8
-    /// (docs/schema-design.md, section 3 "API"); until that lands the properties do not exist and this does nothing, so <c>--schema</c> runs still work
-    /// (<c>xsl:import-schema</c> then raises XTSE1650 and the tests report it). Reflection keeps this runner independent of the order the packages merge in;
-    /// replace it with the two assignments once SC8 is on main.
-    /// </summary>
+    /// <summary>Hands the schema level (<c>--schema</c>) to the compiler options: schema awareness on, and the environment's schema set when there is one.</summary>
     private static void ApplySchema(XsltCompilerOptions options, TransformRequest request)
     {
         options.EnableSchemaAwareness = true;

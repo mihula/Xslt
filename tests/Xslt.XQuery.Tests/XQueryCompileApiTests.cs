@@ -2,7 +2,7 @@ using Xslt.XPath;
 
 namespace Xslt.XQuery.Tests;
 
-/// <summary>API step 10c: the compile overloads and the compile-time cancellation token (RT-05) of the query compiler.</summary>
+/// <summary>The compile overloads and the compile-time cancellation token of the query compiler.</summary>
 public class XQueryCompileApiTests
 {
     private static string? Code(Action a)

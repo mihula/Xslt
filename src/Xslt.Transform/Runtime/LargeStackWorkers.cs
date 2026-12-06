@@ -5,7 +5,7 @@ namespace Xslt.Transform.Runtime;
 /// <summary>
 /// Runs a transformation on a thread with a large stack (templates and stylesheet functions recurse on the native stack, so deep but legitimate
 /// recursion needs far more than the 1 MB of an application thread). The threads are pooled: starting and joining a dedicated thread per run cost
-/// about 0.35 ms of a 0.46 ms trivial transformation (docs/solution-review.md, B4). A worker waits idle for <see cref="IdleMilliseconds"/> and then exits,
+/// about 0.35 ms of a 0.46 ms trivial transformation. A worker waits idle for <see cref="IdleMilliseconds"/> and then exits,
 /// which also releases the stack pages a deep recursion committed; at most <see cref="MaxIdle"/> workers wait at a time. The calling thread blocks
 /// until the run ends, exactly as it did on <c>Thread.Join</c>. Each run sees the caller's <see cref="ExecutionContext"/> (AsyncLocal values, culture),
 /// as it did on a freshly started thread. A worker whose run ended with an exception is not reused, so thread-static state (the implicit timezone scope,

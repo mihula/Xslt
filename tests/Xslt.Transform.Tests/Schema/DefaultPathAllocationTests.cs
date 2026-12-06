@@ -5,9 +5,9 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Tests.Schema;
 
 /// <summary>
-/// SC9 cost principle: a stylesheet compiled without <see cref="XsltCompilerOptions.EnableSchemaAwareness"/> compiles and runs exactly as before the validation work.
-/// The budgets are the allocated bytes of one run measured on main before SC9 (the same test file, run on that commit), so any new allocation on the
-/// default path (a wrapper sink, a decorator instruction, a field) fails here. The stylesheet uses every instruction that SC9 touched.
+/// Cost principle: a stylesheet compiled without <see cref="XsltCompilerOptions.EnableSchemaAwareness"/> compiles and runs without any schema-validation overhead.
+/// The budgets are the allocated bytes of one run measured without any schema support, so any new allocation on the
+/// default path (a wrapper sink, a decorator instruction, a field) fails here. The stylesheet uses every instruction that has a schema-aware variant.
 /// </summary>
 public class DefaultPathAllocationTests(ITestOutputHelper output)
 {
@@ -39,7 +39,7 @@ public class DefaultPathAllocationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_default_path_allocates_what_it_allocated_before_SC9()
+    public void The_default_path_allocates_nothing_for_schema_awareness()
     {
         var options = new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 };
         var source = XdmTreeBuilder.Parse(Xml).Root;

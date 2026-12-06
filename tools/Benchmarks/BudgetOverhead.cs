@@ -11,7 +11,7 @@ namespace Benchmarks;
 
 /// <summary>
 /// Opt-in profile (NOT part of <c>quick</c>): the cost of the <see cref="ExecutionBudget"/> when it is ON (<c>MaxSteps</c> set, optionally with a wall-clock deadline) against OFF
-/// (no limits, the default path). Target from docs/security-analysis.md (SEC6, open question 5): below 3 percent. Run it on a quiet machine:
+/// (no limits, the default path). Target: below 3 percent. Run it on a quiet machine:
 /// <c>dotnet run -c Release --project tools/Benchmarks -- budget [--rounds 21] [--scale 1] [--filter name] [--out budget.json]</c>.
 /// Each scenario runs the same compiled stylesheet in alternating OFF/ON rounds (the order flips every round) so that frequency scaling and background load hit both sides equally;
 /// the medians and the minima of the rounds are compared. Both are reported: the minimum is the better estimate on a loaded machine, the median on a quiet one.
@@ -159,7 +159,7 @@ public static class BudgetOverhead
         Console.WriteLine(ok ? "RESULT: below the 3 percent target (aggregate, minimum-based)" : "RESULT: ABOVE the 3 percent target (aggregate, minimum-based); re-run on a quiet machine before concluding");
         if (withRef)
         {
-            // LIM5, the flip gate of the brief (D1): the policy itself against Permissive, minimum-based: at most 3 percent in aggregate and 10 percent in any scenario
+            // The policy gate: the policy itself against Permissive, minimum-based: at most 3 percent in aggregate and 10 percent in any scenario
             double polAggMin = sum[Mode.Off].Min / sum[Mode.Ref].Min - 1, worst = perScenario.Max(p => p.PolMin);
             bool polOk = polAggMin <= 0.03 && worst <= 0.10;
             Console.WriteLine(polOk

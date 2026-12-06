@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// SEC9: removes absolute host paths from texts that leave the engine (error messages, xsl:message text) when <see cref="SecurityRedaction.RedactPaths"/> is set.
+/// removes absolute host paths from texts that leave the engine (error messages, xsl:message text) when <see cref="SecurityRedaction.RedactPaths"/> is set.
 /// A <c>file:</c> URI, a Windows drive path and a UNC path are replaced by <c>[redacted]/name</c> (the last segment is kept so the message stays useful); a directory the
 /// policy was bound to (the roots of an <see cref="AccessScope"/>) is replaced by <c>[redacted]/</c> wherever it appears, which also covers Unix paths without guessing
-/// at every slash-separated string (XPath expressions look the same). RT-12: the roots are replaced first, in every spelling a message can carry (as a <c>file:</c> URI with
+/// at every slash-separated string (XPath expressions look the same). The roots are replaced first, in every spelling a message can carry (as a <c>file:</c> URI with
 /// escaped or unescaped characters, native, with forward slashes; case-insensitive), so a directory name with spaces does not leak after its first space.
 /// Best effort, text based: a path that is not below a root is cut at its first space. Nothing runs unless the policy asks for it.
 /// </summary>

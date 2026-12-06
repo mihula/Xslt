@@ -5,7 +5,7 @@ using Xslt.XPath.Xdm;
 
 namespace Xslt.XPath.Parsing;
 
-// Package XQ4: typeswitch, try/catch (ExprSingle forms), pragmas, ordered/unordered, validate and string constructors (primary forms).
+// typeswitch, try/catch (ExprSingle forms), pragmas, ordered/unordered, validate and string constructors (primary forms).
 internal sealed partial class ParserCore
 {
     /// <summary>The namespace of the predeclared <c>err</c> prefix (error codes and the <c>$err:*</c> catch variables).</summary>
@@ -113,7 +113,7 @@ internal sealed partial class ParserCore
 
     // ---------------------------------------------------------------- primary forms
 
-    /// <summary>True when the current name (<c>ordered</c>, <c>unordered</c>, <c>validate</c>) followed by <paramref name="next"/> starts one of the XQ4 primary forms.</summary>
+    /// <summary>True when the current name (<c>ordered</c>, <c>unordered</c>, <c>validate</c>) followed by <paramref name="next"/> starts one of the primary forms.</summary>
     private bool IsXQueryMiscPrimaryStart(Token next)
     {
         if (_cur.Kind != TokenKind.Name) return false;
@@ -144,7 +144,7 @@ internal sealed partial class ParserCore
         return true;
     }
 
-    /// <summary>Annotated inline function (<c>%eg:note("x") function() {...}</c>, XQ9a): the annotations are validated and ignored; %public and %private are XQST0125.</summary>
+    /// <summary>Annotated inline function (<c>%eg:note("x") function() {...}</c>): the annotations are validated and ignored; %public and %private are XQST0125.</summary>
     private Expr ParseAnnotatedInlineFunction()
     {
         int pos = _cur.Start;

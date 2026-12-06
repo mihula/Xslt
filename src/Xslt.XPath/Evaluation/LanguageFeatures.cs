@@ -14,7 +14,7 @@ public enum XPathLanguageVersion
     /// <summary>XPath 3.1.</summary>
     XPath31 = 31,
     /// <summary>
-    /// XQuery 3.1 (package XQ0): a strict superset of <see cref="XPath31"/> (it compares as <c>&gt;= XPath31</c>, so every 3.1 behaviour
+    /// XQuery 3.1: a strict superset of <see cref="XPath31"/> (it compares as <c>&gt;= XPath31</c>, so every 3.1 behaviour
     /// switch applies). It additionally enables the <c>LanguageFeatures.XQuery*</c> flags; the XPath levels never see them.
     /// </summary>
     XQuery31 = 131,
@@ -23,7 +23,7 @@ public enum XPathLanguageVersion
 /// <summary>
 /// Syntax and semantics switches derived once from <see cref="XPathLanguageVersion"/> by <see cref="LanguageFeatureTable"/>.
 /// The parser and the static checker test these flags; they never compare versions themselves.
-/// Flags for constructs that later work packages add are declared here already (nothing consults them yet),
+/// Flags for constructs that no evaluator path consults yet are declared here,
 /// so the table is complete from the start.
 /// </summary>
 [Flags]

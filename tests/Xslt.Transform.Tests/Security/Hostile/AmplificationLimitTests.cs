@@ -3,22 +3,22 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security.Hostile;
 
 /// <summary>
-/// Independent review 2 (docs/security-review-2.md): regression tests of the findings SECREV2-1 to SECREV2-6, all bounded to a few seconds (the original reproductions ran for minutes).
+/// Regression tests for operations that amplify their input (quadratic comparison, huge numbers, indentation, uncounted constructors, date widths, error text), all bounded to a few seconds.
 /// Each test runs under the secure preset with some limits replaced; a case without a policy is a control that must keep working.
 /// </summary>
 [Collection("Timing")]
-public sealed class SecurityReview2Tests
+public sealed class AmplificationLimitTests
 {
     private static string Code(string body, SecurityPolicy policy, string decls = "") => H.Code(H.Sheet(body, decls), policy);
 
     private static string Out(string body, SecurityPolicy? policy, string decls = "") => H.Out(H.Sheet(body, decls), policy);
 
-    // ================================================================ SECREV2-1: quadratic general comparison
+    // ================================================================ quadratic general comparison
 
     private const string BigSequences = "<xsl:variable name=\"a\" select=\"(1 to 300000) ! (. * 1)\"/><xsl:variable name=\"b\" select=\"(-300000 to -1) ! (. * 1)\"/>";
 
     [Fact]
-    public void SECREV2_1_QuadraticGeneralComparison_IsStoppedByTheWallClock()
+    public void QuadraticGeneralComparison_IsStoppedByTheWallClock()
     {
         var policy = H.Limited(l => l with { MaxSteps = null, WallClockTimeout = TimeSpan.FromSeconds(2) });
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -27,7 +27,7 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_1_QuadraticGeneralComparison_IsCountedAgainstTheStepBudget()
+    public void QuadraticGeneralComparison_IsCountedAgainstTheStepBudget()
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Assert.Equal("XSEC0003", Code("<xsl:value-of select=\"$a &lt; $b\"/>", SecurityPolicy.Restricted, BigSequences));   // 9e10 pairs against 1e8 steps
@@ -38,7 +38,7 @@ public sealed class SecurityReview2Tests
     [InlineData("&lt;", "false")]
     [InlineData("&gt;", "true")]
     [InlineData("=", "false")]
-    public void SECREV2_1_SmallGeneralComparisons_AreUnchanged(string op, string expected)
+    public void SmallGeneralComparisons_AreUnchanged(string op, string expected)
     {
         const string decls = "<xsl:variable name=\"a\" select=\"(1 to 50) ! (. * 1)\"/><xsl:variable name=\"b\" select=\"(-50 to -1) ! (. * 1)\"/>";
         string body = $"<xsl:value-of select=\"$a {op} $b\"/>";
@@ -46,10 +46,10 @@ public sealed class SecurityReview2Tests
         Assert.Equal(expected, Out(body, SecurityPolicy.Legacy, decls));
     }
 
-    // ================================================================ SECREV2-2: huge number parse
+    // ================================================================ huge number parse
 
     [Fact]
-    public void SECREV2_2_HugeDecimalAndIntegerStrings_AreRefusedUnderAPolicy()
+    public void HugeDecimalAndIntegerStrings_AreRefusedUnderAPolicy()
     {
         const string zeros = "string-join((1 to 1100000) ! '0')";
         foreach (var policy in new[] { SecurityPolicy.Restricted, H.Limited(l => l with { MaxStringLength = null }) })
@@ -62,7 +62,7 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_2_NumbersBelowTheBound_StillParse()
+    public void NumbersBelowTheBound_StillParse()
     {
         string digits = "string-join((1 to 20000) ! '7')";
         Assert.Equal("20000", Out($"<xsl:value-of select=\"string-length(string(xs:integer({digits})))\"/>", SecurityPolicy.Restricted));
@@ -70,14 +70,14 @@ public sealed class SecurityReview2Tests
         Assert.Equal("1234", Out("<xsl:value-of select=\"xs:integer('1234')\"/>", SecurityPolicy.Restricted));
     }
 
-    // ================================================================ SECREV2-3: indentation amplification
+    // ================================================================ indentation amplification
 
     private const int Depth = 5000;   // about 35 000 counted characters, 50 024 997 serialized with indent="yes"
 
     private static string DeepTree => "parse-xml(string-join((1 to " + Depth + ") ! '&lt;a>') || string-join((1 to " + Depth + ") ! '&lt;/a>'))";
 
     [Fact]
-    public void SECREV2_3_IndentedSerializationOfADeepTree_IsLimited()
+    public void IndentedSerializationOfADeepTree_IsLimited()
     {
         var policy = H.Limited(l => l with { MaxOutputCharacters = 1_000_000 });
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -86,7 +86,7 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_3_SerializeFunctionWithIndent_IsLimitedByMaxStringLength()
+    public void SerializeFunctionWithIndent_IsLimitedByMaxStringLength()
     {
         var policy = H.Limited(l => l with { MaxStringLength = 1_000_000 });
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"string-length(serialize(" + DeepTree + ", map{'indent':true()}))\"/>", policy));
@@ -95,33 +95,33 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_3_SmallIndentedOutput_IsUnchangedUnderALimit()
+    public void SmallIndentedOutput_IsUnchangedUnderALimit()
     {
         var policy = H.Limited(l => l with { MaxOutputCharacters = 10_000 });
         string sheet = H.Sheet("<r><a><b/></a></r>", "<xsl:output indent=\"yes\"/>");
         Assert.Equal(H.Out(sheet, SecurityPolicy.Legacy), H.Out(sheet, policy));
     }
 
-    // ================================================================ SECREV2-4: uncounted amplifiers
+    // ================================================================ uncounted amplifiers
 
     private static readonly SecurityPolicy SmallNodes = H.Limited(l => l with { MaxNodes = 1000, MaxSequenceLength = 1000 });
 
     [Fact]
-    public void SECREV2_4_AnalyzeString_CountsAgainstMaxNodes()
+    public void AnalyzeString_CountsAgainstMaxNodes()
     {
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"count(analyze-string(string-join((1 to 5000) ! 'a'), 'a')/*)\"/>", SmallNodes));
         Assert.Equal("5", Out("<xsl:value-of select=\"count(analyze-string('aaaaa', 'a')/*)\"/>", SmallNodes));
     }
 
     [Fact]
-    public void SECREV2_4_JsonToXml_CountsAgainstMaxNodes()
+    public void JsonToXml_CountsAgainstMaxNodes()
     {
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"count(json-to-xml('[' || string-join((1 to 5000) ! '1', ',') || ']')//*)\"/>", SmallNodes));
         Assert.Equal("4", Out("<xsl:value-of select=\"count(json-to-xml('[1,2,3]')//*)\"/>", SmallNodes));
     }
 
     [Fact]
-    public void SECREV2_4_ParseJson_CountsValuesAndMembers()
+    public void ParseJson_CountsValuesAndMembers()
     {
         const string ns = "xmlns:array=\"http://www.w3.org/2005/xpath-functions/array\" xmlns:map=\"http://www.w3.org/2005/xpath-functions/map\"";
         Assert.Equal("XSEC0002", Code($"<xsl:value-of {ns} select=\"array:size(parse-json('[' || string-join((1 to 5000) ! '1', ',') || ']'))\"/>", SmallNodes));
@@ -130,14 +130,14 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_4_StringToCodepoints_CountsAgainstMaxSequenceLength()
+    public void StringToCodepoints_CountsAgainstMaxSequenceLength()
     {
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"count(string-to-codepoints(string-join((1 to 5000) ! 'a')))\"/>", SmallNodes));
         Assert.Equal("3", Out("<xsl:value-of select=\"count(string-to-codepoints('abc'))\"/>", SmallNodes));
     }
 
     [Fact]
-    public void SECREV2_4_TreeBuilderLimit_IsAnXsec0002_NotAnOutOfMemory()
+    public void TreeBuilderLimit_IsAnXsec0002_NotAnOutOfMemory()
     {
         // a policy that sets MaxNodes only (no string or sequence limit): the builder itself stops
         var policy = SecurityPolicy.Restricted with { Limits = new SecurityLimits { MaxNodes = 1000 } };
@@ -145,10 +145,10 @@ public sealed class SecurityReview2Tests
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"count(analyze-string(string-join((1 to 20000) ! 'a'), 'a')/*)\"/>", policy));
     }
 
-    // ================================================================ SECREV2-5: date width modifiers
+    // ================================================================ date width modifiers
 
     [Fact]
-    public void SECREV2_5_FormatDateWidthModifier_RespectsMaxStringLength()
+    public void FormatDateWidthModifier_RespectsMaxStringLength()
     {
         var policy = H.Limited(l => l with { MaxStringLength = 1_000_000 });
         Assert.Equal("XSEC0002", Code("<xsl:value-of select=\"string-length(format-date(xs:date('2000-01-01'), '[Y0001,5000000]'))\"/>", policy));
@@ -161,7 +161,7 @@ public sealed class SecurityReview2Tests
     }
 
     [Fact]
-    public void SECREV2_5_WidthsBelowTheLimit_AndNoPolicy_AreUnchanged()
+    public void WidthsBelowTheLimit_AndNoPolicy_AreUnchanged()
     {
         var policy = H.Limited(l => l with { MaxStringLength = 1_000_000 });
         Assert.Equal("0000002000", Out("<xsl:value-of select=\"format-date(xs:date('2000-01-01'), '[Y0001,10]')\"/>", policy));
@@ -169,10 +169,10 @@ public sealed class SecurityReview2Tests
         Assert.Equal("2000", Out("<xsl:value-of select=\"format-date(xs:date('2000-01-01'), '[Y]')\"/>", SecurityPolicy.Legacy));
     }
 
-    // ================================================================ SECREV2-6: caught error text
+    // ================================================================ caught error text
 
     [Fact]
-    public void SECREV2_6_CaughtFileErrorText_IsRedacted()
+    public void CaughtFileErrorText_IsRedacted()
     {
         const string catchText = "<xsl:catch xmlns:err=\"http://www.w3.org/2005/xqt-errors\"><xsl:value-of select=\"$err:description\"/></xsl:catch>";
         foreach (var call in new[] { "unparsed-text('missing.txt')", "unparsed-text-lines('missing.txt')", "json-doc('missing.json')" })

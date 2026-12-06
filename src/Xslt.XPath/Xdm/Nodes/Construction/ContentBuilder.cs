@@ -14,7 +14,7 @@ internal sealed record ConstructionOptions(bool PreserveNamespaces = true, bool 
 
 /// <summary>
 /// The node construction runtime of XQuery (XQuery 3.1 sections 3.9.1.3 and 3.9.3): builds one new tree whose top-level node is a fresh element or
-/// document, from start tags, attributes and content sequences. Both computed constructors and (XQ5) direct constructors drive it.
+/// document, from start tags, attributes and content sequences. Both computed constructors and direct constructors drive it.
 /// <list type="bullet">
 /// <item><see cref="AddContent"/> takes the value of ONE enclosed expression: adjacent atomic values become one text node (single spaces between
 /// them), arrays are flattened, nodes are copied with a new identity (documents contribute their children), attribute and namespace nodes must

@@ -146,7 +146,7 @@ internal sealed partial class SchemaCompilation
         _ => false,
     };
 
-    /// <summary>Default and fixed values must be valid for the type (a-props-correct.2, e-props-correct.2); only checked once a simple-type validator exists for the type, so the loader works without SC2.</summary>
+    /// <summary>Default and fixed values must be valid for the type (a-props-correct.2, e-props-correct.2); only checked once a simple-type validator exists for the type, so the loader works without simple-type validators.</summary>
     private void CheckValueConstraints()
     {
         foreach (var a in _attributeDecls)

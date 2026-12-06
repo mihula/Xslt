@@ -71,7 +71,7 @@ public static class Quick
             o.EnableAssertions = false;         // xsl:assert
             o.ExtensionFunctions = null;        // extension function set
             o.PackageResolver = null;           // package resolution
-            o.EnableSchemaAwareness = false;              // schema awareness (SC8)
+            o.EnableSchemaAwareness = false;              // schema awareness
             o.SchemaSet = null;
             o.SchemaResolver = null;
             return o;
@@ -92,7 +92,7 @@ public static class Quick
             sb.Append("<xsl:template match='/'><out><xsl:for-each select='1 to 3000'><v><xsl:value-of select='f:inc(.) + $g0 + $g999 + number(current())'/></v></xsl:for-each></out></xsl:template>");
             return RunXslt(Sheet(sb.ToString()), XdmTreeBuilder.Parse("<r/>"));
         }));
-        list.Add(ExtensionBench.QuickScenario());   // EX9: the only extension function scenario of the quick profile
+        list.Add(ExtensionBench.QuickScenario());   // the only extension function scenario of the quick profile
         return list;
     }
 
@@ -181,7 +181,7 @@ public static class Quick
     }
 
     /// <summary>
-    /// The flip gate of the brief (D1, LIM5): <c>quick --gate</c> runs the profile under Permissive and under Restricted in one process and compares the two runs, not either of them with a committed
+    /// The policy gate: <c>quick --gate</c> runs the profile under Permissive and under Restricted in one process and compares the two runs, not either of them with a committed
     /// baseline (so it moves with the code and needs no baseline update). Allocation is the metric: the total of the scenarios both profiles contain may be at most <c>--margin</c> (default 0.5 percent) higher
     /// under Restricted; every scenario above it is named. Exit 1 when the margin is exceeded or a scenario fails. The sum of the minimum times is printed for information (the time gate is <c>budget --policy restricted</c>).
     /// </summary>

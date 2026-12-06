@@ -6,7 +6,7 @@ using Xslt.XPath.Extensions.Invoker;
 
 namespace Xslt.XPath;
 
-// EX2: method and type registration. Everything here is opt-in and lazy: reflection happens only when the host calls one of these members;
+// Method and type registration. Everything here is opt-in and lazy: reflection happens only when the host calls one of these members;
 // Build() and the default path never see it. The engine never creates objects: instances are passed in, supplied by a host factory, or
 // looked up in a service provider the host owns.
 public sealed partial class ExtensionFunctionSetBuilder

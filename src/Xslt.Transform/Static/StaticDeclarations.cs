@@ -22,7 +22,7 @@ internal sealed class ModuleLevel(ModuleLevel? parent)
 /// <summary>
 /// XSLT 3.0 static parameters and static variables (<c>static="yes"</c> on a top-level <c>xsl:param</c> or <c>xsl:variable</c>), and the
 /// shadow attributes (<c>_name</c>) that are evaluated with them (XSLT 3.0 sections 9.5 and 3.14). Both are evaluated while the stylesheet
-/// is loaded, in document order, so that <c>use-when</c> and later declarations can see them. Work package S1.
+/// is loaded, in document order, so that <c>use-when</c> and later declarations can see them.
 /// </summary>
 internal sealed class StaticDeclarations
 {

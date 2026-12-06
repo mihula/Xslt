@@ -15,9 +15,9 @@ public sealed class CliOptions
     public int TimeoutMs { get; set; } = 20000;
     public bool Verbose { get; set; }
     public bool ExcludeHeavy { get; set; }
-    /// <summary>P6.2-A4: run the streamability analysis for every test at level 30 (bucket G included), to measure false rejections of the analysis.</summary>
+    /// <summary>run the streamability analysis for every test at level 30 (bucket G included), to measure false rejections of the analysis.</summary>
     public bool StreamabilityAll { get; set; }
-    /// <summary>P6.4b: also run the W3C sweep-and-posture tests (tests/sandp, bucket S) at level 30; off by default.</summary>
+    /// <summary>also run the W3C sweep-and-posture tests (tests/sandp, bucket S) at level 30; off by default.</summary>
     public bool IncludeSandp { get; set; }
     /// <summary>T9: level 30 differential gate: run every bucket G test in memory and with StreamingExecution, compare, report (never a regression).</summary>
     public bool StreamingExecution { get; set; }
@@ -28,11 +28,11 @@ public sealed class CliOptions
     public bool AllowSuiteChange { get; set; }
     public bool CheckSurvey { get; set; }
     public bool Stub { get; set; }
-    /// <summary>EX7: register <see cref="ExtensionFunctionFixtures"/> with the engine, satisfy <c>extension-function</c> dependencies by value, and also run the runner-owned mini catalog (tools/XsltRunner/extension-catalog). Off by default; never used for baselines.</summary>
+    /// <summary>Register <see cref="ExtensionFunctionFixtures"/> with the engine, satisfy <c>extension-function</c> dependencies by value, and also run the runner-owned mini catalog (tools/XsltRunner/extension-catalog). Off by default; never used for baselines.</summary>
     public bool ExtensionFixtures { get; set; }
-    /// <summary>SC7: the schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, <c>schema_aware</c> tests are applicable (buckets SA, SB, SC). Off by default; never used for the existing baselines.</summary>
+    /// <summary>The schema level (<c>--schema</c>): environment schemas become <c>XsdSchemaSet</c>s, validated sources are validated, <c>schema_aware</c> tests are applicable (buckets SA, SB, SC). Off by default; never used for the existing baselines.</summary>
     public bool Schema { get; set; }
-    /// <summary>XQ8: install the XQuery engine, so <c>fn:load-xquery-module</c> runs real modules (the environment resources of the test) instead of raising FOQM0006. Off by default; never used for baselines.</summary>
+    /// <summary>Install the XQuery engine, so <c>fn:load-xquery-module</c> runs real modules (the environment resources of the test) instead of raising FOQM0006. Off by default; never used for baselines.</summary>
     public bool XQuery { get; set; }
     public string? ExcludeSet { get; set; }
     public int HeavyTimeoutMs { get; set; } = 2000;
@@ -126,8 +126,8 @@ public static class Program
         var setGlob = o.Set == null ? null : Glob(o.Set);
         var testGlob = o.Test == null ? null : Glob(o.Test);
         var sets = Catalog.LoadSets(o.Suite).Where(s => setGlob == null || SetMatches(setGlob, s)).ToList();
-        if (o.XQuery) XQueryMode.Install();   // XQ8
-        var extensions = o.ExtensionFixtures ? ExtensionFunctionFixtures.Set : null;   // EX7
+        if (o.XQuery) XQueryMode.Install();
+        var extensions = o.ExtensionFixtures ? ExtensionFunctionFixtures.Set : null;
         if (o.ExtensionFixtures) sets.AddRange(ExtensionFixtureMode.Sets(ToolDir()).Where(s => setGlob == null || SetMatches(setGlob, s)));
         var skipList = LoadSkipList(o.SkipList ?? Path.Combine(ToolDir(), "skiplist.txt"));
 
@@ -135,7 +135,7 @@ public static class Program
         if (o.Level >= Applicability.Level30) AssertionEvaluator.Language = Xslt.XPath.XPathLanguageVersion.XPath31;
         var engine = EngineBinding.Create(o.Stub, o.Level, extensions);
         Console.WriteLine($"engine: {engine.Name}; level {o.Level}{(o.Schema ? " (schema)" : "")}; {sets.Count} test-sets");
-        var schemas = o.Schema ? new SchemaEnvironments() : null;   // SC7
+        var schemas = o.Schema ? new SchemaEnvironments() : null;
         var executor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions, o.Schema), o.TimeoutMs) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution, Schema = schemas };
         // Heavy sets (misc/unicode-90) run many seconds per test; a timed-out worker keeps spinning, so they get a shorter timeout.
         var heavyExecutor = new TestExecutor(engine, SupportTable.ForXsltTransform(o.Level, extensions, o.Schema), Math.Min(o.TimeoutMs, o.HeavyTimeoutMs)) { StreamabilityAll = o.StreamabilityAll, Differential = o.StreamingExecution, Schema = schemas };

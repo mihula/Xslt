@@ -16,11 +16,11 @@ internal interface IFinalResultSink : IResultSink
     XdmResult Complete(OutputParameters parameters);
 }
 
-/// <summary>Chooses the sink for a final result (work package S7).</summary>
+/// <summary>Chooses the sink for a final result.</summary>
 internal static class FinalSinks
 {
     /// <summary>
-    /// SEC5: wraps <paramref name="sink"/> so that <c>MaxOutputCharacters</c> is enforced (R2: <paramref name="counter"/> is the counter of the run; RT-10: characters of
+    /// Wraps <paramref name="sink"/> so that <c>MaxOutputCharacters</c> is enforced (<paramref name="counter"/> is the counter of the run; characters of
     /// <paramref name="characterMap"/> count at their replacement length); returns the sink itself (no wrapper, no counter) when the limit is unset (<paramref name="counter"/> null).
     /// </summary>
     public static IFinalResultSink Limit(IFinalResultSink sink, OutputCounter? counter, IReadOnlyDictionary<int, string>? characterMap = null) =>
@@ -33,7 +33,7 @@ internal static class FinalSinks
     /// </summary>
     public static IFinalResultSink Create(OutputParameters p, string? baseUri, bool xslt30, bool schemaAware = false)
     {
-        // SC11b: a schema-aware stylesheet builds its result tree with the type annotations (AnnotatingFinalResultSink); the default path is unchanged.
+        // A schema-aware stylesheet builds its result tree with the type annotations (AnnotatingFinalResultSink); the default path is unchanged.
         if (!xslt30) return schemaAware ? AnnotationFactory.NewFinal(baseUri) : new FinalResultSink(baseUri);
         if (p.IsItemMethod || p.BuildTreeRaw == false) return new ItemResultSink(baseUri);
         return new GuardedFinalSink(schemaAware ? AnnotationFactory.NewFinal(baseUri) : new FinalResultSink(baseUri), p.ItemSeparator);

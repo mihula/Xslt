@@ -73,7 +73,7 @@ public sealed class TestCase
     public string? Test { get; init; }
     public string? TestFile { get; init; }
     public bool HasModule { get; init; }
-    /// <summary>The test's <c>module</c> elements (namespace uri, file resolved against the test-set directory, optional location hint) for the module resolver (package XQ6).</summary>
+    /// <summary>The test's <c>module</c> elements (namespace uri, file resolved against the test-set directory, optional location hint) for the module resolver.</summary>
     public List<(string Uri, string File, string? Location)> Modules { get; } = [];
     public Assertion? Result { get; init; }
 }

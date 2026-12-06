@@ -8,10 +8,10 @@ namespace Xslt.Transform.Streaming.Analysis;
 internal enum FunctionCategory { Unclassified, Absorbing, Inspection, Filter, ShallowDescent, DeepDescent, Ascent }
 
 /// <summary>
-/// A5: the rules of stylesheet function streamability (XSLT 3.0 19.8.5; docs/streaming-analysis.md 1.7): what a category promises about the
+/// the rules of stylesheet function streamability (XSLT 3.0 19.8.5; docs/streaming-analysis.md 1.7): what a category promises about the
 /// body (<see cref="BodyViolation"/>), how a reference to the streaming parameter is analysed (<see cref="ParameterValue"/>), the signature rule
 /// (<see cref="SignatureViolation"/>) and the call rule (<see cref="ApplyCall"/>). Pure functions over posture/sweep values, so they can be tested
-/// without a stylesheet; <see cref="Install"/> plugs them into the expression walker (the hooks of A3).
+/// without a stylesheet; <see cref="Install"/> plugs them into the expression walker (the hooks of the call analysis).
 /// </summary>
 internal static class UserFunctionClassifier
 {
@@ -174,11 +174,11 @@ internal static class UserFunctionClassifier
         var first = args[0];
         if (first.IsUnknown || args.Any(x => x.IsUnknown)) return PostureSweep.Unknown;
         var t0 = parameterTypes.Length > 0 ? parameterTypes[0] : null;
-        // (P0, S0): the first argument adjusted to the declared parameter type.
+        // (S0): the first argument adjusted to the declared parameter type.
         var p0s0 = TypeAdjust(first, t0);
         if (p0s0.IsUnknown) return p0s0;
         if (p0s0.Posture is not (Posture.Striding or Posture.Grounded) || p0s0.IsViolation) return PostureSweep.NotStreamable;
-        // (P1, S1): the other arguments by the general rules.
+        // The other arguments by the general rules.
         var others = Enumerable.Range(1, args.Count - 1).Select(i => new Operand(args[i], i < parameterTypes.Length ? CallSupport.UsageFromType(parameterTypes[i]) : Usage.Absorption,
             argTypes[i].Intersects(UType.CanHaveChildren))).ToList();
         var p1s1 = GeneralRules.Apply(others);

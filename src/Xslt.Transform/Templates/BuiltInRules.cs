@@ -7,7 +7,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Templates;
 
 /// <summary>
-/// Work package S2: the built-in template rule families of XSLT 3.0 section 6.7 other than the 2.0 text-only-copy rules (which
+/// the built-in template rule families of XSLT 3.0 section 6.7 other than the 2.0 text-only-copy rules (which
 /// <see cref="TemplateExecution"/> keeps for nodes): <c>shallow-copy</c>, <c>deep-copy</c>, <c>shallow-skip</c>, <c>deep-skip</c> and <c>fail</c>,
 /// selected by <c>xsl:mode on-no-match</c>, and the rules for items that are not nodes.
 /// </summary>
@@ -19,7 +19,7 @@ internal static class BuiltInRules
             throw new XsltDynamicException("XTDE0555", "No template rule matches the item and the mode has on-no-match=\"fail\"");
         if (item is not INode node)
         {
-            // XSLT 3.0 section 6.7: for an array, text-only-copy and shallow-skip apply the templates to its members (S4)
+            // XSLT 3.0 section 6.7: for an array, text-only-copy and shallow-skip apply the templates to its members
             if (item is XdmArray array && info.OnNoMatch is OnNoMatch.TextOnlyCopy or OnNoMatch.ShallowSkip)
             {
                 var members = new Seq.Builder();

@@ -21,7 +21,7 @@ public sealed class ResourceLimitTests
         Assert.Equal(expectedCode, H.TimeBoxed(Fast, () => H.TryCode(body, policy, decls), "xsl:try " + body));
     }
 
-    // ---------------------------------------------------------------- regex (F4)
+    // ---------------------------------------------------------------- regex
 
     private const string Catastrophic = "matches(string-join((1 to 40) ! 'a', '') || 'b', '^(a+)+$')";
 
@@ -47,7 +47,7 @@ public sealed class ResourceLimitTests
     public void HarmlessRegex_StillWorksUnderTheTimeout() =>
         Assert.Equal("true", H.Out(H.Sheet("<xsl:value-of select=\"matches('aaa', '^(a+)+$')\"/>"), SecurityPolicy.Restricted));
 
-    // ---------------------------------------------------------------- huge strings and sequences (F5)
+    // ---------------------------------------------------------------- huge strings and sequences
 
     [Fact] public void HugeString_Concat_IsXSEC0002() => AssertFatal("XSEC0002", "<xsl:value-of select=\"string-length(string-join((1 to 100000) ! 'xxxxxxxxxx', ''))\"/>", H.Limited(l => l with { MaxStringLength = 500_000 }));
     [Fact] public void HugeString_Doubling_IsXSEC0002() => AssertFatal("XSEC0002", "<xsl:value-of select=\"string-length(fold-left(1 to 60, 'x', function($s, $i) { $s || $s }))\"/>", H.Limited(l => l with { MaxStringLength = 1_000_000 }));
@@ -93,7 +93,7 @@ public sealed class ResourceLimitTests
         AssertFatal("XSEC0003", "<xsl:value-of select=\"f:loop(1)\"/>", Budget(steps: 3000), RecursiveFunction);
 
     [Fact]
-    public void F6_MaxRecursionDepth_IsEnforced()
+    public void MaxRecursionDepth_IsEnforced()
     {
         const string decls = "<xsl:function name=\"f:down\"><xsl:param name=\"n\"/><xsl:sequence select=\"if ($n le 0) then 0 else f:down($n - 1) + 1\"/></xsl:function>";
         var policy = H.Limited(l => l with { MaxRecursionDepth = 100 });
@@ -102,7 +102,7 @@ public sealed class ResourceLimitTests
     }
 
     /// <summary>
-    /// SEC11-F11, fixed by LIM4a (the policy lives in the shared holder, so a limit costs no side-table entry per context copy) and gated by LIM5. The intent is that setting a limit
+    /// The policy lives in the shared holder, so a limit costs no side-table entry per context copy. The intent is that setting a limit
     /// does not slow the run by more than about ten percent. Two assertions, because a single timing ratio of two minima fluctuated to 14 percent on an idle machine (the 20 ms
     /// scale of the run is within the noise of the scheduler and the GC):
     /// (1) allocation, which is deterministic: the bytes allocated by a run with a step budget stay within 10 percent of a run without (the same bound as the old timing check; the
@@ -112,7 +112,7 @@ public sealed class ResourceLimitTests
     /// If (2) fails, re-run it alone on a quiet machine before concluding; (1) and <c>HostServicesTests.CopyOfAContextWithHostSecurity_AllocatesAsMuchAsACopyOfAPlainContext</c> are the exact gates.
     /// </summary>
     [Fact]
-    public void F11_SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent()
+    public void SettingALimit_DoesNotSlowTheRun_MoreThanTenPercent()
     {
         string xml = "<r>" + string.Concat(Enumerable.Range(0, 20_000).Select(i => $"<i a='{i}'><c/></i>")) + "</r>";
         string sheet = H.Sheet("<xsl:apply-templates mode=\"id\"/>", "<xsl:template match=\"*\" mode=\"id\"><xsl:copy><xsl:apply-templates select=\"@*|node()\" mode=\"id\"/></xsl:copy></xsl:template><xsl:template match=\"@*\" mode=\"id\"/>");
@@ -234,8 +234,8 @@ public sealed class ResourceLimitTests
         Assert.Equal(10_000, l.MaxMessages);
         Assert.Equal(10_000_000, l.MaxMessageCharacters);
         Assert.Equal(8, l.MaxNestedTransforms);
-        Assert.Equal(1000, l.MaxModuleCount);   // SECTEST1-F4
-        Assert.Equal(100_000_000, l.MaxSteps);   // S1
+        Assert.Equal(1000, l.MaxModuleCount);
+        Assert.Equal(100_000_000, l.MaxSteps);
         Assert.Equal(TimeSpan.FromMinutes(5), l.WallClockTimeout);
         Assert.Equal(100_000_000, l.MaxStringLength);
         Assert.Equal(10_000_000, l.MaxSequenceLength);

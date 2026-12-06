@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Xslt.XPath;
 
-// EX2: typed delegate overloads, so a lambda with implicit parameter types can be registered (Function<string, string>(ns, "f", s => s + "!")).
+// Typed delegate overloads, so a lambda with implicit parameter types can be registered (Function<string, string>(ns, "f", s => s + "!")).
 // Each one is the Delegate overload with the same analysis; the .NET signature is the XPath signature. They have lower overload priority: a lambda with
 // explicit parameter types (or defaults, params) keeps binding to the Delegate overload and its natural delegate type; these catch the implicit-typed lambdas.
 public sealed partial class ExtensionFunctionSetBuilder

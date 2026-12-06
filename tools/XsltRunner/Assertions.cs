@@ -18,7 +18,7 @@ public sealed class ActualResult
     public string? ErrorCode { get; init; }
     public string? ErrorMessage { get; init; }
     public OutputDocument? Output { get; init; }
-    /// <summary>SC11b (<c>--schema</c>): the schemas of the stylesheet, in scope for the XPath assertions (schema-element tests on the typed result tree).</summary>
+    /// <summary>The schemas of the stylesheet, in scope for the XPath assertions (schema-element tests on the typed result tree).</summary>
     internal Xslt.XPath.Schema.ISchemaContext? Schema { get; init; }
     public IReadOnlyList<(Uri Uri, OutputDocument Doc)> ResultDocuments { get; init; } = [];
     public IReadOnlyList<string> Messages { get; init; } = [];
@@ -195,7 +195,7 @@ public sealed class AssertionEvaluator
         foreach (var (p, u) in a.Namespaces) b.AddNamespace(p, u);
         foreach (var v in vars) b.AddVariable(v);
         var built = b.Build();
-        return schema == null ? built : built.WithSchema(schema);   // SC11b: assertions on a typed result tree see the schema of the environment
+        return schema == null ? built : built.WithSchema(schema);   // Assertions on a typed result tree see the schema of the environment
     }
 
     public static string NormalizeCode(string code)

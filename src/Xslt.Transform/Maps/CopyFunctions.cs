@@ -7,7 +7,7 @@ using Xslt.XPath;
 namespace Xslt.Transform.Maps;
 
 /// <summary>
-/// Work package S4: <c>fn:copy-of</c> and <c>fn:snapshot</c> (XSLT 3.0 section 22.8): <c>copy-of</c> returns a copy of each node (as
+/// <c>fn:copy-of</c> and <c>fn:snapshot</c> (XSLT 3.0 section 22.8): <c>copy-of</c> returns a copy of each node (as
 /// <c>xsl:copy-of</c> does) and every other item unchanged; <c>snapshot</c> does the same but the copy keeps shallow copies of the ancestors
 /// of the node, with their attributes and namespaces (no siblings). Both are registered for XSLT 3.0 processors only.
 /// </summary>
@@ -35,7 +35,7 @@ internal static class CopyFunctions
     {
         if (node.Kind == NodeKind.Document)
         {
-            bool preserve = run != null && run.Model.SchemaAware;   // SC11b: fn:copy-of keeps the type annotations and the nilled property of a schema-aware stylesheet
+            bool preserve = run != null && run.Model.SchemaAware;   // Fn:copy-of keeps the type annotations and the nilled property of a schema-aware stylesheet
             var tree = preserve ? AnnotationFactory.NewTree(null, false) : run != null ? run.NewTree() : new TreeSink();
             NodeCopier.Copy(tree, node, true, preserve);
             var copy = tree.Complete();
@@ -72,7 +72,7 @@ internal static class CopyFunctions
         else NodeCopier.Copy(sink, node, true);
         foreach (var _ in elements) sink.EndElement();
         var tree = sink.Complete();
-        if (topIsDocument) Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(tree, chain[0]);   // P6.0b: the snapshot keeps the unparsed entities of the document
+        if (topIsDocument) Functions.Defined.XsltFunctionSet.InheritUnparsedEntities(tree, chain[0]);   // The snapshot keeps the unparsed entities of the document
 
         INode cur = tree.Root;
         var shallow = new List<(XdmNode Copy, XdmNode Source)>();

@@ -7,7 +7,7 @@ namespace Xslt.XPath.Evaluation;
 
 internal static partial class XPathEvaluator
 {
-    /// <summary>Computed constructors are package XQ3 (XPathEvaluator.Computed.cs), direct constructors package XQ5.</summary>
+    /// <summary>Computed constructors are in XPathEvaluator.Computed.cs, direct constructors here.</summary>
     private static ISequence EvalConstructor(XQueryExpr e, DynamicContext c) => e switch
     {
         ComputedConstructor cc => EvalComputed(cc, c),
@@ -24,7 +24,7 @@ internal static partial class XPathEvaluator
         return CountConstructed(b.Complete(), c);
     }
 
-    /// <summary>SECREV2-4: charges the nodes of a constructed tree to the run's <c>MaxNodes</c> (nothing without a policy limit: one flag test).</summary>
+    /// <summary>Charges the nodes of a constructed tree to the run's <c>MaxNodes</c> (nothing without a policy limit: one flag test).</summary>
     private static ISequence CountConstructed(INode node, DynamicContext c)
     {
         if (c.Limits?.Budget is { } budget && node is XdmNode n) budget.CountNodes(n.Document.NodeCount);

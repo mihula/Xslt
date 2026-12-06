@@ -42,7 +42,7 @@ public sealed class XsltExecutable
     public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        // RT-05: the token also stops the parse of the input (a null budget, and so no polling, when it cannot be cancelled)
+        // The token also stops the parse of the input (a null budget, and so no polling, when it cannot be cancelled)
         var budget = XPath.Security.ExecutionBudget.Create(null, null, token);
         var options = budget == null ? null : new XPath.Xdm.XdmTreeBuilderOptions { Budget = budget };
         input = XPath.Security.PollingStream.Wrap(input, token);   // one enormous text node, comment or attribute is a single read of the reader: poll the stream as well

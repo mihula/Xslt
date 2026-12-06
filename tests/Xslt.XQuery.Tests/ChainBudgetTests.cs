@@ -3,7 +3,7 @@ using Xslt.XPath;
 namespace Xslt.XQuery.Tests;
 
 /// <summary>
-/// The parser's operator-chain budget (SEC3) is per top-level expression, not per parse: a long prolog or a long flat sequence is not "deep". A genuinely chained
+/// The parser's operator-chain budget is per top-level expression, not per parse: a long prolog or a long flat sequence is not "deep". A genuinely chained
 /// expression still fails with XSEC0002.
 /// </summary>
 public sealed class ChainBudgetTests

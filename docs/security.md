@@ -291,8 +291,8 @@ pattern (about 1.2 s) and 4 194 304 for one character class with its subtraction
 and group nesting are not expanded by the constructor. Literal text is translated as itself, so ordinary text is linear. Group and class-subtraction nesting is limited to 500 and probes the stack. The translated-regex
 cache is bounded by 512 entries and by 2^23 characters (about 250 MB at roughly 30 bytes per counted character); the workloads of the conformance suites stay far below both bounds. The weights are calibrated on one runtime and
 machine (a slower machine or another .NET changes the constants, not the shape), the estimate is a model of the constructor, not a measurement, and the slowest accepted pattern still takes about 1 to 2 s of uninterruptible work.
-Tests: `RegexCostRuleTests` (what must build, what must be refused), `RegexCostSoundnessReviewTests` (families the rule must catch; near-limit timings behind `XSLT_SLOW_TESTS=1`), `RegexCacheBoundReviewTests`,
-`RegexSliceReviewTests`, `RegexCancellationTests`.
+Tests: `RegexCostRuleTests` (what must build, what must be refused), `RegexCostRuleSoundnessTests` (families the rule must catch; near-limit timings behind `XSLT_SLOW_TESTS=1`), `RegexCacheBoundTests`,
+`RegexSlicingTests`, `RegexCancellationTests`.
 
 **Long operator chains and the stack.** A single left-associative chain that the parser lets through (`1+1+1+...`, `a or b or ...`, `'a' || 'a' || ...`, `a | a | ...`, `x ! y ! ...`, `f()()()...`; the parser's chain budget
 is 4 000 applied links, per top-level expression) builds a left-deep tree, and every recursive pass over it costs stack. The static check of an expression walks a long chain iteratively (innermost first, so reported errors do not
@@ -504,9 +504,9 @@ table and fails when a row has no test. A change to a default changes a row and 
 
 | What | Where |
 |---|---|
-| Policy, limits, budget, redaction, nested runs | `tests/Xslt.Transform.Tests/Security/` (`Sec*Tests`, `DefaultPolicyTests`) |
+| Policy, limits, budget, redaction, nested runs | `tests/Xslt.Transform.Tests/Security/` (`SecurityPolicyPresetTests`, `PathAndNetworkPolicyTests`, `NestedRunPolicyTests`, `DefaultPolicyTests`, ...) |
 | Hostile-input suite, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `PlatformHostilePathTests`, `NestedRunHostileTests`, `CallerSuppliedBaseUriTests`, `RedactionTests`, `EdgeCaseCatalogueTests`, `RepeatedRunStressTests`, `CapabilityMatrixTests`, ...) |
-| Hostile-input suite, XPath-only and XQuery side | `tests/Xslt.XPath.Tests/HostileXPathXQueryTests.cs`, `tests/Xslt.XQuery.Tests/` (`XQueryCallerSuppliedBaseUriTests`, `RedTeamRegressionTests`, ...) |
+| Hostile-input suite, XPath-only and XQuery side | `tests/Xslt.XPath.Tests/HostileXPathXQueryTests.cs`, `tests/Xslt.XQuery.Tests/` (`XQueryCallerSuppliedBaseUriTests`, `BaseUriAndEntityCapTests`, ...) |
 | Standalone schema loaders | `tests/Xslt.Schema.Tests/` (`SchemaStandaloneAccessTests`, `SchemaSecurityFromPolicyTests`, `LoaderCancellationTests`) |
 | Depth bombs and the process-killing cases | `tools/SecurityFuzz` (`probe`), run by `NestingBombTests` in a child process |
 | Fuzz harness | `tools/SecurityFuzz` (`fuzz`) |

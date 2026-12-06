@@ -255,7 +255,7 @@ public class XQueryPrologTests
 
     [Fact]
     public void RunawayRecursionIsADynamicErrorNotAStackOverflow() =>
-        // SEC3: the evaluator's stack probe (XSEC0002) normally fires before the function-call guard (XQDY9001); either is a clean error.
+        // The evaluator's stack probe (XSEC0002) normally fires before the function-call guard (XQDY9001); either is a clean error.
         Assert.Contains(Code("declare function local:f($n) { local:f($n + 1) + 1 }; local:f(1)"), new[] { "XQDY9001", "XSEC0002" });
 
     [Fact]

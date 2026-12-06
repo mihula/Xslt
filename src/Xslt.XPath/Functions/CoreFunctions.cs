@@ -380,7 +380,7 @@ internal static class CoreFunctions
     }
 
     /// <summary>
-    /// SC11c: two elements that both carry a type annotation are compared by content kind: simple content (a simple type or a complex type with simple content) by the typed values
+    /// two elements that both carry a type annotation are compared by content kind: simple content (a simple type or a complex type with simple content) by the typed values
     /// (incomparable types are not equal), element-only, mixed and empty content by the children, and elements of different content kinds are never equal. Null when either element is untyped
     /// (the children decide, as before).
     /// </summary>

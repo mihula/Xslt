@@ -268,7 +268,7 @@ public class ExtensionFunctionTests
         Assert.Equal(ExtensionErrorCodes.InvalidRegistration, Reject(() => b.Function(Ns, "not a name", () => 1)).ErrorCode);
         Assert.Equal(ExtensionErrorCodes.InvalidRegistration, Reject(() => b.Function(Ns, "m", (Func<int>)(() => 1) + (() => 2))).ErrorCode);
         Assert.Equal(ExtensionErrorCodes.InvalidRegistration, Reject(() => b.Function(Ns, "c", (string s, ExtensionContext c) => 1)).ErrorCode);
-        Assert.Equal(ExtensionErrorCodes.UnsupportedType, Reject(() => b.Function(Ns, "r", () => "x", o => o.Returns("xs:integer"))).ErrorCode);   // a string cannot hold xs:integer (EX1: Returns overrides mapped results too)
+        Assert.Equal(ExtensionErrorCodes.UnsupportedType, Reject(() => b.Function(Ns, "r", () => "x", o => o.Returns("xs:integer"))).ErrorCode);   // a string cannot hold xs:integer (Returns overrides mapped results too)
         Assert.Equal(ExtensionErrorCodes.UnsupportedType, Reject(() => b.Function(Ns, "u", (XdmSequence s) => s, o => o.Returns("acme:money"))).ErrorCode);
         Assert.Equal(ExtensionErrorCodes.InvalidRegistration, Reject(() => b.RawFunction(Ns, "bad", 2, 1, (c, a) => Seq.Empty)).ErrorCode);
         Assert.Equal(ExtensionErrorCodes.InvalidRegistration, Reject(() => b.RawFunction(Ns, "bad2", 0, 2, (c, a) => Seq.Empty, new FunctionSignature([], Sig("item()*")))).ErrorCode);

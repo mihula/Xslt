@@ -5,7 +5,7 @@ using Xslt.XPath.Ast;
 
 namespace Xslt.Transform.Streaming.Analysis;
 
-/// <summary>A5: stylesheet functions with a streamability category (XSLT 3.0 19.8.5, docs/streaming-analysis.md 1.7).</summary>
+/// <summary>stylesheet functions with a streamability category (XSLT 3.0 19.8.5, docs/streaming-analysis.md 1.7).</summary>
 internal static partial class StreamabilityPass
 {
     /// <summary>

@@ -35,7 +35,7 @@ internal static partial class XsltFunctionSet
     internal static string ReadUnparsedText(DynamicContext c, string href, string? encodingName, string fn)
     {
         var holder = Holder(c);
-        string R(string message) => holder.Run.Access.Redact(message);   // SECREV2-6: redact where the error is made, so that a caught error ($err:description) is clean too (no-op without RedactPaths)
+        string R(string message) => holder.Run.Access.Redact(message);   // Redact where the error is made, so that a caught error ($err:description) is clean too (no-op without RedactPaths)
         if (href.Contains('#')) throw new XPathDynamicException("FOUT1170", R($"{fn}: the URI '{href}' contains a fragment identifier"));
         string absolute = href;
         if (!Uri.TryCreate(href, UriKind.Absolute, out _))

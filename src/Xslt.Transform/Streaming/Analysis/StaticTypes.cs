@@ -8,8 +8,8 @@ namespace Xslt.Transform.Streaming.Analysis;
 
 /// <summary>
 /// The static type inference of XSLT 3.0 section 19.1 (not schema-aware, 19.1.3): the U-type of an expression, given the U-type of the context
-/// item. It is an over-approximation: whatever cannot be determined gives <see cref="UType.Any"/>. Shared by the expression (A1), path (A2) and
-/// call (A3) rules. Variable types are kept per <see cref="Env"/> (<see cref="SetVariableType"/>) so that <c>Env</c> itself is unchanged.
+/// item. It is an over-approximation: whatever cannot be determined gives <see cref="UType.Any"/>. Shared by the expression, path and
+/// call rules. Variable types are kept per <see cref="Env"/> (<see cref="SetVariableType"/>) so that <c>Env</c> itself is unchanged.
 /// </summary>
 internal static class StaticTypes
 {
@@ -128,7 +128,7 @@ internal static class StaticTypes
     /// <summary>The node kinds a node test can select on an axis (a name test selects the principal node kind of the axis).</summary>
     public static UType TestKinds(NodeTest t, Axis axis) => t.Kind switch
     {
-        NodeTestKind.Name or NodeTestKind.PrefixWildcard when axis == Axis.Namespace && AxisPostures.NamespaceNodeNeverMatches(t) => UType.None,   // P6.4b
+        NodeTestKind.Name or NodeTestKind.PrefixWildcard when axis == Axis.Namespace && AxisPostures.NamespaceNodeNeverMatches(t) => UType.None,
         NodeTestKind.Name or NodeTestKind.Wildcard or NodeTestKind.NsWildcard or NodeTestKind.PrefixWildcard =>
             axis == Axis.Attribute ? UType.Attribute : axis == Axis.Namespace ? UType.Namespace : UType.Element,
         NodeTestKind.AnyNode => UType.Node,
@@ -136,7 +136,7 @@ internal static class StaticTypes
         NodeTestKind.Comment => UType.Comment,
         NodeTestKind.PI => UType.ProcessingInstruction,
         NodeTestKind.Document => UType.Document,
-        NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // SC8: the schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
+        NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // The schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
         NodeTestKind.Attribute or NodeTestKind.SchemaAttribute => UType.Attribute,
         NodeTestKind.NamespaceNode => UType.Namespace,
         _ => UType.Node,

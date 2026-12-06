@@ -40,7 +40,7 @@ internal sealed class ElementInstruction(Avt name, Avt? ns, IReadOnlyDictionary<
         var built = new ElementInstruction(name, cc.OptionalAvt(el, "namespace", scope), scope.Ns.Namespaces,
             AttributeSetRefs.Parse(el, "use-attribute-sets", scope), cc.Body(el, scope),
             cc.Options.ProcessorVersion != XsltProcessorVersion.Xslt30 || CompileContext.YesNo(el, "inherit-namespaces", true));
-        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Element(cc, el, built) : built;   // SC9: the validation types are not even loaded otherwise
+        return cc.Options.EnableSchemaAwareness ? Validation.ValidationDecorators.Element(cc, el, built) : built;   // The validation types are not even loaded otherwise
     }
 
     public override void Execute(ExecContext ctx, IResultSink output)

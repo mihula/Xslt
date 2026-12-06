@@ -115,7 +115,7 @@ internal static class DateFormatter
         string pres = comma < 0 ? rest : rest[..comma];
         int? minW = null, maxW = null;
         if (comma >= 0) (minW, maxW) = ParseWidth(rest[(comma + 1)..]);
-        if (maxLength is { } limit && minW is { } wanted && wanted > limit) XPath.Security.LimitChecks.String(wanted, limit);   // SECREV2-5
+        if (maxLength is { } limit && minW is { } wanted && wanted > limit) XPath.Security.LimitChecks.String(wanted, limit);
 
         // Split the first and second presentation modifiers.
         string first = pres;

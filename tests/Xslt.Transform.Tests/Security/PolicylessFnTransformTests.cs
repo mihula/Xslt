@@ -5,10 +5,10 @@ using Xslt.XPath;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// SEC10b (docs/security-decision-brief.md step 10, RS-03): the policy-less fallback of <c>fn:transform</c> is no longer Legacy. A hook that is installed process-wide and meets an evaluation without a
+/// The policy-less fallback of <c>fn:transform</c> is not Legacy. A hook that is installed process-wide and meets an evaluation without a
 /// policy uses the policy the host registered, else <c>Restricted</c> (the function is off). The tests use a hook on the context, not the process-wide registry, so they do not disturb each other.
 /// </summary>
-public sealed class Sec10bTests
+public sealed class PolicylessFnTransformTests
 {
     private static string CodeOf(DynamicContext ctx, string xpath)
     {

@@ -31,9 +31,9 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
 
     public ISequence Transform(XdmMap options, DynamicContext c)
     {
-        // SEC10b (RS-03): an evaluation that carries no policy (a host-evaluated XPath or XQuery context) gets the policy the host registered, else Restricted, which switches fn:transform off. There is no silent Legacy.
+        // An evaluation that carries no policy (a host-evaluated XPath or XQuery context) gets the policy the host registered, else Restricted, which switches fn:transform off. There is no silent Legacy.
         var policy = runSecurity ?? c.Security ?? parent?.Policy ?? fallback ?? XPath.SecurityPolicy.Restricted;
-        // SEC9: the switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
+        // The switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
         if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
         if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
         var budget = run?.Budget;
@@ -163,7 +163,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
 
         // ---- the run
         var t = executable.CreateTransformation();
-        // SEC9: the nested run has the policy of its caller (narrowed by the executable's own, which is the same object today, so it can never widen), the SAME budget (fuel, deadline, token), and counts one level deeper.
+        // The nested run has the policy of its caller (narrowed by the executable's own, which is the same object today, so it can never widen), the SAME budget (fuel, deadline, token), and counts one level deeper.
         t.SetPolicy(policy.NarrowedBy(executable.Policy));
         t.InheritAccess(access);   // the roots of the caller; the base URIs of the nested stylesheet and of its source are not roots
         t.SharedBudget = budget;
@@ -290,8 +290,8 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
             Security = SecurityPolicyBuilder.From(security),
             ProcessorVersion = XsltProcessorVersion.Xslt30,
             EnableAssertions = true,
-            AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not (SEC2, F6)
-            MaxExpressionDepth = parent?.Options?.MaxExpressionDepth ?? 500,   // SEC9: the depth limit of the caller (the policy limit narrows it further in the compiler)
+            AllowDynamicEvaluation = parent?.Options?.AllowDynamicEvaluation ?? true,   // the nested stylesheet cannot do what the caller may not
+            MaxExpressionDepth = parent?.Options?.MaxExpressionDepth ?? 500,   // The depth limit of the caller (the policy limit narrows it further in the compiler)
             PackageResolver = parent?.Options?.PackageResolver,
             StylesheetResolver = nested.Open,
         };
@@ -333,7 +333,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
         }
         using (stream)
         {
-            try { return (compiler.Compile(baseUri, stream, c.Limits?.Budget?.Token ?? default), baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null); }   // RT-05: cancelling the run cancels the nested compilation
+            try { return (compiler.Compile(baseUri, stream, c.Limits?.Budget?.Token ?? default), baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null); }   // Cancelling the run cancels the nested compilation
             catch (XPathErrorException) { throw; }
             catch (System.Xml.XmlException e) { throw Invalid($"the stylesheet is not well-formed: {e.Message}"); }
         }

@@ -2,7 +2,7 @@ using Xslt.XPath;
 
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package EX3 (XSLT integration of host extension functions).</summary>
+/// <summary>Compiler options for the XSLT integration of host extension functions.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

@@ -2,7 +2,7 @@ using Xslt.Schema;
 
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package SC8 (static schema awareness). Everything here is opt-in: with <see cref="EnableSchemaAwareness"/> false the processor behaves as a basic (non-schema-aware) one.</summary>
+/// <summary>Compiler options for static schema awareness. Everything here is opt-in: with <see cref="EnableSchemaAwareness"/> false the processor behaves as a basic (non-schema-aware) one.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>

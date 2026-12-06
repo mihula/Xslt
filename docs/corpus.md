@@ -20,4 +20,4 @@ Run it with `dotnet test tests/Xslt.Transform.Tests -c Release --filter "FullyQu
 
 ## Known limitations
 
-None open. A new disagreement between a hand-derived expectation and the engine is checked against the specification: either the stylesheet is corrected, or the behaviour is recorded here or fixed with a minimal repro in `CorpusFindingsTests`.
+None open. A new disagreement between a hand-derived expectation and the engine is checked against the specification: either the stylesheet is corrected, or the behaviour is recorded here or fixed with a minimal repro in `CorpusRegressionTests`.

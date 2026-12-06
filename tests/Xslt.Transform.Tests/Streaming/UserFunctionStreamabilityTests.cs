@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>P6.2-A5: stylesheet function streamability categories (XSLT 3.0 19.8.5): signature, body, call rules and the end-to-end XTSE3430.</summary>
+/// <summary>stylesheet function streamability categories (XSLT 3.0 19.8.5): signature, body, call rules and the end-to-end XTSE3430.</summary>
 public class UserFunctionStreamabilityTests
 {
     private static readonly PostureSweep SM = new(Posture.Striding, Sweep.Motionless);

@@ -55,7 +55,7 @@ public sealed class StaticContext
     /// operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
     /// </summary>
     public bool StrictQNameConstructor { get; private set; }
-    /// <summary>Maximum nesting depth of an expression (SEC3); a deeper expression is rejected with XSEC0002 instead of exhausting the stack. Default 500.</summary>
+    /// <summary>Maximum nesting depth of an expression; a deeper expression is rejected with XSEC0002 instead of exhausting the stack. Default 500.</summary>
     public int MaxExpressionDepth { get; private set; } = ParserCore.DefaultMaxDepth;
     /// <summary>
     /// The in-scope schema components (types and global element/attribute declarations). Never null: the default is
@@ -295,7 +295,7 @@ public sealed class StaticContext
         public Builder AddVariable(QName name) { (_vars ??= []).Add(name); return this; }
         /// <summary>
         /// Declares the statically known variables as a ready-made set that is used as is (not copied), so that many contexts can share a persistent set instead of each
-        /// holding a copy (SEC13: a chain of n local variables cost n sets of up to n names). Variables added with <see cref="AddVariable(QName)"/> are added on top.
+        /// holding a copy (so a chain of n local variables does not cost n sets of up to n names). Variables added with <see cref="AddVariable(QName)"/> are added on top.
         /// </summary>
         public Builder VariableNames(IReadOnlySet<QName> names) { _varSet = names ?? throw new ArgumentNullException(nameof(names)); return this; }
         private IReadOnlySet<QName>? _varSet;

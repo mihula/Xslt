@@ -70,7 +70,7 @@ internal static class AxisPostures
     /// <summary>The node kinds a node test accepts on an axis (a name or wildcard test selects the principal node kind of the axis).</summary>
     public static UType TestKinds(Axis axis, NodeTest test) => test.Kind switch
     {
-        // P6.4b: a namespace node's name is its prefix in no namespace, so a name test in a namespace (ex:foo, ex:*) never matches on the namespace axis.
+        // A namespace node's name is its prefix in no namespace, so a name test in a namespace (ex:foo, ex:*) never matches on the namespace axis.
         NodeTestKind.Name or NodeTestKind.PrefixWildcard when axis == Axis.Namespace && NamespaceNodeNeverMatches(test) => UType.None,
         NodeTestKind.Name or NodeTestKind.Wildcard or NodeTestKind.NsWildcard or NodeTestKind.PrefixWildcard =>
             axis == Axis.Attribute ? UType.Attribute : axis == Axis.Namespace ? UType.Namespace : UType.Element,
@@ -79,7 +79,7 @@ internal static class AxisPostures
         NodeTestKind.Comment => UType.Comment,
         NodeTestKind.PI => UType.ProcessingInstruction,
         NodeTestKind.Document => UType.Document,
-        NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // SC8: the schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
+        NodeTestKind.Element or NodeTestKind.SchemaElement => UType.Element,   // The schema kind tests have the kind of element() and attribute() (the analysis is not schema-aware)
         NodeTestKind.Attribute or NodeTestKind.SchemaAttribute => UType.Attribute,
         NodeTestKind.NamespaceNode => UType.Namespace,
         _ => UType.Node,

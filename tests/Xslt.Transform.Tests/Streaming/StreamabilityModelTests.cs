@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Xslt.Transform.Tests.Streaming;
 
-/// <summary>P6.2-A0: the posture/sweep model (XSLT 3.0 chapter 19), the general rules, the option and the pass skeleton.</summary>
+/// <summary>the posture/sweep model (XSLT 3.0 chapter 19), the general rules, the option and the pass skeleton.</summary>
 public class StreamabilityModelTests
 {
     private static readonly PostureSweep StridingConsuming = new(Posture.Striding, Sweep.Consuming);
@@ -241,7 +241,7 @@ public class StreamabilityModelTests
         var cc = new Xslt.Transform.Compilation.CompileContext(new XsltCompilerOptions { ProcessorVersion = XsltProcessorVersion.Xslt30 });
         var env = new Env(cc, new ViolationList());
         var w = new PostureSweepAnalyzer();
-        Assert.True(w.Walk(new Xslt.XPath.Ast.ArgumentPlaceholder(), Focus.Striding(UType.Element), env).IsUnknown); // A1: the context item has its rule now
+        Assert.True(w.Walk(new Xslt.XPath.Ast.ArgumentPlaceholder(), Focus.Striding(UType.Element), env).IsUnknown); // the context item has its rule now
         Assert.True(w.Walk(new Xslt.XPath.Ast.FunctionCall(new Xslt.XPath.Xdm.QName("", "count"), []), Focus.Striding(UType.Element), env).IsUnknown);
         Assert.True(env.Violations.IsEmpty);
     }

@@ -126,7 +126,7 @@ public static class Data
 
     public static string Sheet(string declarations, string version = "3.0") => $"<xsl:stylesheet version='{version}' {Ns} exclude-result-prefixes='xs map array fn f'>{declarations}</xsl:stylesheet>";
 
-    /// <summary>The security policy of every stylesheet scenario (LIM0): <see cref="SecurityPolicy.Permissive"/> unless <c>--policy</c> says otherwise.</summary>
+    /// <summary>The security policy of every stylesheet scenario: <see cref="SecurityPolicy.Permissive"/> unless <c>--policy</c> says otherwise.</summary>
     public static SecurityPolicy Policy { get; set; } = SecurityPolicy.Permissive;
 
     /// <summary>A fresh builder of <see cref="Policy"/> (for <see cref="SecurityPolicy.Permissive"/> equal to <c>SecurityPolicyBuilder.Permissive</c>).</summary>

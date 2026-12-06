@@ -41,11 +41,11 @@ internal sealed class NsInfo
     public bool Forwards { get; init; }
     /// <summary>The effective <c>[xsl:]version</c> in scope (0 when none was seen yet).</summary>
     public decimal Version { get; init; }
-    /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (WP-B3: selects the collation-aware function library).</summary>
+    /// <summary>The in-scope default-collation attribute value (a list of URIs); empty when none (selects the collation-aware function library).</summary>
     public string DefaultCollation { get; init; } = "";
     /// <summary>XSLT 3.0: the in-scope <c>[xsl:]expand-text</c> value; text nodes are text value templates when true.</summary>
     public bool ExpandText { get; init; }
-    /// <summary>S6: the function library of the expressions in scope when it is not the one of the compilation (an overriding function sees <c>xsl:original()</c>); null otherwise.</summary>
+    /// <summary>The function library of the expressions in scope when it is not the one of the compilation (an overriding function sees <c>xsl:original()</c>); null otherwise.</summary>
     public Xslt.XPath.Functions.FunctionLibrary? Functions { get; init; }
 }
 
@@ -99,7 +99,7 @@ internal sealed class Scope
 
     public static Scope Initial(CompileContext cc) => new(cc, new NsInfo(), null);
 
-    /// <summary>S6: the same scope with another function library for its expressions.</summary>
+    /// <summary>The same scope with another function library for its expressions.</summary>
     public Scope WithFunctions(Xslt.XPath.Functions.FunctionLibrary functions) => new(_cc, new NsInfo
     {
         Namespaces = Ns.Namespaces, XPathDefaultNamespace = Ns.XPathDefaultNamespace, ExcludedUris = Ns.ExcludedUris, BaseUri = Ns.BaseUri,
@@ -255,7 +255,7 @@ internal sealed class Scope
         // The reserved variables, the globals and the local variables as one persistent set: the locals are the linked VarChain, shared by all scopes that extend it.
         b.VariableNames(Vars == null ? _cc.StaticVariableBase() : new LocalNameSet(Vars, _cc.StaticVariableBase()));
         var built = b.Build();
-        return _cc.SchemaSet is { } schema ? built.WithSchema(schema) : built;   // SC8: schema-aware stylesheets only
+        return _cc.SchemaSet is { } schema ? built.WithSchema(schema) : built;   // Schema-aware stylesheets only
     }
 
     /// <summary>Resolves a lexical QName using the in-scope namespaces. Unprefixed names use the default namespace only when <paramref name="useDefaultNamespace"/> is true.</summary>

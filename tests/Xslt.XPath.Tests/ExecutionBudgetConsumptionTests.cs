@@ -8,11 +8,11 @@ using Xslt.XQuery;
 namespace Xslt.XPath.Tests;
 
 /// <summary>
-/// R1 (security brief step 4c): quantified expressions, the simple map, predicate filters, dynamic calls of inline functions and XQuery FLWOR tuples consume the execution budget,
-/// so MaxSteps and the wall clock bound them. RT-07 (array and integer sizes under the limits) and RT-08 (the clock is polled at function calls and every 16 steps).
+/// Quantified expressions, the simple map, predicate filters, dynamic calls of inline functions and XQuery FLWOR tuples consume the execution budget,
+/// so MaxSteps and the wall clock bound them. Array and integer sizes stay under the limits, and the clock is polled at function calls and every 16 steps.
 /// Without limits nothing changes: the same expressions give the same results and the context carries no limits.
 /// </summary>
-public class R1BudgetTests
+public class ExecutionBudgetConsumptionTests
 {
     private static DynamicContext Context(SecurityLimits limits, out ExecutionBudget? budget)
     {
@@ -145,10 +145,10 @@ public class R1BudgetTests
         Assert.Equal("true", XPath("some $a in 1 to 3 satisfies $a eq 2", new SecurityLimits { MaxSequenceLength = 1000 }));
     }
 
-    // ---------------------------------------------------------------- RT-07: array sizes
+    // ---------------------------------------------------------------- array sizes
 
     [Fact]
-    public void RT07_ArrayJoinDoubling_EndsInXsec0002()
+    public void ArrayJoinDoubling_EndsInXsec0002()
     {
         var sw = Stopwatch.StartNew();
         const string q = "array:size(fold-left(1 to 34, [1], function($a, $i) { array:join(($a, $a)) }))";
@@ -158,7 +158,7 @@ public class R1BudgetTests
     }
 
     [Fact]
-    public void RT07_ArrayAppendAndInsertBefore_AreBounded()
+    public void ArrayAppendAndInsertBefore_AreBounded()
     {
         var l = new SecurityLimits { MaxSequenceLength = 50 };
         Assert.Equal("XSEC0002", XPath("array:size(fold-left(1 to 100, [], function($a, $i) { array:append($a, $i) }))", l));
@@ -167,10 +167,10 @@ public class R1BudgetTests
         Assert.Equal("100", XPath("array:size(fold-left(1 to 100, [], function($a, $i) { array:append($a, $i) }))", null));
     }
 
-    // ---------------------------------------------------------------- RT-08
+    // ---------------------------------------------------------------- clock polling
 
     [Fact]
-    public void RT08_IntegerSquaring_EndsInXsec0002()
+    public void IntegerSquaring_EndsInXsec0002()
     {
         var sw = Stopwatch.StartNew();
         const string q = "string-length(string(fold-left(1 to 26, 10, function($a, $i) { $a * $a })))";
@@ -183,7 +183,7 @@ public class R1BudgetTests
     }
 
     [Fact]
-    public void RT08_FewExpensiveSteps_EndWithinTheTimeout()
+    public void FewExpensiveSteps_EndWithinTheTimeout()
     {
         // 200 calls of about 100 ms each and far fewer than 1024 steps: the old poll interval would have run all of them
         const string q = "sum(for $i in 1 to 200 return string-length(translate($big, 'x', 'y')))";
@@ -194,5 +194,5 @@ public class R1BudgetTests
     }
 
     [Fact]
-    public void RT08_PollIntervalIsSmall() => Assert.True(ExecutionBudget.PollInterval <= 16);
+    public void PollIntervalIsSmall() => Assert.True(ExecutionBudget.PollInterval <= 16);
 }

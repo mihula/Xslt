@@ -10,19 +10,19 @@ using Xslt.Transform.Tests.Security.Hostile;
 namespace Xslt.Transform.Tests.Security;
 
 /// <summary>
-/// PERF3 review (branch t3/perf3-review): adversarial tests of the two kept values (<c>ResultDocumentInstruction.DefaultBase</c>, <c>AccessScope.OutputRootOf</c>). They work on the
+/// Adversarial tests of the two kept values (<c>ResultDocumentInstruction.DefaultBase</c>, <c>AccessScope.OutputRootOf</c>). They work on the
 /// scope (<c>AccessScope.DenyWrite</c>) rather than on a whole transformation, so each attack is one line. Each test is paired with the mutation of the kept value that it must fail:
 /// the key of the default base compared without case (case test), the root of a drive-less file URI kept (drive test), a root kept after resolving links (link test), a root kept by
 /// something other than the instance of the URI (stress test). The current directory is process-wide, so the class runs in the serial "Timing" collection.
 /// </summary>
 [Collection("Timing")]
-public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
+public sealed class DefaultOutputBaseCacheKeyingTests : IDisposable
 {
     private readonly string _original = Directory.GetCurrentDirectory();
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xslt-perf3r-" + Guid.NewGuid().ToString("N"));
     private readonly List<Action> _cleanup = [];
 
-    public DefaultOutputBaseCacheReviewTests() => Directory.CreateDirectory(_root);
+    public DefaultOutputBaseCacheKeyingTests() => Directory.CreateDirectory(_root);
 
     public void Dispose()
     {
@@ -189,7 +189,7 @@ public sealed class DefaultOutputBaseCacheReviewTests : IDisposable
         Assert.NotEqual(0u, GetShortPathName(b, sb, 520));
         Assert.Equal(shortA, sb.ToString(), ignoreCase: true);          // B took the short name of A
         var kept = Scope(u);                                           // built while the kept root is the one of u (a scope of another instance would replace it)
-        var fresh = Scope(new Uri(u.OriginalString));                  // the same text, a new instance: what the code computed before PERF3
+        var fresh = Scope(new Uri(u.OriginalString));                  // the same text, a new instance: what an uncached computation would produce
         foreach (string dir in new[] { a, b })
             Assert.Equal(DenyWrite(fresh, dir, "x.xml") == null, DenyWrite(kept, dir, "x.xml") == null);
     }

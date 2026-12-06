@@ -26,7 +26,7 @@ internal sealed class RunStateHolder(RunState run) : ISequence
 }
 
 /// <summary>
-/// The XSLT-defined functions owned by the text and IO work package (B5): <c>regex-group</c>, <c>document</c>,
+/// The XSLT-defined functions for text and IO: <c>regex-group</c>, <c>document</c>,
 /// <c>base-uri</c>, <c>system-property</c>, <c>generate-id</c>, <c>unparsed-text*</c>, <c>element-available</c>,
 /// <c>function-available</c> and <c>type-available</c>. Called once from <c>XsltFunctions.Register</c>.
 /// </summary>

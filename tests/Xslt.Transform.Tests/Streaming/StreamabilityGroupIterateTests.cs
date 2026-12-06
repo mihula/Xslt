@@ -4,7 +4,7 @@ using Xunit;
 namespace Xslt.Transform.Tests.Streaming;
 
 /// <summary>
-/// P6.3-C1: the instruction rules of xsl:for-each-group, xsl:fork, xsl:iterate (break, next-iteration, on-completion), xsl:map/map-entry and xsl:try
+/// The instruction rules of xsl:for-each-group, xsl:fork, xsl:iterate (break, next-iteration, on-completion), xsl:map/map-entry and xsl:try
 /// (19.8.4), end to end. Each rejected stylesheet models the bucket H test named in its comment; the accepted ones guard against false rejections.
 /// </summary>
 public class StreamabilityGroupIterateTests

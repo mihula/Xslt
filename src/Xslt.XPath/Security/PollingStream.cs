@@ -2,7 +2,7 @@
 namespace Xslt.XPath.Security;
 
 /// <summary>
-/// RT-05 (review): forwards reads to an inner stream and polls an execution budget or a cancellation token before each one, so that a document that is one enormous text node, comment, attribute
+/// forwards reads to an inner stream and polls an execution budget or a cancellation token before each one, so that a document that is one enormous text node, comment, attribute
 /// value or CDATA section (a single <c>XmlReader.Read</c>, which <see cref="PollingXmlReader"/> cannot interrupt) or that never ends still stops with <c>XSEC0004</c> (cancelled) or <c>XSEC0003</c> (deadline).
 /// <see cref="Wrap(Stream, CancellationToken)"/> and <see cref="Wrap(Stream, ExecutionBudget?)"/> return the stream itself when there is nothing to poll, so a default-path load neither allocates nor reads one more flag.
 /// </summary>

@@ -120,7 +120,7 @@ internal static class Coercion
             if (v.Count == 0) return v; // xs:error? and xs:NOTATION? accept the empty sequence
             if (AtomicTypes.IsNotation(typeName))
             {
-                // only values labelled with a type derived from xs:NOTATION are instances (SC11b)
+                // only values labelled with a type derived from xs:NOTATION are instances
                 var notations = Atomics.AtomizeToSequenceTyped(v);
                 foreach (var x in notations)
                     if (x is not XsAnnotated l || !AtomicTypes.DerivesFromNotation(l.Annotation)) throw TypeError(what, "xs:NOTATION has no instances");
@@ -176,7 +176,7 @@ internal static class Coercion
             if (a is XsUntypedAtomic && target == XsType.QName && ctx.Static.LanguageVersion >= XPathLanguageVersion.XPath30)
                 throw new XPathDynamicException("XPTY0117", $"An untyped value cannot be converted to the namespace-sensitive type xs:QName {what}");
             if (a is XsUntypedAtomic) return XPathEvaluator.CastAtomic(a, target, ctx);
-            var u = XsAnnotated.Unwrap(a);   // a labelled value is promoted like its underlying value (SC11b)
+            var u = XsAnnotated.Unwrap(a);   // a labelled value is promoted like its underlying value
             if (a.Type == XsType.AnyUri && target == XsType.String) return Atomics.Cast(u, XsType.String);
             if (target == XsType.Double && (AtomicTypes.IsNumeric(a))) return Atomics.Cast(u, XsType.Double);
             if (target == XsType.Float && AtomicTypes.IsNumeric(a) && a.Type != XsType.Double) return Atomics.Cast(u, XsType.Float);

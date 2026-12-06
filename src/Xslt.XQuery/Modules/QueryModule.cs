@@ -23,7 +23,7 @@ internal sealed class UserFunction(FunctionDeclaration decl)
     /// <summary>The decimal formats declared by the declaring module (they apply only within it); null when it declares none, which costs nothing per call.</summary>
     public IReadOnlyDictionary<string, DecimalFormat>? DecimalFormats { get; set; }
 
-    /// <summary>EX6: the host function an <c>external</c> declaration is bound to (null for a function with a body).</summary>
+    /// <summary>The host function an <c>external</c> declaration is bound to (null for a function with a body).</summary>
     public XPathFunction? Bound { get; init; }
 
     private QName[]? _names;
@@ -102,7 +102,7 @@ internal sealed class QueryModule
 
     private static XPathStaticException Err(string code, string message) => new(code, message);
 
-    /// <summary>EX6: binds <c>declare function ns:f($x) external;</c> by expanded name and arity to the host extension functions; XPST0017 when no set has one.</summary>
+    /// <summary>Binds <c>declare function ns:f($x) external;</c> by expanded name and arity to the host extension functions; XPST0017 when no set has one.</summary>
     private static UserFunction BindExternal(FunctionDeclaration f, StaticContext sc)
     {
         foreach (var set in sc.ExtensionFunctions)

@@ -8,7 +8,7 @@ using Xslt.XPath.Security;
 namespace Xslt.Transform.Static;
 
 /// <summary>
-/// SC8: the schema components of a stylesheet. Runs once per compilation (per package) after the modules are flattened and before any expression is
+/// The schema components of a stylesheet. Runs once per compilation (per package) after the modules are flattened and before any expression is
 /// compiled: collects the <c>xsl:import-schema</c> declarations (namespace only, <c>schema-location</c>, inline <c>xs:schema</c>), applies the
 /// import precedence rule of XTSE0215, loads everything through <see cref="XsdSchemaCompiler"/> under the security policy of the compilation
 /// and merges the result with <see cref="XsltCompilerOptions.SchemaSet"/>. Does nothing unless <see cref="XsltCompilerOptions.EnableSchemaAwareness"/> is true.
@@ -60,7 +60,7 @@ internal static class SchemaImports
         CheckTypeUses(cc);
     }
 
-    /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is honoured at run time (SC9).</summary>
+    /// <summary>XTSE1520 (the type is not a QName of an in-scope schema type), XTSE1530 (a complex type on xsl:attribute); a valid <c>type</c> is honoured at run time.</summary>
     /// <summary>XTSE3105: a template rule of a <c>typed="strict"</c> mode whose pattern starts with an element name that is no global element declaration.</summary>
     internal static void CheckStrictModePatterns(CompileContext cc, Modes.ModeTable modes)
     {
@@ -161,12 +161,12 @@ internal static class SchemaImports
                 Dtd = policy.Dtd,
                 MaxCharactersFromEntities = policy.Limits.MaxEntityCharacters ?? 0,
                 FileAccess = FileAccessMode.Unrestricted,
-                AllowNetwork = false,   // RS-01: the resolver is the only reader; a null from it is "not found", never a retry over an unguarded network path
+                AllowNetwork = false,   // the resolver is the only reader; a null from it is "not found", never a retry over an unguarded network path
                 RedactPaths = policy.Redaction.RedactPaths,
-                RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // RT-09: pattern facets of the schema
+                RegexMatchTimeout = policy.Limits.RegexMatchTimeout,   // Pattern facets of the schema
             },
             Resolver = (location, ns) => Open(options, access, location, ns),
-            Cancellation = options.CompileToken,   // RT-05: reading and compiling the schema documents poll the token of the compilation
+            Cancellation = options.CompileToken,   // Reading and compiling the schema documents poll the token of the compilation
         };
         compiler.UseFullChecking();
         bool any = false;
@@ -220,7 +220,7 @@ internal static class SchemaImports
     {
         try
         {
-            using var reader = global::Xslt.XPath.Security.PollingXmlReader.Wrap(System.Xml.XmlReader.Create(new MemoryStream(bytes), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null }), budget);   // RT-05 review: the scan for the root element polls too
+            using var reader = global::Xslt.XPath.Security.PollingXmlReader.Wrap(System.Xml.XmlReader.Create(new MemoryStream(bytes), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null }), budget);   // The scan for the root element polls too
             if (!reader.ReadToFollowing("schema", "http://www.w3.org/2001/XMLSchema")) return null;
             return reader.GetAttribute("targetNamespace") ?? "";
         }

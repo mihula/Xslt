@@ -15,7 +15,7 @@ public enum Status
 
 /// <param name="Expected">For failures: the failing assertion kind (or "error:CODE").</param>
 /// <param name="Actual">For failures: "error:CODE", "value", "not-implemented", "crash: Type: message" or "timeout".</param>
-/// <param name="Bucket">Schema level only (SC7, <c>--schema</c>): the bucket the test belongs to (F, SA, SB, ...); empty otherwise.</param>
+/// <param name="Bucket">Schema level only (<c>--schema</c>): the bucket the test belongs to (F, SA, SB, ...); empty otherwise.</param>
 public sealed record TestResult(string Set, string Test, Status Status, string Detail = "", string Expected = "", string Actual = "", string SchemaClass = "", string Bucket = "")
 {
     public string Key => Set + "/" + Test;
@@ -26,10 +26,10 @@ public sealed class EnvError(string message) : Exception(message);
 
 public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int timeoutMs)
 {
-    /// <summary>SC7 (<c>--schema</c>): builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour.</summary>
+    /// <summary>Builds the schema sets of environments and validates <c>validation="strict|lax"</c> sources. Null (the default) keeps the pre-schema behaviour.</summary>
     public SchemaEnvironments? Schema { get; init; }
 
-    /// <summary>P6.2-A4: also run the streamability analysis for tests outside bucket H (measures false rejections on bucket G).</summary>
+    /// <summary>also run the streamability analysis for tests outside bucket H (measures false rejections on bucket G).</summary>
     public bool StreamabilityAll { get; init; }
 
     /// <summary>T9: run every bucket G test a second time with StreamingExecution and compare (see <see cref="StreamingDifferential"/>).</summary>
@@ -80,7 +80,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         return MarkExpectedFail(bucket, result ?? new(set.Name, tc.Name, Status.Crash, "worker produced no result", "", "crash: no result"));
     }
 
-    /// <summary>An H test the analysis does not get right yet is "expected fail until P6", not a failure (see <see cref="StreamingBucket.IsExpectedFail"/>).</summary>
+    /// <summary>An H test the analysis does not get right yet is "expected fail", not a failure (see <see cref="StreamingBucket.IsExpectedFail"/>).</summary>
     private static TestResult MarkExpectedFail(Bucket bucket, TestResult r) =>
         StreamingBucket.IsExpectedFail(bucket, r.Status) ? r with { Status = Status.ExpectedFail, Detail = "expected-fail until P6 (" + r.Status + "): " + r.Detail } : r;
 
@@ -269,7 +269,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var resourcesByUri = new Dictionary<string, EnvResource>(StringComparer.Ordinal);
         Dictionary<string, ISequence>? collections = null;
         var paramList = new List<EnvParam>();
-        if (XQueryMode.Enabled) XQueryMode.SetResources(null);   // XQ8
+        if (XQueryMode.Enabled) XQueryMode.SetResources(null);
         if (env != null)
         {
             var baseUri = new Uri(DirUri(env.BaseDir));
@@ -302,7 +302,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
                 if (v.Count == 1) req.InitialContextItem = v[0];   // a node, or (XSLT 3.0) any other item
             }
             foreach (var r in env.Resources.Where(r => r.Uri != null && r.File != null)) resourcesByUri[new Uri(baseUri, r.Uri!).AbsoluteUri] = r;
-            if (XQueryMode.Enabled) XQueryMode.SetResources(env.Resources.Where(r => r.Uri != null && r.File != null).ToDictionary(r => new Uri(baseUri, r.Uri!).AbsoluteUri, r => Path.Combine(env.BaseDir, r.File!)));   // XQ8
+            if (XQueryMode.Enabled) XQueryMode.SetResources(env.Resources.Where(r => r.Uri != null && r.File != null).ToDictionary(r => new Uri(baseUri, r.Uri!).AbsoluteUri, r => Path.Combine(env.BaseDir, r.File!)));
             if (env.Collections.Count > 0)
             {
                 collections = new Dictionary<string, ISequence>(StringComparer.Ordinal);
@@ -471,7 +471,7 @@ public sealed class TestExecutor(IXsltEngine engine, SupportTable support, int t
         var resultDocs = new List<(Uri, OutputDocument)>();
         var req = BuildRequest(set, tc, env, messages, resultDocs);
         req.WarningHandler = w => { lock (warnings) warnings.Add(w); };
-        req.StreamabilityAnalysis = bucket == Bucket.H || StreamabilityAll;   // P6.2: the streamability analysis runs for the tests that expect its error
+        req.StreamabilityAnalysis = bucket == Bucket.H || StreamabilityAll;   // the streamability analysis runs for the tests that expect its error
 
         ActualResult actual;
         try

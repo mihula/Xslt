@@ -62,7 +62,7 @@ public sealed class NestingBombTests
         }
     }
 
-    /// <summary>Smoke run of the fuzz harness in a child process (seed 1 is clean for the first 4000 cases; seeds 3 and 6 reach F7 and F8). Needs the repository to find its seed corpus.</summary>
+    /// <summary>Smoke run of the fuzz harness in a child process (seed 1 is clean for the first 4000 cases; seeds 3 and 6 reach further probes). Needs the repository to find its seed corpus.</summary>
     [SlowFact]
     public void FuzzHarness_Seed1_IsClean()
     {
@@ -78,7 +78,7 @@ public sealed class NestingBombTests
         try { Assert.True(p.ExitCode == 0, text); } finally { try { Directory.Delete(crash, true); } catch (IOException) { } }
     }
 
-    // ---------------------------------------------------------------- former known vulnerabilities (SEC11-F1, F2, F3, F5; fixed by SEC13, kept as regression tests)
+    // ---------------------------------------------------------------- nesting and amplification probes that once overflowed the stack or the heap
 
     private static void AssertKnownProbe(string name)
     {
@@ -86,27 +86,27 @@ public sealed class NestingBombTests
         AssertPasses(run, name);
     }
 
-    [Fact] public void F1_DeepEqualOfNestedArrays() => AssertKnownProbe("value-deep-equal-array");
-    [Fact] public void F1_FlattenOfNestedArrays() => AssertKnownProbe("value-flatten-array");
-    [Fact] public void F1_SerializeJsonOfNestedArrays() => AssertKnownProbe("value-serialize-json-array");
-    [Fact] public void F1_SerializeAdaptiveOfNestedArrays() => AssertKnownProbe("value-serialize-adaptive-array");
-    [Fact] public void F1_AtomizeNestedArrays() => AssertKnownProbe("value-atomize-array");
-    [Fact] public void F1_DeepEqualOfNestedMaps() => AssertKnownProbe("value-deep-equal-map");
-    [Fact] public void F1_SerializeJsonOfNestedMaps() => AssertKnownProbe("value-serialize-json-map");
+    [Fact] public void DeepEqualOfNestedArrays() => AssertKnownProbe("value-deep-equal-array");
+    [Fact] public void FlattenOfNestedArrays() => AssertKnownProbe("value-flatten-array");
+    [Fact] public void SerializeJsonOfNestedArrays() => AssertKnownProbe("value-serialize-json-array");
+    [Fact] public void SerializeAdaptiveOfNestedArrays() => AssertKnownProbe("value-serialize-adaptive-array");
+    [Fact] public void AtomizeNestedArrays() => AssertKnownProbe("value-atomize-array");
+    [Fact] public void DeepEqualOfNestedMaps() => AssertKnownProbe("value-deep-equal-map");
+    [Fact] public void SerializeJsonOfNestedMaps() => AssertKnownProbe("value-serialize-json-map");
     [Fact]
-    public void F1_NestedArrays_InsideAnXsltRun_1MLevels() => AssertKnownProbe("xsl-deep-array-in-run-1m");
+    public void NestedArrays_InsideAnXsltRun_1MLevels() => AssertKnownProbe("xsl-deep-array-in-run-1m");
 
     [Fact]
-    public void F2_RegexGroupNesting() => AssertKnownProbe("regex-nested-groups");
+    public void RegexGroupNesting() => AssertKnownProbe("regex-nested-groups");
 
     [Fact]
-    public void F2_RegexGroupNesting_InsideAnXsltRun_3MGroups() => AssertKnownProbe("xsl-regex-nested-groups-3m");
+    public void RegexGroupNesting_InsideAnXsltRun_3MGroups() => AssertKnownProbe("xsl-regex-nested-groups-3m");
 
     [Fact]
-    public void F3_VariableChainMemory() => AssertKnownProbe("xsl-variable-chain-large");
+    public void VariableChainMemory() => AssertKnownProbe("xsl-variable-chain-large");
 
     [Fact]
-    public void F5_JsonObjectNesting_SmallStack()
+    public void JsonObjectNesting_SmallStack()
     {
         var run = ProbeRun.Execute("restricted", 1024, quick: false, only: "parse-json-deep-objects", includeKnown: true, timeout: TimeSpan.FromSeconds(120));
         AssertPasses(run, "parse-json-deep-objects");

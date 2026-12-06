@@ -762,7 +762,7 @@ internal static partial class Atomics
         var bAtoms = Atomize(b);
         for (int i = 0; i < na; i++)
         {
-            budget?.Tick(bAtoms.Length);   // SECREV2-1: the pair loop is quadratic; charge one row of pairs and poll the clock (limits only)
+            budget?.Tick(bAtoms.Length);   // the pair loop is quadratic; charge one row of pairs and poll the clock (limits only)
             var x = AtomizeItem(a[i]);
             for (int j = 0; j < bAtoms.Length; j++)
                 if (GeneralPair(vop, x, bAtoms[j], collation, namespaces, binaryOrdering)) return true;

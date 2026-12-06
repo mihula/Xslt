@@ -1,6 +1,6 @@
 namespace Xslt.Transform;
 
-/// <summary>Compiler options of work package E2 (streaming execution).</summary>
+/// <summary>Compiler options for streaming execution.</summary>
 public sealed partial class XsltCompilerOptions
 {
     /// <summary>
