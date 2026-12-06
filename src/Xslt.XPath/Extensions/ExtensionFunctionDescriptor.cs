@@ -17,24 +17,35 @@ public sealed class ExtensionFunctionOptions
     internal ExtensionStreamability StreamabilityValue;
 
     /// <summary>Declares the streamability for the streamability analysis (default <see cref="ExtensionStreamability.Unclassified"/>). <see cref="ExtensionStreamability.Motionless"/> requires atomic parameters.</summary>
+    /// <param name="value">The declared streamability.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions Streamability(ExtensionStreamability value) { StreamabilityValue = value; return this; }
 
     /// <summary>The function has no side effects and depends only on its arguments, so the engine may call it any number of times, in any order, at compile time. Default false.</summary>
+    /// <param name="value"><c>true</c> to declare the function deterministic.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions Deterministic(bool value = true) { IsDeterministic = value; return this; }
 
     /// <summary>The function can be called from dynamically evaluated code (<c>xsl:evaluate</c>, <c>fn:transform</c>). Default false. The XSLT integration reads it.</summary>
+    /// <param name="value"><c>true</c> to allow calls from dynamically evaluated code.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions VisibleInDynamicEvaluation(bool value = true) { IsVisibleInDynamicEvaluation = value; return this; }
 
     /// <summary>
     /// The function is trusted by the host to read resources through <see cref="ExtensionContext.ResolveReadAccess"/> and <see cref="ExtensionContext.OpenRead"/>,
     /// which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false.
     /// </summary>
+    /// <param name="value"><c>true</c> to trust the function to read resources.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions Trusted(bool value = true) { IsTrusted = value; return this; }
 
     /// <summary>
     /// A time limit for one call, delivered cooperatively through <see cref="ExtensionContext.CancellationToken"/> (linked with the run's token). Synchronous host
     /// code that ignores the token cannot be interrupted; a function that throws <see cref="OperationCanceledException"/> because of it fails with XSEC0003. Default none.
     /// </summary>
+    /// <param name="timeout">The time limit of one call; it must be positive.</param>
+    /// <returns>These options, so calls can be chained.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is zero or negative.</exception>
     public ExtensionFunctionOptions CallTimeout(TimeSpan timeout)
     {
         if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout), "The call timeout must be positive");
@@ -42,15 +53,21 @@ public sealed class ExtensionFunctionOptions
     }
 
     /// <summary>Overrides whether a call is allowed in <c>use-when</c>; the default is <c>Deterministic</c> and no use of the context.</summary>
+    /// <param name="value"><c>true</c> to allow calls in <c>use-when</c>, <c>false</c> to forbid them.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions AvailableInUseWhen(bool value) { IsAvailableInUseWhen = value; return this; }
 
     /// <summary>Text shown in <see cref="ExtensionFunctionSet.Describe"/>.</summary>
+    /// <param name="text">The description text.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions Description(string text) { DescriptionText = text; return this; }
 
     /// <summary>
     /// Declares the XDM result type (for example <c>xs:string*</c>) of a function that returns <see cref="ISequence"/>, <see cref="XdmSequence"/> or
     /// a raw function; the result is checked against it (XPTY0004). Not allowed for results the mapping types itself.
     /// </summary>
+    /// <param name="sequenceType">The XDM sequence type as text, for example <c>xs:string*</c>.</param>
+    /// <returns>These options, so calls can be chained.</returns>
     public ExtensionFunctionOptions Returns(string sequenceType) { ReturnTypeText = sequenceType; return this; }
 }
 

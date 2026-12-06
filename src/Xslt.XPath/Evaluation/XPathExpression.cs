@@ -31,12 +31,24 @@ public sealed class XPathExpression
     /// declares its variables via <c>WithVariables</c>/<c>AddVariable</c>). Note that <see cref="XPathStaticException"/>
     /// does not derive from <see cref="XPathDynamicException"/>.
     /// </summary>
+    /// <param name="xpath">The XPath expression text.</param>
+    /// <param name="sc">The static context, or <c>null</c> for <c>StaticContext.Default</c>.</param>
+    /// <returns>The compiled expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="xpath"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathStaticException">The expression has a syntax or static error.</exception>
     public static XPathExpression Compile(string xpath, StaticContext? sc = null) => Compile(xpath, sc, CancellationToken.None);
 
     /// <summary>
     /// As <see cref="Compile(string, StaticContext?)"/>, with a cancellation token: a cancelled <paramref name="token"/> stops the compilation with <see cref="SecurityPolicyException"/>
     /// (<c>XSEC0004</c>), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
     /// </summary>
+    /// <param name="xpath">The XPath expression text.</param>
+    /// <param name="sc">The static context, or <c>null</c> for <c>StaticContext.Default</c>.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="xpath"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathStaticException">The expression has a syntax or static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(xpath);
@@ -80,6 +92,9 @@ public sealed class XPathExpression
     }
 
     /// <summary>Evaluates against <paramref name="ctx"/>. A context without its own static settings runs under this expression's static context.</summary>
+    /// <param name="ctx">The dynamic context: focus, variables, resolvers and policy.</param>
+    /// <returns>The value of the expression.</returns>
+    /// <exception cref="XPathDynamicException">A dynamic error occurred.</exception>
     public XdmSequence Evaluate(DynamicContext ctx) => Evaluate(ctx, CancellationToken.None);
 
     /// <summary>
@@ -88,6 +103,12 @@ public sealed class XPathExpression
     /// An expression that reads resources (<c>fn:doc</c> and the like) runs under the context's policy, or without one under the default access rules (files below the directory of the static base URI, no network),
     /// with one document cache for the evaluation. The context itself is not changed.
     /// </summary>
+    /// <param name="ctx">The dynamic context: focus, variables, resolvers and policy.</param>
+    /// <param name="token">Cancels the evaluation.</param>
+    /// <returns>The value of the expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="ctx"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathDynamicException">A dynamic error occurred.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>) or a limit of the policy was exceeded (<c>XSEC0003</c>).</exception>
     public XdmSequence Evaluate(DynamicContext ctx, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -101,6 +122,13 @@ public sealed class XPathExpression
     /// Convenience: evaluates with <paramref name="contextItem"/> as focus under <paramref name="policy"/> (limits such as <c>MaxSteps</c> and the access rules of resource functions) and, optionally, a
     /// cancellation <paramref name="token"/>; the same as <c>Evaluate(new DynamicContext(contextItem) { Security = policy }, token)</c>.
     /// </summary>
+    /// <param name="contextItem">The context item, or <c>null</c> for none.</param>
+    /// <param name="policy">The security policy of this evaluation.</param>
+    /// <param name="token">Cancels the evaluation.</param>
+    /// <returns>The value of the expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="policy"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathDynamicException">A dynamic error occurred.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>) or a limit of the policy was exceeded (<c>XSEC0003</c>).</exception>
     public XdmSequence Evaluate(IItem? contextItem, SecurityPolicy policy, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(policy);
@@ -108,9 +136,17 @@ public sealed class XPathExpression
     }
 
     /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus and a cancellation <paramref name="token"/>.</summary>
+    /// <param name="contextItem">The context item, or <c>null</c> for none.</param>
+    /// <param name="token">Cancels the evaluation.</param>
+    /// <returns>The value of the expression.</returns>
+    /// <exception cref="XPathDynamicException">A dynamic error occurred.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>) or a limit of the policy was exceeded (<c>XSEC0003</c>).</exception>
     public XdmSequence Evaluate(IItem? contextItem, CancellationToken token) => Evaluate(new DynamicContext(contextItem), token);
 
     /// <summary>Convenience: evaluates with <paramref name="contextItem"/> as focus.</summary>
+    /// <param name="contextItem">The context item, or <c>null</c> for none.</param>
+    /// <returns>The value of the expression.</returns>
+    /// <exception cref="XPathDynamicException">A dynamic error occurred.</exception>
     public XdmSequence Evaluate(IItem? contextItem) => Evaluate(new DynamicContext(contextItem));
 
     /// <summary>The source text of the expression.</summary>

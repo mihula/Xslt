@@ -17,6 +17,9 @@ public sealed class XsdValidator
     private readonly XsdSchemaSet _schemas;
 
     /// <summary>Creates a validator over a compiled schema set; the options default to <see cref="SchemaValidatorOptions"/> defaults.</summary>
+    /// <param name="schemas">The compiled schema set to validate against.</param>
+    /// <param name="options">The validation options, or <c>null</c> for the defaults.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemas"/> is <c>null</c>.</exception>
     public XsdValidator(XsdSchemaSet schemas, SchemaValidatorOptions? options = null)
     {
         _schemas = schemas ?? throw new ArgumentNullException(nameof(schemas));
@@ -32,6 +35,11 @@ public sealed class XsdValidator
     // ---- (a) readers and text
 
     /// <summary>Validates the document the reader is positioned before; with <paramref name="buildTree"/> the result carries the annotated tree.</summary>
+    /// <param name="reader">The reader positioned before the document.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
+    /// <exception cref="XmlException">The input is not well-formed XML.</exception>
     public ValidationResult Validate(XmlReader reader, bool buildTree = false, ValidationMode? mode = null)
     {
         var options = Options;
@@ -48,6 +56,12 @@ public sealed class XsdValidator
     /// <summary>
     /// Validates XML text; with <paramref name="buildTree"/> the result carries the annotated tree. <paramref name="mode"/> overrides <see cref="SchemaValidatorOptions.Mode"/>.
     /// </summary>
+    /// <param name="xml">The XML text.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> for none.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
+    /// <exception cref="XmlException">The input is not well-formed XML.</exception>
     public ValidationResult Validate(string xml, bool buildTree = false, ValidationMode? mode = null, string? baseUri = null)
     {
         using var sr = new StringReader(xml);
@@ -56,6 +70,12 @@ public sealed class XsdValidator
     }
 
     /// <summary>Validates XML read from a stream; <paramref name="baseUri"/> resolves relative schema location hints.</summary>
+    /// <param name="stream">The stream with the XML document.</param>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> for none.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
+    /// <exception cref="XmlException">The input is not well-formed XML.</exception>
     public ValidationResult Validate(Stream stream, string? baseUri = null, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = XmlReader.Create(stream, ReaderSettings(), baseUri);
@@ -63,6 +83,13 @@ public sealed class XsdValidator
     }
 
     /// <summary>As <see cref="Validate(Stream, string?, bool, ValidationMode?)"/> with the base URI as a <see cref="Uri"/>.</summary>
+    /// <param name="stream">The stream with the XML document.</param>
+    /// <param name="baseUri">The base URI of the document.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="baseUri"/> is <c>null</c>.</exception>
+    /// <exception cref="XmlException">The input is not well-formed XML.</exception>
     public ValidationResult Validate(Stream stream, Uri baseUri, bool buildTree = false, ValidationMode? mode = null)
     {
         ArgumentNullException.ThrowIfNull(baseUri);
@@ -70,6 +97,10 @@ public sealed class XsdValidator
     }
 
     /// <summary>Validates a LINQ to XML document.</summary>
+    /// <param name="document">The document to validate.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
     public ValidationResult Validate(XDocument document, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = document.CreateReader(ReaderOptions.None);
@@ -77,6 +108,10 @@ public sealed class XsdValidator
     }
 
     /// <summary>Validates a LINQ to XML element as the root of the assessment.</summary>
+    /// <param name="element">The element to validate.</param>
+    /// <param name="buildTree"><c>true</c> to build the annotated tree into <see cref="ValidationResult.Document"/> and <see cref="ValidationResult.Root"/>.</param>
+    /// <param name="mode">Overrides <see cref="SchemaValidatorOptions.Mode"/> for this call, or <c>null</c> to use it.</param>
+    /// <returns>The outcome with the errors, warnings and, when requested, the annotated tree.</returns>
     public ValidationResult Validate(XElement element, bool buildTree = false, ValidationMode? mode = null)
     {
         using var reader = element.CreateReader(ReaderOptions.None);
@@ -84,6 +119,8 @@ public sealed class XsdValidator
     }
 
     /// <summary>Reader settings of the string and stream overloads: whitespace kept, DTD processing off (inline entities are not expanded), no resolver.</summary>
+    /// <param name="allowDtd"><c>true</c> to parse a DTD; the default ignores it.</param>
+    /// <returns>New reader settings.</returns>
     public static XmlReaderSettings ReaderSettings(bool allowDtd = false) => new()
     {
         DtdProcessing = allowDtd ? DtdProcessing.Parse : DtdProcessing.Ignore,

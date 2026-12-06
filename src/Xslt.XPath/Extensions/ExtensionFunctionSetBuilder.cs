@@ -52,6 +52,10 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// Registers a mapper for a .NET type of the host so functions registered <b>afterwards</b> can use it as parameter and result type (analysis happens
     /// at registration, so register mappers first). The mapper instance is the host's; the engine never creates one.
     /// </summary>
+    /// <typeparam name="T">The .NET type the mapper converts.</typeparam>
+    /// <param name="mapper">The mapper for <typeparamref name="T"/>.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="mapper"/> is <c>null</c>.</exception>
     public ExtensionFunctionSetBuilder AddTypeMapper<T>(ExtensionTypeMapper<T> mapper)
     {
         ArgumentNullException.ThrowIfNull(mapper);
@@ -63,6 +67,9 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// The number of arities a <c>params</c> function gets typed signatures for (function items, <c>function-lookup</c>): arities from the fixed parameter
     /// count up to that many more. Calls with more arguments still work, but there is no function item for them. Default 16.
     /// </summary>
+    /// <param name="value">The number of extra arities, from 0 to 255.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 0 or greater than 255.</exception>
     public ExtensionFunctionSetBuilder MaxVariadicArity(int value)
     {
         if (value < 0 || value > 255) throw new ArgumentOutOfRangeException(nameof(value));
@@ -74,6 +81,10 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// Restricts the namespaces functions may be registered in to exactly these (a host policy on top of the reserved set; a registration outside it is
     /// <see cref="ExtensionErrorCodes.NamespaceNotAllowed"/>). Without a call every non-reserved namespace is allowed. Calling it again replaces the list.
     /// </summary>
+    /// <param name="namespaceUris">The namespace URIs that are allowed.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="namespaceUris"/> is <c>null</c>.</exception>
+    /// <exception cref="ExtensionRegistrationException">A namespace that already holds registered functions is not in the list.</exception>
     public ExtensionFunctionSetBuilder AllowNamespaces(params string[] namespaceUris)
     {
         ArgumentNullException.ThrowIfNull(namespaceUris);
@@ -83,6 +94,11 @@ public sealed partial class ExtensionFunctionSetBuilder
     }
 
     /// <summary>Registers functions in one namespace (the allow-list unit).</summary>
+    /// <param name="namespaceUri">The namespace URI.</param>
+    /// <param name="configure">Registers the functions of the namespace on the <see cref="ExtensionNamespaceBuilder"/> it receives.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="configure"/> is <c>null</c>.</exception>
+    /// <exception cref="ExtensionRegistrationException">The namespace is empty, reserved or outside the allow-list, or a registration inside <paramref name="configure"/> fails.</exception>
     public ExtensionFunctionSetBuilder Namespace(string namespaceUri, Action<ExtensionNamespaceBuilder> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
@@ -93,12 +109,18 @@ public sealed partial class ExtensionFunctionSetBuilder
     }
 
     /// <summary>The service provider reachable through <see cref="ExtensionContext.Services"/> (the host's own services; a per-transformation scope is supplied by the XSLT integration).</summary>
+    /// <param name="services">The service provider, or <c>null</c> for none.</param>
+    /// <returns>This builder.</returns>
     public ExtensionFunctionSetBuilder Services(IServiceProvider? services) { _services = services; return this; }
 
     /// <summary>How much of a host exception reaches the XPath error (default: function name and exception type, no message and no stack trace).</summary>
+    /// <param name="detail">The level of detail.</param>
+    /// <returns>This builder.</returns>
     public ExtensionFunctionSetBuilder ExceptionDetail(ExtensionExceptionDetail detail) { _detail = detail; return this; }
 
     /// <summary>Selects compiled expression trees (default; falls back to reflection where dynamic code is not available) or the reflection invoker.</summary>
+    /// <param name="mode">The invoker mode.</param>
+    /// <returns>This builder.</returns>
     public ExtensionFunctionSetBuilder InvokerMode(ExtensionInvokerMode mode) { _mode = mode; return this; }
 
     /// <summary>
@@ -108,6 +130,13 @@ public sealed partial class ExtensionFunctionSetBuilder
     /// (<c>IEnumerable&lt;T&gt;</c>, <c>IReadOnlyList&lt;T&gt;</c>, <c>List&lt;T&gt;</c> ...) of the scalar ones (occurrence <c>*</c>). A first parameter of
     /// type <see cref="ExtensionContext"/> is injected and is not an XPath parameter.
     /// </summary>
+    /// <param name="namespaceUri">The namespace URI of the function.</param>
+    /// <param name="name">The local name of the function (an NCName).</param>
+    /// <param name="function">The delegate that implements the function; it is called with the converted arguments.</param>
+    /// <param name="configure">Sets the options of the function, or <c>null</c> for the defaults.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="function"/> is <c>null</c>.</exception>
+    /// <exception cref="ExtensionRegistrationException">The namespace is empty, reserved or outside the allow-list, the name is not an NCName, the function overlaps an earlier registration of the same name and arity, or its signature is not supported.</exception>
     [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
     [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionFunctionSetBuilder Function(string namespaceUri, string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)
@@ -192,6 +221,8 @@ public sealed partial class ExtensionFunctionSetBuilder
     }
 
     /// <summary>Produces the immutable set; the builder can be reused (later registrations do not affect sets built earlier).</summary>
+    /// <returns>The immutable set of the registered functions.</returns>
+    /// <exception cref="ExtensionRegistrationException">A function declared <see cref="ExtensionStreamability.Motionless"/> has a signature that cannot be motionless.</exception>
     public ExtensionFunctionSet Build()
     {
         var runtime = new ExtensionRuntime(_services, _detail);
@@ -251,6 +282,12 @@ public sealed partial class ExtensionNamespaceBuilder
     public string NamespaceUri => _namespace;
 
     /// <summary>See <c>ExtensionFunctionSetBuilder.Function</c>.</summary>
+    /// <param name="name">The local name of the function (an NCName).</param>
+    /// <param name="function">The delegate that implements the function.</param>
+    /// <param name="configure">Sets the options of the function, or <c>null</c> for the defaults.</param>
+    /// <returns>This namespace builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="function"/> is <c>null</c>.</exception>
+    /// <exception cref="ExtensionRegistrationException">The name is not an NCName, the function overlaps an earlier registration of the same name and arity, or its signature is not supported.</exception>
     [RequiresDynamicCode("Extension functions are bound with expression trees compiled at run time; not available under native AOT (see docs/extension-functions.md, Trimming and AOT).")]
     [RequiresUnreferencedCode("Extension functions are discovered and mapped by reflection over host types and members; trimming can remove what is needed: keep them (see docs/extension-functions.md, Trimming and AOT).")]
     public ExtensionNamespaceBuilder Function(string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null)

@@ -63,6 +63,8 @@ public sealed class XdmResult
     }
 
     /// <summary>Serializes <see cref="Output"/> to the writer with the stylesheet's output definition; <see cref="Serialize()"/> returns the text instead.</summary>
+    /// <param name="writer">The writer that receives the serialized output.</param>
+    /// <exception cref="InvalidOperationException">The result was written to the output while the transformation ran, so it holds no tree to serialize.</exception>
     public void Serialize(TextWriter writer) => Write(Output, writer);
 
     /// <summary>The most characters <see cref="Serialize()"/> may write (<c>MaxOutputCharacters</c> of the run that made this result), counting what the serializer adds (indentation); null: no limit.</summary>
@@ -79,6 +81,10 @@ public sealed class XdmResult
     }
 
     /// <summary>Serializes with explicit parameters (for example without the XML declaration).</summary>
+    /// <param name="parameters">The serialization parameters to use instead of the stylesheet's.</param>
+    /// <returns>The serialized output.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is <c>null</c>.</exception>
+    /// <exception cref="InvalidOperationException">The result was written to the output while the transformation ran, so it holds no tree to serialize.</exception>
     public string Serialize(Xslt.SerializationParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);

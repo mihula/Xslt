@@ -59,6 +59,9 @@ public sealed class SecurityPolicyBuilder
     public static SecurityPolicyBuilder Legacy => From(SecurityPolicy.Legacy);
 
     /// <summary>A builder initialised from <paramref name="policy"/>.</summary>
+    /// <param name="policy">The policy whose settings the builder starts with.</param>
+    /// <returns>A new builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="policy"/> is <c>null</c>.</exception>
     public static SecurityPolicyBuilder From(SecurityPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
