@@ -37,6 +37,10 @@ public sealed partial class XsltTransformation
     /// characters. A dynamic error after output has started leaves the part already written in the writer (the in-memory path writes nothing).
     /// The writer is flushed, not closed. Existing overloads are unchanged.
     /// </summary>
+    /// <param name="writer">The writer that receives the serialized principal result.</param>
+    /// <returns>A description of how the principal result was produced.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltDynamicException">A dynamic error occurred.</exception>
     public StreamedTransformResult TransformTo(TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -47,6 +51,10 @@ public sealed partial class XsltTransformation
     /// Like <see cref="TransformTo(TextWriter)"/>, encoding the result into <paramref name="stream"/> with the <c>encoding</c> of the serialization
     /// parameters (UTF-8 without byte order mark by default). The stream is flushed, not closed.
     /// </summary>
+    /// <param name="stream">The stream that receives the encoded principal result.</param>
+    /// <returns>A description of how the principal result was produced.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltDynamicException">A dynamic error occurred.</exception>
     public StreamedTransformResult TransformTo(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);

@@ -241,6 +241,20 @@ public XsltTransformation SetParameter(string name, ISequence value);
 
 Sets the global parameter `name` (a name in no namespace; use [`XsltTransformation.Parameters`](#m-parameters) with a [`QName`](Xslt.Xdm.QName.md) for a namespaced one). Any [`XdmSequence`](Xslt.Xdm.XdmSequence.md) or item is an [`ISequence`](Xslt.Xdm.ISequence.md). Returns this transformation.
 
+**Parameters**
+
+- `name`: The parameter name, in no namespace.
+- `value`: The parameter value.
+
+**Returns**
+
+This transformation, so calls can be chained.
+
+**Exceptions**
+
+- [`ArgumentException`](https://learn.microsoft.com/dotnet/api/system.argumentexception): `name` is `null` or empty.
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `value` is `null`.
+
 <a id="m-transform"></a>
 ### `Transform()`
 
@@ -259,6 +273,18 @@ public XdmResult Transform(CancellationToken cancellationToken);
 
 Runs the transformation; cancelling `cancellationToken` aborts it with XSEC0004 (see [`XsltTransformation.CancellationToken`](#m-cancellationtoken)).
 
+**Parameters**
+
+- `cancellationToken`: Cancels the run; it is stored in [`XsltTransformation.CancellationToken`](#m-cancellationtoken).
+
+**Returns**
+
+The result of the transformation.
+
+**Exceptions**
+
+- [`XsltDynamicException`](Xslt.XsltDynamicException.md): A dynamic error occurred, or the run was cancelled (`XSEC0004`).
+
 <a id="m-transformto-stream"></a>
 ### `TransformTo(Stream)`
 
@@ -268,6 +294,19 @@ public StreamedTransformResult TransformTo(Stream stream);
 
 Like [`XsltTransformation.TransformTo(TextWriter)`](#m-transformto-textwriter), encoding the result into `stream` with the `encoding` of the serialization parameters (UTF-8 without byte order mark by default). The stream is flushed, not closed.
 
+**Parameters**
+
+- `stream`: The stream that receives the encoded principal result.
+
+**Returns**
+
+A description of how the principal result was produced.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `stream` is `null`.
+- [`XsltDynamicException`](Xslt.XsltDynamicException.md): A dynamic error occurred.
+
 <a id="m-transformto-textwriter"></a>
 ### `TransformTo(TextWriter)`
 
@@ -276,3 +315,16 @@ public StreamedTransformResult TransformTo(TextWriter writer);
 ```
 
 Runs the transformation and writes the principal result to `writer` with the stylesheet's serialization parameters. With [`XsltCompilerOptions.EnableStreaming`](Xslt.XsltCompilerOptions.md#m-enablestreaming) on and an eligible output definition the result is serialized while the transformation runs and no result tree is built (memory stays bounded for a large result); otherwise the result is built and serialized afterwards, with the same characters. A dynamic error after output has started leaves the part already written in the writer (the in-memory path writes nothing). The writer is flushed, not closed. Existing overloads are unchanged.
+
+**Parameters**
+
+- `writer`: The writer that receives the serialized principal result.
+
+**Returns**
+
+A description of how the principal result was produced.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `writer` is `null`.
+- [`XsltDynamicException`](Xslt.XsltDynamicException.md): A dynamic error occurred.

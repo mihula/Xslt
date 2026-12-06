@@ -29,6 +29,11 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     /// <summary>
     /// Creates an xs:date; <paramref name="timezoneMinutes"/> is the offset from UTC in minutes, or null for none. Throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> or <c>FODT*</c>) for components out of range.
     /// </summary>
+    /// <param name="year">The year; its absolute value must not exceed <see cref="MaxAbsYear"/>.</param>
+    /// <param name="month">The month, 1 to 12.</param>
+    /// <param name="day">The day of the month, valid for the month and year.</param>
+    /// <param name="timezoneMinutes">The offset from UTC in minutes (-840 to 840), or <c>null</c> for no timezone.</param>
+    /// <exception cref="XPathDynamicException">The year is out of range (<c>FODT0001</c>), or the month, day or timezone is invalid (<c>FORG0001</c>).</exception>
     public XsDate(long year, int month, int day, int? timezoneMinutes = null)
     {
         if (year < -MaxAbsYear || year > MaxAbsYear)
@@ -48,9 +53,14 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     // ------------------------------------------------------------ calendar helpers
 
     /// <summary>True when the proleptic Gregorian year is a leap year.</summary>
+    /// <param name="year">The year.</param>
+    /// <returns><c>true</c> when the year is a leap year.</returns>
     public static bool IsLeapYear(long year) => year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
 
     /// <summary>The number of days in the month of the year.</summary>
+    /// <param name="year">The year.</param>
+    /// <param name="month">The month, 1 to 12.</param>
+    /// <returns>The number of days; 31 for a month outside 1 to 12.</returns>
     public static int DaysInMonth(long year, int month) => month switch
     {
         2 => IsLeapYear(year) ? 29 : 28,
@@ -61,6 +71,10 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     private static long FloorDiv(long a, long b) { long q = a / b; return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q; }
 
     /// <summary>Days since 1970-01-01 (proleptic Gregorian, astronomical year numbering).</summary>
+    /// <param name="y">The year.</param>
+    /// <param name="m">The month, 1 to 12.</param>
+    /// <param name="d">The day of the month.</param>
+    /// <returns>The day count; negative before 1970-01-01.</returns>
     public static long DaysFromCivil(long y, int m, int d)
     {
         y -= m <= 2 ? 1 : 0;
@@ -72,6 +86,10 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     }
 
     /// <summary>Converts a day count since 1970-01-01 to year, month and day.</summary>
+    /// <param name="z">The day count since 1970-01-01.</param>
+    /// <param name="year">Receives the year.</param>
+    /// <param name="month">Receives the month, 1 to 12.</param>
+    /// <param name="day">Receives the day of the month.</param>
     public static void CivilFromDays(long z, out long year, out int month, out int day)
     {
         z += 719468;
@@ -92,10 +110,14 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     /// Minutes since 1970-01-01T00:00:00Z of the start of this day, using <paramref name="implicitTimezoneMinutes"/>
     /// when the value has no timezone (F&amp;O 10.4 comparison semantics for xs:date).
     /// </summary>
+    /// <param name="implicitTimezoneMinutes">The timezone offset in minutes used when the value has none.</param>
+    /// <returns>The minute count; negative before the epoch.</returns>
     public long ToUtcMinutes(int implicitTimezoneMinutes) =>
         DaysFromCivil(Year, Month, Day) * 1440L - (TimezoneMinutes ?? implicitTimezoneMinutes);
 
     /// <summary>Same instant in .NET-style 100ns ticks (relative to 1970-01-01 UTC).</summary>
+    /// <param name="implicitTimezoneMinutes">The timezone offset in minutes used when the value has none.</param>
+    /// <returns>The tick count; negative before the epoch.</returns>
     public long ToUtcTicks(int implicitTimezoneMinutes) => ToUtcMinutes(implicitTimezoneMinutes) * TimeSpan.TicksPerMinute;
 
     /// <summary>Uses <see cref="Atomics.ImplicitTimezoneMinutes"/>.</summary>
@@ -106,6 +128,9 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     /// "date T00:00:00 at tz" is converted and the date part of the result is taken (fn:adjust-date-to-timezone);
     /// a value without timezone simply gains the new one.
     /// </summary>
+    /// <param name="newTimezoneMinutes">The new offset from UTC in minutes (-840 to 840), or <c>null</c> to remove the timezone.</param>
+    /// <returns>The adjusted date.</returns>
+    /// <exception cref="XPathDynamicException">The offset is out of range (<c>FODT0003</c>).</exception>
     public XsDate AdjustToTimezone(int? newTimezoneMinutes)
     {
         if (newTimezoneMinutes is int n && (n < -840 || n > 840))
@@ -118,12 +143,18 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     }
 
     /// <summary>Normalizes to timezone Z (UTC); a value without timezone is first given the implicit timezone.</summary>
+    /// <param name="implicitTimezoneMinutes">The timezone offset in minutes given to a value that has none.</param>
+    /// <returns>The date in timezone Z.</returns>
     public XsDate NormalizeToUtc(int implicitTimezoneMinutes = 0) =>
         TimezoneMinutes is null ? new XsDate(Year, Month, Day, implicitTimezoneMinutes).AdjustToTimezone(0) : AdjustToTimezone(0);
 
     // ------------------------------------------------------------ parsing
 
     /// <summary>Parses the lexical form of xs:date; throws <see cref="XPathDynamicException"/> (<c>FORG0001</c> for a malformed lexical form, <c>FODT*</c> codes for values out of range) when the text is not valid.</summary>
+    /// <param name="text">The lexical form; surrounding XML whitespace is ignored.</param>
+    /// <returns>The parsed date.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathDynamicException">The text is not a valid xs:date (<c>FORG0001</c>, or a <c>FODT*</c> code for a year out of range).</exception>
     public static XsDate Parse(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -133,6 +164,9 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     }
 
     /// <summary>Parses the lexical form of xs:date; returns false instead of throwing when the text is not valid.</summary>
+    /// <param name="text">The lexical form; surrounding XML whitespace is ignored.</param>
+    /// <param name="result">Receives the date, or <c>null</c> when parsing fails.</param>
+    /// <returns><c>true</c> when the text is a valid xs:date.</returns>
     public static bool TryParse(string? text, [NotNullWhen(true)] out XsDate? result)
     {
         if (text == null) { result = null; return false; }
@@ -140,6 +174,9 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     }
 
     /// <summary>Parses the lexical form of xs:date; returns false instead of throwing when the text is not valid.</summary>
+    /// <param name="text">The lexical form; surrounding XML whitespace is ignored.</param>
+    /// <param name="result">Receives the date, or <c>null</c> when parsing fails.</param>
+    /// <returns><c>true</c> when the text is a valid xs:date.</returns>
     public static bool TryParse(ReadOnlySpan<char> text, [NotNullWhen(true)] out XsDate? result) =>
         TryParseCore(text, out result, out _);
 
@@ -236,10 +273,14 @@ public sealed class XsDate : ItemBase, IAtomicValue, IEquatable<XsDate>
     }
 
     /// <summary>Structural equality of the components (same lexical value); use Atomics.ValueCompare for xs:date eq.</summary>
+    /// <param name="other">The date to compare with.</param>
+    /// <returns><c>true</c> when year, month, day and timezone are the same.</returns>
     public bool Equals(XsDate? other) =>
         other is not null && Year == other.Year && Month == other.Month && Day == other.Day && TimezoneMinutes == other.TimezoneMinutes;
 
-    /// <inheritdoc/>
+    /// <summary>True when <paramref name="obj"/> is an <see cref="XsDate"/> equal to this one (see <see cref="Equals(XsDate?)"/>).</summary>
+    /// <param name="obj">The object to compare with.</param>
+    /// <returns><c>true</c> when the objects are equal.</returns>
     public override bool Equals(object? obj) => obj is XsDate d && Equals(d);
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Year, Month, Day, TimezoneMinutes);

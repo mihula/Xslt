@@ -65,9 +65,12 @@ public sealed class XdmTreeBuilder
     public string? BaseUri { get => _baseUri; set => _baseUri = value; }
 
     /// <summary>Creates a builder; <paramref name="baseUri"/> becomes the base URI of the document.</summary>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> for none.</param>
     public XdmTreeBuilder(string? baseUri = null) : this(baseUri, null) { }
 
     /// <summary>Creates a builder with options.</summary>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> for none.</param>
+    /// <param name="options">The options (<see cref="XdmTreeBuilderOptions.StandaloneRoot"/> and <see cref="XdmTreeBuilderOptions.MaxNodes"/> apply to the builder), or <c>null</c> for the defaults.</param>
     public XdmTreeBuilder(string? baseUri, XdmTreeBuilderOptions? options)
     {
         _baseUri = baseUri;
@@ -81,6 +84,12 @@ public sealed class XdmTreeBuilder
     // ------------------------------------------------------------------ static helpers
 
     /// <summary>Parses XML text into a document; DTDs are prohibited unless the options allow them.</summary>
+    /// <param name="xml">The XML text.</param>
+    /// <param name="options">The parse options, or <c>null</c> for the defaults.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="xml"/> is <c>null</c>.</exception>
+    /// <exception cref="System.Xml.XmlException">The input is not well-formed XML, or it has a DTD and <see cref="XdmTreeBuilderOptions.AllowDtd"/> is not set.</exception>
+    /// <exception cref="SecurityPolicyException">The document has more nodes than <see cref="XdmTreeBuilderOptions.MaxNodes"/> allows.</exception>
     public static XdmDocument Parse(string xml, XdmTreeBuilderOptions? options = null)
     {
         using var sr = new StringReader(xml);
@@ -89,6 +98,13 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Parses XML from a stream into a document.</summary>
+    /// <param name="stream">The stream with the XML document.</param>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> for none.</param>
+    /// <param name="options">The parse options, or <c>null</c> for the defaults.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> is <c>null</c>.</exception>
+    /// <exception cref="System.Xml.XmlException">The input is not well-formed XML, or it has a DTD and <see cref="XdmTreeBuilderOptions.AllowDtd"/> is not set.</exception>
+    /// <exception cref="SecurityPolicyException">The document has more nodes than <see cref="XdmTreeBuilderOptions.MaxNodes"/> allows.</exception>
     public static XdmDocument Load(Stream stream, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
         using var r = XmlReader.Create(stream, Settings(options), baseUri ?? "");
@@ -96,6 +112,13 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>As <see cref="Load(Stream, string?, XdmTreeBuilderOptions?)"/> with the base URI as a <see cref="Uri"/> (<see cref="Uri.OriginalString"/> for a relative one, else <see cref="Uri.AbsoluteUri"/>).</summary>
+    /// <param name="stream">The stream with the XML document.</param>
+    /// <param name="baseUri">The base URI of the document.</param>
+    /// <param name="options">The parse options, or <c>null</c> for the defaults.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stream"/> or <paramref name="baseUri"/> is <c>null</c>.</exception>
+    /// <exception cref="System.Xml.XmlException">The input is not well-formed XML, or it has a DTD and <see cref="XdmTreeBuilderOptions.AllowDtd"/> is not set.</exception>
+    /// <exception cref="SecurityPolicyException">The document has more nodes than <see cref="XdmTreeBuilderOptions.MaxNodes"/> allows.</exception>
     public static XdmDocument Load(Stream stream, Uri baseUri, XdmTreeBuilderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(baseUri);
@@ -103,6 +126,11 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Builds a document from the content of the reader.</summary>
+    /// <param name="reader">The reader to read the document from.</param>
+    /// <param name="baseUri">The base URI of the document, or <c>null</c> to use the base URI of the reader.</param>
+    /// <param name="options">The parse options, or <c>null</c> for the defaults.</param>
+    /// <returns>The document.</returns>
+    /// <exception cref="SecurityPolicyException">The document has more nodes than <see cref="XdmTreeBuilderOptions.MaxNodes"/> allows.</exception>
     public static XdmDocument Load(XmlReader reader, string? baseUri = null, XdmTreeBuilderOptions? options = null)
     {
         if (options?.Budget != null) reader = Xslt.XPath.Security.PollingXmlReader.Wrap(reader, options.Budget);   // the wrapper forwards Settings, so the DTD default cap still applies
@@ -241,6 +269,7 @@ public sealed class XdmTreeBuilder
     // ------------------------------------------------------------------ programmatic API
 
     /// <summary>Starts an element; attributes and namespace declarations are added next.</summary>
+    /// <param name="name">The name of the element.</param>
     public void StartElement(QName name)
     {
         int parent = _open.Peek();
@@ -252,6 +281,9 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Adds an attribute to the element just started (must precede any content).</summary>
+    /// <param name="name">The name of the attribute.</param>
+    /// <param name="value">The value of the attribute.</param>
+    /// <exception cref="InvalidOperationException">An attribute does not directly follow <see cref="StartElement"/> or another attribute or namespace declaration.</exception>
     public void Attribute(QName name, string value)
     {
         bool freeAttr = _standalone && _open.Count == 1 && _count == 1;
@@ -264,6 +296,9 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Records a namespace declaration on the element just started.</summary>
+    /// <param name="prefix">The namespace prefix; the empty string declares the default namespace.</param>
+    /// <param name="uri">The namespace URI.</param>
+    /// <exception cref="InvalidOperationException">The declaration does not directly follow <see cref="StartElement"/>.</exception>
     public void Namespace(string prefix, string uri)
     {
         if (!_attrsAllowed) throw new InvalidOperationException("Namespaces must directly follow StartElement");
@@ -274,6 +309,7 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Marks the element just started as not inheriting the namespaces of its parent (its in-scope namespaces are its own declarations only).</summary>
+    /// <exception cref="InvalidOperationException">The call does not directly follow <see cref="StartElement"/>.</exception>
     public void NoInheritNamespaces()
     {
         if (!_attrsAllowed) throw new InvalidOperationException("NoInheritNamespaces must directly follow StartElement");
@@ -281,6 +317,8 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Marks the element just started as not seeing the namespace bindings of the given prefixes of its ancestors.</summary>
+    /// <param name="prefixes">The prefixes to hide.</param>
+    /// <exception cref="InvalidOperationException">The call does not directly follow <see cref="StartElement"/>.</exception>
     public void HideNamespaces(string[] prefixes)
     {
         if (!_attrsAllowed) throw new InvalidOperationException("HideNamespaces must directly follow StartElement");
@@ -288,6 +326,7 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Ends the innermost open element.</summary>
+    /// <exception cref="InvalidOperationException">No element is open.</exception>
     public void EndElement()
     {
         if (_open.Count <= 1) throw new InvalidOperationException("No open element");
@@ -298,6 +337,7 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Adds a text node (adjacent text is merged; empty text adds nothing).</summary>
+    /// <param name="value">The text.</param>
     public void Text(string value)
     {
         if (value.Length == 0) return;
@@ -324,6 +364,8 @@ public sealed class XdmTreeBuilder
     /// Adds the free-standing text node of a <see cref="XdmTreeBuilderOptions.StandaloneRoot"/> tree; unlike <see cref="Text"/> the value may be empty
     /// (an empty text node is a node, XQuery <c>text { "" }</c>).
     /// </summary>
+    /// <param name="value">The text, possibly empty.</param>
+    /// <exception cref="InvalidOperationException">The builder is not an empty standalone builder.</exception>
     public void FreeText(string value)
     {
         if (!_standalone || _open.Count != 1 || _count != 1) throw new InvalidOperationException("FreeText needs an empty standalone builder");
@@ -338,6 +380,7 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Adds a comment node.</summary>
+    /// <param name="value">The text of the comment.</param>
     public void Comment(string value)
     {
         _attrsAllowed = false;
@@ -347,6 +390,8 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Adds a processing-instruction node.</summary>
+    /// <param name="target">The target of the processing instruction.</param>
+    /// <param name="data">The data of the processing instruction.</param>
     public void ProcessingInstruction(string target, string data)
     {
         _attrsAllowed = false;
@@ -356,6 +401,9 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Finishes the tree and returns it; the builder cannot be used afterwards.</summary>
+    /// <returns>The finished document.</returns>
+    /// <exception cref="InvalidOperationException">An element is still open, or a standalone tree does not have exactly one top-level node.</exception>
+    /// <exception cref="SecurityPolicyException">The document has more nodes than <see cref="XdmTreeBuilderOptions.MaxNodes"/> allows.</exception>
     public XdmDocument Complete()
     {
         if (_open.Count != 1) throw new InvalidOperationException("Unclosed element");
@@ -426,6 +474,8 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Marks the attribute added last as an ID (<paramref name="idRef"/> false: is-id) or as IDREF/IDREFS (true: is-idrefs); used by schema validation for xs:ID / xs:IDREF typed attributes.</summary>
+    /// <param name="idRef"><c>false</c> to mark an ID, <c>true</c> to mark IDREF or IDREFS.</param>
+    /// <exception cref="InvalidOperationException">The last node added is not an attribute.</exception>
     public void MarkLastAttributeIdKind(bool idRef)
     {
         int a = _count - 1;
@@ -434,6 +484,8 @@ public sealed class XdmTreeBuilder
     }
 
     /// <summary>Marks the open element as an ID (is-id) or IDREF/IDREFS (is-idrefs) because its typed value is of type xs:ID / xs:IDREF; call before <see cref="EndElement"/>.</summary>
+    /// <param name="idRef"><c>false</c> to mark an ID, <c>true</c> to mark IDREF or IDREFS.</param>
+    /// <exception cref="InvalidOperationException">No element is open.</exception>
     public void MarkCurrentElementIdKind(bool idRef)
     {
         int el = _open.Peek();

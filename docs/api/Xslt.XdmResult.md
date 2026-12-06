@@ -84,6 +84,19 @@ public string Serialize(SerializationParameters parameters);
 
 Serializes with explicit parameters (for example without the XML declaration).
 
+**Parameters**
+
+- `parameters`: The serialization parameters to use instead of the stylesheet's.
+
+**Returns**
+
+The serialized output.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `parameters` is `null`.
+- [`InvalidOperationException`](https://learn.microsoft.com/dotnet/api/system.invalidoperationexception): The result was written to the output while the transformation ran, so it holds no tree to serialize.
+
 <a id="m-serialize-textwriter"></a>
 ### `Serialize(TextWriter)`
 
@@ -92,3 +105,11 @@ public void Serialize(TextWriter writer);
 ```
 
 Serializes [`XdmResult.Output`]() to the writer with the stylesheet's output definition; [`XdmResult.Serialize()`](#m-serialize) returns the text instead.
+
+**Parameters**
+
+- `writer`: The writer that receives the serialized output.
+
+**Exceptions**
+
+- [`InvalidOperationException`](https://learn.microsoft.com/dotnet/api/system.invalidoperationexception): The result was written to the output while the transformation ran, so it holds no tree to serialize.

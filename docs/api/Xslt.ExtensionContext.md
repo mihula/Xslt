@@ -138,6 +138,18 @@ public object? GetService(Type serviceType);
 
 A service from the per-transformation provider, falling back to the provider of the function set. Instances obtained from the transformation provider are kept for the rest of the run (one per type and transformation); the engine never creates instances itself. Null when unavailable.
 
+**Parameters**
+
+- `serviceType`: The type of the service.
+
+**Returns**
+
+The service, or `null` when none is available.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `serviceType` is `null`.
+
 <a id="m-message-string"></a>
 ### `Message(string)`
 
@@ -146,6 +158,14 @@ public void Message(string text);
 ```
 
 Sends text to the message sink of the transformation, as if the stylesheet had run `xsl:message` (`XsltTransformation.MessageHandler`). Dropped outside a transformation.
+
+**Parameters**
+
+- `text`: The message text.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `text` is `null`.
 
 <a id="m-openread-uri"></a>
 ### `OpenRead(Uri)`
@@ -156,6 +176,21 @@ public Stream OpenRead(Uri uri);
 
 Opens the resource `uri` (file, http, https) for reading after [`ExtensionContext.ResolveReadAccess(Uri)`](#m-resolvereadaccess-uri); the policy also governs redirects and links. Throws [`FileNotFoundException`](https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception) when it does not exist or its scheme is not handled.
 
+**Parameters**
+
+- `uri`: The URI to read; a relative URI is resolved against the static base URI.
+
+**Returns**
+
+A stream with the content of the resource.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `uri` is `null`.
+- [`XPathDynamicException`](Xslt.XPathDynamicException.md): The function is not trusted, there is no transformation, or a relative URI cannot be resolved (`XEXT0003`).
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): The security policy denies the read (`XSEC0001`).
+- [`FileNotFoundException`](https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception): The resource does not exist or its scheme is not handled.
+
 <a id="m-resolvereadaccess-uri"></a>
 ### `ResolveReadAccess(Uri)`
 
@@ -164,3 +199,17 @@ public Uri ResolveReadAccess(Uri uri);
 ```
 
 Checks a read of `uri` against the security policy of the transformation and returns the absolute URI to read (a relative URI is resolved against the static base URI). Only a function registered with [`ExtensionFunctionOptions.Trusted(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool) may read at all: any other function, and any call outside a transformation, fails with XEXT0003 (catchable); a trusted function whose read the policy denies fails with XSEC0001 (not catchable). The policy only governs what the host code asks it about: nothing forces host code to call this.
+
+**Parameters**
+
+- `uri`: The URI to read; a relative URI is resolved against the static base URI.
+
+**Returns**
+
+The absolute URI to read.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `uri` is `null`.
+- [`XPathDynamicException`](Xslt.XPathDynamicException.md): The function is not trusted, there is no transformation, or a relative URI cannot be resolved (`XEXT0003`).
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): The security policy denies the read (`XSEC0001`).

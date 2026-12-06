@@ -48,12 +48,25 @@ public sealed class XsltCompiler
     private readonly XsltCompilerOptions _options;
 
     /// <summary>Creates a compiler; the options (default: a new <see cref="XsltCompilerOptions"/>) are copied at every <c>Compile</c> call.</summary>
+    /// <param name="options">The compiler options, or <c>null</c> for a new <see cref="XsltCompilerOptions"/> with default values. The object is kept, not copied, until a <c>Compile</c> call snapshots it.</param>
     public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Transform.Functions.FnTransformHook.RegisterDefault(); Transform.Functions.XsltXmlParserHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>
+    /// <param name="baseUri">The base URI of the stylesheet module; relative <c>xsl:include</c> and <c>xsl:import</c> locations are resolved against it.</param>
+    /// <param name="stylesheet">The stream with the stylesheet XML.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="baseUri"/> or <paramref name="stylesheet"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
     public XsltExecutable Compile(Uri baseUri, Stream stylesheet) => Compile(baseUri, stylesheet, CancellationToken.None);
 
     /// <summary>As <see cref="Compile(Uri, Stream)"/>; <paramref name="token"/> cancels the compilation with <see cref="SecurityPolicyException"/> (<c>XSEC0004</c>).</summary>
+    /// <param name="baseUri">The base URI of the stylesheet module.</param>
+    /// <param name="stylesheet">The stream with the stylesheet XML.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="baseUri"/> or <paramref name="stylesheet"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public XsltExecutable Compile(Uri baseUri, Stream stylesheet, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(baseUri);
@@ -97,9 +110,23 @@ public sealed class XsltCompiler
     }
 
     /// <summary>As <see cref="Compile(Uri, Stream, CancellationToken)"/>, with the stream first like the <see cref="string"/> and <see cref="TextReader"/> overloads (the base URI last).</summary>
+    /// <param name="stylesheet">The stream with the stylesheet XML.</param>
+    /// <param name="baseUri">The base URI of the stylesheet module.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="baseUri"/> or <paramref name="stylesheet"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public XsltExecutable Compile(Stream stylesheet, Uri baseUri, CancellationToken token = default) => Compile(baseUri, stylesheet, token);
 
     /// <summary>Compiles the stylesheet in <paramref name="stylesheet"/>; <paramref name="baseUri"/> (default: none, so relative <c>xsl:include</c> locations cannot be resolved) is the base URI of the module.</summary>
+    /// <param name="stylesheet">The stylesheet text.</param>
+    /// <param name="baseUri">The base URI of the module, or <c>null</c> for none.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stylesheet"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public XsltExecutable Compile(string stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
@@ -110,6 +137,13 @@ public sealed class XsltCompiler
     /// Compiles the stylesheet read from <paramref name="stylesheet"/>. It is text, so an <c>encoding</c> in its XML declaration plays no role and is dropped. <paramref name="baseUri"/> is the base URI
     /// of the module (default: none).
     /// </summary>
+    /// <param name="stylesheet">The reader with the stylesheet text.</param>
+    /// <param name="baseUri">The base URI of the module, or <c>null</c> for none.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="stylesheet"/> is <c>null</c>.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public XsltExecutable Compile(TextReader stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
@@ -128,6 +162,13 @@ public sealed class XsltCompiler
     /// Compiles the stylesheet at <paramref name="location"/>, which is its base URI. It is opened by the <see cref="XsltCompilerOptions.StylesheetResolver"/> when one is set, else read from the file system
     /// (<c>file:</c> URIs only). The host named it, so it is not checked against the security policy (as with a <see cref="Stream"/> the host opened).
     /// </summary>
+    /// <param name="location">The absolute URI of the stylesheet; it is also its base URI.</param>
+    /// <param name="token">Cancels the compilation.</param>
+    /// <returns>The compiled, immutable executable.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="location"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="location"/> is not absolute, or no <see cref="XsltCompilerOptions.StylesheetResolver"/> is set (or it returns <c>null</c>) and the URI is not a <c>file:</c> URI.</exception>
+    /// <exception cref="XsltStaticException">The stylesheet has a static error.</exception>
+    /// <exception cref="SecurityPolicyException">The token was cancelled (<c>XSEC0004</c>).</exception>
     public XsltExecutable Compile(Uri location, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(location);

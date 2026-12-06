@@ -62,6 +62,11 @@ public sealed partial class XsltTransformation
     /// <summary>Values of global parameters, by name.</summary>
     public IDictionary<QName, ISequence> Parameters { get; } = new Dictionary<QName, ISequence>();
     /// <summary>Sets the global parameter <paramref name="name"/> (a name in no namespace; use <see cref="Parameters"/> with a <see cref="QName"/> for a namespaced one). Any <see cref="XdmSequence"/> or item is an <see cref="ISequence"/>. Returns this transformation.</summary>
+    /// <param name="name">The parameter name, in no namespace.</param>
+    /// <param name="value">The parameter value.</param>
+    /// <returns>This transformation, so calls can be chained.</returns>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is <c>null</c> or empty.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <c>null</c>.</exception>
     public XsltTransformation SetParameter(string name, ISequence value)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -95,6 +100,9 @@ public sealed partial class XsltTransformation
     public XdmResult Transform() => OnLargeStack(Run);
 
     /// <summary>Runs the transformation; cancelling <paramref name="cancellationToken"/> aborts it with XSEC0004 (see <see cref="CancellationToken"/>).</summary>
+    /// <param name="cancellationToken">Cancels the run; it is stored in <see cref="CancellationToken"/>.</param>
+    /// <returns>The result of the transformation.</returns>
+    /// <exception cref="XsltDynamicException">A dynamic error occurred, or the run was cancelled (<c>XSEC0004</c>).</exception>
     public XdmResult Transform(CancellationToken cancellationToken)
     {
         CancellationToken = cancellationToken;

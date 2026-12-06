@@ -68,6 +68,14 @@ public XdmSequence Concat(ISequence other);
 
 The items of this sequence followed by those of `other`.
 
+**Parameters**
+
+- `other`: The sequence to append.
+
+**Returns**
+
+The items of this sequence followed by those of `other`.
+
 <a id="m-concat-xdmsequence"></a>
 ### `Concat(XdmSequence)`
 
@@ -76,6 +84,14 @@ public XdmSequence Concat(XdmSequence other);
 ```
 
 Flat concatenation. Returns an operand unchanged when the other is empty; otherwise allocates one exact-size array.
+
+**Parameters**
+
+- `other`: The sequence to append.
+
+**Returns**
+
+The items of this sequence followed by those of `other`.
 
 <a id="m-copyto-iitem-int"></a>
 ### `CopyTo(IItem[], int)`
@@ -86,6 +102,11 @@ public void CopyTo(IItem[] destination, int index);
 
 Copies the items into the array starting at `index`.
 
+**Parameters**
+
+- `destination`: The array that receives the items.
+- `index`: The 0-based index in `destination` of the first copied item.
+
 <a id="m-create-readonlyspan-iitem"></a>
 ### `Create(ReadOnlySpan<IItem>)`
 
@@ -94,6 +115,14 @@ public static XdmSequence Create(ReadOnlySpan<IItem> items);
 ```
 
 Copies the items into a new exact-size array (0/1 items do not allocate).
+
+**Parameters**
+
+- `items`: The items to copy.
+
+**Returns**
+
+A sequence with the items in the same order.
 
 <a id="m-equals-xdmsequence"></a>
 ### `Equals(XdmSequence)`
@@ -104,6 +133,14 @@ public bool Equals(XdmSequence other);
 
 True when both sequences are the same value (same array and range, or the same single item).
 
+**Parameters**
+
+- `other`: The sequence to compare with.
+
+**Returns**
+
+`true` when both have the same number of items and every pair is the same item instance.
+
 <a id="m-equals-object"></a>
 ### `Equals(object)`
 
@@ -111,7 +148,15 @@ True when both sequences are the same value (same array and range, or the same s
 public override bool Equals(object? obj);
 ```
 
-Overrides or implements `object.Equals`.
+True when `obj` is an [`XdmSequence`]() equal to this one (see [`XdmSequence.Equals(XdmSequence)`](#m-equals-xdmsequence)).
+
+**Parameters**
+
+- `obj`: The object to compare with.
+
+**Returns**
+
+`true` when the objects are equal.
 
 <a id="m-firstordefault"></a>
 ### `FirstOrDefault()`
@@ -131,6 +176,18 @@ public static XdmSequence From(ISequence sequence);
 
 Converts any [`ISequence`](Xslt.Xdm.ISequence.md) (same as [`XdmSequenceExtensions.ToXdm(ISequence)`](Xslt.Xdm.XdmSequenceExtensions.md#m-toxdm-isequence)).
 
+**Parameters**
+
+- `sequence`: The sequence to convert.
+
+**Returns**
+
+The same items as an [`XdmSequence`]().
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `sequence` is `null`.
+
 <a id="m-fromarray-iitem"></a>
 ### `FromArray(IItem[])`
 
@@ -139,6 +196,14 @@ public static XdmSequence FromArray(IItem[] items);
 ```
 
 Wraps (does not copy) the array; the caller must not mutate it afterwards.
+
+**Parameters**
+
+- `items`: The array to wrap.
+
+**Returns**
+
+A sequence over the array.
 
 <a id="m-getenumerator"></a>
 ### `GetEnumerator()`
@@ -167,6 +232,18 @@ public static XdmSequence Of(IItem item);
 
 A one-item sequence (no allocation).
 
+**Parameters**
+
+- `item`: The item.
+
+**Returns**
+
+A sequence that holds `item`.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `item` is `null`.
+
 <a id="m-single"></a>
 ### `Single()`
 
@@ -194,6 +271,14 @@ public XdmSequence Subsequence(int start);
 
 The items from the 0-based `start` to the end.
 
+**Parameters**
+
+- `start`: The 0-based index of the first item.
+
+**Returns**
+
+The items from `start` to the end, or the empty sequence.
+
 <a id="m-subsequence-int-int"></a>
 ### `Subsequence(int, int)`
 
@@ -202,6 +287,15 @@ public XdmSequence Subsequence(int start, int length);
 ```
 
 O(1) slice sharing the backing array. Out-of-range requests are clamped.
+
+**Parameters**
+
+- `start`: The 0-based index of the first item; a negative value shortens the length by its amount and starts at 0.
+- `length`: The number of items.
+
+**Returns**
+
+The items in range, or the empty sequence.
 
 <a id="m-toarray"></a>
 ### `ToArray()`
@@ -230,6 +324,14 @@ public string ToStringValue(string separator = " ");
 
 The string values of the items joined with `separator` (default one space); empty for the empty sequence. Not the XPath `fn:string`.
 
+**Parameters**
+
+- `separator`: The text between the string values.
+
+**Returns**
+
+The joined string values.
+
 <a id="m-trygetfirst-iitem"></a>
 ### `TryGetFirst(IItem)`
 
@@ -239,6 +341,14 @@ public bool TryGetFirst(out IItem item);
 
 Gets the first item; returns false when the sequence is empty.
 
+**Parameters**
+
+- `item`: Receives the first item; `null` when the sequence is empty.
+
+**Returns**
+
+`true` when the sequence is not empty.
+
 <a id="m-trygetsingle-iitem"></a>
 ### `TryGetSingle(IItem)`
 
@@ -247,6 +357,14 @@ public bool TryGetSingle(out IItem item);
 ```
 
 True when the sequence holds exactly one item.
+
+**Parameters**
+
+- `item`: Receives the item; `null` unless the sequence holds exactly one item.
+
+**Returns**
+
+`true` when the sequence holds exactly one item.
 
 ## Operators
 
@@ -259,6 +377,15 @@ public static bool operator !=(XdmSequence a, XdmSequence b);
 
 Negation of `==`.
 
+**Parameters**
+
+- `a`: The first sequence.
+- `b`: The second sequence.
+
+**Returns**
+
+`true` when the sequences are not equal.
+
 <a id="m-operator-2"></a>
 ### `operator ==`
 
@@ -268,6 +395,15 @@ public static bool operator ==(XdmSequence a, XdmSequence b);
 
 Equality as in [`XdmSequence.Equals(XdmSequence)`](#m-equals-xdmsequence); it is not the XPath `=` comparison.
 
+**Parameters**
+
+- `a`: The first sequence.
+- `b`: The second sequence.
+
+**Returns**
+
+`true` when the sequences are equal.
+
 <a id="m-implicit-operator-xdmsequence-itembase"></a>
 ### `implicit operator XdmSequence(ItemBase)`
 
@@ -276,6 +412,18 @@ public static implicit operator XdmSequence(ItemBase item);
 ```
 
 C# forbids user-defined conversions from interfaces, so the implicit conversion is defined from [`ItemBase`](Xslt.Xdm.ItemBase.md) (all built-in items derive from it); for an [`IItem`](Xslt.Xdm.IItem.md) use [`XdmSequence.Of(IItem)`](#m-of-iitem) or ToXdm().
+
+**Parameters**
+
+- `item`: The item.
+
+**Returns**
+
+A one-item sequence.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `item` is `null`.
 
 ## Nested types
 

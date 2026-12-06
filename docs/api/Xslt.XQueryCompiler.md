@@ -84,6 +84,19 @@ public XQueryExecutable Compile(string query);
 
 Compiles `query`. Throws [`XPathStaticException`](Xslt.XPathStaticException.md) for static errors.
 
+**Parameters**
+
+- `query`: The text of the main module.
+
+**Returns**
+
+The compiled query.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `query` is `null`.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The query has a static error.
+
 <a id="m-compile-textreader-cancellationtoken"></a>
 ### `Compile(TextReader, CancellationToken)`
 
@@ -92,6 +105,21 @@ public XQueryExecutable Compile(TextReader query, CancellationToken token = defa
 ```
 
 Compiles the query text read from `query`.
+
+**Parameters**
+
+- `query`: The reader with the query text; it is read to the end.
+- `token`: Cancels the reading and the compilation.
+
+**Returns**
+
+The compiled query.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `query` is `null`.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The query has a static error.
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): `token` was cancelled (`XSEC0004`).
 
 <a id="m-compile-uri-cancellationtoken"></a>
 ### `Compile(Uri, CancellationToken)`
@@ -102,6 +130,22 @@ public XQueryExecutable Compile(Uri location, CancellationToken token = default)
 
 Compiles the query in the file `location` (an absolute `file:` URI), which becomes its static base URI. The host named it, so it is not checked against [`XQueryCompiler.Security`](#m-security) (as with a [`Stream`](https://learn.microsoft.com/dotnet/api/system.io.stream) the host opened); see [`XQueryCompiler.Compile(Stream, Uri, CancellationToken)`](#m-compile-stream-uri-cancellationtoken) for the encoding.
 
+**Parameters**
+
+- `location`: The absolute `file:` URI of the query file.
+- `token`: Cancels the reading and the compilation.
+
+**Returns**
+
+The compiled query.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `location` is `null`.
+- [`ArgumentException`](https://learn.microsoft.com/dotnet/api/system.argumentexception): `location` is not an absolute `file:` URI.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The query has a static error.
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): `token` was cancelled (`XSEC0004`).
+
 <a id="m-compile-string-cancellationtoken"></a>
 ### `Compile(string, CancellationToken)`
 
@@ -110,6 +154,21 @@ public XQueryExecutable Compile(string query, CancellationToken token);
 ```
 
 As [`XQueryCompiler.Compile(String)`](#m-compile-string), with a cancellation token: a cancelled `token` stops the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
+
+**Parameters**
+
+- `query`: The text of the main module.
+- `token`: Cancels the compilation.
+
+**Returns**
+
+The compiled query.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `query` is `null`.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The query has a static error, or is a library module (`XPST0003`).
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): `token` was cancelled (`XSEC0004`).
 
 <a id="m-compile-stream-uri-cancellationtoken"></a>
 ### `Compile(Stream, Uri, CancellationToken)`
@@ -120,6 +179,22 @@ public XQueryExecutable Compile(Stream query, Uri? baseUri, CancellationToken to
 
 Compiles the query text in `query` (UTF-8, a byte order mark is honoured; an `encoding` declaration of the version declaration is not used to re-decode it) with `baseUri` as the static base URI (and, under a base-relative [`XQueryCompiler.Security`](#m-security) policy, the readable root of the query and its imports). A null `baseUri` keeps the base URI of [`XQueryCompiler.StaticContext`](#m-staticcontext). The compiler's own properties are not changed.
 
+**Parameters**
+
+- `query`: The stream with the UTF-8 query text; it is read to the end and left open.
+- `baseUri`: The static base URI of the query, or `null` to keep the base URI of [`XQueryCompiler.StaticContext`](#m-staticcontext).
+- `token`: Cancels the reading and the compilation.
+
+**Returns**
+
+The compiled query.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `query` is `null`.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The query has a static error.
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): `token` was cancelled (`XSEC0004`).
+
 <a id="m-compilelibrary-string-string-cancellationtoken"></a>
 ### `CompileLibrary(string, string, CancellationToken)`
 
@@ -129,6 +204,22 @@ public XQueryLibrary CompileLibrary(string text, string? location = null, Cancel
 
 Compiles `text` as a library module on its own (the compile step of `fn:load-xquery-module`). The module's imports are resolved as for `Compile` ([`XQueryCompiler.ModuleResolver`](#m-moduleresolver), else [`XQueryCompiler.Security`](#m-security)). `location` is the absolute URI the text came from: the base URI of the module and the origin of its relative location hints. Throws [`XPathStaticException`](Xslt.XPathStaticException.md) for static errors, XPST0003 when the text is a main module.
 
+**Parameters**
+
+- `text`: The text of the library module.
+- `location`: The absolute URI the text came from, or `null`.
+- `token`: Cancels the compilation.
+
+**Returns**
+
+The compiled library module.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `text` is `null`.
+- [`XPathStaticException`](Xslt.XPathStaticException.md): The module has a static error, or is a main module (`XPST0003`).
+- [`SecurityPolicyException`](Xslt.SecurityPolicyException.md): `token` was cancelled (`XSEC0004`).
+
 <a id="m-declarevariable-qname"></a>
 ### `DeclareVariable(QName)`
 
@@ -137,3 +228,11 @@ public XQueryCompiler DeclareVariable(QName name);
 ```
 
 Declares a variable the host supplies at run time without a prolog declaration (visible to the whole module).
+
+**Parameters**
+
+- `name`: The expanded name of the variable.
+
+**Returns**
+
+This compiler, so calls can be chained.

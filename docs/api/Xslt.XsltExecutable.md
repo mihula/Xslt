@@ -39,6 +39,19 @@ public XdmResult Transform(IItem input, CancellationToken token = default);
 
 As [`XsltExecutable.Transform(Uri, CancellationToken)`](#m-transform-uri-cancellationtoken) with `input` (a node or any item) as the initial context item.
 
+**Parameters**
+
+- `input`: The initial context item.
+- `token`: Cancels the transformation.
+
+**Returns**
+
+The result of the transformation.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `input` is `null`.
+
 <a id="m-transform-uri-cancellationtoken"></a>
 ### `Transform(Uri, CancellationToken)`
 
@@ -48,6 +61,20 @@ public XdmResult Transform(Uri inputLocation, CancellationToken token = default)
 
 Convenience for the common run: parses the `file:` document at `inputLocation` (DTDs prohibited), uses it as the initial context item and transforms. The host named the file, so it is not checked against the policy (as with [`XsltCompiler.Compile(Uri, CancellationToken)`](Xslt.XsltCompiler.md#m-compile-uri-cancellationtoken)); use [`XsltExecutable.CreateTransformation()`](#m-createtransformation) for anything else (parameters, mode, resolvers).
 
+**Parameters**
+
+- `inputLocation`: The absolute `file:` URI of the input document; it is also the base URI of the parsed document.
+- `token`: Cancels the transformation.
+
+**Returns**
+
+The result of the transformation.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `inputLocation` is `null`.
+- [`ArgumentException`](https://learn.microsoft.com/dotnet/api/system.argumentexception): `inputLocation` is not an absolute `file:` URI.
+
 <a id="m-transform-stream-uri-cancellationtoken"></a>
 ### `Transform(Stream, Uri, CancellationToken)`
 
@@ -56,3 +83,17 @@ public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken 
 ```
 
 As [`XsltExecutable.Transform(Uri, CancellationToken)`](#m-transform-uri-cancellationtoken) for a document read from `input`; `baseUri` (default: none) is its base URI. `token` also stops the parse of the input (`XSEC0004`, polled every 256 reads).
+
+**Parameters**
+
+- `input`: The stream with the input XML document.
+- `baseUri`: The base URI of the input document, or `null` for none.
+- `token`: Cancels the parse of the input and the transformation.
+
+**Returns**
+
+The result of the transformation.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `input` is `null`.

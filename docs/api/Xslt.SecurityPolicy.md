@@ -112,3 +112,15 @@ public SecurityPolicy NarrowedBy(SecurityPolicy other);
 ```
 
 The intersection of this policy and `other`: the result allows only what both allow (the more restrictive file mode, the smaller limit, the features both enable, the intersection of schemes, hosts, ports and directories, path redaction if either asks). A nested run (`fn:transform`) uses the policy of its caller narrowed by anything it brings of its own, so it can never widen it. Returns `this` when `other` is the same object.
+
+**Parameters**
+
+- `other`: The policy to intersect with.
+
+**Returns**
+
+The intersection of the two policies.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `other` is `null`.

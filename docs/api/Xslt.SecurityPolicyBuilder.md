@@ -187,6 +187,18 @@ public static SecurityPolicyBuilder From(SecurityPolicy policy);
 
 A builder initialised from `policy`.
 
+**Parameters**
+
+- `policy`: The policy whose settings the builder starts with.
+
+**Returns**
+
+A new builder.
+
+**Exceptions**
+
+- [`ArgumentNullException`](https://learn.microsoft.com/dotnet/api/system.argumentnullexception): `policy` is `null`.
+
 <a id="m-tobuilder"></a>
 ### `ToBuilder()`
 

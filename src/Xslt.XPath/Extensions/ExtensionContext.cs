@@ -79,6 +79,9 @@ public sealed class ExtensionContext
     /// A service from the per-transformation provider, falling back to the provider of the function set. Instances obtained from the transformation
     /// provider are kept for the rest of the run (one per type and transformation); the engine never creates instances itself. Null when unavailable.
     /// </summary>
+    /// <param name="serviceType">The type of the service.</param>
+    /// <returns>The service, or <c>null</c> when none is available.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="serviceType"/> is <c>null</c>.</exception>
     public object? GetService(Type serviceType)
     {
         ArgumentNullException.ThrowIfNull(serviceType);
@@ -94,6 +97,8 @@ public sealed class ExtensionContext
         GetService<T>() ?? throw new InvalidOperationException($"No service of type {typeof(T).FullName} is available");
 
     /// <summary>Sends text to the message sink of the transformation, as if the stylesheet had run <c>xsl:message</c> (<c>XsltTransformation.MessageHandler</c>). Dropped outside a transformation.</summary>
+    /// <param name="text">The message text.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="text"/> is <c>null</c>.</exception>
     public void Message(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -107,6 +112,11 @@ public sealed class ExtensionContext
     /// other function, and any call outside a transformation, fails with XEXT0003 (catchable); a trusted function whose read the policy denies fails
     /// with XSEC0001 (not catchable). The policy only governs what the host code asks it about: nothing forces host code to call this.
     /// </summary>
+    /// <param name="uri">The URI to read; a relative URI is resolved against the static base URI.</param>
+    /// <returns>The absolute URI to read.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="uri"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathDynamicException">The function is not trusted, there is no transformation, or a relative URI cannot be resolved (<c>XEXT0003</c>).</exception>
+    /// <exception cref="SecurityPolicyException">The security policy denies the read (<c>XSEC0001</c>).</exception>
     public Uri ResolveReadAccess(Uri uri)
     {
         ArgumentNullException.ThrowIfNull(uri);
@@ -123,6 +133,12 @@ public sealed class ExtensionContext
     }
 
     /// <summary>Opens the resource <paramref name="uri"/> (file, http, https) for reading after <see cref="ResolveReadAccess"/>; the policy also governs redirects and links. Throws <see cref="FileNotFoundException"/> when it does not exist or its scheme is not handled.</summary>
+    /// <param name="uri">The URI to read; a relative URI is resolved against the static base URI.</param>
+    /// <returns>A stream with the content of the resource.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="uri"/> is <c>null</c>.</exception>
+    /// <exception cref="XPathDynamicException">The function is not trusted, there is no transformation, or a relative URI cannot be resolved (<c>XEXT0003</c>).</exception>
+    /// <exception cref="SecurityPolicyException">The security policy denies the read (<c>XSEC0001</c>).</exception>
+    /// <exception cref="FileNotFoundException">The resource does not exist or its scheme is not handled.</exception>
     public Stream OpenRead(Uri uri)
     {
         var resolved = ResolveReadAccess(uri);

@@ -40,6 +40,9 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     // ------------------------------------------------------------ factories
 
     /// <summary>A one-item sequence (no allocation).</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>A sequence that holds <paramref name="item"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="item"/> is <c>null</c>.</exception>
     public static XdmSequence Of(IItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -47,6 +50,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>Copies the items into a new exact-size array (0/1 items do not allocate).</summary>
+    /// <param name="items">The items to copy.</param>
+    /// <returns>A sequence with the items in the same order.</returns>
     public static XdmSequence Create(ReadOnlySpan<IItem> items)
     {
         switch (items.Length)
@@ -58,9 +63,14 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>Wraps (does not copy) the array; the caller must not mutate it afterwards.</summary>
+    /// <param name="items">The array to wrap.</param>
+    /// <returns>A sequence over the array.</returns>
     public static XdmSequence FromArray(IItem[] items) => Slice(items, 0, items.Length);
 
     /// <summary>Converts any <see cref="ISequence"/> (same as <see cref="XdmSequenceExtensions.ToXdm"/>).</summary>
+    /// <param name="sequence">The sequence to convert.</param>
+    /// <returns>The same items as an <see cref="XdmSequence"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="sequence"/> is <c>null</c>.</exception>
     public static XdmSequence From(ISequence sequence)
     {
         ArgumentNullException.ThrowIfNull(sequence);
@@ -69,6 +79,9 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
 
     /// <summary>C# forbids user-defined conversions from interfaces, so the implicit conversion is defined from
     /// <see cref="ItemBase"/> (all built-in items derive from it); for an <see cref="IItem"/> use <see cref="Of"/> or ToXdm().</summary>
+    /// <param name="item">The item.</param>
+    /// <returns>A one-item sequence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="item"/> is <c>null</c>.</exception>
     public static implicit operator XdmSequence(ItemBase item) => Of(item);
 
     // ------------------------------------------------------------ queries
@@ -99,6 +112,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     public IItem First => IsEmpty ? throw new InvalidOperationException("Sequence is empty") : this[0];
 
     /// <summary>Gets the first item; returns false when the sequence is empty.</summary>
+    /// <param name="item">Receives the first item; <c>null</c> when the sequence is empty.</param>
+    /// <returns><c>true</c> when the sequence is not empty.</returns>
     public bool TryGetFirst(out IItem item)
     {
         if (IsEmpty) { item = null!; return false; }
@@ -107,6 +122,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>True when the sequence holds exactly one item.</summary>
+    /// <param name="item">Receives the item; <c>null</c> unless the sequence holds exactly one item.</param>
+    /// <returns><c>true</c> when the sequence holds exactly one item.</returns>
     public bool TryGetSingle(out IItem item)
     {
         if (Count == 1) { item = this[0]; return true; }
@@ -124,6 +141,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     public string SingleString() => Single().StringValue;
 
     /// <summary>The string values of the items joined with <paramref name="separator"/> (default one space); empty for the empty sequence. Not the XPath <c>fn:string</c>.</summary>
+    /// <param name="separator">The text between the string values.</param>
+    /// <returns>The joined string values.</returns>
     public string ToStringValue(string separator = " ")
     {
         int n = Count;
@@ -137,6 +156,9 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     // ------------------------------------------------------------ operations
 
     /// <summary>O(1) slice sharing the backing array. Out-of-range requests are clamped.</summary>
+    /// <param name="start">The 0-based index of the first item; a negative value shortens the length by its amount and starts at 0.</param>
+    /// <param name="length">The number of items.</param>
+    /// <returns>The items in range, or the empty sequence.</returns>
     public XdmSequence Subsequence(int start, int length)
     {
         int n = Count;
@@ -148,9 +170,13 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>The items from the 0-based <paramref name="start"/> to the end.</summary>
+    /// <param name="start">The 0-based index of the first item.</param>
+    /// <returns>The items from <paramref name="start"/> to the end, or the empty sequence.</returns>
     public XdmSequence Subsequence(int start) => Subsequence(start, Count - start);
 
     /// <summary>Flat concatenation. Returns an operand unchanged when the other is empty; otherwise allocates one exact-size array.</summary>
+    /// <param name="other">The sequence to append.</param>
+    /// <returns>The items of this sequence followed by those of <paramref name="other"/>.</returns>
     public XdmSequence Concat(XdmSequence other)
     {
         if (other.IsEmpty) return this;
@@ -163,9 +189,13 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>The items of this sequence followed by those of <paramref name="other"/>.</summary>
+    /// <param name="other">The sequence to append.</param>
+    /// <returns>The items of this sequence followed by those of <paramref name="other"/>.</returns>
     public XdmSequence Concat(ISequence other) => Concat(other.ToXdm());
 
     /// <summary>Copies the items into the array starting at <paramref name="index"/>.</summary>
+    /// <param name="destination">The array that receives the items.</param>
+    /// <param name="index">The 0-based index in <paramref name="destination"/> of the first copied item.</param>
     public void CopyTo(IItem[] destination, int index)
     {
         if (_array != null) Array.Copy(_array, _offset, destination, index, _length);
@@ -248,6 +278,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     // ------------------------------------------------------------ equality (item-wise reference equality)
 
     /// <summary>True when both sequences are the same value (same array and range, or the same single item).</summary>
+    /// <param name="other">The sequence to compare with.</param>
+    /// <returns><c>true</c> when both have the same number of items and every pair is the same item instance.</returns>
     public bool Equals(XdmSequence other)
     {
         int n = Count;
@@ -257,7 +289,9 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         return true;
     }
 
-    /// <inheritdoc/>
+    /// <summary>True when <paramref name="obj"/> is an <see cref="XdmSequence"/> equal to this one (see <see cref="Equals(XdmSequence)"/>).</summary>
+    /// <param name="obj">The object to compare with.</param>
+    /// <returns><c>true</c> when the objects are equal.</returns>
     public override bool Equals(object? obj) => obj is XdmSequence o && Equals(o);
 
     /// <inheritdoc/>
@@ -269,8 +303,14 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
     }
 
     /// <summary>Equality as in <see cref="Equals(XdmSequence)"/>; it is not the XPath <c>=</c> comparison.</summary>
+    /// <param name="a">The first sequence.</param>
+    /// <param name="b">The second sequence.</param>
+    /// <returns><c>true</c> when the sequences are equal.</returns>
     public static bool operator ==(XdmSequence a, XdmSequence b) => a.Equals(b);
     /// <summary>Negation of <c>==</c>.</summary>
+    /// <param name="a">The first sequence.</param>
+    /// <param name="b">The second sequence.</param>
+    /// <returns><c>true</c> when the sequences are not equal.</returns>
     public static bool operator !=(XdmSequence a, XdmSequence b) => !a.Equals(b);
 
     // ------------------------------------------------------------ builder
@@ -289,6 +329,8 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         public readonly int Count => _count;
 
         /// <summary>Appends one item.</summary>
+        /// <param name="item">The item to append.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="item"/> is <c>null</c>.</exception>
         public void Add(IItem item)
         {
             ArgumentNullException.ThrowIfNull(item);
@@ -298,6 +340,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         }
 
         /// <summary>Appends all items of a sequence.</summary>
+        /// <param name="s">The sequence whose items are appended.</param>
         public void AddRange(XdmSequence s)
         {
             int n = s.Count;
@@ -309,6 +352,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         }
 
         /// <summary>Adds an item (as a singleton) or flattens a sequence.</summary>
+        /// <param name="s">The item or sequence to add.</param>
         public void Add(ISequence s)
         {
             switch (s)
@@ -331,6 +375,7 @@ public readonly struct XdmSequence : ISequence, IEquatable<XdmSequence>
         }
 
         /// <summary>Appends all items of a span.</summary>
+        /// <param name="items">The items to append.</param>
         public void AddRange(ReadOnlySpan<IItem> items)
         {
             foreach (var i in items) Add(i);

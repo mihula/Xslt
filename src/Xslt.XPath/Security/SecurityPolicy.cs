@@ -191,6 +191,9 @@ public sealed record SecurityPolicy
     /// enable, the intersection of schemes, hosts, ports and directories, path redaction if either asks). A nested run (<c>fn:transform</c>) uses the policy of its caller
     /// narrowed by anything it brings of its own, so it can never widen it. Returns <c>this</c> when <paramref name="other"/> is the same object.
     /// </summary>
+    /// <param name="other">The policy to intersect with.</param>
+    /// <returns>The intersection of the two policies.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="other"/> is <c>null</c>.</exception>
     public SecurityPolicy NarrowedBy(SecurityPolicy other)
     {
         ArgumentNullException.ThrowIfNull(other);

@@ -46,12 +46,21 @@ public sealed class ExtensionFunctionSet
     public ExtensionExceptionDetail ExceptionDetail { get; }
 
     /// <summary>True when the host registered the namespace (the allow-list test).</summary>
+    /// <param name="namespaceUri">The namespace URI.</param>
+    /// <returns><c>true</c> when functions are registered in the namespace.</returns>
     public bool IsNamespaceAllowed(string namespaceUri) => Array.BinarySearch(_namespaces, namespaceUri, StringComparer.Ordinal) >= 0;
 
     /// <summary>True when a function with this name is registered for the arity.</summary>
+    /// <param name="name">The expanded name of the function.</param>
+    /// <param name="arity">The number of arguments.</param>
+    /// <returns><c>true</c> when a registered function covers the name and arity.</returns>
     public bool Contains(QName name, int arity) => TryGetDescriptor(name, arity, out _);
 
     /// <summary>The descriptor covering the name and arity.</summary>
+    /// <param name="name">The expanded name of the function.</param>
+    /// <param name="arity">The number of arguments.</param>
+    /// <param name="descriptor">Receives the descriptor, or <c>null</c> when none covers the name and arity.</param>
+    /// <returns><c>true</c> when a descriptor was found.</returns>
     public bool TryGetDescriptor(QName name, int arity, out ExtensionFunctionDescriptor descriptor)
     {
         if (_byName.TryGetValue(name, out var list))

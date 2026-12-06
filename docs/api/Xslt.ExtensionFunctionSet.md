@@ -66,6 +66,15 @@ public bool Contains(QName name, int arity);
 
 True when a function with this name is registered for the arity.
 
+**Parameters**
+
+- `name`: The expanded name of the function.
+- `arity`: The number of arguments.
+
+**Returns**
+
+`true` when a registered function covers the name and arity.
+
 <a id="m-describe"></a>
 ### `Describe()`
 
@@ -84,6 +93,14 @@ public bool IsNamespaceAllowed(string namespaceUri);
 
 True when the host registered the namespace (the allow-list test).
 
+**Parameters**
+
+- `namespaceUri`: The namespace URI.
+
+**Returns**
+
+`true` when functions are registered in the namespace.
+
 <a id="m-trygetdescriptor-qname-int-extensionfunctiondescriptor"></a>
 ### `TryGetDescriptor(QName, int, ExtensionFunctionDescriptor)`
 
@@ -92,6 +109,16 @@ public bool TryGetDescriptor(QName name, int arity, out ExtensionFunctionDescrip
 ```
 
 The descriptor covering the name and arity.
+
+**Parameters**
+
+- `name`: The expanded name of the function.
+- `arity`: The number of arguments.
+- `descriptor`: Receives the descriptor, or `null` when none covers the name and arity.
+
+**Returns**
+
+`true` when a descriptor was found.
 
 <a id="m-warmup"></a>
 ### `Warmup()`

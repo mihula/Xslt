@@ -31,6 +31,11 @@ public sealed class XsltExecutable
     /// Convenience for the common run: parses the <c>file:</c> document at <paramref name="inputLocation"/> (DTDs prohibited), uses it as the initial context item and transforms. The host named the file,
     /// so it is not checked against the policy (as with <see cref="XsltCompiler.Compile(Uri, CancellationToken)"/>); use <see cref="CreateTransformation"/> for anything else (parameters, mode, resolvers).
     /// </summary>
+    /// <param name="inputLocation">The absolute <c>file:</c> URI of the input document; it is also the base URI of the parsed document.</param>
+    /// <param name="token">Cancels the transformation.</param>
+    /// <returns>The result of the transformation.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="inputLocation"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="inputLocation"/> is not an absolute <c>file:</c> URI.</exception>
     public XdmResult Transform(Uri inputLocation, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(inputLocation);
@@ -40,6 +45,11 @@ public sealed class XsltExecutable
     }
 
     /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> for a document read from <paramref name="input"/>; <paramref name="baseUri"/> (default: none) is its base URI. <paramref name="token"/> also stops the parse of the input (<c>XSEC0004</c>, polled every 256 reads).</summary>
+    /// <param name="input">The stream with the input XML document.</param>
+    /// <param name="baseUri">The base URI of the input document, or <c>null</c> for none.</param>
+    /// <param name="token">Cancels the parse of the input and the transformation.</param>
+    /// <returns>The result of the transformation.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> is <c>null</c>.</exception>
     public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -52,6 +62,10 @@ public sealed class XsltExecutable
     }
 
     /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> with <paramref name="input"/> (a node or any item) as the initial context item.</summary>
+    /// <param name="input">The initial context item.</param>
+    /// <param name="token">Cancels the transformation.</param>
+    /// <returns>The result of the transformation.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="input"/> is <c>null</c>.</exception>
     public XdmResult Transform(IItem input, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
