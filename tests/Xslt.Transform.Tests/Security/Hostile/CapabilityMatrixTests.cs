@@ -428,14 +428,14 @@ public sealed class CapabilityMatrixTests : IDisposable
         string? docPath = null;
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && docPath == null; d = d.Parent)
         {
-            var candidate = Path.Combine(d.FullName, "docs", "security-analysis.md");
+            var candidate = Path.Combine(d.FullName, "docs", "security.md");
             if (File.Exists(candidate)) docPath = candidate;
         }
-        if (docPath == null) return;   // run from a copied output directory: nothing to compare with
+        Assert.True(docPath != null, "docs/security.md was not found above " + AppContext.BaseDirectory);
         string text = File.ReadAllText(docPath);
-        int start = text.IndexOf("## 2. Capability matrix", StringComparison.Ordinal);
-        int end = text.IndexOf("## 3.", start, StringComparison.Ordinal);
-        Assert.True(start >= 0 && end > start, "section 2 not found");
+        int start = text.IndexOf("## Capability matrix", StringComparison.Ordinal);
+        int end = start < 0 ? -1 : text.IndexOf("## Tests and tools", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "the section 'Capability matrix' (up to 'Tests and tools') was not found in docs/security.md");
         var rows = Regex.Matches(text[start..end], @"^\| (\d+) \|", RegexOptions.Multiline).Select(m => int.Parse(m.Groups[1].Value)).ToList();
         var covered = typeof(CapabilityMatrixTests).GetMethods().Where(m => m.Name.StartsWith("Row", StringComparison.Ordinal))
             .Select(m => int.Parse(m.Name.Substring(3, 2))).ToHashSet();
