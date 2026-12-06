@@ -171,6 +171,8 @@ public sealed class XQueryCompiler
 }
 
 /// <summary>One <c>declare option</c> declaration of a query prolog.</summary>
+/// <param name="Name">The expanded name of the option.</param>
+/// <param name="Value">The string value of the option.</param>
 public sealed record XQueryOption(QName Name, string Value);
 
 /// <summary>A compiled query; immutable, evaluated with one <see cref="DynamicContext"/> per thread.</summary>

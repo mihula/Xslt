@@ -1,0 +1,121 @@
+# `ExtensionNamespaceBuilder` class
+
+Namespace: `Xslt` | Package: `Xslt.XPath` | [API reference](README.md)
+
+```
+public sealed class ExtensionNamespaceBuilder
+```
+
+Registers functions inside one namespace block of [`ExtensionFunctionSetBuilder.Namespace()`](Xslt.ExtensionFunctionSetBuilder.md#m-namespace-string-action-extensionnamespacebuilder).
+
+## Properties
+
+<a id="m-namespaceuri"></a>
+### `NamespaceUri`
+
+```
+public string NamespaceUri { get; }
+```
+
+The namespace URI of this block.
+
+## Methods
+
+<a id="m-function-string-delegate-action-extensionfunctionoptions"></a>
+### `Function(string, Delegate, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function(string name, Delegate function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See `ExtensionFunctionSetBuilder.Function`.
+
+<a id="m-function-t1-t2-t3-t4-t5-t6-t7-t8-tresult-string-func-t1-t2-t3-t4-t5-t6-t7-t8-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string, Func<T1, T2, T3, T4, T5, T6, T7, T8, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, T7, T8, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-t4-t5-t6-t7-t8-tresult-string-string-func-t1-t2-t3-t4-t5-t6-t7-t8-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-t3-t4-t5-t6-t7-tresult-string-func-t1-t2-t3-t4-t5-t6-t7-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string, Func<T1, T2, T3, T4, T5, T6, T7, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, T7, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-t4-t5-t6-t7-tresult-string-string-func-t1-t2-t3-t4-t5-t6-t7-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-t3-t4-t5-t6-tresult-string-func-t1-t2-t3-t4-t5-t6-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, T4, T5, T6, TResult>(string, Func<T1, T2, T3, T4, T5, T6, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, T6, TResult>(string name, Func<T1, T2, T3, T4, T5, T6, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-t4-t5-t6-tresult-string-string-func-t1-t2-t3-t4-t5-t6-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-t3-t4-t5-tresult-string-func-t1-t2-t3-t4-t5-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, T4, T5, TResult>(string, Func<T1, T2, T3, T4, T5, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, T5, TResult>(string name, Func<T1, T2, T3, T4, T5, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-t4-t5-tresult-string-string-func-t1-t2-t3-t4-t5-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-t3-t4-tresult-string-func-t1-t2-t3-t4-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, T4, TResult>(string, Func<T1, T2, T3, T4, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, T4, TResult>(string name, Func<T1, T2, T3, T4, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-t4-tresult-string-string-func-t1-t2-t3-t4-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-t3-tresult-string-func-t1-t2-t3-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, T3, TResult>(string, Func<T1, T2, T3, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, T3, TResult>(string name, Func<T1, T2, T3, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-t3-tresult-string-string-func-t1-t2-t3-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-t2-tresult-string-func-t1-t2-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, T2, TResult>(string, Func<T1, T2, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, T2, TResult>(string name, Func<T1?, T2?, TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-t2-tresult-string-string-func-t1-t2-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-t1-tresult-string-func-t1-tresult-action-extensionfunctionoptions"></a>
+### `Function<T1, TResult>(string, Func<T1, TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<T1, TResult>(string name, Func<T1?, TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-t1-tresult-string-string-func-t1-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-tresult-string-func-tresult-action-extensionfunctionoptions"></a>
+### `Function<TResult>(string, Func<TResult>, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function<TResult>(string name, Func<TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-tresult-string-string-func-tresult-action-extensionfunctionoptions).
+
+<a id="m-function-string-methodinfo-object-action-extensionfunctionoptions"></a>
+### `Function(string, MethodInfo, object, Action<ExtensionFunctionOptions>)`
+
+```
+public ExtensionNamespaceBuilder Function(string name, MethodInfo method, object? target = null, Action<ExtensionFunctionOptions>? configure = null);
+```
+
+See [`ExtensionFunctionSetBuilder.Function()`](Xslt.ExtensionFunctionSetBuilder.md#m-function-string-string-methodinfo-object-action-extensionfunctionoptions).

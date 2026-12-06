@@ -14,6 +14,9 @@ namespace Xslt.Xdm;
 public sealed class XdmMap : XdmFunctionItem
 {
     /// <summary>One entry; <see cref="Order"/> is the insertion index used for deterministic iteration.</summary>
+    /// <param name="Key">The key; the original key item is kept.</param>
+    /// <param name="Value">The value, any sequence.</param>
+    /// <param name="Order">The insertion index of the entry.</param>
     public readonly record struct Entry(IAtomicValue Key, ISequence Value, long Order);
 
     private static readonly SequenceType AnyAtomicParam = new(new QName(AtomicTypes.XsNamespace, "anyAtomicType"), null, ' ');

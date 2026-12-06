@@ -17,7 +17,11 @@ public enum SchemaErrorFamily
     Security,
 }
 
-/// <summary>One catalogue entry. <see cref="Spec"/> names the specification and topic (section numbers are added by the task that implements the code).</summary>
+/// <summary>One catalogue entry. <see cref="Spec"/> names the specification and topic of the code.</summary>
+/// <param name="Code">The error code, for example <c>XSEC0001</c>.</param>
+/// <param name="Family">The family the code belongs to.</param>
+/// <param name="Spec">The specification and topic the code stems from.</param>
+/// <param name="Message">The standard message text of the code.</param>
 public sealed record SchemaErrorInfo(string Code, SchemaErrorFamily Family, string Spec, string Message);
 
 /// <summary>

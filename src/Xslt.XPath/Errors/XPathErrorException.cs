@@ -7,8 +7,8 @@ namespace Xslt;
 /// Root of every error that carries a W3C error code, in XPath, XQuery and XSLT: catch this to handle any of them by its code. The family:
 /// <list type="bullet">
 /// <item><see cref="XPathStaticException"/>: parse and static-analysis errors of XPath and XQuery (XPST, XQST, ...).</item>
-/// <item><see cref="XPathDynamicException"/>: dynamic and type errors (FORG, XPTY, FOAR, ...); <c>SecurityPolicyException</c> (XSEC, in <c>Xslt.XPath.Security</c>) is a special kind of it that <c>xsl:try</c> and <c>try/catch</c> never catch.</item>
-/// <item><c>XsltStaticException</c> and <c>XsltDynamicException</c> (namespace <c>Xslt.Transform</c>): the same split for stylesheets; XPath errors found in a stylesheet keep their XPath code.</item>
+/// <item><see cref="XPathDynamicException"/>: dynamic and type errors (FORG, XPTY, FOAR, ...); <see cref="SecurityPolicyException"/> (XSEC) is a special kind of it that <c>xsl:try</c> and <c>try/catch</c> never catch.</item>
+/// <item><c>XsltStaticException</c> and <c>XsltDynamicException</c> (package Xslt.Transform): the same split for stylesheets; XPath errors found in a stylesheet keep their XPath code.</item>
 /// </list>
 /// The leaves are siblings, so a <c>catch (XPathDynamicException)</c> keeps catching only dynamic errors. Not part of the family by design: <c>ExtensionRegistrationException</c> (an
 /// <see cref="ArgumentException"/>: the host passed a bad registration, nothing a query or stylesheet can cause) and <c>SchemaCompilationException</c> (a list of schema diagnostics, no single code).
@@ -51,4 +51,7 @@ public abstract class XPathErrorException : Exception
 }
 
 /// <summary>Source position of an error: module URI (null for the main module), 1-based line and column (0 = unknown).</summary>
+/// <param name="Module">The URI of the module; null for the main module.</param>
+/// <param name="Line">The 1-based line; 0 when unknown.</param>
+/// <param name="Column">The 1-based column; 0 when unknown.</param>
 public readonly record struct ErrorLocation(string? Module, int Line, int Column);

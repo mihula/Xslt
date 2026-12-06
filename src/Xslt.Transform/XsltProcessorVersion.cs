@@ -3,10 +3,8 @@ using Xslt.Transform;
 namespace Xslt;
 
 /// <summary>
-/// The XSLT version whose rules the processor follows. This enum is the
-/// plan's <c>XsltLanguageVersion</c>; the name <c>XsltProcessorVersion</c> and the property <see cref="XsltCompilerOptions.ProcessorVersion"/>
-/// predate the plan and are kept so that the public API stays one coherent surface. It decides (1) which XSLT elements and attributes
-/// exist (the version-tagged <c>XsltSchema</c>), (2) where XSLT 2.0 and 3.0 behaviour differs, and (3) later the XPath language level.
+/// The XSLT version whose rules the processor follows, selected with <see cref="XsltCompilerOptions.ProcessorVersion"/>. It decides
+/// (1) which XSLT elements and attributes exist, and (2) where XSLT 2.0 and 3.0 behaviour differs.
 /// </summary>
 public enum XsltProcessorVersion
 {

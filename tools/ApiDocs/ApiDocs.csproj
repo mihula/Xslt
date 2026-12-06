@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Generates docs/api (Markdown reference of the public API) from the four shipped assemblies and their XML documentation files; the check mode fails when the
+       committed pages are out of date. Not packed. See docs/api-design.md, "API reference". -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ApiDocs</RootNamespace>
+    <AssemblyName>ApiDocs</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tool describes the public types by reflection; it must not see them through the repository-wide global using. -->
+    <Using Remove="Xslt.Xdm" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Xslt.XPath\Xslt.XPath.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.Schema\Xslt.Schema.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.XQuery\Xslt.XQuery.csproj" />
+    <ProjectReference Include="..\..\src\Xslt.Transform\Xslt.Transform.csproj" />
+  </ItemGroup>
+
+</Project>

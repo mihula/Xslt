@@ -16,6 +16,12 @@ public enum SchemaDiagnosticSeverity
 }
 
 /// <summary>One message of schema loading or compilation: a deterministic id (see <see cref="SchemaErrors"/>), severity and the location in the schema document.</summary>
+/// <param name="Code">The deterministic id of the message, a code of <see cref="SchemaErrors"/>.</param>
+/// <param name="Severity">Whether the message is a warning or an error.</param>
+/// <param name="Message">The human-readable text of the message.</param>
+/// <param name="SourceUri">The URI of the schema document the message refers to; null when it has none.</param>
+/// <param name="Line">The line in the schema document.</param>
+/// <param name="Column">The column in the schema document.</param>
 public sealed record SchemaDiagnostic(string Code, SchemaDiagnosticSeverity Severity, string Message, string? SourceUri, int Line, int Column)
 {
     /// <summary>True when <see cref="SchemaDiagnostic.Severity"/> is <see cref="SchemaDiagnosticSeverity.Error"/>.</summary>
