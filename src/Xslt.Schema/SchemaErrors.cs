@@ -1,4 +1,6 @@
-namespace Xslt.Schema;
+using Xslt.Schema;
+
+namespace Xslt;
 
 /// <summary>Code space of a <see cref="SchemaErrorInfo"/>.</summary>
 public enum SchemaErrorFamily
@@ -74,7 +76,7 @@ public static partial class SchemaErrors
     private static SchemaErrorInfo[] IndexAll()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return [.. Table.Concat(SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Concat(ValidationEntries()).Concat(Validation.IdentityErrors.Entries).Where(e => seen.Add(e.Code))];
+        return [.. Table.Concat(Schema.SimpleTypes.SimpleTypeErrors.Entries).Concat(LoadingEntries()).Concat(ValidationEntries()).Concat(Schema.Validation.IdentityErrors.Entries).Where(e => seen.Add(e.Code))];
     }
 
     /// <summary>Every error code the schema package can raise, with family, specification reference and message template.</summary>

@@ -1,8 +1,9 @@
 using Xslt.XPath.Security;
 using Xslt.Transform.Compilation;
 using Xslt.XPath;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>Options for <see cref="XsltCompiler"/>.</summary>
 public sealed partial class XsltCompilerOptions
@@ -21,7 +22,7 @@ public sealed partial class XsltCompilerOptions
     public SecurityPolicyBuilder Security { get; set; } = SecurityPolicyBuilder.Restricted;
 
     /// <summary>Values of static parameters (<c>xsl:param static="yes"</c>), known at compile time. Consumed by <c>use-when</c> and static variables.</summary>
-    public IDictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.XPath.Xdm.QName, Xslt.XPath.Xdm.ISequence>();
+    public IDictionary<Xslt.Xdm.QName, Xslt.Xdm.ISequence> StaticParameters { get; } = new Dictionary<Xslt.Xdm.QName, Xslt.Xdm.ISequence>();
 
     /// <summary>How ambiguous template rule matches are handled (default: recover by using the last matching rule). This is the XSLT 2.0 processor-wide recovery choice and it is combined with the per-mode <c>on-multiple-match</c> of XSLT 3.0 by "either says fail": <see cref="MultipleMatchPolicy.UseLast"/> leaves the decision to the modes (a mode that declares <c>on-multiple-match="fail"</c> still raises XTRE0540), <see cref="MultipleMatchPolicy.Fail"/> makes every mode fail whatever it declares.</summary>
     public MultipleMatchPolicy OnMultipleMatch { get; set; } = MultipleMatchPolicy.UseLast;
@@ -47,7 +48,7 @@ public sealed class XsltCompiler
     private readonly XsltCompilerOptions _options;
 
     /// <summary>Creates a compiler; the options (default: a new <see cref="XsltCompilerOptions"/>) are copied at every <c>Compile</c> call.</summary>
-    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Functions.FnTransformHook.RegisterDefault(); Functions.XsltXmlParserHook.RegisterDefault(); }
+    public XsltCompiler(XsltCompilerOptions? options = null) { _options = options ?? new XsltCompilerOptions(); Transform.Functions.FnTransformHook.RegisterDefault(); Transform.Functions.XsltXmlParserHook.RegisterDefault(); }
 
     /// <summary>Compiles the principal stylesheet module. Static errors raise <see cref="XsltStaticException"/> (XTSE*, XPST*).</summary>
     public XsltExecutable Compile(Uri baseUri, Stream stylesheet) => Compile(baseUri, stylesheet, CancellationToken.None);
@@ -61,13 +62,13 @@ public sealed class XsltCompiler
     }
 
     /// <summary>The budget of a compilation: the token and the <c>WallClockTimeout</c> of the policy; null when neither can stop it.</summary>
-    private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(XPath.SecurityPolicy security, CancellationToken token) =>
+    private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(SecurityPolicy security, CancellationToken token) =>
         global::Xslt.XPath.Security.ExecutionBudget.Create(null, security.Limits.WallClockTimeout, token);
 
     private XsltExecutable CompileCore(Uri baseUri, Stream stylesheet, CancellationToken token, global::Xslt.XPath.Security.ExecutionBudget? budget, bool budgetKnown)
     {
         var options = _options.Snapshot(token);
-        var security = options.Security?.Build() ?? XPath.SecurityPolicy.Restricted;
+        var security = options.Security?.Build() ?? SecurityPolicy.Restricted;
         options.CompileBudget = budgetKnown ? budget : BudgetOf(security, token);
         options.ThrowIfCancelled();
         if (options.RequireStreamedExecution) options.EnableStreaming = true;
@@ -102,7 +103,7 @@ public sealed class XsltCompiler
     public XsltExecutable Compile(string stylesheet, Uri? baseUri = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
-        return CompileText(stylesheet, baseUri, token, BudgetOf(_options.Security?.Build() ?? XPath.SecurityPolicy.Restricted, token));   // a string needs no reader: it is not copied
+        return CompileText(stylesheet, baseUri, token, BudgetOf(_options.Security?.Build() ?? SecurityPolicy.Restricted, token));   // a string needs no reader: it is not copied
     }
 
     /// <summary>
@@ -113,7 +114,7 @@ public sealed class XsltCompiler
     {
         ArgumentNullException.ThrowIfNull(stylesheet);
         // The text is read in pieces under the token and the deadline of the policy, the same budget goes on to the compilation, so the deadline covers both
-        var budget = BudgetOf(_options.Security?.Build() ?? XPath.SecurityPolicy.Restricted, token);
+        var budget = BudgetOf(_options.Security?.Build() ?? SecurityPolicy.Restricted, token);
         return CompileText(global::Xslt.XPath.Security.LimitChecks.ReadToEnd(stylesheet, budget), baseUri, token, budget);
     }
 
@@ -149,6 +150,6 @@ public sealed class XsltCompiler
         return System.Text.RegularExpressions.Regex.Replace(text[..end], "\\s+encoding\\s*=\\s*(\"[^\"]*\"|'[^']*')", "") + text[end..];
     }
 
-    private static string RedactCompileError(string message, XPath.SecurityPolicy security, Uri baseUri) =>
+    private static string RedactCompileError(string message, SecurityPolicy security, Uri baseUri) =>
         new AccessScope(security, [baseUri.IsAbsoluteUri ? baseUri.AbsoluteUri : null]).Redact(message);
 }

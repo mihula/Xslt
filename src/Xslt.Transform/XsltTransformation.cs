@@ -10,8 +10,9 @@ using Xslt.Transform.Whitespace;
 using Xslt.XPath.Evaluation;
 using Xslt.XPath.Xdm;
 using Xslt.XPath;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>The state of one run of a compiled stylesheet: inputs, handlers and the result. Not thread-safe; create one per run.</summary>
 public sealed partial class XsltTransformation
@@ -198,7 +199,7 @@ public sealed partial class XsltTransformation
         };
         // The documents of a collection are stripped by the declarations of the package that calls collection().
         var strippedCollections = new Dictionary<(object, object), INode>();
-        Func<string?, ISequence?>? CollectionFor(Whitespace.SourceWhitespaceRules? packageRules)
+        Func<string?, ISequence?>? CollectionFor(global::Xslt.Transform.Whitespace.SourceWhitespaceRules? packageRules)
         {
             var source = CollectionResolver;
             if (source == null || packageRules == null) return source;
@@ -220,24 +221,24 @@ public sealed partial class XsltTransformation
             };
         }
 
-        var dynamicState = new Grouping.DynamicState(run);
-        DynamicContext NewGlobalContext(IItem? item, Whitespace.SourceWhitespaceRules? packageRules)
+        var dynamicState = new global::Xslt.Transform.Grouping.DynamicState(run);
+        DynamicContext NewGlobalContext(IItem? item, global::Xslt.Transform.Whitespace.SourceWhitespaceRules? packageRules)
         {
             var c = new DynamicContext(item);
             // One holder for the run; every copy shares it. With the loader of the XQuery engine (null, one static read, unless the host installed the engine). And the resolvers; still one allocation.
-            c.Host = HostServices.ForRun(new Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access),
-                run.DocumentResolver, CollectionFor(packageRules), Functions.PolicyTextResolver.Instance);
+            c.Host = HostServices.ForRun(new global::Xslt.Transform.Functions.FnTransformHook(_executable, policy, run, NestingDepth), new SecurityState(policy, xsltRun: true), RunLimits.For(policy.Limits, run.Budget), XQueryHookRegistry.ForRun(policy, run.Budget, run.Access),
+                run.DocumentResolver, CollectionFor(packageRules), global::Xslt.Transform.Functions.PolicyTextResolver.Instance);
             _ = c.CurrentDateTime; // fix "now" once: every cloned context copies it, so current-dateTime() is stable for the run
             c.SetVariable(CurrentHolder.VariableName, run.Current);
-            c.SetVariable(Text.RegexGroupHolder.VariableName, run.RegexGroups);
-            c.SetVariable(Functions.Defined.RunStateHolder.VariableName, new Functions.Defined.RunStateHolder(run));
-            c.SetVariable(Grouping.DynamicState.VariableName, dynamicState);   // current group, key indexes
+            c.SetVariable(global::Xslt.Transform.Text.RegexGroupHolder.VariableName, run.RegexGroups);
+            c.SetVariable(global::Xslt.Transform.Functions.Defined.RunStateHolder.VariableName, new global::Xslt.Transform.Functions.Defined.RunStateHolder(run));
+            c.SetVariable(global::Xslt.Transform.Grouping.DynamicState.VariableName, dynamicState);   // current group, key indexes
             c.SetVariable(RunHolder.VariableName, new RunHolder(run));
             if (extensionHost != null) c.SetVariable(XPath.Extensions.ExtensionRunHost.VariableName, extensionHost);
             return c;
         }
         var gc = NewGlobalContext(contextNode, null);
-        Text.RegexGroupHolder.Active = run.RegexGroups;
+        global::Xslt.Transform.Text.RegexGroupHolder.Active = run.RegexGroups;
         run.GlobalContext = gc;
         RunGlobalContext = gc;
 
@@ -247,11 +248,11 @@ public sealed partial class XsltTransformation
         {
             // A used package has no global context item: if it requires one (use="required"), that is an error (XTTE0590).
             foreach (var used in packageModels)
-                if (used.GlobalContextItem is { Use: Static.ContextItemUse.Required })
+                if (used.GlobalContextItem is { Use: global::Xslt.Transform.Static.ContextItemUse.Required })
                     throw new XsltDynamicException("XTTE0590", "A used package declares a required global context item, but a used package has none");
             var all = packageModels.Append(model).ToList();
-            run.PackageRuntimes = new Packages.PackageRuntime[all.Count];
-            foreach (var m in all) run.PackageRuntimes[m.Handle!.Index] = new Packages.PackageRuntime(m, ReferenceEquals(m, model) ? gc : NewGlobalContext(null, m.Whitespace));
+            run.PackageRuntimes = new global::Xslt.Transform.Packages.PackageRuntime[all.Count];
+            foreach (var m in all) run.PackageRuntimes[m.Handle!.Index] = new global::Xslt.Transform.Packages.PackageRuntime(m, ReferenceEquals(m, model) ? gc : NewGlobalContext(null, m.Whitespace));
             foreach (var m in all)
             {
                 var mgc = run.PackageRuntimes[m.Handle!.Index].GlobalContext;
@@ -377,7 +378,7 @@ public sealed partial class XsltTransformation
         {
             var ctx = new ExecContext(run, run.GlobalContext.WithFocus(contextNode, 1, 1), ModeNames.Default, null);
             if (g.Original is { } original)   // an overriding variable: $xsl:original is the value of the declaration it overrides
-                ctx.Bind(Packages.PackageLinker.OriginalName, new LazyValue(() => EvaluateGlobal(run, original, contextNode), "xsl:original"));
+                ctx.Bind(global::Xslt.Transform.Packages.PackageLinker.OriginalName, new LazyValue(() => EvaluateGlobal(run, original, contextNode), "xsl:original"));
             return g.Evaluate(ctx);
         }
         finally { holder.Value = saved; run.Tunnel = savedTunnel; }

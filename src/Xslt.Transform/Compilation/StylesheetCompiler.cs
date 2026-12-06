@@ -8,7 +8,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.Transform.Compilation;
 
 /// <summary>Drives one compilation: load modules, collect declarations, build the immutable model.</summary>
-internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.SecurityPolicy security)
+internal sealed class StylesheetCompiler(XsltCompilerOptions options, SecurityPolicy security)
 {
     public StylesheetModel Compile(Uri baseUri, Stream stylesheet)
     {
@@ -25,7 +25,7 @@ internal sealed class StylesheetCompiler(XsltCompilerOptions options, XPath.Secu
     }
 
     /// <summary>Pass 1: the names of the global variables and the stylesheet functions, so that every expression may refer to every global and call every function.</summary>
-    internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations, XPath.SecurityPolicy? security = null, string? principalBase = null)
+    internal static void DeclareNames(CompileContext cc, IEnumerable<Declaration> declarations, SecurityPolicy? security = null, string? principalBase = null)
     {
         if (cc.Options.EnableSchemaAwareness) Static.SchemaImports.Resolve(cc, declarations, security, principalBase);   // The schema components must be known before any expression is compiled
         foreach (var d in declarations)

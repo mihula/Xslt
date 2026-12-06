@@ -27,13 +27,13 @@ internal sealed record HostServices
     public IXQueryModuleLoader? XQueryLoader { get; init; }
 
     /// <summary>The variable resolution fallback of XQuery (global and external variables of a query module); null for XPath and XSLT.</summary>
-    public Func<Xdm.QName, DynamicContext, Xdm.ISequence?>? GlobalVariables { get; init; }
+    public Func<QName, DynamicContext, ISequence?>? GlobalVariables { get; init; }
 
     /// <summary>The resolver of <c>fn:doc</c> and friends; null: documents are loaded from the file system (see <c>DynamicContext.DocumentResolver</c>).</summary>
-    public Func<string, Xdm.INode?>? DocumentResolver { get; init; }
+    public Func<string, INode?>? DocumentResolver { get; init; }
 
     /// <summary>The resolver of <c>fn:collection</c>; null: no collections.</summary>
-    public Func<string?, Xdm.ISequence?>? CollectionResolver { get; init; }
+    public Func<string?, ISequence?>? CollectionResolver { get; init; }
 
     /// <summary>The host hook for <c>fn:serialize</c>; null: the default.</summary>
     public ISerializerHook? Serializer { get; init; }
@@ -51,14 +51,14 @@ internal sealed record HostServices
     public IFunctionItemResolver? FunctionItems { get; init; }
 
     /// <summary>Receives <c>fn:trace</c> output; null: discard.</summary>
-    public Action<string, Xdm.ISequence>? TraceHandler { get; init; }
+    public Action<string, ISequence>? TraceHandler { get; init; }
 
     /// <summary><see cref="Security"/> and <see cref="Limits"/> change together (invariant I4): the limits of a policy are only meaningful with its state.</summary>
     public HostServices WithSecurity(SecurityState? state, RunLimits? limits) => this with { Security = state, Limits = limits };
 
     /// <summary>One allocation for a whole run (no chain of <c>with</c>); <paramref name="xqueryLoader"/> is the loader of the XQuery engine when the host installed it.</summary>
     public static HostServices ForRun(ITransformHook? transform, SecurityState? state, RunLimits? limits, IXQueryModuleLoader? xqueryLoader = null,
-        Func<string, Xdm.INode?>? documentResolver = null, Func<string?, Xdm.ISequence?>? collectionResolver = null, IUnparsedTextResolver? unparsedText = null) =>
+        Func<string, INode?>? documentResolver = null, Func<string?, ISequence?>? collectionResolver = null, IUnparsedTextResolver? unparsedText = null) =>
         new() { Transform = transform, Security = state, Limits = limits, XQueryLoader = xqueryLoader, DocumentResolver = documentResolver, CollectionResolver = collectionResolver, UnparsedText = unparsedText };
 
     public bool Equals(HostServices? other) => ReferenceEquals(this, other);

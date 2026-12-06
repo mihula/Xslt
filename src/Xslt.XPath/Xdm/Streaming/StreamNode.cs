@@ -1,6 +1,9 @@
 using Xslt.XPath.Ast;
+using Xslt.XPath.Xdm.Streaming;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm.Streaming;
+namespace Xslt.Xdm;
 
 /// <summary>
 /// Lightweight handle onto a node of a <see cref="StreamingCursor"/>. See the design notes in StreamingCursor.cs for

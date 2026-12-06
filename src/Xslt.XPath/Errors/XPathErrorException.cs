@@ -1,6 +1,7 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// Root of every error that carries a W3C error code, in XPath, XQuery and XSLT: catch this to handle any of them by its code. The family:

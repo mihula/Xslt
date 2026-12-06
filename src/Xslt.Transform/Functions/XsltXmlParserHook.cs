@@ -26,13 +26,13 @@ internal sealed class XsltXmlParserHook : IXmlParserHook
     private static global::Xslt.XPath.Security.ExecutionBudget? BudgetOf(DynamicContext context, global::Xslt.XPath.Security.AccessScope? access) => context.Limits?.Budget ?? access?.Budget;
 
     /// <summary>The size limits that apply to the text itself: <c>MaxDocumentBytes</c> and <c>MaxStringLength</c> (a string longer than the limit already got past it).</summary>
-    private static void CheckText(global::Xslt.XPath.SecurityLimits? limits, string text)
+    private static void CheckText(global::Xslt.SecurityLimits? limits, string text)
     {
         if (limits == null) return;
         if (limits.MaxDocumentBytes is { } maxBytes && System.Text.Encoding.UTF8.GetByteCount(text) > maxBytes)
-            throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
+            throw global::Xslt.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxBytes} bytes (MaxDocumentBytes)");
         if (limits.MaxStringLength is { } maxChars && text.Length > maxChars)
-            throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxChars} characters (MaxStringLength)");
+            throw global::Xslt.SecurityPolicyException.LimitExceeded($"The XML text exceeds {maxChars} characters (MaxStringLength)");
     }
 
     public INode ParseXml(string text, string? baseUri, DynamicContext context)

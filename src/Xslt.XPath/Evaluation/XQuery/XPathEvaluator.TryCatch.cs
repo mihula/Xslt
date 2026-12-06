@@ -53,7 +53,7 @@ internal static partial class XPathEvaluator
     /// <summary>Static errors found while evaluating (an unknown function or prefix discovered lazily) are not dynamic errors and are not caught; errors raised by <c>fn:error</c> always are.</summary>
     private static bool IsCatchable(XPathErrorException ex) =>
         !ex.Data.Contains(GlobalInitializationErrorKey) &&
-        !(ex.ExplicitErrorName == null && Xslt.XPath.SecurityErrorCodes.IsSecurityCode(ex.ErrorCode)) &&   // XSEC*: policy and limit violations abort the run
+        !(ex.ExplicitErrorName == null && Xslt.SecurityErrorCodes.IsSecurityCode(ex.ErrorCode)) &&   // XSEC*: policy and limit violations abort the run
         (ex.ExplicitErrorName != null || !(ex is XPathStaticException || ex.ErrorCode.StartsWith("XPST", StringComparison.Ordinal) || ex.ErrorCode.StartsWith("XQST", StringComparison.Ordinal)));
 
     private static QName ErrorCodeOf(XPathErrorException ex) => ex.ErrorName;

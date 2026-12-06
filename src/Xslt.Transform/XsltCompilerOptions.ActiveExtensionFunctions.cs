@@ -1,6 +1,7 @@
 using Xslt.XPath;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>Compiler options for the XSLT integration of host extension functions.</summary>
 public sealed partial class XsltCompilerOptions

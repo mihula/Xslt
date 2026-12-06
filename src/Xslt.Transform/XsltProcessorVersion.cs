@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>
 /// The XSLT version whose rules the processor follows. This enum is the

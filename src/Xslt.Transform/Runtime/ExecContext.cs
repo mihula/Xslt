@@ -134,7 +134,7 @@ internal sealed class RunState
     public Dictionary<QName, ISequence>? Tunnel { get; set; }
 
     /// <summary>The frozen security policy of this run (message caps, path redaction, the <c>xsl:evaluate</c> switch). Null only before the run starts.</summary>
-    public global::Xslt.XPath.SecurityPolicy? Policy { get; set; }
+    public global::Xslt.SecurityPolicy? Policy { get; set; }
 
     private long _messages, _messageChars;
 
@@ -161,7 +161,7 @@ internal sealed class RunState
 
     /// <summary>True when <c>xsl:evaluate</c> is off, by the stylesheet's compiled options or by the policy of this run (a per-run policy can switch it off even if the compiler's allowed it).</summary>
     public bool DynamicEvaluationDisabled =>
-        Model.DynamicEvaluationDisabled || (Policy != null && !Policy.Features.HasFlag(global::Xslt.XPath.SecurityFeatures.DynamicEvaluation));
+        Model.DynamicEvaluationDisabled || (Policy != null && !Policy.Features.HasFlag(global::Xslt.SecurityFeatures.DynamicEvaluation));
 
     /// <summary>Redacts the host paths in a text that leaves the engine when the policy asks; the text itself otherwise.</summary>
     public string Redact(string text) => Policy is { Redaction.RedactPaths: true } ? Access.Redact(text) : text;
@@ -173,9 +173,9 @@ internal sealed class RunState
             // Opt-in caps on what a run may send to the host's message sink.
             var limits = p.Limits;
             if (limits.MaxMessages is { } maxMessages && ++_messages > maxMessages)
-                throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The run produced more than {maxMessages} messages (MaxMessages)");
+                throw global::Xslt.SecurityPolicyException.LimitExceeded($"The run produced more than {maxMessages} messages (MaxMessages)");
             if (limits.MaxMessageCharacters is { } maxChars && (_messageChars += text.Length) > maxChars)
-                throw global::Xslt.XPath.SecurityPolicyException.LimitExceeded($"The messages of the run exceed {maxChars} characters (MaxMessageCharacters)");
+                throw global::Xslt.SecurityPolicyException.LimitExceeded($"The messages of the run exceed {maxChars} characters (MaxMessageCharacters)");
             if (p.Redaction.RedactPaths) text = Access.Redact(text);
         }
         if (content != null) Transformation.MessageNodeHandler?.Invoke(content);

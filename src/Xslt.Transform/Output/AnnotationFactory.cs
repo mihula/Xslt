@@ -21,5 +21,5 @@ internal static class AnnotationFactory
     public static IResultSink Preserving(IResultSink inner, int contentDepth, ISchemaType? rootElementType) => new PreservingSink(inner, contentDepth, rootElementType);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void FreeTypedAttribute(TreeSink tree, Xslt.XPath.Xdm.QName name, string value, ISchemaType type) => ((AnnotatingTreeSink)tree).FreeTypedAttribute(name, value, type);
+    public static void FreeTypedAttribute(TreeSink tree, Xslt.Xdm.QName name, string value, ISchemaType type) => ((AnnotatingTreeSink)tree).FreeTypedAttribute(name, value, type);
 }

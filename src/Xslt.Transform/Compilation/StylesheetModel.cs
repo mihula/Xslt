@@ -27,7 +27,7 @@ internal sealed class StylesheetModel
     /// <summary>S9b: xsl:evaluate is switched off (<see cref="XsltCompilerOptions.AllowDynamicEvaluation"/>): evaluating it is XTDE3175 and the system property says "no".</summary>
     public bool DynamicEvaluationDisabled { get; init; }
     /// <summary>The schema components of a schema-aware compilation (the host's set plus the imported schemas); null for a basic compilation. <c>system-property('xsl:is-schema-aware')</c> is "yes" exactly when it is not null.</summary>
-    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; init; }   // an Xslt.Schema.XsdSchemaSet, typed as the XPath interface so that reading it does not load Xslt.Schema
+    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; init; }   // an Xslt.XsdSchemaSet, typed as the XPath interface so that reading it does not load Xslt.Schema
     /// <summary><c>input-type-annotations="strip"</c> was specified by a module of a schema-aware compilation: the type annotations of source documents are removed.</summary>
     public bool StripInputAnnotations { get => (_flags & 1) != 0; init => _flags = (byte)(value ? _flags | 1 : _flags & ~1); }
     // StripInputAnnotations and SchemaAware share one byte: a second bool field would grow every compiled model.

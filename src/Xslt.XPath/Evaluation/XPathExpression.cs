@@ -3,7 +3,8 @@ using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
 
 using Xslt.XPath.Evaluation;
-namespace Xslt.XPath;
+using Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// An XPath expression parsed and statically checked once. The instance is immutable and may be evaluated
@@ -40,9 +41,9 @@ public sealed class XPathExpression
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
-        Security.LimitChecks.ThrowIfCancelled(token);
+        XPath.Security.LimitChecks.ThrowIfCancelled(token);
         var ast = XPathParser.Parse(xpath, sc.Namespaces, sc.StrictQNameConstructor, sc.LanguageVersion, sc.MaxExpressionDepth, sc.Schema, token);
-        Security.LimitChecks.ThrowIfCancelled(token);
+        XPath.Security.LimitChecks.ThrowIfCancelled(token);
         var checker = new Checker(sc);
         checker.Check(ast, sc.VariableNames);
         return new XPathExpression(xpath, ast, sc, checker.UsesResources);
@@ -52,7 +53,7 @@ public sealed class XPathExpression
     /// As the token overload, polling an execution budget, which carries a token and a wall-clock deadline (<c>XSEC0004</c> / <c>XSEC0003</c>); null polls nothing.
     /// The stylesheet compiler (with the budget of the compilation) and <c>xsl:evaluate</c> (with the budget of the run) parse through it.
     /// </summary>
-    internal static XPathExpression Compile(string xpath, StaticContext? sc, Security.ExecutionBudget? budget)
+    internal static XPathExpression Compile(string xpath, StaticContext? sc, XPath.Security.ExecutionBudget? budget)
     {
         ArgumentNullException.ThrowIfNull(xpath);
         sc ??= StaticContext.Default;
@@ -122,13 +123,13 @@ public sealed class XPathExpression
 
         private static readonly HashSet<string> ResourceFunctionNames = ["doc", "doc-available", "unparsed-text", "unparsed-text-lines", "unparsed-text-available", "json-doc", "function-lookup", "load-xquery-module", "transform"];
 
-        private void NoteFunction(QName name) { if (name.Namespace == Functions.FunctionLibrary.FnNamespace && ResourceFunctionNames.Contains(name.Local)) UsesResources = true; }
+        private void NoteFunction(QName name) { if (name.Namespace == XPath.Functions.FunctionLibrary.FnNamespace && ResourceFunctionNames.Contains(name.Local)) UsesResources = true; }
 
         // vars == null: variable check disabled. Extending creates a new set.
         public void Check(Expr e, IReadOnlySet<QName>? vars)
         {
             // a residual deep tree ends in XSEC0002, not a stack overflow; a long left-deep chain (1+1+1+... within the parser's chain budget) is walked iteratively.
-            Xdm.StackGuard.CheckExpression();
+            XPath.Xdm.StackGuard.CheckExpression();
             if (SpineNext(e) != null && SpineLength(e) > SpineRecursionLimit) { CheckSpine(e, vars); return; }
             switch (e)
             {
@@ -141,7 +142,7 @@ public sealed class XPathExpression
                     foreach (var a in f.Args) Check(a, vars);
                     break;
                 case Sequence s: foreach (var i in s.Items) Check(i, vars); break;
-                case Ast.Range r: Check(r.From, vars); Check(r.To, vars); break;
+                case XPath.Ast.Range r: Check(r.From, vars); Check(r.To, vars); break;
                 case Binary b: Check(b.Left, vars); Check(b.Right, vars); break;
                 case SimpleMap m: Check(m.Left, vars); Check(m.Right, vars); break;
                 case Unary u: Check(u.Operand, vars); break;
@@ -187,7 +188,7 @@ public sealed class XPathExpression
                     Check(f.Primary, vars);
                     foreach (var p in f.Predicates) Check(p, vars);
                     break;
-                case Ast.Path p:
+                case XPath.Ast.Path p:
                     if (p.Start != null) Check(p.Start, vars);
                     foreach (var st in p.Steps)
                     {
@@ -239,8 +240,8 @@ public sealed class XPathExpression
             Treat t => t.Operand,
             Cast c => c.Operand,
             Castable ca => ca.Operand,
-            Ast.Path { Start: { } start } => start,
-            FunctionCall { Args: [var first, _], Name: { Local: "concat" } n } when n.Namespace == Functions.FunctionLibrary.FnNamespace => first,   // a || b || c is concat(concat(a, b), c)
+            XPath.Ast.Path { Start: { } start } => start,
+            FunctionCall { Args: [var first, _], Name: { Local: "concat" } n } when n.Namespace == XPath.Functions.FunctionLibrary.FnNamespace => first,   // a || b || c is concat(concat(a, b), c)
             _ => null,
         };
 
@@ -273,7 +274,7 @@ public sealed class XPathExpression
                     case Treat t: CheckItemType(t.Type); break;
                     case Cast c: CheckCastTarget(c.Target); break;
                     case Castable ca: CheckCastTarget(ca.Target); break;
-                    case Ast.Path p:
+                    case XPath.Ast.Path p:
                         foreach (var st in p.Steps)
                         {
                             if (st.Expression != null) Check(st.Expression, vars);

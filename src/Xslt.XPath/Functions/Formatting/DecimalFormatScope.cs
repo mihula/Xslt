@@ -23,7 +23,7 @@ internal static class DecimalFormatScope
     public static DecimalFormat Unnamed => Current.Value is { } d && d.TryGetValue("", out var f) ? f : DecimalFormat.Default;
 
     /// <summary>The named decimal format (FODF1280 when the name is invalid, its prefix undeclared, or no such format exists).</summary>
-    public static DecimalFormat Find(string lexicalName, Xslt.XPath.StaticNamespaces? namespaces)
+    public static DecimalFormat Find(string lexicalName, Xslt.StaticNamespaces? namespaces)
     {
         string s = lexicalName.Trim();
         string key;

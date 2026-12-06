@@ -12,7 +12,7 @@ namespace Xslt.Schema.Validation;
 /// The push-style validator state machine of XSD 1.0 (Part 1, chapter 3 validation rules and 5): it consumes
 /// <see cref="StartElement"/>, <see cref="NamespaceDeclaration"/>, <see cref="Attribute"/>, <see cref="Characters"/>, <see cref="EndElement"/> (plus comments and processing
 /// instructions that it passes through) and produces the assessed stream on an <see cref="IValidatedContentSink"/> and the <see cref="Result"/>.
-/// It is independent of any tree: <see cref="XsdValidator"/> drives it from an <see cref="XmlReader"/> or an <see cref="Xslt.XPath.Xdm.XdmNode"/> tree, the XSLT layer can drive it
+/// It is independent of any tree: <see cref="XsdValidator"/> drives it from an <see cref="XmlReader"/> or an <see cref="Xslt.Xdm.XdmNode"/> tree, the XSLT layer can drive it
 /// from a result sink.
 /// <para>
 /// The start tag is closed implicitly: the first <see cref="Characters"/>, <see cref="StartElement"/>, <see cref="EndElement"/>, <see cref="Comment"/> or

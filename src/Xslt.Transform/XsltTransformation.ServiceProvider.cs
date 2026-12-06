@@ -1,7 +1,8 @@
 using Xslt.Transform.Runtime;
 using Xslt.XPath.Extensions;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 public sealed partial class XsltTransformation
 {

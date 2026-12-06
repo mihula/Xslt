@@ -1,4 +1,6 @@
-namespace Xslt.Schema;
+using Xslt.Schema;
+
+namespace Xslt;
 
 public static partial class SchemaErrors
 {

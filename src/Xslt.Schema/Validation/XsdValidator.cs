@@ -3,7 +3,8 @@ using System.Xml.Linq;
 using Xslt.XPath.Xdm;
 
 using Xslt.Schema.Validation;
-namespace Xslt.Schema;
+using Xslt.Schema;
+namespace Xslt;
 
 /// <summary>
 /// Convenience drivers over <see cref="SchemaValidator"/>: (a) an <see cref="XmlReader"/>, <see cref="XDocument"/>, string or stream is validated and optionally built into an

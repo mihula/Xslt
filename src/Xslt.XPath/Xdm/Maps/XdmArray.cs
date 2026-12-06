@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>
 /// An XDM array (XPath 3.1 section 2.1.2): an immutable list of members, each a sequence (possibly empty or of several items).

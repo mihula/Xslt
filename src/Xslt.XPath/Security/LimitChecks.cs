@@ -159,7 +159,7 @@ internal static class LimitChecks
     /// One conversion is an uninterruptible step, so the cap is set where the slowest operation on a permitted value stays under a minute: at 1 M digits printing takes about 47 s and a multiplication under a second.
     /// Parsing is cheaper (1 M digits 0.7 s, growing by about n^1.5) and is guarded by <see cref="NumberLexical"/>.
     /// </remarks>
-    public static void IntegerProduct(Xdm.IAtomicValue a, Xdm.IAtomicValue b, long maxDigits)
+    public static void IntegerProduct(IAtomicValue a, IAtomicValue b, long maxDigits)
     {
         long bits = BitLength(a) + BitLength(b);
         long digits = (long)(bits * 0.30103);   // log10(2)
@@ -167,10 +167,10 @@ internal static class LimitChecks
         if (digits > cap) throw SecurityPolicyException.LimitExceeded($"An xs:integer of about {digits} digits exceeds the limit of {cap} (MaxStringLength, at most {MaxProductDigits})");
     }
 
-    private static long BitLength(Xdm.IAtomicValue v) => v switch
+    private static long BitLength(IAtomicValue v) => v switch
     {
-        Xdm.XsBigInteger bi => (long)bi.Value.GetBitLength(),
-        Xdm.XsInteger i => i.Value == long.MinValue ? 64 : 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)Math.Abs(i.Value)),
+        XsBigInteger bi => (long)bi.Value.GetBitLength(),
+        XsInteger i => i.Value == long.MinValue ? 64 : 64 - System.Numerics.BitOperations.LeadingZeroCount((ulong)Math.Abs(i.Value)),
         _ => 64,
     };
 

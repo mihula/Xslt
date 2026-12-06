@@ -1,6 +1,8 @@
 using System.Globalization;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>xs:string and the string types derived from it; <see cref="Type"/> tells which.</summary>
 public sealed class XsString : ItemBase, IAtomicValue

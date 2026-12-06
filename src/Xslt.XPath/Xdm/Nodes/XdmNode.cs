@@ -1,5 +1,7 @@
 using Xslt.XPath.Xdm.Nodes;
-namespace Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
+namespace Xslt.Xdm;
 
 /// <summary>Lightweight handle (document + index) onto a node of an <see cref="XdmDocument"/>. Equality is by (document, index).</summary>
 public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
@@ -69,7 +71,7 @@ public sealed class XdmNode : ItemBase, INode, IEquatable<XdmNode>
             : new XsUntypedAtomic(StringValue);
 
     /// <summary>The schema type annotation of this node, or null when it is not annotated (untyped: xs:untyped / xs:untypedAtomic).</summary>
-    internal Schema.ISchemaType? TypeAnnotation => Document.GetTypeAnnotation(Index);
+    internal XPath.Schema.ISchemaType? TypeAnnotation => Document.GetTypeAnnotation(Index);
 
     /// <summary>True when this element is nilled (xsi:nil="true" validated against a nillable declaration).</summary>
     public bool IsNilled => Document.IsNilled(Index);

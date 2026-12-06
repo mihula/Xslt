@@ -77,7 +77,7 @@ internal sealed class EvaluateInstruction : Instruction
     public static Instruction Compile(CompileContext cc, XElement el, Scope scope) => new EvaluateInstruction(cc, el, scope);
 
     private static FunctionLibrary BuildLibrary(FunctionLibrary full, Dictionary<(QName Name, int Arity), Functions.User.FunctionSlot> userFunctions,
-        XPath.ExtensionFunctionSet? hostFunctions)
+        ExtensionFunctionSet? hostFunctions)
     {
         var lib = FunctionLibrary.Default31.Clone();
         foreach (string local in AllowedFunctions)

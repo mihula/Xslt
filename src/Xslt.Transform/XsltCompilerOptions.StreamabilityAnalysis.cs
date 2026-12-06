@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>Compiler options of the streamability analysis.</summary>
 public sealed partial class XsltCompilerOptions

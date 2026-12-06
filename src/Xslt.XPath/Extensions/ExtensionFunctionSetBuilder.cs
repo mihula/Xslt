@@ -5,8 +5,9 @@ using Xslt.XPath.Extensions.Mapping;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Parsing;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// Collects host functions and produces an immutable <see cref="ExtensionFunctionSet"/>. A builder is not thread-safe; the set it builds is.
@@ -34,7 +35,7 @@ public sealed partial class ExtensionFunctionSetBuilder
     };
 
     private sealed record Pending(string Namespace, string Local, int Min, int Max, DelegatePlan? Plan, Func<ExtensionContext, ISequence[], ISequence>? Raw,
-        FunctionSignature? Signature, ExtensionFunctionOptions Options, Ast.SequenceType? ResultCheck);
+        FunctionSignature? Signature, ExtensionFunctionOptions Options, XPath.Ast.SequenceType? ResultCheck);
 
     private readonly List<Pending> _pending = [];
     // The duplicate check looks only at the registrations of the same (namespace, name): registering N functions stays linear.
@@ -152,7 +153,7 @@ public sealed partial class ExtensionFunctionSetBuilder
         return o;
     }
 
-    private static Ast.SequenceType ParseType(string display, string text) => TypeMapper.ParseValidated(display, text);
+    private static XPath.Ast.SequenceType ParseType(string display, string text) => TypeMapper.ParseValidated(display, text);
 
     private void CheckNamespace(string namespaceUri)
     {

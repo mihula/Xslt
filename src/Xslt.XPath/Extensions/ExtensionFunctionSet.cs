@@ -3,8 +3,9 @@ using System.Text;
 using Xslt.XPath.Extensions.Invoker;
 using Xslt.XPath.Functions;
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// The host functions a host exposes to XPath, XSLT and XQuery code: immutable and safe to share between threads and transformations. Build it

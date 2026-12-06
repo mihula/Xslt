@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>Compiler options for the nesting depth limits.</summary>
 public sealed partial class XsltCompilerOptions

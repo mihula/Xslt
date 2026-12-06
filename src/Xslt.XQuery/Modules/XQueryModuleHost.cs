@@ -23,7 +23,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
     private readonly IModuleResolver? _resolver;
     private readonly SecurityPolicy? _policy;
     private readonly ExecutionBudget? _budget;
-    private readonly XPath.ExtensionFunctionSet? _hostFunctions;
+    private readonly ExtensionFunctionSet? _hostFunctions;
     private readonly AccessScope? _scope;
 
     /// <param name="resolver">Finds the modules (trusted, outside the policy); null: location hints are read as files through the policy, and without a policy no module is found.</param>
@@ -37,7 +37,7 @@ internal sealed class XQueryModuleHost : IXQueryModuleLoader
     /// <param name="budget">The execution budget of the host's run, or null.</param>
     /// <param name="hostFunctions">The host extension functions a loaded module inherits (already restricted to those visible to dynamic code); null: none.</param>
     /// <param name="scope">The access scope of the host's run (an XSLT run, or the run a module was loaded in); null: the roots of the calling context.</param>
-    internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, XPath.ExtensionFunctionSet? hostFunctions, AccessScope? scope = null)
+    internal XQueryModuleHost(IModuleResolver? resolver, SecurityPolicy? security, ExecutionBudget? budget, ExtensionFunctionSet? hostFunctions, AccessScope? scope = null)
     {
         _scope = scope;
         _hostFunctions = hostFunctions;

@@ -34,4 +34,10 @@
 
   <!-- GenerateDocumentationFile and WarningsAsErrors=CS1591 are set in the four packable projects only: tools and tests are not documented. -->
 
+  <!-- The public data model lives in Xslt.Xdm (docs/namespace-plan.md). The repository's own projects (src, tests, tools) import it globally; this is a compile-time convenience
+       and changes no public API. The sample projects have their own Directory.Build.props and write the using line like any host. -->
+  <ItemGroup>
+    <Using Include="Xslt.Xdm" />
+  </ItemGroup>
+
 </Project>

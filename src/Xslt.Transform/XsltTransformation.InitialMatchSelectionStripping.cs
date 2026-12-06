@@ -1,7 +1,8 @@
 using Xslt.Transform.Whitespace;
 using Xslt.XPath.Xdm;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 public sealed partial class XsltTransformation
 {

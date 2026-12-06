@@ -1,6 +1,7 @@
 using Xslt.XPath;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>Lets a host (a test runner, an application using only the XPath library) switch on <c>fn:transform</c> for every XPath evaluation in the process.</summary>
 public static class XsltFnTransform
@@ -10,7 +11,7 @@ public static class XsltFnTransform
     /// <see cref="SecurityPolicy.Restricted"/>, which keeps <c>fn:transform</c> switched off (<c>XSEC0005</c>): the function works only where the host gave the evaluation a policy that allows it
     /// (<c>DynamicContext.Security</c>, <c>XQueryCompiler.Security</c>) or registered one with <see cref="Register(SecurityPolicy)"/>.
     /// </summary>
-    public static void Register() => Functions.FnTransformHook.RegisterDefault();
+    public static void Register() => Transform.Functions.FnTransformHook.RegisterDefault();
 
     /// <summary>
     /// Registers the XSLT engine as the process-wide <c>fn:transform</c> implementation and names the policy of an XPath or XQuery evaluation that carries none (replaces an earlier registration).
@@ -19,6 +20,6 @@ public static class XsltFnTransform
     public static void Register(SecurityPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        Functions.FnTransformHook.Register(policy);
+        Transform.Functions.FnTransformHook.Register(policy);
     }
 }

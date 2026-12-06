@@ -24,7 +24,7 @@ internal static class ErrorCodes
     public static void MarkUncatchable(Exception e) => Uncatchable.AddOrUpdate(e, e);
 
     public static bool IsCatchable(Exception e) =>
-        !(e is XPathErrorException x && XPath.SecurityErrorCodes.IsSecurityCode(x.ErrorCode))   // XSEC*: policy and limit violations abort the run
+        !(e is XPathErrorException x && SecurityErrorCodes.IsSecurityCode(x.ErrorCode))   // XSEC*: policy and limit violations abort the run
         && !Uncatchable.TryGetValue(e, out _);
 
     private static readonly ConditionalWeakTable<Exception, ISequence> Values = [];
@@ -117,7 +117,7 @@ internal sealed class MessageInstruction(XPathExpression? select, SequenceConstr
         public void Item(IItem item)
         {
             if (_depth == 0 && item is INode { Kind: NodeKind.Attribute or NodeKind.Namespace } n) inner.Text(n.StringValue);
-            else if (_depth == 0 && item is XdmFunctionItem) inner.Text(Xslt.XPath.Serialization31.Serializer31.Serialize(Seq.Of(item), new Xslt.XPath.Serialization31.SerializationParameters { Method = "adaptive" }));
+            else if (_depth == 0 && item is XdmFunctionItem) inner.Text(Xslt.XPath.Serialization31.Serializer31.Serialize(Seq.Of(item), new Xslt.SerializationParameters { Method = "adaptive" }));
             else inner.Item(item);
         }
     }

@@ -1,4 +1,6 @@
-namespace Xslt.XPath;
+using Xslt.XPath;
+
+namespace Xslt;
 
 /// <summary>Static namespace context used by the parser to resolve prefixes.</summary>
 public sealed class StaticNamespaces

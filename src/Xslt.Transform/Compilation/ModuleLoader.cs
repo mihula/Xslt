@@ -9,7 +9,7 @@ namespace Xslt.Transform.Compilation;
 /// declarations. Handles simplified stylesheets, xml:base, stylesheet whitespace stripping, <c>xsl:include</c> (declarations are
 /// inlined at the position of the include) and <c>xsl:import</c> (imported declarations get a lower import precedence).
 /// </summary>
-internal sealed class ModuleLoader(CompileContext cc, XPath.SecurityPolicy security)
+internal sealed class ModuleLoader(CompileContext cc, SecurityPolicy security)
 {
     private global::Xslt.XPath.Security.AccessScope _access = new(security, []);
     private readonly XsltCompilerOptions options = cc.Options;

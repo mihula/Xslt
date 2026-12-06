@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
 using Xslt.XPath.Ast;
 using Xslt.XPath.Evaluation;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>
 /// An XDM map (XPath 3.1 section 2.1.1): an immutable collection of entries from atomic keys to sequences. A map is a function item of

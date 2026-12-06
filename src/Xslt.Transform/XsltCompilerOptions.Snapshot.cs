@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 public sealed partial class XsltCompilerOptions
 {

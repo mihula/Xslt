@@ -1,7 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>Common base of xs:dateTime, xs:time and the xs:gXxx types (xs:date is <see cref="XsDate"/>).</summary>
 public abstract class XsTemporal : ItemBase, IAtomicValue

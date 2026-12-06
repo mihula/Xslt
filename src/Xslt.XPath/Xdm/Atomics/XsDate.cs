@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>
 /// xs:date. Proleptic Gregorian calendar; year 0 = 1 BCE (XML Schema 1.1 semantics, so "0000-01-01" is accepted).

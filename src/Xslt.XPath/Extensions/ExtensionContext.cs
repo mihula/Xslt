@@ -1,7 +1,8 @@
 using Xslt.XPath.Xdm;
 
 using Xslt.XPath.Extensions;
-namespace Xslt.XPath;
+using Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// What a host function may read of the evaluation: the focus and a few dynamic context values. A function receives it when its first
@@ -126,10 +127,10 @@ public sealed class ExtensionContext
     {
         var resolved = ResolveReadAccess(uri);
         try { return _host!.Access!.Open(resolved) ?? throw new FileNotFoundException($"'{resolved}' was not found or its scheme is not supported", resolved.ToString()); }
-        catch (Security.AccessDeniedException e) { throw SecurityPolicyException.Denied(e.Message); }
+        catch (XPath.Security.AccessDeniedException e) { throw SecurityPolicyException.Denied(e.Message); }
     }
 
-    private Security.AccessScope Authorize()
+    private XPath.Security.AccessScope Authorize()
     {
         if (!(_call?.Trusted ?? false))
             throw new XPathDynamicException(ExtensionErrorCodes.Denied, $"The extension function {FunctionName} is not registered as trusted and may not read resources through the engine");

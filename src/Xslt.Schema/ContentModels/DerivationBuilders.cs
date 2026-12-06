@@ -54,7 +54,7 @@ internal static class DerivationBuilders
             if (g.AttributeWildcard is not null) wildcards.Add(g.AttributeWildcard);
         }
 
-        var ownNames = new HashSet<Xslt.XPath.Xdm.QName>();
+        var ownNames = new HashSet<Xslt.Xdm.QName>();
         foreach (var u in explicitUses)
             if (!ownNames.Add(u.Declaration.Name))
                 res.Diagnostics.Add(new(ContentModelCodes.CtPropsDuplicateAttribute, $"Attribute '{u.Declaration.Name}' is used more than once", u));

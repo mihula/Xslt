@@ -1,5 +1,6 @@
 using Xslt.XPath.Security;
-namespace Xslt.XPath;
+using Xslt.XPath;
+namespace Xslt;
 
 /// <summary>How a DOCTYPE in a stylesheet, source or <c>document()</c> input is handled.</summary>
 public enum DtdMode
@@ -148,7 +149,7 @@ public sealed record SecurityLimits
     public int? MaxModuleCount { get; init; }
 
     /// <summary>
-    /// True when any limit other than the entity cap is set. Only then do the copies that <see cref="Xslt.XPath.DynamicContext"/> makes (focus, variables,
+    /// True when any limit other than the entity cap is set. Only then do the copies that <see cref="Xslt.DynamicContext"/> makes (focus, variables,
     /// function bodies) carry the policy: a copy costs a side-table entry, which the default path (no such limit) must not pay.
     /// </summary>
     internal bool HasEvaluationLimits =>

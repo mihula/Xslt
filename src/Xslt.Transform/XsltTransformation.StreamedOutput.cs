@@ -1,8 +1,9 @@
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Output;
 using Xslt.Transform.Serialization;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>T11: what <see cref="XsltTransformation.TransformTo(TextWriter)"/> did with the principal result.</summary>
 public sealed class StreamedTransformResult
@@ -27,7 +28,7 @@ public sealed partial class XsltTransformation
     /// the result as before (<see cref="ResultDocumentHandler"/>, or the file system for a <c>file:</c> URI). Without this property, an eligible
     /// result for a <c>file:</c> URI is still written to the file incrementally when no <see cref="ResultDocumentHandler"/> is set.
     /// </summary>
-    public Func<Uri, Xslt.XPath.Serialization31.SerializationParameters, TextWriter?>? ResultDocumentWriter { get; set; }
+    public Func<Uri, Xslt.SerializationParameters, TextWriter?>? ResultDocumentWriter { get; set; }
 
     /// <summary>
     /// Runs the transformation and writes the principal result to <paramref name="writer"/> with the stylesheet's serialization parameters. With
@@ -91,7 +92,7 @@ public sealed partial class XsltTransformation
     }
 
     /// <summary>The opener of a secondary result that can be serialized incrementally, or null (build the tree, then <see cref="ResultDocumentHandler"/> or the file).</summary>
-    internal Func<TextWriter>? StreamingResultDocumentOpener(Runtime.RunState run, Uri uri, OutputParameters p, bool v30)
+    internal Func<TextWriter>? StreamingResultDocumentOpener(Transform.Runtime.RunState run, Uri uri, OutputParameters p, bool v30)
     {
         if (!v30 || !run.Model.StreamingExecution || !StreamingResultSink.Eligibility(p, out _)) return null;
         if (ResultDocumentWriter is { } rdw && rdw(uri, ItemSerialization.ToSer31(p)) is { } writer) return () => writer;

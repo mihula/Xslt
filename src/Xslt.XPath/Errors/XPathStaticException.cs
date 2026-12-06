@@ -1,5 +1,7 @@
 
-namespace Xslt.XPath;
+using Xslt.XPath;
+
+namespace Xslt;
 
 /// <summary>
 /// Static (compile-time) XPath error. ErrorCode is the W3C code, e.g. XPST0003 (syntax), XPST0081 (unknown prefix).

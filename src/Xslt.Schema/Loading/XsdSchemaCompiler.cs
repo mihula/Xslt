@@ -2,7 +2,8 @@ using System.Xml;
 using System.Xml.Linq;
 
 using Xslt.Schema.Loading;
-namespace Xslt.Schema;
+using Xslt.Schema;
+namespace Xslt;
 
 /// <summary>
 /// Loads XSD 1.0 schema documents and compiles them into an immutable <see cref="XsdSchemaSet"/>. Usage: configure (<see cref="Security"/>,
@@ -55,7 +56,7 @@ public sealed class XsdSchemaCompiler
     /// <summary>Further whole-schema steps, run in order after the type completers.</summary>
     internal IList<ISchemaCompletionStep> CompletionSteps { get; } = [];
 
-    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.XPath.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
+    /// <summary>Reads the schema document at <paramref name="location"/> (a root document: its directory becomes readable for its own references; the read itself is checked by <see cref="Security"/> like any other, a network location needs <see cref="SchemaSecurityOptions.AllowNetwork"/> and an allowed host, <see cref="Xslt.FileAccessMode.Deny"/> denies it). A <see cref="Resolver"/> is trusted and tried first.</summary>
     public void Load(Uri location)
     {
         Xslt.XPath.Security.LimitChecks.ThrowIfCancelled(Cancellation);

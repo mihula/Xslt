@@ -1,4 +1,7 @@
-namespace Xslt.XPath.Xdm;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
+
+namespace Xslt.Xdm;
 
 /// <summary>Expanded QName. Equality uses namespace URI + local name only (prefix is informational).</summary>
 public readonly struct QName : IEquatable<QName>

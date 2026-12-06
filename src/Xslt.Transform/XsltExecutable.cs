@@ -1,19 +1,20 @@
 using Xslt.Transform.Compilation;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>A compiled stylesheet. Immutable and safe to share between threads; each run uses its own <see cref="XsltTransformation"/>.</summary>
 public sealed class XsltExecutable
 {
     internal StylesheetModel Model { get; }
 
-    internal XPath.SecurityPolicy Policy { get; }
+    internal SecurityPolicy Policy { get; }
     internal string? BaseUri { get; }
     /// <summary>The options the stylesheet was compiled with (the package resolver, for fn:transform), when known.</summary>
     internal XsltCompilerOptions? Options { get; init; }
-    internal bool HasDefaultInitialTemplate => Model.NamedTemplates.ContainsKey(new Xslt.XPath.Xdm.QName(XsltNs.Uri, "initial-template", "xsl"));
+    internal bool HasDefaultInitialTemplate => Model.NamedTemplates.ContainsKey(new Xslt.Xdm.QName(XsltNs.Uri, "initial-template", "xsl"));
 
-    internal XsltExecutable(StylesheetModel model, XPath.SecurityPolicy policy, string? baseUri) { Model = model; Policy = policy; BaseUri = baseUri; }
+    internal XsltExecutable(StylesheetModel model, SecurityPolicy policy, string? baseUri) { Model = model; Policy = policy; BaseUri = baseUri; }
 
     private StreamabilityReport? _streamability;
 
@@ -44,14 +45,14 @@ public sealed class XsltExecutable
         ArgumentNullException.ThrowIfNull(input);
         // The token also stops the parse of the input (a null budget, and so no polling, when it cannot be cancelled)
         var budget = XPath.Security.ExecutionBudget.Create(null, null, token);
-        var options = budget == null ? null : new XPath.Xdm.XdmTreeBuilderOptions { Budget = budget };
+        var options = budget == null ? null : new XdmTreeBuilderOptions { Budget = budget };
         input = XPath.Security.PollingStream.Wrap(input, token);   // one enormous text node, comment or attribute is a single read of the reader: poll the stream as well
-        var doc = baseUri == null ? XPath.Xdm.XdmTreeBuilder.Load(input, (string?)null, options) : XPath.Xdm.XdmTreeBuilder.Load(input, baseUri, options);
+        var doc = baseUri == null ? XdmTreeBuilder.Load(input, (string?)null, options) : XdmTreeBuilder.Load(input, baseUri, options);
         return Transform(doc.Root, token);
     }
 
     /// <summary>As <see cref="Transform(Uri, CancellationToken)"/> with <paramref name="input"/> (a node or any item) as the initial context item.</summary>
-    public XdmResult Transform(XPath.Xdm.IItem input, CancellationToken token = default)
+    public XdmResult Transform(IItem input, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(input);
         var t = CreateTransformation();

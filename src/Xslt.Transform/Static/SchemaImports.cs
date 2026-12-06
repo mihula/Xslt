@@ -90,19 +90,19 @@ internal static class SchemaImports
         }
     }
 
-    internal static Xslt.XPath.Xdm.QName? ResolveTypeName(XElement el, string text)
+    internal static Xslt.Xdm.QName? ResolveTypeName(XElement el, string text)
     {
         if (text.StartsWith("Q{", StringComparison.Ordinal))
         {
             int close = text.IndexOf('}');
-            return close < 0 || !XsltNs.IsNCName(text[(close + 1)..]) ? null : new Xslt.XPath.Xdm.QName(text[2..close].Trim(), text[(close + 1)..]);
+            return close < 0 || !XsltNs.IsNCName(text[(close + 1)..]) ? null : new Xslt.Xdm.QName(text[2..close].Trim(), text[(close + 1)..]);
         }
         int colon = text.IndexOf(':');
         string prefix = colon < 0 ? "" : text[..colon], local = colon < 0 ? text : text[(colon + 1)..];
         if (!XsltNs.IsNCName(local) || (colon >= 0 && !XsltNs.IsNCName(prefix))) return null;
-        if (colon < 0) return new Xslt.XPath.Xdm.QName(DefaultTypeNamespace(el), local);
+        if (colon < 0) return new Xslt.Xdm.QName(DefaultTypeNamespace(el), local);
         var ns = el.GetNamespaceOfPrefix(prefix);
-        return ns == null || ns.NamespaceName.Length == 0 ? null : new Xslt.XPath.Xdm.QName(ns.NamespaceName, local, prefix);
+        return ns == null || ns.NamespaceName.Length == 0 ? null : new Xslt.Xdm.QName(ns.NamespaceName, local, prefix);
     }
 
     /// <summary>An unprefixed type name is in the namespace of the effective <c>[xsl:]xpath-default-namespace</c>, if there is one (XSLT 2.0 19.2.1.2).</summary>

@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>
 /// T9: what the streaming executor did during one transformation. The differential gate of the conformance runner

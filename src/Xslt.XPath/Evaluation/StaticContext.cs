@@ -4,7 +4,8 @@ using Xslt.XPath.Schema;
 using Xslt.XPath.Xdm;
 
 using Xslt.XPath.Evaluation;
-namespace Xslt.XPath;
+using Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// Static evaluation context: namespace bindings, function library, base URI, default collation and

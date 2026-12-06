@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>Compiler option "must stream or fail".</summary>
 public sealed partial class XsltCompilerOptions

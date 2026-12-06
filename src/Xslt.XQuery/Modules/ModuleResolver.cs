@@ -1,7 +1,8 @@
 using Xslt.XPath.Security;
 using Xslt.XPath;
+using Xslt.XQuery;
 
-namespace Xslt.XQuery;
+namespace Xslt;
 
 /// <summary>The text of one query module and where it came from (its location is the base URI for its own relative location hints and its identity in the module cache).</summary>
 public sealed class XQueryModuleSource(string text, string? location)

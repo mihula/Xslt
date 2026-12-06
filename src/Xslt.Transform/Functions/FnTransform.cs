@@ -19,7 +19,7 @@ namespace Xslt.Transform.Functions;
 /// <c>stylesheet-location</c>, <c>base-output-uri</c>, the base URIs of <c>stylesheet-node</c>, <c>source-node</c> and <c>global-context-item</c>) and the static base URI of the call
 /// resolve relative references and name things; none of them creates or widens a root.
 /// </remarks>
-internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPolicy? runSecurity = null, Runtime.RunState? run = null, int depth = 0, XPath.SecurityPolicy? fallback = null) : ITransformHook
+internal sealed class FnTransformHook(XsltExecutable? parent, SecurityPolicy? runSecurity = null, Runtime.RunState? run = null, int depth = 0, SecurityPolicy? fallback = null) : ITransformHook
 {
     private const string Fn = "fn:transform";
 
@@ -27,12 +27,12 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
     public static void RegisterDefault() => TransformHookRegistry.Default ??= new FnTransformHook(null);
 
     /// <summary>Installs the process-wide hook with <paramref name="fallback"/> as the policy of an evaluation that carries none (replaces an earlier installation).</summary>
-    public static void Register(XPath.SecurityPolicy fallback) => TransformHookRegistry.Default = new FnTransformHook(null, fallback: fallback);
+    public static void Register(SecurityPolicy fallback) => TransformHookRegistry.Default = new FnTransformHook(null, fallback: fallback);
 
     public ISequence Transform(XdmMap options, DynamicContext c)
     {
         // An evaluation that carries no policy (a host-evaluated XPath or XQuery context) gets the policy the host registered, else Restricted, which switches fn:transform off. There is no silent Legacy.
-        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? fallback ?? XPath.SecurityPolicy.Restricted;
+        var policy = runSecurity ?? c.Security ?? parent?.Policy ?? fallback ?? SecurityPolicy.Restricted;
         // The switch, the nesting bound and the shared budget come before anything of the options is looked at. XSEC* errors are never recoverable.
         if (!policy.Features.HasFlag(SecurityFeatures.FnTransform)) throw SecurityPolicyException.FeatureDisabled("fn:transform is disabled by the security policy");
         if (policy.Limits.MaxNestedTransforms is { } maxNested && depth >= maxNested) throw SecurityPolicyException.LimitExceeded($"fn:transform is nested deeper than {maxNested} levels (MaxNestedTransforms)");
@@ -101,7 +101,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
 
     // ------------------------------------------------------------------ the function
 
-    private ISequence Run(XdmMap o, DynamicContext c, XPath.SecurityPolicy policy, ExecutionBudget? budget, AccessScope access)
+    private ISequence Run(XdmMap o, DynamicContext c, SecurityPolicy policy, ExecutionBudget? budget, AccessScope access)
     {
         // ---- option validation
         decimal version = 3.0m;
@@ -271,7 +271,7 @@ internal sealed class FnTransformHook(XsltExecutable? parent, XPath.SecurityPoli
 
     // ------------------------------------------------------------------ compiling the stylesheet
 
-    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams, XPath.SecurityPolicy security, AccessScope access)
+    private (XsltExecutable Executable, string? Base) Compile(XdmMap o, DynamicContext c, string? staticBase, string? stylesheetBase, List<(QName Name, ISequence Value)>? staticParams, SecurityPolicy security, AccessScope access)
     {
         string? location = StringOpt(o, "stylesheet-location") ?? StringOpt(o, "package-location");
         var node = Opt(o, "stylesheet-node") ?? Opt(o, "package-node");
@@ -392,7 +392,7 @@ internal sealed class NestedCompilation(DynamicContext caller, AccessScope acces
     public static NestedCompilation? Of(XsltCompilerOptions options) => options.StylesheetResolver?.Target as NestedCompilation;
 
     /// <summary>The roots of the caller under <paramref name="policy"/> for a nested compilation, else null (the compilation has roots of its own).</summary>
-    public static AccessScope? ScopeOf(XsltCompilerOptions options, XPath.SecurityPolicy policy) => Of(options)?.Access.Under(policy);
+    public static AccessScope? ScopeOf(XsltCompilerOptions options, SecurityPolicy policy) => Of(options)?.Access.Under(policy);
 
     /// <summary>Opens a stylesheet module: a local file first, then whatever the calling context's document resolver knows. Null when it cannot be read or may not be read.</summary>
     public Stream? Open(Uri uri)

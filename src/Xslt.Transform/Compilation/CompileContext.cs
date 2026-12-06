@@ -80,7 +80,7 @@ internal sealed class CompileContext
     public int MaxExpressionDepth { get; }
 
     /// <summary>The schema components in scope for every expression (the host's <see cref="XsltCompilerOptions.SchemaSet"/> plus the <c>xsl:import-schema</c> declarations); null unless schema awareness is on.</summary>
-    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; set; }   // an Xslt.Schema.XsdSchemaSet; typed as the XPath interface so that reading it does not load Xslt.Schema
+    public global::Xslt.XPath.Schema.ISchemaContext? SchemaSet { get; set; }   // an Xslt.XsdSchemaSet; typed as the XPath interface so that reading it does not load Xslt.Schema
 
     /// <summary>A module of a schema-aware compilation says <c>input-type-annotations="strip"</c>.</summary>
     public bool StripInputAnnotations { get; set; }
@@ -88,11 +88,11 @@ internal sealed class CompileContext
     /// <summary>The instructions that carry a <c>type</c> attribute, checked against the schema components once they are known.</summary>
     public List<XElement>? TypeAttributeUses { get; set; }
 
-    public CompileContext(XsltCompilerOptions options, global::Xslt.XPath.SecurityPolicy? policy = null)
+    public CompileContext(XsltCompilerOptions options, global::Xslt.SecurityPolicy? policy = null)
     {
         Options = options;
         MaxExpressionDepth = policy?.Limits.MaxExpressionDepth is { } policyDepth ? Math.Min(options.MaxExpressionDepth, policyDepth) : options.MaxExpressionDepth;
-        DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.XPath.SecurityFeatures.DynamicEvaluation));
+        DynamicEvaluationAllowed = options.AllowDynamicEvaluation && (policy == null || policy.Features.HasFlag(global::Xslt.SecurityFeatures.DynamicEvaluation));
         StaticFunctions = XsltFunctions.CreateStaticLibrary(options.ProcessorVersion);
         Functions = XsltFunctions.CreateLibrary(options.ProcessorVersion);
         Formatting.FormattingFunctions.Register(Functions, DecimalFormats);

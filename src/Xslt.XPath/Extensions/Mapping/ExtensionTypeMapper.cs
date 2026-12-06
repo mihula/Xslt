@@ -1,6 +1,7 @@
 using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath;
+namespace Xslt;
 
 /// <summary>
 /// Maps a .NET type of the host (a record, a POCO, an enum) to one XDM item and back, so host functions can use it as parameter and result type

@@ -314,7 +314,7 @@ internal static class DateFormatter
 
     // ---------------------------------------------------------------- calendar arithmetic
 
-    private static long Days(Fields f) => Xslt.XPath.Xdm.XsDate.DaysFromCivil(f.Year, f.Month, f.Day);
+    private static long Days(Fields f) => Xslt.Xdm.XsDate.DaysFromCivil(f.Year, f.Month, f.Day);
 
     /// <summary>ISO day of the week: Monday is 1, Sunday is 7.</summary>
     private static int IsoDayOfWeek(Fields f)
@@ -323,11 +323,11 @@ internal static class DateFormatter
         return (int)(((days % 7) + 7 + 3) % 7) + 1;
     }
 
-    private static int DayOfYear(Fields f) => (int)(Days(f) - Xslt.XPath.Xdm.XsDate.DaysFromCivil(f.Year, 1, 1)) + 1;
+    private static int DayOfYear(Fields f) => (int)(Days(f) - Xslt.Xdm.XsDate.DaysFromCivil(f.Year, 1, 1)) + 1;
 
     private static (long Year, int Month, int Day) Civil(long days)
     {
-        Xslt.XPath.Xdm.XsDate.CivilFromDays(days, out long y, out int m, out int d);
+        Xslt.Xdm.XsDate.CivilFromDays(days, out long y, out int m, out int d);
         return (y, m, d);
     }
 
@@ -335,7 +335,7 @@ internal static class DateFormatter
     {
         long thursday = Days(f) + (4 - IsoDayOfWeek(f));
         var (y, _, _) = Civil(thursday);
-        return (int)((thursday - Xslt.XPath.Xdm.XsDate.DaysFromCivil(y, 1, 1)) / 7) + 1;
+        return (int)((thursday - Xslt.Xdm.XsDate.DaysFromCivil(y, 1, 1)) / 7) + 1;
     }
 
     /// <summary>
@@ -357,7 +357,7 @@ internal static class DateFormatter
 
     private static long FirstWeekStart(long year, int month)
     {
-        long first = Xslt.XPath.Xdm.XsDate.DaysFromCivil(year, month, 1);
+        long first = Xslt.Xdm.XsDate.DaysFromCivil(year, month, 1);
         int dow = (int)(((first % 7) + 7 + 3) % 7) + 1;      // ISO day of week of the first of the month
         long firstThursday = first + (4 - dow + 7) % 7;
         return firstThursday - 3;

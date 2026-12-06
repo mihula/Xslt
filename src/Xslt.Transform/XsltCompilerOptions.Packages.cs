@@ -1,4 +1,6 @@
-namespace Xslt.Transform;
+using Xslt.Transform;
+
+namespace Xslt;
 
 /// <summary>A package that <see cref="XsltCompilerOptions.PackageResolver"/> offers to an <c>xsl:use-package</c> declaration (XSLT 3.0).</summary>
 /// <param name="Name">The package name: the <c>name</c> attribute of its <c>xsl:package</c> element.</param>

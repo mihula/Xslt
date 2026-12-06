@@ -124,7 +124,7 @@ internal sealed class DecimalFormats
     }
 
     /// <summary>The decimal format named by the lexical QName (null: the unnamed one); XTDE1280 when it does not exist.</summary>
-    public DecimalFormat Get(string? lexicalName, Xslt.XPath.StaticNamespaces? namespaces, string errorCode = "XTDE1280")
+    public DecimalFormat Get(string? lexicalName, Xslt.StaticNamespaces? namespaces, string errorCode = "XTDE1280")
     {
         if (lexicalName == null) return _resolved[UnnamedKey];
         string s = lexicalName.Trim();

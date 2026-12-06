@@ -1,6 +1,8 @@
 using System.Collections;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>XDM sequence. Always flat; never contains a nested sequence. Items are themselves singleton sequences.</summary>
 public interface ISequence : IEnumerable<IItem>

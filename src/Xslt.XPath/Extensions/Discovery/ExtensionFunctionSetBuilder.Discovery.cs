@@ -3,8 +3,9 @@ using System.Reflection;
 using System.Text;
 using Xslt.XPath.Extensions.Discovery;
 using Xslt.XPath.Extensions.Invoker;
+using Xslt.XPath;
 
-namespace Xslt.XPath;
+namespace Xslt;
 
 // Method and type registration. Everything here is opt-in and lazy: reflection happens only when the host calls one of these members;
 // Build() and the default path never see it. The engine never creates objects: instances are passed in, supplied by a host factory, or

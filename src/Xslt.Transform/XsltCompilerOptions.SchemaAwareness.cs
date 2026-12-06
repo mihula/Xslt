@@ -1,6 +1,7 @@
 using Xslt.Schema;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>Compiler options for static schema awareness. Everything here is opt-in: with <see cref="EnableSchemaAwareness"/> false the processor behaves as a basic (non-schema-aware) one.</summary>
 public sealed partial class XsltCompilerOptions

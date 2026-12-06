@@ -1,7 +1,8 @@
 using Xslt.Transform.Serialization;
 using Xslt.XPath.Xdm;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>A result tree (a document node) together with the serialization parameters that apply to it.</summary>
 public sealed class XdmResult
@@ -26,9 +27,9 @@ public sealed class XdmResult
     /// <summary>
     /// The effective serialization parameters of this result (the stylesheet's <c>xsl:output</c> with its defaults resolved: an unspecified method reads as <c>xml</c>, an unspecified
     /// <c>omit-xml-declaration</c> as false) as the one public parameter type of the library. A new object on every call: changing it changes nothing; pass it to
-    /// <see cref="Serialize(Xslt.XPath.Serialization31.SerializationParameters)"/> to serialize with a changed copy.
+    /// <see cref="Serialize(Xslt.SerializationParameters)"/> to serialize with a changed copy.
     /// </summary>
-    public Xslt.XPath.Serialization31.SerializationParameters Serialization => ItemSerialization.ToSer31(Output);
+    public Xslt.SerializationParameters Serialization => ItemSerialization.ToSer31(Output);
 
     /// <summary>
     /// The items the invocation delivered before they were wrapped in <see cref="Document"/>: the result of the initial function
@@ -70,7 +71,7 @@ public sealed class XdmResult
     private void Write(OutputParameters parameters, TextWriter writer)
     {
         ThrowIfStreamed();
-        if (SerializedLimit is { } limit && parameters.Indent) writer = new Output.LimitedTextWriter(writer, limit);   // only indentation adds text that the tree count cannot see; no wrapper (no allocation) otherwise
+        if (SerializedLimit is { } limit && parameters.Indent) writer = new Transform.Output.LimitedTextWriter(writer, limit);   // only indentation adds text that the tree count cannot see; no wrapper (no allocation) otherwise
         if (ItemMode && ResultSequence != null) ItemSerialization.Write(ResultSequence, parameters, writer);
         else if (parameters.IsItemMethod) ItemSerialization.Write(XdmSequence.Of(Root), parameters, writer);
         else if (Events != null) Serializer.Write(Events, parameters, writer);
@@ -78,7 +79,7 @@ public sealed class XdmResult
     }
 
     /// <summary>Serializes with explicit parameters (for example without the XML declaration).</summary>
-    public string Serialize(Xslt.XPath.Serialization31.SerializationParameters parameters)
+    public string Serialize(Xslt.SerializationParameters parameters)
     {
         ArgumentNullException.ThrowIfNull(parameters);
         return Serialize(ItemSerialization.FromSer31(parameters));

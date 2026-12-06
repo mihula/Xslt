@@ -1,6 +1,7 @@
 using Xslt.XPath;
+using Xslt.XQuery;
 
-namespace Xslt.XQuery;
+namespace Xslt;
 
 /// <summary>
 /// Host installation point of the XQuery engine, mirroring <c>TransformHookRegistry</c>. <c>Xslt.Transform</c> does not reference this project; a host that wants

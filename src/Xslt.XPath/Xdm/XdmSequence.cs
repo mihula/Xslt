@@ -1,8 +1,10 @@
 using System.Buffers;
 using System.Collections;
 using System.Runtime.CompilerServices;
+using Xslt.XPath.Xdm;
+using Xslt.XPath;
 
-namespace Xslt.XPath.Xdm;
+namespace Xslt.Xdm;
 
 /// <summary>
 /// High-performance value-type XDM sequence. Representation: empty (default), a single item, or a slice

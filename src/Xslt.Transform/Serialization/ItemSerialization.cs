@@ -39,9 +39,9 @@ internal static class ItemSerialization
     }
 
     /// <summary>The parameters of the shared serializer for the given XSLT output definition.</summary>
-    internal static Ser31.SerializationParameters ToSer31(OutputParameters p)
+    internal static SerializationParameters ToSer31(OutputParameters p)
     {
-        var r = new Ser31.SerializationParameters
+        var r = new SerializationParameters
         {
             Method = p.Method,
             AllowDuplicateNames = p.AllowDuplicateNames,
@@ -88,11 +88,11 @@ internal static class ItemSerialization
     }
 
     /// <summary>
-    /// The XSLT output definition for parameters that a host passes through the public <see cref="Ser31.SerializationParameters"/>. Everything the host's object holds is taken as specified
+    /// The XSLT output definition for parameters that a host passes through the public <see cref="SerializationParameters"/>. Everything the host's object holds is taken as specified
     /// (the class cannot say "absent"; the lossy exceptions are the item separator, <c>version</c> and <c>html-version</c>, which count as specified only when set), so the
     /// automatic choice of the output method from the shape of the result tree does not apply: the class default <c>xml</c> is an explicit <c>xml</c>.
     /// </summary>
-    internal static OutputParameters FromSer31(Ser31.SerializationParameters p) => new()
+    internal static OutputParameters FromSer31(SerializationParameters p) => new()
     {
         MethodRaw = p.Method,
         VersionRaw = p.HasVersion ? p.Version : null,

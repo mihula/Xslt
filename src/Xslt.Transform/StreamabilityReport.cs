@@ -3,8 +3,9 @@ using System.Xml.Linq;
 using Xslt.Transform.Compilation;
 using Xslt.Transform.Streaming.Analysis;
 using Xslt.Transform.Streaming.Execution;
+using Xslt.Transform;
 
-namespace Xslt.Transform;
+namespace Xslt;
 
 /// <summary>The streamability verdict of one construct of a stylesheet (XSLT 3.0 section 19).</summary>
 public enum StreamabilityVerdict
