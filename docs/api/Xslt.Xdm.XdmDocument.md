@@ -23,7 +23,7 @@ The base URI of the document node; null when unknown.
 ### `EntityBaseUris`
 
 ```
-public IReadOnlyDictionary<int, string>? EntityBaseUris { get; internal set; }
+public IReadOnlyDictionary<int, string>? EntityBaseUris { get; }
 ```
 
 Elements read from an external entity, by node index: the entity's URI is their base URI (before any xml:base); null when there are none.

@@ -273,7 +273,7 @@ Throws XTDE3365 unless `n` is the current node of this cursor and has not been c
 public IEnumerable<StreamNode> Select(string path);
 ```
 
-Lazily yields, in document order, the nodes that the simple location path `path` selects (for example `//order[@status='open']/@id`), reading the document once and skipping subtrees that cannot contribute. The cursor sits on each yielded element while it is current, so cursor accessors ([`StreamingCursor.GetAttribute()`](#m-getattribute-string-string), [`StreamingCursor.Depth`](#m-depth)) work inside the loop. Only the streamable subset is accepted: axes child, descendant, descendant-or-self, self and a final attribute step; predicates `[@a]`, `[@a='literal']` and `and` of those; at most 63 steps. Anything else is rejected with XTSE3430 when this method is called. Do not move the cursor yourself while enumerating.
+Lazily yields, in document order, the nodes that the simple location path `path` selects (for example `//order[@status='open']/@id`), reading the document once and skipping subtrees that cannot contribute. The cursor sits on each yielded element while it is current, so cursor accessors ([`StreamingCursor.GetAttribute(String, String)`](#m-getattribute-string-string), [`StreamingCursor.Depth`](#m-depth)) work inside the loop. Only the streamable subset is accepted: axes child, descendant, descendant-or-self, self and a final attribute step; predicates `[@a]`, `[@a='literal']` and `and` of those; at most 63 steps. Anything else is rejected with XTSE3430 when this method is called. Do not move the cursor yourself while enumerating.
 
 <a id="m-skip"></a>
 ### `Skip()`

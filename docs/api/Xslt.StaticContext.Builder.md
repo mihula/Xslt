@@ -152,7 +152,7 @@ Sets the XPath 2.0 rule for the constructor function `xs:QName(x)`: a string ope
 public StaticContext.Builder VariableNames(IReadOnlySet<QName> names);
 ```
 
-Declares the statically known variables as a ready-made set that is used as is (not copied), so that many contexts can share a persistent set instead of each holding a copy (so a chain of n local variables does not cost n sets of up to n names). Variables added with [`Builder.AddVariable()`](#m-addvariable-qname) are added on top.
+Declares the statically known variables as a ready-made set that is used as is (not copied), so that many contexts can share a persistent set instead of each holding a copy (so a chain of n local variables does not cost n sets of up to n names). Variables added with [`Builder.AddVariable(QName)`](#m-addvariable-qname) are added on top.
 
 <a id="m-withoutpredeclaredprefix-string"></a>
 ### `WithoutPredeclaredPrefix(string)`

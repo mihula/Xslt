@@ -266,7 +266,7 @@ Runs the transformation; cancelling `cancellationToken` aborts it with XSEC0004 
 public StreamedTransformResult TransformTo(Stream stream);
 ```
 
-Like [`XsltTransformation.TransformTo()`](#m-transformto-textwriter), encoding the result into `stream` with the `encoding` of the serialization parameters (UTF-8 without byte order mark by default). The stream is flushed, not closed.
+Like [`XsltTransformation.TransformTo(TextWriter)`](#m-transformto-textwriter), encoding the result into `stream` with the `encoding` of the serialization parameters (UTF-8 without byte order mark by default). The stream is flushed, not closed.
 
 <a id="m-transformto-textwriter"></a>
 ### `TransformTo(TextWriter)`

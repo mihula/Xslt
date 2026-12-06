@@ -12,5 +12,5 @@ What to do when two template rules of equal import precedence and priority match
 
 | Name | Value | Description |
 | --- | --- | --- |
-| <a id="m-fail"></a>`Fail` | 1 | Raise the dynamic error XTRE0540. |
 | <a id="m-uselast"></a>`UseLast` | 0 | Recover by choosing the rule that occurs last in the stylesheet (the default; XSLT 3.0 also uses it for a mode that does not say otherwise). Modes that declare `on-multiple-match="fail"` still fail. |
+| <a id="m-fail"></a>`Fail` | 1 | Raise the dynamic error XTRE0540. |

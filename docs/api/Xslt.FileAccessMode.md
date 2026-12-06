@@ -12,6 +12,6 @@ Which local files may be read or written.
 
 | Name | Value | Description |
 | --- | --- | --- |
-| <a id="m-baserelative"></a>`BaseRelative` | 1 | Only below the base directories (see docs/security.md) and the explicitly allowed directories. The default. |
 | <a id="m-deny"></a>`Deny` | 0 | No access. |
+| <a id="m-baserelative"></a>`BaseRelative` | 1 | Only below the base directories (see docs/security.md) and the explicitly allowed directories. The default. |
 | <a id="m-unrestricted"></a>`Unrestricted` | 2 | Any local path. |

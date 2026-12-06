@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XPath` | [API reference](README.md)
 public abstract class ExtensionTypeMapper<T>
 ```
 
-Maps a .NET type of the host (a record, a POCO, an enum) to one XDM item and back, so host functions can use it as parameter and result type (also as `T?`, `T[]`, `IEnumerable<T>`, `List<T>`). Register an instance with [`ExtensionFunctionSetBuilder.AddTypeMapper()`](Xslt.ExtensionFunctionSetBuilder.md#m-addtypemapper-t-extensiontypemapper-t) before the functions that use the type; the engine never creates a mapper or a `T` by itself. The declared item type is enforced by the function conversion rules before [`ExtensionTypeMapper.FromItem()`](#m-fromitem-iitem) runs and the produced item should match it. Exceptions thrown by a mapper become `XEXT0001` like any host failure.
+Maps a .NET type of the host (a record, a POCO, an enum) to one XDM item and back, so host functions can use it as parameter and result type (also as `T?`, `T[]`, `IEnumerable<T>`, `List<T>`). Register an instance with [``` ExtensionFunctionSetBuilder.AddTypeMapper(ExtensionTypeMapper<``0>) ```](Xslt.ExtensionFunctionSetBuilder.md#m-addtypemapper-t-extensiontypemapper-t) before the functions that use the type; the engine never creates a mapper or a `T` by itself. The declared item type is enforced by the function conversion rules before [`ExtensionTypeMapper.FromItem(IItem)`](#m-fromitem-iitem) runs and the produced item should match it. Exceptions thrown by a mapper become `XEXT0001` like any host failure.
 
 ## Constructors
 

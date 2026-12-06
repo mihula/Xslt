@@ -18,7 +18,7 @@ Implemented in this API by [`ItemBase`](Xslt.Xdm.ItemBase.md), [`NamespaceNode`]
 ### `Count`
 
 ```
-public abstract int Count { get; }
+int Count { get; }
 ```
 
 The number of items.
@@ -27,7 +27,7 @@ The number of items.
 ### `IsEmpty`
 
 ```
-public virtual bool IsEmpty { get; }
+bool IsEmpty { get; }
 ```
 
 True when the sequence has no items.
@@ -36,7 +36,7 @@ True when the sequence has no items.
 ### `this[int]`
 
 ```
-public abstract IItem this[int index] { get; }
+IItem this[int index] { get; }
 ```
 
 The item at the 0-based position.

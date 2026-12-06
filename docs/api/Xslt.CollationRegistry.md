@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XPath` | [API reference](README.md)
 public sealed class CollationRegistry
 ```
 
-The collations known to an XPath/XSLT processor, looked up by URI. [`CollationRegistry.Default`](#m-default) holds the built-in collations (codepoint, html-ascii-case-insensitive, UCA URIs); an instance can be given more collations with [`CollationRegistry.Register()`](#m-register-xpathcollation) or a resolver function, and be injected into a static context with `StaticContext.Builder.Collations(registry)`.
+The collations known to an XPath/XSLT processor, looked up by URI. [`CollationRegistry.Default`](#m-default) holds the built-in collations (codepoint, html-ascii-case-insensitive, UCA URIs); an instance can be given more collations with [`CollationRegistry.Register(XPathCollation)`](#m-register-xpathcollation) or a resolver function, and be injected into a static context with `StaticContext.Builder.Collations(registry)`.
 
 ## Constructors
 

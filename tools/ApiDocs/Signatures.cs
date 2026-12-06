@@ -216,6 +216,8 @@ internal static class Signatures
 
     static string Mods(MethodBase m)
     {
+        // The members of an interface are public and abstract by definition.
+        if (m.DeclaringType!.IsInterface) return m.IsStatic ? "static " : "";
         var sb = new StringBuilder(m.IsPublic ? "public " : m.IsFamily || m.IsFamilyOrAssembly ? "protected " : "internal ");
         if (m.IsStatic) sb.Append("static ");
         else if (m is MethodInfo mi)
@@ -227,6 +229,8 @@ internal static class Signatures
         }
         return sb.ToString();
     }
+
+    static bool Visible(MethodBase m) => m.IsPublic || m.IsFamily || m.IsFamilyOrAssembly;
 
     public static bool IsExtension(MethodInfo m) => m.IsStatic && m.GetCustomAttribute<ExtensionAttribute>() != null;
 
@@ -268,17 +272,16 @@ internal static class Signatures
 
     public static string PropertySignature(PropertyInfo p)
     {
-        var get = p.GetMethod;
-        var set = p.SetMethod;
-        var main = (get ?? set)!;
+        // Only accessors a caller can see are shown; an accessor that is less accessible than the property carries its own modifier.
+        var get = p.GetMethod is { } g && Visible(g) ? g : null;
+        var set = p.SetMethod is { } s && Visible(s) ? s : null;
+        var main = (get != null && (get.IsPublic || set == null) ? get : set != null && set.IsPublic ? set : get ?? set)!;
         var sb = new StringBuilder(Mods(main));
-        // Accessors with a narrower access than the property.
         string Acc(MethodInfo? a, string kw)
         {
             if (a == null) return "";
-            string vis = a.IsPublic ? "" : a.IsFamily || a.IsFamilyOrAssembly ? "protected " : "internal ";
-            if (main.IsPublic != a.IsPublic || (main.IsFamily != a.IsFamily)) return vis + kw + "; ";
-            return kw + "; ";
+            string vis = main.IsPublic && !a.IsPublic && !p.DeclaringType!.IsInterface ? "protected " : "";
+            return vis + kw + "; ";
         }
         sb.Append(p.PropertyType.IsByRef ? "ref " : "").Append(TypeName(p.PropertyType, Info(() => Nic.Create(p))));
         var ix = p.GetIndexParameters();

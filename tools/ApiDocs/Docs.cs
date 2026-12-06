@@ -35,7 +35,7 @@ internal sealed class DocSet
         {
             string path = xmlPath(asm);
             if (!File.Exists(path)) throw new FileNotFoundException("XML documentation file not found (build the projects with GenerateDocumentationFile): " + path);
-            var doc = XDocument.Load(path);
+            var doc = XDocument.Load(path, LoadOptions.PreserveWhitespace);
             foreach (var m in doc.Descendants("member"))
             {
                 string? name = (string?)m.Attribute("name");

@@ -46,7 +46,7 @@ Parses and statically checks `xpath` against `sc` (default: `StaticContext.Defau
 public static XPathExpression Compile(string xpath, StaticContext? sc, CancellationToken token);
 ```
 
-As [`XPathExpression.Compile()`](#m-compile-string-staticcontext), with a cancellation token: a cancelled `token` stops the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
+As [`XPathExpression.Compile(String, StaticContext)`](#m-compile-string-staticcontext), with a cancellation token: a cancelled `token` stops the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`), checked before parsing, every 256 tokens while parsing, and before the static check. Parsing is also bounded by the expression depth limit of the static context.
 
 <a id="m-evaluate-dynamiccontext"></a>
 ### `Evaluate(DynamicContext)`
@@ -73,7 +73,7 @@ Convenience: evaluates with `contextItem` as focus.
 public XdmSequence Evaluate(DynamicContext ctx, CancellationToken token);
 ```
 
-As [`XPathExpression.Evaluate()`](#m-evaluate-dynamiccontext), with an execution budget `token` cancels the evaluation (`XSEC0004`), and a policy on the context that sets `MaxSteps`, `WallClockTimeout` or `MaxRecursionDepth` bounds it (`XSEC0003`); a context that already has a budget (it belongs to a run) keeps it. Each call gets its own budget. An expression that reads resources (`fn:doc` and the like) runs under the context's policy, or without one under the default access rules (files below the directory of the static base URI, no network), with one document cache for the evaluation. The context itself is not changed.
+As [`XPathExpression.Evaluate(DynamicContext)`](#m-evaluate-dynamiccontext), with an execution budget `token` cancels the evaluation (`XSEC0004`), and a policy on the context that sets `MaxSteps`, `WallClockTimeout` or `MaxRecursionDepth` bounds it (`XSEC0003`); a context that already has a budget (it belongs to a run) keeps it. Each call gets its own budget. An expression that reads resources (`fn:doc` and the like) runs under the context's policy, or without one under the default access rules (files below the directory of the static base URI, no network), with one document cache for the evaluation. The context itself is not changed.
 
 <a id="m-evaluate-iitem-cancellationtoken"></a>
 ### `Evaluate(IItem, CancellationToken)`

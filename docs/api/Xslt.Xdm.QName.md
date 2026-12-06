@@ -106,4 +106,4 @@ Negation of `==`.
 public static bool operator ==(QName a, QName b);
 ```
 
-Equality as in [`QName.Equals()`](#m-equals-qname).
+Equality as in [`QName.Equals(QName)`](#m-equals-qname).

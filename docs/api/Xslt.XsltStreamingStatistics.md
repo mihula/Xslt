@@ -23,7 +23,7 @@ public XsltStreamingStatistics();
 ### `RefusedReason`
 
 ```
-public string? RefusedReason { get; internal set; }
+public string? RefusedReason { get; }
 ```
 
 Reason the streamed path was refused (the transformation then ran in memory), or null.
@@ -41,7 +41,7 @@ T3: how often each refusal reason occurred (a construct that was not executed st
 ### `Streamed`
 
 ```
-public bool Streamed { get; internal set; }
+public bool Streamed { get; }
 ```
 
 True when at least one construct of the transformation was executed through the streaming cursor.
@@ -50,7 +50,7 @@ True when at least one construct of the transformation was executed through the 
 ### `StreamedConstructs`
 
 ```
-public int StreamedConstructs { get; internal set; }
+public int StreamedConstructs { get; }
 ```
 
 Number of constructs executed through the streaming cursor.

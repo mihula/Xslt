@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XQuery` | [API reference](README.md)
 public sealed class XQueryLibrary
 ```
 
-A library module compiled on its own ([`XQueryCompiler.CompileLibrary()`](Xslt.XQueryCompiler.md#m-compilelibrary-string-string-cancellationtoken)): the compile step of `fn:load-xquery-module`. Immutable and reusable; every [`XQueryLibrary.Load()`](#m-load-dynamiccontext-iitem-ireadonlydictionary-qname-isequence) creates an independent instance with its own variable values.
+A library module compiled on its own ([`XQueryCompiler.CompileLibrary(String, String, CancellationToken)`](Xslt.XQueryCompiler.md#m-compilelibrary-string-string-cancellationtoken)): the compile step of `fn:load-xquery-module`. Immutable and reusable; every [`XQueryLibrary.Load(DynamicContext, IItem, IReadOnlyDictionary<QName, ISequence>)`](#m-load-dynamiccontext-iitem-ireadonlydictionary-qname-isequence) creates an independent instance with its own variable values.
 
 ## Properties
 

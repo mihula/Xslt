@@ -51,7 +51,13 @@ internal sealed class Md
         string id = colon >= 0 ? cref[(colon + 1)..] : cref;
         bool method = kind == 'M';
         int paren = id.IndexOf('(');
-        if (paren >= 0) id = id[..paren];
+        string args = "";
+        if (paren >= 0)
+        {
+            int close = id.LastIndexOf(')');
+            args = ParamDisplay(id[(paren + 1)..(close > paren ? close : id.Length)]);
+            id = id[..paren];
+        }
         id = id.Replace("#ctor", "ctor").Replace("#cctor", "cctor");
         id = id.Replace('{', '<').Replace('}', '>');
         id = Arity.Replace(id, "");
@@ -63,9 +69,31 @@ internal sealed class Md
         // member: keep the last two segments (Type.Member)
         var parts = id.Split('.');
         string disp = parts.Length >= 2 ? parts[^2] + "." + parts[^1] : id;
-        if (parts.Length >= 2 && parts[^1] == "ctor") disp = parts[^2] + "()";
-        else if (method) disp += "()";
+        if (parts.Length >= 2 && parts[^1] == "ctor") disp = parts[^2] + "(" + args + ")";
+        else if (method) disp += "(" + args + ")";
         return disp;
+    }
+
+    /// <summary>The parameter types of a cref id as short C# names: "System.Uri,System.Collections.Generic.List{System.String}" becomes "Uri, List&lt;String&gt;".</summary>
+    static string ParamDisplay(string ids)
+    {
+        ids = ids.Replace('{', '<').Replace('}', '>');
+        var parts = new List<string>();
+        int depth = 0, start = 0;
+        for (int i = 0; i < ids.Length; i++)
+        {
+            if (ids[i] == '<') depth++;
+            else if (ids[i] == '>') depth--;
+            else if (ids[i] == ',' && depth == 0) { parts.Add(ids[start..i]); start = i + 1; }
+        }
+        if (ids.Length > 0) parts.Add(ids[start..]);
+        return string.Join(", ", parts.Select(p =>
+        {
+            string s = p.Trim();
+            if (Regex.IsMatch(s, @"^`+\d+$")) return "T";
+            s = Qualified.Replace(s, m => m.Value[(m.Value.LastIndexOf('.') + 1)..]);
+            return s.Replace("@", "").Replace(",", ", ");
+        }));
     }
 
     string Link(string text, Target t) =>
@@ -272,5 +300,7 @@ internal sealed class Md
         return dot >= 3 && (s[(dot - 3)..(dot + 1)] is "e.g." or "i.e.");
     }
 
-    public static string Cell(string s) => s.Replace("|", "\\|").Replace("\n", " ");
+    static readonly Regex BarNotEscaped = new(@"(?<!\\)\|", RegexOptions.Compiled);
+
+    public static string Cell(string s) => BarNotEscaped.Replace(s, "\\|").Replace("\n", " ");
 }

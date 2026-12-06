@@ -18,7 +18,7 @@ Implemented in this API by [`XsAnyUri`](Xslt.Xdm.XsAnyUri.md), [`XsBigInteger`](
 ### `Type`
 
 ```
-public abstract XsType Type { get; }
+XsType Type { get; }
 ```
 
 The type tag of the value.

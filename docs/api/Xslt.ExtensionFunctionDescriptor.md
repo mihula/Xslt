@@ -143,7 +143,7 @@ The declared streamability (default [`ExtensionStreamability.Unclassified`](Xslt
 public bool Trusted { get; }
 ```
 
-The function may read through [`ExtensionContext.ResolveReadAccess()`](Xslt.ExtensionContext.md#m-resolvereadaccess-uri).
+The function may read through [`ExtensionContext.ResolveReadAccess(Uri)`](Xslt.ExtensionContext.md#m-resolvereadaccess-uri).
 
 <a id="m-usescontext"></a>
 ### `UsesContext`

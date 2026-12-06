@@ -75,7 +75,7 @@ Validates the document the reader is positioned before; with `buildTree` the res
 public ValidationResult Validate(Stream stream, Uri baseUri, bool buildTree = false, ValidationMode? mode = null);
 ```
 
-As [`XsdValidator.Validate()`](#m-validate-stream-string-bool-validationmode) with the base URI as a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri).
+As [`XsdValidator.Validate(Stream, String, Boolean, Nullable<ValidationMode>)`](#m-validate-stream-string-bool-validationmode) with the base URI as a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri).
 
 <a id="m-validate-stream-string-bool-validationmode"></a>
 ### `Validate(Stream, string, bool, ValidationMode?)`

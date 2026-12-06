@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XQuery` | [API reference](README.md)
 public static class XQueryEngine
 ```
 
-Host installation point of the XQuery engine, mirroring `TransformHookRegistry`. `Xslt.Transform` does not reference this project; a host that wants `fn:load-xquery-module` in stylesheets (the XSLT `xquery_invocation` feature) or in XPath expressions calls [`XQueryEngine.Install()`](#m-install-imoduleresolver). Without it the function raises FOQM0006.
+Host installation point of the XQuery engine, mirroring `TransformHookRegistry`. `Xslt.Transform` does not reference this project; a host that wants `fn:load-xquery-module` in stylesheets (the XSLT `xquery_invocation` feature) or in XPath expressions calls [`XQueryEngine.Install(IModuleResolver)`](#m-install-imoduleresolver). Without it the function raises FOQM0006.
 
 ## Methods
 

@@ -84,7 +84,7 @@ Ends the innermost open element.
 public void FreeText(string value);
 ```
 
-Adds the free-standing text node of a [`XdmTreeBuilderOptions.StandaloneRoot`](Xslt.Xdm.XdmTreeBuilderOptions.md#m-standaloneroot) tree; unlike [`XdmTreeBuilder.Text()`](#m-text-string) the value may be empty (an empty text node is a node, XQuery `text { "" }`).
+Adds the free-standing text node of a [`XdmTreeBuilderOptions.StandaloneRoot`](Xslt.Xdm.XdmTreeBuilderOptions.md#m-standaloneroot) tree; unlike [`XdmTreeBuilder.Text(String)`](#m-text-string) the value may be empty (an empty text node is a node, XQuery `text { "" }`).
 
 <a id="m-hidenamespaces-string"></a>
 ### `HideNamespaces(string[])`
@@ -102,7 +102,7 @@ Marks the element just started as not seeing the namespace bindings of the given
 public static XdmDocument Load(Stream stream, Uri baseUri, XdmTreeBuilderOptions? options = null);
 ```
 
-As [`XdmTreeBuilder.Load()`](#m-load-stream-string-xdmtreebuilderoptions) with the base URI as a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri) (`Uri.OriginalString` for a relative one, else `Uri.AbsoluteUri`).
+As [`XdmTreeBuilder.Load(Stream, String, XdmTreeBuilderOptions)`](#m-load-stream-string-xdmtreebuilderoptions) with the base URI as a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri) (`Uri.OriginalString` for a relative one, else `Uri.AbsoluteUri`).
 
 <a id="m-load-stream-string-xdmtreebuilderoptions"></a>
 ### `Load(Stream, string, XdmTreeBuilderOptions)`

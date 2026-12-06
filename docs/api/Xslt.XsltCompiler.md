@@ -46,7 +46,7 @@ Compiles the principal stylesheet module. Static errors raise [`XsltStaticExcept
 public XsltExecutable Compile(Stream stylesheet, Uri baseUri, CancellationToken token = default);
 ```
 
-As [`XsltCompiler.Compile()`](#m-compile-uri-stream-cancellationtoken), with the stream first like the [`String`](https://learn.microsoft.com/dotnet/api/system.string) and [`TextReader`](https://learn.microsoft.com/dotnet/api/system.io.textreader) overloads (the base URI last).
+As [`XsltCompiler.Compile(Uri, Stream, CancellationToken)`](#m-compile-uri-stream-cancellationtoken), with the stream first like the [`String`](https://learn.microsoft.com/dotnet/api/system.string) and [`TextReader`](https://learn.microsoft.com/dotnet/api/system.io.textreader) overloads (the base URI last).
 
 <a id="m-compile-textreader-uri-cancellationtoken"></a>
 ### `Compile(TextReader, Uri, CancellationToken)`
@@ -64,7 +64,7 @@ Compiles the stylesheet read from `stylesheet`. It is text, so an `encoding` in 
 public XsltExecutable Compile(Uri baseUri, Stream stylesheet, CancellationToken token);
 ```
 
-As [`XsltCompiler.Compile()`](#m-compile-uri-stream); `token` cancels the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`).
+As [`XsltCompiler.Compile(Uri, Stream)`](#m-compile-uri-stream); `token` cancels the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`).
 
 <a id="m-compile-string-uri-cancellationtoken"></a>
 ### `Compile(string, Uri, CancellationToken)`

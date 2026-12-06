@@ -39,7 +39,7 @@ Marks a method as an extension function with an explicit local name.
 public string? Description { get; set; }
 ```
 
-See [`ExtensionFunctionOptions.Description()`](Xslt.ExtensionFunctionOptions.md#m-description-string).
+See [`ExtensionFunctionOptions.Description(String)`](Xslt.ExtensionFunctionOptions.md#m-description-string).
 
 <a id="m-deterministic"></a>
 ### `Deterministic`
@@ -48,7 +48,7 @@ See [`ExtensionFunctionOptions.Description()`](Xslt.ExtensionFunctionOptions.md#
 public bool Deterministic { get; set; }
 ```
 
-See [`ExtensionFunctionOptions.Deterministic()`](Xslt.ExtensionFunctionOptions.md#m-deterministic-bool).
+See [`ExtensionFunctionOptions.Deterministic(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-deterministic-bool).
 
 <a id="m-name"></a>
 ### `Name`
@@ -66,7 +66,7 @@ The local name; null derives it from the method name.
 public ExtensionStreamability Streamability { get; set; }
 ```
 
-See [`ExtensionFunctionOptions.Streamability()`](Xslt.ExtensionFunctionOptions.md#m-streamability-extensionstreamability).
+See [`ExtensionFunctionOptions.Streamability(ExtensionStreamability)`](Xslt.ExtensionFunctionOptions.md#m-streamability-extensionstreamability).
 
 <a id="m-trusted"></a>
 ### `Trusted`
@@ -75,7 +75,7 @@ See [`ExtensionFunctionOptions.Streamability()`](Xslt.ExtensionFunctionOptions.m
 public bool Trusted { get; set; }
 ```
 
-See [`ExtensionFunctionOptions.Trusted()`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool).
+See [`ExtensionFunctionOptions.Trusted(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool).
 
 <a id="m-visibleindynamicevaluation"></a>
 ### `VisibleInDynamicEvaluation`
@@ -84,4 +84,4 @@ See [`ExtensionFunctionOptions.Trusted()`](Xslt.ExtensionFunctionOptions.md#m-tr
 public bool VisibleInDynamicEvaluation { get; set; }
 ```
 
-See [`ExtensionFunctionOptions.VisibleInDynamicEvaluation()`](Xslt.ExtensionFunctionOptions.md#m-visibleindynamicevaluation-bool).
+See [`ExtensionFunctionOptions.VisibleInDynamicEvaluation(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-visibleindynamicevaluation-bool).

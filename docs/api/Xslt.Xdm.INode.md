@@ -18,7 +18,7 @@ Implemented in this API by [`NamespaceNode`](Xslt.Xdm.NamespaceNode.md), [`Strea
 ### `Attributes`
 
 ```
-public abstract IEnumerable<INode> Attributes { get; }
+IEnumerable<INode> Attributes { get; }
 ```
 
 The attribute nodes of an element (empty for other kinds).
@@ -27,7 +27,7 @@ The attribute nodes of an element (empty for other kinds).
 ### `Children`
 
 ```
-public abstract IEnumerable<INode> Children { get; }
+IEnumerable<INode> Children { get; }
 ```
 
 Children (document/element only; empty otherwise). Attributes excluded.
@@ -36,7 +36,7 @@ Children (document/element only; empty otherwise). Attributes excluded.
 ### `HasName`
 
 ```
-public abstract bool HasName { get; }
+bool HasName { get; }
 ```
 
 True when the node has a name (element, attribute, processing instruction; namespace nodes with a non-empty prefix).
@@ -45,7 +45,7 @@ True when the node has a name (element, attribute, processing instruction; names
 ### `Kind`
 
 ```
-public abstract NodeKind Kind { get; }
+NodeKind Kind { get; }
 ```
 
 The node kind.
@@ -54,7 +54,7 @@ The node kind.
 ### `Name`
 
 ```
-public abstract QName Name { get; }
+QName Name { get; }
 ```
 
 Node name; default(QName) for document/text/comment nodes. PI: Local = target. Namespace node: Local = prefix.
@@ -63,7 +63,7 @@ Node name; default(QName) for document/text/comment nodes. PI: Local = target. N
 ### `Parent`
 
 ```
-public abstract INode? Parent { get; }
+INode? Parent { get; }
 ```
 
 The parent node, or null for a root.
@@ -72,7 +72,7 @@ The parent node, or null for a root.
 ### `TypedValue`
 
 ```
-public abstract IAtomicValue TypedValue { get; }
+IAtomicValue TypedValue { get; }
 ```
 
 Typed value as xs:untypedAtomic (no schema types).
@@ -83,7 +83,7 @@ Typed value as xs:untypedAtomic (no schema types).
 ### `CompareDocumentOrder(INode)`
 
 ```
-public abstract int CompareDocumentOrder(INode other);
+int CompareDocumentOrder(INode other);
 ```
 
 Total order across all nodes: same tree by document order, different trees stable by tree id.
@@ -92,7 +92,7 @@ Total order across all nodes: same tree by document order, different trees stabl
 ### `IsSameNode(INode)`
 
 ```
-public abstract bool IsSameNode(INode other);
+bool IsSameNode(INode other);
 ```
 
 True when both are the same node (node identity, the `is` operator).

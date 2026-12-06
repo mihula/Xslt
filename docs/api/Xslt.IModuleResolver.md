@@ -16,7 +16,7 @@ Implemented in this API by [`FileModuleResolver`](Xslt.FileModuleResolver.md), [
 ### `Resolve(string, IReadOnlyList<string>, string)`
 
 ```
-public abstract IReadOnlyList<XQueryModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri);
+IReadOnlyList<XQueryModuleSource> Resolve(string namespaceUri, IReadOnlyList<string> locationHints, string? baseUri);
 ```
 
 Returns the modules for the target namespace `namespaceUri` and the location hints exactly as written in the import (possibly relative, to be resolved against `baseUri`, the static base URI of the importing module). An empty list means "not found" (XQST0059). May throw [`XPathStaticException`](Xslt.XPathStaticException.md) to report another static error.

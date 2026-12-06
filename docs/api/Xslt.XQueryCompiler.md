@@ -100,7 +100,7 @@ Compiles the query text read from `query`.
 public XQueryExecutable Compile(Uri location, CancellationToken token = default);
 ```
 
-Compiles the query in the file `location` (an absolute `file:` URI), which becomes its static base URI. The host named it, so it is not checked against [`XQueryCompiler.Security`](#m-security) (as with a [`Stream`](https://learn.microsoft.com/dotnet/api/system.io.stream) the host opened); see [`XQueryCompiler.Compile()`](#m-compile-stream-uri-cancellationtoken) for the encoding.
+Compiles the query in the file `location` (an absolute `file:` URI), which becomes its static base URI. The host named it, so it is not checked against [`XQueryCompiler.Security`](#m-security) (as with a [`Stream`](https://learn.microsoft.com/dotnet/api/system.io.stream) the host opened); see [`XQueryCompiler.Compile(Stream, Uri, CancellationToken)`](#m-compile-stream-uri-cancellationtoken) for the encoding.
 
 <a id="m-compile-string-cancellationtoken"></a>
 ### `Compile(string, CancellationToken)`
@@ -109,7 +109,7 @@ Compiles the query in the file `location` (an absolute `file:` URI), which becom
 public XQueryExecutable Compile(string query, CancellationToken token);
 ```
 
-As [`XQueryCompiler.Compile()`](#m-compile-string), with a cancellation token: a cancelled `token` stops the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
+As [`XQueryCompiler.Compile(String)`](#m-compile-string), with a cancellation token: a cancelled `token` stops the compilation with [`SecurityPolicyException`](Xslt.SecurityPolicyException.md) (`XSEC0004`), checked before parsing, every 256 tokens while parsing, after parsing and between the modules of the import chain (the imported modules are parsed with the same token); the analysis of one module is not interrupted in the middle. The compiler's properties are read when this method is called, and the executable keeps its own copies (the policy is an immutable value, the static context and the extension function set are immutable).
 
 <a id="m-compile-stream-uri-cancellationtoken"></a>
 ### `Compile(Stream, Uri, CancellationToken)`

@@ -6,7 +6,7 @@ Namespace: `Xslt.Xdm` | Package: `Xslt.XPath` | [API reference](README.md)
 public sealed class XsDecimal : ItemBase, IAtomicValue
 ```
 
-xs:decimal. Values that fit System.Decimal (28 digits) are held as a plain decimal (the fast path, no extra allocation); anything larger or finer is held as an exact BigInteger unscaled value and a decimal scale (value = Unscaled / 10^Scale), so xs:decimal has no digit limit. The two forms never overlap: [`XsDecimal.FromScaled()`](#m-fromscaled-biginteger-int) always picks the decimal form when it fits.
+xs:decimal. Values that fit System.Decimal (28 digits) are held as a plain decimal (the fast path, no extra allocation); anything larger or finer is held as an exact BigInteger unscaled value and a decimal scale (value = Unscaled / 10^Scale), so xs:decimal has no digit limit. The two forms never overlap: [`XsDecimal.FromScaled(BigInteger, Int32)`](#m-fromscaled-biginteger-int) always picks the decimal form when it fits.
 
 Inherits from [`ItemBase`](Xslt.Xdm.ItemBase.md)
 

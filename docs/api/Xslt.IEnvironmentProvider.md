@@ -14,7 +14,7 @@ Supplies environment variables for `fn:environment-variable` and `fn:available-e
 ### `VariableNames`
 
 ```
-public abstract IReadOnlyList<string> VariableNames { get; }
+IReadOnlyList<string> VariableNames { get; }
 ```
 
 The names of all available variables.
@@ -25,7 +25,7 @@ The names of all available variables.
 ### `GetVariable(string)`
 
 ```
-public abstract string? GetVariable(string name);
+string? GetVariable(string name);
 ```
 
 The value of the variable, or null when it does not exist.

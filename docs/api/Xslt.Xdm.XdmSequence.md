@@ -129,7 +129,7 @@ The first item, or null for the empty sequence.
 public static XdmSequence From(ISequence sequence);
 ```
 
-Converts any [`ISequence`](Xslt.Xdm.ISequence.md) (same as [`XdmSequenceExtensions.ToXdm()`](Xslt.Xdm.XdmSequenceExtensions.md#m-toxdm-isequence)).
+Converts any [`ISequence`](Xslt.Xdm.ISequence.md) (same as [`XdmSequenceExtensions.ToXdm(ISequence)`](Xslt.Xdm.XdmSequenceExtensions.md#m-toxdm-isequence)).
 
 <a id="m-fromarray-iitem"></a>
 ### `FromArray(IItem[])`
@@ -266,7 +266,7 @@ Negation of `==`.
 public static bool operator ==(XdmSequence a, XdmSequence b);
 ```
 
-Equality as in [`XdmSequence.Equals()`](#m-equals-xdmsequence); it is not the XPath `=` comparison.
+Equality as in [`XdmSequence.Equals(XdmSequence)`](#m-equals-xdmsequence); it is not the XPath `=` comparison.
 
 <a id="m-implicit-operator-xdmsequence-itembase"></a>
 ### `implicit operator XdmSequence(ItemBase)`
@@ -275,7 +275,7 @@ Equality as in [`XdmSequence.Equals()`](#m-equals-xdmsequence); it is not the XP
 public static implicit operator XdmSequence(ItemBase item);
 ```
 
-C# forbids user-defined conversions from interfaces, so the implicit conversion is defined from [`ItemBase`](Xslt.Xdm.ItemBase.md) (all built-in items derive from it); for an [`IItem`](Xslt.Xdm.IItem.md) use [`XdmSequence.Of()`](#m-of-iitem) or ToXdm().
+C# forbids user-defined conversions from interfaces, so the implicit conversion is defined from [`ItemBase`](Xslt.Xdm.ItemBase.md) (all built-in items derive from it); for an [`IItem`](Xslt.Xdm.IItem.md) use [`XdmSequence.Of(IItem)`](#m-of-iitem) or ToXdm().
 
 ## Nested types
 

@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.Transform` | [API reference](README.md)
 public sealed class StreamedTransformResult
 ```
 
-T11: what [`XsltTransformation.TransformTo()`](Xslt.XsltTransformation.md#m-transformto-textwriter) did with the principal result.
+T11: what [`XsltTransformation.TransformTo(TextWriter)`](Xslt.XsltTransformation.md#m-transformto-textwriter) did with the principal result.
 
 ## Constructors
 
@@ -23,7 +23,7 @@ public StreamedTransformResult();
 ### `FallbackReason`
 
 ```
-public string? FallbackReason { get; internal init; }
+public string? FallbackReason { get; }
 ```
 
 Why the principal result was built in memory and serialized afterwards (identical output), or null when it was streamed.
@@ -32,7 +32,7 @@ Why the principal result was built in memory and serialized afterwards (identica
 ### `Streamed`
 
 ```
-public bool Streamed { get; internal init; }
+public bool Streamed { get; }
 ```
 
 True when the principal result was serialized incrementally while the transformation ran (no result tree was built).

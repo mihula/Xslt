@@ -6,7 +6,7 @@ Namespace: `Xslt.Xdm` | Package: `Xslt.XPath` | [API reference](README.md)
 public abstract class XdmFunctionItem : ItemBase
 ```
 
-A function item (XPath 3.0): a named function reference, an inline function, a partial application, a host function, and maps and arrays. A function item is a single XDM item. `Call` applies the coercion rules to arguments and result; [`XdmFunctionItem.Invoke()`](#m-invoke-readonlyspan-isequence-dynamiccontext) is the raw body and receives arguments that already have the declared types.
+A function item (XPath 3.0): a named function reference, an inline function, a partial application, a host function, and maps and arrays. A function item is a single XDM item. `Call` applies the coercion rules to arguments and result; [`XdmFunctionItem.Invoke(ReadOnlySpan<ISequence>, DynamicContext)`](#m-invoke-readonlyspan-isequence-dynamiccontext) is the raw body and receives arguments that already have the declared types.
 
 Inherits from [`ItemBase`](Xslt.Xdm.ItemBase.md)
 

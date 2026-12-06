@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XPath` | [API reference](README.md)
 public sealed class SerializationParameters
 ```
 
-The serialization parameters of XSLT and XQuery Serialization 3.1 as far as `fn:serialize` needs them. Built from a parameter map ([`SerializationParameters.FromMap()`](#m-frommap-xdmmap)) or from an `output:serialization-parameters` element ([`SerializationParameters.FromElement()`](#m-fromelement-xdmnode)); errors use the codes of `fn:serialize` (XPTY0004 for a wrongly typed map value or element, SEPM0017 for an invalid parameter, SEPM0018/SEPM0019 for duplicates).
+The serialization parameters of XSLT and XQuery Serialization 3.1 as far as `fn:serialize` needs them. Built from a parameter map ([`SerializationParameters.FromMap(XdmMap)`](#m-frommap-xdmmap)) or from an `output:serialization-parameters` element ([`SerializationParameters.FromElement(XdmNode)`](#m-fromelement-xdmnode)); errors use the codes of `fn:serialize` (XPTY0004 for a wrongly typed map value or element, SEPM0017 for an invalid parameter, SEPM0018/SEPM0019 for duplicates).
 
 ## Constructors
 
@@ -253,7 +253,7 @@ Applies the entries of a parameter map on top of the current values (the API par
 public void Overlay(XdmNode root);
 ```
 
-Applies an `output:serialization-parameters` element on top of the current values (see [`SerializationParameters.Overlay()`](#m-overlay-xdmmap)); validates the result.
+Applies an `output:serialization-parameters` element on top of the current values (see [`SerializationParameters.Overlay(XdmMap)`](#m-overlay-xdmmap)); validates the result.
 
 ## Fields
 

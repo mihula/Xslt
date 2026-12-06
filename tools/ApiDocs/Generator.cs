@@ -126,7 +126,8 @@ internal sealed class Generator
 
     void Finish(TypeEntry e, List<MemberEntry> list)
     {
-        var sorted = list
+        // The members of an enum keep their value order.
+        var sorted = e.Type.IsEnum ? list : list
             .OrderBy(m => Array.IndexOf(GroupOrder, m.Group) is var i && i < 0 ? 99 : i)
             .ThenBy(m => m.Member is MethodInfo mi && Signatures.IsOperator(mi) ? Signatures.OperatorSymbol(mi) : m.Member.Name, StringComparer.Ordinal)
             .ThenBy(m => m.Member is MethodBase mb ? mb.GetParameters().Length : 0)
@@ -351,6 +352,7 @@ internal sealed class Generator
         sb.Append("All public types live in two namespaces, `Xslt` (compile, run, configure, serialize, secure, errors) and `Xslt.Xdm` (the data model and the streaming cursor); see [namespace-plan.md](../namespace-plan.md). ");
         sb.Append("The package column names the NuGet package that ships the type.\n\n");
 
+        sb.Append("Counts include nested types, which have their own pages.\n\n");
         sb.Append("| Package | Types | Public members |\n| --- | --- | --- |\n");
         foreach (var g in types.GroupBy(t => t.Package).OrderBy(g => PackageOrder(g.Key)))
             sb.Append("| `").Append(g.Key).Append("` | ").Append(g.Count()).Append(" | ").Append(g.Sum(t => CountMembers(t))).Append(" |\n");
@@ -361,7 +363,8 @@ internal sealed class Generator
         foreach (var ns in types.Select(t => t.Type.Namespace!).Distinct().OrderBy(n => n, StringComparer.Ordinal))
         {
             var inNs = types.Where(t => t.Type.Namespace == ns).ToList();
-            sb.Append("## Namespace `").Append(ns).Append("` (").Append(inNs.Count).Append(" types)\n\n");
+            int nested = inNs.Count(t => t.Type.IsNested);
+            sb.Append("## Namespace `").Append(ns).Append("` (").Append(inNs.Count - nested).Append(" types and ").Append(nested).Append(nested == 1 ? " nested type)" : " nested types)").Append("\n\n");
             foreach (var area in Areas.Order(ns))
             {
                 var inArea = inNs.Where(t => t.Area == area).ToList();

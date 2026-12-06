@@ -6,7 +6,7 @@ Namespace: `Xslt.Xdm` | Package: `Xslt.XPath` | [API reference](README.md)
 public sealed class StreamNode : ItemBase, IEquatable<StreamNode>, INode
 ```
 
-Lightweight handle onto a node of a [`StreamingCursor`](Xslt.Xdm.StreamingCursor.md). See the design notes in StreamingCursor.cs for the validity rules: text/comment/PI handles die when the cursor moves; element/document handles live while the element is open; attribute handles live while their owner is open. Every member except identity operations ([`StreamNode.CompareDocumentOrder()`](#m-comparedocumentorder-inode), [`StreamNode.IsSameNode()`](#m-issamenode-inode), [`StreamNode.IsAlive`](#m-isalive), [`StreamNode.Kind`](#m-kind)) throws XPathDynamicException XTDE3365 on a dead handle.
+Lightweight handle onto a node of a [`StreamingCursor`](Xslt.Xdm.StreamingCursor.md). See the design notes in StreamingCursor.cs for the validity rules: text/comment/PI handles die when the cursor moves; element/document handles live while the element is open; attribute handles live while their owner is open. Every member except identity operations ([`StreamNode.CompareDocumentOrder(INode)`](#m-comparedocumentorder-inode), [`StreamNode.IsSameNode(INode)`](#m-issamenode-inode), [`StreamNode.IsAlive`](#m-isalive), [`StreamNode.Kind`](#m-kind)) throws XPathDynamicException XTDE3365 on a dead handle.
 
 Inherits from [`ItemBase`](Xslt.Xdm.ItemBase.md)
 

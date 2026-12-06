@@ -18,7 +18,7 @@ Implemented in this API by [`ItemBase`](Xslt.Xdm.ItemBase.md), [`NamespaceNode`]
 ### `StringValue`
 
 ```
-public abstract string StringValue { get; }
+string StringValue { get; }
 ```
 
 The string value of the item (nodes: XDM string-value; atomics: canonical lexical form).

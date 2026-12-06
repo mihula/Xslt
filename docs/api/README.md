@@ -4,6 +4,8 @@ Reference of the public API of the four packages, one page per public type, gene
 
 All public types live in two namespaces, `Xslt` (compile, run, configure, serialize, secure, errors) and `Xslt.Xdm` (the data model and the streaming cursor); see [namespace-plan.md](../namespace-plan.md). The package column names the NuGet package that ships the type.
 
+Counts include nested types, which have their own pages.
+
 | Package | Types | Public members |
 | --- | --- | --- |
 | `Xslt.XPath` | 92 | 858 |
@@ -11,7 +13,7 @@ All public types live in two namespaces, `Xslt` (compile, run, configure, serial
 | `Xslt.XQuery` | 10 | 55 |
 | `Xslt.Transform` | 18 | 106 |
 
-## Namespace `Xslt` (91 types)
+## Namespace `Xslt` (90 types and 1 nested type)
 
 ### Compile and run XSLT
 
@@ -56,7 +58,7 @@ Compile and run XQuery 3.1 queries and library modules. Guide: [xquery-support.m
 | [`XQueryContext`](Xslt.XQueryContext.md) | class | `Xslt.XQuery` | The run-time inputs of a query: the context item, external variable values and the document and collection resolvers. |
 | [`XQueryEngine`](Xslt.XQueryEngine.md) | class | `Xslt.XQuery` | Host installation point of the XQuery engine, mirroring `TransformHookRegistry`. |
 | [`XQueryExecutable`](Xslt.XQueryExecutable.md) | class | `Xslt.XQuery` | A compiled query; immutable, evaluated with one [`DynamicContext`](Xslt.DynamicContext.md) per thread. |
-| [`XQueryLibrary`](Xslt.XQueryLibrary.md) | class | `Xslt.XQuery` | A library module compiled on its own ([`XQueryCompiler.CompileLibrary()`](Xslt.XQueryCompiler.md#m-compilelibrary-string-string-cancellationtoken)): the compile step of `fn:load-xquery-module`. |
+| [`XQueryLibrary`](Xslt.XQueryLibrary.md) | class | `Xslt.XQuery` | A library module compiled on its own ([`XQueryCompiler.CompileLibrary(String, String, CancellationToken)`](Xslt.XQueryCompiler.md#m-compilelibrary-string-string-cancellationtoken)): the compile step of `fn:load-xquery-module`. |
 | [`XQueryModuleSource`](Xslt.XQueryModuleSource.md) | class | `Xslt.XQuery` | The text of one query module and where it came from (its location is the base URI for its own relative location hints and its identity in the module cache). |
 | [`XQueryOption`](Xslt.XQueryOption.md) | record | `Xslt.XQuery` | One `declare option` declaration of a query prolog. |
 
@@ -117,8 +119,8 @@ Register C# functions that XPath, XQuery and XSLT call. Guide: [extension-functi
 | [`ExtensionFunctionSet`](Xslt.ExtensionFunctionSet.md) | class | `Xslt.XPath` | The host functions a host exposes to XPath, XSLT and XQuery code: immutable and safe to share between threads and transformations. |
 | [`ExtensionFunctionSetBuilder`](Xslt.ExtensionFunctionSetBuilder.md) | class | `Xslt.XPath` | Collects host functions and produces an immutable [`ExtensionFunctionSet`](Xslt.ExtensionFunctionSet.md). |
 | [`ExtensionInvokerMode`](Xslt.ExtensionInvokerMode.md) | enum | `Xslt.XPath` | How the typed delegate invokers are produced. |
-| [`ExtensionLifetime`](Xslt.ExtensionLifetime.md) | enum | `Xslt.XPath` | How the instance of a type registered with a host factory ([`ExtensionFunctionSetBuilder.Type()`](Xslt.ExtensionFunctionSetBuilder.md#m-type-t-func-iserviceprovider-t-extensionlifetime-action-extensionfunctionoptions)) is obtained. |
-| [`ExtensionNamespaceBuilder`](Xslt.ExtensionNamespaceBuilder.md) | class | `Xslt.XPath` | Registers functions inside one namespace block of [`ExtensionFunctionSetBuilder.Namespace()`](Xslt.ExtensionFunctionSetBuilder.md#m-namespace-string-action-extensionnamespacebuilder). |
+| [`ExtensionLifetime`](Xslt.ExtensionLifetime.md) | enum | `Xslt.XPath` | How the instance of a type registered with a host factory ([``` ExtensionFunctionSetBuilder.Type(Func<IServiceProvider, ``0>, ExtensionLifetime, Action<ExtensionFunctionOptions>) ```](Xslt.ExtensionFunctionSetBuilder.md#m-type-t-func-iserviceprovider-t-extensionlifetime-action-extensionfunctionoptions)) is obtained. |
+| [`ExtensionNamespaceBuilder`](Xslt.ExtensionNamespaceBuilder.md) | class | `Xslt.XPath` | Registers functions inside one namespace block of [`ExtensionFunctionSetBuilder.Namespace(String, Action<ExtensionNamespaceBuilder>)`](Xslt.ExtensionFunctionSetBuilder.md#m-namespace-string-action-extensionnamespacebuilder). |
 | [`ExtensionRegistrationException`](Xslt.ExtensionRegistrationException.md) | class | `Xslt.XPath` | A registration of an extension function was rejected at build time; [`ExtensionRegistrationException.ErrorCode`](Xslt.ExtensionRegistrationException.md#m-errorcode) is one of [`ExtensionErrorCodes`](Xslt.ExtensionErrorCodes.md). |
 | [`ExtensionStreamability`](Xslt.ExtensionStreamability.md) | enum | `Xslt.XPath` | The streamability a host declares for an extension function. |
 | [`ExtensionTypeMapper<T>`](Xslt.ExtensionTypeMapper-1.md) | class | `Xslt.XPath` | Maps a .NET type of the host (a record, a POCO, an enum) to one XDM item and back, so host functions can use it as parameter and result type (also as `T?`, `T[]`, `IEnumerable<T>`, `List<T>`). |
@@ -170,11 +172,11 @@ Streamability analysis and streamed execution of XSLT. Guide: [streaming-analysi
 | [`StreamabilityEntry`](Xslt.StreamabilityEntry.md) | record | `Xslt.Transform` | A construct (template rule of a streamable mode, streamable accumulator, `xsl:source-document`, ...) and its verdict. |
 | [`StreamabilityReport`](Xslt.StreamabilityReport.md) | class | `Xslt.Transform` | What the streamability analysis decided for a compiled stylesheet. |
 | [`StreamabilityVerdict`](Xslt.StreamabilityVerdict.md) | enum | `Xslt.Transform` | The streamability verdict of one construct of a stylesheet (XSLT 3.0 section 19). |
-| [`StreamedTransformResult`](Xslt.StreamedTransformResult.md) | class | `Xslt.Transform` | T11: what [`XsltTransformation.TransformTo()`](Xslt.XsltTransformation.md#m-transformto-textwriter) did with the principal result. |
+| [`StreamedTransformResult`](Xslt.StreamedTransformResult.md) | class | `Xslt.Transform` | T11: what [`XsltTransformation.TransformTo(TextWriter)`](Xslt.XsltTransformation.md#m-transformto-textwriter) did with the principal result. |
 | [`StreamingExecutionStatus`](Xslt.StreamingExecutionStatus.md) | enum | `Xslt.Transform` | Whether a construct of the report runs on the streaming cursor (as far as the compiler can tell before any run). |
 | [`XsltStreamingStatistics`](Xslt.XsltStreamingStatistics.md) | class | `Xslt.Transform` | T9: what the streaming executor did during one transformation. |
 
-## Namespace `Xslt.Xdm` (48 types)
+## Namespace `Xslt.Xdm` (44 types and 4 nested types)
 
 ### Data model
 

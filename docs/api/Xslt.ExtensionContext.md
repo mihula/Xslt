@@ -17,7 +17,7 @@ What a host function may read of the evaluation: the focus and a few dynamic con
 public CancellationToken CancellationToken { get; }
 ```
 
-Cooperative cancellation of this call: the token of the transformation (`XsltTransformation.CancellationToken`), linked with the call timeout of the function ([`ExtensionFunctionOptions.CallTimeout()`](Xslt.ExtensionFunctionOptions.md#m-calltimeout-timespan)) when one is set. `CancellationToken.None` outside a transformation. A host function that does I/O or loops is expected to observe it; throwing [`OperationCanceledException`](https://learn.microsoft.com/dotnet/api/system.operationcanceledexception) ends the run (XSEC0004) or, when only the call timeout expired, fails with XSEC0003. Neither can be caught by `xsl:try`.
+Cooperative cancellation of this call: the token of the transformation (`XsltTransformation.CancellationToken`), linked with the call timeout of the function ([`ExtensionFunctionOptions.CallTimeout(TimeSpan)`](Xslt.ExtensionFunctionOptions.md#m-calltimeout-timespan)) when one is set. `CancellationToken.None` outside a transformation. A host function that does I/O or loops is expected to observe it; throwing [`OperationCanceledException`](https://learn.microsoft.com/dotnet/api/system.operationcanceledexception) ends the run (XSEC0004) or, when only the call timeout expired, fails with XSEC0003. Neither can be caught by `xsl:try`.
 
 <a id="m-contextitem"></a>
 ### `ContextItem`
@@ -71,7 +71,7 @@ The implicit timezone in minutes from UTC.
 public bool IsTrusted { get; }
 ```
 
-True when the function was registered with [`ExtensionFunctionOptions.Trusted()`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool).
+True when the function was registered with [`ExtensionFunctionOptions.Trusted(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool).
 
 <a id="m-position"></a>
 ### `Position`
@@ -127,7 +127,7 @@ Like [`ExtensionContext.GetService()`](#m-getservice-t) but throws [`InvalidOper
 public T? GetService<T>() where T : class;
 ```
 
-See [`ExtensionContext.GetService()`](#m-getservice-type).
+See [`ExtensionContext.GetService(Type)`](#m-getservice-type).
 
 <a id="m-getservice-type"></a>
 ### `GetService(Type)`
@@ -154,7 +154,7 @@ Sends text to the message sink of the transformation, as if the stylesheet had r
 public Stream OpenRead(Uri uri);
 ```
 
-Opens the resource `uri` (file, http, https) for reading after [`ExtensionContext.ResolveReadAccess()`](#m-resolvereadaccess-uri); the policy also governs redirects and links. Throws [`FileNotFoundException`](https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception) when it does not exist or its scheme is not handled.
+Opens the resource `uri` (file, http, https) for reading after [`ExtensionContext.ResolveReadAccess(Uri)`](#m-resolvereadaccess-uri); the policy also governs redirects and links. Throws [`FileNotFoundException`](https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception) when it does not exist or its scheme is not handled.
 
 <a id="m-resolvereadaccess-uri"></a>
 ### `ResolveReadAccess(Uri)`
@@ -163,4 +163,4 @@ Opens the resource `uri` (file, http, https) for reading after [`ExtensionContex
 public Uri ResolveReadAccess(Uri uri);
 ```
 
-Checks a read of `uri` against the security policy of the transformation and returns the absolute URI to read (a relative URI is resolved against the static base URI). Only a function registered with [`ExtensionFunctionOptions.Trusted()`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool) may read at all: any other function, and any call outside a transformation, fails with XEXT0003 (catchable); a trusted function whose read the policy denies fails with XSEC0001 (not catchable). The policy only governs what the host code asks it about: nothing forces host code to call this.
+Checks a read of `uri` against the security policy of the transformation and returns the absolute URI to read (a relative URI is resolved against the static base URI). Only a function registered with [`ExtensionFunctionOptions.Trusted(Boolean)`](Xslt.ExtensionFunctionOptions.md#m-trusted-bool) may read at all: any other function, and any call outside a transformation, fails with XEXT0003 (catchable); a trusted function whose read the policy denies fails with XSEC0001 (not catchable). The policy only governs what the host code asks it about: nothing forces host code to call this.

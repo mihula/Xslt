@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.Schema` | [API reference](README.md)
 public sealed class SchemaCatalog
 ```
 
-Maps namespaces and schema locations to the documents to load, the catalog of the loader. Entries come from [`SchemaCatalog.AddNamespace()`](#m-addnamespace-string-uri), [`SchemaCatalog.AddLocation()`](#m-addlocation-uri-uri) or an OASIS XML Catalog file (`uri`, `system` entries, relative to the catalog or its `xml:base`).
+Maps namespaces and schema locations to the documents to load, the catalog of the loader. Entries come from [`SchemaCatalog.AddNamespace(String, Uri)`](#m-addnamespace-string-uri), [`SchemaCatalog.AddLocation(Uri, Uri)`](#m-addlocation-uri-uri) or an OASIS XML Catalog file (`uri`, `system` entries, relative to the catalog or its `xml:base`).
 
 ## Constructors
 
@@ -44,7 +44,7 @@ Adds a document to load when the namespace is imported without (or in addition t
 public IReadOnlyList<Uri> ForNamespace(string namespaceUri);
 ```
 
-The documents registered for the namespace by [`SchemaCatalog.AddNamespace()`](#m-addnamespace-string-uri) or a loaded catalog; empty when there are none.
+The documents registered for the namespace by [`SchemaCatalog.AddNamespace(String, Uri)`](#m-addnamespace-string-uri) or a loaded catalog; empty when there are none.
 
 <a id="m-load-uri"></a>
 ### `Load(Uri)`
@@ -62,4 +62,4 @@ Reads `uri` (name is a namespace or location), `system` (systemId is a location)
 public bool TryMapLocation(Uri original, out Uri replacement);
 ```
 
-Looks up the replacement registered by [`SchemaCatalog.AddLocation()`](#m-addlocation-uri-uri) for a schema location; returns false when there is none.
+Looks up the replacement registered by [`SchemaCatalog.AddLocation(Uri, Uri)`](#m-addlocation-uri-uri) for a schema location; returns false when there is none.

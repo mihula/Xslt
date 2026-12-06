@@ -6,7 +6,7 @@ Namespace: `Xslt` | Package: `Xslt.XPath` | [API reference](README.md)
 public sealed class ExtensionFunctionSetBuilder
 ```
 
-Collects host functions and produces an immutable [`ExtensionFunctionSet`](Xslt.ExtensionFunctionSet.md). A builder is not thread-safe; the set it builds is. Rules checked at registration (an [`ExtensionRegistrationException`](Xslt.ExtensionRegistrationException.md) with an [`ExtensionErrorCodes`](Xslt.ExtensionErrorCodes.md) code): the namespace must be non-empty and not reserved, and inside the allow-list when [`ExtensionFunctionSetBuilder.AllowNamespaces()`](#m-allownamespaces-string) was called; a (namespace, name, arity) is registered once; every .NET type in a signature must be mapped; `Task` and `ValueTask` methods are rejected. The engine never creates objects of its own accord: the host passes delegates (bound to host instances) or static methods.
+Collects host functions and produces an immutable [`ExtensionFunctionSet`](Xslt.ExtensionFunctionSet.md). A builder is not thread-safe; the set it builds is. Rules checked at registration (an [`ExtensionRegistrationException`](Xslt.ExtensionRegistrationException.md) with an [`ExtensionErrorCodes`](Xslt.ExtensionErrorCodes.md) code): the namespace must be non-empty and not reserved, and inside the allow-list when [`ExtensionFunctionSetBuilder.AllowNamespaces(String[])`](#m-allownamespaces-string) was called; a (namespace, name, arity) is registered once; every .NET type in a signature must be mapped; `Task` and `ValueTask` methods are rejected. The engine never creates objects of its own accord: the host passes delegates (bound to host instances) or static methods.
 
 ## Constructors
 
@@ -37,7 +37,7 @@ Namespaces a host can never register functions in: the standard ones and the eng
 public ExtensionFunctionSetBuilder AddAssembly(Assembly assembly, Func<Type, bool>? filter = null, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-The only assembly scan, and it happens only when the host calls it: registers every public type of `assembly` that carries [`XPathNamespaceAttribute`](Xslt.XPathNamespaceAttribute.md) and has [`XPathFunctionAttribute`](Xslt.XPathFunctionAttribute.md) methods (and passes `filter`), as [`ExtensionFunctionSetBuilder.Type()`](#m-type-type-object-action-extensionfunctionoptions) does without an instance: static methods work, instance methods need a service provider. Types without the namespace attribute are never touched. A rejected signature fails the whole call and registers nothing. Types are processed in ordinal name order.
+The only assembly scan, and it happens only when the host calls it: registers every public type of `assembly` that carries [`XPathNamespaceAttribute`](Xslt.XPathNamespaceAttribute.md) and has [`XPathFunctionAttribute`](Xslt.XPathFunctionAttribute.md) methods (and passes `filter`), as [`ExtensionFunctionSetBuilder.Type(Type, Object, Action<ExtensionFunctionOptions>)`](#m-type-type-object-action-extensionfunctionoptions) does without an instance: static methods work, instance methods need a service provider. Types without the namespace attribute are never touched. A rejected signature fails the whole call and registers nothing. Types are processed in ordinal name order.
 
 <a id="m-addtypemapper-t-extensiontypemapper-t"></a>
 ### `AddTypeMapper<T>(ExtensionTypeMapper<T>)`
@@ -91,7 +91,7 @@ Registers a typed function: the .NET signature of `function` is the XPath signat
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, T7, T8, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, T7, T8, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 8 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 8 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-t3-t4-t5-t6-t7-tresult-string-string-func-t1-t2-t3-t4-t5-t6-t7-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string, string, Func<T1, T2, T3, T4, T5, T6, T7, TResult>, Action<ExtensionFunctionOptions>)`
@@ -100,7 +100,7 @@ Registers a typed function with 8 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, T7, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, T7, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 7 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 7 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-t3-t4-t5-t6-tresult-string-string-func-t1-t2-t3-t4-t5-t6-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, T3, T4, T5, T6, TResult>(string, string, Func<T1, T2, T3, T4, T5, T6, TResult>, Action<ExtensionFunctionOptions>)`
@@ -109,7 +109,7 @@ Registers a typed function with 7 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, T6, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, T6, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 6 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 6 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-t3-t4-t5-tresult-string-string-func-t1-t2-t3-t4-t5-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, T3, T4, T5, TResult>(string, string, Func<T1, T2, T3, T4, T5, TResult>, Action<ExtensionFunctionOptions>)`
@@ -118,7 +118,7 @@ Registers a typed function with 6 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, T5, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, T5, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 5 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 5 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-t3-t4-tresult-string-string-func-t1-t2-t3-t4-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, T3, T4, TResult>(string, string, Func<T1, T2, T3, T4, TResult>, Action<ExtensionFunctionOptions>)`
@@ -127,7 +127,7 @@ Registers a typed function with 5 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, T4, TResult>(string namespaceUri, string name, Func<T1, T2, T3, T4, TResult> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 4 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 4 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-t3-tresult-string-string-func-t1-t2-t3-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, T3, TResult>(string, string, Func<T1, T2, T3, TResult>, Action<ExtensionFunctionOptions>)`
@@ -136,7 +136,7 @@ Registers a typed function with 4 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, T3, TResult>(string namespaceUri, string name, Func<T1?, T2?, T3?, TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 3 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 3 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-t2-tresult-string-string-func-t1-t2-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, T2, TResult>(string, string, Func<T1, T2, TResult>, Action<ExtensionFunctionOptions>)`
@@ -145,7 +145,7 @@ Registers a typed function with 3 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, T2, TResult>(string namespaceUri, string name, Func<T1?, T2?, TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 2 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 2 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-t1-tresult-string-string-func-t1-tresult-action-extensionfunctionoptions"></a>
 ### `Function<T1, TResult>(string, string, Func<T1, TResult>, Action<ExtensionFunctionOptions>)`
@@ -154,7 +154,7 @@ Registers a typed function with 2 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<T1, TResult>(string namespaceUri, string name, Func<T1?, TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 1 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 1 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-tresult-string-string-func-tresult-action-extensionfunctionoptions"></a>
 ### `Function<TResult>(string, string, Func<TResult>, Action<ExtensionFunctionOptions>)`
@@ -163,7 +163,7 @@ Registers a typed function with 1 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function<TResult>(string namespaceUri, string name, Func<TResult?> function, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers a typed function with 0 parameter(s): see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions).
+Registers a typed function with 0 parameter(s): see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions).
 
 <a id="m-function-string-string-methodinfo-object-action-extensionfunctionoptions"></a>
 ### `Function(string, string, MethodInfo, object, Action<ExtensionFunctionOptions>)`
@@ -172,7 +172,7 @@ Registers a typed function with 0 parameter(s): see [`ExtensionFunctionSetBuilde
 public ExtensionFunctionSetBuilder Function(string namespaceUri, string name, MethodInfo method, object? target = null, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Registers one method as a function (the .NET signature is the XPath signature, see [`ExtensionFunctionSetBuilder.Function()`](#m-function-string-string-delegate-action-extensionfunctionoptions)). A static method takes no `target`; an instance method needs one. Generic methods, `ref`/`out` parameters and `Task` results are rejected ([`ExtensionErrorCodes.UnsupportedType`](Xslt.ExtensionErrorCodes.md#m-unsupportedtype), [`ExtensionErrorCodes.AsyncNotSupported`](Xslt.ExtensionErrorCodes.md#m-asyncnotsupported)).
+Registers one method as a function (the .NET signature is the XPath signature, see [`ExtensionFunctionSetBuilder.Function(String, String, Delegate, Action<ExtensionFunctionOptions>)`](#m-function-string-string-delegate-action-extensionfunctionoptions)). A static method takes no `target`; an instance method needs one. Generic methods, `ref`/`out` parameters and `Task` results are rejected ([`ExtensionErrorCodes.UnsupportedType`](Xslt.ExtensionErrorCodes.md#m-unsupportedtype), [`ExtensionErrorCodes.AsyncNotSupported`](Xslt.ExtensionErrorCodes.md#m-asyncnotsupported)).
 
 <a id="m-invokermode-extensioninvokermode"></a>
 ### `InvokerMode(ExtensionInvokerMode)`
@@ -217,7 +217,7 @@ The service provider reachable through [`ExtensionContext.Services`](Xslt.Extens
 public ExtensionFunctionSetBuilder Type<T>(Action<ExtensionFunctionOptions>? configure = null) where T : class;
 ```
 
-Registers the [`XPathFunctionAttribute`](Xslt.XPathFunctionAttribute.md) methods of `T` in the namespace of its [`XPathNamespaceAttribute`](Xslt.XPathNamespaceAttribute.md). Static methods need nothing. Instance methods get their object from the service provider at call time ([`ExtensionContext.GetService()`](Xslt.ExtensionContext.md#m-getservice-type): the provider of the transformation, else [`ExtensionFunctionSetBuilder.Services()`](#m-services-iserviceprovider)); a missing instance fails the call with [`ExtensionErrorCodes.InstanceUnavailable`](Xslt.ExtensionErrorCodes.md#m-instanceunavailable). The engine never constructs `T`. `configure` applies to every function of the type, after the attribute values.
+Registers the [`XPathFunctionAttribute`](Xslt.XPathFunctionAttribute.md) methods of `T` in the namespace of its [`XPathNamespaceAttribute`](Xslt.XPathNamespaceAttribute.md). Static methods need nothing. Instance methods get their object from the service provider at call time ([`ExtensionContext.GetService(Type)`](Xslt.ExtensionContext.md#m-getservice-type): the provider of the transformation, else [`ExtensionFunctionSetBuilder.Services(IServiceProvider)`](#m-services-iserviceprovider)); a missing instance fails the call with [`ExtensionErrorCodes.InstanceUnavailable`](Xslt.ExtensionErrorCodes.md#m-instanceunavailable). The engine never constructs `T`. `configure` applies to every function of the type, after the attribute values.
 
 <a id="m-type-t-t-action-extensionfunctionoptions"></a>
 ### `Type<T>(T, Action<ExtensionFunctionOptions>)`
@@ -226,7 +226,7 @@ Registers the [`XPathFunctionAttribute`](Xslt.XPathFunctionAttribute.md) methods
 public ExtensionFunctionSetBuilder Type<T>(T instance, Action<ExtensionFunctionOptions>? configure = null) where T : class;
 ```
 
-Like [`ExtensionFunctionSetBuilder.Type()`](#m-type-t-action-extensionfunctionoptions), with instance methods bound to `instance`: a singleton shared by all transformations, which must be thread-safe (the host owns thread safety).
+Like [`ExtensionFunctionSetBuilder.Type(Action<ExtensionFunctionOptions>)`](#m-type-t-action-extensionfunctionoptions), with instance methods bound to `instance`: a singleton shared by all transformations, which must be thread-safe (the host owns thread safety).
 
 <a id="m-type-type-object-action-extensionfunctionoptions"></a>
 ### `Type(Type, object, Action<ExtensionFunctionOptions>)`
@@ -235,7 +235,7 @@ Like [`ExtensionFunctionSetBuilder.Type()`](#m-type-t-action-extensionfunctionop
 public ExtensionFunctionSetBuilder Type(Type type, object? instance = null, Action<ExtensionFunctionOptions>? configure = null);
 ```
 
-Non-generic form of [`ExtensionFunctionSetBuilder.Type()`](#m-type-t-action-extensionfunctionoptions) (the only one for a static class); `instance`, when given, binds the instance methods.
+Non-generic form of [`ExtensionFunctionSetBuilder.Type(Action<ExtensionFunctionOptions>)`](#m-type-t-action-extensionfunctionoptions) (the only one for a static class); `instance`, when given, binds the instance methods.
 
 <a id="m-type-t-func-iserviceprovider-t-extensionlifetime-action-extensionfunctionoptions"></a>
 ### `Type<T>(Func<IServiceProvider, T>, ExtensionLifetime, Action<ExtensionFunctionOptions>)`
@@ -244,4 +244,4 @@ Non-generic form of [`ExtensionFunctionSetBuilder.Type()`](#m-type-t-action-exte
 public ExtensionFunctionSetBuilder Type<T>(Func<IServiceProvider?, T> factory, ExtensionLifetime lifetime, Action<ExtensionFunctionOptions>? configure = null) where T : class;
 ```
 
-Like [`ExtensionFunctionSetBuilder.Type()`](#m-type-t-action-extensionfunctionoptions), with instance methods bound to what the host's `factory` returns, obtained with the given `lifetime`. The factory receives the service provider (the set's for a singleton, the transformation's otherwise) and must not return null.
+Like [`ExtensionFunctionSetBuilder.Type(Action<ExtensionFunctionOptions>)`](#m-type-t-action-extensionfunctionoptions), with instance methods bound to what the host's `factory` returns, obtained with the given `lifetime`. The factory receives the service provider (the set's for a singleton, the transformation's otherwise) and must not return null.

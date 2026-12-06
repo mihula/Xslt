@@ -23,10 +23,10 @@ The result tree.
 ### `IsStreamed`
 
 ```
-public bool IsStreamed { get; internal init; }
+public bool IsStreamed { get; }
 ```
 
-True for a result that was serialized incrementally while the transformation ran ([`XsltTransformation.TransformTo()`](Xslt.XsltTransformation.md#m-transformto-textwriter), T11): [`XdmResult.Document`](#m-document) is then empty and [`XdmResult.Serialize()`](#m-serialize) is not available because the text has already been written.
+True for a result that was serialized incrementally while the transformation ran ([`XsltTransformation.TransformTo(TextWriter)`](Xslt.XsltTransformation.md#m-transformto-textwriter), T11): [`XdmResult.Document`](#m-document) is then empty and [`XdmResult.Serialize()`](#m-serialize) is not available because the text has already been written.
 
 <a id="m-items"></a>
 ### `Items`
@@ -41,7 +41,7 @@ The result as a sequence: the items of [`XdmResult.ResultSequence`](#m-resultseq
 ### `ResultSequence`
 
 ```
-public ISequence? ResultSequence { get; internal set; }
+public ISequence? ResultSequence { get; }
 ```
 
 The items the invocation delivered before they were wrapped in [`XdmResult.Document`](#m-document): the result of the initial function ([`XsltTransformation.InitialFunction`](Xslt.XsltTransformation.md#m-initialfunction)); null for the other entry points.
@@ -62,7 +62,7 @@ The document node of [`XdmResult.Document`](#m-document).
 public SerializationParameters Serialization { get; }
 ```
 
-The effective serialization parameters of this result (the stylesheet's `xsl:output` with its defaults resolved: an unspecified method reads as `xml`, an unspecified `omit-xml-declaration` as false) as the one public parameter type of the library. A new object on every call: changing it changes nothing; pass it to [`XdmResult.Serialize()`](#m-serialize-serializationparameters) to serialize with a changed copy.
+The effective serialization parameters of this result (the stylesheet's `xsl:output` with its defaults resolved: an unspecified method reads as `xml`, an unspecified `omit-xml-declaration` as false) as the one public parameter type of the library. A new object on every call: changing it changes nothing; pass it to [`XdmResult.Serialize(SerializationParameters)`](#m-serialize-serializationparameters) to serialize with a changed copy.
 
 ## Methods
 

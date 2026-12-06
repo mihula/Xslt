@@ -80,7 +80,7 @@ Declares the streamability for the streamability analysis (default [`ExtensionSt
 public ExtensionFunctionOptions Trusted(bool value = true);
 ```
 
-The function is trusted by the host to read resources through [`ExtensionContext.ResolveReadAccess()`](Xslt.ExtensionContext.md#m-resolvereadaccess-uri) and [`ExtensionContext.OpenRead()`](Xslt.ExtensionContext.md#m-openread-uri), which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false.
+The function is trusted by the host to read resources through [`ExtensionContext.ResolveReadAccess(Uri)`](Xslt.ExtensionContext.md#m-resolvereadaccess-uri) and [`ExtensionContext.OpenRead(Uri)`](Xslt.ExtensionContext.md#m-openread-uri), which then apply the transformation's security policy. Without it those calls are denied (XEXT0003). Default false.
 
 <a id="m-visibleindynamicevaluation-bool"></a>
 ### `VisibleInDynamicEvaluation(bool)`

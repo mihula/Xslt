@@ -32,7 +32,7 @@ The options of the `declare option` declarations, in order.
 ### `Security`
 
 ```
-public SecurityPolicy? Security { get; internal init; }
+public SecurityPolicy? Security { get; }
 ```
 
 The policy of the compiler that made this query; applied to runs whose context carries none (each run gets its own document cache).
@@ -73,7 +73,7 @@ Evaluates against an [`XQueryContext`](Xslt.XQueryContext.md).
 public XdmSequence Evaluate(DynamicContext context, CancellationToken token);
 ```
 
-As [`XQueryExecutable.Evaluate()`](#m-evaluate-dynamiccontext), with an execution budget: `token` cancels the run (`XSEC0004`), and a policy (the context's or the compiler's) that sets `MaxSteps`, `WallClockTimeout` or `MaxRecursionDepth` bounds it (`XSEC0003`). Each call gets its own budget; a context that already has one (a query run inside an XSLT run) keeps it.
+As [`XQueryExecutable.Evaluate(DynamicContext)`](#m-evaluate-dynamiccontext), with an execution budget: `token` cancels the run (`XSEC0004`), and a policy (the context's or the compiler's) that sets `MaxSteps`, `WallClockTimeout` or `MaxRecursionDepth` bounds it (`XSEC0003`). Each call gets its own budget; a context that already has one (a query run inside an XSLT run) keeps it.
 
 <a id="m-evaluate-iitem-ireadonlydictionary-qname-isequence"></a>
 ### `Evaluate(IItem, IReadOnlyDictionary<QName, ISequence>)`
@@ -91,7 +91,7 @@ Evaluates with `contextItem` as the context item and `externals` bound as extern
 public XdmSequence Evaluate(XQueryContext context, CancellationToken token);
 ```
 
-Evaluates against an [`XQueryContext`](Xslt.XQueryContext.md) with a cancellation token (see [`XQueryExecutable.Evaluate()`](#m-evaluate-dynamiccontext-cancellationtoken)).
+Evaluates against an [`XQueryContext`](Xslt.XQueryContext.md) with a cancellation token (see [`XQueryExecutable.Evaluate(DynamicContext, CancellationToken)`](#m-evaluate-dynamiccontext-cancellationtoken)).
 
 <a id="m-evaluate-iitem-securitypolicy-cancellationtoken-ireadonlydictionary-qname-isequence"></a>
 ### `Evaluate(IItem, SecurityPolicy, CancellationToken, IReadOnlyDictionary<QName, ISequence>)`
@@ -100,7 +100,7 @@ Evaluates against an [`XQueryContext`](Xslt.XQueryContext.md) with a cancellatio
 public XdmSequence Evaluate(IItem? contextItem, SecurityPolicy policy, CancellationToken token = default, IReadOnlyDictionary<QName, ISequence>? externals = null);
 ```
 
-As [`XQueryExecutable.Evaluate()`](#m-evaluate-iitem-ireadonlydictionary-qname-isequence) under `policy` (overrides that of the compiler for this run) and a cancellation `token`.
+As [`XQueryExecutable.Evaluate(IItem, IReadOnlyDictionary<QName, ISequence>)`](#m-evaluate-iitem-ireadonlydictionary-qname-isequence) under `policy` (overrides that of the compiler for this run) and a cancellation `token`.
 
 <a id="m-evaluatetostream-xquerycontext-stream-xdmmap"></a>
 ### `EvaluateToStream(XQueryContext, Stream, XdmMap)`
@@ -145,7 +145,7 @@ Serializes `result` with explicit parameters, ignoring the query's output declar
 public string Serialize(XdmSequence result, XdmMap? parameters = null, XQueryContext? context = null);
 ```
 
-Serializes `result` (the value of [`XQueryExecutable.Evaluate()`](#m-evaluate-dynamiccontext)) as text with the parameters of [`XQueryExecutable.GetSerializationParameters()`](#m-getserializationparameters-xdmmap-xquerycontext).
+Serializes `result` (the value of [`XQueryExecutable.Evaluate(DynamicContext)`](#m-evaluate-dynamiccontext)) as text with the parameters of [`XQueryExecutable.GetSerializationParameters(XdmMap, XQueryContext)`](#m-getserializationparameters-xdmmap-xquerycontext).
 
 <a id="m-serialize-xdmsequence-stream-xdmmap-xquerycontext"></a>
 ### `Serialize(XdmSequence, Stream, XdmMap, XQueryContext)`

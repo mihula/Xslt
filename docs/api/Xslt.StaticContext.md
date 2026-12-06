@@ -14,7 +14,7 @@ Static evaluation context: namespace bindings, function library, base URI, defau
 ### `BaseUri`
 
 ```
-public string? BaseUri { get; internal set; }
+public string? BaseUri { get; }
 ```
 
 Static base URI, or null when none was set.
@@ -23,7 +23,7 @@ Static base URI, or null when none was set.
 ### `Collations`
 
 ```
-public CollationRegistry Collations { get; internal set; }
+public CollationRegistry Collations { get; }
 ```
 
 The collations known to this context (collation URIs of function arguments are resolved here).
@@ -50,7 +50,7 @@ URI of the default collation (the codepoint collation unless one was set with `W
 ### `DefaultCollationInstance`
 
 ```
-public XPathCollation DefaultCollationInstance { get; internal set; }
+public XPathCollation DefaultCollationInstance { get; }
 ```
 
 The default collation used by string comparison operators and by the collation-taking functions when no collation argument is given.
@@ -80,13 +80,13 @@ Namespace applied to unprefixed function names (the fn: namespace by default).
 public IReadOnlyList<ExtensionFunctionSet> ExtensionFunctions { get; }
 ```
 
-The host extension function sets registered with [`StaticContext.WithExtensionFunctions()`](#m-withextensionfunctions-extensionfunctionset) / the builder (empty when none).
+The host extension function sets registered with [`StaticContext.WithExtensionFunctions(ExtensionFunctionSet)`](#m-withextensionfunctions-extensionfunctionset) / the builder (empty when none).
 
 <a id="m-languageversion"></a>
 ### `LanguageVersion`
 
 ```
-public XPathLanguageVersion LanguageVersion { get; internal set; }
+public XPathLanguageVersion LanguageVersion { get; }
 ```
 
 The XPath language level (default [`XPathLanguageVersion.XPath20`](Xslt.XPathLanguageVersion.md#m-xpath20)). It is part of the compiled expression: the parser and the static checker read [`StaticContext.Features`](), so a 2.0 expression rejects every 3.x construct (XPST0003, unknown functions XPST0017).
@@ -95,7 +95,7 @@ The XPath language level (default [`XPathLanguageVersion.XPath20`](Xslt.XPathLan
 ### `MaxExpressionDepth`
 
 ```
-public int MaxExpressionDepth { get; internal set; }
+public int MaxExpressionDepth { get; }
 ```
 
 Maximum nesting depth of an expression; a deeper expression is rejected with XSEC0002 instead of exhausting the stack. Default 500.
@@ -104,7 +104,7 @@ Maximum nesting depth of an expression; a deeper expression is rejected with XSE
 ### `Namespaces`
 
 ```
-public StaticNamespaces Namespaces { get; internal set; }
+public StaticNamespaces Namespaces { get; }
 ```
 
 Prefix bindings plus the default element and function namespaces used by the parser.
@@ -113,7 +113,7 @@ Prefix bindings plus the default element and function namespaces used by the par
 ### `StrictQNameConstructor`
 
 ```
-public bool StrictQNameConstructor { get; internal set; }
+public bool StrictQNameConstructor { get; }
 ```
 
 XPath 2.0 rule for the constructor function `xs:QName(x)`: it is the same as `x cast as xs:QName?`, so a string operand must be a literal (XPTY0004 otherwise). XPath 3.0 (the default) accepts any string, resolving the prefix in the static namespaces.
@@ -122,7 +122,7 @@ XPath 2.0 rule for the constructor function `xs:QName(x)`: it is the same as `x 
 ### `VariableNames`
 
 ```
-public IReadOnlySet<QName>? VariableNames { get; internal set; }
+public IReadOnlySet<QName>? VariableNames { get; }
 ```
 
 Statically known variable names, or null when unbound variables are not checked at compile time.
@@ -131,7 +131,7 @@ Statically known variable names, or null when unbound variables are not checked 
 ### `XPath10Compatibility`
 
 ```
-public bool XPath10Compatibility { get; internal set; }
+public bool XPath10Compatibility { get; }
 ```
 
 XPath 1.0 compatibility mode (XPath 2.0 section 3.x, "backwards compatible behavior"; used by XSLT for `version` below 2.0). It is part of the compiled expression: first-item reduction and string/number conversion of function arguments, XPath 1.0 general comparison rules and fn:number conversion of arithmetic and unary operands.
@@ -140,7 +140,7 @@ XPath 1.0 compatibility mode (XPath 2.0 section 3.x, "backwards compatible behav
 ### `Xsd11`
 
 ```
-public bool Xsd11 { get; internal set; }
+public bool Xsd11 { get; }
 ```
 
 XSD 1.1 value and regular expression rules (`+INF` as xs:double, a hyphen anywhere in a regex character class) at XPath 3.1; the default is XSD 1.0, which is what a stylesheet processor reports. A host that implements XSD 1.1 (the QT3 runner) turns it on.
@@ -163,7 +163,7 @@ Mutable builder producing an immutable [`StaticContext`]().
 public StaticContext WithBaseUri(Uri baseUri);
 ```
 
-As [`StaticContext.WithBaseUri()`](#m-withbaseuri-string) with a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri) (`Uri.AbsoluteUri` for an absolute one, else `Uri.OriginalString`).
+As [`StaticContext.WithBaseUri(String)`](#m-withbaseuri-string) with a [`Uri`](https://learn.microsoft.com/dotnet/api/system.uri) (`Uri.AbsoluteUri` for an absolute one, else `Uri.OriginalString`).
 
 <a id="m-withbaseuri-string"></a>
 ### `WithBaseUri(string)`
@@ -235,7 +235,7 @@ Adds the functions of a host extension function set (with their signatures) to a
 public StaticContext WithLanguageVersion(XPathLanguageVersion version);
 ```
 
-Returns a copy compiled at another language level. A standard function library (or a clone of one carrying host functions, such as the XSLT library) follows the version; a library installed with [`StaticContext.WithFunctions()`]() from scratch is left as is.
+Returns a copy compiled at another language level. A standard function library (or a clone of one carrying host functions, such as the XSLT library) follows the version; a library installed with [`StaticContext.WithFunctions(FunctionLibrary)`]() from scratch is left as is.
 
 <a id="m-withmaxexpressiondepth-int"></a>
 ### `WithMaxExpressionDepth(int)`
@@ -316,7 +316,7 @@ A copy with the XSD 1.1 rules switched on or off (see [`StaticContext.Xsd11`](#m
 public StaticContext WithoutPredeclaredPrefix(string prefix);
 ```
 
-Returns a copy without the predeclared binding of `prefix` (see [`StaticNamespaces.RemovePredeclared()`](Xslt.StaticNamespaces.md#m-removepredeclared-string)).
+Returns a copy without the predeclared binding of `prefix` (see [`StaticNamespaces.RemovePredeclared(String)`](Xslt.StaticNamespaces.md#m-removepredeclared-string)).
 
 <a id="m-withoutvariablecheck"></a>
 ### `WithoutVariableCheck()`

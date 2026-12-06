@@ -37,7 +37,7 @@ Creates the per-run state (cheap).
 public XdmResult Transform(IItem input, CancellationToken token = default);
 ```
 
-As [`XsltExecutable.Transform()`](#m-transform-uri-cancellationtoken) with `input` (a node or any item) as the initial context item.
+As [`XsltExecutable.Transform(Uri, CancellationToken)`](#m-transform-uri-cancellationtoken) with `input` (a node or any item) as the initial context item.
 
 <a id="m-transform-uri-cancellationtoken"></a>
 ### `Transform(Uri, CancellationToken)`
@@ -46,7 +46,7 @@ As [`XsltExecutable.Transform()`](#m-transform-uri-cancellationtoken) with `inpu
 public XdmResult Transform(Uri inputLocation, CancellationToken token = default);
 ```
 
-Convenience for the common run: parses the `file:` document at `inputLocation` (DTDs prohibited), uses it as the initial context item and transforms. The host named the file, so it is not checked against the policy (as with [`XsltCompiler.Compile()`](Xslt.XsltCompiler.md#m-compile-uri-cancellationtoken)); use [`XsltExecutable.CreateTransformation()`](#m-createtransformation) for anything else (parameters, mode, resolvers).
+Convenience for the common run: parses the `file:` document at `inputLocation` (DTDs prohibited), uses it as the initial context item and transforms. The host named the file, so it is not checked against the policy (as with [`XsltCompiler.Compile(Uri, CancellationToken)`](Xslt.XsltCompiler.md#m-compile-uri-cancellationtoken)); use [`XsltExecutable.CreateTransformation()`](#m-createtransformation) for anything else (parameters, mode, resolvers).
 
 <a id="m-transform-stream-uri-cancellationtoken"></a>
 ### `Transform(Stream, Uri, CancellationToken)`
@@ -55,4 +55,4 @@ Convenience for the common run: parses the `file:` document at `inputLocation` (
 public XdmResult Transform(Stream input, Uri? baseUri = null, CancellationToken token = default);
 ```
 
-As [`XsltExecutable.Transform()`](#m-transform-uri-cancellationtoken) for a document read from `input`; `baseUri` (default: none) is its base URI. `token` also stops the parse of the input (`XSEC0004`, polled every 256 reads).
+As [`XsltExecutable.Transform(Uri, CancellationToken)`](#m-transform-uri-cancellationtoken) for a document read from `input`; `baseUri` (default: none) is its base URI. `token` also stops the parse of the input (`XSEC0004`, polled every 256 reads).
