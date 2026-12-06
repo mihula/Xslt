@@ -32,6 +32,8 @@ The namespace of a public type does not follow its folder or its assembly name. 
 
 ## 3. Entry points by task
 
+API reference: every public type below has a generated page with its signature and members, listed by area in [api/README.md](api/README.md), for example [XsltCompiler](api/Xslt.XsltCompiler.md), [XsltExecutable](api/Xslt.XsltExecutable.md), [XPathExpression](api/Xslt.XPathExpression.md), [XQueryCompiler](api/Xslt.XQueryCompiler.md), [XsdSchemaCompiler](api/Xslt.XsdSchemaCompiler.md), [SecurityPolicy](api/Xslt.SecurityPolicy.md) and [XPathErrorException](api/Xslt.XPathErrorException.md). The pages are generated from the XML documentation comments by `tools/ApiDocs`: change the comment in the source, then run `dotnet run --project tools/ApiDocs` and commit the result; `dotnet run --project tools/ApiDocs -- --check` (a CI step and a gate in [process.md](process.md)) fails when the committed pages are out of date. A new public type needs an area in `tools/ApiDocs/Areas.cs`, otherwise the generator stops.
+
 | Task | Types |
 | --- | --- |
 | Evaluate XPath | `XPathExpression` (static `Compile`), `StaticContext`, `DynamicContext`, `XPathLanguageVersion`, `XdmTreeBuilder`, `XdmDocument`, `XdmSequence` |

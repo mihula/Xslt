@@ -7,6 +7,7 @@ Start with [spec-coverage.md](spec-coverage.md): what of each specification is a
 | [spec-coverage.md](spec-coverage.md) | Coverage matrix per specification (XPath 2.0/3.1, XQuery 3.1, F&O, XSLT 2.0/3.0, serialization, streaming) with status and links; what is out of scope |
 | [features.md](features.md) | What the library can do, by feature area, with verified examples and where to check each claim |
 | [api-design.md](api-design.md) | Public API: packages and namespaces, entry points by task, conventions, what is internal and why, freeze rules and the API baseline test, decision records, known limitations of the API |
+| [api/README.md](api/README.md) | API reference: one generated page per public type (signature, summary, every member) from the XML comments of the four assemblies, index by area and package; regenerate with `dotnet run --project tools/ApiDocs`, do not edit by hand |
 | [roadmap.md](roadmap.md) | Planned and deferred work: before the first release, API, security, language coverage, performance, packaging, and what is not planned |
 | [namespace-plan.md](namespace-plan.md) | The two public namespaces (`Xslt`, `Xslt.Xdm`): what lives where, the rule of thumb, how the layout is guarded |
 | [architecture.md](architecture.md) | XPath / XDM assembly: pipeline, layering, design decisions, language versions and function modules, error model, thread safety |

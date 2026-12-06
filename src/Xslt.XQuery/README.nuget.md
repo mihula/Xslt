@@ -19,6 +19,8 @@ Trimming and native AOT: the package declares IsTrimmable and IsAotCompatible; h
 
 All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. This package provides the XQuery compiler and executable (`XQueryCompiler`, `XQueryExecutable`, `XQueryContext`, module resolvers) in `Xslt`.
 
+API reference: one page per public type, generated from the XML comments, in `docs/api/README.md` of the repository (for example `docs/api/Xslt.XQueryCompiler.md`, `docs/api/Xslt.XQueryExecutable.md`); the IntelliSense of the package carries the same comments.
+
 ## Support level
 
 Schema import and `validate` work when the host supplies a schema (`Xslt.Schema`, opt-in). Not supported: XQuery Update, Full Text and Scripting, an XQuery 1.0 mode, and the static typing feature. Without a policy, a query reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: set `XQueryCompiler.Security` (for example `SecurityPolicy.Restricted`) for untrusted queries (`docs/security.md`). See the repository documentation (`docs/xquery-support.md`, `docs/spec-coverage.md`) for the coverage matrix.

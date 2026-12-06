@@ -2,6 +2,8 @@
 
 Namespace `Xslt.Xdm`. A forward-only, pull-based cursor over XML that never builds a tree, for documents too big to materialize. The authoritative design notes are the header comment of `Xdm/Streaming/StreamingCursor.cs`; this page summarizes them and adds usage and measurements.
 
+API reference: [StreamingCursor](api/Xslt.Xdm.StreamingCursor.md), [StreamingOptions](api/Xslt.Xdm.StreamingOptions.md), [StreamNode](api/Xslt.Xdm.StreamNode.md); streamability analysis of XSLT: [StreamabilityReport](api/Xslt.StreamabilityReport.md).
+
 **Public surface:** `StreamingCursor`, `StreamingOptions` (`StripWhitespace`, `SubtreeBuffering`) and the node handle `StreamNode`. The tokenizer layer (`IStreamTokenSource`, `XmlReaderTokenSource`, `NameMatcher`), the path automaton (`StreamSelect`, reached through `StreamingCursor.Select`), the window and streaming-copy types of the XSLT streaming executor are internal; the parts of this page that describe them are design notes, not API.
 
 This is **not** by itself XSLT 3.0 streaming execution (that is built on top of the cursor in the XSLT processor, see "Relation to XSLT streaming" at the end of this page). It is a building block: a cursor, a restricted path selector (`Select`), and an explicit escape hatch (`Materialize`).

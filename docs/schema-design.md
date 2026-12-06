@@ -1,6 +1,6 @@
 # Schema awareness and XSD validation: design
 
-Design of the schema support of the library: the `Xslt.Schema` assembly (XSD 1.0 loader, component model, validator), the typed data model and schema-aware XPath in `Xslt.XPath`, the schema-aware XSLT processor and the XQuery `import schema` / `validate` hooks. Schema awareness is **opt-in**: untyped processing is the default and pays nothing for it. The user-level entry points are in the package readme of `Xslt.Schema` ([src/Xslt.Schema/README.nuget.md](../src/Xslt.Schema/README.nuget.md)); the plan for XSD 1.1 is [xsd11-plan.md](xsd11-plan.md).
+Design of the schema support of the library: the `Xslt.Schema` assembly (XSD 1.0 loader, component model, validator), the typed data model and schema-aware XPath in `Xslt.XPath`, the schema-aware XSLT processor and the XQuery `import schema` / `validate` hooks. Schema awareness is **opt-in**: untyped processing is the default and pays nothing for it. The user-level entry points are in the package readme of `Xslt.Schema` ([src/Xslt.Schema/README.nuget.md](../src/Xslt.Schema/README.nuget.md)); the plan for XSD 1.1 is [xsd11-plan.md](xsd11-plan.md). API reference: [XsdSchemaCompiler](api/Xslt.XsdSchemaCompiler.md), [XsdSchemaSet](api/Xslt.XsdSchemaSet.md), [XsdValidator](api/Xslt.XsdValidator.md), [ValidationResult](api/Xslt.ValidationResult.md), [SchemaCatalog](api/Xslt.SchemaCatalog.md), [SchemaSecurityOptions](api/Xslt.SchemaSecurityOptions.md); the area is listed in [api/README.md](api/README.md#schema).
 
 ## 1. Scope
 

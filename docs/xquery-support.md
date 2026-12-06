@@ -20,6 +20,8 @@ The acceptance bar is 95 % of the in-scope XQuery tests (schema import, static t
 
 ## API
 
+API reference: [XQueryCompiler](api/Xslt.XQueryCompiler.md), [XQueryExecutable](api/Xslt.XQueryExecutable.md), [XQueryContext](api/Xslt.XQueryContext.md), [IModuleResolver](api/Xslt.IModuleResolver.md), [XQueryLibrary](api/Xslt.XQueryLibrary.md), [XQueryEngine](api/Xslt.XQueryEngine.md); the area is listed in [api/README.md](api/README.md#xquery).
+
 | Type | Purpose |
 | --- | --- |
 | `XQueryCompiler` | Compiles a main module (`Compile`) or a library module (`CompileLibrary`). Properties: `StaticContext` (default: language version XQuery 3.1), `StaticBaseUri`, `Security` (a `SecurityPolicy`), `ModuleResolver`, `ExtensionFunctions` (host extension function set, see [Host extension functions](#host-extension-functions)); `DeclareVariable` for host-supplied external variables; `ClearModuleCache`. Static errors are `XPathStaticException`. |

@@ -4,6 +4,8 @@ The library is meant to be embedded in a host that processes untrusted styleshee
 below the stylesheet directory only, uses no network, writes no result-document files, switches `xsl:evaluate` and `fn:transform` off, bounds resource use and hides host paths in error texts.
 Every knob lives in one policy type, `SecurityPolicy` (immutable, namespace `Xslt`), built with the mutable `SecurityPolicyBuilder` and shared by XSLT, XPath, XQuery and schema loading.
 
+API reference: [SecurityPolicy](api/Xslt.SecurityPolicy.md), [SecurityPolicyBuilder](api/Xslt.SecurityPolicyBuilder.md), [SecurityLimits](api/Xslt.SecurityLimits.md), [SecurityFeatures](api/Xslt.SecurityFeatures.md), [UriPolicy](api/Xslt.UriPolicy.md), [SecurityRedaction](api/Xslt.SecurityRedaction.md), [SecurityPolicyException](api/Xslt.SecurityPolicyException.md), [SecurityErrorCodes](api/Xslt.SecurityErrorCodes.md); the area is listed in [api/README.md](api/README.md#security).
+
 This document is the single description of the model: the threat model, the defaults and presets, the individual rules (files, network, limits, budget, cancellation, regular expressions, nested runs,
 redaction), how a host configures them, the error codes, the capability matrix and the test strategy that keep the rules honest, and the known limitations and planned work.
 

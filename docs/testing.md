@@ -63,6 +63,18 @@ Performance gate: before reporting a change to `Xslt.XPath`, `Xslt.Transform` or
 - Allocation tests warm up first (JIT, buffers, name atomization), then compare `GC.GetAllocatedBytesForCurrentThread()` before and after with a margin, and print the measured value through `ITestOutputHelper`.
 - Add a test with every bug fix, named after the symptom. Keep the build at zero warnings and the suite green before committing.
 
+## API reference (`tools/ApiDocs`)
+
+`docs/api/` is generated: one Markdown page per public type plus the index `docs/api/README.md`, produced by reflection over the four built assemblies and their XML documentation files (summary, remarks, parameters, returns, exceptions, examples, `see cref` links, `inheritdoc`). Do not edit the pages by hand; change the XML comment in the source and regenerate:
+
+```text
+dotnet run --project tools/ApiDocs               regenerate docs/api (writes only the files that changed, removes stale pages)
+dotnet run --project tools/ApiDocs -- --check    exit 1 and name the missing, differing and stale files when docs/api is out of date
+dotnet run --project tools/ApiDocs -- --weak     also list the members whose comment is missing or has undocumented parameters (informational)
+```
+
+The output is deterministic (stable ordering, no timestamps, LF line endings; the check ignores a CRLF checkout). CI runs the check after the build (gate 6 in [process.md](process.md)). A new public type must be given an area in `tools/ApiDocs/Areas.cs` (the index groups the types by purpose), otherwise the generator stops with that message. The pages contain no `csharp` blocks (signatures and examples are untagged fences), so they are outside the document sample rules of the consumer tests.
+
 ## QT3 runner (`tools/Qt3Runner`)
 
 Runs the W3C QT3 suite against `Xslt.XPath`. Get the suite (outside this repository, read-only data) and build:

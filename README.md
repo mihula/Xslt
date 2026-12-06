@@ -185,6 +185,7 @@ tests/                   Xslt.XPath/Transform/XQuery/Schema.Tests, XsltRunner.Te
                          Xslt.ApiSurface.Tests (public API snapshot), Xslt.Consumer.Tests (documented samples)
 tools/
   Qt3Runner/  XsltRunner/  the W3C QT3 and xslt30-test runners (see docs/testing.md)
+  ApiDocs/                 generates docs/api (API reference) from the XML comments; --check for CI
   qt3-status.py            generates docs/qt3-status.md and docs/xslt-status.md
   xslt-support-report.py   generates the documented-failures part of docs/xslt-support.md
   conformance-report.py    generates docs/conformance.md (model in tools/conformance/)
@@ -198,6 +199,7 @@ Index with one line per file: [docs/README.md](docs/README.md). Start points:
 - [docs/features.md](docs/features.md): what you can do with the library, by feature area.
 - [docs/spec-coverage.md](docs/spec-coverage.md): what of each specification is available today.
 - [docs/api-design.md](docs/api-design.md): the public API, its conventions and the freeze rules.
+- [docs/api/README.md](docs/api/README.md): API reference, one page per public type with every member, generated from the XML comments (start with [XsltCompiler](docs/api/Xslt.XsltCompiler.md), [XPathExpression](docs/api/Xslt.XPathExpression.md), [XQueryCompiler](docs/api/Xslt.XQueryCompiler.md), [SecurityPolicy](docs/api/Xslt.SecurityPolicy.md)).
 - [docs/roadmap.md](docs/roadmap.md): planned and deferred work.
 - [docs/architecture.md](docs/architecture.md) and [docs/xslt-architecture.md](docs/xslt-architecture.md): how it is built.
 - [docs/testing.md](docs/testing.md): tests, runners, baselines.

@@ -65,6 +65,8 @@ Trimming and native AOT: registering host extension functions reflects over your
 
 All public types of the four packages are in two namespaces: `Xslt` (compile, run, configure, serialize, security, errors) and `Xslt.Xdm` (the data model: nodes, items, sequences, atomic values, `QName`, the streaming cursor). `using Xslt;` is enough for a host that compiles and runs; add `using Xslt.Xdm;` to read or build nodes and values. This package provides XPath evaluation (`XPathExpression`, `StaticContext`, `DynamicContext`), the whole of `Xslt.Xdm`, the security policy, host extension functions, the error family and `SerializationParameters`.
 
+API reference: one page per public type, generated from the XML comments, in `docs/api/README.md` of the repository (for example `docs/api/Xslt.XPathExpression.md`, `docs/api/Xslt.SecurityPolicy.md`); the IntelliSense of the package carries the same comments.
+
 ## Support level
 
 Schema-aware XPath (typed nodes, `schema-element`, casts to user-defined types) is an opt-in that needs a schema supplied by `Xslt.Schema`; without one, nodes atomize to `xs:untypedAtomic`. Not supported: XML 1.1, XSD 1.1 and the static typing feature. XQuery is provided by `Xslt.XQuery`. Without a policy, XPath evaluation reads files only below the static base URI, has no network and no `fn:transform`, but has no limits or budget: pass a policy (`SecurityPolicy.Restricted`) on the `DynamicContext` for untrusted input (`docs/security.md`). See the repository documentation (`docs/spec-coverage.md`) for the coverage matrix.

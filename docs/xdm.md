@@ -2,6 +2,8 @@
 
 Namespace: `Xslt.Xdm` (sequences, items, atomics, QName, the tree types `XdmDocument`, `XdmNode`, `XdmTreeBuilder`, and the streaming cursor, see [streaming.md](streaming.md)). All samples below were compiled and run; the output shown is real.
 
+API reference of the types used here: [IItem](api/Xslt.Xdm.IItem.md), [INode](api/Xslt.Xdm.INode.md), [ISequence](api/Xslt.Xdm.ISequence.md), [XdmSequence](api/Xslt.Xdm.XdmSequence.md), [XdmMap](api/Xslt.Xdm.XdmMap.md), [XdmArray](api/Xslt.Xdm.XdmArray.md), [QName](api/Xslt.Xdm.QName.md), [XdmDocument](api/Xslt.Xdm.XdmDocument.md), [XdmTreeBuilder](api/Xslt.Xdm.XdmTreeBuilder.md); all of `Xslt.Xdm` is listed in [api/README.md](api/README.md).
+
 ## Items and sequences
 
 ```mermaid

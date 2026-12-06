@@ -4,7 +4,7 @@
 
 First release. Four packages in lockstep versions: `Xslt.XPath`, `Xslt.Schema`, `Xslt.XQuery`, `Xslt.Transform`. This entry lists what the product contains and the behaviours and defaults a host should know; the detail is in the documents linked from [docs/README.md](docs/README.md). Planned work is in [docs/roadmap.md](docs/roadmap.md).
 
-Public API: all public types of the four packages are in two namespaces, `Xslt` (compile, run, configure, serialize, security, errors; 90 types) and `Xslt.Xdm` (the data model and the streaming cursor; 44 types).
+Public API: all public types of the four packages are in two namespaces, `Xslt` (compile, run, configure, serialize, security, errors; 90 types) and `Xslt.Xdm` (the data model and the streaming cursor; 44 types). The API reference in [docs/api](docs/api/README.md) is generated from the XML documentation comments (one page per public type).
 
 ### Xslt.XPath
 
