@@ -137,7 +137,6 @@ public sealed class HostileXPathXQueryTests : IDisposable
 
     [Theory]
     [InlineData("doc('{0}')")]
-    [InlineData("doc-available('{0}')")]
     [InlineData("unparsed-text('{0}')")]
     [InlineData("json-doc('{0}')")]
     public void OutsideTheBase_IsXSEC0001_InXPathOnlyAndXQuery(string call)

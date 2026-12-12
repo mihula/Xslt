@@ -61,7 +61,7 @@ internal static class ResourceFunctions
         if (a.Length > 1) Conv.StringOpt(a[1], fn);
         if (href == null) return XsBoolean.False;
         try { Retrieve(c, a, fn); return XsBoolean.True; }
-        catch (XPathDynamicException e) when (e.ErrorCode is "FOUT1170" or "FOUT1190" or "FOUT1200") { return XsBoolean.False; }
+        catch (XPathDynamicException e) when (e.ErrorCode is "FOUT1170" or "FOUT1190" or "FOUT1200" or SecurityErrorCodes.AccessDenied) { return XsBoolean.False; }
     }
 
     internal static ISequence SplitLines(string text)

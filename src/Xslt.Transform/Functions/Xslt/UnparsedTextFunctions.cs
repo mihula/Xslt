@@ -22,7 +22,7 @@ internal static partial class XsltFunctionSet
             if (href == null) return XsBoolean.False;
             string? encoding = a.Length == 2 ? StringArg(a[1], "unparsed-text-available") : null;
             try { ReadUnparsedText(c, href, encoding, "unparsed-text-available"); return XsBoolean.True; }
-            catch (XPathDynamicException) { return XsBoolean.False; }
+            catch (XPathDynamicException e) when (SecurityErrorCodes.IsAvailabilityAnswer(e.ErrorCode)) { return XsBoolean.False; }   // only a refused access is "unavailable"; a limit, timeout or cancellation aborts
         });
     }
 

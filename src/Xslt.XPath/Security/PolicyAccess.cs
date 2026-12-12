@@ -15,7 +15,7 @@ internal class SecurityState(SecurityPolicy policy, bool xsltRun = false, bool i
 {
     /// <summary>True for the state an entry point attaches when the host set no policy (<see cref="SecurityPolicy.Legacy"/> access rules, one document cache per evaluation). It is not a host policy: <see cref="DynamicContext.Security"/> stays null, so the feature switches (<c>fn:transform</c>, <c>fn:load-xquery-module</c>) see no policy.</summary>
     public bool Implicit { get; } = isDefault;
-    /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders; <c>doc-available</c> keeps answering false for a denied document there).</summary>
+    /// <summary>True for the state an XSLT run attaches (the run applies the policy in its own loaders).</summary>
     public bool XsltRun { get; } = xsltRun;
     public SecurityPolicy Policy { get; } = policy;
     public Dictionary<string, INode>? Documents { get; set; }

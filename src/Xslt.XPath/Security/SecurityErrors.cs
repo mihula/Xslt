@@ -19,6 +19,9 @@ public static class SecurityErrorCodes
     /// <summary>The regular expression budget was exceeded.</summary>
     public const string RegexBudget = "XSEC0006";
 
+    /// <summary>False only for the security codes that abort a run inside <c>doc-available</c>, <c>unparsed-text-available</c> and <c>stream-available</c> (everything of the XSEC family except <see cref="AccessDenied"/>).</summary>
+    internal static bool IsAvailabilityAnswer(string? code) => !IsSecurityCode(code) || code == AccessDenied;
+
     /// <summary>True for every code of the XSEC family.</summary>
     public static bool IsSecurityCode(string? code) => code != null && code.StartsWith("XSEC", StringComparison.Ordinal);
 }

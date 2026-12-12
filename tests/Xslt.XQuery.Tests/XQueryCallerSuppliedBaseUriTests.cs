@@ -86,9 +86,9 @@ public sealed class XQueryCallerSuppliedBaseUriTests : IDisposable
         AssertContained(policy, Query(prolog + "string-join(unparsed-text-lines('secret.txt'))", policy));
         AssertContained(policy, Query(prolog + "json-doc('secret.json')?k", policy));
         AssertContained(policy, Query(prolog + "string(doc('secret.xml'))", policy));
-        // in XQuery a policy denial is raised by the "available" functions too (it is not an answer about the resource)
-        Assert.Equal(policy == "permissive" ? "true" : "XSEC0001", Query(prolog + "doc-available('secret.xml')", policy));
-        Assert.Equal(policy == "permissive" ? "true" : "XSEC0001", Query(prolog + "unparsed-text-available('secret.txt')", policy));
+        // the "available" functions answer false for a refused access, in every host
+        Assert.Equal(policy == "permissive" ? "true" : "false", Query(prolog + "doc-available('secret.xml')", policy));
+        Assert.Equal(policy == "permissive" ? "true" : "false", Query(prolog + "unparsed-text-available('secret.txt')", policy));
         // what the host's base URI makes readable stays readable
         Assert.Equal("in text", Query(prolog + $"unparsed-text('{new Uri(Path.Combine(_site, "in.txt")).AbsoluteUri}')", policy));
     }

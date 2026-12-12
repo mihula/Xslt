@@ -67,6 +67,7 @@ internal static partial class XsltFunctionSet
         }
         catch (Exception e) when (e is XmlException or IOException or UnauthorizedAccessException or global::Xslt.XPath.Security.AccessDeniedException or NotSupportedException or ArgumentException)
         {
+            if (global::Xslt.XPath.Security.AccessDenial.FindAbort(e) is { } abort) throw abort;   // only a refused access answers false; a limit, timeout or cancellation the reader wrapped aborts
             return XsBoolean.False;
         }
     }

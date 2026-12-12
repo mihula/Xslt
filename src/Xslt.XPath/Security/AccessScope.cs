@@ -14,6 +14,13 @@ internal static class AccessDenial
         for (; e != null; e = e.InnerException) if (e is AccessDeniedException d) return d;
         return null;
     }
+
+    /// <summary>The security error behind <paramref name="e"/> that must abort the run (a limit, timeout or cancellation, not a refused access), or null.</summary>
+    public static SecurityPolicyException? FindAbort(Exception? e)
+    {
+        for (; e != null; e = e.InnerException) if (e is SecurityPolicyException s && s.ErrorCode != SecurityErrorCodes.AccessDenied) return s;
+        return null;
+    }
 }
 
 /// <summary>A security policy bound to the base directories of one compilation or run: decides and performs reads and writes of the built-in loaders.</summary>
@@ -168,7 +175,7 @@ internal sealed class AccessScope
         if (!uri.IsFile) return null;
         switch (Policy.Read.Files)
         {
-            case FileAccessMode.Unrestricted: return Custom(Policy.Read, uri);
+            case FileAccessMode.Unrestricted: return PathGuard.HasReservedDeviceName(uri.LocalPath) ? $"'{uri}' names a reserved device" : Custom(Policy.Read, uri);
             case FileAccessMode.Deny: return $"file access to '{uri}' is denied";
             default:
                 string outside = $"'{uri}' is outside the directories readable by the security policy";
@@ -188,6 +195,7 @@ internal sealed class AccessScope
         var rules = Policy.Write;
         if (rules.Files == FileAccessMode.Unrestricted)
         {
+            if (uri.IsFile && PathGuard.HasReservedDeviceName(uri.LocalPath)) return $"'{uri}' names a reserved device";
             if (!rules.Overwrite && uri.IsFile && File.Exists(uri.LocalPath)) return $"'{uri}' exists and the security policy does not allow overwriting";
             return Custom(rules, uri);
         }

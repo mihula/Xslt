@@ -56,15 +56,40 @@ public sealed class XPathOnlyAccessPolicyTests : IDisposable
 
     [Theory]
     [InlineData("doc")]
-    [InlineData("doc-available")]
     [InlineData("unparsed-text")]
-    [InlineData("unparsed-text-available")]
     [InlineData("json-doc")]
     public void OutsideTheBaseDirectory_IsDenied_Xsec0001(string fn)
     {
         string file = fn.StartsWith("unparsed") ? "secret.txt" : fn == "json-doc" ? "secret.json" : "secret.xml";
         Assert.Equal("XSEC0001", Code($"{fn}('{OutsideUri(file)}')", BaseRelative));
         Assert.Equal("XSEC0001", Code($"{fn}('../outside/{file}')", BaseRelative));   // relative traversal
+    }
+
+    [Theory]
+    [InlineData("doc-available")]
+    [InlineData("unparsed-text-available")]
+    public void AvailableFunctions_AnswerFalseForADenial(string fn)
+    {
+        string file = fn.StartsWith("unparsed") ? "secret.txt" : "secret.xml";
+        foreach (var policy in new SecurityPolicy?[] { BaseRelative, null })
+        {
+            Assert.Equal("false", Eval($"string({fn}('{OutsideUri(file)}'))", policy));
+            Assert.Equal("false", Eval($"string({fn}('../outside/{file}'))", policy));
+        }
+        Assert.Equal("false", Eval($"string({fn}('{(fn.StartsWith("unparsed") ? "t.txt" : "a.xml")}'))", NoFiles));   // denied by the policy, not missing
+        // the guard idiom works and the denial gives no other answer than a missing resource
+        Assert.Equal("none", Eval($"if ({fn}('{OutsideUri(file)}')) then 'read' else 'none'", BaseRelative));
+    }
+
+    [Theory]
+    [InlineData("doc-available('{0}')")]
+    [InlineData("unparsed-text-available('{0}')")]
+    public void AvailableFunctions_AbortOnALimit(string call)
+    {
+        // a limit is not an answer about the resource: XSEC0002 aborts inside the function
+        var small = BaseRelative with { Limits = BaseRelative.Limits with { MaxDocumentBytes = 3 } };
+        string uri = call.StartsWith("unparsed") ? "t.txt" : "a.xml";
+        Assert.Equal("XSEC0002", Code(string.Format(call, uri), small));
     }
 
     [Theory]
@@ -164,7 +189,7 @@ public sealed class XPathOnlyAccessPolicyTests : IDisposable
         Assert.Equal("XSEC0001", Code($"doc('{OutsideUri("secret.xml")}')", null));
         Assert.Equal("XSEC0001", Code($"json-doc('{OutsideUri("secret.json")}')", null));
         Assert.Equal("XSEC0001", Code($"unparsed-text('{OutsideUri("secret.txt")}')", null));
-        Assert.Equal("false", Eval($"string(doc-available('{OutsideUri("secret.xml")}'))", null));   // as before: not retrievable, not an error
+        Assert.Equal("false", Eval($"string(doc-available('{OutsideUri("secret.xml")}'))", null));   // a refused access answers false
         Assert.Equal("in", Eval("string(doc('a.xml')/r)", null));
         Assert.Equal("1", Eval("string(json-doc('j.json')?k)", null));
         Assert.Equal("hello", Eval("unparsed-text('t.txt')", null));

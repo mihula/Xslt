@@ -139,13 +139,17 @@ The "Default" column is the value of the property on a fresh `new SecurityPolicy
 
 ## URI and path policy
 
-Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access performs no containment check.
+Applies at the open boundaries only (`AccessScope.Open`, `AccessScope.OpenWrite`); there is no per-node cost. `Unrestricted` file access performs no containment check, only the refusal of reserved device names below.
 
-**Local paths** (`BaseRelative` read and write). The path is canonicalised (`Path.GetFullPath`: `.` and `..` removed, 8.3 names expanded); UNC and device paths (`\\server\share`, `\\?\`, `\\.\`, `NUL`) and NTFS streams
+**Local paths** (`BaseRelative` read and write). The path is canonicalised (`Path.GetFullPath`: `.` and `..` removed, 8.3 names expanded); UNC and device paths (`\\server\share`, `\\?\`, `\\.\`) and NTFS streams
 (`file.xml:stream`) are refused; then every symbolic link and junction on the final path and on each existing parent is followed (`FileSystemInfo.ResolveLinkTarget(true)`) and the physical path is tested against the
 likewise resolved roots with the OS case rule. A link that leaves the roots is `XSEC0001`; a link that stays inside is followed. Files are opened by the resolved path with `FileShare.Read`, and the resolution is repeated
 after the open (a swapped link gives `XSEC0001`). Roots are resolved lazily on the first check. Under a restricted file policy only regular files are opened: a device, FIFO or socket is `XSEC0001` ("is not a regular file";
 on Windows the device names are refused by the path check, on Linux by one `statx`).
+
+**Reserved DOS device names** (Windows). A path with a segment that names `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9` (also with the superscript digits 1 to 3), `CONIN$` or `CONOUT$`, in any
+letter case, is `XSEC0001` for reading and for writing, in every file mode including `Unrestricted` (`Permissive`). The test is by name and does not depend on how the operating system build normalises the path: an extension
+(`NUL.txt`, `AUX.tar.gz`), a stream suffix, trailing dots or spaces (`NUL.`, `NUL `, `NUL .txt`) and a device name as a directory (`CON/x.xml`) are covered. Names that only contain one (`console.xml`, `COM10`, `.nul`) are ordinary files.
 
 **Writing** (`xsl:result-document` to a file, also the streamed variant). Directories are created only below the allowed root. `UriPolicy.Overwrite` (`true` by default, `false` in `Restricted`) controls replacing an existing
 file; with `false` the file is created with `FileMode.CreateNew` and an existing one is `XSEC0001`. With `ResultDocumentAccess = Deny` (the `Restricted` shape) nothing is written to files unless
@@ -385,7 +389,7 @@ Outside XSLT the same policy applies through `DynamicContext.Security` (XQuery: 
 | | Default without a policy |
 |---|---|
 | `fn:doc`, `fn:json-doc`, `fn:unparsed-text*` | read below the directory of the static base URI only, no network, `XSEC0001` otherwise. A host `DocumentResolver` or `UnparsedTextResolver` stays trusted and is asked first |
-| `fn:doc-available` of a denied URI | `false` |
+| `fn:doc-available`, `fn:unparsed-text-available` of a denied URI | `false` (see "The `*-available` functions") |
 | Document cache | one per evaluation (`doc('a') is doc('a')` holds inside one evaluation, nothing is shared between evaluations or hosts) |
 | `fn:transform` | `Restricted`: `XSEC0005`, unless the host registers another fallback with `XsltFnTransform.Register(SecurityPolicy)` |
 | `fn:load-xquery-module` | needs an `IModuleResolver` or a policy; without either no module is found |
@@ -413,13 +417,17 @@ called later, outside the evaluation that made it, falls back to a state attache
 
 | Function | Behaviour |
 |---|---|
-| `fn:doc`, `fn:doc-available` | A host `DocumentResolver` is asked first (trusted). Otherwise the built-in loader reads through `AccessScope` (the loader XSLT uses): local files where the policy allows (`BaseRelative`: below the directory of the static base URI plus `AllowedDirectories`), network per the allow-list, DTD per `Dtd`. Denied: `XSEC0001`, not catchable; missing or not well-formed: `FODC0002` (`doc-available` false). |
-| `fn:unparsed-text`, `-lines`, `-available` | A host `UnparsedTextResolver` first; otherwise the built-in reader through `AccessScope` (UTF-8, BOM detection, `encoding` argument). Denied: `XSEC0001`; unreadable: `FOUT1170`; encoding or non-XML characters: `FOUT1190`. |
+| `fn:doc`, `fn:doc-available` | A host `DocumentResolver` is asked first (trusted). Otherwise the built-in loader reads through `AccessScope` (the loader XSLT uses): local files where the policy allows (`BaseRelative`: below the directory of the static base URI plus `AllowedDirectories`), network per the allow-list, DTD per `Dtd`. Denied: `XSEC0001`, not catchable (`doc-available` false); missing or not well-formed: `FODC0002` (`doc-available` false). |
+| `fn:unparsed-text`, `-lines`, `-available` | A host `UnparsedTextResolver` first; otherwise the built-in reader through `AccessScope` (UTF-8, BOM detection, `encoding` argument). Denied: `XSEC0001` (`unparsed-text-available` false); unreadable: `FOUT1170`; encoding or non-XML characters: `FOUT1190`. |
 | `fn:json-doc` | The same reader as `unparsed-text`. Denied: `XSEC0001`. |
 | `fn:collection`, `fn:uri-collection` | No built-in loader, only the host `CollectionResolver` (trusted), else `FODC0002`. |
 
 The documents and texts a policy-governed evaluation reads are cached in the security state of the context, which the context and its copies share (so `doc('a') is doc('a')` is true within an evaluation). A new state and an
 empty cache start when the host assigns `DynamicContext.Security` again, for every `XQueryExecutable.Evaluate` that applies the compiler policy, and for every new context; nothing is shared between runs or tenants.
+
+**The `*-available` functions.** `doc-available`, `unparsed-text-available` and `stream-available` answer `false` for a refused access (`XSEC0001`), for a missing or unreadable resource and for one that is not well-formed or cannot be decoded,
+and every other `XSEC` error (limit `XSEC0002`, budget `XSEC0003`, cancellation `XSEC0004`) aborts inside them and is not caught by `xsl:try` or XQuery `try`. This holds in every host (XSLT, XPath-only with or without a policy, XQuery),
+so a denied URI gives no answer a missing one does not, and `if (doc-available($u)) then doc($u) else ...` works under the default policy.
 
 **Module imports.** `import module ... at` is a file and URI boundary decided at compile time. A host `XQueryCompiler.ModuleResolver` is trusted. Otherwise the default `FileModuleResolver` reads the location hints (relative ones
 against the base URI of the importing module) through `AccessScope` with `XQueryCompiler.Security`, so the same file and network rules apply and a denial is the static error `XSEC0001`; with no policy and no resolver the default loader is
@@ -471,7 +479,7 @@ table and fails when a row has no test. A change to a default changes a row and 
 
 | # | Capability and entry points | Under `Restricted` (default for XSLT) | Under `Permissive` and `Legacy` |
 |---|---|---|---|
-| 1 | `document()`, XSLT `doc()`, `doc-available` | files below the base directories only, network off; denial is `XSEC0001` (`doc-available` is `false` in an XSLT run) | `Permissive`: any local file; `Legacy`: below the base directories |
+| 1 | `document()`, XSLT `doc()`, `doc-available` | files below the base directories only, network off; denial is `XSEC0001` (`doc-available` is `false`) | `Permissive`: any local file; `Legacy`: below the base directories |
 | 2 | `fn:doc` in XPath-only and XQuery use | without a policy: below the static base URI directory, per-evaluation cache; with a policy: the policy | the policy; any file under `Permissive` |
 | 3 | `unparsed-text*` | same rules as row 1; size bounded by `MaxDocumentBytes` when set | same as row 1 |
 | 4 | `json-doc` | the reader of `unparsed-text`; same rules | same as row 1 |
@@ -483,7 +491,7 @@ table and fails when a row has no test. A change to a default changes a row and 
 | 10 | `parse-xml`, `parse-xml-fragment` | DTD mode, entity cap, `MaxNodes`, `MaxDocumentBytes` and `MaxStringLength` of the policy | DTD mode and entity cap of the policy |
 | 11 | Source and secondary document loading (`XdmTreeBuilder`) | DTD per policy (internal subset); external entities and subsets never loaded | `Permissive`: external DTD subset through the access rules |
 | 12 | Streamed sources | through `AccessScope`; DTD prohibited | same |
-| 13 | `stream-available` | policy-checked; `false` for a denied URI | same |
+| 13 | `stream-available`, `unparsed-text-available` | policy-checked; `false` for a denied URI, a limit or cancellation aborts | same |
 | 14 | `unparsed-entity-uri`, `unparsed-entity-public-id` | the document is re-read through the access scope of the run; the cache is per run, then per document | same |
 | 15 | HTTP(S) client | off; with the network on: host allow-list, ports, private-address block on the connected address, manual redirects, size and time caps, no proxy | same; `Permissive` does not turn the network on |
 | 16 | `environment-variable`, `available-environment-variables` | empty unless the host supplies an `IEnvironmentProvider` | same |
@@ -507,7 +515,7 @@ table and fails when a row has no test. A change to a default changes a row and 
 | What | Where |
 |---|---|
 | Policy, limits, budget, redaction, nested runs | `tests/Xslt.Transform.Tests/Security/` (`SecurityPolicyPresetTests`, `PathAndNetworkPolicyTests`, `NestedRunPolicyTests`, `DefaultPolicyTests`, ...) |
-| Hostile-input suite, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `PlatformHostilePathTests`, `NestedRunHostileTests`, `CallerSuppliedBaseUriTests`, `RedactionTests`, `EdgeCaseCatalogueTests`, `RepeatedRunStressTests`, `CapabilityMatrixTests`, ...) |
+| Hostile-input suite, XSLT side | `tests/Xslt.Transform.Tests/Security/Hostile/` (`NestingBombTests`, `EntityExpansionTests`, `ResourceLimitTests`, `NetworkHostileTests`, `FileSystemHostileTests`, `PlatformHostilePathTests`, `AvailableFunctionsAndDeviceNameTests`, `NestedRunHostileTests`, `CallerSuppliedBaseUriTests`, `RedactionTests`, `EdgeCaseCatalogueTests`, `RepeatedRunStressTests`, `CapabilityMatrixTests`, ...) |
 | Hostile-input suite, XPath-only and XQuery side | `tests/Xslt.XPath.Tests/HostileXPathXQueryTests.cs`, `tests/Xslt.XQuery.Tests/` (`XQueryCallerSuppliedBaseUriTests`, `BaseUriAndEntityCapTests`, ...) |
 | Standalone schema loaders | `tests/Xslt.Schema.Tests/` (`SchemaStandaloneAccessTests`, `SchemaSecurityFromPolicyTests`, `LoaderCancellationTests`) |
 | Depth bombs and the process-killing cases | `tools/SecurityFuzz` (`probe`), run by `NestingBombTests` in a child process |
@@ -573,10 +581,6 @@ code of the error it must end in. A new place that opens a file, a stream or a c
 - **Unpolled readers.** The cancellation token and the deadline do not reach `XsdValidator` (`Validate(string)` and `Validate(Stream)` and the loader it builds for `schemaLocation` hints), the streaming token source of a streamed
   source (`IStreamTokenSource`, `XmlReaderTokenSource`) or a library module file read by `FileModuleResolver` (bounded by `MaxDocumentBytes`). A host that needs a bound hands them a stream it can close. A running `use-when`
   expression gets a fresh deadline of the policy, not the rest of the compilation's.
-- **`*-available` functions.** In an XSLT run `doc-available`, `unparsed-text-available` and `stream-available` answer `false` for any failure of the load, including a denial and a limit, timeout or cancellation raised during it;
-  with a host policy in XPath-only and XQuery use a denial is `XSEC0001` instead, and without a policy `false`. The two carriers behave differently (see Planned).
-- **Reserved DOS device names** (`CON`, `PRN`, `AUX`, `COM1`, `LPT1`, with or without an extension) are not refused by name: whether a write or read of such a name is refused depends on how the operating system build normalises
-  the path (only `NUL` is refused on current Windows), so containment rests on that normalisation.
 - **Linux.** The regular-file check (FIFOs, devices, sockets) reads `statx` and was not run on real Linux hardware in the test environment; on a big-endian Linux (for example s390x) `FileKind` reads `st_mode` as little-endian and
   refuses every file (over-refusal, not a bypass). Most file-system hostile tests run on Windows; Linux and macOS specifics (`/proc`, `/dev`, case-sensitive roots, links without privileges) are covered by `LinuxFact` tests and
   reading only.
@@ -599,10 +603,6 @@ code of the error it must end in. A new place that opens a file, a stream or a c
 
 ## Planned
 
-- **`*-available` answers.** Make `doc-available`, `unparsed-text-available` and `stream-available` answer `false` for an access denial (`XSEC0001`) in every host and let every other `XSEC` error (limit, timeout,
-  cancellation) abort inside them, so a denied URI gives no oracle that a missing one does not, the guard idiom `if (doc-available($u)) then doc($u) else ...` works under the default policy, and the XSLT and XPath-only carriers agree.
-- **Reserved device names.** Refuse `CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, `CONIN$` and `CONOUT$` (with or without an extension and with trailing dots or spaces) in every path segment for reads and
-  writes on Windows, so the outcome does not depend on the OS build.
 - **Integer digit limit as public API** (`MaxIntegerDigits`), only if a host needs to tune the fixed 1 000 000-digit bound.
 - **Fuzzing.** A URI and path normalisation target for the fuzz harness, and minimised crashes kept as regression tests.
 - **Polling of the remaining readers** (`XsdValidator`, the streaming token source) if a host reports a need; today they are documented limitations.

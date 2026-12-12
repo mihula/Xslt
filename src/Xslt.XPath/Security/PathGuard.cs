@@ -10,6 +10,7 @@ internal static class PathGuard
     public static string? Canonical(string localPath, out string full)
     {
         full = localPath;
+        if (OperatingSystem.IsWindows() && HasReservedDeviceName(localPath)) return "reserved device names are not allowed";
         if (OperatingSystem.IsWindows() && (localPath.StartsWith(@"\\", StringComparison.Ordinal) || localPath.StartsWith("//", StringComparison.Ordinal)))
             return "network, UNC and device paths are not allowed";
         try { full = Path.GetFullPath(localPath); }
@@ -18,10 +19,46 @@ internal static class PathGuard
         {
             if (full.StartsWith(@"\\", StringComparison.Ordinal)) return "network, UNC and device paths are not allowed";   // also what GetFullPath makes of CON, NUL, ...
             if (full.IndexOf(':', 2) >= 0) return "alternate data streams are not allowed";
+            if (HasReservedDeviceName(full)) return "reserved device names are not allowed";
         }
         foreach (var segment in full.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
             if (segment == "..") return "the path is not normalised";
         return null;
+    }
+
+    private static readonly string[] DeviceNames = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
+
+    /// <summary>
+    /// True (on Windows only) when a segment of <paramref name="path"/> names a reserved DOS device: CON, PRN, AUX, NUL, COM0 to COM9, LPT0 to LPT9 (also with the superscript digits
+    /// 1 to 3), CONIN$ and CONOUT$, in any case, with an extension (<c>NUL.txt</c>), a stream suffix, and trailing dots or spaces. Decided by name, so the outcome does not depend on
+    /// how the operating system build normalises the path.
+    /// </summary>
+    public static bool HasReservedDeviceName(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        int start = 0;
+        for (int i = 0; i <= path.Length; i++)
+        {
+            if (i < path.Length && path[i] != '/' && path[i] != '\\') continue;
+            if (IsDeviceSegment(path.AsSpan(start, i - start))) return true;
+            start = i + 1;
+        }
+        return false;
+    }
+
+    private static bool IsDeviceSegment(ReadOnlySpan<char> segment)
+    {
+        int end = segment.IndexOfAny('.', ':');
+        if (end >= 0) segment = segment[..end];
+        segment = segment.TrimEnd(' ');
+        if (segment.Length == 0) return false;
+        foreach (var name in DeviceNames) if (segment.Equals(name, StringComparison.OrdinalIgnoreCase)) return true;
+        if (segment.Length == 4 && (segment.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || segment.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)))
+        {
+            char d = segment[3];
+            return d is >= '0' and <= '9' or '\u00B9' or '\u00B2' or '\u00B3';
+        }
+        return false;
     }
 
     /// <summary>Follows every symbolic link and junction on the path (the final element and each existing parent). Null reason on success; <paramref name="real"/> is then the physical path.</summary>

@@ -226,11 +226,11 @@ public sealed class PlatformHostilePathTests : IDisposable
     [WindowsFact]
     public void ReservedDeviceNames_AreNotOpenedAsDevices()
     {
-        // CON, PRN, AUX, NUL, COM1, LPT1 (with and without an extension): .NET path normalisation turns them into \\.\ device paths, which the guard refuses; a hang here would be a read from the console.
+        // CON, PRN, AUX, NUL, COM1, LPT1 (with and without an extension) are refused by name, whatever the OS build makes of them; a hang here would be a read from the console.
         foreach (var name in new[] { "CON", "PRN", "AUX", "NUL", "COM1", "LPT1", "con", "Con.xml", "AUX.txt", "NUL.xml", "COM9.txt", "CONIN$", "CONOUT$" })
         {
             foreach (var r in new[] { Doc(SiteUri(name)), Text(SiteUri(name)), Doc(SiteUri("sub/../" + name)) })
-                Assert.True(r is "ERR:XSEC0001" or "ERR:FODC0002" or "ERR:FOUT1170" or "ERR:FODC0005", $"{name}: {r}");   // NUL is XSEC0001 (device path); the others are "cannot retrieve" (FODC0002 / FOUT1170): .NET does not open the device
+                Assert.Equal("ERR:XSEC0001", r);
         }
     }
 
@@ -241,7 +241,7 @@ public sealed class PlatformHostilePathTests : IDisposable
         string p = @"\\?\" + Path.Combine(_site, "aux.xml");
         try { File.WriteAllText(p, "<d>plain</d>"); } catch (Exception) { return; }
         string r = Doc(SiteUri("aux.xml"));
-        Assert.True(r is "plain" or "ERR:XSEC0001" or "ERR:FODC0002" or "ERR:FOUT1170" or "ERR:FODC0005", r);
+        Assert.Equal("ERR:XSEC0001", r);   // refused by name
     }
 
     [WindowsFact]
