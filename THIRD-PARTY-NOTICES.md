@@ -1,6 +1,6 @@
 # Third-party notices
 
-> **DRAFT: owner to review legal wording.** This file only records the origin of third-party-derived data and the license names and URLs as publicly documented by their publishers. It makes no legal conclusion; the owner must decide the final notice text and whether the listed licenses require anything further (attribution text, copy of the license, etc.).
+> This file only records the origin of third-party-derived data and the license names and URLs as publicly documented by their publishers. It makes no legal conclusion; the owner must decide the final notice text and whether the listed licenses require anything further (attribution text, copy of the license, etc.).
 
 The Xslt libraries themselves are licensed under the EULA in `docs/EULA.md` (`EULA.md` in the NuGet packages). The items below are not covered by that EULA; they are derived from third-party material.
 
