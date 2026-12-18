@@ -257,7 +257,15 @@ public sealed class FileSystemHostileTests : IDisposable
     public void OutputRoot_DoesNotAllowTraversalOut(string href)
     {
         string root = _tree.Dir("out");
-        Assert.Equal("XSEC0001", Write(H.TempTree.Uri(root + Path.DirectorySeparatorChar) + href, WithOutputRoot(root)));
+        string result = Write(H.TempTree.Uri(root + Path.DirectorySeparatorChar) + href, WithOutputRoot(root));
+        if (href.Contains("%5c") && !OperatingSystem.IsWindows())
+        {
+            // outside Windows a backslash is an ordinary file-name character: the result is one file named "..\secret\pwn.xml" inside the root, not a traversal
+            Assert.Equal("ok", result);
+            Assert.True(File.Exists(Path.Combine(root, "..\\secret\\pwn.xml")));
+        }
+        else
+            Assert.Equal("XSEC0001", result);
         Assert.False(File.Exists(Path.Combine(_secretDir, "pwn.xml")));
     }
 

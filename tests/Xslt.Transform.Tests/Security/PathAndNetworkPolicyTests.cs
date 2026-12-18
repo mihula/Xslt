@@ -260,6 +260,7 @@ public sealed class PathAndNetworkPolicyTests : IDisposable
             Port = ((IPEndPoint)probe.LocalEndpoint).Port;
             probe.Stop();
             _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+            _listener.Prefixes.Add($"http://localhost:{Port}/");   // the /other redirect goes to localhost; the managed listener on Linux matches the Host header against the prefixes
             _listener.Start();
             _thread = new Thread(() =>
             {

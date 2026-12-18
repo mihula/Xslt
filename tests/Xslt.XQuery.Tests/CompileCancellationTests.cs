@@ -65,6 +65,7 @@ public sealed class CompileCancellationTests : IDisposable
         var sw = Stopwatch.StartNew();
         var e = Assert.Throws<SecurityPolicyException>(() => query.Evaluate(null, SecurityPolicy.Permissive, cts.Token));
         Assert.Equal("XSEC0004", e.ErrorCode);
-        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(2.5), $"the load took {sw.Elapsed.TotalSeconds:F1} s");
+        // the token fires at 0.4 s; the bound is loose because a shared CI runner took 2.5 s, it only shows that the load did not run to the end
+        Assert.True(sw.Elapsed < TimeSpan.FromSeconds(10), $"the load took {sw.Elapsed.TotalSeconds:F1} s");
     }
 }

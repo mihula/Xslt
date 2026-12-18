@@ -128,8 +128,9 @@ public sealed class LoaderCancellationTests
         using var cts = new CancellationTokenSource();
         Measure(default); Measure(cts.Token);   // warm up
         long none1 = Measure(default), none2 = Measure(default), withToken = Measure(cts.Token);
-        Assert.Equal(none1, none2);
-        Assert.True(withToken > none1, $"a cancellable token wraps the stream and the reader: {withToken} against {none1}");
+        // the two default-path runs may differ by a few bytes (a runtime-internal allocation on a CI runner: 642,832 against 642,800); the feature costs far more per run
+        Assert.True(Math.Abs(none1 - none2) <= 1024, $"two default-path runs: {none1} and {none2}");
+        Assert.True(withToken > Math.Max(none1, none2) + 1024, $"a cancellable token wraps the stream and the reader: {withToken} against {none1}");
         // and the wrappers themselves: a token that cannot be cancelled returns the very same objects
         using var ms = new MemoryStream();
         Assert.Same(ms, Xslt.XPath.Security.PollingStream.Wrap(ms, default(CancellationToken)));

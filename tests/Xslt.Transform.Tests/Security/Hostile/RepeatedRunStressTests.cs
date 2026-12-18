@@ -8,6 +8,10 @@ namespace Xslt.Transform.Tests.Security.Hostile;
 /// run repeatedly under the <c>Restricted</c> preset. Results must equal the single-thread result and the managed heap must not grow with the number of runs: the static caches (regex, number formats,
 /// schema word sets) are bounded and nothing is rooted by a finished run. Every run has its own regex (the parameter is part of the pattern) and one of 50 picture strings, the way a hostile or sloppy stylesheet would fill a cache.
 /// </summary>
+/// <remarks>
+/// The heap is measured for the whole process, so the class runs in the serial "Timing" collection: tests of other classes running beside it add their own allocations (it failed on CI runners).
+/// </remarks>
+[Collection("Timing")]
 public sealed class RepeatedRunStressTests
 {
     private const string Body = """
@@ -103,6 +107,7 @@ public sealed class RepeatedRunStressTests
         var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() => { for (int i = 0; i < 100; i++) One(); })).ToList();
         threads.ForEach(t => t.Start());
         threads.ForEach(t => t.Join());
-        Assert.True(Settled() - baseline < 16L * 1024 * 1024);
+        long after = Settled();
+        Assert.True(after - baseline < 16L * 1024 * 1024, $"heap before {baseline / 1024} KB, after {after / 1024} KB");
     }
 }
