@@ -7,7 +7,9 @@
     <Authors>René Mihula</Authors>
     <Company>René Mihula</Company>
     <Copyright>Copyright (c) 2026 René Mihula. All rights reserved.</Copyright>
-    <!-- TODO: set RepositoryUrl and RepositoryType once a public remote exists; the repository has no remote yet. -->
+    <RepositoryUrl>https://github.com/mihula/Xslt</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/mihula/Xslt</PackageProjectUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <!-- SourceLink: the .NET SDK includes Microsoft.SourceLink.GitHub, so there is no package reference (docs/packaging.md); it is active when the checkout has an origin remote.
