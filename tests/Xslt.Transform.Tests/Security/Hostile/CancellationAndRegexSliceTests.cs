@@ -491,7 +491,7 @@ public sealed class DeadlineOnlyCancellationTests(ITestOutputHelper output)
     public void Run_XslEvaluateOfAHugeExpression_UnderADeadlineOnly()
     {
         string expr = string.Join(",", Enumerable.Repeat("1", 3_000_000));
-        var options = new XsltCompilerOptions { Security = Deadline(300) };
+        var options = new XsltCompilerOptions { Security = Deadline(100) };   // a fast CI runner finished the 300 ms version in time
         var exe = new XsltCompiler(options).Compile(H.Sheet("<xsl:evaluate xpath=\"$e\"/>", "<xsl:param name=\"e\" as=\"xs:string\"/>"));
         var sw = Stopwatch.StartNew();
         string code = Bounded(() =>
@@ -501,7 +501,7 @@ public sealed class DeadlineOnlyCancellationTests(ITestOutputHelper output)
             t.Parameters[new QName("", "e")] = XsString.Of(expr);
             t.Transform();
         });
-        output.WriteLine($"huge xsl:evaluate, deadline 300 ms: {code} after {sw.ElapsedMilliseconds} ms");
+        output.WriteLine($"huge xsl:evaluate, deadline 100 ms: {code} after {sw.ElapsedMilliseconds} ms");
         Assert.Equal("XSEC0003", code);
     }
 

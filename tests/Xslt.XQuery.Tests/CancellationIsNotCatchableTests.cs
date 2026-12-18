@@ -3,6 +3,7 @@ using Xslt.XPath;
 namespace Xslt.XQuery.Tests;
 
 /// <summary>A cancelled parse or regex match is an XSEC error that <c>try/catch *</c> cannot catch (as for the XSLT <c>xsl:try</c>), and an XQuery run honours the token in a regex slice.</summary>
+[Collection("Timing")]
 public sealed class CancellationIsNotCatchableTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xq-rt05-" + Guid.NewGuid().ToString("N"));

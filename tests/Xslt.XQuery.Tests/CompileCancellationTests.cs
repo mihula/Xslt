@@ -6,6 +6,7 @@ using Xslt.XPath.Xdm;
 namespace Xslt.XQuery.Tests;
 
 /// <summary>The XQuery compiler reads its text under the token (a reader that never ends), and a document loaded by a query is parsed under the token of the run.</summary>
+[Collection("Timing")]
 public sealed class CompileCancellationTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "xq-cancel-" + Guid.NewGuid().ToString("N"));

@@ -281,7 +281,7 @@ public sealed class CompileCancellationTests : IDisposable
         // a long sequence constructor: the parser polls the token (every 256 tokens) while it reads the expression
         string expr = string.Join(",", Enumerable.Repeat("1", 3_000_000));
         string sheet = H.Sheet($"<xsl:value-of select=\"count(({expr}))\"/>");
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));   // a fast CI runner parsed the whole expression in under 400 ms
         var sw = Stopwatch.StartNew();
         Assert.Equal("XSEC0004", Bounded(() => Compiler().Compile(sheet, null, cts.Token)));
         AssertPrompt(sw, "the XPath parse");
