@@ -50,10 +50,3 @@ The W3C test suites (QT3 `qt3tests`, `xslt30-test`) are **not** included in the 
 ## 5. Specifications implemented
 
 The implementation follows the W3C specifications for XPath, XSLT, F&O, XDM and Serialization; no specification text is bundled in the packages except as stated in section 3.
-
-## Open points for the owner
-
-- Choose the final attribution and license text for items 1 to 3 (copies of the Unicode and W3C license texts, copyright lines).
-- Record the exact Unicode version of the SpecialCasing data.
-- Decide whether the generator script for `UnicodeCategoryData.cs` should be added to the repository.
-- Confirm the license of each W3C test suite for the derived baselines.
